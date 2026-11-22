@@ -1,0 +1,98 @@
+// 위험성평가 v0 척도 등록부 — 척도 ID 별로 원값을 그대로 두고, 등급 규칙이 확인된 척도만 등급을 낸다.
+// 허용 가능 여부(acceptable)는 사람이 정한다. 여기서 점수로 만들지 않는다(고시 제11조②).
+import { RISK_LEVEL_LABELS, riskLevelFromScores } from "@/lib/risk-labels";
+
+export const SCALE_IDS = [
+  "checklist_v1",
+  "three_level_v1",
+  "kosha_3x3_v1",
+  "safeclaw_5x5",
+  "kras_5x4",
+  "direct_v1"
+] as const;
+
+export type ScaleId = (typeof SCALE_IDS)[number];
+
+/** 방법별 원값. 문자열은 문자열 그대로 둔다(「높음 (6)」 을 6 으로 바꾸지 않는다). */
+export type RawValues = Readonly<Record<string, unknown>>;
+
+export type ScaleDefinition = {
+  readonly id: ScaleId;
+  readonly method: string;
+  /** raw 에서 읽는 키. 등록부는 이 키를 읽기만 한다. */
+  readonly rawKeys: readonly string[];
+  /** 등급 규칙이 확인되지 않은 척도. 등급을 지어내지 않는다. */
+  readonly needsVerification: boolean;
+  readonly numeric: boolean;
+};
+
+export type GradeResult = { grade: string | null; reason?: string };
+
+const SCALES: Readonly<Record<ScaleId, ScaleDefinition>> = {
+  checklist_v1: { id: "checklist_v1", method: "체크리스트", rawKeys: ["result"], needsVerification: false, numeric: false },
+  three_level_v1: { id: "three_level_v1", method: "3단계 판단", rawKeys: ["level"], needsVerification: false, numeric: false },
+  kosha_3x3_v1: { id: "kosha_3x3_v1", method: "빈도·강도 3×3", rawKeys: ["likelihood", "severity"], needsVerification: false, numeric: true },
+  safeclaw_5x5: {
+    id: "safeclaw_5x5",
+    method: "빈도·강도 5×5",
+    rawKeys: ["likelihood", "severity", "riskLevel"],
+    needsVerification: false,
+    numeric: true
+  },
+  kras_5x4: { id: "kras_5x4", method: "빈도·강도 5×4", rawKeys: ["likelihood", "severity"], needsVerification: true, numeric: true },
+  direct_v1: { id: "direct_v1", method: "OPS·직접 결정", rawKeys: [], needsVerification: false, numeric: false }
+};
+
+export function isScaleId(value: unknown): value is ScaleId {
+  return typeof value === "string" && (SCALE_IDS as readonly string[]).includes(value);
+}
+
+export function getScale(id: string): ScaleDefinition | undefined {
+  return isScaleId(id) ? SCALES[id] : undefined;
+}
+
+function intInRange(value: unknown, min: number, max: number): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
+}
+
+function product(raw: RawValues, max: [number, number]): { score: number } | { reason: string } {
+  const { likelihood, severity } = raw;
+  if (!intInRange(likelihood, 1, max[0])) return { reason: `가능성 값이 1~${max[0]} 정수가 아님` };
+  if (!intInRange(severity, 1, max[1])) return { reason: `중대성 값이 1~${max[1]} 정수가 아님` };
+  return { score: likelihood * severity };
+}
+
+/** 척도 규칙으로 등급을 낸다. raw 는 읽기만 하고, 반환값에 acceptable 은 없다. */
+export function gradeOf(scaleId: string, raw: RawValues): GradeResult {
+  const scale = getScale(scaleId);
+  if (!scale) return { grade: null, reason: "등록되지 않은 척도" };
+  if (scale.needsVerification) return { grade: null, reason: "등급 규칙 미검증 척도 — 원값만 보존" };
+
+  switch (scale.id) {
+    case "checklist_v1":
+      return { grade: null, reason: "체크리스트는 등급 없음(원값이 결과)" };
+    case "direct_v1":
+      return { grade: null, reason: "직접 결정은 등급 없음(허용 여부만)" };
+    case "three_level_v1": {
+      const level = raw.level;
+      return level === "상" || level === "중" || level === "하"
+        ? { grade: level }
+        : { grade: null, reason: "3단계 원값이 상·중·하가 아님" };
+    }
+    case "kosha_3x3_v1": {
+      const result = product(raw, [3, 3]);
+      if ("reason" in result) return { grade: null, reason: result.reason };
+      if (result.score >= 6) return { grade: "높음" };
+      if (result.score >= 3) return { grade: "보통" };
+      return { grade: "낮음" };
+    }
+    case "safeclaw_5x5": {
+      // 기존 생성기 규칙(lib/risk-labels.ts riskLevelFromScores)을 그대로 쓴다.
+      const result = product(raw, [5, 5]);
+      if ("reason" in result) return { grade: null, reason: result.reason };
+      return { grade: RISK_LEVEL_LABELS[riskLevelFromScores(raw.likelihood as number, raw.severity as number)] };
+    }
+    default:
+      return { grade: null, reason: "등급 규칙 없음" };
+  }
+}
