@@ -1,0 +1,370 @@
+// 위험성평가 v0 표준 서식 사양 — k-labor make_xlsx_from_spec_bytes 에 넘길 spec(JSON)만 만든다(사양 §3).
+// 파일은 여기서 만들지 않는다. 원값(raw)은 글자 그대로, 허용 여부는 사람이 정한 값만 싣는다.
+import type { FillValue, MeetingStatus, XlsxSpec, XlsxSpecColumn, XlsxSpecSheet } from "@/lib/risk-v0/office-contract";
+import type { RiskV0Acceptable, RiskV0ControlStage, RiskV0Row } from "@/lib/risk-v0/row";
+import { SCALE_IDS, getScale, gradeOf, type ScaleId } from "@/lib/risk-v0/scale-registry";
+
+export const V0_SHEET_NAMES = [
+  "0 표지·결재",
+  "1 판단기준·허용수준",
+  "2 사전조사",
+  "3 위험성평가표",
+  "4 감소대책 실행",
+  "5 참여 기록",
+  "6 공유 기록",
+  "7 회의·결정"
+] as const;
+
+export type V0WorkbookMeta = {
+  siteName: string;
+  cycle: string;
+  /** 데이터 기준시점 */
+  basisAt: string;
+  status: MeetingStatus;
+};
+
+const ACCEPTABLE_LABELS: Readonly<Record<RiskV0Acceptable, string>> = {
+  acceptable: "허용 가능",
+  unacceptable: "허용 불가",
+  unknown: "미정"
+};
+
+const CONTROL_STAGE_LABELS: Readonly<Record<RiskV0ControlStage, string>> = {
+  elimination: "① 제거·대체",
+  engineering: "② 공학적",
+  administrative: "③ 관리적",
+  ppe: "④ 개인보호구"
+};
+
+const RAW_KEY_LABELS: Readonly<Record<string, string>> = {
+  likelihood: "가능성(빈도)",
+  severity: "중대성(강도)",
+  riskLevel: "위험성 수준",
+  level: "판단 단계",
+  result: "결과"
+};
+
+/** 척도 등록부 표(사양 §1)의 등급 규칙 설명. */
+const SCALE_RULE_TEXT: Readonly<Record<ScaleId, string>> = {
+  checklist_v1: "등급 없음(원값 적정·보완·해당없음이 결과)",
+  three_level_v1: "등급 = 원값(상·중·하)",
+  kosha_3x3_v1: "곱 6~9 높음 · 3~4 보통 · 1~2 낮음",
+  safeclaw_5x5: "기존 생성기 규칙(곱 10 이상 상 · 5 이상 중 · 그 외 하)",
+  kras_5x4: "등급 규칙 미검증 — 원값만 보존",
+  direct_v1: "값 없음(허용 여부만)"
+};
+
+/** 고시 제6조 근로자 참여 5단계. */
+const PARTICIPATION_STEPS = [
+  "판단 기준 마련·허용 가능 위험성 수준 결정·변경",
+  "유해·위험요인 파악",
+  "허용 가능 수준인지 결정",
+  "위험성 감소대책 수립·실행",
+  "감소대책 실행 여부 확인"
+] as const;
+
+/** 고시 제13조 공유 사항 4종. */
+const SHARING_ITEMS = [
+  "작업과 관련된 유해·위험요인",
+  "유해·위험요인의 위험성 결정 결과",
+  "위험성 감소대책과 실행 계획·실행 여부",
+  "감소대책에 따라 근로자가 준수·주의할 사항"
+] as const;
+
+/** 유효성 목록을 걸어 둘 자료 행 수(빈 행에 새로 적는 경우 포함). */
+const VALIDATION_MIN_ROWS = 200;
+
+const PRINT = { orientation: "landscape", paper: "A4", fitToWidth: 1 } as const;
+
+function statusText(status: MeetingStatus): string {
+  return status.label === "확정" ? `확정 v${status.version}` : "초안";
+}
+
+function columnLetter(index: number): string {
+  let n = index + 1;
+  let out = "";
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    out = String.fromCharCode(65 + r) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out;
+}
+
+/** 원값을 서식 칸 값으로. 문자열·숫자·참거짓은 그대로, 그 밖은 JSON 글자로. */
+function toFillValue(value: unknown): FillValue | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
+  return JSON.stringify(value);
+}
+
+function yesNo(value: boolean | null): FillValue {
+  return value === null ? null : value ? "예" : "아니오";
+}
+
+/** 행 배치: 1행 제목 → headerRows → 열 머리행 → 자료. 열 머리행 번호를 돌려준다. */
+function headerRowNumber(sheet: Pick<XlsxSpecSheet, "title" | "headerRows">): number {
+  return (sheet.title ? 1 : 0) + (sheet.headerRows?.length ?? 0) + 1;
+}
+
+function finishSheet(base: Omit<XlsxSpecSheet, "print">): XlsxSpecSheet {
+  const head = headerRowNumber(base);
+  return { ...base, print: { ...PRINT, printTitlesRows: `${head}:${head}` } };
+}
+
+/** 여러 행의 raw 키를 처음 나온 순서대로(척도 rawKeys 먼저). */
+function rawKeysOf(sources: ReadonlyArray<{ scaleId: ScaleId; raw: Readonly<Record<string, unknown>> | undefined }>): string[] {
+  const keys: string[] = [];
+  const add = (k: string) => {
+    if (!keys.includes(k)) keys.push(k);
+  };
+  for (const s of sources) {
+    if (!s.raw) continue;
+    for (const k of getScale(s.scaleId)?.rawKeys ?? []) if (k in s.raw) add(k);
+    for (const k of Object.keys(s.raw)) add(k);
+  }
+  return keys;
+}
+
+function listValidation(
+  columns: XlsxSpecColumn[],
+  key: string,
+  list: string[],
+  dataStart: number,
+  rowCount: number
+): { range: string; list: string[] } {
+  const letter = columnLetter(columns.findIndex((c) => c.key === key));
+  const end = dataStart + Math.max(rowCount, VALIDATION_MIN_ROWS) - 1;
+  return { range: `${letter}${dataStart}:${letter}${end}`, list };
+}
+
+function coverSheet(meta: V0WorkbookMeta): XlsxSpecSheet {
+  const status = statusText(meta.status);
+  return finishSheet({
+    name: V0_SHEET_NAMES[0],
+    title: `위험성평가 ${meta.cycle} — ${status}`,
+    headerRows: [
+      ["사업장", meta.siteName, null, null],
+      ["데이터 기준시점", meta.basisAt, null, null],
+      ["상태", status, null, null]
+    ],
+    columns: [
+      { key: "author", header: "작성 담당자", width: 18 },
+      { key: "reviewer", header: "검토자", width: 18 },
+      { key: "workerRep", header: "근로자대표", width: 18 },
+      { key: "approver", header: "승인자", width: 18 }
+    ],
+    // 서명 칸 — 값을 넣지 않는다(원본 서명·도장은 다시 쓰지 않는다).
+    rows: [{ author: null, reviewer: null, workerRep: null, approver: null }]
+  });
+}
+
+function criteriaSheet(rows: readonly RiskV0Row[]): XlsxSpecSheet {
+  const used = SCALE_IDS.filter((id) => rows.some((r) => r.scaleId === id));
+  return finishSheet({
+    name: V0_SHEET_NAMES[1],
+    title: "판단기준·허용수준",
+    columns: [
+      { key: "scaleId", header: "척도 ID", width: 16 },
+      { key: "method", header: "방법", width: 18 },
+      { key: "rule", header: "등급 규칙", width: 40, wrap: true },
+      { key: "verification", header: "규칙 검증", width: 12 },
+      { key: "acceptableLevel", header: "허용 가능 위험성 수준(사람 기입)", width: 30, wrap: true }
+    ],
+    rows: used.map((id) => ({
+      scaleId: id,
+      method: getScale(id)?.method ?? "",
+      rule: SCALE_RULE_TEXT[id],
+      verification: getScale(id)?.needsVerification ? "미검증" : "확인",
+      acceptableLevel: null
+    }))
+  });
+}
+
+function surveySheet(rows: readonly RiskV0Row[]): XlsxSpecSheet {
+  return finishSheet({
+    name: V0_SHEET_NAMES[2],
+    title: "사전조사·유해위험요인 파악",
+    columns: [
+      { key: "hazardId", header: "위험요인 ID", width: 14 },
+      { key: "location", header: "장소", width: 14 },
+      { key: "process", header: "공정", width: 14 },
+      { key: "task", header: "작업", width: 16 },
+      { key: "equipment", header: "설비·물질", width: 14 },
+      { key: "hazardCategory", header: "유해위험요인 분류", width: 14 },
+      { key: "cause", header: "원인", width: 20, wrap: true },
+      { key: "accidentType", header: "사고유형", width: 12 },
+      { key: "hazard", header: "위험한 상황과 결과", width: 36, wrap: true },
+      { key: "identificationMethod", header: "파악 방법", width: 14 },
+      { key: "workerReported", header: "근로자 제보", width: 10 }
+    ],
+    rows: rows.map((r) => ({
+      hazardId: r.hazardId,
+      location: r.location,
+      process: r.process,
+      task: r.task,
+      equipment: r.equipment,
+      hazardCategory: r.hazardCategory,
+      cause: r.cause,
+      accidentType: r.accidentType,
+      hazard: r.hazard,
+      identificationMethod: r.identificationMethod,
+      workerReported: yesNo(r.workerReported)
+    }))
+  });
+}
+
+function assessmentSheet(rows: readonly RiskV0Row[]): XlsxSpecSheet {
+  const rawKeys = rawKeysOf(rows);
+  const columns: XlsxSpecColumn[] = [
+    { key: "hazardId", header: "위험요인 ID", width: 14 },
+    { key: "location", header: "장소", width: 12 },
+    { key: "process", header: "공정", width: 12 },
+    { key: "task", header: "작업", width: 14 },
+    { key: "hazard", header: "위험한 상황과 결과", width: 36, wrap: true },
+    { key: "currentControls", header: "현재 안전조치", width: 28, wrap: true },
+    { key: "method", header: "방법", width: 14 },
+    { key: "scaleId", header: "척도 ID", width: 14 },
+    ...rawKeys.map((k) => ({ key: `raw:${k}`, header: RAW_KEY_LABELS[k] ?? k, width: 12 })),
+    { key: "grade", header: "척도 등급(참고)", width: 10 },
+    { key: "acceptable", header: "허용 여부", width: 10 },
+    { key: "controlMeasure", header: "감소대책", width: 32, wrap: true },
+    { key: "controlStage", header: "대책 단계", width: 12 },
+    { key: "legalRequirement", header: "법령 사항", width: 20, wrap: true },
+    { key: "interimMeasure", header: "잠정조치", width: 20, wrap: true },
+    { key: "sourceAnchor", header: "원문 위치", width: 20 }
+  ];
+  const base = { name: V0_SHEET_NAMES[3], title: "위험성평가표", columns };
+  const dataStart = headerRowNumber(base) + 1;
+  return finishSheet({
+    ...base,
+    freeze: `B${dataStart}`,
+    validations: [
+      listValidation(columns, "acceptable", Object.values(ACCEPTABLE_LABELS), dataStart, rows.length),
+      listValidation(
+        columns,
+        "method",
+        SCALE_IDS.map((id) => getScale(id)?.method ?? id),
+        dataStart,
+        rows.length
+      ),
+      listValidation(columns, "controlStage", Object.values(CONTROL_STAGE_LABELS), dataStart, rows.length)
+    ],
+    rows: rows.map((r) => {
+      const out: Record<string, FillValue | undefined> = {
+        hazardId: r.hazardId,
+        location: r.location,
+        process: r.process,
+        task: r.task,
+        hazard: r.hazard,
+        currentControls: r.currentControls,
+        method: r.method,
+        scaleId: r.scaleId,
+        grade: gradeOf(r.scaleId, r.raw).grade,
+        acceptable: ACCEPTABLE_LABELS[r.acceptable],
+        controlMeasure: r.controlMeasure,
+        controlStage: r.controlStage ? CONTROL_STAGE_LABELS[r.controlStage] : null,
+        legalRequirement: r.legalRequirement,
+        interimMeasure: r.interimMeasure,
+        sourceAnchor: r.sourceAnchor ? `${r.sourceAnchor.fileSha12}:${r.sourceAnchor.sheet}!${r.sourceAnchor.cell}` : null
+      };
+      for (const k of rawKeys) out[`raw:${k}`] = toFillValue(r.raw[k]);
+      return out;
+    })
+  });
+}
+
+function actionSheet(rows: readonly RiskV0Row[]): XlsxSpecSheet {
+  const residualKeys = rawKeysOf(rows.map((r) => ({ scaleId: r.scaleId, raw: r.residualRaw })));
+  return finishSheet({
+    name: V0_SHEET_NAMES[4],
+    title: "감소대책 실행",
+    columns: [
+      { key: "hazardId", header: "위험요인 ID", width: 14 },
+      { key: "controlMeasure", header: "감소대책", width: 32, wrap: true },
+      { key: "controlStage", header: "대책 단계", width: 12 },
+      { key: "owner", header: "담당", width: 12 },
+      { key: "due", header: "예정일", width: 12 },
+      { key: "completedDate", header: "완료일", width: 12 },
+      ...residualKeys.map((k) => ({ key: `residual:${k}`, header: `개선 후 ${RAW_KEY_LABELS[k] ?? k}`, width: 12 })),
+      { key: "verificationChecker", header: "확인자", width: 12 },
+      { key: "verificationDate", header: "확인 일자", width: 12 },
+      { key: "workerRepConfirmed", header: "근로자대표 확인", width: 12 }
+    ],
+    rows: rows.map((r) => {
+      const out: Record<string, FillValue | undefined> = {
+        hazardId: r.hazardId,
+        controlMeasure: r.controlMeasure,
+        controlStage: r.controlStage ? CONTROL_STAGE_LABELS[r.controlStage] : null,
+        owner: r.owner,
+        due: r.due,
+        completedDate: r.completedDate,
+        verificationChecker: r.verificationChecker,
+        verificationDate: r.verificationDate,
+        workerRepConfirmed: yesNo(r.workerRepConfirmed)
+      };
+      for (const k of residualKeys) out[`residual:${k}`] = toFillValue(r.residualRaw?.[k]);
+      return out;
+    })
+  });
+}
+
+function participationSheet(): XlsxSpecSheet {
+  return finishSheet({
+    name: V0_SHEET_NAMES[5],
+    title: "근로자 참여 기록(고시 제6조)",
+    columns: [
+      { key: "step", header: "참여 단계", width: 36, wrap: true },
+      { key: "date", header: "일자", width: 12 },
+      { key: "participants", header: "참여 근로자", width: 24, wrap: true },
+      { key: "how", header: "참여 방법", width: 20, wrap: true },
+      { key: "note", header: "비고", width: 20, wrap: true }
+    ],
+    rows: PARTICIPATION_STEPS.map((step) => ({ step }))
+  });
+}
+
+function sharingSheet(): XlsxSpecSheet {
+  return finishSheet({
+    name: V0_SHEET_NAMES[6],
+    title: "공유 기록(고시 제13조)",
+    columns: [
+      { key: "item", header: "공유 사항", width: 36, wrap: true },
+      { key: "date", header: "일자", width: 12 },
+      { key: "how", header: "방법(게시·주지 등)", width: 20, wrap: true },
+      { key: "audience", header: "대상", width: 20, wrap: true },
+      { key: "note", header: "비고", width: 20, wrap: true }
+    ],
+    rows: SHARING_ITEMS.map((item) => ({ item }))
+  });
+}
+
+function meetingSheet(): XlsxSpecSheet {
+  return finishSheet({
+    name: V0_SHEET_NAMES[7],
+    title: "회의·결정",
+    columns: [
+      { key: "date", header: "일자", width: 12 },
+      { key: "agenda", header: "안건", width: 28, wrap: true },
+      { key: "decision", header: "결정", width: 32, wrap: true },
+      { key: "hazardIds", header: "관련 위험요인 ID", width: 20, wrap: true },
+      { key: "note", header: "비고", width: 20, wrap: true }
+    ]
+  });
+}
+
+/** 회차 자료로 v0 서식 spec 을 만든다. 입력은 읽기만 한다. */
+export function buildV0WorkbookSpec(meta: V0WorkbookMeta, rows: readonly RiskV0Row[]): XlsxSpec {
+  return {
+    sheets: [
+      coverSheet(meta),
+      criteriaSheet(rows),
+      surveySheet(rows),
+      assessmentSheet(rows),
+      actionSheet(rows),
+      participationSheet(),
+      sharingSheet(),
+      meetingSheet()
+    ]
+  };
+}

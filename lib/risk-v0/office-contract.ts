@@ -173,3 +173,35 @@ export interface MeetingSnapshot {
   deferred?: MeetingDeferred[];
   bestPractices?: MeetingBestPractice[];
 }
+
+// ── make_xlsx_from_spec_bytes 입력 ────────────────────────────
+// 원본: src/lib/office/xlsx/make.ts (XlsxSpecColumn~XlsxSpec), src/lib/office/xlsx/fill.ts (FillValue)
+// 엔진 zod 상한(tools/k-labor/groups/office.mjs): 시트 ≤50 · 열 ≤200 · 머리행 ≤20 · 유효성 ≤200(목록 ≤100) · 행 ≤50,000
+
+export type FillValue = string | number | boolean | null;
+
+export interface XlsxSpecColumn {
+  key: string;
+  header: string;
+  width?: number;
+  wrap?: boolean;
+}
+
+export interface XlsxSpecSheet {
+  name: string;
+  /** 1행 제목. 있으면 열 수만큼 병합한다. */
+  title?: string;
+  columns: XlsxSpecColumn[];
+  /** 열 머리행 위에 넣을 추가 머리행. 칸마다 글자 또는 null. */
+  headerRows?: (string | null)[][];
+  merges?: string[];
+  validations?: { range: string; list: string[] }[];
+  /** 틀고정: 고정되지 않은 첫 칸 주소(예 'B3') */
+  freeze?: string;
+  print?: { orientation: "landscape" | "portrait"; paper: "A4"; fitToWidth?: number; printTitlesRows?: string };
+  rows?: Record<string, FillValue | undefined>[];
+}
+
+export interface XlsxSpec {
+  sheets: XlsxSpecSheet[];
+}
