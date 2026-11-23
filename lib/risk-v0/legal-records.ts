@@ -1,0 +1,149 @@
+// 법정 기록(FR-13) — 근로자 참여(ra_participation)·공유(ra_sharing) 입력의 값 목록과 검사.
+// 값 목록은 013 의 check 와 같고, 표시 이름은 013 주석(2026-11-23 법제처 원문 대조)의 구절이다.
+//   · 참여 단계: 고시 제6조① 1~4호 · 참여 방법: 시행규칙 제37조의2(사업장 순회 점검이 기본, 설문·면담·그 밖의 방법)
+//   · 공유 시점: 시행규칙 제37조의3(실시 전 = 일정, 실시 후 = 결과) · 공유 방법: 고시 제17조① 1~7호 · ② 신규·작업 변경 근로자
+// ★ 근로자 실명은 받지 않는다(PRD §13-3 미결 — 이번엔 역할·인원수만). 이름 칸으로 보이는 키가 오면 거절한다.
+import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
+
+export const PARTICIPATION_METHODS = [
+  { key: "site_walkthrough", label: "사업장 순회 점검" },
+  { key: "survey", label: "설문조사" },
+  { key: "interview", label: "면담" },
+  { key: "other", label: "그 밖의 방법" }
+] as const;
+
+export const SHARING_TIMINGS = [
+  { key: "before", label: "실시 전(일정)" },
+  { key: "after", label: "실시 후(결과)" }
+] as const;
+
+export const SHARING_METHODS = [
+  { key: "safety_education", label: "안전보건교육" },
+  { key: "briefing_session", label: "설명회" },
+  { key: "posting", label: "사업장 게시" },
+  { key: "document", label: "문서 전달" },
+  { key: "periodic_meeting", label: "작업 전 안전점검회의 등 정기 회의" },
+  { key: "electronic", label: "전자적 방법" },
+  { key: "other_explicit", label: "그 밖에 입증 가능한 명시적 방법" }
+] as const;
+
+export { PARTICIPATION_STAGES };
+
+/** 실명·명부로 보이는 입력 키 — 받지 않는다 */
+export const NAME_KEYS = ["participantNames", "participants", "names", "workerNames", "rosterRef", "roster", "audienceNames"] as const;
+
+const keys = <T extends readonly { key: string }[]>(list: T) => list.map((x) => x.key) as string[];
+
+export type RecordError = { field: string; message: string };
+
+function dateTime(value: unknown): string | null {
+  const text = String(value ?? "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/u.test(text)) return `${text}T00:00:00+09:00`;
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/u.test(text) && !Number.isNaN(Date.parse(text))) return text;
+  return null;
+}
+
+function count(value: unknown, required: boolean): number | null | undefined {
+  if (value === undefined || value === null || value === "") return required ? undefined : null;
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 && n <= 100000 ? n : undefined;
+}
+
+function tri(value: unknown): boolean | null | undefined {
+  if (value === undefined || value === null || value === "") return null;
+  if (value === true || value === "true") return true;
+  if (value === false || value === "false") return false;
+  return undefined;
+}
+
+const short = (value: unknown, max: number) => String(value ?? "").trim().slice(0, max);
+
+export function nameKeysIn(body: Record<string, unknown>): string[] {
+  return NAME_KEYS.filter((k) => k in body);
+}
+
+export type ParticipationInput = {
+  stage: string;
+  method: string;
+  method_detail: string;
+  walkthrough_exception_reason: string | null;
+  held_at: string;
+  participant_count: number;
+  participant_roles: string;
+  worker_rep_requested: boolean | null;
+  worker_rep_participated: boolean | null;
+  note: string;
+};
+
+export function parseParticipation(body: Record<string, unknown>): { value: ParticipationInput } | { errors: RecordError[] } {
+  const errors: RecordError[] = [];
+  if (!keys(PARTICIPATION_STAGES).includes(String(body.stage))) errors.push({ field: "stage", message: "참여 단계는 고시 제6조① 네 단계 중 하나" });
+  if (!keys(PARTICIPATION_METHODS).includes(String(body.method))) errors.push({ field: "method", message: "참여 방법은 순회 점검·설문조사·면담·그 밖의 방법" });
+  const heldAt = dateTime(body.heldAt);
+  if (!heldAt) errors.push({ field: "heldAt", message: "일시는 YYYY-MM-DD 또는 시간대가 붙은 ISO 시각" });
+  const participants = count(body.participantCount, true);
+  if (participants === undefined || participants === null) errors.push({ field: "participantCount", message: "참여 인원(0 이상 정수)이 필요하다" });
+  const requested = tri(body.workerRepRequested);
+  const participated = tri(body.workerRepParticipated);
+  if (requested === undefined) errors.push({ field: "workerRepRequested", message: "근로자대표 요구 여부는 true·false·빈칸" });
+  if (participated === undefined) errors.push({ field: "workerRepParticipated", message: "근로자대표 참여 여부는 true·false·빈칸" });
+  const detail = short(body.methodDetail, 500);
+  if (body.method === "other" && !detail) errors.push({ field: "methodDetail", message: "그 밖의 방법이면 방법을 적는다" });
+  if (errors.length) return { errors };
+  return {
+    value: {
+      stage: String(body.stage),
+      method: String(body.method),
+      method_detail: detail,
+      walkthrough_exception_reason: short(body.walkthroughExceptionReason, 1000) || null,
+      held_at: heldAt!,
+      participant_count: participants as number,
+      participant_roles: short(body.participantRoles, 200),
+      worker_rep_requested: requested as boolean | null,
+      worker_rep_participated: participated as boolean | null,
+      note: short(body.note, 2000)
+    }
+  };
+}
+
+export type SharingInput = {
+  timing: string;
+  method: string;
+  method_detail: string;
+  shared_at: string;
+  audience: string;
+  audience_count: number | null;
+  for_new_or_changed_workers: boolean;
+  evidence_refs: string[];
+  note: string;
+};
+
+export function parseSharing(body: Record<string, unknown>): { value: SharingInput } | { errors: RecordError[] } {
+  const errors: RecordError[] = [];
+  if (!keys(SHARING_TIMINGS).includes(String(body.timing))) errors.push({ field: "timing", message: "공유 시점은 before(실시 전)·after(실시 후)" });
+  if (!keys(SHARING_METHODS).includes(String(body.method))) errors.push({ field: "method", message: "공유 방법은 고시 제17조① 일곱 가지 중 하나" });
+  const sharedAt = dateTime(body.sharedAt);
+  if (!sharedAt) errors.push({ field: "sharedAt", message: "일시는 YYYY-MM-DD 또는 시간대가 붙은 ISO 시각" });
+  const audience = short(body.audience, 200);
+  if (!audience) errors.push({ field: "audience", message: "대상(직무·부서 등, 이름 아님)이 필요하다" });
+  const audienceCount = count(body.audienceCount, false);
+  if (audienceCount === undefined) errors.push({ field: "audienceCount", message: "대상 인원은 0 이상 정수" });
+  const detail = short(body.methodDetail, 500);
+  if (body.method === "other_explicit" && !detail) errors.push({ field: "methodDetail", message: "그 밖의 방법이면 방법을 적는다" });
+  const evidence = Array.isArray(body.evidenceRefs) ? body.evidenceRefs.map((v) => String(v ?? "").trim()).filter(Boolean) : [];
+  if (evidence.length > 10 || evidence.some((v) => v.length > 500)) errors.push({ field: "evidenceRefs", message: "증빙은 10개, 각 500자 이내" });
+  if (errors.length) return { errors };
+  return {
+    value: {
+      timing: String(body.timing),
+      method: String(body.method),
+      method_detail: detail,
+      shared_at: sharedAt!,
+      audience,
+      audience_count: audienceCount as number | null,
+      for_new_or_changed_workers: body.forNewOrChangedWorkers === true || body.forNewOrChangedWorkers === "true",
+      evidence_refs: evidence,
+      note: short(body.note, 2000)
+    }
+  };
+}

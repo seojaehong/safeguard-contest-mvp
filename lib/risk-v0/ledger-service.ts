@@ -9,6 +9,7 @@
 import { ACTION_TRANSITIONS, CONTROL_STAGES, transitionError } from "@/lib/risk-v0/action-status";
 import { artifactPath, assertStoragePath, sourcePath, type RiskFileStore } from "@/lib/risk-v0/file-store";
 import { matchHazardIds, type IdMatchResult } from "@/lib/risk-v0/id-match";
+import { nameKeysIn, parseParticipation, parseSharing } from "@/lib/risk-v0/legal-records";
 import { assertLedgerScope, LedgerScopeError, type LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
 import { LedgerStoreError, type AssessmentRow, type BindingRow, type ActionRow, type CycleRow, type DecisionRow, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
 import type { ExtractXlsxRowsResult, FillXlsxData, InspectXlsxData, XlsxRaw, XlsxSheetInfo } from "@/lib/risk-v0/office-contract";
@@ -71,6 +72,17 @@ export class LedgerServiceError extends Error {
 }
 
 const DECISION_STATUS: readonly DecisionRow["status"][] = ["adopted", "modified", "deferred", "rejected"];
+
+/** 013 의 roster_ref(명부 참조) 칸은 API 로 내보내지 않는다(실명 수용 여부 미결) */
+function withoutRoster<T extends object>(row: T): T {
+  const { roster_ref: _roster, ...rest } = row as T & { roster_ref?: unknown };
+  return rest as T;
+}
+
+function refuseNames(body: Record<string, unknown>): void {
+  const found = nameKeysIn(body);
+  if (found.length) throw new LedgerServiceError(400, "NAMES_NOT_ACCEPTED", `근로자 실명·명부는 받지 않는다(역할·인원수만): ${found.join(", ")}`);
+}
 
 const MAX_SHEETS = 12;
 const ASSESSMENT_TYPES = ["initial", "regular", "ad_hoc", "continuous"] as const;
@@ -869,6 +881,43 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       return {
         actions: actions.map((a) => ({ ...a, allowedNext: ACTION_TRANSITIONS[a.status], events: events.filter((e) => e.action_id === a.id) }))
       };
+    },
+
+    /** 근로자 참여 기록(FR-13, 고시 제6조·시행규칙 제37조의2). 역할·인원수만 — 실명·명부 키는 거절(PRD §13-3 미결). 확정 뒤에도 추가만(013 'append'). */
+    async addParticipation(userId: string, scope: Scope, cycleId: string, body: Record<string, unknown>) {
+      await guard(userId, scope);
+      await cycleIn(scope, cycleId);
+      refuseNames(body);
+      const parsed = parseParticipation(body);
+      if ("errors" in parsed) throw new LedgerServiceError(400, "BAD_INPUT", parsed.errors.map((e) => e.message).join(" · "), { errors: parsed.errors });
+      const participation = await store
+        .insertParticipation(scope, { ...parsed.value, cycle_id: cycleId, created_by: userId } as Parameters<LedgerStore["insertParticipation"]>[1])
+        .catch((error) => {
+          throw storeErrorToService(error);
+        });
+      return { participation: withoutRoster(participation) };
+    },
+
+    /** 근로자 공유 기록(FR-13, 시행규칙 제37조의3·고시 제17조). 대상은 직무·부서 글(이름 아님). 확정 뒤에도 추가만. */
+    async addSharing(userId: string, scope: Scope, cycleId: string, body: Record<string, unknown>) {
+      await guard(userId, scope);
+      await cycleIn(scope, cycleId);
+      refuseNames(body);
+      const parsed = parseSharing(body);
+      if ("errors" in parsed) throw new LedgerServiceError(400, "BAD_INPUT", parsed.errors.map((e) => e.message).join(" · "), { errors: parsed.errors });
+      const sharing = await store
+        .insertSharing(scope, { ...parsed.value, evidence_refs: parsed.value.evidence_refs as unknown as Json, cycle_id: cycleId, created_by: userId } as Parameters<LedgerStore["insertSharing"]>[1])
+        .catch((error) => {
+          throw storeErrorToService(error);
+        });
+      return { sharing };
+    },
+
+    async listRecords(userId: string, scope: Scope, cycleId: string) {
+      await guard(userId, scope);
+      await cycleIn(scope, cycleId);
+      const [participation, sharing] = await Promise.all([store.listParticipation(scope, cycleId), store.listSharing(scope, cycleId)]);
+      return { participation: participation.map(withoutRoster), sharing };
     },
 
     async listDecisions(userId: string, scope: Scope, cycleId: string) {

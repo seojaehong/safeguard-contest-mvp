@@ -100,6 +100,12 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
             }))
           }
         };
+      case "POST participation":
+        return { status: 201, body: { ok: true, ...(await service.addParticipation(userId, scopeOf(body), str(body.cycleId), body)) } };
+      case "POST sharing":
+        return { status: 201, body: { ok: true, ...(await service.addSharing(userId, scopeOf(body), str(body.cycleId), body)) } };
+      case "GET records":
+        return { status: 200, body: { ok: true, ...(await service.listRecords(userId, scopeOf(query), str(query.cycleId))) } };
       case "GET decisions":
         return { status: 200, body: { ok: true, ...(await service.listDecisions(userId, scopeOf(query), str(query.cycleId))) } };
       case "GET quality":

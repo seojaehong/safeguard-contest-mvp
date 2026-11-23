@@ -203,7 +203,8 @@ describe("확정 — 품질 점검을 서버가 다시 계산해 확정 기록�
     await ctx.api(USER_A, "PATCH", `cycles/${cycleId}`, { ...A, conductedFrom: "2026-11-01", personInCharge: "합성 담당" });
     const rowId = await addRow(ctx, cycleId, { hazard: "합성 위험요인", controlMeasure: "합성 대책", owner: "합성 담당", due: "2026-12-31" }, { riskLevel: 6 });
     await ctx.api(USER_A, "PATCH", `assessments/${rowId}`, { ...A, acceptable: "unacceptable" });
-    ctx.ledger.tables.participation.push({ id: randomUUID(), organization_id: ORG_A, site_id: SITE_A, cycle_id: cycleId, stage: "hazard_identification", method: "site_walkthrough", method_detail: "", walkthrough_exception_reason: null, held_at: "2026-11-02T00:00:00Z", participant_count: 3, participant_roles: "생산직", worker_rep_requested: null, worker_rep_participated: null, note: "", created_at: "2026-11-02T00:00:00Z" });
+    const p = await ctx.api(USER_A, "POST", "participation", { ...A, cycleId, stage: "hazard_identification", method: "site_walkthrough", heldAt: "2026-11-02", participantCount: 3, participantRoles: "생산직" });
+    expect(p.status).toBe(201);
     const res = await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자" });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.quality).toMatchObject({ policy: "block", reasonRecorded: false, summary: { required: 0 } });
@@ -308,5 +309,72 @@ describe("조치 상태(FR-07) — ra_action_events 이력으로만, 허용 전�
     const ids = ruleIds((await ctx.api(USER_A, "GET", "quality", {}, `${QA}&cycleId=${cycleId}`)).body);
     expect(ids.has("RQ-R06")).toBe(true);
     expect(ids.has("RQ-R02")).toBe(false); // 조치 행이 있으면 대책 있음
+  });
+});
+
+// ── 참여·공유 기록 ──────────────────────────────────────────
+
+describe("법정 기록(FR-13) — 참여·공유, 역할·인원수만", () => {
+  it("4단계 참여·실시 전/후 공유를 넣으면 참여·공유 규칙이 사라지고, 조회로 돌아온다", async () => {
+    const ctx = setup();
+    const cycleId = await newCycle(ctx, "2026 정기");
+    await addRow(ctx, cycleId, { hazard: "합성 위험요인" });
+    const stages = ["hazard_identification", "risk_determination", "control_planning", "post_control_check"];
+    for (const [i, stage] of stages.entries()) {
+      const res = await ctx.api(USER_A, "POST", "participation", {
+        ...A,
+        cycleId,
+        stage,
+        method: i === 0 ? "site_walkthrough" : "interview",
+        heldAt: `2026-11-0${i + 2}`,
+        participantCount: 4,
+        participantRoles: "생산직 3·정비 1",
+        workerRepRequested: i === 0 ? false : ""
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+    }
+    for (const body of [
+      { timing: "before", method: "posting", sharedAt: "2026-10-30", audience: "생산팀 전원", audienceCount: 20 },
+      { timing: "after", method: "periodic_meeting", sharedAt: "2026-11-21T08:30:00+09:00", audience: "생산팀·정비팀", forNewOrChangedWorkers: true, evidenceRefs: ["합성 회의록"] }
+    ]) {
+      const res = await ctx.api(USER_A, "POST", "sharing", { ...A, cycleId, ...body });
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+    }
+    const ids = ruleIds((await ctx.api(USER_A, "GET", "quality", {}, `${QA}&cycleId=${cycleId}`)).body);
+    for (const id of ["RQ-P01", "RQ-P02", "RQ-P03", "RQ-P04", "RQ-S01", "RQ-S02", "RQ-S03"]) expect(ids.has(id), id).toBe(false);
+    const records = await ctx.api(USER_A, "GET", "records", {}, `${QA}&cycleId=${cycleId}`);
+    expect(records.body.participation).toHaveLength(4);
+    expect(records.body.sharing).toHaveLength(2);
+    const row = (records.body.participation as Record<string, unknown>[])[0];
+    expect(row).not.toHaveProperty("roster_ref");
+    expect(Object.keys(row).some((k) => /name/iu.test(k))).toBe(false);
+  });
+
+  it("실명·명부 키는 400 NAMES_NOT_ACCEPTED, 잘못된 값은 400 + 칸별 오류", async () => {
+    const ctx = setup();
+    const cycleId = await newCycle(ctx, "2026 정기");
+    const base = { ...A, cycleId, stage: "hazard_identification", method: "site_walkthrough", heldAt: "2026-11-02", participantCount: 1 };
+    for (const key of ["participantNames", "rosterRef", "names"]) {
+      const res = await ctx.api(USER_A, "POST", "participation", { ...base, [key]: ["합성 홍길동"] });
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe("NAMES_NOT_ACCEPTED");
+    }
+    const bad = await ctx.api(USER_A, "POST", "participation", { ...base, stage: "x", heldAt: "어제", participantCount: -1 });
+    expect(bad.status).toBe(400);
+    expect((bad.body.errors as { field: string }[]).map((e) => e.field).sort()).toEqual(["heldAt", "participantCount", "stage"]);
+    expect((await ctx.api(USER_A, "POST", "sharing", { ...A, cycleId, timing: "after", method: "other_explicit", sharedAt: "2026-11-02", audience: "x" })).status).toBe(400);
+    expect((await ctx.api(USER_A, "POST", "sharing", { ...A, cycleId, timing: "after", method: "posting", sharedAt: "2026-11-02", audience: " " })).status).toBe(400);
+    expect(ctx.ledger.tables.participation).toHaveLength(0);
+    expect(ctx.ledger.tables.sharing).toHaveLength(0);
+  });
+
+  it("확정 뒤에도 추가(013 append) · 다른 조직 403 · 남의 회차 404", async () => {
+    const ctx = setup();
+    const cycleId = await confirmedCycleWithRows(ctx);
+    const body = { ...A, cycleId, timing: "after", method: "electronic", sharedAt: "2026-11-24", audience: "전 직원" };
+    expect((await ctx.api(USER_A, "POST", "sharing", body)).status).toBe(201);
+    expect((await ctx.api(USER_B, "POST", "sharing", body)).status).toBe(403);
+    expect((await ctx.api(USER_B, "GET", "records", {}, `${QA}&cycleId=${cycleId}`)).status).toBe(403);
+    expect((await ctx.api(USER_A, "POST", "sharing", { ...body, cycleId: randomUUID() })).status).toBe(404);
   });
 });
