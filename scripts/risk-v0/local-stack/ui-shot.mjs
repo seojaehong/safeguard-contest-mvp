@@ -63,6 +63,8 @@ try {
   await actionsBox.getByLabel("완료 예정일").fill("2026-12-31");
   await actionsBox.getByRole("button", { name: "조치 추가" }).click();
   await actionsBox.getByText("합성 감소대책").waitFor({ timeout: 30000 });
+  await actionsBox.getByRole("button", { name: "진행(으)로" }).click();
+  await actionsBox.getByText(/^진행 · 합성 감소대책.*이력 1/).waitFor({ timeout: 30000 });
   const records = page.getByTestId("risk-records");
   await records.getByLabel("일자").first().fill("2026-11-20");
   await records.getByLabel("인원").first().fill("4");

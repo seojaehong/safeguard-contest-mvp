@@ -206,12 +206,11 @@ check("바인딩 칸·ID 열만 값이 바뀜(넣은 행 위)", unexpected.lengt
 const idCol = exp.body.plan.idColumn;
 const styleUnexpected = main.styleChanged.filter(above).filter((a) => !a.startsWith(idCol) || /\d+$/.exec(a) === null);
 check("칸 서식(글꼴·채우기·테두리·표시형식·맞춤)은 ID 열 밖에서 그대로(넣은 행 위)", styleUnexpected.length === 0, styleUnexpected.slice(0, 10));
-// 행을 넣으면 인쇄영역 끝 행이 넣은 수만큼 늘어나는 것이 맞다 — 원본 인쇄영역 끝 행을 그만큼 민 값과 비교한다($ 표기는 무시)
+// 행을 넣으면 인쇄영역 끝 행이 넣은 수만큼 늘어나는 것이 맞다 — 원본 인쇄영역 끝 행을 그만큼 민 값과 글자 그대로($ 포함) 비교한다
 const insertedCount = exp.body.preserved.insertedRows?.count ?? 0;
-const normName = (n) => n.replace(/\$/g, "");
 const shiftPrintArea = (n) => (insertedCount > 0 && n.startsWith("_xlnm.Print_Area|") ? n.replace(/(\d+)$/, (m) => String(Number(m) + insertedCount)) : n);
-const namesExpected = cmp.definedNames.before.map((n) => normName(shiftPrintArea(n)));
-const namesAfter = cmp.definedNames.after.map(normName);
+const namesExpected = cmp.definedNames.before.map(shiftPrintArea);
+const namesAfter = cmp.definedNames.after;
 const namesOk = namesExpected.length === namesAfter.length && namesExpected.every((n, i) => n === namesAfter[i]);
 check("인쇄영역 이름정의(넣은 행만큼 끝 행 연장)", namesOk, { insertedRows: insertedCount, before: cmp.definedNames.before, after: cmp.definedNames.after });
 check("잃은 zip 부품", cmp.parts.lost.length === 0, cmp.parts.lost);
