@@ -38,7 +38,7 @@ export type ActionRow = {
   control_stage: "elimination" | "engineering" | "administrative" | "ppe" | null;
   owner: string;
   due_on: string | null;
-  status: "planned" | "in_progress" | "evidence_submitted" | "effect_verified" | "redo";
+  status: "planned" | "in_progress" | "evidence_submitted" | "effect_verified" | "redo" | "on_hold";
   started_on: string | null;
   evidence_refs: Json;
   effect_checked_on: string | null;

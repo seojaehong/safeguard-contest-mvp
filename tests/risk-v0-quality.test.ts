@@ -148,6 +148,18 @@ describe("품질 점검(FR-12) — 결정적 규칙", () => {
     expect(ids(input).has("RQ-R08")).toBe(false);
   });
 
+  it("보류(on_hold) 조치도 기한이 지나면 RQ-R08 경고가 남고, 메시지에 보류 중임을 밝힌다 · 기한 전이면 없다", () => {
+    const input = clean();
+    input.actions[0].dueOn = "2026-11-01";
+    input.actions[0].status = "on_hold";
+    const r08 = evaluateQuality(input).filter((f) => f.ruleId === "RQ-R08");
+    expect(r08).toHaveLength(1);
+    expect(r08[0].level).toBe("warning");
+    expect(r08[0].message).toMatch(/\(보류 중\)\. 확인 필요$/u);
+    input.actions[0].dueOn = "2026-12-31";
+    expect(ids(input).has("RQ-R08")).toBe(false);
+  });
+
   it("효과 확인된 조치는 기한이 지나도 경과로 보지 않는다", () => {
     const input = clean();
     input.actions[0].dueOn = "2026-01-01";

@@ -275,12 +275,31 @@ describe("조치 상태(FR-07) — ra_action_events 이력으로만, 허용 전�
     const ctx = setup();
     const { actionId } = await actionOn(ctx);
     expect((await move(ctx, actionId, { toStatus: "effect_verified", checkedBy: "x", checkedOn: "2026-11-23" })).status).toBe(422);
-    expect((await move(ctx, actionId, { toStatus: "on_hold" })).status).toBe(422);
+    expect((await move(ctx, actionId, { toStatus: "paused" })).status).toBe(422);
     await move(ctx, actionId, { toStatus: "in_progress" });
     expect((await move(ctx, actionId, { toStatus: "evidence_submitted" })).status).toBe(422);
     await move(ctx, actionId, { toStatus: "evidence_submitted", evidenceRefs: ["합성 점검표"] });
     expect((await move(ctx, actionId, { toStatus: "effect_verified" })).status).toBe(422);
     expect(ctx.ledger.tables.actionEvents).toHaveLength(2);
+  });
+
+  it("보류: 예정→보류→진행→보류→예정, 보류에서 증빙 제출은 422 · 증빙 제출 뒤 보류는 422 · 보류 중 다음 상태 = 예정·진행", async () => {
+    const ctx = setup();
+    const { cycleId, actionId } = await actionOn(ctx);
+    const held = await move(ctx, actionId, { toStatus: "on_hold" });
+    expect(held.status).toBe(201);
+    expect(held.body.action).toMatchObject({ status: "on_hold" });
+    const list = await ctx.api(USER_A, "GET", "actions", {}, `${QA}&cycleId=${cycleId}`);
+    expect((list.body.actions as { allowedNext: string[] }[])[0].allowedNext).toEqual(["planned", "in_progress"]);
+    expect((await move(ctx, actionId, { toStatus: "evidence_submitted", evidenceRefs: ["합성 사진"] })).status).toBe(422);
+    expect((await move(ctx, actionId, { toStatus: "in_progress" })).status).toBe(201);
+    expect((await move(ctx, actionId, { toStatus: "on_hold" })).status).toBe(201);
+    expect((await move(ctx, actionId, { toStatus: "planned" })).status).toBe(201);
+    await move(ctx, actionId, { toStatus: "in_progress" });
+    await move(ctx, actionId, { toStatus: "evidence_submitted", evidenceRefs: ["합성 사진"] });
+    expect((await move(ctx, actionId, { toStatus: "on_hold" })).status).toBe(422);
+    const events = ctx.ledger.tables.actionEvents.map((e) => `${e.from_status}>${e.to_status}`);
+    expect(events).toEqual(["planned>on_hold", "on_hold>in_progress", "in_progress>on_hold", "on_hold>planned", "planned>in_progress", "in_progress>evidence_submitted"]);
   });
 
   it("화면이 본 상태와 지금 상태가 다르면 409(동시 수정)", async () => {

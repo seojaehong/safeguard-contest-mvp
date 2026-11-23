@@ -6,9 +6,12 @@
 --     위험요인 id(hazard_id)는 그대로 잇고, 출처 행은 carried_from_assessment_id 로 가리킨다.
 --   · 확정 기록(FR-12·FR-14): 확정 때 서버가 다시 계산한 품질 점검 결과와, 필수 누락을 두고 확정한 사유를 둘 칸이 없다.
 --     확정 회차는 RA001 로 고칠 수 없으므로 이 두 칸은 status 를 confirmed 로 바꾸는 그 UPDATE 에 함께 실린다.
+--   · 조치 상태 「보류」(on_hold, 2026-11-23 재홍님 결정): 013 의 상태 check 세 개(ra_actions.status,
+--     ra_action_events.from_status·to_status)가 5상태만 받는다. 015 가 운영 미적용이라 여기서 그 셋을 6상태로 바꾼다.
+--     허용 전이(예정·진행·재조치 → 보류, 보류 → 예정·진행)는 앱 표(lib/risk-v0/action-status.ts)가 맡는다 — 013 과 같다.
 --
--- 원칙(013 과 같다): 추가형(칸·제약·함수·트리거 추가만, 기존 칸·제약은 바꾸지 않는다) · 복합 FK · restrict ·
---   확정 회차 불변은 013 트리거가 그대로 맡는다.
+-- 원칙(013 과 같다): 칸·제약·함수·트리거 추가가 기본 · 기존 제약은 위 상태 check 세 개만 바꾼다(값을 늘리기만, 기존 행은 그대로 통과) ·
+--   복합 FK · restrict · 확정 회차 불변은 013 트리거가 그대로 맡는다.
 
 begin;
 
@@ -63,5 +66,17 @@ end;
 $$;
 create trigger ra_assessments_carry_check before insert or update on ra_assessments
   for each row execute function ra_check_carry();
+
+-- ── 조치 상태 「보류」 ──
+-- 013 의 이름 없는 check 는 PostgreSQL 기본 이름(<표>_<칸>_check)이다. if exists 를 쓰지 않는다 — 이름이 다르면 멈춘다.
+alter table ra_actions drop constraint ra_actions_status_check;
+alter table ra_actions add constraint ra_actions_status_check
+  check (status in ('planned','in_progress','evidence_submitted','effect_verified','redo','on_hold'));
+alter table ra_action_events drop constraint ra_action_events_from_status_check;
+alter table ra_action_events add constraint ra_action_events_from_status_check
+  check (from_status in ('planned','in_progress','evidence_submitted','effect_verified','redo','on_hold'));
+alter table ra_action_events drop constraint ra_action_events_to_status_check;
+alter table ra_action_events add constraint ra_action_events_to_status_check
+  check (to_status in ('planned','in_progress','evidence_submitted','effect_verified','redo','on_hold'));
 
 commit;

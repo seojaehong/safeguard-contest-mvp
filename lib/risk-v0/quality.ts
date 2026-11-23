@@ -194,9 +194,11 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     }
   }
 
+  // 보류(on_hold)도 끝난 것이 아니다 — 기한이 지나면 그대로 경고한다(멈춘 사실을 메시지에 밝힌다)
   for (const action of input.actions) {
     if (action.dueOn && action.dueOn < input.today && !DONE_STATUS.has(action.status)) {
-      add("RQ-R08", "warning", { kind: "action", actionId: action.id, assessmentId: action.assessmentId }, `조치 「${action.measure.slice(0, 40)}」의 기한(${action.dueOn})이 지났는데 효과 확인 전입니다. 확인 필요`);
+      const held = action.status === "on_hold" ? "(보류 중)" : "";
+      add("RQ-R08", "warning", { kind: "action", actionId: action.id, assessmentId: action.assessmentId }, `조치 「${action.measure.slice(0, 40)}」의 기한(${action.dueOn})이 지났는데 효과 확인 전입니다${held}. 확인 필요`);
     }
   }
   return findings;

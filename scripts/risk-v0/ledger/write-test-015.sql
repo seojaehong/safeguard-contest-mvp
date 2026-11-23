@@ -9,7 +9,7 @@ declare
   marker constant text := 'RA015_WRITE_TEST_합성';
   org_a uuid; org_b uuid; site_a uuid; site_b uuid;
   cyc_a1 uuid; cyc_a2 uuid; cyc_a3 uuid; cyc_b uuid; haz_a uuid; haz_a2 uuid; haz_b uuid;
-  asm_a1 uuid; asm_a1b uuid; asm_b uuid; asm_draft uuid;
+  asm_a1 uuid; asm_a1b uuid; asm_b uuid; asm_draft uuid; act_draft uuid; act_conf uuid;
   passes text[] := '{}';
   fails text[] := '{}';
   st text;
@@ -121,6 +121,37 @@ begin
      where cycle_id = cyc_a2 and carried_from_assessment_id = asm_a1;
     passes := passes || 'L7'::text;
   exception when others then fails := fails || ('L7 ' || sqlerrm); end;
+
+  -- H1 양성: 초안 회차 조치 예정 → 보류(이력 한 줄 → 트리거가 현재 상태 갱신)
+  begin
+    insert into ra_actions (organization_id, site_id, cycle_id, assessment_id, measure) values (org_a, site_a, cyc_a2, asm_draft, '합성 대책') returning id into act_draft;
+    insert into ra_action_events (organization_id, site_id, cycle_id, action_id, from_status, to_status) values (org_a, site_a, cyc_a2, act_draft, 'planned', 'on_hold');
+    select status into st from ra_actions where id = act_draft;
+    if st = 'on_hold' then passes := passes || 'H1'::text; else fails := fails || ('H1 상태 ' || st); end if;
+  exception when others then fails := fails || ('H1 ' || sqlerrm); end;
+
+  -- H2 양성: 보류 → 진행(착수일이 찍힌다)
+  begin
+    insert into ra_action_events (organization_id, site_id, cycle_id, action_id, from_status, to_status) values (org_a, site_a, cyc_a2, act_draft, 'on_hold', 'in_progress');
+    if (select status = 'in_progress' and started_on is not null from ra_actions where id = act_draft) then passes := passes || 'H2'::text; else fails := fails || 'H2 진행·착수일 아님'::text; end if;
+  exception when others then fails := fails || ('H2 ' || sqlerrm); end;
+
+  -- H3 양성: 확정 회차 조치도 이력으로 보류(직접 UPDATE 는 013 이 막는다)
+  begin
+    insert into ra_actions (organization_id, site_id, cycle_id, assessment_id, measure) values (org_a, site_a, cyc_a1, asm_a1, '합성 확정 회차 대책') returning id into act_conf;
+    insert into ra_action_events (organization_id, site_id, cycle_id, action_id, from_status, to_status) values (org_a, site_a, cyc_a1, act_conf, 'planned', 'on_hold');
+    if (select status from ra_actions where id = act_conf) = 'on_hold' then passes := passes || 'H3'::text; else fails := fails || 'H3 확정 회차 보류 안 됨'::text; end if;
+  exception when others then fails := fails || ('H3 ' || sqlerrm); end;
+
+  -- H4 음성: 모르는 상태(조치·이력 모두)
+  begin
+    insert into ra_actions (organization_id, site_id, cycle_id, assessment_id, measure, status) values (org_a, site_a, cyc_a2, asm_draft, '합성', 'paused');
+    fails := fails || 'H4 모르는 조치 상태가 통과함'::text;
+  exception when check_violation then passes := passes || 'H4'::text; end;
+  begin
+    insert into ra_action_events (organization_id, site_id, cycle_id, action_id, from_status, to_status) values (org_a, site_a, cyc_a2, act_draft, 'in_progress', 'paused');
+    fails := fails || 'H4b 모르는 이력 상태가 통과함'::text;
+  exception when check_violation then passes := passes || 'H4b'::text; end;
 
   if cardinality(fails) = 0 then
     raise exception using errcode = 'RA0OK', message = 'RA015_WRITE_TEST_PASS ' || array_to_string(passes, ',');

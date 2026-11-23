@@ -106,8 +106,9 @@ if out="$(psql_file < "$MIG/014_risk_source_bindings.sql" 2>&1)"; then ok "014 �
 if out="$(psql_file < "$MIG/015_risk_cycle_lifecycle.sql" 2>&1)"; then ok "015 적용"; else ng "015 적용: $out"; fi
 c15="$(psql_cmd "select (select count(*) from information_schema.columns where table_name = 'ra_cycles' and column_name in ('confirm_quality','confirm_reason'))
   || '|' || (select count(*) from pg_constraint where conname = 'ra_assessments_carried_fk' and confdeltype = 'r')
-  || '|' || (select count(*) from pg_trigger where tgname = 'ra_assessments_carry_check')")"
-[ "$c15" = "2|1|1" ] && ok "015 점검 확정 칸 2·restrict FK 1·트리거 1 ($c15)" || ng "015 점검: $c15"
+  || '|' || (select count(*) from pg_trigger where tgname = 'ra_assessments_carry_check')
+  || '|' || (select count(*) from pg_constraint where conname in ('ra_actions_status_check','ra_action_events_from_status_check','ra_action_events_to_status_check') and pg_get_constraintdef(oid) like '%on_hold%')")"
+[ "$c15" = "2|1|1|3" ] && ok "015 점검 확정 칸 2·restrict FK 1·트리거 1·보류 상태 check 3 ($c15)" || ng "015 점검: $c15"
 w15="$(psql_file < "$HERE/write-test-015.sql" 2>&1)"
 echo "$w15" | grep -q "RA015_WRITE_TEST_PASS" && ok "015 쓰기 시험($(echo "$w15" | grep -o 'PASS [A-Z0-9a-z,]*'))" || ng "015 쓰기 시험: $w15"
 w13again="$(psql_file < "$HERE/write-test.sql" 2>&1)"
@@ -121,12 +122,40 @@ psql_cmd "insert into organizations (id, name) values ('00000000-0000-4000-8000-
 g15="$(psql_file < "$ROOT/supabase/rollback/015_risk_cycle_lifecycle.down.sql" 2>&1)"
 echo "$g15" | grep -q "되돌리기 중단" && [ "$(psql_cmd "select count(*) from information_schema.columns where table_name = 'ra_cycles' and column_name = 'confirm_reason'")" = "1" ] \
   && ok "015 되돌리기 가드(확정 기록 있으면 중단, 칸 유지)" || ng "015 되돌리기 가드: $g15"
-psql_cmd "delete from ra_cycles where cycle_label = '가드15';
+psql_cmd "delete from ra_cycles where cycle_label = '가드15';" > /dev/null
+# 보류 조치가 있어도 되돌리기는 멈춘다(초안 회차 조치라 시험 뒤 지울 수 있다)
+psql_cmd "insert into ra_cycles (organization_id, site_id, cycle_label, assessment_type)
+            values ('00000000-0000-4000-8000-00000000c1de', '00000000-0000-4000-8000-00000000c1df', '가드15보류', 'regular');
+          insert into ra_assessments (organization_id, site_id, cycle_id, hazard_text)
+            select organization_id, site_id, id, '합성' from ra_cycles where cycle_label = '가드15보류';
+          insert into ra_actions (organization_id, site_id, cycle_id, assessment_id, measure, status)
+            select a.organization_id, a.site_id, a.cycle_id, a.id, '합성 대책', 'on_hold' from ra_assessments a join ra_cycles c on c.id = a.cycle_id where c.cycle_label = '가드15보류';" > /dev/null
+g15h="$(psql_file < "$ROOT/supabase/rollback/015_risk_cycle_lifecycle.down.sql" 2>&1)"
+echo "$g15h" | grep -q "보류(on_hold)" && [ "$(psql_cmd "select count(*) from ra_actions where status = 'on_hold'")" = "1" ] \
+  && ok "015 되돌리기 가드(보류 조치 있으면 중단, 행 유지)" || ng "015 되돌리기 가드(보류): $g15h"
+psql_cmd "delete from ra_actions where measure = '합성 대책' and status = 'on_hold';
+          delete from ra_assessments where cycle_id in (select id from ra_cycles where cycle_label = '가드15보류');
+          delete from ra_cycles where cycle_label = '가드15보류';
           delete from sites where name = 'RA015_ROLLBACK_GUARD'; delete from organizations where name = 'RA015_ROLLBACK_GUARD';" > /dev/null
 if out="$(psql_file < "$ROOT/supabase/rollback/015_risk_cycle_lifecycle.down.sql" 2>&1)"; then ok "015 되돌리기"; else ng "015 되돌리기: $out"; fi
 gone15="$(psql_cmd "select (select count(*) from information_schema.columns where column_name in ('confirm_quality','confirm_reason','carried_from_assessment_id'))
-  || '|' || (select count(*) from pg_proc where proname = 'ra_check_carry') || '|' || (select count(*) from pg_constraint where conname = 'ra_assessments_site_scope_uq')")"
-[ "$gone15" = "0|0|0" ] && ok "015 되돌리기 뒤 015 객체 0 ($gone15)" || ng "015 되돌리기 뒤 남음: $gone15"
+  || '|' || (select count(*) from pg_proc where proname = 'ra_check_carry') || '|' || (select count(*) from pg_constraint where conname = 'ra_assessments_site_scope_uq')
+  || '|' || (select count(*) from pg_constraint where conname in ('ra_actions_status_check','ra_action_events_from_status_check','ra_action_events_to_status_check') and pg_get_constraintdef(oid) like '%on_hold%')
+  || '|' || (select count(*) from pg_constraint where conname in ('ra_actions_status_check','ra_action_events_from_status_check','ra_action_events_to_status_check'))")"
+[ "$gone15" = "0|0|0|0|3" ] && ok "015 되돌리기 뒤 015 객체 0·상태 check 5상태로 3개 ($gone15)" || ng "015 되돌리기 뒤 남음: $gone15"
+# 되돌린 뒤에는 보류가 실제로 거부된다(013 check 로 복원됐는지 값으로 확인)
+rej="$(psql_cmd "do \$\$ declare o uuid; s uuid; c uuid; a uuid; begin
+  insert into organizations (name) values ('RA015_ONHOLD_REJECT') returning id into o;
+  insert into sites (organization_id, name) values (o, 'RA015_ONHOLD_REJECT') returning id into s;
+  insert into ra_cycles (organization_id, site_id, cycle_label, assessment_type) values (o, s, 'x', 'regular') returning id into c;
+  insert into ra_assessments (organization_id, site_id, cycle_id, hazard_text) values (o, s, c, 'x') returning id into a;
+  begin
+    insert into ra_actions (organization_id, site_id, cycle_id, assessment_id, measure, status) values (o, s, c, a, 'x', 'on_hold');
+    raise exception using errcode = 'RA0FL', message = 'ONHOLD_ACCEPTED';
+  exception when check_violation then null; end;
+  raise exception using errcode = 'RA0OK', message = 'ONHOLD_REJECTED';
+end \$\$;" 2>&1)"
+echo "$rej" | grep -q "ONHOLD_REJECTED" && ok "되돌린 뒤 보류 상태는 거부" || ng "되돌린 뒤 보류: $rej"
 if out="$(psql_file < "$MIG/015_risk_cycle_lifecycle.sql" 2>&1)"; then ok "015 다시 적용"; else ng "015 다시 적용: $out"; fi
 self_test_015() {
   local out
