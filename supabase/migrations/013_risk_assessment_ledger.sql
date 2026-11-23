@@ -1,4 +1,4 @@
--- SafeClaw 위험성평가 원장(ra_ 표 11개) — 2026-11-23 재설계판. 운영 미적용.
+-- SafeClaw 위험성평가 원장(ra_ 표 10개) — 2026-11-23 재설계판. 운영 미적용.
 -- 운영 적용 절차 = docs/risk-v0/apply-runbook.md. 되돌리기 = supabase/rollback/013_risk_assessment_ledger.down.sql
 --
 -- 근거(2026-11-23 법제처 API 원문 대조)
@@ -395,7 +395,7 @@ declare
   target uuid;
 begin
   if tg_op = 'DELETE' then
-    select status, retention_until into c from ra_cycles where id = old.cycle_id;
+    select status, retention_until into c from ra_cycles where id = old.cycle_id for share;
     if found and c.status = 'confirmed' and (c.retention_until is null or current_date < c.retention_until) then
       raise exception using errcode = 'RA002',
         message = format('%s: 확정 회차의 보존 기한(%s) 전에는 삭제할 수 없다', tg_table_name, c.retention_until);
@@ -404,14 +404,14 @@ begin
   end if;
 
   if tg_op = 'UPDATE' and new.cycle_id is distinct from old.cycle_id then
-    select status into c from ra_cycles where id = old.cycle_id;
+    select status into c from ra_cycles where id = old.cycle_id for share;
     if found and c.status = 'confirmed' then
       raise exception using errcode = 'RA001', message = format('%s: 확정 회차의 행은 옮길 수 없다', tg_table_name);
     end if;
   end if;
 
   target := new.cycle_id;
-  select status into c from ra_cycles where id = target;
+  select status into c from ra_cycles where id = target for share;
   if not found or c.status <> 'confirmed' then
     return new; -- 초안이거나 없는 회차(없으면 FK 가 거부한다)
   end if;

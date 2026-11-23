@@ -74,5 +74,14 @@ if out="$(psql_file < "$MIG/013_risk_assessment_ledger.sql" 2>&1)"; then ok "되
 wt2="$(psql_file < "$HERE/write-test.sql" 2>&1)"
 echo "$wt2" | grep -q "RA_WRITE_TEST_PASS" && ok "다시 적용 뒤 쓰기 시험" || ng "다시 적용 뒤 쓰기 시험: $wt2"
 
+# 자기시험: 평가 표 불변 트리거를 일부러 빼면 쓰기 시험이 F2·F3 로 실패해야 한다(시험이 실제로 가려내는지)
+psql_cmd "drop trigger ra_assessments_guard on ra_assessments" > /dev/null
+wt3="$(psql_file < "$HERE/write-test.sql" 2>&1)"
+if echo "$wt3" | grep -q "RA_WRITE_TEST_FAIL" && echo "$wt3" | grep -q "F2" && echo "$wt3" | grep -q "F3"; then
+  ok "자기시험(트리거 하나 빼면 F2·F3 실패로 잡음)"
+else
+  ng "자기시험: $wt3"
+fi
+
 echo "LOCAL_TEST_RESULT pass=$PASS fail=$FAIL"
 [ "$FAIL" -eq 0 ]

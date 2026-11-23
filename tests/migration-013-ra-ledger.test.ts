@@ -25,7 +25,12 @@ function stripComments(sql: string): string {
   return sql.replace(/--[^\n]*/gu, "");
 }
 
-const sql = stripComments(readFileSync(MIGRATION_PATH, "utf8"));
+/** 작업본이 CRLF 여도(core.autocrlf) 같은 결과가 나오게 줄바꿈을 맞춘다. */
+function readSql(path: string): string {
+  return readFileSync(path, "utf8").replace(/\r\n/gu, "\n");
+}
+
+const sql = stripComments(readSql(MIGRATION_PATH));
 
 function tableBody(table: string): string {
   const match = new RegExp(`create table ${table} \\(([\\s\\S]*?)\\n\\);`, "iu").exec(sql);
@@ -176,6 +181,11 @@ describe("migration 013 — 위험성평가 원장 재설계(운영 미적용)",
     }
     expect(sql).toMatch(/create trigger ra_hazards_guard before update on ra_hazards/u);
     for (const code of ["RA001", "RA002", "RA003", "RA004"]) expect(sql).toContain(`errcode = '${code}'`);
+    // 확정과 동시에 커밋되는 자식 쓰기가 초안으로 보고 통과하지 않게 회차 행을 잠그고 읽는다
+    const childGuard = /function ra_guard_child\(\)[\s\S]*?\n\$\$;/u.exec(sql)?.[0] ?? "";
+    const lookups = childGuard.match(/from ra_cycles where[^;]*;/gu) ?? [];
+    expect(lookups.length).toBe(3);
+    for (const lookup of lookups) expect(lookup).toMatch(/for share;$/u);
     // 트리거 함수는 RLS 에 가리지 않게 security definer + 고정 search_path
     for (const fn of ["ra_guard_cycle", "ra_guard_child", "ra_is_org_owner"]) {
       expect(sql).toMatch(new RegExp(`function ${fn}\\([^)]*\\)[^$]*security definer set search_path = public, pg_temp`, "u"));
@@ -196,7 +206,7 @@ describe("migration 013 — 위험성평가 원장 재설계(운영 미적용)",
 
   it("되돌리기 SQL 은 migrations 밖에 있고, 행이 있으면 중단하며, 013 이 만든 것만 지운다", () => {
     expect(existsSync(ROLLBACK_PATH)).toBe(true);
-    const down = stripComments(readFileSync(ROLLBACK_PATH, "utf8"));
+    const down = stripComments(readSql(ROLLBACK_PATH));
     expect(down).toContain("errcode = 'RA009'");
     const dropped = Array.from(down.matchAll(/drop\s+table\s+if\s+exists\s+(\w+)/giu), (m) => m[1]);
     expect([...dropped].sort()).toEqual([...RA_TABLES].sort());
