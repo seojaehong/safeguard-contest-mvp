@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 
+import { ACTION_STATUS_LABELS, type ActionStatus } from "@/lib/risk-v0/action-status";
+import { PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
+import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
 import { LEDGER_FIELDS, SCALE_AXES, type TargetKey } from "@/lib/risk-v0/sheet-binding";
 import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
 
@@ -62,6 +65,15 @@ type Proposal = {
 type SheetDecision = { name: string; status: "adopted" | "excluded" | "unknown"; reason?: string };
 type Registered = { sourceFile: { id: string; file_name: string; sha256: string }; sheetDecisions: SheetDecision[]; proposals: Proposal[]; reusedPreviousBinding: boolean };
 type Assessment = { id: string; hazardId: string | null; anchorRow: number | null; fields: Record<string, string>; scale: Record<string, unknown> };
+type Finding = { ruleId: string; level: "required" | "warning"; message: string; basis: { ref: string }[] };
+type Quality = { policy: "reason" | "block"; summary: { required: number; warning: number }; findings: Finding[] };
+type ActionItem = { id: string; assessment_id: string; measure: string; owner: string; due_on: string | null; status: ActionStatus; allowedNext: ActionStatus[]; events: unknown[] };
+type ParticipationItem = { id: string; stage: string; method: string; held_at: string; participant_count: number; participant_roles: string };
+type SharingItem = { id: string; timing: string; method: string; shared_at: string; audience: string; audience_count: number | null };
+
+const labelOf = (list: readonly { key: string; label: string }[], key: string) => list.find((x) => x.key === key)?.label ?? key;
+// 저장된 시각(UTC)을 KST 날짜로 보인다 — 날짜만 넣은 값은 KST 0시로 저장된다
+const kstDate = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 
 let authClient: ReturnType<typeof createSafeClawBrowserSupabaseClient> | null = null;
 async function readAccessToken(): Promise<string | null> {
@@ -120,6 +132,15 @@ export function RiskLedgerWorkspace() {
   const [confirmName, setConfirmName] = useState("");
   const [completedOn, setCompletedOn] = useState("");
   const [download, setDownload] = useState<{ url: string; summary: string } | null>(null);
+  const [quality, setQuality] = useState<Quality | null>(null);
+  const [overrideReason, setOverrideReason] = useState("");
+  const [actions, setActions] = useState<ActionItem[]>([]);
+  const [actionDraft, setActionDraft] = useState({ assessmentId: "", measure: "", owner: "", dueOn: "" });
+  const [eventDraft, setEventDraft] = useState({ evidence: "", checkedBy: "", checkedOn: "" });
+  const [participation, setParticipation] = useState<ParticipationItem[]>([]);
+  const [sharing, setSharing] = useState<SharingItem[]>([]);
+  const [partDraft, setPartDraft] = useState({ stage: PARTICIPATION_STAGES[0].key as string, method: PARTICIPATION_METHODS[0].key as string, heldAt: "", participantCount: "", participantRoles: "", workerRepParticipated: "" });
+  const [shareDraft, setShareDraft] = useState({ timing: SHARING_TIMINGS[0].key as string, method: SHARING_METHODS[0].key as string, sharedAt: "", audience: "", audienceCount: "" });
 
   const cycle = cycles.find((c) => c.id === cycleId) ?? null;
 
@@ -162,7 +183,61 @@ export function RiskLedgerWorkspace() {
     setProposal(null);
     setSaveResult("");
     setDownload(null);
-    void run("assessments", () => refreshAssessments(id));
+    setQuality(null);
+    void run("assessments", async () => {
+      await refreshAssessments(id);
+      await refreshLifecycle(id);
+    });
+  }
+
+  // 품질 점검(규칙 기반, AI 없음)·조치·참여·공유 기록을 한 번에 다시 읽는다
+  async function refreshLifecycle(id = cycleId) {
+    if (!scope || !id) return;
+    const q = { ...scope, cycleId: id };
+    const [qual, act, rec] = await Promise.all([
+      call<Quality>("GET", "quality", undefined, q),
+      call<{ actions: ActionItem[] }>("GET", "actions", undefined, q),
+      call<{ participation: ParticipationItem[]; sharing: SharingItem[] }>("GET", "records", undefined, q)
+    ]);
+    setQuality({ policy: qual.policy, summary: qual.summary, findings: qual.findings });
+    setActions(act.actions);
+    setParticipation(rec.participation);
+    setSharing(rec.sharing);
+  }
+
+  async function addAction() {
+    if (!scope || !cycleId) return;
+    await run("action", async () => {
+      await call("POST", "actions", { ...scope, ...actionDraft });
+      setActionDraft({ assessmentId: "", measure: "", owner: "", dueOn: "" });
+      await refreshLifecycle();
+    });
+  }
+
+  async function moveAction(item: ActionItem, toStatus: ActionStatus) {
+    if (!scope) return;
+    await run("action-event", async () => {
+      const evidenceRefs = eventDraft.evidence.split(",").map((s) => s.trim()).filter(Boolean);
+      await call("POST", "action-events", { ...scope, actionId: item.id, toStatus, expectedFrom: item.status, evidenceRefs, checkedBy: eventDraft.checkedBy, checkedOn: eventDraft.checkedOn });
+      await refreshLifecycle();
+    });
+  }
+
+  async function addParticipation() {
+    if (!scope || !cycleId) return;
+    await run("participation", async () => {
+      const rep = partDraft.workerRepParticipated;
+      await call("POST", "participation", { ...scope, cycleId, ...partDraft, participantCount: Number(partDraft.participantCount), workerRepParticipated: rep === "" ? null : rep === "true", workerRepRequested: null });
+      await refreshLifecycle();
+    });
+  }
+
+  async function addSharing() {
+    if (!scope || !cycleId) return;
+    await run("sharing", async () => {
+      await call("POST", "sharing", { ...scope, cycleId, ...shareDraft, audienceCount: shareDraft.audienceCount === "" ? null : Number(shareDraft.audienceCount) });
+      await refreshLifecycle();
+    });
   }
 
   function applyProposal(next: Proposal) {
@@ -237,16 +312,18 @@ export function RiskLedgerWorkspace() {
       const m = data.idMatch;
       setSaveResult(`원장에 ${data.saved}행을 저장했습니다. 파일에 실린 ID ${m.withId}개 중 ${m.matched}개가 기존 위험요인과 맞았습니다(모르는 ID ${m.unknownId} · ID 없음 ${m.noId} · 중복 ${m.duplicateId}).`);
       await refreshAssessments();
+      await refreshLifecycle();
     });
   }
 
   async function confirmCycle() {
     if (!scope || !cycleId) return;
     await run("confirm", async () => {
-      const data = await call<{ cycle: Cycle; issued: number }>("POST", "confirm", { ...scope, cycleId, measuresCompletedOn: completedOn, confirmedByName: confirmName });
+      const data = await call<{ cycle: Cycle; issued: number }>("POST", "confirm", { ...scope, cycleId, measuresCompletedOn: completedOn, confirmedByName: confirmName, overrideReason: overrideReason.trim() || undefined });
       setCycles((all) => all.map((c) => (c.id === cycleId ? { ...c, status: data.cycle.status } : c)));
       setMessage({ tone: "ok", text: `회차를 확정했습니다. 위험요인 ID ${data.issued}개를 새로 발급했습니다.` });
       await refreshAssessments();
+      await refreshLifecycle();
     });
   }
 
@@ -395,7 +472,19 @@ export function RiskLedgerWorkspace() {
             <div className={styles.bar}>
               <label className={styles.field}><span>감소대책 완료일</span><input type="date" value={completedOn} onChange={(e) => setCompletedOn(e.target.value)} /></label>
               <label className={styles.field}><span>확정자</span><input value={confirmName} onChange={(e) => setConfirmName(e.target.value)} /></label>
-              <button type="button" onClick={confirmCycle} disabled={!completedOn || !confirmName.trim() || Boolean(busy)}>회차 확정(ID 발급)</button>
+              {quality && quality.summary.required > 0 && quality.policy === "reason" ? (
+                <label className={styles.field}>
+                  <span>필수 점검 {quality.summary.required}건을 남긴 채 확정하는 사유</span>
+                  <textarea className={styles.textarea} value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} rows={2} />
+                </label>
+              ) : null}
+              <button
+                type="button"
+                onClick={confirmCycle}
+                disabled={!completedOn || !confirmName.trim() || Boolean(busy) || (quality !== null && quality.summary.required > 0 && (quality.policy === "block" || !overrideReason.trim()))}
+              >
+                회차 확정(ID 발급)
+              </button>
             </div>
           ) : null}
           {assessments.length > 0 ? (
@@ -405,6 +494,118 @@ export function RiskLedgerWorkspace() {
               {download ? <span className={styles.muted}>{download.summary}</span> : null}
             </div>
           ) : null}
+        </section>
+      ) : null}
+
+      {cycle && quality ? (
+        <section className={styles.block} data-testid="risk-quality">
+          <h2>4. 품질 점검(필수 {quality.summary.required} · 경고 {quality.summary.warning})</h2>
+          <p className={styles.muted}>규칙으로만 점검합니다. 필수 항목이 남으면 {quality.policy === "block" ? "확정할 수 없습니다" : "사유를 적어야 확정됩니다"}.</p>
+          <button type="button" onClick={() => void run("quality", () => refreshLifecycle())} disabled={Boolean(busy)}>다시 점검</button>
+          <ul className={styles.findings}>
+            {quality.findings.slice(0, 50).map((f, i) => (
+              <li key={`${f.ruleId}-${i}`} className={f.level === "required" ? styles.error : styles.notice}>
+                <span className={styles.mono}>{f.ruleId}</span> {f.message}
+                {f.basis.length ? <span className={styles.muted}> ({f.basis.map((b) => b.ref).join(", ")})</span> : null}
+              </li>
+            ))}
+          </ul>
+          {quality.findings.length > 50 ? <p className={styles.muted}>외 {quality.findings.length - 50}건</p> : null}
+        </section>
+      ) : null}
+
+      {cycle && assessments.length > 0 ? (
+        <section className={styles.block} data-testid="risk-actions">
+          <h2>5. 조치({actions.length}건)</h2>
+          {cycle.status !== "confirmed" ? (
+            <div className={styles.bar}>
+              <label className={styles.field}>
+                <span>대상 행</span>
+                <select value={actionDraft.assessmentId} onChange={(e) => setActionDraft({ ...actionDraft, assessmentId: e.target.value })}>
+                  <option value="">고르십시오</option>
+                  {assessments.map((a) => <option key={a.id} value={a.id}>{a.anchorRow ?? "추가"}행 · {cellText(a.fields.hazard)}</option>)}
+                </select>
+              </label>
+              <label className={styles.field}><span>감소대책</span><input value={actionDraft.measure} onChange={(e) => setActionDraft({ ...actionDraft, measure: e.target.value })} /></label>
+              <label className={styles.field}><span>담당</span><input value={actionDraft.owner} onChange={(e) => setActionDraft({ ...actionDraft, owner: e.target.value })} /></label>
+              <label className={styles.field}><span>완료 예정일</span><input type="date" value={actionDraft.dueOn} onChange={(e) => setActionDraft({ ...actionDraft, dueOn: e.target.value })} /></label>
+              <button type="button" onClick={addAction} disabled={!actionDraft.assessmentId || !actionDraft.measure.trim() || Boolean(busy)}>조치 추가</button>
+            </div>
+          ) : null}
+          {actions.length ? (
+            <>
+              <div className={styles.bar}>
+                <label className={styles.field}><span>증빙(쉼표로 구분)</span><input value={eventDraft.evidence} onChange={(e) => setEventDraft({ ...eventDraft, evidence: e.target.value })} placeholder="예: 사진-01" /></label>
+                <label className={styles.field}><span>효과 확인자</span><input value={eventDraft.checkedBy} onChange={(e) => setEventDraft({ ...eventDraft, checkedBy: e.target.value })} /></label>
+                <label className={styles.field}><span>효과 확인일</span><input type="date" value={eventDraft.checkedOn} onChange={(e) => setEventDraft({ ...eventDraft, checkedOn: e.target.value })} /></label>
+              </div>
+              <ul className={styles.findings}>
+                {actions.map((a) => (
+                  <li key={a.id}>
+                    <strong>{ACTION_STATUS_LABELS[a.status]}</strong> · {a.measure} · {a.owner || "담당 없음"} · {a.due_on ?? "기한 없음"} · 이력 {a.events.length}
+                    <div className={styles.bar}>
+                      {a.allowedNext.map((s) => <button key={s} type="button" onClick={() => void moveAction(a, s)} disabled={Boolean(busy)}>{ACTION_STATUS_LABELS[s]}(으)로</button>)}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </section>
+      ) : null}
+
+      {cycle ? (
+        <section className={styles.block} data-testid="risk-records">
+          <h2>6. 근로자 참여·공유 기록</h2>
+          <p className={styles.muted}>역할과 인원수만 적습니다. 이름은 받지 않습니다.</p>
+          <div className={styles.bar}>
+            <label className={styles.field}>
+              <span>참여 단계</span>
+              <select value={partDraft.stage} onChange={(e) => setPartDraft({ ...partDraft, stage: e.target.value })}>
+                {PARTICIPATION_STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+              </select>
+            </label>
+            <label className={styles.field}>
+              <span>방법</span>
+              <select value={partDraft.method} onChange={(e) => setPartDraft({ ...partDraft, method: e.target.value })}>
+                {PARTICIPATION_METHODS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+              </select>
+            </label>
+            <label className={styles.field}><span>일자</span><input type="date" value={partDraft.heldAt} onChange={(e) => setPartDraft({ ...partDraft, heldAt: e.target.value })} /></label>
+            <label className={styles.field}><span>인원</span><input type="number" min={0} value={partDraft.participantCount} onChange={(e) => setPartDraft({ ...partDraft, participantCount: e.target.value })} /></label>
+            <label className={styles.field}><span>역할(예: 지게차 운전원)</span><input value={partDraft.participantRoles} onChange={(e) => setPartDraft({ ...partDraft, participantRoles: e.target.value })} /></label>
+            <label className={styles.field}>
+              <span>근로자대표 참여</span>
+              <select value={partDraft.workerRepParticipated} onChange={(e) => setPartDraft({ ...partDraft, workerRepParticipated: e.target.value })}>
+                <option value="">미기재</option>
+                <option value="true">참여</option>
+                <option value="false">불참</option>
+              </select>
+            </label>
+            <button type="button" onClick={addParticipation} disabled={!partDraft.heldAt || partDraft.participantCount === "" || Boolean(busy)}>참여 기록 추가</button>
+          </div>
+          <div className={styles.bar}>
+            <label className={styles.field}>
+              <span>공유 시점</span>
+              <select value={shareDraft.timing} onChange={(e) => setShareDraft({ ...shareDraft, timing: e.target.value })}>
+                {SHARING_TIMINGS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+              </select>
+            </label>
+            <label className={styles.field}>
+              <span>공유 방법</span>
+              <select value={shareDraft.method} onChange={(e) => setShareDraft({ ...shareDraft, method: e.target.value })}>
+                {SHARING_METHODS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+              </select>
+            </label>
+            <label className={styles.field}><span>일자</span><input type="date" value={shareDraft.sharedAt} onChange={(e) => setShareDraft({ ...shareDraft, sharedAt: e.target.value })} /></label>
+            <label className={styles.field}><span>대상(직무·부서)</span><input value={shareDraft.audience} onChange={(e) => setShareDraft({ ...shareDraft, audience: e.target.value })} /></label>
+            <label className={styles.field}><span>인원</span><input type="number" min={0} value={shareDraft.audienceCount} onChange={(e) => setShareDraft({ ...shareDraft, audienceCount: e.target.value })} /></label>
+            <button type="button" onClick={addSharing} disabled={!shareDraft.sharedAt || !shareDraft.audience.trim() || Boolean(busy)}>공유 기록 추가</button>
+          </div>
+          <ul className={styles.findings}>
+            {participation.map((p) => <li key={p.id}>참여 · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {kstDate(p.held_at)} · {p.participant_count}명 {p.participant_roles}</li>)}
+            {sharing.map((s) => <li key={s.id}>공유 · {labelOf(SHARING_TIMINGS, s.timing)} · {labelOf(SHARING_METHODS, s.method)} · {kstDate(s.shared_at)} · {s.audience} {s.audience_count ?? "-"}명</li>)}
+          </ul>
         </section>
       ) : null}
     </div>

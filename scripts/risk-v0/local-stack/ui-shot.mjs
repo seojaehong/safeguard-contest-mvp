@@ -54,8 +54,43 @@ try {
   await shoot(page, "02-binding-review");
   await page.getByRole("button", { name: "바인딩 확정 · 원장 저장" }).click();
   await page.getByText(/원장에 \d+행을 저장했습니다/).waitFor({ timeout: 90000 });
-  await page.locator('input[type="date"]').fill("2026-11-23");
+  // 6단계: 품질 점검 목록·조치·참여·공유 입력(합성 값, 이름 없음)
+  await page.getByTestId("risk-quality").waitFor({ timeout: 30000 });
+  const actionsBox = page.getByTestId("risk-actions");
+  await actionsBox.getByLabel("대상 행").selectOption({ index: 1 });
+  await actionsBox.getByLabel("감소대책").fill("합성 감소대책");
+  await actionsBox.getByLabel("담당").fill("합성 담당 부서");
+  await actionsBox.getByLabel("완료 예정일").fill("2026-12-31");
+  await actionsBox.getByRole("button", { name: "조치 추가" }).click();
+  await actionsBox.getByText("합성 감소대책").waitFor({ timeout: 30000 });
+  const records = page.getByTestId("risk-records");
+  await records.getByLabel("일자").first().fill("2026-11-20");
+  await records.getByLabel("인원").first().fill("4");
+  await records.getByLabel("역할(예: 지게차 운전원)").fill("지게차 운전원");
+  await records.getByRole("button", { name: "참여 기록 추가" }).click();
+  await records.getByText(/참여 · /).waitFor({ timeout: 30000 });
+  await records.getByLabel("일자").nth(1).fill("2026-11-21");
+  await records.getByLabel("대상(직무·부서)").fill("물류팀");
+  await records.getByLabel("인원").nth(1).fill("12");
+  await records.getByRole("button", { name: "공유 기록 추가" }).click();
+  await records.getByText(/공유 · /).waitFor({ timeout: 30000 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const overflowDraft = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  if (overflowDraft) {
+    const wide = await page.evaluate(() =>
+      [...document.querySelectorAll("body *")]
+        .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1 && !el.closest('[class*="scroll"]'))
+        .slice(0, 8)
+        .map((el) => `${el.tagName}.${el.className} ${Math.round(el.getBoundingClientRect().right)} ${(el.textContent || "").slice(0, 30)}`)
+    );
+    errors.push("overflow: " + wide.join(" | "));
+  }
+  await shoot(page, "025-mobile-390-draft");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByLabel("감소대책 완료일").fill("2026-11-23");
   await page.getByLabel("확정자").fill("합성 확정자");
+  const reason = page.getByLabel(/확정하는 사유/);
+  if (await reason.count()) await reason.fill("합성: 남은 필수 점검은 다음 회차에 보완");
   await page.getByRole("button", { name: "회차 확정(ID 발급)" }).click();
   await page.getByText(/회차를 확정했습니다/).waitFor({ timeout: 60000 });
   await page.getByRole("button", { name: "같은 서식으로 내려받기" }).click();
@@ -64,7 +99,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await shoot(page, "04-mobile-390");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-  console.log(JSON.stringify({ ok: true, shots, pageErrors: errors, mobileHorizontalOverflow: overflow }, null, 1));
+  console.log(JSON.stringify({ ok: true, shots, pageErrors: errors, mobileHorizontalOverflow: overflow, mobileHorizontalOverflowDraft: overflowDraft }, null, 1));
 } catch (error) {
   if (page) {
     await shoot(page, "zz-failure").catch(() => undefined);

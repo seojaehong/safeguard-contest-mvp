@@ -127,3 +127,35 @@
 .mono {
   font-family: ui-monospace, Consolas, monospace;
 }
+
+.textarea {
+  min-height: 44px;
+  padding: var(--space-2);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.findings {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 긴 선택지(행 · 유해·위험요인)가 좁은 화면에서 줄을 밀어내지 않게 한다 */
+.bar > .field {
+  max-width: 100%;
+}
+
+.bar > .field select {
+  width: 100%;
+}
