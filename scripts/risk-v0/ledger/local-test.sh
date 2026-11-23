@@ -74,14 +74,25 @@ if out="$(psql_file < "$MIG/013_risk_assessment_ledger.sql" 2>&1)"; then ok "되
 wt2="$(psql_file < "$HERE/write-test.sql" 2>&1)"
 echo "$wt2" | grep -q "RA_WRITE_TEST_PASS" && ok "다시 적용 뒤 쓰기 시험" || ng "다시 적용 뒤 쓰기 시험: $wt2"
 
-# 자기시험: 평가 표 불변 트리거를 일부러 빼면 쓰기 시험이 F2·F3 로 실패해야 한다(시험이 실제로 가려내는지)
-psql_cmd "drop trigger ra_assessments_guard on ra_assessments" > /dev/null
-wt3="$(psql_file < "$HERE/write-test.sql" 2>&1)"
-if echo "$wt3" | grep -q "RA_WRITE_TEST_FAIL" && echo "$wt3" | grep -q "F2" && echo "$wt3" | grep -q "F3"; then
-  ok "자기시험(트리거 하나 빼면 F2·F3 실패로 잡음)"
-else
-  ng "자기시험: $wt3"
-fi
+# 자기시험: 불변 트리거를 일부러 빼면 쓰기 시험이 해당 항목 실패로 잡아야 한다(시험이 실제로 가려내는지)
+#   ① 조치 표 보호(ra_actions_guard)만 빼면 → E1·E5·E6(직접 수정 거부) 실패
+#   ② 평가·조치 이력 보호까지 빼면 → F2·F3(확정 평가)·E8(이력 수정) 실패
+self_test() {
+  local label="$1"; shift
+  local out
+  out="$(psql_file < "$HERE/write-test.sql" 2>&1)"
+  for item in "$@"; do
+    if ! echo "$out" | grep -q "RA_WRITE_TEST_FAIL" || ! echo "$out" | grep -q "$item "; then
+      ng "자기시험 $label: $item 이 실패로 잡히지 않음 :: $out"
+      return
+    fi
+  done
+  ok "자기시험 $label(잡음: $*)"
+}
+psql_cmd "drop trigger ra_actions_guard on ra_actions" > /dev/null
+self_test "① 조치 보호 제거" E1 E5 E6
+psql_cmd "drop trigger ra_assessments_guard on ra_assessments; drop trigger ra_action_events_guard on ra_action_events" > /dev/null
+self_test "② 평가·이력 보호 제거" F2 F3 E8
 
 echo "LOCAL_TEST_RESULT pass=$PASS fail=$FAIL"
 [ "$FAIL" -eq 0 ]

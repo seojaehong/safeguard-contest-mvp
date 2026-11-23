@@ -168,20 +168,47 @@ begin
     if st = 'RA001' then passes := passes || 'F4 확정 조치 계획 칸 수정 거부'::text; else fails := fails || format('F4 예상 RA001, 실제 %s', st); end if;
   end;
 
-  -- ── A1~A3 확정 뒤 허용되는 기록: 조치 실행 칸·실시 후 공유·발행 파일 ──
+  -- ── A1·A3 확정 뒤 허용되는 기록: 실시 후 공유·발행 파일(추가만) ──
   begin
-    update ra_actions set status = 'in_progress', started_on = current_date where id = act_a;
     insert into ra_sharing (organization_id, site_id, cycle_id, timing, method, shared_at, audience)
       values (org_a, site_a, cyc_a, 'after', 'periodic_meeting', now(), '생산 1팀');
     insert into ra_artifacts (organization_id, site_id, cycle_id, kind, edition, sha256, storage_path)
       values (org_a, site_a, cyc_a, 'workbook', 'final', sha_b, 'test/out.xlsx');
-    passes := passes || 'A1 확정 뒤 조치 상태·공유·발행 기록 됨'::text;
+    passes := passes || 'A1 확정 뒤 공유·발행 기록 됨'::text;
   exception when others then
     get stacked diagnostics st = returned_sqlstate, cn = message_text;
     fails := fails || format('A1 확정 뒤 기록 실패 %s %s', st, cn);
   end;
+
+  -- ── E1~E9 확정 회차 조치 = 이력(ra_action_events) 추가로만 상태 변경 ──
   begin
-    update ra_actions set status = 'evidence_submitted' where id = act_a;
+    update ra_actions set status = 'in_progress' where id = act_a;
+    fails := fails || 'E1 확정 조치 상태 직접 수정됨'::text;
+  exception when others then
+    get stacked diagnostics st = returned_sqlstate;
+    if st = 'RA001' then passes := passes || 'E1 확정 조치 상태 직접 수정 거부'::text; else fails := fails || format('E1 예상 RA001, 실제 %s', st); end if;
+  end;
+  begin
+    insert into ra_action_events (organization_id, site_id, cycle_id, action_id, from_status, to_status)
+      values (org_a, site_a, cyc_a, act_a, 'planned', 'in_progress');
+    select count(*) into n from ra_actions where id = act_a and status = 'in_progress' and started_on is not null;
+    if n = 1 then passes := passes || 'E2 이력 추가로 상태 변경 됨(진행·착수일)'::text;
+    else fails := fails || 'E2 이력은 들어갔지만 조치 상태가 안 바뀜'::text; end if;
+  exception when others then
+    get stacked diagnostics st = returned_sqlstate, cn = message_text;
+    fails := fails || format('E2 이력으로 상태 변경 실패 %s %s', st, cn);
+  end;
+  begin
+    insert into ra_action_events (organization_id, site_id, cycle_id, action_id, from_status, to_status)
+      values (org_a, site_a, cyc_a, act_a, 'planned', 'evidence_submitted');
+    fails := fails || 'E3 낡은 이전 상태로 이력이 들어감'::text;
+  exception when others then
+    get stacked diagnostics st = returned_sqlstate;
+    if st = 'RA005' then passes := passes || 'E3 이전 상태 불일치 거부'::text; else fails := fails || format('E3 예상 RA005, 실제 %s', st); end if;
+  end;
+  begin
+    insert into ra_action_events (organization_id, site_id, cycle_id, action_id, from_status, to_status)
+      values (org_a, site_a, cyc_a, act_a, 'in_progress', 'evidence_submitted');
     fails := fails || 'A2 증빙 없이 증빙 제출 상태가 됨'::text;
   exception when others then
     get stacked diagnostics st = returned_sqlstate, cn = constraint_name;
@@ -189,13 +216,62 @@ begin
     else fails := fails || format('A2 예상 23514/ra_actions_evidence_ck, 실제 %s %s', st, cn); end if;
   end;
   begin
+    insert into ra_action_events (organization_id, site_id, cycle_id, action_id, from_status, to_status, evidence_refs)
+      values (org_a, site_a, cyc_a, act_a, 'in_progress', 'evidence_submitted', '["test/photo.jpg"]');
+    passes := passes || 'E4 증빙 붙인 이력으로 증빙 제출 됨'::text;
+  exception when others then
+    get stacked diagnostics st = returned_sqlstate, cn = message_text;
+    fails := fails || format('E4 증빙 제출 이력 실패 %s %s', st, cn);
+  end;
+  begin
+    update ra_actions set evidence_refs = '[]'::jsonb where id = act_a;
+    fails := fails || 'E5 확정 조치 증빙 삭제됨'::text;
+  exception when others then
+    get stacked diagnostics st = returned_sqlstate;
+    if st = 'RA001' then passes := passes || 'E5 증빙 삭제(직접 수정) 거부'::text; else fails := fails || format('E5 예상 RA001, 실제 %s', st); end if;
+  end;
+  begin
+    update ra_actions set status = 'planned' where id = act_a;
+    fails := fails || 'E6 확정 조치 상태 되돌리기(직접 수정)됨'::text;
+  exception when others then
+    get stacked diagnostics st = returned_sqlstate;
+    if st = 'RA001' then passes := passes || 'E6 상태 되돌리기(직접 수정) 거부'::text; else fails := fails || format('E6 예상 RA001, 실제 %s', st); end if;
+  end;
+  begin
     -- 완료일 글자·증빙만으로는 효과 확인이 되지 않는다 — 확인자·확인일 필수
-    update ra_actions set status = 'effect_verified', evidence_refs = '["test/photo.jpg"]'::jsonb where id = act_a;
+    insert into ra_action_events (organization_id, site_id, cycle_id, action_id, from_status, to_status)
+      values (org_a, site_a, cyc_a, act_a, 'evidence_submitted', 'effect_verified');
     fails := fails || 'A2b 확인자 없이 효과 확인됨'::text;
   exception when others then
     get stacked diagnostics st = returned_sqlstate, cn = constraint_name;
-    if st = '23514' and cn = 'ra_actions_effect_ck' then passes := passes || 'A2b 확인자 없는 효과 확인 거부'::text;
-    else fails := fails || format('A2b 예상 23514/ra_actions_effect_ck, 실제 %s %s', st, cn); end if;
+    if st = '23514' and cn = 'ra_action_events_effect_ck' then passes := passes || 'A2b 확인자 없는 효과 확인 거부'::text;
+    else fails := fails || format('A2b 예상 23514/ra_action_events_effect_ck, 실제 %s %s', st, cn); end if;
+  end;
+  begin
+    insert into ra_action_events (organization_id, site_id, cycle_id, action_id, from_status, to_status, checked_by, checked_on)
+      values (org_a, site_a, cyc_a, act_a, 'evidence_submitted', 'effect_verified', '안전관리자', current_date);
+    select count(*) into n from ra_actions
+     where id = act_a and status = 'effect_verified' and effect_checked_by = '안전관리자'
+       and evidence_refs = '["test/photo.jpg"]'::jsonb;
+    if n = 1 then passes := passes || 'E7 확인자 있는 이력으로 효과 확인 됨(증빙 유지)'::text;
+    else fails := fails || 'E7 효과 확인 이력 뒤 조치 칸이 기대와 다름'::text; end if;
+  exception when others then
+    get stacked diagnostics st = returned_sqlstate, cn = message_text;
+    fails := fails || format('E7 효과 확인 이력 실패 %s %s', st, cn);
+  end;
+  begin
+    update ra_action_events set note = '고침' where action_id = act_a;
+    fails := fails || 'E8 조치 이력 수정됨'::text;
+  exception when others then
+    get stacked diagnostics st = returned_sqlstate;
+    if st = 'RA001' then passes := passes || 'E8 조치 이력 수정 거부'::text; else fails := fails || format('E8 예상 RA001, 실제 %s', st); end if;
+  end;
+  begin
+    delete from ra_action_events where action_id = act_a;
+    fails := fails || 'E9 보존 기한 안 조치 이력 삭제됨'::text;
+  exception when others then
+    get stacked diagnostics st = returned_sqlstate;
+    if st = 'RA002' then passes := passes || 'E9 보존 기한 안 조치 이력 삭제 거부'::text; else fails := fails || format('E9 예상 RA002, 실제 %s', st); end if;
   end;
   begin
     update ra_sharing set audience = '바꿈' where cycle_id = cyc_a;
@@ -234,8 +310,14 @@ begin
     values (org_a, site_a, 'OLD-1', cyc_old) returning id into haz_old;
   insert into ra_assessments (organization_id, site_id, cycle_id, hazard_id, hazard_text)
     values (org_a, site_a, cyc_old, haz_old, '옛 위험요인') returning id into asm_old;
+  insert into ra_actions (organization_id, site_id, cycle_id, assessment_id, measure)
+    values (org_a, site_a, cyc_old, asm_old, '옛 대책') returning id into act_a;
+  insert into ra_action_events (organization_id, site_id, cycle_id, action_id, from_status, to_status)
+    values (org_a, site_a, cyc_old, act_a, 'planned', 'in_progress');
   update ra_cycles set status = 'confirmed' where id = cyc_old;
   begin
+    delete from ra_action_events where cycle_id = cyc_old;
+    delete from ra_actions where cycle_id = cyc_old;
     delete from ra_assessments where id = asm_old;
     delete from ra_hazards where id = haz_old;
     delete from ra_cycles where id = cyc_old;

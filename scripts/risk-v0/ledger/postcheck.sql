@@ -1,7 +1,7 @@
 -- 013 적용 후 점검(읽기 전용 SELECT 한 줄). ok = true 여야 적용 완료.
 with t as (
   select unnest(array['ra_cycles','ra_source_files','ra_scales','ra_hazards','ra_assessments',
-                      'ra_actions','ra_participation','ra_sharing','ra_artifacts','ra_decisions']) as name
+                      'ra_actions','ra_action_events','ra_participation','ra_sharing','ra_artifacts','ra_decisions']) as name
 )
 select
   (select count(*) from t where to_regclass('public.' || t.name) is not null) as tables_present,
@@ -16,9 +16,9 @@ select
   to_regclass('public.ra_sites_org_id_uidx') is not null as sites_index,
   has_table_privilege('authenticated', 'public.ra_cycles', 'select') as authenticated_can_select,
   (
-    (select count(*) from t where to_regclass('public.' || t.name) is not null) = 10
-    and (select count(*) from pg_policies where schemaname = 'public' and tablename like 'ra\_%') = 10
+    (select count(*) from t where to_regclass('public.' || t.name) is not null) = 11
+    and (select count(*) from pg_policies where schemaname = 'public' and tablename like 'ra\_%') = 11
     and (select count(*) from pg_constraint where contype = 'f' and conrelid::regclass::text like 'ra\_%' and confdeltype <> 'r') = 0
     and (select count(*) from pg_constraint where contype = 'f' and conrelid::regclass::text like 'ra\_%'
-           and confrelid = 'public.sites'::regclass) = 10
+           and confrelid = 'public.sites'::regclass) = 11
   ) as ok;

@@ -15,7 +15,7 @@ declare
 begin
   foreach t in array array[
     'ra_cycles','ra_source_files','ra_scales','ra_hazards','ra_assessments',
-    'ra_actions','ra_participation','ra_sharing','ra_artifacts','ra_decisions'
+    'ra_actions','ra_action_events','ra_participation','ra_sharing','ra_artifacts','ra_decisions'
   ] loop
     if to_regclass('public.' || t) is not null then
       execute format('select count(*) from public.%I', t) into n;
@@ -29,6 +29,7 @@ end;
 $$;
 
 -- 자식 → 부모 순서. 표를 지우면 그 표의 트리거·정책·색인·제약도 같이 사라진다.
+drop table if exists ra_action_events;
 drop table if exists ra_decisions;
 drop table if exists ra_artifacts;
 drop table if exists ra_sharing;
@@ -44,6 +45,7 @@ drop function if exists ra_is_org_owner(uuid);
 drop function if exists ra_guard_cycle();
 drop function if exists ra_guard_child();
 drop function if exists ra_guard_hazard();
+drop function if exists ra_apply_action_event();
 drop function if exists ra_block_truncate();
 
 -- 013 이 sites 에 붙인 고유 색인. 다른 FK 가 이 색인에 기대고 있으면 drop 이 실패해 전체가 되돌려진다.

@@ -2,7 +2,7 @@
 
 작성 2026-11-23 KST. **이 절차서의 어떤 단계도 아직 운영에서 실행하지 않았다.** 감독자(재홍님 또는 리드)가 자리에 있을 때만 돌린다.
 
-- 대상 파일: `supabase/migrations/013_risk_assessment_ledger.sql`(ra_ 표 10개 + 트리거 + RLS, 한 트랜잭션)
+- 대상 파일: `supabase/migrations/013_risk_assessment_ledger.sql`(ra_ 표 11개 + 트리거 + RLS, 한 트랜잭션)
 - 되돌리기: `supabase/rollback/013_risk_assessment_ledger.down.sql`
 - 실행기: `scripts/risk-v0/ledger/prod-apply.mjs`(Supabase Management API + 개인 액세스 토큰). **Supabase MCP 는 쓰지 않는다.**
 - 로컬 사전 시험: `bash scripts/risk-v0/ledger/local-test.sh`(Docker `pgvector/pgvector:pg16`, 001~012 적용 후 013). 운영 전에 반드시 `LOCAL_TEST_RESULT … fail=0` 을 다시 확인한다.
@@ -15,7 +15,7 @@
 4. 한 DB 에 쓰는 작업은 한 번에 하나다. 대량 적재·벡터 작업과 같은 시간에 돌리지 않는다(2026-11-01 Micro 컴퓨트 장애).
 5. 단계마다 `rc=0` 을 본 뒤에 다음 단계로 간다. 하나라도 `rc≠0` 이면 멈추고 보고한다. 재시도하지 않는다.
 6. **실행기는 운영 API 에 한 번도 붙어 본 적이 없다.** 가정한 것 = `database/query` 가 마지막 SELECT 를 행 배열(JSON)로 돌려준다, SQL 오류는 2xx 가 아닌 응답의 본문에 메시지(`RA_WRITE_TEST_PASS` 등)를 싣는다, `begin … commit` 여러 문장을 한 번에 받는다. 1단계 `preflight` 가 이 가정의 첫 실제 확인이다 — 출력 모양이 다르면 거기서 멈추고 실행기를 고친다.
-7. 로컬 시험은 Postgres 16.16 에서 했다. `preflight` 의 `server_version` 이 15·17 이면 문법상 차이는 없을 것으로 보지만 기록하고 감독자에게 알린다.
+7. 운영 `server_version` = 17.6(2026-11-23 리드 preflight). 로컬 시험은 Postgres 16.16 과 17(`RA_TEST_IMAGE=pgvector/pgvector:pg17 bash scripts/risk-v0/ledger/local-test.sh`) 둘 다에서 돌린다.
 
 ## 1. 사전 점검(읽기만)
 
@@ -59,7 +59,7 @@ env -u SUPABASE_URL -u SUPABASE_SERVICE_ROLE_KEY -u SUPABASE_ANON_KEY \
   node scripts/risk-v0/ledger/prod-apply.mjs postcheck --ref <REF>
 ```
 
-기대값 = `tables_present 10 · rls_enabled 10 · policies 10 · triggers 20 · non_restrict_fks 0 · site_fks 10 · sites_index true · authenticated_can_select true · ok true`(로컬 실측과 같다). `authenticated_can_select` 가 false 면 Supabase 기본 권한이 꺼진 프로젝트다 — RLS 는 막고 있지만 화면에서 읽을 수 없으니 권한 부여 여부를 사람이 정한다.
+기대값 = `tables_present 11 · rls_enabled 11 · policies 11 · triggers 23 · non_restrict_fks 0 · site_fks 11 · sites_index true · authenticated_can_select true · ok true`(로컬 실측과 같다). `authenticated_can_select` 가 false 면 Supabase 기본 권한이 꺼진 프로젝트다 — RLS 는 막고 있지만 화면에서 읽을 수 없으니 권한 부여 여부를 사람이 정한다.
 
 ## 4. 합성 조직 쓰기 시험
 
@@ -80,8 +80,13 @@ env -u SUPABASE_URL -u SUPABASE_SERVICE_ROLE_KEY -u SUPABASE_ANON_KEY \
 | C1 위험요인 id 빈 행이 있는 회차 확정 | RA003 |
 | D1 초안 수정 | 성공 |
 | F1~F4 확정 회차·평가 수정, 평가 추가, 조치 계획 칸 수정 | RA001 |
-| A1 확정 뒤 조치 상태·실시 후 공유·발행 파일 기록 | 성공 |
-| A2 증빙 없이 「효과 확인」 | 23514 `ra_actions_evidence_ck` |
+| A1 확정 뒤 실시 후 공유·발행 파일 기록 | 성공 |
+| E1·E5·E6 확정 조치의 상태·증빙 직접 수정(상태 되돌리기·증빙 삭제 포함) | RA001 |
+| E2·E4·E7 `ra_action_events` 추가로 상태 변경(진행 → 증빙 제출 → 효과 확인) | 성공, 조치 칸 갱신 |
+| E3 이전 상태가 현재 상태와 다른 이력 | RA005 |
+| A2 증빙 없는 「증빙 제출」 이력 | 23514 `ra_actions_evidence_ck` |
+| A2b 확인자·확인일 없는 「효과 확인」 이력 | 23514 `ra_action_events_effect_ck` |
+| E8·E9 조치 이력 수정 / 보존 기한 안 삭제 | RA001 / RA002 |
 | A3 확정 회차 공유 기록 수정 | RA001 |
 | K1·K2 보존 기한 안 조치·회차 삭제 | RA002 |
 | K3 보존 기한 | 완료일 + 1일 + 3년(1096~1097일 뒤) |
@@ -109,7 +114,7 @@ env -u SUPABASE_URL -u SUPABASE_SERVICE_ROLE_KEY -u SUPABASE_ANON_KEY \
 ```
 
 - ra_ 표 어디에든 행이 하나라도 있으면 `RA009 되돌리기 중단` 으로 아무것도 지우지 않는다. 확정 회차는 법정 보존 기록(시행규칙 제37조의4②)이라 행이 있는 되돌리기는 사람 결정이다.
-- 지우는 것은 013 이 만든 것뿐이다: ra_ 표 10개(자식부터), ra_ 함수 5개, `sites` 의 `ra_sites_org_id_uidx` 색인. `organizations`·`sites` 의 행과 칸은 건드리지 않는다.
+- 지우는 것은 013 이 만든 것뿐이다: ra_ 표 11개(자식부터), ra_ 함수 6개, `sites` 의 `ra_sites_org_id_uidx` 색인. `organizations`·`sites` 의 행과 칸은 건드리지 않는다.
 - 되돌린 뒤 `preflight` 를 다시 돌려 `existing_ra_objects 0` 을 확인한다.
 
 ## 7. 적용 뒤 바뀌는 기존 동작

@@ -19,7 +19,7 @@
 | `meeting-snapshot.ts` | `buildMeetingSnapshot` — `make_meeting_pptx` 에 넘길 회의 전/후 스냅숏 |
 | `office-engine-client.ts` | `callOfficeTool` — k-labor 원격 도구 6개를 JSON-RPC `tools/call` 로 부르는 어댑터. 주민등록번호 모양·본문 60,000바이트 초과는 보내기 전에 막는다 |
 
-원장 표 정의 = `supabase/migrations/013_risk_assessment_ledger.sql`(`ra_` 표 10개, 복합 FK·restrict, 확정 불변·보존 트리거, 조직 소유자 RLS). **운영 미적용** — 절차 = `apply-runbook.md`, 로컬 시험 = `scripts/risk-v0/ledger/local-test.sh`. service_role 경로의 조직·사업장 확인 = `ledger-scope.ts`.
+원장 표 정의 = `supabase/migrations/013_risk_assessment_ledger.sql`(`ra_` 표 11개(조치 상태 이력 `ra_action_events` 포함), 복합 FK·restrict, 확정 불변·보존 트리거, 조직 소유자 RLS). **운영 미적용** — 절차 = `apply-runbook.md`, 로컬 시험 = `scripts/risk-v0/ledger/local-test.sh`. service_role 경로의 조직·사업장 확인 = `ledger-scope.ts`.
 
 ## 척도 보존 원칙
 

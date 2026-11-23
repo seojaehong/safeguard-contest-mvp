@@ -153,6 +153,51 @@ describe("buildV0WorkbookSpec", () => {
     }
   });
 
+  it("법령 문구 = 고시 제2026-73호·시행규칙 원문(참여 4단계·공유 7종·기록 항목·보존 3년 기산)", () => {
+    const participation = sheet("5 참여 기록");
+    expect(participation.title).toContain("고시 제6조①");
+    expect(participation.rows?.map((r) => r.step)).toEqual([
+      "유해ㆍ위험 요인 파악",
+      "위험성 결정",
+      "개선대책 수립",
+      "개선대책 이행 후 위험성이 허용 가능한 수준이 되었는지 확인"
+    ]);
+    expect(participation.validations?.[0].list).toEqual(["사업장 순회 점검", "설문조사", "면담", "그 밖에 의견 수렴 방법"]);
+
+    const sharing = sheet("6 공유 기록");
+    expect(sharing.title).toContain("고시 제17조");
+    expect(JSON.stringify(sharing)).not.toContain("제13조");
+    expect(sharing.rows?.map((r) => r.item)).toEqual([
+      "위험성평가 실시 전: 위험성평가 실시 일정",
+      "위험성평가 실시 후: 파악한 유해ㆍ위험 요인, 위험성 수준 결정 결과, 개선대책 수립 내용 및 이행 결과"
+    ]);
+    expect(sharing.validations?.[0].list).toEqual([
+      "법 제29조에 따른 안전보건교육",
+      "설명회 개최",
+      "사업장 게시",
+      "문서 전달",
+      "작업 전 안전점검회의 등 정기적인 회의",
+      "전자적인 방법을 통한 전달",
+      "그 밖에 입증 가능한 명시적인 방법"
+    ]);
+
+    const cover = JSON.stringify(sheet("0 표지·결재"));
+    expect(cover).toContain("시행규칙 제37조의4① 1. 위험성평가 실시 시기 및 담당자 2. 위험성평가에 참여한 근로자 및 근로자대표 3. 제37조의3제2호에 따른 사항");
+    expect(cover).toContain("3년간 보존");
+    expect(cover).toContain("개선대책 수립을 완료한 다음 날부터 기산");
+  });
+
+  it("유효성 목록은 엔진 규칙 안 — 항목에 쉼표·따옴표 없음, 합친 길이 ≤255, 범위가 열 머리행 다음부터", () => {
+    for (const s of buildV0WorkbookSpec(draftMeta, rows).sheets) {
+      const head = Number(s.print?.printTitlesRows?.split(":")[0]);
+      for (const v of s.validations ?? []) {
+        for (const item of v.list) expect(/[,"]/.test(item)).toBe(false);
+        expect(v.list.join(",").length).toBeLessThanOrEqual(255);
+        expect(Number(/\d+/.exec(v.range)?.[0])).toBe(head + 1);
+      }
+    }
+  });
+
   it("표지 상태 — 초안이면 「초안」, 확정이면 「확정 v{n}」", () => {
     const draftCover = sheet("0 표지·결재");
     expect(JSON.stringify(draftCover)).toContain("초안");

@@ -1,4 +1,4 @@
--- SafeClaw 위험성평가 원장(ra_ 표 10개) — 2026-11-23 재설계판. 운영 미적용.
+-- SafeClaw 위험성평가 원장(ra_ 표 11개) — 2026-11-23 재설계판. 운영 미적용.
 -- 운영 적용 절차 = docs/risk-v0/apply-runbook.md. 되돌리기 = supabase/rollback/013_risk_assessment_ledger.down.sql
 --
 -- 근거(2026-11-23 법제처 API 원문 대조)
@@ -213,6 +213,7 @@ create table ra_actions (
   constraint ra_actions_assessment_fk foreign key (organization_id, site_id, cycle_id, assessment_id)
     references ra_assessments (organization_id, site_id, cycle_id, id) on delete restrict,
   constraint ra_actions_scope_uq unique (organization_id, site_id, id),
+  constraint ra_actions_cycle_scope_uq unique (organization_id, site_id, cycle_id, id),
   -- 재조치는 전 회차 조치를 가리킬 수 있다(같은 사업장 안).
   constraint ra_actions_previous_fk foreign key (organization_id, site_id, previous_action_id)
     references ra_actions (organization_id, site_id, id) on delete restrict,
@@ -222,6 +223,40 @@ create table ra_actions (
   constraint ra_actions_effect_ck check (
     status <> 'effect_verified'
     or (effect_checked_on is not null and effect_checked_by is not null and btrim(effect_checked_by) <> '')
+  )
+);
+
+-- ───────────────────────── 조치 상태 이력(추가만) ─────────────────────────
+-- 확정 회차의 조치 상태는 이 표에 행을 추가해서만 바꾼다. 트리거(ra_apply_action_event)가 ra_actions 의
+-- 현재 상태·증빙·효과 확인 칸을 갱신한다. 이력은 수정할 수 없고, 보존 기한 전에는 지울 수 없다.
+create table ra_action_events (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null,
+  site_id uuid not null,
+  cycle_id uuid not null,
+  action_id uuid not null,
+  from_status text not null
+    check (from_status in ('planned','in_progress','evidence_submitted','effect_verified','redo')),
+  to_status text not null
+    check (to_status in ('planned','in_progress','evidence_submitted','effect_verified','redo')),
+  -- 이번에 더하는 증빙(조치의 증빙 목록 뒤에 붙는다 — 지우는 경로는 없다)
+  evidence_refs jsonb not null default '[]'::jsonb check (jsonb_typeof(evidence_refs) = 'array'),
+  checked_by text,
+  checked_on date,
+  occurred_at timestamptz not null default now(),
+  note text not null default '',
+  created_by uuid,
+  created_at timestamptz not null default now(),
+  constraint ra_action_events_site_fk foreign key (organization_id, site_id)
+    references sites (organization_id, id) on delete restrict,
+  constraint ra_action_events_cycle_fk foreign key (organization_id, site_id, cycle_id)
+    references ra_cycles (organization_id, site_id, id) on delete restrict,
+  constraint ra_action_events_action_fk foreign key (organization_id, site_id, cycle_id, action_id)
+    references ra_actions (organization_id, site_id, cycle_id, id) on delete restrict,
+  constraint ra_action_events_change_ck check (from_status <> to_status),
+  constraint ra_action_events_effect_ck check (
+    to_status <> 'effect_verified'
+    or (checked_by is not null and btrim(checked_by) <> '' and checked_on is not null)
   )
 );
 
@@ -346,9 +381,10 @@ create index ra_participation_cycle_idx on ra_participation (cycle_id);
 create index ra_sharing_cycle_idx on ra_sharing (cycle_id);
 create index ra_artifacts_cycle_idx on ra_artifacts (cycle_id);
 create index ra_decisions_cycle_idx on ra_decisions (cycle_id);
+create index ra_action_events_action_idx on ra_action_events (action_id, occurred_at);
 
 -- ───────────────────────── 불변·보존 트리거 ─────────────────────────
--- 오류 코드: RA001 확정 회차 수정 · RA002 보존 기한 전 삭제 · RA003 확정 조건 미충족 · RA004 TRUNCATE 금지
+-- 오류 코드: RA001 확정 회차 수정 · RA002 보존 기한 전 삭제 · RA003 확정 조건 미충족 · RA004 TRUNCATE 금지 · RA005 조치 이력 이전 상태 불일치
 
 create or replace function ra_guard_cycle() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
@@ -386,7 +422,8 @@ begin
 end;
 $$;
 
--- 하위 표. tg_argv[0] = 'frozen'(확정 뒤 추가·수정 불가) | 'append'(확정 뒤 추가만) | 'actions'(확정 뒤 실행 칸만 수정)
+-- 하위 표. tg_argv[0] = 'frozen'(확정 뒤 추가·수정 불가) | 'append'(확정 뒤 추가만)
+--   | 'actions'(확정 뒤에는 ra_action_events 트리거 경로로만 실행 칸 수정) | 'events'(언제나 수정 불가, 추가만)
 create or replace function ra_guard_child() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -410,6 +447,10 @@ begin
     end if;
   end if;
 
+  if mode = 'events' and tg_op = 'UPDATE' then
+    raise exception using errcode = 'RA001', message = 'ra_action_events: 조치 이력은 고칠 수 없다(새 행으로 추가)';
+  end if;
+
   target := new.cycle_id;
   select status into c from ra_cycles where id = target for share;
   if not found or c.status <> 'confirmed' then
@@ -425,6 +466,11 @@ begin
 
   -- UPDATE on confirmed cycle
   if mode = 'actions' then
+    -- 확정 회차 조치는 직접 UPDATE 불가. ra_apply_action_event 가 켠 표지 + 트리거 안(깊이 2 이상)일 때만 통과.
+    if coalesce(current_setting('ra.action_event', true), '') <> 'on' or pg_trigger_depth() < 2 then
+      raise exception using errcode = 'RA001',
+        message = 'ra_actions: 확정 회차 조치의 상태·증빙은 ra_action_events 에 행을 추가해서만 바꾼다';
+    end if;
     if (new.organization_id, new.site_id, new.cycle_id, new.assessment_id, new.previous_action_id,
         new.measure, new.control_stage, new.owner, new.due_on, new.created_by, new.created_at)
        is distinct from
@@ -467,6 +513,37 @@ create trigger ra_artifacts_guard before insert or update or delete on ra_artifa
   for each row execute function ra_guard_child('append');
 create trigger ra_actions_guard before insert or update or delete on ra_actions
   for each row execute function ra_guard_child('actions');
+create trigger ra_action_events_guard before insert or update or delete on ra_action_events
+  for each row execute function ra_guard_child('events');
+
+-- 조치 이력 한 줄 → 조치의 현재 상태 칸 갱신. 이 경로만 확정 회차 조치를 고칠 수 있다(RA005 = 이전 상태 불일치).
+create or replace function ra_apply_action_event() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  current_status text;
+begin
+  select a.status into current_status from ra_actions a where a.id = new.action_id for update;
+  if not found then
+    raise exception using errcode = 'RA005', message = 'ra_action_events: 조치가 없다';
+  end if;
+  if current_status <> new.from_status then
+    raise exception using errcode = 'RA005',
+      message = format('ra_action_events: 이전 상태(%s)가 조치의 현재 상태(%s)와 다르다', new.from_status, current_status);
+  end if;
+  perform set_config('ra.action_event', 'on', true);
+  update ra_actions a set
+    status = new.to_status,
+    started_on = case when new.to_status = 'in_progress' then coalesce(a.started_on, (new.occurred_at at time zone 'Asia/Seoul')::date) else a.started_on end,
+    evidence_refs = a.evidence_refs || new.evidence_refs,
+    effect_checked_on = case when new.to_status = 'effect_verified' then new.checked_on else a.effect_checked_on end,
+    effect_checked_by = case when new.to_status = 'effect_verified' then new.checked_by else a.effect_checked_by end
+  where a.id = new.action_id;
+  perform set_config('ra.action_event', '', true);
+  return null;
+end;
+$$;
+create trigger ra_action_events_apply after insert on ra_action_events
+  for each row execute function ra_apply_action_event();
 
 -- ra_hazards 는 회차에 묶이지 않는다. 삭제는 ra_assessments 의 restrict FK 가 막는다. 발급 회차·범위는 바꾸지 않는다.
 create or replace function ra_guard_hazard() returns trigger
@@ -492,6 +569,7 @@ create trigger ra_participation_no_truncate before truncate on ra_participation 
 create trigger ra_sharing_no_truncate before truncate on ra_sharing for each statement execute function ra_block_truncate();
 create trigger ra_artifacts_no_truncate before truncate on ra_artifacts for each statement execute function ra_block_truncate();
 create trigger ra_decisions_no_truncate before truncate on ra_decisions for each statement execute function ra_block_truncate();
+create trigger ra_action_events_no_truncate before truncate on ra_action_events for each statement execute function ra_block_truncate();
 
 -- ───────────────────────── RLS ─────────────────────────
 create or replace function ra_is_org_owner(org uuid) returns boolean
@@ -509,6 +587,7 @@ alter table ra_participation enable row level security;
 alter table ra_sharing enable row level security;
 alter table ra_artifacts enable row level security;
 alter table ra_decisions enable row level security;
+alter table ra_action_events enable row level security;
 
 create policy ra_cycles_org_owner on ra_cycles for all to authenticated
   using (ra_is_org_owner(organization_id)) with check (ra_is_org_owner(organization_id));
@@ -529,6 +608,8 @@ create policy ra_sharing_org_owner on ra_sharing for all to authenticated
 create policy ra_artifacts_org_owner on ra_artifacts for all to authenticated
   using (ra_is_org_owner(organization_id)) with check (ra_is_org_owner(organization_id));
 create policy ra_decisions_org_owner on ra_decisions for all to authenticated
+  using (ra_is_org_owner(organization_id)) with check (ra_is_org_owner(organization_id));
+create policy ra_action_events_org_owner on ra_action_events for all to authenticated
   using (ra_is_org_owner(organization_id)) with check (ra_is_org_owner(organization_id));
 
 commit;

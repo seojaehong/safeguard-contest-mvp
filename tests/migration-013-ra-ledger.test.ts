@@ -14,6 +14,7 @@ const RA_TABLES = [
   "ra_hazards",
   "ra_assessments",
   "ra_actions",
+  "ra_action_events",
   "ra_participation",
   "ra_sharing",
   "ra_artifacts",
@@ -39,7 +40,7 @@ function tableBody(table: string): string {
 }
 
 describe("migration 013 — 위험성평가 원장 재설계(운영 미적용)", () => {
-  it("ra_ 표 10개를 평문 create table 로 만든다(옛 표가 남아 있으면 조용히 건너뛰지 않고 멈춘다)", () => {
+  it("ra_ 표 11개를 평문 create table 로 만든다(옛 표가 남아 있으면 조용히 건너뛰지 않고 멈춘다)", () => {
     const created = Array.from(sql.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?(\w+)/giu), (m) => m[1]);
     expect([...created].sort()).toEqual([...RA_TABLES].sort());
     expect(/create\s+table\s+if\s+not\s+exists/iu.test(sql)).toBe(false);
@@ -124,6 +125,23 @@ describe("migration 013 — 위험성평가 원장 재설계(운영 미적용)",
     }
   });
 
+  it("조치 상태 이력 — 추가만, 조치 복합 FK, 확정 조치는 이력 트리거 경로로만 상태 변경", () => {
+    const body = tableBody("ra_action_events");
+    expect(body).toContain(
+      "foreign key (organization_id, site_id, cycle_id, action_id)\n    references ra_actions (organization_id, site_id, cycle_id, id) on delete restrict"
+    );
+    for (const column of ["from_status text not null", "to_status text not null", "evidence_refs jsonb not null", "checked_by text", "checked_on date", "occurred_at timestamptz not null", "note text not null"]) {
+      expect(body).toContain(column);
+    }
+    expect(body).toContain("constraint ra_action_events_effect_ck");
+    expect(sql).toMatch(/create trigger ra_action_events_guard before insert or update or delete on ra_action_events\s+for each row execute function ra_guard_child\('events'\);/u);
+    expect(sql).toMatch(/create trigger ra_action_events_apply after insert on ra_action_events\s+for each row execute function ra_apply_action_event\(\);/u);
+    // 직접 UPDATE 는 막고, 이력 트리거가 켠 표지 + 트리거 깊이로만 통과
+    expect(sql).toContain("coalesce(current_setting('ra.action_event', true), '') <> 'on' or pg_trigger_depth() < 2");
+    expect(sql).toContain("perform set_config('ra.action_event', 'on', true);");
+    expect(sql).toContain("evidence_refs = a.evidence_refs || new.evidence_refs");
+  });
+
   it("조치 상태 5종, 효과 확인에는 증빙·확인자·확인일 필수", () => {
     const body = tableBody("ra_actions");
     expect(body).toContain("check (status in ('planned','in_progress','evidence_submitted','effect_verified','redo'))");
@@ -173,14 +191,14 @@ describe("migration 013 — 위험성평가 원장 재설계(운영 미적용)",
     expect(body).toContain("status = 'draft' or (measures_completed_on is not null and confirmed_at is not null)");
   });
 
-  it("불변·보존 트리거가 10개 표 모두에 걸리고 TRUNCATE 도 막는다", () => {
+  it("불변·보존 트리거가 11개 표 모두에 걸리고 TRUNCATE 도 막는다", () => {
     for (const table of RA_TABLES) {
       expect(sql).toMatch(new RegExp(`create trigger ${table}_no_truncate before truncate on ${table} `, "u"));
       if (table === "ra_hazards") continue;
       expect(sql).toMatch(new RegExp(`create trigger ${table}_guard before insert or update or delete on ${table}\\s`, "u"));
     }
     expect(sql).toMatch(/create trigger ra_hazards_guard before update on ra_hazards/u);
-    for (const code of ["RA001", "RA002", "RA003", "RA004"]) expect(sql).toContain(`errcode = '${code}'`);
+    for (const code of ["RA001", "RA002", "RA003", "RA004", "RA005"]) expect(sql).toContain(`errcode = '${code}'`);
     // 확정과 동시에 커밋되는 자식 쓰기가 초안으로 보고 통과하지 않게 회차 행을 잠그고 읽는다
     const childGuard = /function ra_guard_child\(\)[\s\S]*?\n\$\$;/u.exec(sql)?.[0] ?? "";
     const lookups = childGuard.match(/from ra_cycles where[^;]*;/gu) ?? [];
@@ -192,7 +210,7 @@ describe("migration 013 — 위험성평가 원장 재설계(운영 미적용)",
     }
   });
 
-  it("RLS — 10개 표 모두 켜고, 조직 소유자 정책 하나씩(authenticated 만)", () => {
+  it("RLS — 11개 표 모두 켜고, 조직 소유자 정책 하나씩(authenticated 만)", () => {
     for (const table of RA_TABLES) {
       expect(sql).toContain(`alter table ${table} enable row level security;`);
       expect(sql).toContain(

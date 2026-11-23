@@ -54,22 +54,42 @@ const SCALE_RULE_TEXT: Readonly<Record<ScaleId, string>> = {
   direct_v1: "값 없음(허용 여부만)"
 };
 
-/** 고시 제6조 근로자 참여 5단계. */
-const PARTICIPATION_STEPS = [
-  "판단 기준 마련·허용 가능 위험성 수준 결정·변경",
-  "유해·위험요인 파악",
-  "허용 가능 수준인지 결정",
-  "위험성 감소대책 수립·실행",
-  "감소대책 실행 여부 확인"
+// 법령 문구 — 2026-11-23 법제처 API 원문 대조. 사업장 위험성평가에 관한 지침(고용노동부고시 제2026-73호,
+// 2026-11-04 전부개정) · 산업안전보건법 시행규칙(시행 2026-08-01) 제37조의2~4. 원문을 바꿔 적지 않는다.
+
+/** 고시 제6조① 근로자 참여 단계 1~4호(원문). 원장 ra_participation.stage 4종과 같은 순서. */
+export const PARTICIPATION_STEPS = [
+  "유해ㆍ위험 요인 파악",
+  "위험성 결정",
+  "개선대책 수립",
+  "개선대책 이행 후 위험성이 허용 가능한 수준이 되었는지 확인"
 ] as const;
 
-/** 고시 제13조 공유 사항 4종. */
-const SHARING_ITEMS = [
-  "작업과 관련된 유해·위험요인",
-  "유해·위험요인의 위험성 결정 결과",
-  "위험성 감소대책과 실행 계획·실행 여부",
-  "감소대책에 따라 근로자가 준수·주의할 사항"
+/** 시행규칙 제37조의2① 참여 방법 — 사업장 순회 점검(기본) + 각 호. 원장 ra_participation.method 4종. */
+export const PARTICIPATION_METHODS = ["사업장 순회 점검", "설문조사", "면담", "그 밖에 의견 수렴 방법"] as const;
+
+/** 시행규칙 제37조의3 공유 내용 1·2호(원문). 원장 ra_sharing.timing before/after. */
+export const SHARING_ITEMS = [
+  "위험성평가 실시 전: 위험성평가 실시 일정",
+  "위험성평가 실시 후: 파악한 유해ㆍ위험 요인, 위험성 수준 결정 결과, 개선대책 수립 내용 및 이행 결과"
 ] as const;
+
+/** 고시 제17조① 공유 방법 1~7호(원문). 원장 ra_sharing.method 7종과 같은 순서. */
+export const SHARING_METHODS = [
+  "법 제29조에 따른 안전보건교육",
+  "설명회 개최",
+  "사업장 게시",
+  "문서 전달",
+  "작업 전 안전점검회의 등 정기적인 회의",
+  "전자적인 방법을 통한 전달",
+  "그 밖에 입증 가능한 명시적인 방법"
+] as const;
+
+/** 시행규칙 제37조의4①(기록 항목 1~3호)·②(3년 보존), 고시 제21조①(보존 기산). */
+export const RECORD_ITEMS =
+  "시행규칙 제37조의4① 1. 위험성평가 실시 시기 및 담당자 2. 위험성평가에 참여한 근로자 및 근로자대표 3. 제37조의3제2호에 따른 사항";
+export const RETENTION_TEXT =
+  "시행규칙 제37조의4② 3년간 보존 — 고시 제21조① 실시 시기별 위험성평가의 개선대책 수립을 완료한 다음 날부터 기산";
 
 /** 유효성 목록을 걸어 둘 자료 행 수(빈 행에 새로 적는 경우 포함). */
 const VALIDATION_MIN_ROWS = 200;
@@ -146,7 +166,9 @@ function coverSheet(meta: V0WorkbookMeta): XlsxSpecSheet {
     headerRows: [
       ["사업장", meta.siteName, null, null],
       ["데이터 기준시점", meta.basisAt, null, null],
-      ["상태", status, null, null]
+      ["상태", status, null, null],
+      ["기록 항목", RECORD_ITEMS, null, null],
+      ["보존", RETENTION_TEXT, null, null]
     ],
     columns: [
       { key: "author", header: "작성 담당자", width: 18 },
@@ -310,31 +332,43 @@ function actionSheet(rows: readonly RiskV0Row[]): XlsxSpecSheet {
 }
 
 function participationSheet(): XlsxSpecSheet {
-  return finishSheet({
+  const base = {
     name: V0_SHEET_NAMES[5],
-    title: "근로자 참여 기록(고시 제6조)",
+    title: "근로자 참여 기록(고시 제6조①·시행규칙 제37조의2)",
     columns: [
-      { key: "step", header: "참여 단계", width: 36, wrap: true },
+      { key: "step", header: "참여 단계(고시 제6조①)", width: 36, wrap: true },
       { key: "date", header: "일자", width: 12 },
-      { key: "participants", header: "참여 근로자", width: 24, wrap: true },
-      { key: "how", header: "참여 방법", width: 20, wrap: true },
+      { key: "participants", header: "참여 근로자(인원·직무)", width: 24, wrap: true },
+      { key: "how", header: "참여 방법(시행규칙 제37조의2)", width: 20, wrap: true },
+      { key: "workerRep", header: "근로자대표 요구·참여", width: 16, wrap: true },
       { key: "note", header: "비고", width: 20, wrap: true }
-    ],
+    ]
+  };
+  const dataStart = headerRowNumber(base) + 1;
+  return finishSheet({
+    ...base,
+    validations: [listValidation(base.columns, "how", [...PARTICIPATION_METHODS], dataStart, PARTICIPATION_STEPS.length)],
     rows: PARTICIPATION_STEPS.map((step) => ({ step }))
   });
 }
 
 function sharingSheet(): XlsxSpecSheet {
-  return finishSheet({
+  const base = {
     name: V0_SHEET_NAMES[6],
-    title: "공유 기록(고시 제13조)",
+    title: "공유 기록(고시 제17조·시행규칙 제37조의3)",
     columns: [
-      { key: "item", header: "공유 사항", width: 36, wrap: true },
+      { key: "item", header: "공유 내용(시행규칙 제37조의3)", width: 40, wrap: true },
       { key: "date", header: "일자", width: 12 },
-      { key: "how", header: "방법(게시·주지 등)", width: 20, wrap: true },
+      { key: "how", header: "공유 방법(고시 제17조①)", width: 24, wrap: true },
       { key: "audience", header: "대상", width: 20, wrap: true },
+      { key: "newWorkers", header: "신규·작업 변경 근로자(고시 제17조②)", width: 18, wrap: true },
       { key: "note", header: "비고", width: 20, wrap: true }
-    ],
+    ]
+  };
+  const dataStart = headerRowNumber(base) + 1;
+  return finishSheet({
+    ...base,
+    validations: [listValidation(base.columns, "how", [...SHARING_METHODS], dataStart, SHARING_ITEMS.length)],
     rows: SHARING_ITEMS.map((item) => ({ item }))
   });
 }
