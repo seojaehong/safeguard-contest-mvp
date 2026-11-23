@@ -33,7 +33,8 @@ export const LEDGER_FIELDS = [
 ] as const;
 export type LedgerField = (typeof LEDGER_FIELDS)[number];
 
-export const SCALE_AXES = ["likelihood", "severity", "riskLevel", "residualRiskLevel"] as const;
+// 개선 전 = likelihood·severity·riskLevel, 개선 후 = residualLikelihood·residualSeverity·residualRiskLevel
+export const SCALE_AXES = ["likelihood", "severity", "riskLevel", "residualLikelihood", "residualSeverity", "residualRiskLevel"] as const;
 export type ScaleAxis = (typeof SCALE_AXES)[number];
 
 export type TargetKey = `field:${LedgerField}` | `scale:${ScaleAxis}` | "unbound" | "clear" | "hazard_id";
@@ -98,6 +99,8 @@ export function rangeEnd(range: string): { col: string; row: number } | null {
 
 const RULES: [RegExp, TargetKey][] = [
   [/서명|날인|도장|결재/u, "clear"],
+  [/(개선후|잔류|잔여).*(가능성|빈도)/u, "scale:residualLikelihood"],
+  [/(개선후|잔류|잔여).*(중대성|강도|심각성|심각도)/u, "scale:residualSeverity"],
   [/개선후|잔류위험|잔여위험/u, "scale:residualRiskLevel"],
   [/현재.*(조치|대책)|기존.*(조치|대책)/u, "field:currentControls"],
   [/감소대책|개선대책|개선방안|안전대책|추가조치|개선내용|^대책$/u, "field:controlMeasure"],
@@ -368,7 +371,7 @@ export function buildRowDrafts(
     const draft: RowDraft = {
       anchor: { fileSha256: meta.fileSha256, sheet: binding.sheet, row, cell: `${hazardCol}${row}` },
       fields: {},
-      scale: { likelihood: null, severity: null, riskLevel: null, residualRiskLevel: null },
+      scale: { likelihood: null, severity: null, riskLevel: null, residualLikelihood: null, residualSeverity: null, residualRiskLevel: null },
       cells: {},
       hazardIdInFile: null
     };

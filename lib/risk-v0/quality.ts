@@ -5,6 +5,7 @@
 //   · level: required = 필수 항목 누락(제37조의4 기록 항목 + 과제가 필수로 정한 담당·기한), warning = 그 밖.
 //     확정 때 required 가 남으면 정책(QUALITY_POLICIES)에 따라 사유를 받거나 막는다 — PRD §13-2 미결.
 import type { XlsxRaw } from "@/lib/risk-v0/office-contract";
+import { shapeOf, type ScaleShape, type ScaleSpec } from "@/lib/risk-v0/scale-spec";
 import type { LedgerField, ScaleAxis } from "@/lib/risk-v0/sheet-binding";
 
 export type QualityBasis = { ref: string; quote: string };
@@ -41,7 +42,8 @@ export type QualityTarget =
 export type QualityFinding = { ruleId: QualityRuleId; level: QualityLevel; target: QualityTarget; message: string; basis: QualityBasis[] };
 
 export type QualityCycleInput = { conductedFrom: string | null; personInCharge: string | null };
-export type QualityScaleInput = { id: string; formula: "product" | "sum" | "matrix" | null; axes: unknown };
+/** scaleKey = ra_scales.scale_key(내장 척도는 등록부 id). 모양(OPS 등)은 scale-spec.shapeOf 로 읽는다 */
+export type QualityScaleInput = { id: string; formula: "product" | "sum" | "matrix" | null; axes: unknown; scaleKey?: string };
 export type QualityRowInput = {
   id: string;
   hazardId: string | null;
@@ -118,6 +120,14 @@ function axesOf(scale: QualityScaleInput | undefined): Axis[] {
   return (scale.axes as unknown[]).filter((a): a is Axis => typeof a === "object" && a !== null && typeof (a as Axis).key === "string");
 }
 
+function shapeOfInput(scale: QualityScaleInput | undefined): ScaleShape {
+  if (!scale) return "unregistered";
+  return shapeOf({ key: scale.scaleKey ?? "", formula: scale.formula, axes: axesOf(scale) as ScaleSpec["axes"] });
+}
+
+/** 개선 후 칸은 같은 축 값 목록으로 본다 */
+const RESIDUAL_OF: Record<string, ScaleAxis> = { likelihood: "residualLikelihood", severity: "residualSeverity", riskLevel: "residualRiskLevel" };
+
 const DONE_STATUS = new Set(["effect_verified"]);
 
 export function evaluateQuality(input: QualityInput): QualityFinding[] {
@@ -131,7 +141,8 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
   if (blank(input.cycle.conductedFrom)) add("RQ-C01", "required", cycle, "위험성평가 실시 시기가 비어 있습니다. 확인 필요", [B.record37_4]);
   if (blank(input.cycle.personInCharge)) add("RQ-C02", "required", cycle, "위험성평가 담당자가 비어 있습니다. 확인 필요", [B.record37_4]);
   const scaleById = new Map(input.scales.map((s) => [s.id, s]));
-  const unregistered = input.rows.filter((r) => !r.scaleId || scaleById.get(r.scaleId)?.formula == null).length;
+  // 3단계·체크리스트·핵심요인 기술법(OPS)은 산식이 없어도 등록된 척도다(scale-spec 모양으로 본다)
+  const unregistered = input.rows.filter((r) => !r.scaleId || shapeOfInput(scaleById.get(r.scaleId)) === "unregistered").length;
   if (unregistered > 0) add("RQ-C03", "warning", cycle, `척도(산식)가 등록되지 않은 행이 ${unregistered}개 있습니다 — 원값만 보존하고 회차 비교는 하지 않습니다. 확인 필요`);
 
   // ── 참여 ──
@@ -162,7 +173,10 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     const actions = actionsByRow.get(row.id) ?? [];
     const hasMeasure = !blank(row.fields.controlMeasure) || actions.length > 0;
 
-    if (blank(row.scale.riskLevel)) add("RQ-R01", "required", target, `${where}: 위험성 수준(결정 결과)이 비어 있습니다. 확인 필요`, [B.record37_4, B.share37_3After]);
+    // 핵심요인 기술법(OPS)처럼 위험성 수준 칸이 없는 척도는 수준 공란을 누락으로 보지 않는다(개선 전·후 모두)
+    const scale = row.scaleId ? scaleById.get(row.scaleId) : undefined;
+    const levelless = shapeOfInput(scale) === "none";
+    if (!levelless && blank(row.scale.riskLevel)) add("RQ-R01", "required", target, `${where}: 위험성 수준(결정 결과)이 비어 있습니다. 확인 필요`, [B.record37_4, B.share37_3After]);
     if (row.acceptable === "unknown") add("RQ-R09", "warning", target, `${where}: 허용 가능 여부가 정해지지 않았습니다. 확인 필요`);
     if (row.acceptable !== "acceptable" && !hasMeasure) add("RQ-R02", "required", target, `${where}: 허용 가능으로 표시되지 않았는데 감소대책이 없습니다. 확인 필요`, [B.record37_4, B.share37_3After]);
     if (hasMeasure) {
@@ -170,16 +184,17 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
       const dueKnown = !blank(row.fields.due) || (actions.length > 0 && actions.every((a) => !blank(a.dueOn)));
       if (!ownerKnown) add("RQ-R03", "required", target, `${where}: 감소대책 담당이 비어 있습니다. 확인 필요`);
       if (!dueKnown) add("RQ-R04", "required", target, `${where}: 감소대책 기한이 비어 있습니다. 확인 필요`);
-      if (blank(row.scale.residualRiskLevel)) add("RQ-R07", "warning", target, `${where}: 개선 후 위험성이 비어 있습니다. 확인 필요`);
+      if (!levelless && blank(row.scale.residualRiskLevel)) add("RQ-R07", "warning", target, `${where}: 개선 후 위험성이 비어 있습니다. 확인 필요`);
     }
 
-    const scale = row.scaleId ? scaleById.get(row.scaleId) : undefined;
     for (const axis of axesOf(scale)) {
       if (!Array.isArray(axis.values) || axis.values.length === 0) continue;
-      const value = row.scale[axis.key as ScaleAxis];
-      if (blank(value)) continue;
       const allowed = axis.values.map((v) => String(v).trim());
-      if (!allowed.includes(String(value).trim())) add("RQ-R05", "warning", target, `${where}: ${axis.key} 값 「${String(value)}」이(가) 척도 범위(${allowed.join("·")}) 밖입니다. 확인 필요`);
+      for (const key of [axis.key, RESIDUAL_OF[axis.key]].filter(Boolean)) {
+        const value = row.scale[key as ScaleAxis];
+        if (blank(value)) continue;
+        if (!allowed.includes(String(value).trim())) add("RQ-R05", "warning", target, `${where}: ${key} 값 「${String(value)}」이(가) 척도 범위(${allowed.join("·")}) 밖입니다. 확인 필요`);
+      }
     }
 
     const staged = actions.filter((a) => a.controlStage !== null);

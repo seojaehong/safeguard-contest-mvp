@@ -37,6 +37,8 @@ const SCALE_LABEL: Record<(typeof SCALE_AXES)[number], string> = {
   likelihood: "가능성(빈도)",
   severity: "중대성(강도)",
   riskLevel: "위험성",
+  residualLikelihood: "개선 후 가능성",
+  residualSeverity: "개선 후 중대성",
   residualRiskLevel: "개선 후 위험성"
 };
 const TARGET_OPTIONS: { value: TargetKey; label: string }[] = [

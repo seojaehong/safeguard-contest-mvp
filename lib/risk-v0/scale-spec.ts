@@ -1,0 +1,392 @@
+// 척도 명세 — 회차 척도(ra_scales 한 행)를 「입력 모양 · 허용 값 · 계산 · 등급」으로 읽는 순수 모듈.
+// 화면(행별 입력칸)·서버(범위 검사·계산)·품질 점검(공란 규칙 면제)이 모두 이것을 쓴다.
+//   · 내장 척도는 ra_scales 에 scale_key = 등록부 id 로 실체화한다. 등급은 등록부 gradeOf 를 그대로 부른다.
+//   · 자체 척도는 축 값·산식(곱/합/행렬표)·구간·허용 경계를 사용자가 등록한다. 등급은 구간 또는 행렬표에서.
+//   · 원값은 서식 표기 그대로 둔다. 빈도·강도 계산 척도만 위험성 칸(riskLevel)을 서버가 계산해 채운다
+//     (곱·합 = 점수, 행렬표 = 표의 글자). 허용 가능 여부는 여기서 정하지 않는다(사람이 정한다 — FR-06).
+import { gradeOf, isScaleId, type ScaleId } from "@/lib/risk-v0/scale-registry";
+
+export type ScaleFormula = "product" | "sum" | "matrix";
+/** 빈도·강도(두 축) · 수준 하나를 고름(3단계·체크리스트 등) · 수준 칸 없음(핵심요인 기술법) · 미등록(원값만) */
+export type ScaleShape = "frequency_severity" | "level" | "none" | "unregistered";
+export type ScaleValue = string | number;
+export type ScaleAxisSpec = { key: "likelihood" | "severity" | "riskLevel"; label: string; values: ScaleValue[] };
+export type ScaleBand = { min: number; max: number; grade: string };
+
+/** ra_scales 한 행을 화면·서버가 같이 쓰는 모양으로 */
+export type ScaleSpec = {
+  id?: string;
+  key: string;
+  name: string;
+  method: string;
+  formula: ScaleFormula | null;
+  axes: ScaleAxisSpec[];
+  bands: ScaleBand[];
+  /** 행렬표: matrix[가능성 값][중대성 값] = 등급 글자 */
+  matrix: Record<string, Record<string, string>> | null;
+  gradeLabels: string[];
+  acceptableBoundary: { acceptableGrades?: string[]; maxAcceptableScore?: number } | null;
+};
+
+export type ScaleView = ScaleSpec & { shape: ScaleShape; builtin: boolean; note: string };
+
+/** 개선 전·개선 후 원값 키 */
+export const PHASE_KEYS = {
+  before: { likelihood: "likelihood", severity: "severity", level: "riskLevel" },
+  after: { likelihood: "residualLikelihood", severity: "residualSeverity", level: "residualRiskLevel" }
+} as const;
+export type Phase = keyof typeof PHASE_KEYS;
+export type PhaseRaw = { likelihood?: unknown; severity?: unknown; level?: unknown };
+
+const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+const LIKELIHOOD = (n: number): ScaleAxisSpec => ({ key: "likelihood", label: "가능성(빈도)", values: range(n) });
+const SEVERITY = (n: number): ScaleAxisSpec => ({ key: "severity", label: "중대성(강도)", values: range(n) });
+const base: Pick<ScaleSpec, "bands" | "matrix" | "gradeLabels" | "acceptableBoundary"> = { bands: [], matrix: null, gradeLabels: [], acceptableBoundary: null };
+
+/** 내장 척도 — 등급 규칙은 scale-registry.ts(gradeOf)가 정본이다. 구간은 그 규칙을 화면에 보이려고 적은 것(시험이 일치를 고정). */
+export const BUILTIN_SPECS: Readonly<Record<ScaleId, ScaleSpec>> = {
+  three_level_v1: { ...base, key: "three_level_v1", name: "위험성 수준 3단계(상·중·하)", method: "3단계 판단법", formula: null, axes: [{ key: "riskLevel", label: "위험성 수준", values: ["상", "중", "하"] }], gradeLabels: ["상", "중", "하"] },
+  checklist_v1: { ...base, key: "checklist_v1", name: "체크리스트(적정·보완·불량)", method: "체크리스트법", formula: null, axes: [{ key: "riskLevel", label: "점검 결과", values: ["적정", "보완", "불량"] }] },
+  kosha_3x3_v1: {
+    ...base,
+    key: "kosha_3x3_v1",
+    name: "빈도·강도 3×3(곱)",
+    method: "빈도·강도법",
+    formula: "product",
+    axes: [LIKELIHOOD(3), SEVERITY(3)],
+    bands: [
+      { min: 1, max: 2, grade: "낮음" },
+      { min: 3, max: 5, grade: "보통" },
+      { min: 6, max: 9, grade: "높음" }
+    ],
+    gradeLabels: ["낮음", "보통", "높음"]
+  },
+  safeclaw_5x5: {
+    ...base,
+    key: "safeclaw_5x5",
+    name: "빈도·강도 5×5(곱)",
+    method: "빈도·강도법",
+    formula: "product",
+    axes: [LIKELIHOOD(5), SEVERITY(5)],
+    bands: [
+      { min: 1, max: 4, grade: "하" },
+      { min: 5, max: 9, grade: "중" },
+      { min: 10, max: 25, grade: "상" }
+    ],
+    gradeLabels: ["하", "중", "상"]
+  },
+  // 등급 규칙 미검증(등록부 needsVerification) — 위험성 칸은 서식 표기대로 사람이 적는다
+  kras_5x4: { ...base, key: "kras_5x4", name: "빈도·강도 5×4(KRAS, 위험성 직접 기재)", method: "빈도·강도법", formula: null, axes: [LIKELIHOOD(5), SEVERITY(4)] },
+  direct_v1: { ...base, key: "direct_v1", name: "핵심요인 기술법(OPS)", method: "핵심요인 기술법", formula: null, axes: [] }
+};
+
+const axisOf = (spec: Pick<ScaleSpec, "axes">, key: ScaleAxisSpec["key"]) => spec.axes.find((a) => a.key === key);
+
+export function shapeOf(spec: Pick<ScaleSpec, "key" | "formula" | "axes">): ScaleShape {
+  if (spec.key === "direct_v1") return "none";
+  if (axisOf(spec, "likelihood")?.values.length && axisOf(spec, "severity")?.values.length) return "frequency_severity";
+  if (axisOf(spec, "riskLevel")?.values.length) return "level";
+  // 축 값 없이 산식만 적힌 옛 등록 — 등록된 척도로 보되 범위 검사·계산은 하지 않는다
+  if (spec.formula !== null) return "frequency_severity";
+  return "unregistered";
+}
+
+/** 빈도·강도 척도 중 위험성 칸을 계산하는 것(곱·합·행렬표 + 두 축 값) */
+export function computes(spec: ScaleSpec): boolean {
+  return shapeOf(spec) === "frequency_severity" && spec.formula !== null && Boolean(axisOf(spec, "likelihood")?.values.length);
+}
+
+const same = (a: unknown, b: unknown) => String(a ?? "").trim() === String(b ?? "").trim();
+const blank = (v: unknown) => v === null || v === undefined || String(v).trim() === "";
+
+/** 축 값 목록에서 입력과 같은 값(글자 비교)을 찾아 척도의 원래 자료형으로 돌려준다. 없으면 undefined */
+export function pickValue(axis: ScaleAxisSpec | undefined, input: unknown): ScaleValue | undefined {
+  return axis?.values.find((v) => same(v, input));
+}
+
+function asNumber(value: unknown): number | null {
+  const n = typeof value === "number" ? value : Number(String(value ?? "").trim());
+  return Number.isFinite(n) ? n : null;
+}
+
+/** 위험성 칸 계산 — 곱·합은 점수, 행렬표는 표의 글자. 계산할 수 없으면 null */
+export function computeLevel(spec: ScaleSpec, likelihood: unknown, severity: unknown): ScaleValue | null {
+  if (!computes(spec)) return null;
+  const l = pickValue(axisOf(spec, "likelihood"), likelihood);
+  const s = pickValue(axisOf(spec, "severity"), severity);
+  if (l === undefined || s === undefined) return null;
+  if (spec.formula === "matrix") return spec.matrix?.[String(l)]?.[String(s)] ?? null;
+  const ln = asNumber(l);
+  const sn = asNumber(s);
+  if (ln === null || sn === null) return null;
+  return spec.formula === "product" ? ln * sn : ln + sn;
+}
+
+/** 등급 — 내장 척도는 등록부 gradeOf, 자체 척도는 구간·행렬표·수준 값 */
+export function gradeFor(spec: ScaleSpec, raw: PhaseRaw): string | null {
+  const shape = shapeOf(spec);
+  if (isScaleId(spec.key)) {
+    if (shape === "level") return spec.key === "three_level_v1" ? gradeOf(spec.key, { level: raw.level }).grade : null;
+    const l = pickValue(axisOf(spec, "likelihood"), raw.likelihood);
+    const s = pickValue(axisOf(spec, "severity"), raw.severity);
+    return gradeOf(spec.key, { likelihood: l, severity: s }).grade;
+  }
+  if (shape === "level") return pickValue(axisOf(spec, "riskLevel"), raw.level) !== undefined ? String(raw.level).trim() : null;
+  if (shape !== "frequency_severity" || !computes(spec)) return null;
+  const value = computeLevel(spec, raw.likelihood, raw.severity);
+  if (value === null) return null;
+  if (spec.formula === "matrix") return String(value);
+  const score = Number(value);
+  return spec.bands.find((b) => score >= b.min && score <= b.max)?.grade ?? null;
+}
+
+/** 허용 경계 안인지(참고 표시용). 경계가 없거나 판단할 수 없으면 null — 허용 여부를 정하지 않는다 */
+export function withinBoundary(spec: ScaleSpec, raw: PhaseRaw): boolean | null {
+  const boundary = spec.acceptableBoundary;
+  if (!boundary) return null;
+  const grade = gradeFor(spec, raw);
+  if (boundary.acceptableGrades?.length && grade !== null) return boundary.acceptableGrades.includes(grade);
+  if (typeof boundary.maxAcceptableScore === "number" && computes(spec) && spec.formula !== "matrix") {
+    const value = computeLevel(spec, raw.likelihood, raw.severity);
+    return value === null ? null : Number(value) <= boundary.maxAcceptableScore;
+  }
+  return null;
+}
+
+// ── 행 입력 검사 · 계산 ─────────────────────────────────────
+
+export type RiskInputError = { key: string; message: string };
+
+/**
+ * 행별 위험성 입력을 척도로 검사하고 저장할 원값을 낸다.
+ *   input = 클라이언트가 보낸 척도 칸(바뀐 것만), current = 지금 원값.
+ *   · 수준 칸 없음(OPS): 위험성 값이 오면 거부(지우는 null 만 허용).
+ *   · 수준 고름: 수준 키만, 값 목록 안에서만.
+ *   · 빈도·강도: 두 축 값 목록 안에서만. 계산 척도면 위험성 칸은 서버가 계산한다(보낸 값은 무시).
+ *     계산하지 않는 척도(5×4 KRAS 등)는 위험성 칸을 글자로 받는다.
+ *   · 미등록 척도: 지금처럼 원값을 그대로 받는다(검사 없음).
+ */
+export function applyRiskInput(
+  spec: ScaleSpec | null,
+  input: Record<string, unknown>,
+  current: Record<string, unknown>
+): { values: Record<string, unknown>; errors: RiskInputError[] } {
+  const values: Record<string, unknown> = { ...current };
+  const errors: RiskInputError[] = [];
+  const shape = spec ? shapeOf(spec) : "unregistered";
+  const norm = (v: unknown) => (v === null || v === undefined || (typeof v === "string" && v.trim() === "") ? null : typeof v === "number" ? v : String(v).trim());
+
+  if (!spec || shape === "unregistered" || (shape === "frequency_severity" && !axisOf(spec, "likelihood"))) {
+    for (const [key, value] of Object.entries(input)) values[key] = value === null || typeof value === "number" || typeof value === "string" ? value : String(value);
+    return { values, errors };
+  }
+
+  for (const phase of ["before", "after"] as const) {
+    const keys = PHASE_KEYS[phase];
+    const touched = [keys.likelihood, keys.severity, keys.level].filter((k) => k in input);
+    if (touched.length === 0) continue;
+    const word = phase === "before" ? "위험성" : "개선 후 위험성";
+
+    if (shape === "none") {
+      for (const key of touched) if (norm(input[key]) !== null) errors.push({ key, message: `${spec.name}은(는) ${word} 수준 칸이 없다(감소대책 여부로 판단)` });
+      for (const key of touched) values[key] = null;
+      continue;
+    }
+    if (shape === "level") {
+      for (const key of [keys.likelihood, keys.severity]) if (key in input && norm(input[key]) !== null) errors.push({ key, message: `${spec.name}은(는) 가능성·중대성 칸이 없다` });
+      if (keys.level in input) {
+        const value = norm(input[keys.level]);
+        const picked = value === null ? null : pickValue(axisOf(spec, "riskLevel"), value);
+        if (picked === undefined) errors.push({ key: keys.level, message: `${word} 「${String(value)}」은(는) 척도 값(${axisOf(spec, "riskLevel")!.values.join("·")}) 밖이다` });
+        else values[keys.level] = picked;
+      }
+      continue;
+    }
+    // 빈도·강도
+    for (const [key, axisKey] of [[keys.likelihood, "likelihood"], [keys.severity, "severity"]] as const) {
+      if (!(key in input)) continue;
+      const value = norm(input[key]);
+      const axis = axisOf(spec, axisKey)!;
+      const picked = value === null ? null : pickValue(axis, value);
+      if (picked === undefined) errors.push({ key, message: `${axis.label} 「${String(value)}」은(는) 척도 값(${axis.values.join("·")}) 밖이다` });
+      else values[key] = picked;
+    }
+    if (computes(spec)) {
+      if (touched.some((k) => k !== keys.level)) {
+        const level = computeLevel(spec, values[keys.likelihood], values[keys.severity]);
+        // 두 축이 다 차야 계산한다. 한 축을 지우면 계산값도 지운다(파일 원값이 계산값이 아니었으면 그대로 둔다)
+        if (level !== null) values[keys.level] = level;
+        else if (blank(values[keys.likelihood]) || blank(values[keys.severity])) {
+          const previous = computeLevel(spec, current[keys.likelihood], current[keys.severity]);
+          if (previous !== null && same(previous, current[keys.level])) values[keys.level] = null;
+        }
+      }
+    } else if (keys.level in input) {
+      const value = norm(input[keys.level]);
+      if (value !== null && String(value).length > 40) errors.push({ key: keys.level, message: `${word} 칸은 40자 이하` });
+      else values[keys.level] = value;
+    }
+  }
+  return { values, errors };
+}
+
+// ── 자체 척도 등록 검사 ─────────────────────────────────────
+
+export type CustomScaleInput = {
+  name?: unknown;
+  shape?: unknown;
+  formula?: unknown;
+  axes?: unknown;
+  bands?: unknown;
+  matrix?: unknown;
+  acceptableGrades?: unknown;
+};
+
+function valuesOf(raw: unknown, numeric: boolean): ScaleValue[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: ScaleValue[] = [];
+  for (const v of raw) {
+    const text = String(v ?? "").trim();
+    if (!text || text.length > 20) return null;
+    if (numeric) {
+      const n = Number(text);
+      if (!Number.isInteger(n) || n < 0 || n > 100) return null;
+      out.push(n);
+    } else out.push(/^-?\d+$/u.test(text) ? Number(text) : text);
+  }
+  return out;
+}
+
+/** 사용자가 등록하는 자체 척도를 검사해 ra_scales 에 넣을 명세로. 오류가 있으면 errors 에 */
+export function validateCustomScale(input: CustomScaleInput): { spec: Omit<ScaleSpec, "key" | "id"> | null; errors: string[] } {
+  const errors: string[] = [];
+  const name = String(input.name ?? "").trim();
+  if (!name || name.length > 60) errors.push("척도 이름은 1~60자");
+  const shape = input.shape;
+  const axesIn = Array.isArray(input.axes) ? (input.axes as Record<string, unknown>[]) : [];
+  const acceptable = Array.isArray(input.acceptableGrades) ? input.acceptableGrades.map((g) => String(g ?? "").trim()).filter(Boolean) : [];
+
+  if (shape === "level") {
+    const values = valuesOf(axesIn[0]?.values, false);
+    const label = String(axesIn[0]?.label ?? "").trim() || "위험성 수준";
+    if (!values || values.length < 2 || values.length > 10) errors.push("수준 값은 2~10개(각 20자 이하)");
+    else if (new Set(values.map(String)).size !== values.length) errors.push("수준 값이 겹친다");
+    const grades = (values ?? []).map(String);
+    if (acceptable.some((g) => !grades.includes(g))) errors.push("허용 경계는 수준 값 중에서 고른다");
+    if (errors.length) return { spec: null, errors };
+    return {
+      spec: { name, method: "위험성 수준 판단(자체 척도)", formula: null, axes: [{ key: "riskLevel", label: label.slice(0, 30), values: values! }], bands: [], matrix: null, gradeLabels: grades, acceptableBoundary: acceptable.length ? { acceptableGrades: acceptable } : null },
+      errors
+    };
+  }
+  if (shape !== "frequency_severity") return { spec: null, errors: [...errors, "척도 모양은 빈도·강도 또는 수준 고르기"] };
+
+  const formula = input.formula;
+  if (formula !== "product" && formula !== "sum" && formula !== "matrix") errors.push("산식은 곱·합·행렬표 중 하나");
+  const numeric = formula === "product" || formula === "sum";
+  const axes: ScaleAxisSpec[] = [];
+  for (const [i, key] of (["likelihood", "severity"] as const).entries()) {
+    const values = valuesOf(axesIn[i]?.values, numeric);
+    const label = String(axesIn[i]?.label ?? "").trim() || (key === "likelihood" ? "가능성(빈도)" : "중대성(강도)");
+    if (!values || values.length < 2 || values.length > 10) errors.push(`${label} 값은 2~10개${numeric ? "(0~100 정수)" : "(각 20자 이하)"}`);
+    else if (new Set(values.map(String)).size !== values.length) errors.push(`${label} 값이 겹친다`);
+    else axes.push({ key, label: label.slice(0, 30), values });
+  }
+  if (errors.length) return { spec: null, errors };
+
+  let bands: ScaleBand[] = [];
+  let matrix: Record<string, Record<string, string>> | null = null;
+  let gradeLabels: string[] = [];
+  if (formula === "matrix") {
+    const raw = typeof input.matrix === "object" && input.matrix !== null ? (input.matrix as Record<string, Record<string, unknown>>) : {};
+    matrix = {};
+    for (const l of axes[0].values) {
+      matrix[String(l)] = {};
+      for (const s of axes[1].values) {
+        const cell = String(raw[String(l)]?.[String(s)] ?? "").trim();
+        if (!cell || cell.length > 20) {
+          errors.push(`행렬표 칸(${axes[0].label} ${l} × ${axes[1].label} ${s})이 비었거나 20자 초과`);
+          continue;
+        }
+        matrix[String(l)][String(s)] = cell;
+        if (!gradeLabels.includes(cell)) gradeLabels.push(cell);
+      }
+    }
+  } else {
+    const rawBands = Array.isArray(input.bands) ? (input.bands as Record<string, unknown>[]) : [];
+    bands = rawBands.map((b) => ({ min: Number(b.min), max: Number(b.max), grade: String(b.grade ?? "").trim() }));
+    if (bands.length === 0) errors.push("등급 구간을 하나 이상 적는다(예: 1-2 낮음)");
+    for (const b of bands) {
+      if (!Number.isInteger(b.min) || !Number.isInteger(b.max) || b.min > b.max) errors.push(`구간 ${b.min}-${b.max} 이 바르지 않다`);
+      if (!b.grade || b.grade.length > 20) errors.push("구간 등급 글자는 1~20자");
+    }
+    const sorted = [...bands].sort((a, b) => a.min - b.min);
+    for (let i = 1; i < sorted.length; i++) if (sorted[i].min <= sorted[i - 1].max) errors.push(`구간 ${sorted[i - 1].min}-${sorted[i - 1].max} 과 ${sorted[i].min}-${sorted[i].max} 이 겹친다`);
+    if (errors.length === 0) {
+      // 나올 수 있는 점수는 모두 어느 구간에 들어가야 한다(등급이 비는 칸이 없게)
+      const scores = new Set<number>();
+      for (const l of axes[0].values) for (const s of axes[1].values) scores.add(formula === "product" ? Number(l) * Number(s) : Number(l) + Number(s));
+      const missing = [...scores].sort((a, b) => a - b).filter((score) => !bands.some((b) => score >= b.min && score <= b.max));
+      if (missing.length) errors.push(`구간에 들지 않는 점수: ${missing.join(", ")}`);
+    }
+    gradeLabels = [...new Set(sorted.map((b) => b.grade))];
+  }
+  if (acceptable.some((g) => !gradeLabels.includes(g))) errors.push("허용 경계는 등급 글자 중에서 고른다");
+  if (errors.length) return { spec: null, errors };
+  return {
+    spec: { name, method: "빈도·강도법(자체 척도)", formula: formula as ScaleFormula, axes, bands, matrix, gradeLabels, acceptableBoundary: acceptable.length ? { acceptableGrades: acceptable } : null },
+    errors
+  };
+}
+
+// ── ra_scales 행 ↔ 명세 ─────────────────────────────────────
+
+export type ScaleRowLike = {
+  id: string;
+  scale_key: string;
+  name: string;
+  method?: string | null;
+  formula: ScaleFormula | null;
+  axes: unknown;
+  bands?: unknown;
+  matrix?: unknown;
+  grade_labels?: string[] | null;
+  acceptable_boundary?: unknown;
+};
+
+function axesFrom(raw: unknown): ScaleAxisSpec[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((a): a is Record<string, unknown> => typeof a === "object" && a !== null)
+    .filter((a) => a.key === "likelihood" || a.key === "severity" || a.key === "riskLevel")
+    .map((a) => ({ key: a.key as ScaleAxisSpec["key"], label: String(a.label ?? a.key), values: Array.isArray(a.values) ? (a.values as ScaleValue[]) : [] }));
+}
+
+export function specFromRow(row: ScaleRowLike): ScaleSpec {
+  const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+  return {
+    id: row.id,
+    key: row.scale_key,
+    name: row.name,
+    method: row.method ?? "",
+    formula: row.formula,
+    axes: axesFrom(row.axes),
+    bands: Array.isArray(row.bands) ? (row.bands as ScaleBand[]) : [],
+    matrix: isRecord(row.matrix) ? (row.matrix as Record<string, Record<string, string>>) : null,
+    gradeLabels: row.grade_labels ?? [],
+    acceptableBoundary: isRecord(row.acceptable_boundary) ? (row.acceptable_boundary as ScaleSpec["acceptableBoundary"]) : null
+  };
+}
+
+const NOTE: Record<ScaleShape, string> = {
+  frequency_severity: "가능성·중대성을 고르면 위험성이 계산됩니다",
+  level: "위험성 수준을 고릅니다",
+  none: "위험성 수준 칸이 없습니다 — 감소대책 여부로 판단합니다",
+  unregistered: "척도 미등록 — 원값만 보존합니다"
+};
+
+export function viewOf(spec: ScaleSpec): ScaleView {
+  const shape = shapeOf(spec);
+  const note = shape === "frequency_severity" && !computes(spec) ? "가능성·중대성을 고르고 위험성은 서식 표기대로 직접 적습니다(등급 규칙 미등록)" : NOTE[shape];
+  return { ...spec, shape, builtin: isScaleId(spec.key), note };
+}

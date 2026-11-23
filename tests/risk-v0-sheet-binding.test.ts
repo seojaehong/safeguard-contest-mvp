@@ -128,7 +128,7 @@ describe("행 초안 — 바인딩 칸 + 미바인딩 열 원값 전부 보존",
     const first = drafts[0];
     expect(first.anchor).toEqual({ fileSha256: FILE_SHA, sheet: "합성 작업", row: 6, cell: "D6" });
     expect(first.fields).toMatchObject({ task: "합성작업", hazardCategory: "기계적 요인", cause: "끼임", hazard: "합성 위험요인 일", controlMeasure: "합성 대책 일" });
-    expect(first.scale).toEqual({ likelihood: 3, severity: null, riskLevel: null, residualRiskLevel: null });
+    expect(first.scale).toEqual({ likelihood: 3, severity: null, riskLevel: null, residualLikelihood: null, residualSeverity: null, residualRiskLevel: null });
     expect(Object.keys(first.cells)).toEqual("ABCDEFGHIJKLMNOP".split(""));
     expect(first.cells.O).toEqual({ raw: null });
     const second = drafts[1];

@@ -1,0 +1,155 @@
+import { describe, expect, it } from "vitest";
+
+import { gradeOf, SCALE_IDS } from "@/lib/risk-v0/scale-registry";
+import { applyRiskInput, BUILTIN_SPECS, computeLevel, gradeFor, shapeOf, specFromRow, validateCustomScale, viewOf, withinBoundary, type ScaleSpec } from "@/lib/risk-v0/scale-spec";
+import { KOGAS_CUSTOM, kogasMatrix } from "./helpers/risk-scale-fixtures";
+
+function customMatrix(): ScaleSpec {
+  const { spec, errors } = validateCustomScale(KOGAS_CUSTOM);
+  expect(errors).toEqual([]);
+  return { ...spec!, key: "custom-matrix" };
+}
+
+describe("척도 명세 — 모양", () => {
+  it("내장 척도 6종의 입력 모양", () => {
+    const shapes = Object.fromEntries(SCALE_IDS.map((id) => [id, shapeOf(BUILTIN_SPECS[id])]));
+    expect(shapes).toEqual({
+      checklist_v1: "level",
+      three_level_v1: "level",
+      kosha_3x3_v1: "frequency_severity",
+      safeclaw_5x5: "frequency_severity",
+      kras_5x4: "frequency_severity",
+      direct_v1: "none"
+    });
+  });
+
+  it("축 없는 이름만 등록 = 미등록, 산식만 있는 옛 등록 = 빈도·강도(검사 없음)", () => {
+    expect(shapeOf({ key: "custom-1", formula: null, axes: [] })).toBe("unregistered");
+    expect(shapeOf({ key: "custom-2", formula: "matrix", axes: [] })).toBe("frequency_severity");
+  });
+});
+
+describe("척도 명세 — 등급은 등록부 gradeOf 와 같다", () => {
+  it("kosha 3×3·safeclaw 5×5 — 모든 조합에서 gradeFor = gradeOf, 구간 표시도 같은 값", () => {
+    for (const id of ["kosha_3x3_v1", "safeclaw_5x5"] as const) {
+      const spec = BUILTIN_SPECS[id];
+      for (const l of spec.axes[0].values)
+        for (const s of spec.axes[1].values) {
+          const expected = gradeOf(id, { likelihood: l, severity: s }).grade;
+          expect(expected).not.toBeNull();
+          expect(gradeFor(spec, { likelihood: l, severity: s })).toBe(expected);
+          const score = computeLevel(spec, l, s) as number;
+          expect(spec.bands.find((b) => score >= b.min && score <= b.max)?.grade).toBe(expected);
+        }
+    }
+  });
+
+  it("3단계는 원값이 등급, 체크리스트·OPS·KRAS 는 등급 없음", () => {
+    expect(gradeFor(BUILTIN_SPECS.three_level_v1, { level: "중" })).toBe("중");
+    expect(gradeFor(BUILTIN_SPECS.checklist_v1, { level: "보완" })).toBeNull();
+    expect(gradeFor(BUILTIN_SPECS.direct_v1, {})).toBeNull();
+    expect(gradeFor(BUILTIN_SPECS.kras_5x4, { likelihood: 5, severity: 4 })).toBeNull();
+    expect(computeLevel(BUILTIN_SPECS.kras_5x4, 5, 4)).toBeNull();
+  });
+
+  it("문자로 온 값도 축 값과 글자 비교로 읽는다(「3」 = 3)", () => {
+    expect(computeLevel(BUILTIN_SPECS.kosha_3x3_v1, "3", "2")).toBe(6);
+    expect(gradeFor(BUILTIN_SPECS.kosha_3x3_v1, { likelihood: "3", severity: "2" })).toBe("높음");
+  });
+});
+
+describe("자체 척도 — 행렬표·구간", () => {
+  it("행렬표 축 방향: 가능성 5 × 중대성 3 = Ⅴ (뒤집히면 실패하는 칸)", () => {
+    const spec = customMatrix();
+    expect(computeLevel(spec, 5, 3)).toBe("Ⅴ");
+    expect(computeLevel(spec, 3, 5)).toBeNull();
+    expect(computeLevel(spec, 1, 4)).toBe("Ⅱ");
+    expect(gradeFor(spec, { likelihood: 4, severity: 4 })).toBe("Ⅵ");
+    expect(spec.gradeLabels.sort()).toEqual(["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ"].sort());
+  });
+
+  it("허용 경계는 참고 표시만(등급이 경계 안인지)", () => {
+    const spec = customMatrix();
+    expect(withinBoundary(spec, { likelihood: 1, severity: 1 })).toBe(true);
+    expect(withinBoundary(spec, { likelihood: 5, severity: 4 })).toBe(false);
+    expect(withinBoundary(BUILTIN_SPECS.three_level_v1, { level: "상" })).toBeNull();
+  });
+
+  it("행렬표 칸이 하나라도 비면 등록 거부", () => {
+    const matrix = kogasMatrix();
+    delete matrix["5"]["1"];
+    const { spec, errors } = validateCustomScale({ name: "x", shape: "frequency_severity", formula: "matrix", axes: [{ values: [1, 2, 3, 4, 5] }, { values: [1, 2, 3, 4] }], matrix });
+    expect(spec).toBeNull();
+    expect(errors.join()).toMatch(/행렬표 칸/u);
+  });
+
+  it("곱 척도: 구간이 겹치거나 빈 점수가 있으면 거부, 다 덮으면 등록", () => {
+    const axes = [{ values: [1, 2, 3, 4] }, { values: [1, 2, 3, 4] }];
+    const gap = validateCustomScale({ name: "x", shape: "frequency_severity", formula: "product", axes, bands: [{ min: 1, max: 3, grade: "낮음" }, { min: 5, max: 16, grade: "높음" }] });
+    expect(gap.errors.join()).toMatch(/구간에 들지 않는 점수: 4/u);
+    const overlap = validateCustomScale({ name: "x", shape: "frequency_severity", formula: "product", axes, bands: [{ min: 1, max: 4, grade: "낮음" }, { min: 4, max: 16, grade: "높음" }] });
+    expect(overlap.errors.join()).toMatch(/겹친다/u);
+    const ok = validateCustomScale({ name: "4×4 합", shape: "frequency_severity", formula: "sum", axes, bands: [{ min: 2, max: 4, grade: "낮음" }, { min: 5, max: 8, grade: "높음" }], acceptableGrades: ["낮음"] });
+    expect(ok.errors).toEqual([]);
+    const spec = { ...ok.spec!, key: "custom-sum" };
+    expect(computeLevel(spec, 4, 3)).toBe(7);
+    expect(gradeFor(spec, { likelihood: 4, severity: 3 })).toBe("높음");
+  });
+
+  it("수준 척도(자체): 값 2~10개, 겹침 거부", () => {
+    expect(validateCustomScale({ name: "4단계", shape: "level", axes: [{ values: ["매우높음", "높음", "보통", "낮음"] }] }).errors).toEqual([]);
+    expect(validateCustomScale({ name: "x", shape: "level", axes: [{ values: ["상"] }] }).errors.length).toBeGreaterThan(0);
+    expect(validateCustomScale({ name: "x", shape: "level", axes: [{ values: ["상", "상"] }] }).errors.join()).toMatch(/겹친다/u);
+  });
+
+  it("ra_scales 행 → 명세 → 보기", () => {
+    const spec = customMatrix();
+    const view = viewOf(specFromRow({ id: "s1", scale_key: spec.key, name: spec.name, method: spec.method, formula: spec.formula, axes: spec.axes, bands: spec.bands, matrix: spec.matrix, grade_labels: spec.gradeLabels, acceptable_boundary: spec.acceptableBoundary }));
+    expect(view).toMatchObject({ id: "s1", shape: "frequency_severity", builtin: false });
+    expect(computeLevel(view, 5, 3)).toBe("Ⅴ");
+    expect(viewOf(BUILTIN_SPECS.direct_v1)).toMatchObject({ shape: "none", builtin: true });
+  });
+});
+
+describe("행 입력 — 범위 검사·계산(원값 보존)", () => {
+  it("빈도·강도 계산 척도: 두 축을 받으면 위험성을 서버가 계산(보낸 위험성은 무시)", () => {
+    const { values, errors } = applyRiskInput(customMatrix(), { likelihood: "5", severity: 3, riskLevel: "아무거나" }, {});
+    expect(errors).toEqual([]);
+    expect(values).toMatchObject({ likelihood: 5, severity: 3, riskLevel: "Ⅴ" });
+  });
+
+  it("개선 후도 같은 방식(residual 키)", () => {
+    const { values } = applyRiskInput(BUILTIN_SPECS.kosha_3x3_v1, { residualLikelihood: 1, residualSeverity: 2 }, { likelihood: 3, severity: 3, riskLevel: 9 });
+    expect(values).toMatchObject({ likelihood: 3, severity: 3, riskLevel: 9, residualLikelihood: 1, residualSeverity: 2, residualRiskLevel: 2 });
+  });
+
+  it("범위 밖 값은 받지 않는다", () => {
+    expect(applyRiskInput(BUILTIN_SPECS.kosha_3x3_v1, { likelihood: 4 }, {}).errors[0].key).toBe("likelihood");
+    expect(applyRiskInput(BUILTIN_SPECS.three_level_v1, { riskLevel: "매우높음" }, {}).errors[0].key).toBe("riskLevel");
+    expect(applyRiskInput(BUILTIN_SPECS.three_level_v1, { likelihood: 2 }, {}).errors[0].key).toBe("likelihood");
+    expect(applyRiskInput(BUILTIN_SPECS.checklist_v1, { residualRiskLevel: "적정" }, {}).errors).toEqual([]);
+  });
+
+  it("OPS: 수준 값을 거부, 지우기(null)는 허용", () => {
+    expect(applyRiskInput(BUILTIN_SPECS.direct_v1, { riskLevel: "상" }, {}).errors).toHaveLength(1);
+    expect(applyRiskInput(BUILTIN_SPECS.direct_v1, { riskLevel: null }, { riskLevel: "상" })).toEqual({ values: { riskLevel: null }, errors: [] });
+  });
+
+  it("KRAS 5×4(계산 안 함): 두 축 검사 + 위험성은 글자로 받는다", () => {
+    const { values, errors } = applyRiskInput(BUILTIN_SPECS.kras_5x4, { likelihood: 5, severity: 4, riskLevel: "20" }, {});
+    expect(errors).toEqual([]);
+    expect(values).toEqual({ likelihood: 5, severity: 4, riskLevel: "20" });
+    expect(applyRiskInput(BUILTIN_SPECS.kras_5x4, { severity: 5 }, {}).errors).toHaveLength(1);
+  });
+
+  it("미등록 척도·척도 없음은 지금처럼 원값을 그대로 받는다", () => {
+    expect(applyRiskInput(null, { likelihood: "3", riskLevel: "Ⅱ" }, {}).values).toEqual({ likelihood: "3", riskLevel: "Ⅱ" });
+    expect(applyRiskInput({ ...BUILTIN_SPECS.direct_v1, key: "custom-x" }, { severity: "4" }, {}).values).toEqual({ severity: "4" });
+  });
+
+  it("한 축을 지우면 계산값도 지운다 — 파일 원값이 계산값이 아니면 그대로", () => {
+    const spec = customMatrix();
+    expect(applyRiskInput(spec, { severity: null }, { likelihood: 5, severity: 3, riskLevel: "Ⅴ" }).values.riskLevel).toBeNull();
+    expect(applyRiskInput(spec, { severity: null }, { likelihood: 5, severity: 3, riskLevel: "서식 원값" }).values.riskLevel).toBe("서식 원값");
+  });
+});

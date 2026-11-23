@@ -212,3 +212,55 @@ describe("확정 정책(PRD §13-2 미결 — 설정 하나로 바꾼다)", () =
     expect(qualityPolicyFromEnv({ SAFECLAW_RISK_CONFIRM_POLICY: "maybe" })).toBe("reason");
   });
 });
+
+describe("척도 모양별 위험성 수준 규칙(행별 입력 연동)", () => {
+  const withScale = (scale: QualityInput["scales"][number]) => {
+    const input = clean();
+    input.scales = [scale];
+    return input;
+  };
+  const OPS = { id: "s1", formula: null, axes: [], scaleKey: "direct_v1" };
+  const THREE = { id: "s1", formula: null, axes: [{ key: "riskLevel", values: ["상", "중", "하"] }], scaleKey: "three_level_v1" };
+
+  it("OPS(핵심요인 기술법): 수준·개선 후 공란을 누락으로 보지 않고, 미등록 척도(RQ-C03)도 아니다", () => {
+    const input = withScale(OPS);
+    for (const row of input.rows) row.scale = {};
+    const found = ids(input);
+    expect(found.has("RQ-R01")).toBe(false);
+    expect(found.has("RQ-R07")).toBe(false);
+    expect(found.has("RQ-C03")).toBe(false);
+  });
+
+  it("같은 공란이라도 OPS 가 아니면 RQ-R01(필수)·RQ-R07 이 뜬다 — 입력하면 풀린다", () => {
+    const input = withScale(THREE);
+    for (const row of input.rows) row.scale = {};
+    const found = evaluateQuality(input);
+    expect(found.filter((f) => f.ruleId === "RQ-R01").map((f) => f.level)).toEqual(["required", "required"]);
+    expect(found.some((f) => f.ruleId === "RQ-R07")).toBe(true);
+    input.rows[0].scale = { riskLevel: "상", residualRiskLevel: "하" };
+    input.rows[1].scale = { riskLevel: "하" };
+    const after = ids(input);
+    expect(after.has("RQ-R01")).toBe(false);
+    expect(after.has("RQ-R07")).toBe(false);
+    expect(after.has("RQ-C03")).toBe(false);
+    expect(after.has("RQ-R05")).toBe(false);
+  });
+
+  it("3단계 척도에서 값 목록 밖이면(개선 후 포함) RQ-R05", () => {
+    const input = withScale(THREE);
+    input.rows[0].scale = { riskLevel: "상", residualRiskLevel: "매우낮음" };
+    input.rows[1].scale = { riskLevel: "하" };
+    const r05 = evaluateQuality(input).filter((f) => f.ruleId === "RQ-R05");
+    expect(r05.map((f) => f.message.includes("residualRiskLevel"))).toEqual([true]);
+  });
+
+  it("개선 후 가능성·중대성도 축 값으로 범위를 본다", () => {
+    const input = clean();
+    input.rows[0].scale = { ...input.rows[0].scale, residualLikelihood: 9 };
+    expect(evaluateQuality(input).some((f) => f.ruleId === "RQ-R05" && f.message.includes("residualLikelihood"))).toBe(true);
+  });
+
+  it("이름만 등록한 척도(축·산식 없음)는 여전히 미등록(RQ-C03)", () => {
+    expect(ids(withScale({ id: "s1", formula: null, axes: [], scaleKey: "custom-1" })).has("RQ-C03")).toBe(true);
+  });
+});
