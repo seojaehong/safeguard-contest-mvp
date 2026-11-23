@@ -2,7 +2,7 @@
 // 불변식: 입력 행 수 = adopted + excluded + unresolved(조용히 빠지는 행이 없다).
 // 원값은 글자 그대로 raw 에 둔다. 'clear' 열(서명·도장)의 값은 결과 어디에도 옮기지 않는다.
 import type { ExtractXlsxRowsResult, ExtractedXlsxRow, XlsxRaw } from "@/lib/risk-v0/office-contract";
-import type { RiskV0Row } from "@/lib/risk-v0/row";
+import { isSha256, type RiskV0Row } from "@/lib/risk-v0/row";
 import type { ScaleId } from "@/lib/risk-v0/scale-registry";
 
 /** 바인딩으로 채울 수 있는 글자 칸. */
@@ -38,7 +38,8 @@ export type RiskV0Binding = {
   method: string;
 };
 
-export type BindingMeta = { fileSha12: string; sheet: string };
+/** 원본 파일 sha256(64자 소문자 16진수)·시트. 위험요인 id 는 여기서 만들지 않는다(확정 때 원장이 발급). */
+export type BindingMeta = { fileSha256: string; sheet: string };
 
 export type RowIssue = { rowNumber: number; reason: string };
 
@@ -60,9 +61,8 @@ function isEmptyRow(row: ExtractedXlsxRow, binding: RiskV0Binding): boolean {
   return Object.entries(row.cells).every(([header, cell]) => binding.columns[header] === "clear" || isBlank(cell.raw));
 }
 
-function emptyRow(binding: RiskV0Binding, hazardId: string): RiskV0Row {
+function emptyRow(binding: RiskV0Binding): RiskV0Row {
   return {
-    hazardId,
     location: "",
     process: "",
     task: "",
@@ -92,6 +92,7 @@ function emptyRow(binding: RiskV0Binding, hazardId: string): RiskV0Row {
 }
 
 export function mapExtractedRows(extract: ExtractXlsxRowsResult, binding: RiskV0Binding, meta: BindingMeta): MappedRows {
+  if (!isSha256(meta.fileSha256)) throw new Error("fileSha256 은 64자 소문자 16진수여야 한다");
   const result: MappedRows = { adopted: [], excluded: [], unresolved: [] };
   const hazardHeader = Object.keys(binding.columns).find((header) => binding.columns[header] === "hazard");
 
@@ -106,7 +107,7 @@ export function mapExtractedRows(extract: ExtractXlsxRowsResult, binding: RiskV0
       continue;
     }
 
-    const converted = emptyRow(binding, `${meta.fileSha12}:${meta.sheet}:${row.rowNumber}`);
+    const converted = emptyRow(binding);
     const raw: Record<string, XlsxRaw> = {};
     for (const [header, target] of Object.entries(binding.columns)) {
       const cell = row.cells[header];
@@ -118,7 +119,7 @@ export function mapExtractedRows(extract: ExtractXlsxRowsResult, binding: RiskV0
       }
     }
     converted.raw = raw;
-    converted.sourceAnchor = { fileSha12: meta.fileSha12, sheet: meta.sheet, cell: hazardCell.cell };
+    converted.sourceAnchor = { fileSha256: meta.fileSha256, sheet: meta.sheet, row: row.rowNumber, cell: hazardCell.cell };
     result.adopted.push(converted);
   }
   return result;

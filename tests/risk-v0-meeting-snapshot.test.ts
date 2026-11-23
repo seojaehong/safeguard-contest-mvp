@@ -71,8 +71,17 @@ function engineNumericPairs(snapshot: MeetingSnapshot): string[] {
 }
 
 describe("buildMeetingSnapshot", () => {
+  it("확정 전 행(위험요인 id 없음)은 앵커 키를 id 로 쓰고, 앵커 칸이 없으면 R행으로 표시", () => {
+    const sha = "b".repeat(64);
+    const rows = [row({ sourceAnchor: { fileSha256: sha, sheet: "평가표", row: 12 } })];
+    const snap = buildMeetingSnapshot(base({ rows }));
+    expect(snap.hazards.map((h) => h.id)).toEqual(["bbbbbbbbbbbb:평가표:12"]);
+    expect(snap.hazards[0].anchors).toEqual(["bbbbbbbbbbbb:평가표!R12"]);
+    expect(snap.anchors).toEqual([{ id: "bbbbbbbbbbbb:평가표!R12", source: sha, location: "평가표!R12" }]);
+  });
+
   it("hazards[].id = hazardId, anchors 는 sourceAnchor 문자열이고 snapshot.anchors 에 한 번만", () => {
-    const anchor = { fileSha12: "abcdef012345", sheet: "평가표", cell: "B7" };
+    const anchor = { fileSha256: "abcdef012345".padEnd(64, "0"), sheet: "평가표", row: 7, cell: "B7" };
     const prev = [row({ hazardId: "H1", sourceAnchor: anchor })];
     const next = [row({ hazardId: "H1", sourceAnchor: anchor }), row({ hazardId: "H2" })];
     const snap = buildMeetingSnapshot(deepFreeze(base({ rows: next, prevRows: prev })));

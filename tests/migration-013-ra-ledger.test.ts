@@ -1,106 +1,213 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const MIGRATION_PATH = join(process.cwd(), "supabase", "migrations", "013_risk_assessment_ledger.sql");
+// 013 원장 마이그레이션의 글자 검사. 실제 적용 시험은 scripts/risk-v0/ledger/local-test.sh(Docker Postgres 16).
+const ROOT = process.cwd();
+const MIGRATION_PATH = join(ROOT, "supabase", "migrations", "013_risk_assessment_ledger.sql");
+const ROLLBACK_PATH = join(ROOT, "supabase", "rollback", "013_risk_assessment_ledger.down.sql");
 
 const RA_TABLES = [
-  "ra_source_documents",
+  "ra_cycles",
+  "ra_source_files",
+  "ra_scales",
   "ra_hazards",
-  "ra_assessment_revisions",
-  "ra_hazard_assessments",
-  "ra_meetings",
+  "ra_assessments",
+  "ra_actions",
+  "ra_participation",
+  "ra_sharing",
+  "ra_artifacts",
   "ra_decisions"
 ] as const;
-
-function loadSql(): string {
-  return readFileSync(MIGRATION_PATH, "utf8");
-}
 
 /** 주석(-- …)을 뺀 본문. 주석 속 낱말이 검사를 속이지 않게 한다. */
 function stripComments(sql: string): string {
   return sql.replace(/--[^\n]*/gu, "");
 }
 
-function tableBody(sql: string, table: string): string {
-  const match = new RegExp(`create table if not exists ${table} \\(([\\s\\S]*?)\\n\\);`, "iu").exec(sql);
+const sql = stripComments(readFileSync(MIGRATION_PATH, "utf8"));
+
+function tableBody(table: string): string {
+  const match = new RegExp(`create table ${table} \\(([\\s\\S]*?)\\n\\);`, "iu").exec(sql);
   if (!match) throw new Error(`표 정의 없음: ${table}`);
   return match[1];
 }
 
-describe("migration 013 — 위험성평가 원장(ra_ 표, 적용 안 함)", () => {
-  it("ra_ 표 6개를 create table if not exists 로만 만든다", () => {
-    const sql = stripComments(loadSql());
+describe("migration 013 — 위험성평가 원장 재설계(운영 미적용)", () => {
+  it("ra_ 표 10개를 평문 create table 로 만든다(옛 표가 남아 있으면 조용히 건너뛰지 않고 멈춘다)", () => {
     const created = Array.from(sql.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?(\w+)/giu), (m) => m[1]);
     expect([...created].sort()).toEqual([...RA_TABLES].sort());
-    const plainCreates = Array.from(sql.matchAll(/create\s+table\s+(?!if\s+not\s+exists)/giu));
-    expect(plainCreates).toHaveLength(0);
+    expect(/create\s+table\s+if\s+not\s+exists/iu.test(sql)).toBe(false);
   });
 
-  it("alter table·drop 은 ra_ 표 밖을 겨누지 않는다", () => {
-    const sql = stripComments(loadSql());
-    const alterTargets = Array.from(sql.matchAll(/alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(\w+)/giu), (m) => m[1]);
-    for (const target of alterTargets) expect(target.startsWith("ra_")).toBe(true);
-    const dropTargets = Array.from(
-      sql.matchAll(/drop\s+(?:table|index|function|policy|trigger|view|type|schema|extension)\s+(?:if\s+exists\s+)?(\w+)/giu),
-      (m) => m[1]
-    );
-    for (const target of dropTargets) expect(target.startsWith("ra_")).toBe(true);
-    // drop 은 아예 쓰지 않는다(사양 §5 — 기존 표 drop 금지, 새 표도 지울 일이 없다)
-    expect(/\bdrop\b/iu.test(sql)).toBe(false);
-    // 기존 표에 칼럼을 붙이거나 이름을 바꾸지 않는다
-    expect(/\btruncate\b|\brename\b/iu.test(sql)).toBe(false);
+  it("한 트랜잭션 + 잠금·문장 시간 상한", () => {
+    expect(sql.trim().startsWith("begin;")).toBe(true);
+    expect(sql.trim().endsWith("commit;")).toBe(true);
+    expect(sql).toMatch(/set local lock_timeout = '5s';/u);
+    expect(sql).toMatch(/set local statement_timeout = '60s';/u);
   });
 
-  it("6개 표 모두 RLS 를 켜고 정책은 0개다", () => {
-    const sql = stripComments(loadSql());
-    for (const table of RA_TABLES) {
-      expect(sql).toMatch(new RegExp(`alter table ${table} enable row level security;`, "iu"));
+  it("추가형 — drop·truncate·rename 없음, alter 는 ra_ 표 RLS 켜기뿐, 기존 표에는 ra_ 색인 하나만", () => {
+    expect(/\bdrop\b|\brename\b/iu.test(sql)).toBe(false);
+    expect(/\btruncate\s+(?:table\s+)?\w/iu.test(sql.replace(/before truncate/giu, ""))).toBe(false);
+    const alters = Array.from(sql.matchAll(/alter\s+table\s+(\w+)\s+([^;]+);/giu), (m) => [m[1], m[2].trim()]);
+    expect(alters).toHaveLength(RA_TABLES.length);
+    for (const [target, action] of alters) {
+      expect(target.startsWith("ra_")).toBe(true);
+      expect(action).toBe("enable row level security");
     }
-    expect(/create\s+policy/iu.test(sql)).toBe(false);
+    const indexOnExisting = Array.from(sql.matchAll(/create\s+unique\s+index\s+if\s+not\s+exists\s+(\w+)\s+on\s+(\w+)/giu), (m) => [m[1], m[2]]);
+    expect(indexOnExisting).toEqual([["ra_sites_org_id_uidx", "sites"]]);
+  });
+
+  it("cascade·set null 없음 — 모든 FK 가 on delete restrict", () => {
+    expect(/on\s+delete\s+(cascade|set\s+null|set\s+default)/iu.test(sql)).toBe(false);
+    const references = sql.match(/\breferences\b/giu) ?? [];
+    const restricts = sql.match(/on delete restrict/giu) ?? [];
+    expect(references.length).toBeGreaterThan(0);
+    expect(restricts.length).toBe(references.length);
+  });
+
+  it("모든 ra_ 표가 (organization_id, site_id) → sites(organization_id, id) 복합 FK", () => {
+    for (const table of RA_TABLES) {
+      const body = tableBody(table);
+      expect(body).toMatch(/organization_id uuid not null/u);
+      expect(body).toMatch(/site_id uuid not null/u);
+      expect(body).toContain(
+        `constraint ${table}_site_fk foreign key (organization_id, site_id)\n    references sites (organization_id, id) on delete restrict`
+      );
+      // 단일 칸 FK(references organizations(id) 등)는 두지 않는다 — 교차 조직 연결을 못 막는다
+      expect(body).not.toMatch(/uuid\s+(?:not null\s+)?references/u);
+    }
+  });
+
+  it("ra_ 표끼리도 조직·사업장(·회차)을 포함한 복합 FK 로 잇는다", () => {
+    expect(tableBody("ra_assessments")).toContain(
+      "foreign key (organization_id, site_id, hazard_id)\n    references ra_hazards (organization_id, site_id, id)"
+    );
+    expect(tableBody("ra_assessments")).toContain(
+      "foreign key (organization_id, site_id, cycle_id, scale_id)\n    references ra_scales (organization_id, site_id, cycle_id, id)"
+    );
+    expect(tableBody("ra_actions")).toContain(
+      "foreign key (organization_id, site_id, cycle_id, assessment_id)\n    references ra_assessments (organization_id, site_id, cycle_id, id)"
+    );
+    for (const table of RA_TABLES.filter((t) => !["ra_cycles", "ra_hazards"].includes(t))) {
+      expect(tableBody(table)).toContain("foreign key (organization_id, site_id, cycle_id)\n    references ra_cycles (organization_id, site_id, id)");
+    }
+  });
+
+  it("위험요인 id = uuid, 원본 행 앵커는 별도 칸, row_payload 이중 저장 없음", () => {
+    expect(tableBody("ra_hazards")).toMatch(/^\s*id uuid primary key default gen_random_uuid\(\)/u);
+    const assessment = tableBody("ra_assessments");
+    expect(assessment).toMatch(/\bhazard_id uuid,/u);
+    for (const column of ["anchor_sha256 text", "anchor_sheet text", "anchor_row integer", "raw_values jsonb not null"]) {
+      expect(assessment).toContain(column);
+    }
+    expect(sql).not.toMatch(/row_payload|source_anchor/u);
+  });
+
+  it("원본 파일은 unique(site_id, cycle_id, sha256) — 옛 unique(organization_id, sha256) 폐기", () => {
+    expect(tableBody("ra_source_files")).toContain("unique (site_id, cycle_id, sha256)");
+    expect(sql).not.toMatch(/unique \(organization_id, sha256\)/u);
+  });
+
+  it("척도는 회차 데이터 — 산식 곱/합/행렬, 구간, 등급 문자, 허용 경계", () => {
+    const body = tableBody("ra_scales");
+    expect(body).toContain("formula text check (formula in ('product','sum','matrix'))");
+    for (const column of ["axes jsonb", "matrix jsonb", "bands jsonb", "grade_labels text[]", "acceptable_boundary jsonb", "cycle_id uuid not null"]) {
+      expect(body).toContain(column);
+    }
+  });
+
+  it("조치 상태 5종, 효과 확인에는 증빙·확인자·확인일 필수", () => {
+    const body = tableBody("ra_actions");
+    expect(body).toContain("check (status in ('planned','in_progress','evidence_submitted','effect_verified','redo'))");
+    expect(body).toContain("constraint ra_actions_evidence_ck");
+    expect(body).toContain("constraint ra_actions_effect_ck");
+  });
+
+  it("참여 = 고시 제6조① 4단계 + 규칙 제37조의2 방법, 근로자대표 요구·참여", () => {
+    const body = tableBody("ra_participation");
+    expect(body).toContain("check (stage in ('hazard_identification','risk_determination','control_planning','post_control_check'))");
+    expect(body).toContain("check (method in ('site_walkthrough','survey','interview','other'))");
+    for (const column of ["held_at timestamptz not null", "participant_count integer not null", "worker_rep_requested boolean", "worker_rep_participated boolean"]) {
+      expect(body).toContain(column);
+    }
+  });
+
+  it("공유 = 실시 전/후 + 고시 제17조① 방법 7종 + 신규·변경 근로자 표시", () => {
+    const body = tableBody("ra_sharing");
+    expect(body).toContain("check (timing in ('before','after'))");
+    const methods = /method text not null check \(method in \(([^)]*)\)\)/u.exec(body)?.[1] ?? "";
+    expect(methods.split(",").map((m) => m.trim().replace(/'/gu, ""))).toEqual([
+      "safety_education",
+      "briefing_session",
+      "posting",
+      "document",
+      "periodic_meeting",
+      "electronic",
+      "other_explicit"
+    ]);
+    expect(body).toContain("for_new_or_changed_workers boolean not null");
+  });
+
+  it("발행 파일 = 해시·판·template·engine 판, 결정 = 상태·확인자·근거", () => {
+    const artifact = tableBody("ra_artifacts");
+    for (const column of ["sha256 text not null", "edition text not null", "template_id text", "template_version text", "engine_version text"]) {
+      expect(artifact).toContain(column);
+    }
+    const decision = tableBody("ra_decisions");
+    expect(decision).toContain("check (status in ('adopted','modified','deferred','rejected'))");
+    expect(decision).toContain("confirmed_by_name text not null");
+    expect(decision).toContain("basis text not null");
+  });
+
+  it("보존 기한 = 개선대책 수립 완료일 + 1일 + 3년(생성 칸), 확정에 완료일 필수", () => {
+    const body = tableBody("ra_cycles");
+    expect(body).toContain("retention_until date generated always as ((measures_completed_on + 1 + interval '3 years')::date) stored");
+    expect(body).toContain("status = 'draft' or (measures_completed_on is not null and confirmed_at is not null)");
+  });
+
+  it("불변·보존 트리거가 10개 표 모두에 걸리고 TRUNCATE 도 막는다", () => {
+    for (const table of RA_TABLES) {
+      expect(sql).toMatch(new RegExp(`create trigger ${table}_no_truncate before truncate on ${table} `, "u"));
+      if (table === "ra_hazards") continue;
+      expect(sql).toMatch(new RegExp(`create trigger ${table}_guard before insert or update or delete on ${table}\\s`, "u"));
+    }
+    expect(sql).toMatch(/create trigger ra_hazards_guard before update on ra_hazards/u);
+    for (const code of ["RA001", "RA002", "RA003", "RA004"]) expect(sql).toContain(`errcode = '${code}'`);
+    // 트리거 함수는 RLS 에 가리지 않게 security definer + 고정 search_path
+    for (const fn of ["ra_guard_cycle", "ra_guard_child", "ra_is_org_owner"]) {
+      expect(sql).toMatch(new RegExp(`function ${fn}\\([^)]*\\)[^$]*security definer set search_path = public, pg_temp`, "u"));
+    }
+  });
+
+  it("RLS — 10개 표 모두 켜고, 조직 소유자 정책 하나씩(authenticated 만)", () => {
+    for (const table of RA_TABLES) {
+      expect(sql).toContain(`alter table ${table} enable row level security;`);
+      expect(sql).toContain(
+        `create policy ${table}_org_owner on ${table} for all to authenticated\n  using (ra_is_org_owner(organization_id)) with check (ra_is_org_owner(organization_id));`
+      );
+    }
+    expect(sql.match(/create policy/giu)).toHaveLength(RA_TABLES.length);
+    expect(sql).toContain("o.owner_id = auth.uid()");
     expect(/\bgrant\b/iu.test(sql)).toBe(false);
   });
 
-  it("ra_hazard_assessments 에 scale_id·acceptable·raw jsonb·source_anchor 가 있다", () => {
-    const body = tableBody(stripComments(loadSql()), "ra_hazard_assessments");
-    expect(body).toMatch(/\bscale_id text not null\b/u);
-    expect(body).toMatch(/\bacceptable text not null default 'unknown' check \(acceptable in \('acceptable','unacceptable','unknown'\)\)/u);
-    expect(body).toMatch(/\braw jsonb not null\b/u);
-    expect(body).toMatch(/\bsource_anchor jsonb\b/u);
-    expect(body).toMatch(/\brevision_id uuid not null references ra_assessment_revisions\(id\)/u);
-    expect(body).toMatch(/\bhazard_id uuid not null references ra_hazards\(id\)/u);
-    expect(body).toMatch(/\bmethod text not null\b/u);
+  it("되돌리기 SQL 은 migrations 밖에 있고, 행이 있으면 중단하며, 013 이 만든 것만 지운다", () => {
+    expect(existsSync(ROLLBACK_PATH)).toBe(true);
+    const down = stripComments(readFileSync(ROLLBACK_PATH, "utf8"));
+    expect(down).toContain("errcode = 'RA009'");
+    const dropped = Array.from(down.matchAll(/drop\s+table\s+if\s+exists\s+(\w+)/giu), (m) => m[1]);
+    expect([...dropped].sort()).toEqual([...RA_TABLES].sort());
+    // 자식 먼저: ra_cycles 는 맨 마지막
+    expect(dropped[dropped.length - 1]).toBe("ra_cycles");
+    const otherDrops = Array.from(down.matchAll(/drop\s+(?:function|index)\s+if\s+exists\s+(\w+)/giu), (m) => m[1]);
+    for (const name of otherDrops) expect(name.startsWith("ra_")).toBe(true);
+    expect(/\bcascade\b/iu.test(down)).toBe(false);
   });
 
-  it("조직·사업장 칸은 010 모양을 따른다", () => {
-    const sql = stripComments(loadSql());
-    for (const table of RA_TABLES) {
-      const body = tableBody(sql, table);
-      expect(body).toContain("organization_id uuid not null references organizations(id) on delete cascade");
-    }
-    // 원천 문서는 010 과 같이 사업장 선택(set null), 위험요인·회차는 사업장 필수
-    expect(tableBody(sql, "ra_source_documents")).toContain("site_id uuid references sites(id) on delete set null");
-    expect(tableBody(sql, "ra_hazards")).toContain("site_id uuid not null references sites(id) on delete cascade");
-    expect(tableBody(sql, "ra_assessment_revisions")).toContain("site_id uuid not null references sites(id) on delete cascade");
-  });
-
-  it("회차는 상태 draft/confirmed 와 이전 revision 을 가리킨다", () => {
-    const body = tableBody(stripComments(loadSql()), "ra_assessment_revisions");
-    expect(body).toContain("check (status in ('draft','confirmed'))");
-    expect(body).toContain("previous_revision_id uuid references ra_assessment_revisions(id) on delete set null");
-    for (const column of ["cycle", "revision_no", "basis_at", "template_version", "engine_version"]) {
-      expect(body).toMatch(new RegExp(`\\b${column}\\b`, "u"));
-    }
-  });
-
-  it("원천 문서 칸은 사양 §5 를 따른다", () => {
-    const body = tableBody(stripComments(loadSql()), "ra_source_documents");
-    for (const column of ["sha256", "file_name", "storage_path", "file_format", "size_bytes", "created_at"]) {
-      expect(body).toMatch(new RegExp(`\\b${column}\\b`, "u"));
-    }
-  });
-
-  it("공유 파일·기존 목록은 건드리지 않는다 — 013 표가 운영 준비 목록에 없다", async () => {
+  it("운영 준비 목록(commercial-required-tables)에는 넣지 않는다 — 미적용 표로 점검이 깨진다", async () => {
     const { COMMERCIAL_REQUIRED_TABLES } = await import("@/lib/commercial-required-tables");
     for (const table of RA_TABLES) expect(COMMERCIAL_REQUIRED_TABLES as readonly string[]).not.toContain(table);
   });

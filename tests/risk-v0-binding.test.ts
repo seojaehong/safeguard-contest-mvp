@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mapExtractedRows, type RiskV0Binding } from "@/lib/risk-v0/binding";
 import type { ExtractXlsxRowsResult, ExtractedXlsxCell } from "@/lib/risk-v0/office-contract";
+import { anchorKey } from "@/lib/risk-v0/row";
 
 // 합성 추출 결과 — 실제 사업장·현장 자료가 아니다.
 const COLS: Record<string, string> = {
@@ -64,7 +65,8 @@ const BINDING: RiskV0Binding = {
   }
 };
 
-const META = { fileSha12: "abcdef012345", sheet: "평가표" };
+const SHA = "abcdef012345".padEnd(64, "0");
+const META = { fileSha256: SHA, sheet: "평가표" };
 
 function deepFreeze<T>(value: T): T {
   if (value && typeof value === "object") {
@@ -122,18 +124,25 @@ describe("mapExtractedRows", () => {
     expect(first.controlId).toBeUndefined();
   });
 
-  it("sourceAnchor = {fileSha12, sheet, cell} — cell 은 엔진이 준 주소 그대로", () => {
+  it("sourceAnchor = {fileSha256, sheet, row, cell} — cell 은 엔진이 준 주소 그대로", () => {
     const extract = syntheticExtract();
     extract.rows[0].cells["유해위험요인"].cell = "$C$5";
     const [first] = mapExtractedRows(extract, BINDING, META).adopted;
-    expect(first.sourceAnchor).toEqual({ fileSha12: "abcdef012345", sheet: "평가표", cell: "$C$5" });
+    expect(first.sourceAnchor).toEqual({ fileSha256: SHA, sheet: "평가표", row: 5, cell: "$C$5" });
   });
 
-  it("hazardId 는 행마다 다르고 같은 입력이면 같다", () => {
-    const a = mapExtractedRows(syntheticExtract(), BINDING, META).adopted.map((r) => r.hazardId);
-    const b = mapExtractedRows(syntheticExtract(), BINDING, META).adopted.map((r) => r.hazardId);
-    expect(new Set(a).size).toBe(2);
+  it("위험요인 id 는 만들지 않는다(확정 때 원장이 발급) — 앵커 키는 행마다 다르고 같은 입력이면 같다", () => {
+    const first = mapExtractedRows(syntheticExtract(), BINDING, META).adopted;
+    expect(first.every((r) => r.hazardId === undefined)).toBe(true);
+    const a = first.map((r) => anchorKey(r.sourceAnchor!));
+    const b = mapExtractedRows(syntheticExtract(), BINDING, META).adopted.map((r) => anchorKey(r.sourceAnchor!));
+    expect(a).toEqual(["abcdef012345:평가표:5", "abcdef012345:평가표:9"]);
     expect(a).toEqual(b);
+  });
+
+  it("fileSha256 이 64자 소문자 16진수가 아니면 거부(옛 sha12 입력 포함)", () => {
+    expect(() => mapExtractedRows(syntheticExtract(), BINDING, { fileSha256: "abcdef012345", sheet: "평가표" })).toThrow(/fileSha256/);
+    expect(() => mapExtractedRows(syntheticExtract(), BINDING, { fileSha256: SHA.toUpperCase(), sheet: "평가표" })).toThrow(/fileSha256/);
   });
 
   it("'clear' 열(서명) 값은 어떤 결과에도 나타나지 않는다", () => {

@@ -12,7 +12,7 @@ import type {
   MeetingStatus,
   PriorItem
 } from "@/lib/risk-v0/office-contract";
-import type { RiskV0Acceptable, RiskV0Row, SourceAnchor } from "@/lib/risk-v0/row";
+import { anchorText, rowKey, type RiskV0Acceptable, type RiskV0Row } from "@/lib/risk-v0/row";
 import { getScale, gradeOf } from "@/lib/risk-v0/scale-registry";
 
 /** 한 revision 에 척도가 둘 이상일 때의 표식. 등록부 6개에 없는 값이라 엔진이 어떤 prior 와도 수치 비교하지 않는다. */
@@ -41,15 +41,16 @@ const ACCEPTABLE_DECISION: Readonly<Record<Exclude<RiskV0Acceptable, "unknown">,
   unacceptable: "허용 불가"
 };
 
-export function anchorText(anchor: SourceAnchor): string {
-  return `${anchor.fileSha12}:${anchor.sheet}!${anchor.cell}`;
-}
+// anchorText 는 row.ts 로 옮겼다. 기존 import 경로를 깨지 않게 다시 내보낸다.
+export { anchorText };
 
+/** 덱 id = rowKey(위험요인 id, 없으면 앵커 키). 같은 회차 안에서 겹치면 엔진이 덱 전체를 거부하므로 먼저 막는다. */
 function assertUniqueIds(rows: readonly RiskV0Row[], label: string): void {
   const seen = new Set<string>();
   for (const row of rows) {
-    if (seen.has(row.hazardId)) throw new Error(`${label} hazardId 중복: ${row.hazardId}`);
-    seen.add(row.hazardId);
+    const key = rowKey(row);
+    if (seen.has(key)) throw new Error(`${label} 행 id 중복: ${key}`);
+    seen.add(key);
   }
 }
 
@@ -90,7 +91,7 @@ function measuresOf(row: RiskV0Row): HazardItem["measures"] | undefined {
 
 function toHazard(row: RiskV0Row, kind: string): HazardItem {
   const item: HazardItem = {
-    id: row.hazardId,
+    id: rowKey(row),
     situation: row.hazard,
     cause: row.cause,
     consequence: row.accidentType,
@@ -111,7 +112,7 @@ function optional<K extends string>(key: K, value: string): Partial<Record<K, st
 
 function toPrior(row: RiskV0Row): PriorItem {
   return {
-    id: row.hazardId,
+    id: rowKey(row),
     hazard: row.hazard,
     ...scoreFields(row),
     ...optional("measure", row.controlMeasure),
@@ -133,7 +134,7 @@ function collectAnchors(rows: readonly RiskV0Row[]): MeetingAnchor[] {
     const id = anchorText(row.sourceAnchor);
     if (seen.has(id)) continue;
     seen.add(id);
-    out.push({ id, source: row.sourceAnchor.fileSha12, location: `${row.sourceAnchor.sheet}!${row.sourceAnchor.cell}` });
+    out.push({ id, source: row.sourceAnchor.fileSha256, location: `${row.sourceAnchor.sheet}!${row.sourceAnchor.cell ?? `R${row.sourceAnchor.row}`}` });
   }
   return out;
 }
@@ -152,18 +153,18 @@ function finalLists(rows: readonly RiskV0Row[]): Pick<MeetingSnapshot, "decision
   const deferred: MeetingDeferred[] = [];
   for (const row of rows) {
     if (row.acceptable === "unknown") {
-      deferred.push({ id: row.hazardId, hazard: row.hazard, reason: "허용 여부 미정", ...anchorsOf(row) });
+      deferred.push({ id: rowKey(row), hazard: row.hazard, reason: "허용 여부 미정", ...anchorsOf(row) });
       continue;
     }
-    decisions.push({ id: row.hazardId, targetIds: [row.hazardId], decision: ACCEPTABLE_DECISION[row.acceptable], ...anchorsOf(row) });
+    decisions.push({ id: rowKey(row), targetIds: [rowKey(row)], decision: ACCEPTABLE_DECISION[row.acceptable], ...anchorsOf(row) });
     if (row.acceptable !== "unacceptable") continue;
     if (!row.controlMeasure.trim()) {
-      deferred.push({ id: row.hazardId, hazard: row.hazard, reason: "감소대책 미정", ...anchorsOf(row) });
+      deferred.push({ id: rowKey(row), hazard: row.hazard, reason: "감소대책 미정", ...anchorsOf(row) });
       continue;
     }
     actions.push({
-      id: row.hazardId,
-      targetId: row.hazardId,
+      id: rowKey(row),
+      targetId: rowKey(row),
       hazard: row.hazard,
       measure: row.controlMeasure,
       ...optional("owner", row.owner),
@@ -184,7 +185,7 @@ export function buildMeetingSnapshot(input: MeetingSnapshotInput): MeetingSnapsh
   assertUniqueIds(input.rows, "이번 회차");
   assertUniqueIds(prevRows, "전 회차");
 
-  const kindById = new Map(compareRevisions(prevRows, input.rows).map((item) => [item.hazardId, item.kind]));
+  const kindById = new Map(compareRevisions(prevRows, input.rows).map((item) => [item.key, item.kind]));
 
   const snapshot: MeetingSnapshot = {
     kind: input.kind,
@@ -194,7 +195,7 @@ export function buildMeetingSnapshot(input: MeetingSnapshotInput): MeetingSnapsh
     status: input.status.label === "확정" ? { label: "확정", version: input.status.version } : { label: "초안" },
     ...scaleOf(input.rows),
     prior: prevRows.map(toPrior),
-    hazards: input.rows.map((row) => toHazard(row, kindById.get(row.hazardId) ?? "new")),
+    hazards: input.rows.map((row) => toHazard(row, kindById.get(rowKey(row)) ?? "new")),
     photos: [],
     opinions: [],
     questions: [],

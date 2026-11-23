@@ -10,15 +10,16 @@
 | 파일 | 하는 일 |
 |---|---|
 | `scale-registry.ts` | 척도 등록부 6개(`checklist_v1`·`three_level_v1`·`kosha_3x3_v1`·`safeclaw_5x5`·`kras_5x4`·`direct_v1`). `getScale`·`gradeOf`(등급 규칙이 확인된 척도만 등급을 낸다) |
-| `row.ts` | v0 행 타입 `RiskV0Row`(식별·대상·파악·현재 조치·결정 공통·`raw`·대책·실행·근거)와 `fromGeneratedRow`(기존 5×5 생성 행 → v0 행) |
+| `row.ts` | v0 행 타입 `RiskV0Row`(식별·대상·파악·현재 조치·결정 공통·`raw`·대책·실행·근거), 원본 행 앵커 `SourceAnchor`(sha256·시트·행·칸)와 `anchorKey`·`anchorText`·`rowKey`, `fromGeneratedRow`(기존 5×5 생성 행 → v0 행). `hazardId` 는 원장이 확정 때 발급하는 uuid 이고 초안 행에는 없다 |
 | `office-contract.ts` | k-labor 오피스 도구의 입출력 타입만(추출 결과·`XlsxSpec`·`MeetingSnapshot`) |
-| `binding.ts` | `mapExtractedRows` — 엔진이 읽은 고객 엑셀 행을 열 바인딩으로 v0 행에 옮긴다. 결과 = 채택·제외·미확인(입력 행 수 = 셋의 합) |
-| `compare.ts` | `compareRevisions` — 전·현 회차를 `hazardId` 로만 짝지어 비교한다 |
+| `binding.ts` | `mapExtractedRows` — 엔진이 읽은 고객 엑셀 행을 열 바인딩으로 v0 행에 옮긴다. 결과 = 채택·제외·미확인(입력 행 수 = 셋의 합). 위험요인 id 는 만들지 않고 앵커만 단다 |
+| `compare.ts` | `compareRevisions` — 전·현 회차를 위험요인 id(`hazardId`)로만 짝지어 비교한다. id 없는 행은 앵커가 같아도 신규로 본다 |
 | `workbook-spec.ts` | `buildV0WorkbookSpec` — `make_xlsx_from_spec` 에 넘길 v0 표준 서식 사양(시트 8개 순서 고정) |
+| `ledger-scope.ts` | `assertLedgerScope`·`assertRowsInScope` — service_role 으로 원장을 읽고 쓰기 전에 사용자가 조직 소유자인지, 사업장이 그 조직의 것인지 id 로 확인한다(403/404) |
 | `meeting-snapshot.ts` | `buildMeetingSnapshot` — `make_meeting_pptx` 에 넘길 회의 전/후 스냅숏 |
 | `office-engine-client.ts` | `callOfficeTool` — k-labor 원격 도구 6개를 JSON-RPC `tools/call` 로 부르는 어댑터. 주민등록번호 모양·본문 60,000바이트 초과는 보내기 전에 막는다 |
 
-원장 표 정의 = `supabase/migrations/013_risk_assessment_ledger.sql`(`ra_` 표 6개, RLS 켬, 정책 0개). **적용하지 않았다.**
+원장 표 정의 = `supabase/migrations/013_risk_assessment_ledger.sql`(`ra_` 표 10개, 복합 FK·restrict, 확정 불변·보존 트리거, 조직 소유자 RLS). **운영 미적용** — 절차 = `apply-runbook.md`, 로컬 시험 = `scripts/risk-v0/ledger/local-test.sh`. service_role 경로의 조직·사업장 확인 = `ledger-scope.ts`.
 
 ## 척도 보존 원칙
 
@@ -37,14 +38,13 @@
 ## 하지 않은 것
 
 - 운영 DB 쓰기·Supabase 호출
-- 013 마이그레이션 적용
+- 013 운영 적용(로컬 Docker Postgres 16 에서만 적용·시험)
 - 쓰기 라우트(생성 봉인 포함)·`controlId` 교체
 - 화면(TSX)
-- RLS 정책 설계(사람 검토 대상)
 - 실제 k-labor 엔진 연결 확인 — 시험의 `fetch` 는 전부 모의다. MCP `initialize`·세션 헤더 없이 `tools/call` 단발로 부르므로 원격 서버가 무상태인지 확인해야 한다
 
 ## 결정 필요(ralph 기록에서)
 
-- 회차 간 `hazardId` 이월 규칙. `binding.ts` 의 `hazardId` 는 `파일sha12:시트:행` 이라 회차가 바뀌면 전부 신규·삭제로 나온다
+- 회차 간 위험요인 id 이월: 원장이 확정 때 uuid 를 발급하고(2026-11-23 재설계), 내보낸 파일에 실어 재업로드 때 결정적으로 매칭한다. 파일에 id 를 싣는 방식(숨김 열·문서 속성)은 미정
 - 혼합 척도 회차의 덱 비교 범위, 사람용 위험요인 표시번호, 회의 결정 입력 경로
-- 고시 제6조(참여)·제13조(공유) 문구의 원문 대조
+- 고시 문구: 원장(013)은 2026-11-23 법제처 원문(고시 제2026-73호 제6조①·제17조①, 시행규칙 제37조의2~4)과 대조했다. `workbook-spec.ts` 의 참여 5단계(「제6조」)·공유 4종(「제13조」) 서식 문구는 아직 옛 기억 요약이라 원장 값(참여 4단계·공유 7종)에 맞춰 고쳐야 한다

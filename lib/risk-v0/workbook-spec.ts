@@ -1,7 +1,7 @@
 // 위험성평가 v0 표준 서식 사양 — k-labor make_xlsx_from_spec_bytes 에 넘길 spec(JSON)만 만든다(사양 §3).
 // 파일은 여기서 만들지 않는다. 원값(raw)은 글자 그대로, 허용 여부는 사람이 정한 값만 싣는다.
 import type { FillValue, MeetingStatus, XlsxSpec, XlsxSpecColumn, XlsxSpecSheet } from "@/lib/risk-v0/office-contract";
-import type { RiskV0Acceptable, RiskV0ControlStage, RiskV0Row } from "@/lib/risk-v0/row";
+import { anchorText, type RiskV0Acceptable, type RiskV0ControlStage, type RiskV0Row } from "@/lib/risk-v0/row";
 import { SCALE_IDS, getScale, gradeOf, type ScaleId } from "@/lib/risk-v0/scale-registry";
 
 export const V0_SHEET_NAMES = [
@@ -199,7 +199,7 @@ function surveySheet(rows: readonly RiskV0Row[]): XlsxSpecSheet {
       { key: "workerReported", header: "근로자 제보", width: 10 }
     ],
     rows: rows.map((r) => ({
-      hazardId: r.hazardId,
+      hazardId: r.hazardId ?? null,
       location: r.location,
       process: r.process,
       task: r.task,
@@ -252,7 +252,7 @@ function assessmentSheet(rows: readonly RiskV0Row[]): XlsxSpecSheet {
     ],
     rows: rows.map((r) => {
       const out: Record<string, FillValue | undefined> = {
-        hazardId: r.hazardId,
+        hazardId: r.hazardId ?? null,
         location: r.location,
         process: r.process,
         task: r.task,
@@ -266,7 +266,7 @@ function assessmentSheet(rows: readonly RiskV0Row[]): XlsxSpecSheet {
         controlStage: r.controlStage ? CONTROL_STAGE_LABELS[r.controlStage] : null,
         legalRequirement: r.legalRequirement,
         interimMeasure: r.interimMeasure,
-        sourceAnchor: r.sourceAnchor ? `${r.sourceAnchor.fileSha12}:${r.sourceAnchor.sheet}!${r.sourceAnchor.cell}` : null
+        sourceAnchor: r.sourceAnchor ? anchorText(r.sourceAnchor) : null
       };
       for (const k of rawKeys) out[`raw:${k}`] = toFillValue(r.raw[k]);
       return out;
@@ -293,7 +293,7 @@ function actionSheet(rows: readonly RiskV0Row[]): XlsxSpecSheet {
     ],
     rows: rows.map((r) => {
       const out: Record<string, FillValue | undefined> = {
-        hazardId: r.hazardId,
+        hazardId: r.hazardId ?? null,
         controlMeasure: r.controlMeasure,
         controlStage: r.controlStage ? CONTROL_STAGE_LABELS[r.controlStage] : null,
         owner: r.owner,

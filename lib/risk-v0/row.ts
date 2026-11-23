@@ -9,12 +9,39 @@ export type RiskV0Acceptable = "acceptable" | "unacceptable" | "unknown";
 /** 대책 단계 ①제거·대체 ②공학적 ③관리적 ④개인보호구. */
 export type RiskV0ControlStage = "elimination" | "engineering" | "administrative" | "ppe";
 
-/** 원문 위치 — 파일 sha256 앞 12자·시트·칸(엔진이 준 주소 그대로). */
-export type SourceAnchor = { fileSha12: string; sheet: string; cell: string };
+/**
+ * 원본 행 앵커 — 파일 sha256(64자)·시트·행 번호, 칸 주소는 엔진이 준 그대로(선택).
+ * 원장의 ra_assessments.anchor_sha256·anchor_sheet·anchor_row·anchor_cell 과 같은 모양이다.
+ */
+export type SourceAnchor = { fileSha256: string; sheet: string; row: number; cell?: string };
+
+const SHA256_PATTERN = /^[0-9a-f]{64}$/u;
+
+export function isSha256(value: string): boolean {
+  return SHA256_PATTERN.test(value);
+}
+
+/** 사람이 읽는 앵커 키 `sha12:시트:행`. 같은 파일·시트·행이면 같다. 위험요인 id 가 아니다. */
+export function anchorKey(anchor: SourceAnchor): string {
+  return `${anchor.fileSha256.slice(0, 12)}:${anchor.sheet}:${anchor.row}`;
+}
+
+/** 표시용 원문 위치 `sha12:시트!칸`(칸이 없으면 `R행`). */
+export function anchorText(anchor: SourceAnchor): string {
+  return `${anchor.fileSha256.slice(0, 12)}:${anchor.sheet}!${anchor.cell ?? `R${anchor.row}`}`;
+}
+
+/** 회차 안에서 행을 가리키는 키 — 위험요인 id(확정 때 발급)가 있으면 그것, 없으면 앵커 키. 둘 다 없으면 오류. */
+export function rowKey(row: Pick<RiskV0Row, "hazardId" | "sourceAnchor">): string {
+  if (row.hazardId) return row.hazardId;
+  if (row.sourceAnchor) return anchorKey(row.sourceAnchor);
+  throw new Error("행 식별 불가 — 위험요인 id 도 원본 앵커도 없다");
+}
 
 export type RiskV0Row = {
   // 식별
-  hazardId: string;
+  /** 위험요인 고정 id(uuid). 회차 확정 때 원장(ra_hazards)이 발급한다. 초안 행에는 없다. */
+  hazardId?: string;
   sourceAnchor?: SourceAnchor;
   controlId?: string;
   // 대상
@@ -59,13 +86,13 @@ export type RiskV0Row = {
 const GENERATED_SCALE: ScaleId = "safeclaw_5x5";
 
 /** 기존 5×5 생성 행을 v0 행으로 옮긴다. 입력은 읽기만 한다. */
-export function fromGeneratedRow(row: RiskAssessmentRow, hazardId: string): RiskV0Row {
+export function fromGeneratedRow(row: RiskAssessmentRow, hazardId?: string): RiskV0Row {
   const scale = getScale(GENERATED_SCALE);
   const hasResidual =
     row.residualLikelihood !== undefined || row.residualSeverity !== undefined || row.residualRiskLevel !== undefined;
 
   const converted: RiskV0Row = {
-    hazardId,
+    ...(hazardId !== undefined ? { hazardId } : {}),
     location: row.location,
     process: row.process,
     task: row.task,

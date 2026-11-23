@@ -43,6 +43,22 @@ function deepFreeze<T>(value: T): T {
 }
 
 describe("compareRevisions", () => {
+  it("위험요인 id 없는 행은 앵커가 같아도 짝짓지 않는다 — key = 앵커 키, kind new/removed", () => {
+    const anchor = { fileSha256: "a".repeat(64), sheet: "평가표", row: 5 };
+    const result = compareRevisions(
+      [row({ hazardId: "11111111-1111-4111-8111-111111111111", sourceAnchor: anchor })],
+      [row({ sourceAnchor: anchor })]
+    );
+    expect(result).toEqual([
+      { key: "aaaaaaaaaaaa:평가표:5", kind: "new" },
+      { key: "11111111-1111-4111-8111-111111111111", hazardId: "11111111-1111-4111-8111-111111111111", kind: "removed" }
+    ]);
+  });
+
+  it("위험요인 id 도 앵커도 없는 행은 식별 불가로 거부", () => {
+    expect(() => compareRevisions([], [row({})])).toThrow(/식별 불가/);
+  });
+
   it("hazardId 로만 짝을 맞춘다 — 순서·문구가 바뀌어도 같은 항목", () => {
     const prev = [row({ hazardId: "H1", hazard: "사다리 추락" }), row({ hazardId: "H2" })];
     const next = [row({ hazardId: "H2" }), row({ hazardId: "H1", hazard: "사다리에서 떨어짐", raw: { likelihood: 1, severity: 2 } })];

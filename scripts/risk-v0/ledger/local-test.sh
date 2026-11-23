@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# 013 원장 마이그레이션 로컬 시험 — Docker 의 일회용 Postgres 16(+pgvector)에서만 돈다. 운영 DB 에 붙지 않는다.
+# 순서: shim → 기존 001~012 → 적용 전 점검 → 013 → 적용 후 점검 → 쓰기 시험 → 정리 확인
+#       → 재적용 거부 → 되돌리기 가드(행 있음) → 되돌리기 → 다시 적용
+# 사용: bash scripts/risk-v0/ledger/local-test.sh   (끝에 「LOCAL_TEST_RESULT pass=N fail=0」 이면 통과)
+set -u
+export MSYS_NO_PATHCONV=1
+
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+HERE="$ROOT/scripts/risk-v0/ledger"
+MIG="$ROOT/supabase/migrations"
+IMAGE="${RA_TEST_IMAGE:-pgvector/pgvector:pg16}"
+NAME="ra013-local-test-$$"
+PASS=0
+FAIL=0
+
+ok() { PASS=$((PASS + 1)); echo "PASS $1"; }
+ng() { FAIL=$((FAIL + 1)); echo "FAIL $1"; }
+psql_file() { docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q -t -A "$@"; }
+psql_cmd() { docker exec -i "$NAME" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q -t -A -c "$1"; }
+cleanup() { docker rm -f "$NAME" > /dev/null 2>&1; }
+trap cleanup EXIT
+
+docker run -d --rm --name "$NAME" -e POSTGRES_PASSWORD=local-only "$IMAGE" > /dev/null || { echo "docker run 실패"; exit 2; }
+for _ in $(seq 1 60); do
+  docker exec "$NAME" pg_isready -U postgres -q > /dev/null 2>&1 && psql_cmd "select 1" > /dev/null 2>&1 && break
+  sleep 1
+done
+echo "image=$IMAGE server=$(psql_cmd 'show server_version')"
+
+psql_file < "$ROOT/supabase/tests/local/00_supabase_shim.sql" > /dev/null && ok "shim" || ng "shim"
+
+for f in "$MIG"/0*.sql; do
+  base="$(basename "$f")"
+  [ "$base" = "013_risk_assessment_ledger.sql" ] && continue
+  if out="$(psql_file < "$f" 2>&1)"; then ok "기존 $base 적용"; else ng "기존 $base 적용: $(echo "$out" | tail -2)"; fi
+done
+
+pre="$(psql_file -F '|' < "$HERE/preflight.sql" 2>&1)"
+[ "${pre##*|}" = "t" ] && ok "적용 전 점검 ok=t ($pre)" || ng "적용 전 점검: $pre"
+
+if out="$(psql_file < "$MIG/013_risk_assessment_ledger.sql" 2>&1)"; then ok "013 적용"; else ng "013 적용: $out"; fi
+
+post="$(psql_file -F '|' < "$HERE/postcheck.sql" 2>&1)"
+[ "${post##*|}" = "t" ] && ok "적용 후 점검 ok=t ($post)" || ng "적용 후 점검: $post"
+
+wt="$(psql_file < "$HERE/write-test.sql" 2>&1)"
+echo "$wt" | tr '|' '\n' | sed 's/^/    /'
+echo "$wt" | grep -q "RA_WRITE_TEST_PASS" && ok "쓰기 시험(합성 조직 2개)" || ng "쓰기 시험"
+
+left="$(psql_file -F '|' < "$HERE/leftover-check.sql" 2>&1)"
+[ "$left" = "0|0|0|0" ] && ok "쓰기 시험 뒤 남은 행 0 ($left)" || ng "남은 행: $left"
+
+again="$(psql_file < "$MIG/013_risk_assessment_ledger.sql" 2>&1)"
+echo "$again" | grep -q "already exists" && ok "013 재적용은 오류로 멈춤(조용한 건너뜀 없음)" || ng "013 재적용: $again"
+
+# 되돌리기 가드: 행이 있으면 중단
+psql_cmd "insert into organizations (id, name) values ('00000000-0000-4000-8000-00000000c0de', 'RA013_ROLLBACK_GUARD');
+          insert into sites (id, organization_id, name) values ('00000000-0000-4000-8000-00000000c0df', '00000000-0000-4000-8000-00000000c0de', 'RA013_ROLLBACK_GUARD');
+          insert into ra_cycles (organization_id, site_id, cycle_label, assessment_type)
+            values ('00000000-0000-4000-8000-00000000c0de', '00000000-0000-4000-8000-00000000c0df', '가드', 'regular');" > /dev/null
+guard="$(psql_file < "$ROOT/supabase/rollback/013_risk_assessment_ledger.down.sql" 2>&1)"
+echo "$guard" | grep -q "되돌리기 중단" && ok "되돌리기 가드(행 있으면 중단)" || ng "되돌리기 가드: $guard"
+[ "$(psql_cmd "select to_regclass('public.ra_cycles') is not null")" = "t" ] && ok "가드 뒤 표 유지" || ng "가드 뒤 표 사라짐"
+
+psql_cmd "delete from ra_cycles where cycle_label = '가드';
+          delete from sites where name = 'RA013_ROLLBACK_GUARD'; delete from organizations where name = 'RA013_ROLLBACK_GUARD';" > /dev/null
+if out="$(psql_file < "$ROOT/supabase/rollback/013_risk_assessment_ledger.down.sql" 2>&1)"; then ok "되돌리기"; else ng "되돌리기: $out"; fi
+gone="$(psql_cmd "select count(*) from pg_class where relname like 'ra\_%'")|$(psql_cmd "select count(*) from pg_proc where proname like 'ra\_%'")"
+[ "$gone" = "0|0" ] && ok "되돌리기 뒤 ra_ 객체 0 ($gone)" || ng "되돌리기 뒤 남은 ra_ 객체: $gone"
+[ "$(psql_cmd "select count(*) from sites")" -ge 0 ] 2>/dev/null && ok "기존 sites 표 유지" || ng "sites 표 이상"
+
+if out="$(psql_file < "$MIG/013_risk_assessment_ledger.sql" 2>&1)"; then ok "되돌린 뒤 013 다시 적용"; else ng "다시 적용: $out"; fi
+wt2="$(psql_file < "$HERE/write-test.sql" 2>&1)"
+echo "$wt2" | grep -q "RA_WRITE_TEST_PASS" && ok "다시 적용 뒤 쓰기 시험" || ng "다시 적용 뒤 쓰기 시험: $wt2"
+
+echo "LOCAL_TEST_RESULT pass=$PASS fail=$FAIL"
+[ "$FAIL" -eq 0 ]
