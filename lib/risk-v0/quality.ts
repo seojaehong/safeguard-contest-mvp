@@ -1,0 +1,229 @@
+// 품질 점검(FR-12) — 확정 전 원장을 결정적 규칙으로 훑어 「확인 필요」 목록을 낸다. AI 없음, 순수 함수.
+//   · 규칙마다 ID·수준·대상(회차/행/조치)·근거를 붙인다. 근거 문구는 PRD v1.1 §3 원문 대조표의 구절만 쓴다
+//     (tests/fixtures/risk-v0/prd-v1.1-section3.md 에서 굵게 표시 ** 를 뺀 글의 부분 문자열인지 시험이 고정한다). §3 에 근거가 없는 규칙은 basis 가 빈 배열이다.
+//   · 「적법/위법」 판정 문구는 쓰지 않는다. 메시지는 모두 「확인 필요」로 끝난다.
+//   · level: required = 필수 항목 누락(제37조의4 기록 항목 + 과제가 필수로 정한 담당·기한), warning = 그 밖.
+//     확정 때 required 가 남으면 정책(QUALITY_POLICIES)에 따라 사유를 받거나 막는다 — PRD §13-2 미결.
+import type { XlsxRaw } from "@/lib/risk-v0/office-contract";
+import type { LedgerField, ScaleAxis } from "@/lib/risk-v0/sheet-binding";
+
+export type QualityBasis = { ref: string; quote: string };
+
+/** PRD §3 원문 대조표의 구절(글자 그대로) */
+export const QUALITY_BASIS = {
+  record37_4: { ref: "산업안전보건법 시행규칙 제37조의4제1항", quote: "실시 시기·담당자 / 참여 근로자·근로자대표 / 제37조의3제2호 사항" },
+  share37_3After: { ref: "산업안전보건법 시행규칙 제37조의3", quote: "실시 후: 파악한 요인·위험성 결정·개선대책 수립 내용 및 이행 결과" },
+  share37_3Before: { ref: "산업안전보건법 시행규칙 제37조의3", quote: "실시 전: 일정" },
+  participation6: { ref: "고용노동부고시 제2026-73호 제6조", quote: "①유해·위험요인 파악 ②위험성 결정 ③개선대책 수립 ④이행 후 허용 수준 확인 — 네 단계에 실제 종사 근로자 참여" },
+  walkthrough37_2: { ref: "산업안전보건법 시행규칙 제37조의2", quote: "사업장 순회 점검이 기본, 설문·면담 병행 가능, 순회가 불가한 특별한 사정이면 그 방법 중 하나 이상" },
+  workerRep36_3: { ref: "산업안전보건법 제36조제3항", quote: "법 제36조제3항(요구 시), 고시 제7조(일정·범위·방법 협의)" },
+  share17: { ref: "고용노동부고시 제2026-73호 제17조", quote: "교육·설명회·게시·문서·작업 전 회의·전자적 방법·그 밖에 입증 가능한 방법 중 하나 이상" },
+  share17_2: { ref: "고용노동부고시 제2026-73호 제17조②", quote: "② 신규 채용·작업 변경 근로자는 작업 시작 전" },
+  order12: { ref: "고용노동부고시 제2026-73호 제12조", quote: "위험성 수준과 조치 방안을 순차 고려" }
+} as const satisfies Record<string, QualityBasis>;
+
+/** 고시 제6조① 네 단계(§3 표 구절 그대로) */
+export const PARTICIPATION_STAGES = [
+  { key: "hazard_identification", label: "유해·위험요인 파악" },
+  { key: "risk_determination", label: "위험성 결정" },
+  { key: "control_planning", label: "개선대책 수립" },
+  { key: "post_control_check", label: "이행 후 허용 수준 확인" }
+] as const;
+export type ParticipationStage = (typeof PARTICIPATION_STAGES)[number]["key"];
+
+export type QualityLevel = "required" | "warning";
+
+export type QualityTarget =
+  | { kind: "cycle" }
+  | { kind: "row"; assessmentId: string; anchorRow: number | null; hazardId: string | null }
+  | { kind: "action"; actionId: string; assessmentId: string };
+
+export type QualityFinding = { ruleId: QualityRuleId; level: QualityLevel; target: QualityTarget; message: string; basis: QualityBasis[] };
+
+export type QualityCycleInput = { conductedFrom: string | null; personInCharge: string | null };
+export type QualityScaleInput = { id: string; formula: "product" | "sum" | "matrix" | null; axes: unknown };
+export type QualityRowInput = {
+  id: string;
+  hazardId: string | null;
+  anchorRow: number | null;
+  scaleId: string | null;
+  acceptable: "acceptable" | "unacceptable" | "unknown";
+  fields: Partial<Record<LedgerField, string>>;
+  scale: Partial<Record<ScaleAxis, XlsxRaw>>;
+};
+export type QualityActionInput = {
+  id: string;
+  assessmentId: string;
+  measure: string;
+  controlStage: "elimination" | "engineering" | "administrative" | "ppe" | null;
+  owner: string;
+  dueOn: string | null;
+  status: string;
+};
+export type QualityParticipationInput = { stage: string; method: string; walkthroughExceptionReason: string | null; workerRepRequested: boolean | null };
+export type QualitySharingInput = { timing: string; forNewOrChangedWorkers: boolean };
+
+export type QualityInput = {
+  cycle: QualityCycleInput;
+  scales: QualityScaleInput[];
+  rows: QualityRowInput[];
+  actions: QualityActionInput[];
+  participation: QualityParticipationInput[];
+  sharing: QualitySharingInput[];
+  /** KST 오늘(YYYY-MM-DD) — 호출하는 쪽이 준다 */
+  today: string;
+};
+
+/** 규칙 ID 전부(시험이 양성·음성 표본을 하나씩 갖는지 이 목록으로 센다) */
+export const QUALITY_RULE_IDS = [
+  "RQ-C01", // 실시 시기 미기재
+  "RQ-C02", // 담당자 미기재
+  "RQ-C03", // 척도 미등록
+  "RQ-P01", // 근로자 참여 기록 없음
+  "RQ-P02", // 단계별 참여 기록 없음
+  "RQ-P03", // 순회 점검 기록·예외 사유 없음
+  "RQ-P04", // 근로자대표 요구 여부 미기록
+  "RQ-S01", // 실시 전 공유 기록 없음
+  "RQ-S02", // 실시 후 공유 기록 없음
+  "RQ-S03", // 신규·작업 변경 근로자 공유 기록 없음
+  "RQ-R01", // 위험성 수준 미기재
+  "RQ-R02", // 감소대책 없음(허용 가능으로 표시되지 않은 행)
+  "RQ-R03", // 감소대책 담당 미기재
+  "RQ-R04", // 감소대책 기한 미기재
+  "RQ-R05", // 척도 범위 밖 값
+  "RQ-R06", // 허용 불가 행의 대책이 개인보호구 단계뿐
+  "RQ-R07", // 개선 후 위험성 미기재
+  "RQ-R08", // 기한 지난 조치
+  "RQ-R09" // 허용 여부 미정
+] as const;
+export type QualityRuleId = (typeof QUALITY_RULE_IDS)[number];
+
+const blank = (value: unknown) => value === null || value === undefined || String(value).trim() === "";
+const DATE = /^(\d{4})[-./](\d{1,2})[-./](\d{1,2})\.?$/u;
+
+/** 'YYYY-MM-DD'·'YYYY.MM.DD'·'YYYY/M/D' → 'YYYY-MM-DD'. 그 밖은 null(날짜로 읽지 않는다) */
+export function parseLooseDate(value: unknown): string | null {
+  const match = DATE.exec(String(value ?? "").trim());
+  if (!match) return null;
+  const [, y, m, d] = match;
+  const iso = `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+  const date = new Date(`${iso}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== iso ? null : iso;
+}
+
+type Axis = { key: string; values?: unknown[] };
+
+function axesOf(scale: QualityScaleInput | undefined): Axis[] {
+  if (!scale || !Array.isArray(scale.axes)) return [];
+  return (scale.axes as unknown[]).filter((a): a is Axis => typeof a === "object" && a !== null && typeof (a as Axis).key === "string");
+}
+
+const DONE_STATUS = new Set(["effect_verified"]);
+
+export function evaluateQuality(input: QualityInput): QualityFinding[] {
+  const findings: QualityFinding[] = [];
+  const add = (ruleId: QualityRuleId, level: QualityLevel, target: QualityTarget, message: string, basis: QualityBasis[] = []) =>
+    findings.push({ ruleId, level, target, message, basis });
+  const cycle = { kind: "cycle" } as const;
+  const B = QUALITY_BASIS;
+
+  // ── 회차 ──
+  if (blank(input.cycle.conductedFrom)) add("RQ-C01", "required", cycle, "위험성평가 실시 시기가 비어 있습니다. 확인 필요", [B.record37_4]);
+  if (blank(input.cycle.personInCharge)) add("RQ-C02", "required", cycle, "위험성평가 담당자가 비어 있습니다. 확인 필요", [B.record37_4]);
+  const scaleById = new Map(input.scales.map((s) => [s.id, s]));
+  const unregistered = input.rows.filter((r) => !r.scaleId || scaleById.get(r.scaleId)?.formula == null).length;
+  if (unregistered > 0) add("RQ-C03", "warning", cycle, `척도(산식)가 등록되지 않은 행이 ${unregistered}개 있습니다 — 원값만 보존하고 회차 비교는 하지 않습니다. 확인 필요`);
+
+  // ── 참여 ──
+  if (input.participation.length === 0) {
+    add("RQ-P01", "required", cycle, "근로자 참여 기록이 없습니다. 확인 필요", [B.record37_4, B.participation6]);
+  } else {
+    for (const stage of PARTICIPATION_STAGES) {
+      if (!input.participation.some((p) => p.stage === stage.key)) add("RQ-P02", "warning", cycle, `「${stage.label}」 단계의 근로자 참여 기록이 없습니다. 확인 필요`, [B.participation6]);
+    }
+    const walk = input.participation.some((p) => p.method === "site_walkthrough");
+    const excused = input.participation.some((p) => !blank(p.walkthroughExceptionReason));
+    if (!walk && !excused) add("RQ-P03", "warning", cycle, "사업장 순회 점검 참여 기록도, 순회 점검을 못 한 사정도 없습니다. 확인 필요", [B.walkthrough37_2]);
+    if (input.participation.every((p) => p.workerRepRequested === null)) add("RQ-P04", "warning", cycle, "근로자대표의 참여 요구 여부가 기록되지 않았습니다. 확인 필요", [B.workerRep36_3, B.record37_4]);
+  }
+
+  // ── 공유 ──
+  if (!input.sharing.some((s) => s.timing === "before")) add("RQ-S01", "warning", cycle, "실시 전 공유(일정) 기록이 없습니다. 확인 필요", [B.share37_3Before, B.share17]);
+  if (!input.sharing.some((s) => s.timing === "after")) add("RQ-S02", "warning", cycle, "실시 후 공유(결과) 기록이 없습니다. 확인 필요", [B.share37_3After, B.share17]);
+  if (!input.sharing.some((s) => s.forNewOrChangedWorkers)) add("RQ-S03", "warning", cycle, "신규 채용·작업 변경 근로자에 대한 공유 기록이 없습니다(해당자가 없으면 무시). 확인 필요", [B.share17_2]);
+
+  // ── 행 ──
+  const actionsByRow = new Map<string, QualityActionInput[]>();
+  for (const action of input.actions) actionsByRow.set(action.assessmentId, [...(actionsByRow.get(action.assessmentId) ?? []), action]);
+
+  for (const row of input.rows) {
+    const target: QualityTarget = { kind: "row", assessmentId: row.id, anchorRow: row.anchorRow, hazardId: row.hazardId };
+    const where = row.anchorRow ? `${row.anchorRow}행` : "추가한 행";
+    const actions = actionsByRow.get(row.id) ?? [];
+    const hasMeasure = !blank(row.fields.controlMeasure) || actions.length > 0;
+
+    if (blank(row.scale.riskLevel)) add("RQ-R01", "required", target, `${where}: 위험성 수준(결정 결과)이 비어 있습니다. 확인 필요`, [B.record37_4, B.share37_3After]);
+    if (row.acceptable === "unknown") add("RQ-R09", "warning", target, `${where}: 허용 가능 여부가 정해지지 않았습니다. 확인 필요`);
+    if (row.acceptable !== "acceptable" && !hasMeasure) add("RQ-R02", "required", target, `${where}: 허용 가능으로 표시되지 않았는데 감소대책이 없습니다. 확인 필요`, [B.record37_4, B.share37_3After]);
+    if (hasMeasure) {
+      const ownerKnown = !blank(row.fields.owner) || (actions.length > 0 && actions.every((a) => !blank(a.owner)));
+      const dueKnown = !blank(row.fields.due) || (actions.length > 0 && actions.every((a) => !blank(a.dueOn)));
+      if (!ownerKnown) add("RQ-R03", "required", target, `${where}: 감소대책 담당이 비어 있습니다. 확인 필요`);
+      if (!dueKnown) add("RQ-R04", "required", target, `${where}: 감소대책 기한이 비어 있습니다. 확인 필요`);
+      if (blank(row.scale.residualRiskLevel)) add("RQ-R07", "warning", target, `${where}: 개선 후 위험성이 비어 있습니다. 확인 필요`);
+    }
+
+    const scale = row.scaleId ? scaleById.get(row.scaleId) : undefined;
+    for (const axis of axesOf(scale)) {
+      if (!Array.isArray(axis.values) || axis.values.length === 0) continue;
+      const value = row.scale[axis.key as ScaleAxis];
+      if (blank(value)) continue;
+      const allowed = axis.values.map((v) => String(v).trim());
+      if (!allowed.includes(String(value).trim())) add("RQ-R05", "warning", target, `${where}: ${axis.key} 값 「${String(value)}」이(가) 척도 범위(${allowed.join("·")}) 밖입니다. 확인 필요`);
+    }
+
+    const staged = actions.filter((a) => a.controlStage !== null);
+    if (row.acceptable === "unacceptable" && staged.length > 0 && staged.every((a) => a.controlStage === "ppe")) {
+      add("RQ-R06", "warning", target, `${where}: 허용 불가 위험인데 감소대책이 개인보호구 단계뿐입니다. 확인 필요`, [B.order12]);
+    }
+
+    // 조치 행이 없을 때만 원장 칸의 기한·완료일로 본다(조치 행이 있으면 조치마다 아래에서 본다)
+    if (actions.length === 0) {
+      const due = parseLooseDate(row.fields.due);
+      if (due && due < input.today && blank(row.fields.completedDate)) add("RQ-R08", "warning", target, `${where}: 감소대책 기한(${due})이 지났는데 완료일이 없습니다. 확인 필요`);
+    }
+  }
+
+  for (const action of input.actions) {
+    if (action.dueOn && action.dueOn < input.today && !DONE_STATUS.has(action.status)) {
+      add("RQ-R08", "warning", { kind: "action", actionId: action.id, assessmentId: action.assessmentId }, `조치 「${action.measure.slice(0, 40)}」의 기한(${action.dueOn})이 지났는데 효과 확인 전입니다. 확인 필요`);
+    }
+  }
+  return findings;
+}
+
+// ── 확정 정책(PRD §13-2 미결) ───────────────────────────────
+
+/** reason = 필수 누락이 있으면 사유를 적어야 확정(기본) · block = 필수 누락이 있으면 확정 불가 */
+export const QUALITY_POLICIES = ["reason", "block"] as const;
+export type QualityPolicy = (typeof QUALITY_POLICIES)[number];
+export const DEFAULT_QUALITY_POLICY: QualityPolicy = "reason";
+
+/** 설정 한 줄로 바꾼다: SAFECLAW_RISK_CONFIRM_POLICY=reason|block (모르는 값은 기본) */
+export function qualityPolicyFromEnv(env: Record<string, string | undefined>): QualityPolicy {
+  const value = env.SAFECLAW_RISK_CONFIRM_POLICY;
+  return (QUALITY_POLICIES as readonly string[]).includes(value ?? "") ? (value as QualityPolicy) : DEFAULT_QUALITY_POLICY;
+}
+
+export type QualityGate = { allowed: true; reasonRequired: boolean } | { allowed: false; code: "QUALITY_BLOCKED" | "QUALITY_REASON_REQUIRED" };
+
+export function qualityGate(findings: QualityFinding[], policy: QualityPolicy, reason: string | null | undefined): QualityGate {
+  const required = findings.some((f) => f.level === "required");
+  if (!required) return { allowed: true, reasonRequired: false };
+  if (policy === "block") return { allowed: false, code: "QUALITY_BLOCKED" };
+  return blank(reason) ? { allowed: false, code: "QUALITY_REASON_REQUIRED" } : { allowed: true, reasonRequired: true };
+}
+
+export function summarize(findings: QualityFinding[]) {
+  return { required: findings.filter((f) => f.level === "required").length, warning: findings.filter((f) => f.level === "warning").length };
+}

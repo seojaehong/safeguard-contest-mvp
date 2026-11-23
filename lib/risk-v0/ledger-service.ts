@@ -31,6 +31,7 @@ import {
   type SheetBinding,
   type TargetKey
 } from "@/lib/risk-v0/sheet-binding";
+import { DEFAULT_QUALITY_POLICY, evaluateQuality, summarize, type QualityFinding, type QualityPolicy } from "@/lib/risk-v0/quality";
 import { planWriteback, type WritebackRow } from "@/lib/risk-v0/writeback";
 import type { Json } from "@/lib/supabase-admin";
 
@@ -42,7 +43,17 @@ export type LedgerServiceDeps = {
   runJob: RunOfficeJob;
   scopeReader: LedgerScopeReader;
   newId: () => string;
+  /** KST 오늘(YYYY-MM-DD). 기본 = 시스템 시각 + 9시간 */
+  today?: () => string;
+  /** 필수 누락 시 확정 정책(PRD §13-2 미결). 기본 reason */
+  qualityPolicy?: QualityPolicy;
 };
+
+export function kstToday(now: number = Date.now()): string {
+  return new Date(now + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/u;
 
 export class LedgerServiceError extends Error {
   readonly status: number;
@@ -57,6 +68,7 @@ export class LedgerServiceError extends Error {
 
 const MAX_SHEETS = 12;
 const ASSESSMENT_TYPES = ["initial", "regular", "ad_hoc", "continuous"] as const;
+const ACCEPTABLE: readonly AssessmentRow["acceptable"][] = ["acceptable", "unacceptable", "unknown"];
 /** ra_assessments 의 개별 칸으로 가는 원장 칸. 나머지는 raw_values.extra */
 const DEDICATED: Partial<Record<LedgerField, keyof AssessmentRow>> = {
   location: "location",
@@ -84,6 +96,8 @@ export function storeErrorToService(error: unknown): unknown {
   if (error.code === "RA001") return new LedgerServiceError(409, "CONFIRMED", "확정 회차는 고칠 수 없다(새 판으로)");
   if (error.code === "RA003") return new LedgerServiceError(422, "CONFIRM_CONDITION", error.message);
   if (error.code === "23503") return new LedgerServiceError(403, "CROSS_SCOPE", "다른 조직·사업장·회차의 항목에 연결할 수 없다");
+  if (error.code === "RA005") return new LedgerServiceError(409, "STATUS_CHANGED", "조치의 현재 상태가 바뀌었다(다시 불러와서)");
+  if (error.code === "23514") return new LedgerServiceError(422, "CHECK_FAILED", "저장 조건을 충족하지 않는다(증빙·확인자 등)");
   return error;
 }
 
@@ -155,6 +169,28 @@ export type SaveBindingInput = {
 
 export function createLedgerService(deps: LedgerServiceDeps) {
   const { store, files, runJob, scopeReader } = deps;
+  const today = deps.today ?? (() => kstToday());
+  const qualityPolicy = deps.qualityPolicy ?? DEFAULT_QUALITY_POLICY;
+
+  /** 회차 원장 전체로 품질 점검(FR-12). 확정 때도 서버가 다시 계산한다(브라우저 결과를 믿지 않는다). */
+  async function runQuality(scope: Scope, cycle: CycleRow): Promise<QualityFinding[]> {
+    const [rows, scales, actions, participation, sharing] = await Promise.all([
+      store.listAssessments(scope, cycle.id),
+      store.listScales(scope, cycle.id),
+      store.listActions(scope, cycle.id),
+      store.listParticipation(scope, cycle.id),
+      store.listSharing(scope, cycle.id)
+    ]);
+    return evaluateQuality({
+      cycle: { conductedFrom: cycle.conducted_from, personInCharge: cycle.person_in_charge },
+      scales: scales.map((s) => ({ id: s.id, formula: s.formula, axes: s.axes })),
+      rows: rows.map((r) => ({ id: r.id, hazardId: r.hazard_id, anchorRow: r.anchor_row, scaleId: r.scale_id, acceptable: r.acceptable, fields: fieldsOf(r), scale: rawValuesOf(r).scale ?? {} })),
+      actions: actions.map((a) => ({ id: a.id, assessmentId: a.assessment_id, measure: a.measure, controlStage: a.control_stage, owner: a.owner, dueOn: a.due_on, status: a.status })),
+      participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested })),
+      sharing: sharing.map((s) => ({ timing: s.timing, forNewOrChangedWorkers: s.for_new_or_changed_workers })),
+      today: today()
+    });
+  }
 
   async function guard(userId: string, scope: Scope): Promise<void> {
     await assertLedgerScope(scopeReader, { userId, organizationId: scope.organizationId, siteId: scope.siteId });
@@ -246,6 +282,40 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         created_by: userId
       });
       return { cycle };
+    },
+
+    /** 초안 회차의 기록 칸 — 실시 시기·담당자(시행규칙 제37조의4제1항). 빈 글자 = 지움 */
+    async updateCycle(userId: string, scope: Scope, input: { cycleId: string; conductedFrom?: unknown; conductedTo?: unknown; personInCharge?: unknown }) {
+      await guard(userId, scope);
+      await draftCycle(scope, input.cycleId);
+      const patch: Partial<Pick<CycleRow, "conducted_from" | "conducted_to" | "person_in_charge">> = {};
+      for (const [key, column] of [["conductedFrom", "conducted_from"], ["conductedTo", "conducted_to"]] as const) {
+        const value = input[key];
+        if (value === undefined) continue;
+        const text = String(value ?? "").trim();
+        if (text && !ISO_DATE.test(text)) throw new LedgerServiceError(400, "BAD_INPUT", `${key} 는 YYYY-MM-DD`);
+        patch[column] = text || null;
+      }
+      if (input.personInCharge !== undefined) {
+        const name = String(input.personInCharge ?? "").trim();
+        if (name.length > 100) throw new LedgerServiceError(400, "BAD_INPUT", "담당자는 100자 이내");
+        patch.person_in_charge = name || null;
+      }
+      const from = patch.conducted_from !== undefined ? patch.conducted_from : undefined;
+      const to = patch.conducted_to !== undefined ? patch.conducted_to : undefined;
+      if (from && to && to < from) throw new LedgerServiceError(400, "BAD_INPUT", "실시 끝날이 시작날보다 앞이다");
+      const cycle = await store.updateCycle(scope, input.cycleId, patch).catch((error) => {
+        throw storeErrorToService(error);
+      });
+      return { cycle };
+    },
+
+    /** 품질 점검 결과(확정 전 화면용). 확정 때는 서버가 다시 계산한다. */
+    async quality(userId: string, scope: Scope, cycleId: string) {
+      await guard(userId, scope);
+      const cycle = await cycleIn(scope, cycleId);
+      const findings = await runQuality(scope, cycle);
+      return { policy: qualityPolicy, summary: summarize(findings), findings };
     },
 
     /** 브라우저가 직접 올릴 서명 URL. 경로는 서버가 정한다. */
@@ -446,7 +516,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     },
 
     /** 초안 회차의 평가 행 고치기(바인딩 칸 값). 확정 회차는 DB 가 거부한다. */
-    async updateAssessment(userId: string, scope: Scope, input: { assessmentId: string; fields?: Record<string, unknown>; scale?: Record<string, unknown> }) {
+    async updateAssessment(userId: string, scope: Scope, input: { assessmentId: string; fields?: Record<string, unknown>; scale?: Record<string, unknown>; acceptable?: unknown }) {
       await guard(userId, scope);
       const row = (await store.getAssessment(scope, input.assessmentId)) ?? notFound("평가 행");
       await draftCycle(scope, row.cycle_id);
@@ -461,12 +531,13 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         scale[key as ScaleAxis] = value === null || typeof value === "number" || typeof value === "string" ? value : String(value);
       }
       if (!String(fields.hazard ?? "").trim()) throw new LedgerServiceError(400, "BAD_INPUT", "위험요인 문장은 비울 수 없다");
-      const updated = await store
-        .updateAssessment(scope, row.id, assessmentColumns(fields, scale, rawValuesOf(row).cells ?? {}) as Partial<AssessmentRow>)
-        .catch((error) => {
-          throw storeErrorToService(error);
-        });
-      return { assessment: { id: updated.id, fields: fieldsOf(updated), scale: rawValuesOf(updated).scale ?? {} } };
+      // 허용 여부는 사람이 정한다(척도 값에서 추론하지 않는다 — FR-06)
+      if (input.acceptable !== undefined && !ACCEPTABLE.includes(input.acceptable as AssessmentRow["acceptable"])) throw new LedgerServiceError(400, "BAD_INPUT", "허용 여부는 acceptable·unacceptable·unknown");
+      const patch = { ...assessmentColumns(fields, scale, rawValuesOf(row).cells ?? {}), ...(input.acceptable !== undefined ? { acceptable: input.acceptable as AssessmentRow["acceptable"] } : {}) };
+      const updated = await store.updateAssessment(scope, row.id, patch as Partial<AssessmentRow>).catch((error) => {
+        throw storeErrorToService(error);
+      });
+      return { assessment: { id: updated.id, fields: fieldsOf(updated), scale: rawValuesOf(updated).scale ?? {}, acceptable: updated.acceptable } };
     },
 
     /** 사람이 원장에 직접 더한 행(앵커 없음) — 내려받을 때 서식 행을 넣어 추가된다 */

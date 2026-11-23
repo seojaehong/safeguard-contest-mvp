@@ -1,0 +1,201 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  QUALITY_BASIS,
+  QUALITY_RULE_IDS,
+  evaluateQuality,
+  parseLooseDate,
+  qualityGate,
+  qualityPolicyFromEnv,
+  type QualityInput,
+  type QualityRuleId
+} from "@/lib/risk-v0/quality";
+
+// 합성 표본 — 실제 사업장 자료가 아니다.
+const SCALE = { id: "s1", formula: "product" as const, axes: [{ key: "likelihood", values: [1, 2, 3] }, { key: "severity", values: [1, 2, 3, 4] }] };
+
+/** 아무 규칙에도 걸리지 않는 회차 */
+function clean(): QualityInput {
+  return {
+    cycle: { conductedFrom: "2026-11-01", personInCharge: "합성 담당" },
+    scales: [SCALE],
+    rows: [
+      {
+        id: "r1",
+        hazardId: null,
+        anchorRow: 6,
+        scaleId: "s1",
+        acceptable: "unacceptable",
+        fields: { hazard: "합성 위험요인", controlMeasure: "합성 대책", owner: "합성 담당", due: "2026-12-31" },
+        scale: { likelihood: 3, severity: 2, riskLevel: 6, residualRiskLevel: 2 }
+      },
+      { id: "r2", hazardId: null, anchorRow: 7, scaleId: "s1", acceptable: "acceptable", fields: { hazard: "합성 위험요인 2" }, scale: { likelihood: 1, severity: 1, riskLevel: 1 } }
+    ],
+    actions: [{ id: "a1", assessmentId: "r1", measure: "합성 대책", controlStage: "engineering", owner: "합성 담당", dueOn: "2026-12-31", status: "planned" }],
+    participation: [
+      { stage: "hazard_identification", method: "site_walkthrough", walkthroughExceptionReason: null, workerRepRequested: false },
+      { stage: "risk_determination", method: "interview", walkthroughExceptionReason: null, workerRepRequested: null },
+      { stage: "control_planning", method: "survey", walkthroughExceptionReason: null, workerRepRequested: null },
+      { stage: "post_control_check", method: "interview", walkthroughExceptionReason: null, workerRepRequested: null }
+    ],
+    sharing: [
+      { timing: "before", forNewOrChangedWorkers: false },
+      { timing: "after", forNewOrChangedWorkers: true }
+    ],
+    today: "2026-11-23"
+  };
+}
+
+const ids = (input: QualityInput) => new Set(evaluateQuality(input).map((f) => f.ruleId));
+
+/** 규칙마다 양성 표본(그 규칙만 새로 뜨게 바꾼 회차) */
+const POSITIVE: Record<QualityRuleId, (x: QualityInput) => void> = {
+  "RQ-C01": (x) => void (x.cycle.conductedFrom = null),
+  "RQ-C02": (x) => void (x.cycle.personInCharge = " "),
+  "RQ-C03": (x) => void (x.rows[1].scaleId = null),
+  "RQ-P01": (x) => void (x.participation = []),
+  "RQ-P02": (x) => void (x.participation = x.participation.filter((p) => p.stage !== "post_control_check")),
+  "RQ-P03": (x) => void (x.participation[0].method = "survey"),
+  "RQ-P04": (x) => void (x.participation[0].workerRepRequested = null),
+  "RQ-S01": (x) => void (x.sharing = x.sharing.filter((s) => s.timing !== "before")),
+  "RQ-S02": (x) => void (x.sharing = [{ timing: "before", forNewOrChangedWorkers: true }]),
+  "RQ-S03": (x) => void (x.sharing[1].forNewOrChangedWorkers = false),
+  "RQ-R01": (x) => void delete x.rows[1].scale.riskLevel,
+  "RQ-R02": (x) => {
+    x.rows[0].fields.controlMeasure = "";
+    x.actions = [];
+  },
+  "RQ-R03": (x) => {
+    x.rows[0].fields.owner = "";
+    x.actions[0].owner = "";
+  },
+  "RQ-R04": (x) => {
+    x.rows[0].fields.due = "";
+    x.actions[0].dueOn = null;
+  },
+  "RQ-R05": (x) => void (x.rows[0].scale.likelihood = 5),
+  "RQ-R06": (x) => void (x.actions[0].controlStage = "ppe"),
+  "RQ-R07": (x) => void delete x.rows[0].scale.residualRiskLevel,
+  "RQ-R08": (x) => void (x.actions[0].dueOn = "2026-11-22"),
+  "RQ-R09": (x) => void (x.rows[1].acceptable = "unknown")
+};
+
+/** 양성 표본 하나하나의 결과를 모은 것 */
+function allPositive() {
+  return Object.values(POSITIVE).flatMap((mutate) => {
+    const input = clean();
+    mutate(input);
+    return evaluateQuality(input);
+  });
+}
+
+describe("품질 점검(FR-12) — 결정적 규칙", () => {
+  it("깨끗한 회차는 점검 결과 0건(모든 규칙의 음성 표본)", () => {
+    expect(evaluateQuality(clean())).toEqual([]);
+  });
+
+  it.each(QUALITY_RULE_IDS.map((id) => [id]))("%s 양성 표본은 그 규칙을 낸다", (ruleId) => {
+    const input = clean();
+    POSITIVE[ruleId as QualityRuleId](input);
+    expect(ids(input).has(ruleId as QualityRuleId)).toBe(true);
+  });
+
+  it("양성 표본 표가 규칙 ID 전부를 덮는다", () => {
+    expect(Object.keys(POSITIVE).sort()).toEqual([...QUALITY_RULE_IDS].sort());
+  });
+
+  it("메시지는 모두 「확인 필요」로 끝나고 적법·위법 판정 문구가 없다", () => {
+    const findings = allPositive();
+    expect(new Set(findings.map((f) => f.ruleId)).size).toBe(QUALITY_RULE_IDS.length);
+    for (const f of findings) {
+      expect(f.message.endsWith("확인 필요")).toBe(true);
+      expect(f.message).not.toMatch(/적법|위법|불법|합법/u);
+    }
+  });
+
+  it("근거 문구는 PRD v1.1 §3 원문 대조표의 부분 문자열이다(지어낸 조문 없음)", () => {
+    const fixture = readFileSync(join(__dirname, "fixtures/risk-v0/prd-v1.1-section3.md"), "utf8").replaceAll("**", "");
+    for (const basis of Object.values(QUALITY_BASIS)) {
+      expect(fixture, basis.quote).toContain(basis.quote);
+      // 조문 번호도 §3 에 있는 것만
+      const article = /제\d+조(?:의\d+)?/u.exec(basis.ref)?.[0];
+      expect(article && fixture.includes(article), basis.ref).toBe(true);
+    }
+  });
+
+  it("작업본에 PRD 초안이 있으면 고정본(§3)이 그 글과 같다", () => {
+    const prd = join(__dirname, "../.ralph/prd-v1.1-draft.md");
+    if (!existsSync(prd)) return;
+    const text = readFileSync(prd, "utf8");
+    const section = text.slice(text.indexOf("## 3. 법적 근거"), text.indexOf("## 4."));
+    expect(readFileSync(join(__dirname, "fixtures/risk-v0/prd-v1.1-section3.md"), "utf8").trim()).toBe(section.trim());
+  });
+
+  it("수준: 제37조의4 기록 항목·담당·기한은 required, 나머지는 warning", () => {
+    const level = new Map(allPositive().map((f) => [f.ruleId, f.level]));
+    for (const id of ["RQ-C01", "RQ-C02", "RQ-R01", "RQ-R02"] as const) expect(level.get(id)).toBe("required");
+    for (const id of ["RQ-C03", "RQ-P02", "RQ-S01", "RQ-R05", "RQ-R06", "RQ-R07", "RQ-R08", "RQ-R09"] as const) expect(level.get(id)).toBe("warning");
+  });
+
+  it("조치 행이 없으면 원장 칸 기한(점 표기 포함)·완료일로 기한 경과를 본다", () => {
+    const input = clean();
+    input.actions = [];
+    input.rows[0].fields.due = "2026.11.01";
+    expect(ids(input).has("RQ-R08")).toBe(true);
+    input.rows[0].fields.completedDate = "2026.11.02";
+    expect(ids(input).has("RQ-R08")).toBe(false);
+  });
+
+  it("효과 확인된 조치는 기한이 지나도 경과로 보지 않는다", () => {
+    const input = clean();
+    input.actions[0].dueOn = "2026-01-01";
+    input.actions[0].status = "effect_verified";
+    expect(ids(input).has("RQ-R08")).toBe(false);
+  });
+
+  it("순회 점검을 못 한 사정을 적었으면 RQ-P03 이 뜨지 않는다", () => {
+    const input = clean();
+    input.participation[0].method = "survey";
+    input.participation[0].walkthroughExceptionReason = "합성: 야간 교대로 순회 불가";
+    expect(ids(input).has("RQ-P03")).toBe(false);
+  });
+
+  it("행렬 척도 등 축 값 목록이 없으면 범위 검사를 하지 않는다", () => {
+    const input = clean();
+    input.scales = [{ id: "s1", formula: "matrix", axes: [] }];
+    input.rows[0].scale.likelihood = "Ⅵ";
+    expect(ids(input).has("RQ-R05")).toBe(false);
+  });
+
+  it("parseLooseDate — 없는 날짜·문장은 날짜로 읽지 않는다", () => {
+    expect(parseLooseDate("2026.2.3")).toBe("2026-02-03");
+    expect(parseLooseDate("2026-02-30")).toBeNull();
+    expect(parseLooseDate("연내")).toBeNull();
+  });
+});
+
+describe("확정 정책(PRD §13-2 미결 — 설정 하나로 바꾼다)", () => {
+  const required = evaluateQuality({ ...clean(), cycle: { conductedFrom: null, personInCharge: "x" } });
+
+  it("기본 = reason: 필수 누락이 있으면 사유를 적어야 확정", () => {
+    expect(qualityPolicyFromEnv({})).toBe("reason");
+    expect(qualityGate(required, "reason", "")).toEqual({ allowed: false, code: "QUALITY_REASON_REQUIRED" });
+    expect(qualityGate(required, "reason", "합성 사유")).toEqual({ allowed: true, reasonRequired: true });
+  });
+
+  it("block: 필수 누락이 있으면 사유가 있어도 확정 불가", () => {
+    expect(qualityPolicyFromEnv({ SAFECLAW_RISK_CONFIRM_POLICY: "block" })).toBe("block");
+    expect(qualityGate(required, "block", "합성 사유")).toEqual({ allowed: false, code: "QUALITY_BLOCKED" });
+  });
+
+  it("필수 누락이 없으면 경고만 있어도 사유 없이 확정", () => {
+    const warnings = evaluateQuality({ ...clean(), sharing: [] });
+    expect(warnings.length).toBeGreaterThan(0);
+    expect(qualityGate(warnings, "block", "")).toEqual({ allowed: true, reasonRequired: false });
+  });
+
+  it("모르는 설정 값은 기본(reason)", () => {
+    expect(qualityPolicyFromEnv({ SAFECLAW_RISK_CONFIRM_POLICY: "maybe" })).toBe("reason");
+  });
+});

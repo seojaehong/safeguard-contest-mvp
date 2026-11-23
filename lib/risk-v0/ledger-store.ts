@@ -15,10 +15,70 @@ export type CycleRow = {
   revision_no: number;
   previous_cycle_id: string | null;
   status: "draft" | "confirmed";
+  conducted_from: string | null;
+  conducted_to: string | null;
+  person_in_charge: string | null;
   measures_completed_on: string | null;
   retention_until: string | null;
   confirmed_at: string | null;
   confirmed_by_name: string | null;
+  created_at: string;
+};
+
+export type ScaleRow = { id: string; cycle_id: string; scale_key: string; name: string; formula: "product" | "sum" | "matrix" | null; axes: Json };
+
+export type ActionRow = {
+  id: string;
+  organization_id: string;
+  site_id: string;
+  cycle_id: string;
+  assessment_id: string;
+  previous_action_id: string | null;
+  measure: string;
+  control_stage: "elimination" | "engineering" | "administrative" | "ppe" | null;
+  owner: string;
+  due_on: string | null;
+  status: "planned" | "in_progress" | "evidence_submitted" | "effect_verified" | "redo";
+  started_on: string | null;
+  evidence_refs: Json;
+  effect_checked_on: string | null;
+  effect_checked_by: string | null;
+  note: string;
+  created_at: string;
+};
+
+export type ParticipationRow = {
+  id: string;
+  organization_id: string;
+  site_id: string;
+  cycle_id: string;
+  stage: "hazard_identification" | "risk_determination" | "control_planning" | "post_control_check";
+  method: "site_walkthrough" | "survey" | "interview" | "other";
+  method_detail: string;
+  walkthrough_exception_reason: string | null;
+  held_at: string;
+  participant_count: number;
+  participant_roles: string;
+  worker_rep_requested: boolean | null;
+  worker_rep_participated: boolean | null;
+  note: string;
+  created_at: string;
+};
+
+export type SharingRow = {
+  id: string;
+  organization_id: string;
+  site_id: string;
+  cycle_id: string;
+  timing: "before" | "after";
+  method: "safety_education" | "briefing_session" | "posting" | "document" | "periodic_meeting" | "electronic" | "other_explicit";
+  method_detail: string;
+  shared_at: string;
+  audience: string;
+  audience_count: number | null;
+  for_new_or_changed_workers: boolean;
+  evidence_refs: Json;
+  note: string;
   created_at: string;
 };
 
@@ -104,6 +164,12 @@ export interface LedgerStore {
   getCycle(scope: Scope, cycleId: string): Promise<CycleRow | null>;
   insertCycle(scope: Scope, row: { cycle_label: string; assessment_type: CycleRow["assessment_type"]; previous_cycle_id: string | null; created_by: string }): Promise<CycleRow>;
   confirmCycle(scope: Scope, cycleId: string, patch: { measures_completed_on: string; confirmed_by: string; confirmed_by_name: string }): Promise<CycleRow>;
+  /** 초안 회차의 기록 칸(실시 시기·담당자). 확정 회차는 DB 가 거부한다(RA001). */
+  updateCycle(scope: Scope, cycleId: string, patch: Partial<Pick<CycleRow, "conducted_from" | "conducted_to" | "person_in_charge">>): Promise<CycleRow>;
+  listScales(scope: Scope, cycleId: string): Promise<ScaleRow[]>;
+  listActions(scope: Scope, cycleId: string): Promise<ActionRow[]>;
+  listParticipation(scope: Scope, cycleId: string): Promise<ParticipationRow[]>;
+  listSharing(scope: Scope, cycleId: string): Promise<SharingRow[]>;
   insertSourceFile(scope: Scope, row: Omit<SourceFileRow, "organization_id" | "site_id" | "received_at"> & { created_by: string }): Promise<SourceFileRow>;
   getSourceFile(scope: Scope, id: string): Promise<SourceFileRow | null>;
   listSourceFiles(scope: Scope, cycleId: string): Promise<SourceFileRow[]>;
@@ -181,6 +247,38 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
         .single();
       if (error) fail("회차 확정", error);
       return data as CycleRow;
+    },
+    async updateCycle(scope, cycleId, patch) {
+      const { data, error } = await client
+        .from("ra_cycles")
+        .update(patch)
+        .eq("organization_id", scope.organizationId)
+        .eq("site_id", scope.siteId)
+        .eq("id", cycleId)
+        .select("*")
+        .single();
+      if (error) fail("회차 수정", error);
+      return data as CycleRow;
+    },
+    async listScales(scope, cycleId) {
+      const { data, error } = await scoped("ra_scales", scope).eq("cycle_id", cycleId).order("created_at");
+      if (error) fail("척도 조회", error);
+      return (data ?? []) as ScaleRow[];
+    },
+    async listActions(scope, cycleId) {
+      const { data, error } = await scoped("ra_actions", scope).eq("cycle_id", cycleId).order("created_at");
+      if (error) fail("조치 조회", error);
+      return (data ?? []) as ActionRow[];
+    },
+    async listParticipation(scope, cycleId) {
+      const { data, error } = await scoped("ra_participation", scope).eq("cycle_id", cycleId).order("held_at");
+      if (error) fail("참여 기록 조회", error);
+      return (data ?? []) as ParticipationRow[];
+    },
+    async listSharing(scope, cycleId) {
+      const { data, error } = await scoped("ra_sharing", scope).eq("cycle_id", cycleId).order("shared_at");
+      if (error) fail("공유 기록 조회", error);
+      return (data ?? []) as SharingRow[];
     },
     async insertSourceFile(scope, row) {
       const { data, error } = await client.from("ra_source_files").insert(withScope(scope, row)).select("*").single();

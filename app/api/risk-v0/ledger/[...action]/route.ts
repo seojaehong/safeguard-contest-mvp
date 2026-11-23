@@ -9,6 +9,7 @@ import { handleLedgerApi, riskLedgerEnabled } from "@/lib/risk-v0/ledger-api";
 import { supabaseLedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
 import { createLedgerService } from "@/lib/risk-v0/ledger-service";
 import { supabaseLedgerStore } from "@/lib/risk-v0/ledger-store";
+import { qualityPolicyFromEnv } from "@/lib/risk-v0/quality";
 import { OfficeJobError, officeWorkerConfigFromEnv, runOfficeJob, type OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +45,8 @@ async function handle(request: NextRequest, context: { params: Promise<{ action:
       return runOfficeJob<T>(worker, job);
     },
     scopeReader: supabaseLedgerScopeReader(client),
-    newId: randomUUID
+    newId: randomUUID,
+    qualityPolicy: qualityPolicyFromEnv(process.env)
   });
   const { action } = await context.params;
   const result = await handleLedgerApi(service, user.id, { method: request.method, segments: action, query: request.nextUrl.searchParams, body });

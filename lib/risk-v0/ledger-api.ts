@@ -39,6 +39,13 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
           status: 201,
           body: { ok: true, ...(await service.createCycle(userId, scopeOf(body), { cycleLabel: str(body.cycleLabel), assessmentType: str(body.assessmentType), previousCycleId: str(body.previousCycleId) || null })) }
         };
+      case "PATCH cycles/:id":
+        return {
+          status: 200,
+          body: { ok: true, ...(await service.updateCycle(userId, scopeOf(body), { cycleId: id, conductedFrom: body.conductedFrom, conductedTo: body.conductedTo, personInCharge: body.personInCharge })) }
+        };
+      case "GET quality":
+        return { status: 200, body: { ok: true, ...(await service.quality(userId, scopeOf(query), str(query.cycleId))) } };
       case "POST uploads":
         return { status: 200, body: { ok: true, ...(await service.createUpload(userId, scopeOf(body), { cycleId: str(body.cycleId), fileName: str(body.fileName) })) } };
       case "POST sources":
@@ -58,7 +65,7 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
           body: { ok: true, ...(await service.addAssessment(userId, scopeOf(body), { cycleId: str(body.cycleId), fields: record(body.fields), scale: record(body.scale) })) }
         };
       case "PATCH assessments/:id":
-        return { status: 200, body: { ok: true, ...(await service.updateAssessment(userId, scopeOf(body), { assessmentId: id, fields: record(body.fields), scale: record(body.scale) })) } };
+        return { status: 200, body: { ok: true, ...(await service.updateAssessment(userId, scopeOf(body), { assessmentId: id, fields: record(body.fields), scale: record(body.scale), acceptable: body.acceptable })) } };
       case "POST confirm":
         return {
           status: 200,

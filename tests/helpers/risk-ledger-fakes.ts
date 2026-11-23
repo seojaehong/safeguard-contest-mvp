@@ -2,7 +2,7 @@
 // 가짜 「파일」 = JSON({sheets, extracts}). 작업자 fill 은 칸 값을 그 JSON 에 적어 새 「파일」로 올린다.
 import { createHash, randomUUID } from "node:crypto";
 import type { LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
-import type { ArtifactRow, AssessmentRow, BindingRow, CycleRow, LedgerStore, Scope, SourceFileRow } from "@/lib/risk-v0/ledger-store";
+import type { ActionRow, ArtifactRow, AssessmentRow, BindingRow, CycleRow, LedgerStore, ParticipationRow, ScaleRow, Scope, SharingRow, SourceFileRow } from "@/lib/risk-v0/ledger-store";
 import { LedgerStoreError } from "@/lib/risk-v0/ledger-store";
 import type { ExtractXlsxRowsResult, FillCell, FillRows, XlsxSheetInfo } from "@/lib/risk-v0/office-contract";
 import type { MemoryRiskFileStore } from "@/lib/risk-v0/file-store";
@@ -92,6 +92,10 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
   const assessments: AssessmentRow[] = [];
   const hazards: { id: string; organization_id: string; site_id: string }[] = [];
   const artifacts: ArtifactRow[] = [];
+  const scales: ScaleRow[] = [];
+  const actions: ActionRow[] = [];
+  const participation: ParticipationRow[] = [];
+  const sharing: SharingRow[] = [];
   const inScope = <T extends { organization_id: string; site_id: string }>(scope: Scope) => (row: T) => row.organization_id === scope.organizationId && row.site_id === scope.siteId;
   const now = () => new Date().toISOString();
 
@@ -129,6 +133,9 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
         revision_no: 1,
         previous_cycle_id: row.previous_cycle_id,
         status: "draft",
+        conducted_from: null,
+        conducted_to: null,
+        person_in_charge: null,
         measures_completed_on: null,
         retention_until: null,
         confirmed_at: null,
@@ -141,8 +148,28 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
     async confirmCycle(scope, id, patch) {
       const cycle = cycles.filter(inScope(scope)).find((c) => c.id === id);
       if (!cycle) throw new LedgerStoreError("PGRST116", "없음");
+      if (cycle.status === "confirmed") throw new LedgerStoreError("RA001", "확정 회차");
       Object.assign(cycle, patch, { status: "confirmed", confirmed_at: now() });
       return cycle;
+    },
+    async updateCycle(scope, id, patch) {
+      const cycle = cycles.filter(inScope(scope)).find((c) => c.id === id);
+      if (!cycle) throw new LedgerStoreError("PGRST116", "없음");
+      if (cycle.status === "confirmed") throw new LedgerStoreError("RA001", "확정 회차");
+      Object.assign(cycle, patch);
+      return cycle;
+    },
+    async listScales(scope, cycleId) {
+      return scales.filter((s) => s.cycle_id === cycleId && inScope(scope)(s as unknown as { organization_id: string; site_id: string }));
+    },
+    async listActions(scope, cycleId) {
+      return actions.filter(inScope(scope)).filter((a) => a.cycle_id === cycleId);
+    },
+    async listParticipation(scope, cycleId) {
+      return participation.filter(inScope(scope)).filter((p) => p.cycle_id === cycleId);
+    },
+    async listSharing(scope, cycleId) {
+      return sharing.filter(inScope(scope)).filter((p) => p.cycle_id === cycleId);
     },
     async insertSourceFile(scope, row) {
       if (sources.some((s) => s.cycle_id === row.cycle_id && s.sha256 === row.sha256)) throw new LedgerStoreError("23505", "중복");
@@ -164,8 +191,10 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
     async listBindings(scope, cycleId) {
       return bindings.filter(inScope(scope)).filter((b) => b.cycle_id === cycleId);
     },
-    async insertScale() {
-      return { id: randomUUID() };
+    async insertScale(scope, row) {
+      const scale = { ...row, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId } as ScaleRow & { organization_id: string; site_id: string };
+      scales.push(scale);
+      return { id: scale.id };
     },
     async insertAssessments(scope, rows) {
       const out = rows.map((r) => ({ ...r, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId }) as AssessmentRow);
@@ -201,5 +230,5 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
       return artifact;
     }
   };
-  return { store, reader, tables: { cycles, sources, bindings, assessments, hazards, artifacts } };
+  return { store, reader, tables: { cycles, sources, bindings, assessments, hazards, artifacts, scales, actions, participation, sharing } };
 }
