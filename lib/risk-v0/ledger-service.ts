@@ -12,7 +12,7 @@ import { matchHazardIds, type IdMatchResult } from "@/lib/risk-v0/id-match";
 import { nameKeysIn, parseParticipation, parseSharing } from "@/lib/risk-v0/legal-records";
 import { assertLedgerScope, LedgerScopeError, type LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
 import { LedgerStoreError, type AssessmentRow, type BindingRow, type ActionRow, type CycleRow, type DecisionRow, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
-import type { ExtractXlsxRowsResult, FillXlsxData, InspectXlsxData, XlsxRaw, XlsxSheetInfo } from "@/lib/risk-v0/office-contract";
+import type { ExtractXlsxRowsResult, FillHiddenColumns, FillXlsxData, InspectXlsxData, XlsxRaw, XlsxSheetInfo } from "@/lib/risk-v0/office-contract";
 import type { OfficeJobRequest, OfficeJobSuccess } from "@/lib/risk-v0/office-worker-client";
 import {
   LEDGER_FIELDS,
@@ -952,7 +952,9 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const artifactId = deps.newId();
       const outPath = artifactPath(scope, input.cycleId, artifactId, "xlsx");
       const [inputUrl, outputUrl] = await Promise.all([files.signDownload(source.storage_path), files.signUpload(outPath)]);
-      const args: Record<string, unknown> = { cells: plan.cells, strict: input.strict === true };
+      // 위험요인 ID 열은 관리용이라 숨긴다(k-labor 1d26d37 hiddenColumns — 보존 비교에서 의도한 변경). 재업로드 때 작업자는 숨긴 열도 읽는다.
+      const hiddenColumns: FillHiddenColumns[] = [{ sheet: info.name, columns: [plan.idColumn] }];
+      const args: Record<string, unknown> = { cells: plan.cells, hiddenColumns, strict: input.strict === true };
       if (plan.rows) args.rows = plan.rows;
       const filled = await runJob<FillXlsxData>({ op: "xlsx.fill", inputUrl: inputUrl.url, outputUrl: outputUrl.url, args });
       if (!filled.output) throw new LedgerServiceError(502, "WORKER_NO_OUTPUT", "작업자가 결과 파일을 올리지 않았다");
@@ -985,6 +987,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         changedCells: filled.data.changedCells,
         preserved: filled.data.preserved,
         warnings: filled.warnings,
+        hiddenColumns,
         idsIncluded: cycle.status === "confirmed"
       };
     }

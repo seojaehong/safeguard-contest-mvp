@@ -262,9 +262,19 @@ export interface PreservedReport {
   fitToWidth: PreservedItem<number | null>;
   images: PreservedItem<number>;
   definedNames: PreservedItem<string[]>;
-  package: { lost: string[]; same: boolean };
+  /** ExcelJS 밖 — zip 부품·rels·extLst·x14·인쇄 이름 원문. lost 에 잃은 것, restored 에 원본에서 되살린 것(k-labor 1d26d37) */
+  package: { lost: string[]; restored: string[]; same: boolean };
   insertedRows: { count: number; at: number | null; same: boolean };
+  /** hiddenColumns 로 숨긴 열 — 의도한 변경이라 늘 same:true(k-labor 1d26d37) */
+  hiddenColumns: { applied: FillHiddenColumns[]; same: true };
   allSame: boolean;
+}
+
+/** 숨길 열 — 화면에 보이면 안 되는 관리용 열(위험요인 ID 등). 원본 src/lib/office/xlsx/fill.ts FillHiddenColumns(k-labor 1d26d37) */
+export interface FillHiddenColumns {
+  sheet: string;
+  /** 열 문자(예 'S') */
+  columns: string[];
 }
 
 export interface FillXlsxData {

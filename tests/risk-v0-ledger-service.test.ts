@@ -110,6 +110,10 @@ describe("경로 A 수직 조각 — 서비스(가짜 작업자·메모리 원�
     expect(exp.plan.counts).toEqual({ updatedCells: 2, idCells: 5, newRows: 1, missingMarked: 0 });
     expect(exp.intendedCells).toEqual(["Q5", "H6", "N6", "Q6", "Q7", "Q9", "Q11"]);
     expect(ctx.ledger.tables.artifacts).toHaveLength(1);
+    // ID 열은 관리용이라 숨겨서 내려보낸다(k-labor 1d26d37 hiddenColumns) — 열 문자는 계획이 고른 ID 열
+    const fill = ctx.jobs.find((j) => j.op === "xlsx.fill")!;
+    expect(fill.args?.hiddenColumns).toEqual([{ sheet: "합성 작업", columns: ["Q"] }]);
+    expect((exported.body as { hiddenColumns: unknown }).hiddenColumns).toEqual([{ sheet: "합성 작업", columns: ["Q"] }]);
 
     // 다음 회차 — 내려받은 파일을 그대로 다시 올린다
     const next = await ctx.api(USER_A, "POST", "cycles", { ...A, cycleLabel: "2027 정기", assessmentType: "regular", previousCycleId: cycleId });

@@ -93,7 +93,7 @@ function sheetTargets(p) {
   return { sheets, definedNames };
 }
 
-function colRange(col) {
+export function colRange(col) {
   let n = 0;
   for (const ch of col) n = n * 26 + ch.charCodeAt(0) - 64;
   return n;
@@ -190,6 +190,7 @@ export function compareXlsx(beforePath, afterPath, intended = []) {
       mergesAfter: ma.merges.length,
       mergesSame: JSON.stringify(mb.merges) === JSON.stringify(ma.merges),
       colsChanged,
+      cols: { before: mb.cols, after: ma.cols },
       rowHeightsChanged: rowsChanged,
       printSame: JSON.stringify(mb.print) === JSON.stringify(ma.print),
       print: { before: mb.print, after: ma.print }

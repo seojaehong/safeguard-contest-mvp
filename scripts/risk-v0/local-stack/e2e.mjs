@@ -7,7 +7,7 @@
 // 사용: node scripts/risk-v0/local-stack/e2e.mjs --sample <xlsx> --out artifacts/risk-ledger-local/e2e-<시각>
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { compareXlsx } from "./compare-xlsx.mjs";
+import { colRange, compareXlsx } from "./compare-xlsx.mjs";
 
 const arg = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
 const SAMPLE = arg("--sample");
@@ -116,10 +116,60 @@ for (const edit of edits) {
 const addedRow = await api(tokenA, "POST", "assessments", { ...A, cycleId: cycle1, fields: { task: "합성 추가 작업", hazard: "합성: 사람이 원장에 더한 위험요인", owner: "합성 담당 이" }, scale: { likelihood: 1 } });
 check("사람이 행 추가", addedRow.status === 201, addedRow.status);
 
-const confirm = await api(tokenA, "POST", "confirm", { ...A, cycleId: cycle1, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자" });
-check("확정(위험요인 ID 발급)", confirm.status === 200, confirm.status === 200 ? { issued: confirm.body.issued, retentionUntil: confirm.body.cycle.retention_until } : confirm.body);
+// ── 6단계: 품질 점검 → 기록 칸·허용 여부·조치·참여·공유·결정 → 확정(사유) ──
+const qBefore = await api(tokenA, "GET", "quality", null, q(A, { cycleId: cycle1 }));
+const rulesBefore = new Set((qBefore.body.findings ?? []).map((f) => f.ruleId));
+check("품질 점검(새 회차) — 실시 시기·담당자·참여·공유 누락을 낸다", qBefore.status === 200 && ["RQ-C01", "RQ-C02", "RQ-P01", "RQ-S01", "RQ-S02"].every((id) => rulesBefore.has(id)), qBefore.body.summary);
+const patchCycle = await api(tokenA, "PATCH", `cycles/${cycle1}`, { ...A, conductedFrom: "2026-11-01", conductedTo: "2026-11-20", personInCharge: "합성 담당자" });
+check("회차 기록 칸(실시 시기·담당자)", patchCycle.status === 200, patchCycle.body.code);
+const unacc = await api(tokenA, "PATCH", `assessments/${rows1[0].id}`, { ...A, acceptable: "unacceptable" });
+check("허용 여부(사람이 정함)", unacc.status === 200 && unacc.body.assessment?.acceptable === "unacceptable", unacc.body.code);
+const act = await api(tokenA, "POST", "actions", { ...A, assessmentId: rows1[0].id, measure: "합성: 보안경 지급", controlStage: "ppe", owner: "합성 담당 일", dueOn: "2026-11-01" });
+check("조치 추가(대책 단계 = 보호구)", act.status === 201, act.body.code);
+const actionId = act.body.action?.id;
+const stages = ["hazard_identification", "risk_determination", "control_planning", "post_control_check"];
+const parts = [];
+for (const [i, stage] of stages.entries()) {
+  parts.push(await api(tokenA, "POST", "participation", { ...A, cycleId: cycle1, stage, method: i === 0 ? "site_walkthrough" : "interview", heldAt: `2026-11-0${i + 2}`, participantCount: 3, participantRoles: "지게차 운전 2·정비 1", workerRepRequested: false }));
+}
+check("참여 기록 4단계", parts.every((r) => r.status === 201), parts.map((r) => r.status));
+const named = await api(tokenA, "POST", "participation", { ...A, cycleId: cycle1, stage: "hazard_identification", method: "survey", heldAt: "2026-11-02", participantCount: 1, participantNames: ["합성 홍길동"] });
+check("실명 키 거절(400 NAMES_NOT_ACCEPTED)", named.status === 400 && named.body.code === "NAMES_NOT_ACCEPTED", named.body.code);
+const shares = [
+  await api(tokenA, "POST", "sharing", { ...A, cycleId: cycle1, timing: "before", method: "posting", sharedAt: "2026-10-30", audience: "생산팀", audienceCount: 12 }),
+  await api(tokenA, "POST", "sharing", { ...A, cycleId: cycle1, timing: "after", method: "periodic_meeting", sharedAt: "2026-11-21T08:30:00+09:00", audience: "생산팀·정비팀", forNewOrChangedWorkers: true, evidenceRefs: ["합성 회의록"] })
+];
+check("공유 기록 실시 전·후", shares.every((r) => r.status === 201), shares.map((r) => `${r.status} ${r.body.code ?? ""}`));
+const dec = await api(tokenA, "POST", "decisions", { ...A, cycleId: cycle1, assessmentId: rows1[0].id, meetingKind: "final", meetingOn: "2026-11-20", status: "modified", decision: "합성: 공학적 대책 검토", confirmedByName: "합성 확인자", basis: "합성 회의록 2쪽" });
+check("회의 결정(누가·언제·사유)", dec.status === 201 && dec.body.decision?.created_by && dec.body.decision?.decided_at, dec.body.code);
+const qAfter = await api(tokenA, "GET", "quality", null, q(A, { cycleId: cycle1 }));
+const rulesAfter = new Set((qAfter.body.findings ?? []).map((f) => f.ruleId));
+check("품질 점검(입력 뒤) — 기록 칸·참여·공유 규칙 해소, 보호구뿐(RQ-R06)·기한 경과(RQ-R08) 경고", ["RQ-C01", "RQ-C02", "RQ-P01", "RQ-P02", "RQ-P03", "RQ-S01", "RQ-S02"].every((id) => !rulesAfter.has(id)) && rulesAfter.has("RQ-R06") && rulesAfter.has("RQ-R08"), qAfter.body.summary);
+result.quality = { before: qBefore.body.summary, after: qAfter.body.summary, rulesAfter: [...rulesAfter].sort() };
+
+const noReason = await api(tokenA, "POST", "confirm", { ...A, cycleId: cycle1, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자" });
+check("확정: 필수 누락이 있으면 사유 없이 422(정책 reason)", qAfter.body.summary?.required > 0 ? noReason.status === 422 && noReason.body.code === "QUALITY_REASON_REQUIRED" : noReason.status === 200, { status: noReason.status, code: noReason.body.code, required: qAfter.body.summary?.required });
+const confirm = noReason.status === 200 ? noReason : await api(tokenA, "POST", "confirm", { ...A, cycleId: cycle1, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자", overrideReason: "합성: 위험성 수준 칸이 비어 있는 행은 다음 회차에 보완" });
+check("확정(위험요인 ID 발급)", confirm.status === 200, confirm.status === 200 ? { issued: confirm.body.issued, retentionUntil: confirm.body.cycle.retention_until, quality: confirm.body.quality } : confirm.body);
+const stored = await api(tokenA, "GET", "assessments", null, q(A, { cycleId: cycle1 }));
+check("확정 기록에 점검 결과·사유가 남음(015)", stored.body.cycle?.confirm_quality?.summary && (qAfter.body.summary?.required === 0 || Boolean(stored.body.cycle?.confirm_reason)), { reason: stored.body.cycle?.confirm_reason ?? null, summary: stored.body.cycle?.confirm_quality?.summary });
 const afterConfirm = await api(tokenA, "PATCH", `assessments/${rows1[0].id}`, { ...A, fields: { owner: "확정 뒤 수정" } });
 check("확정 뒤 수정 거부(409)", afterConfirm.status === 409, afterConfirm.body.code);
+const decAfter = await api(tokenA, "POST", "decisions", { ...A, cycleId: cycle1, status: "adopted", confirmedByName: "x", basis: "x" });
+check("확정 뒤 결정 추가 거부(409)", decAfter.status === 409, decAfter.body.code);
+const shareAfter = await api(tokenA, "POST", "sharing", { ...A, cycleId: cycle1, timing: "after", method: "electronic", sharedAt: "2026-11-24", audience: "전 직원" });
+check("확정 뒤 공유 기록은 추가(append)", shareAfter.status === 201, shareAfter.body.code);
+// 조치 상태(확정 회차): 이력으로만, 허용 전이만
+const ev = [
+  await api(tokenA, "POST", "action-events", { ...A, actionId, toStatus: "in_progress" }),
+  await api(tokenA, "POST", "action-events", { ...A, actionId, toStatus: "evidence_submitted", evidenceRefs: ["합성 지급 대장"] }),
+  await api(tokenA, "POST", "action-events", { ...A, actionId, toStatus: "effect_verified", checkedBy: "합성 확인자", checkedOn: "2026-11-23" })
+];
+check("확정 회차 조치 상태 예정→진행→증빙 제출→효과 확인(DB 트리거가 현재 칸 갱신)", ev.every((r) => r.status === 201) && ev[2].body.action?.status === "effect_verified", ev.map((r) => `${r.status} ${r.body.code ?? ""}`));
+const badMove = await api(tokenA, "POST", "action-events", { ...A, actionId, toStatus: "planned" });
+check("허용 밖 전이 422", badMove.status === 422 && badMove.body.code === "BAD_TRANSITION", badMove.body.code);
+const actions = await api(tokenA, "GET", "actions", null, q(A, { cycleId: cycle1 }));
+check("조치 이력 3줄", actions.body.actions?.[0]?.events?.length === 3, actions.body.actions?.[0]?.events?.map((e) => `${e.from_status}>${e.to_status}`));
 
 const exp = await api(tokenA, "POST", "exports", { ...A, cycleId: cycle1 });
 check("같은 서식 내려받기(작업자 fill)", exp.status === 201, exp.status === 201 ? { idColumn: exp.body.plan.idColumn, counts: exp.body.plan.counts, conflicts: exp.body.plan.conflicts.length, allSame: exp.body.preserved.allSame } : exp.body);
@@ -141,7 +191,12 @@ result.compare = {
   sheets: cmp.sheets.map((s) => ({ name: s.name, cellsCompared: s.cellsCompared, valueChanged: s.valueChanged.length, unexpectedValueChanged: s.unexpectedValueChanged, styleChanged: s.styleChanged.length, mergesSame: s.mergesSame, merges: s.mergesBefore, colsChanged: s.colsChanged, rowHeightsChanged: s.rowHeightsChanged.length, printSame: s.printSame }))
 };
 check("병합 보존(모든 시트)", cmp.sheets.every((s) => s.mergesSame), cmp.sheets.map((s) => `${s.name}:${s.mergesBefore}→${s.mergesAfter}`));
-check("열 너비·숨김 보존", cmp.sheets.every((s) => s.colsChanged.length === 0), cmp.sheets.map((s) => s.colsChanged));
+// ID 열은 hiddenColumns 로 숨긴 의도한 변경 — 그 열만 빼고 보존을 본다. 숨김은 내려받은 파일의 시트 XML 에서 직접 읽는다
+const idColNumber = colRange(exp.body.plan.idColumn);
+check("열 너비·숨김 보존(ID 열 밖)", cmp.sheets.every((s) => s.colsChanged.filter((c) => !(s.name === proposal.sheet && c === idColNumber)).length === 0), cmp.sheets.map((s) => s.colsChanged));
+const idColXml = main.cols.after[idColNumber] ?? "";
+check(`ID 열(${exp.body.plan.idColumn}) 숨김 — 내려받은 시트 XML <col hidden>`, idColXml.endsWith("|hidden"), { col: exp.body.plan.idColumn, xml: idColXml, requested: exp.body.hiddenColumns, applied: exp.body.preserved.hiddenColumns });
+check("보존 보고 package.restored 가 실림(k-labor 1d26d37)", Array.isArray(exp.body.preserved.package?.restored), exp.body.preserved.package);
 check("인쇄 설정 보존(기본값 정규화 뒤)", cmp.sheets.every((s) => s.printSame));
 check("다른 시트는 값·서식 그대로", cmp.sheets.filter((s) => s.name !== proposal.sheet).every((s) => s.valueChanged.length === 0 && s.styleChanged.length === 0));
 // 행을 넣었으면 그 아래 칸은 주소가 밀린다 — 넣은 행 위쪽만 「의도한 칸만 바뀜」으로 판정하고, 넣은 행 수는 따로 보고한다
@@ -154,9 +209,13 @@ check("칸 서식(글꼴·채우기·테두리·표시형식·맞춤)은 ID 열 
 check("인쇄영역 이름정의", cmp.definedNames.same, cmp.definedNames.same ? undefined : { before: cmp.definedNames.before, after: cmp.definedNames.after });
 check("잃은 zip 부품", cmp.parts.lost.length === 0, cmp.parts.lost);
 
-// ── 2회차: 내려받은 파일 재업로드 → ID 매칭 ──
-const c2 = await api(tokenA, "POST", "cycles", { ...A, cycleLabel: `${label} 2회차`, assessmentType: "regular", previousCycleId: cycle1 });
+// ── 2회차(수시): 이월 → 내려받은(ID 열 숨긴) 파일 재업로드 → ID 매칭·이월 행 병합 ──
+const c2 = await api(tokenA, "POST", "cycles", { ...A, cycleLabel: `${label} 2회차`, assessmentType: "ad_hoc", previousCycleId: cycle1 });
 const cycle2 = c2.body.cycle?.id;
+const carry = await api(tokenA, "POST", "carryover", { ...A, cycleId: cycle2 });
+check("이월(전 확정 회차 → 수시 회차, 위험요인 id 유지)", carry.status === 201 && carry.body.carried === rows1.length + 1, carry.body);
+const carriedList = await api(tokenA, "GET", "assessments", null, q(A, { cycleId: cycle2 }));
+check("이월 행마다 출처 기록(015 carried_from)", (carriedList.body.assessments ?? []).length === rows1.length + 1 && carriedList.body.assessments.every((r) => r.carriedFrom && r.hazardId), (carriedList.body.assessments ?? []).length);
 const reg2 = await uploadAndRegister(tokenA, A, cycle2, exported, `재업로드_${basename(SAMPLE)}`);
 const p2 = reg2.body.proposals?.find((p) => p.sheet === proposal.sheet);
 check("재업로드 접수·ID 열 자동 인식", reg2.status === 201 && p2?.binding.idColumn === idCol, { idColumn: p2?.binding.idColumn, reusedPreviousBinding: reg2.body.reusedPreviousBinding });
@@ -175,6 +234,17 @@ const previousCount = rows1.length + 1;
 result.idMatch = { previousHazards: previousCount, rows: m.rows?.length, withId: m.withId, matched: m.matched, unknownId: m.unknownId, noId: m.noId, duplicateId: m.duplicateId };
 check("재업로드 ID 매칭률(ID 실린 행 중) 100%", saved2.status === 201 && m.withId > 0 && m.matched === m.withId, result.idMatch);
 check("1회차 위험요인 전부 다시 찾음", m.matched === previousCount, `${m.matched}/${previousCount}`);
+const list2 = await api(tokenA, "GET", "assessments", null, q(A, { cycleId: cycle2 }));
+const anchoredPlusAdded = (list2.body.assessments ?? []).filter((r) => r.anchorRow !== null).length;
+check("재업로드가 이월 행에 병합(새 행 없음, 앵커 붙음)", saved2.body.mergedIntoCarried > 0 && (list2.body.assessments ?? []).length === previousCount, { merged: saved2.body.mergedIntoCarried, rows: (list2.body.assessments ?? []).length, anchored: anchoredPlusAdded });
+// DB 겹: 조치 이력 이전 상태가 틀리면 트리거가 거부(RA005) — 사용자 토큰으로 PostgREST 에 직접
+const restInsert = await fetch(`${GATEWAY}/rest/v1/ra_action_events`, {
+  method: "POST",
+  headers: { apikey: ANON, authorization: `Bearer ${tokenA}`, "content-type": "application/json" },
+  body: JSON.stringify({ organization_id: ORG_A, site_id: SITE_A, cycle_id: cycle1, action_id: actionId, from_status: "planned", to_status: "in_progress" })
+});
+const restBody = await restInsert.json().catch(() => ({}));
+check("DB: 이전 상태가 틀린 조치 이력은 트리거가 거부(RA005)", !restInsert.ok && restBody.code === "RA005", { status: restInsert.status, code: restBody.code });
 
 // ── 교차 조직 ──
 const cB = await api(tokenB, "POST", "cycles", { ...B, cycleLabel: `${label} B`, assessmentType: "regular" });
