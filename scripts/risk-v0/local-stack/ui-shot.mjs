@@ -266,6 +266,7 @@ async function riskScenario() {
   await shoot(page, "11-binding-custom-matrix");
   await page.setViewportSize({ width: 390, height: 844 });
   out.overflowBinding = await overflowOf();
+  out.scaleSuggestion = await page.getByTestId("scale-suggestion").innerText();
   await shoot(page, "12-mobile-390-binding-scale");
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("button", { name: "바인딩 확정 · 원장 저장" }).click();

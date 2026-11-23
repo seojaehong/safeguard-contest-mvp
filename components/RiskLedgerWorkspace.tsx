@@ -6,7 +6,7 @@ import { ACTION_STATUS_LABELS, type ActionStatus } from "@/lib/risk-v0/action-st
 import { PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
 import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
 import { LEDGER_FIELDS, SCALE_AXES, type TargetKey } from "@/lib/risk-v0/sheet-binding";
-import type { ScaleView } from "@/lib/risk-v0/scale-spec";
+import { suggestScale, type ScaleSuggestion, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
 
 import { RowRiskEditor, ScalePicker, type RiskSave, type ScaleChoice, type ScaleOptions } from "./RiskScaleInputs";
@@ -151,6 +151,8 @@ export function RiskLedgerWorkspace() {
   const [columns, setColumns] = useState<Column[]>([]);
   // 척도 — 바인딩 단계 선택 · 회차 척도 바꾸기 선택 · 고를 수 있는 목록 · 이 회차 척도(행별 입력칸 모양)
   const [bindingChoice, setBindingChoice] = useState<ScaleChoice | null>({ kind: "none" });
+  // 서식에서 읽은 척도 제안(기본값) — 사람이 바꿀 수 있다
+  const [suggestion, setSuggestion] = useState<ScaleSuggestion | null>(null);
   const [cycleChoice, setCycleChoice] = useState<ScaleChoice | null>(null);
   const [scaleOptions, setScaleOptions] = useState<ScaleOptions | null>(null);
   const [cycleScales, setCycleScales] = useState<ScaleView[]>([]);
@@ -337,6 +339,9 @@ export function RiskLedgerWorkspace() {
     setDataStart(next.binding.dataStartRow);
     setDataEnd(next.binding.dataEndRow);
     setColumns(next.binding.columns);
+    const suggested = suggestScale(next.binding.columns.map((c) => ({ header: c.header, target: c.target, samples: next.samples[c.col] ?? [] })));
+    setSuggestion(suggested);
+    setBindingChoice(suggested ? { kind: "builtin", id: suggested.id } : { kind: "none" });
   }
 
   async function createCycle() {
@@ -528,7 +533,10 @@ export function RiskLedgerWorkspace() {
             </table>
           </div>
 
-          <ScalePicker label="척도(위험성 수준 판단 방법)" options={scaleOptions} allowNone onChoice={setBindingChoice} testId="binding-scale" />
+          <p className={styles.muted} data-testid="scale-suggestion">
+            {suggestion ? `서식에서 읽은 제안: ${scaleOptions?.builtins.find((s) => s.key === suggestion.id)?.name ?? suggestion.id} (${suggestion.reason}) — 바꿀 수 있습니다` : "서식에서 척도를 읽지 못했습니다(위험성 칸이 비었거나 표기가 내장 척도와 다름) — 직접 고르십시오"}
+          </p>
+          <ScalePicker key={`${proposal.sheet}:${suggestion?.id ?? "none"}`} label="척도(위험성 수준 판단 방법)" options={scaleOptions} allowNone defaultValue={suggestion ? `builtin:${suggestion.id}` : undefined} onChoice={setBindingChoice} testId="binding-scale" />
           <button type="button" onClick={saveBinding} disabled={Boolean(busy) || bindingChoice === null}>바인딩 확정 · 원장 저장</button>
           {saveResult ? <p className={styles.ok}>{saveResult}</p> : null}
         </section>
