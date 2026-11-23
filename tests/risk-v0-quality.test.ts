@@ -115,7 +115,7 @@ describe("품질 점검(FR-12) — 결정적 규칙", () => {
   });
 
   it("근거 문구는 PRD v1.1 §3 원문 대조표의 부분 문자열이다(지어낸 조문 없음)", () => {
-    const fixture = readFileSync(join(__dirname, "fixtures/risk-v0/prd-v1.1-section3.md"), "utf8").replaceAll("**", "");
+    const fixture = readFileSync(join(__dirname, "fixtures/risk-v0/prd-v1.1-section3.md"), "utf8").replace(/\r\n/gu, "\n").replaceAll("**", "");
     for (const basis of Object.values(QUALITY_BASIS)) {
       expect(fixture, basis.quote).toContain(basis.quote);
       // 조문 번호도 §3 에 있는 것만
@@ -127,9 +127,10 @@ describe("품질 점검(FR-12) — 결정적 규칙", () => {
   it("작업본에 PRD 초안이 있으면 고정본(§3)이 그 글과 같다", () => {
     const prd = join(__dirname, "../.ralph/prd-v1.1-draft.md");
     if (!existsSync(prd)) return;
-    const text = readFileSync(prd, "utf8");
+    const lf = (path: string) => readFileSync(path, "utf8").replace(/\r\n/gu, "\n");
+    const text = lf(prd);
     const section = text.slice(text.indexOf("## 3. 법적 근거"), text.indexOf("## 4."));
-    expect(readFileSync(join(__dirname, "fixtures/risk-v0/prd-v1.1-section3.md"), "utf8").trim()).toBe(section.trim());
+    expect(lf(join(__dirname, "fixtures/risk-v0/prd-v1.1-section3.md")).trim()).toBe(section.trim());
   });
 
   it("수준: 제37조의4 기록 항목·담당·기한은 required, 나머지는 warning", () => {

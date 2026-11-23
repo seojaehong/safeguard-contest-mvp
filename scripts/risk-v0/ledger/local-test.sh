@@ -32,7 +32,7 @@ psql_file < "$ROOT/supabase/tests/local/00_supabase_shim.sql" > /dev/null && ok 
 
 for f in "$MIG"/0*.sql; do
   base="$(basename "$f")"
-  case "$base" in 013_*|014_*) continue ;; esac # 013·014 는 아래에서 순서대로
+  case "$base" in 013_*|014_*|015_*) continue ;; esac # 013·014·015 는 아래에서 순서대로
   if out="$(psql_file < "$f" 2>&1)"; then ok "기존 $base 적용"; else ng "기존 $base 적용: $(echo "$out" | tail -2)"; fi
 done
 
@@ -101,6 +101,47 @@ d13="$(psql_file < "$ROOT/supabase/rollback/013_risk_assessment_ledger.down.sql"
 [ "$(psql_cmd "select to_regclass('public.ra_source_files') is not null")" = "t" ] && ok "014 가 있으면 013 되돌리기는 멈춘다" || ng "013 되돌리기가 014 를 두고 진행됨: $d13"
 if out="$(psql_file < "$ROOT/supabase/rollback/014_risk_source_bindings.down.sql" 2>&1)"; then ok "014 되돌리기"; else ng "014 되돌리기: $out"; fi
 if out="$(psql_file < "$MIG/014_risk_source_bindings.sql" 2>&1)"; then ok "014 다시 적용"; else ng "014 다시 적용: $out"; fi
+
+# ── 015 이월 출처·확정 기록: 014 위에 적용 → 쓰기 시험 → 되돌리기 가드 → 되돌리기 → 다시 적용 → 자기시험 ──
+if out="$(psql_file < "$MIG/015_risk_cycle_lifecycle.sql" 2>&1)"; then ok "015 적용"; else ng "015 적용: $out"; fi
+c15="$(psql_cmd "select (select count(*) from information_schema.columns where table_name = 'ra_cycles' and column_name in ('confirm_quality','confirm_reason'))
+  || '|' || (select count(*) from pg_constraint where conname = 'ra_assessments_carried_fk' and confdeltype = 'r')
+  || '|' || (select count(*) from pg_trigger where tgname = 'ra_assessments_carry_check')")"
+[ "$c15" = "2|1|1" ] && ok "015 점검 확정 칸 2·restrict FK 1·트리거 1 ($c15)" || ng "015 점검: $c15"
+w15="$(psql_file < "$HERE/write-test-015.sql" 2>&1)"
+echo "$w15" | grep -q "RA015_WRITE_TEST_PASS" && ok "015 쓰기 시험($(echo "$w15" | grep -o 'PASS [A-Z0-9a-z,]*'))" || ng "015 쓰기 시험: $w15"
+w13again="$(psql_file < "$HERE/write-test.sql" 2>&1)"
+echo "$w13again" | grep -q "RA_WRITE_TEST_PASS" && ok "015 위에서 013 쓰기 시험 그대로 통과" || ng "015 위 013 쓰기 시험: $w13again"
+left15="$(psql_file -F '|' < "$HERE/leftover-check.sql" 2>&1)"
+[ "$left15" = "0|0|0|0" ] && ok "015 쓰기 시험 뒤 남은 행 0 ($left15)" || ng "015 뒤 남은 행: $left15"
+psql_cmd "insert into organizations (id, name) values ('00000000-0000-4000-8000-00000000c1de', 'RA015_ROLLBACK_GUARD');
+          insert into sites (id, organization_id, name) values ('00000000-0000-4000-8000-00000000c1df', '00000000-0000-4000-8000-00000000c1de', 'RA015_ROLLBACK_GUARD');
+          insert into ra_cycles (organization_id, site_id, cycle_label, assessment_type, confirm_reason)
+            values ('00000000-0000-4000-8000-00000000c1de', '00000000-0000-4000-8000-00000000c1df', '가드15', 'regular', '합성 사유');" > /dev/null
+g15="$(psql_file < "$ROOT/supabase/rollback/015_risk_cycle_lifecycle.down.sql" 2>&1)"
+echo "$g15" | grep -q "되돌리기 중단" && [ "$(psql_cmd "select count(*) from information_schema.columns where table_name = 'ra_cycles' and column_name = 'confirm_reason'")" = "1" ] \
+  && ok "015 되돌리기 가드(확정 기록 있으면 중단, 칸 유지)" || ng "015 되돌리기 가드: $g15"
+psql_cmd "delete from ra_cycles where cycle_label = '가드15';
+          delete from sites where name = 'RA015_ROLLBACK_GUARD'; delete from organizations where name = 'RA015_ROLLBACK_GUARD';" > /dev/null
+if out="$(psql_file < "$ROOT/supabase/rollback/015_risk_cycle_lifecycle.down.sql" 2>&1)"; then ok "015 되돌리기"; else ng "015 되돌리기: $out"; fi
+gone15="$(psql_cmd "select (select count(*) from information_schema.columns where column_name in ('confirm_quality','confirm_reason','carried_from_assessment_id'))
+  || '|' || (select count(*) from pg_proc where proname = 'ra_check_carry') || '|' || (select count(*) from pg_constraint where conname = 'ra_assessments_site_scope_uq')")"
+[ "$gone15" = "0|0|0" ] && ok "015 되돌리기 뒤 015 객체 0 ($gone15)" || ng "015 되돌리기 뒤 남음: $gone15"
+if out="$(psql_file < "$MIG/015_risk_cycle_lifecycle.sql" 2>&1)"; then ok "015 다시 적용"; else ng "015 다시 적용: $out"; fi
+self_test_015() {
+  local out
+  out="$(psql_file < "$HERE/write-test-015.sql" 2>&1)"
+  for item in "$@"; do
+    if ! echo "$out" | grep -q "RA015_WRITE_TEST_FAIL" || ! echo "$out" | grep -q "$item "; then
+      ng "자기시험 015 이월 검사 제거: $item 이 실패로 잡히지 않음 :: $out"
+      return
+    fi
+  done
+  ok "자기시험 015 이월 검사 제거(잡음: $*)"
+}
+psql_cmd "drop trigger ra_assessments_carry_check on ra_assessments" > /dev/null
+self_test_015 L2 L3 L4 L6
+psql_cmd "create trigger ra_assessments_carry_check before insert or update on ra_assessments for each row execute function ra_check_carry()" > /dev/null
 
 psql_cmd "drop trigger ra_actions_guard on ra_actions" > /dev/null
 self_test "① 조치 보호 제거" E1 E5 E6
