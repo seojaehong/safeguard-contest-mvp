@@ -123,7 +123,9 @@ export function storeErrorToService(error: unknown): unknown {
 
 // ── 원장 행 ↔ 되쓰기 행 ─────────────────────────────────────
 
-type RawValues = { cells?: Record<string, CellOriginal>; extra?: Partial<Record<LedgerField, string>>; scale?: Partial<Record<ScaleAxis, XlsxRaw>> };
+/** ops = 핵심요인 기술법(OPS) 행 입력 중 원장 칸에 없는 것(누가 위험한가·추가 개선 필요 여부) — 원값으로만 둔다 */
+export type OpsRaw = { who?: string; needsImprovement?: "yes" | "no" | null };
+type RawValues = { cells?: Record<string, CellOriginal>; extra?: Partial<Record<LedgerField, string>>; scale?: Partial<Record<ScaleAxis, XlsxRaw>>; ops?: OpsRaw };
 
 function rawValuesOf(row: AssessmentRow): RawValues {
   return isRecord(row.raw_values) ? (row.raw_values as RawValues) : {};
@@ -140,7 +142,7 @@ function toWritebackRow(row: AssessmentRow): WritebackRow {
   return { hazardId: row.hazard_id, anchorRow: row.anchor_row, cells: raw.cells ?? {}, fields: fieldsOf(row), scale: raw.scale ?? {} };
 }
 
-function assessmentColumns(fields: Partial<Record<LedgerField, string>>, scale: Partial<Record<ScaleAxis, XlsxRaw>>, cells: Record<string, CellOriginal>) {
+function assessmentColumns(fields: Partial<Record<LedgerField, string>>, scale: Partial<Record<ScaleAxis, XlsxRaw>>, cells: Record<string, CellOriginal>, ops?: OpsRaw) {
   const extra: Partial<Record<LedgerField, string>> = {};
   const dedicated: Record<string, string> = {};
   for (const field of LEDGER_FIELDS) {
@@ -155,7 +157,7 @@ function assessmentColumns(fields: Partial<Record<LedgerField, string>>, scale: 
   const present = Object.fromEntries(Object.entries(residual).filter(([, v]) => v !== null && v !== undefined));
   return {
     ...dedicated,
-    raw_values: { cells, extra, scale } as unknown as Json,
+    raw_values: { cells, extra, scale, ...(ops && Object.keys(ops).length ? { ops } : {}) } as unknown as Json,
     residual_raw: Object.keys(present).length ? (present as Json) : null
   };
 }
@@ -201,6 +203,23 @@ function parseScaleChoice(raw: unknown): ScaleChoice {
   if (raw.kind === "registered" && typeof raw.scaleId === "string" && raw.scaleId) return { kind: "registered", scaleId: raw.scaleId };
   if (raw.kind === "custom" && isRecord(raw.scale)) return { kind: "custom", scale: raw.scale as CustomScaleInput };
   throw new LedgerServiceError(400, "BAD_SCALE", "척도 선택은 내장(id)·등록된 척도(scaleId)·새 자체 척도(scale) 중 하나");
+}
+
+/** OPS 행 입력(누가 위험한가·추가 개선 필요 여부) — 바뀐 것만 합친다 */
+function opsInput(input: Record<string, unknown> | undefined, current: OpsRaw | undefined): OpsRaw | undefined {
+  if (!input || Object.keys(input).length === 0) return current;
+  const out: OpsRaw = { ...(current ?? {}) };
+  for (const [key, value] of Object.entries(input)) {
+    if (key === "who") {
+      const who = String(value ?? "").trim();
+      if (who.length > 200) throw new LedgerServiceError(400, "BAD_INPUT", "누가 위험한가는 200자 이하");
+      out.who = who;
+    } else if (key === "needsImprovement") {
+      if (value !== null && value !== "yes" && value !== "no") throw new LedgerServiceError(400, "BAD_INPUT", "추가 개선 필요 여부는 yes·no·null");
+      out.needsImprovement = value as OpsRaw["needsImprovement"];
+    } else throw new LedgerServiceError(400, "BAD_INPUT", `모르는 OPS 칸: ${key}`);
+  }
+  return out;
 }
 
 function scaleView(row: ScaleRow): ScaleView {
@@ -480,7 +499,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
               anchor_sheet: null,
               anchor_row: null,
               anchor_cell: null,
-              raw_values: { extra: raw.extra ?? {}, scale: raw.scale ?? {} } as unknown as Json,
+              raw_values: { extra: raw.extra ?? {}, scale: raw.scale ?? {}, ...(raw.ops ? { ops: raw.ops } : {}) } as unknown as Json,
               display_order: r.display_order,
               location: r.location,
               process: r.process,
@@ -703,7 +722,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         }
         carriedByHazard.delete(carried.hazard_id!);
         const before = rawValuesOf(carried);
-        const columns = assessmentColumns({ ...fieldsOf(carried), ...draft.fields }, { ...(before.scale ?? {}), ...draft.scale }, draft.cells);
+        const columns = assessmentColumns({ ...fieldsOf(carried), ...draft.fields }, { ...(before.scale ?? {}), ...draft.scale }, draft.cells, before.ops);
         merged.push(
           await store
             .updateAssessment(scope, carried.id, {
@@ -780,7 +799,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           acceptable: row.acceptable,
           carriedFrom: row.carried_from_assessment_id ?? null,
           fields: fieldsOf(row),
-          scale: rawValuesOf(row).scale ?? {}
+          scale: rawValuesOf(row).scale ?? {},
+          ops: rawValuesOf(row).ops ?? {}
         }))
       };
     },
@@ -789,7 +809,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
      * 초안 회차의 평가 행 고치기(바인딩 칸 값·행별 위험성 입력). 확정 회차는 DB 가 거부한다.
      * 위험성 원값은 행에 걸린 척도로 검사한다 — 범위 밖은 400, 빈도·강도 계산 척도는 위험성 칸을 서버가 계산한다.
      */
-    async updateAssessment(userId: string, scope: Scope, input: { assessmentId: string; fields?: Record<string, unknown>; scale?: Record<string, unknown>; acceptable?: unknown }) {
+    async updateAssessment(userId: string, scope: Scope, input: { assessmentId: string; fields?: Record<string, unknown>; scale?: Record<string, unknown>; acceptable?: unknown; ops?: Record<string, unknown> }) {
       await guard(userId, scope);
       const row = (await store.getAssessment(scope, input.assessmentId)) ?? notFound("평가 행");
       await draftCycle(scope, row.cycle_id);
@@ -802,11 +822,12 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       if (!String(fields.hazard ?? "").trim()) throw new LedgerServiceError(400, "BAD_INPUT", "위험요인 문장은 비울 수 없다");
       // 허용 여부는 사람이 정한다(척도 값에서 추론하지 않는다 — FR-06)
       if (input.acceptable !== undefined && !ACCEPTABLE.includes(input.acceptable as AssessmentRow["acceptable"])) throw new LedgerServiceError(400, "BAD_INPUT", "허용 여부는 acceptable·unacceptable·unknown");
-      const patch = { ...assessmentColumns(fields, scale, rawValuesOf(row).cells ?? {}), ...(input.acceptable !== undefined ? { acceptable: input.acceptable as AssessmentRow["acceptable"] } : {}) };
+      const ops = opsInput(input.ops, rawValuesOf(row).ops);
+      const patch = { ...assessmentColumns(fields, scale, rawValuesOf(row).cells ?? {}, ops), ...(input.acceptable !== undefined ? { acceptable: input.acceptable as AssessmentRow["acceptable"] } : {}) };
       const updated = await store.updateAssessment(scope, row.id, patch as Partial<AssessmentRow>).catch((error) => {
         throw storeErrorToService(error);
       });
-      return { assessment: { id: updated.id, scaleId: updated.scale_id, fields: fieldsOf(updated), scale: rawValuesOf(updated).scale ?? {}, acceptable: updated.acceptable } };
+      return { assessment: { id: updated.id, scaleId: updated.scale_id, fields: fieldsOf(updated), scale: rawValuesOf(updated).scale ?? {}, ops: rawValuesOf(updated).ops ?? {}, acceptable: updated.acceptable } };
     },
 
     /** 사람이 원장에 직접 더한 행(앵커 없음) — 내려받을 때 서식 행을 넣어 추가된다. 척도는 이 회차 행에 가장 많이 걸린 것을 따른다 */

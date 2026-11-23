@@ -102,7 +102,7 @@ describe("척도 고르기", () => {
     expect(ctx.ledger.tables.bindings).toHaveLength(0);
   });
 
-  it("목록 = 내장 6종 + 이 조직 등록 척도(다른 조직 것은 안 보임) + 제안값", async () => {
+  it("목록 = 내장 7종 + 이 조직 등록 척도(다른 조직 것은 안 보임) + 제안값", async () => {
     const ctx = setup();
     const first = await boundCycle(ctx, { kind: "custom", scale: KOGAS_CUSTOM }, "1회차");
     // 다른 조직 B 의 자체 척도
@@ -110,7 +110,7 @@ describe("척도 고르기", () => {
     await ctx.ledger.store.insertScaleRow(B, { cycle_id: (cB.body.cycle as { id: string }).id, scale_key: "custom-b", name: "B 조직 척도", method: "", formula: null, axes: [{ key: "riskLevel", label: "x", values: ["가", "나"] }], matrix: null, bands: [], grade_labels: [], acceptable_boundary: null });
     const second = await boundCycle(ctx, { kind: "none" }, "2회차");
     const options = (await ctx.api(USER_A, "GET", "scales", {}, qs(A, second.cycleId))).body as { builtins: View[]; registered: View[]; suggestedScaleId: string | null };
-    expect(options.builtins.map((v) => v.key).sort()).toEqual(["checklist_v1", "direct_v1", "kosha_3x3_v1", "kras_5x4", "safeclaw_5x5", "three_level_v1"]);
+    expect(options.builtins.map((v) => v.key).sort()).toEqual(["checklist_v1", "chem_4x4", "direct_v1", "kosha_3x3_v1", "kras_5x4", "safeclaw_5x5", "three_level_v1"]);
     expect(options.registered.map((v) => v.name)).toEqual([KOGAS_CUSTOM.name]);
     expect(options.suggestedScaleId).toBeNull();
     const firstOptions = (await ctx.api(USER_A, "GET", "scales", {}, qs(A, first.cycleId))).body as { suggestedScaleId: string };
@@ -253,5 +253,21 @@ describe("내려받기 연동", () => {
     const fill = ctx.jobs.find((j) => j.op === "xlsx.fill")!;
     const cells = (fill.args?.cells as { cell: string; value: unknown }[]).filter((c) => /^[A-P]9$/u.test(c.cell));
     expect(cells).toEqual([expect.objectContaining({ cell: "I9", value: "상" })]);
+  });
+});
+
+describe("핵심요인 기술법(OPS) 행 입력", () => {
+  it("누가 위험한가·추가 개선 필요 여부는 원값(raw_values.ops)으로, 현재 안전조치는 원장 칸으로 — 다른 저장에도 남는다", async () => {
+    const ctx = setup();
+    const { cycleId } = await boundCycle(ctx, { kind: "builtin", id: "direct_v1" });
+    const row = (await rowsOf(ctx, cycleId)).rows[0];
+    const res = await ctx.api(USER_A, "PATCH", `assessments/${row.id}`, { ...A, fields: { currentControls: "합성: 방호울 설치" }, ops: { who: "합성: 지게차 운전원", needsImprovement: "yes" } });
+    expect(res.status).toBe(200);
+    expect(res.body.assessment).toMatchObject({ fields: { currentControls: "합성: 방호울 설치" }, ops: { who: "합성: 지게차 운전원", needsImprovement: "yes" } });
+    await ctx.api(USER_A, "PATCH", `assessments/${row.id}`, { ...A, fields: { owner: "합성 담당" } });
+    const again = (await ctx.api(USER_A, "GET", "assessments", {}, qs(A, cycleId))).body.assessments as (Row & { ops: unknown })[];
+    expect(again.find((r) => r.id === row.id)?.ops).toEqual({ who: "합성: 지게차 운전원", needsImprovement: "yes" });
+    expect((await ctx.api(USER_A, "PATCH", `assessments/${row.id}`, { ...A, ops: { needsImprovement: "maybe" } })).status).toBe(400);
+    expect((await ctx.api(USER_A, "PATCH", `assessments/${row.id}`, { ...A, ops: { color: "x" } })).status).toBe(400);
   });
 });

@@ -19,7 +19,8 @@ describe("척도 명세 — 모양", () => {
       kosha_3x3_v1: "frequency_severity",
       safeclaw_5x5: "frequency_severity",
       kras_5x4: "frequency_severity",
-      direct_v1: "none"
+      direct_v1: "none",
+      chem_4x4: "frequency_severity"
     });
   });
 
@@ -151,5 +152,50 @@ describe("행 입력 — 범위 검사·계산(원값 보존)", () => {
     const spec = customMatrix();
     expect(applyRiskInput(spec, { severity: null }, { likelihood: 5, severity: 3, riskLevel: "Ⅴ" }).values.riskLevel).toBeNull();
     expect(applyRiskInput(spec, { severity: null }, { likelihood: 5, severity: 3, riskLevel: "서식 원값" }).values.riskLevel).toBe("서식 원값");
+  });
+});
+
+describe("KOSHA 위험성평가 방법 표기(산업안전포털 kras-method)", () => {
+  it("3단계: 「저·중·고」도 받고 상·중·하 등급으로 읽되 원값 표기는 그대로", () => {
+    const spec = BUILTIN_SPECS.three_level_v1;
+    expect(gradeFor(spec, { level: "고" })).toBe("상");
+    expect(gradeFor(spec, { level: "저" })).toBe("하");
+    expect(gradeOf("three_level_v1", { level: "중" }).grade).toBe("중");
+    expect(applyRiskInput(spec, { riskLevel: "고" }, {}).values.riskLevel).toBe("고");
+    expect(applyRiskInput(spec, { riskLevel: "높음" }, {}).errors).toHaveLength(1);
+  });
+
+  it("체크리스트: ○·X·개선 필요/불필요 표기, 허용 경계(○·개선 불필요·적정)는 참고 표시", () => {
+    const spec = BUILTIN_SPECS.checklist_v1;
+    for (const v of ["○", "X", "개선 필요", "개선 불필요"]) expect(applyRiskInput(spec, { riskLevel: v }, {}).errors).toEqual([]);
+    expect(withinBoundary(spec, { level: "○" })).toBe(true);
+    expect(withinBoundary(spec, { level: "개선 불필요" })).toBe(true);
+    expect(withinBoundary(spec, { level: "X" })).toBe(false);
+    expect(withinBoundary(spec, { level: "개선 필요" })).toBe(false);
+    expect(gradeFor(spec, { level: "○" })).toBeNull();
+  });
+
+  it("화학물질 4×4: 노출 수준 × 유해성 곱은 계산하되 등급은 내지 않는다(사업장 확인)", () => {
+    const spec = BUILTIN_SPECS.chem_4x4;
+    expect(computeLevel(spec, 3, 4)).toBe(12);
+    expect(gradeFor(spec, { likelihood: 3, severity: 4 })).toBeNull();
+    expect(gradeOf("chem_4x4", { likelihood: 3, severity: 4 }).grade).toBeNull();
+    expect(spec.bands).toEqual([]);
+    expect(spec.acceptableBoundary).toBeNull();
+    expect(applyRiskInput(spec, { likelihood: 5 }, {}).errors).toHaveLength(1);
+  });
+
+  it("빈도·강도 곱·덧셈·행렬 — 사업장이 정한 허용 점수 상한(maxAcceptableScore)", () => {
+    const axes = [{ values: [1, 2, 3] }, { values: [1, 2, 3] }];
+    const bands = [{ min: 1, max: 4, grade: "낮음" }, { min: 5, max: 9, grade: "높음" }];
+    const product = validateCustomScale({ name: "3×3 곱", shape: "frequency_severity", formula: "product", axes, bands, maxAcceptableScore: 4 });
+    expect(product.errors).toEqual([]);
+    const spec = { ...product.spec!, key: "custom-p" };
+    expect(computeLevel(spec, 3, 3)).toBe(9);
+    expect(withinBoundary(spec, { likelihood: 2, severity: 2 })).toBe(true);
+    expect(withinBoundary(spec, { likelihood: 3, severity: 2 })).toBe(false);
+    const sum = validateCustomScale({ name: "3×3 합", shape: "frequency_severity", formula: "sum", axes, bands: [{ min: 2, max: 3, grade: "낮음" }, { min: 4, max: 6, grade: "높음" }] });
+    expect(computeLevel({ ...sum.spec!, key: "custom-s" }, 3, 3)).toBe(6);
+    expect(validateCustomScale({ ...KOGAS_CUSTOM, maxAcceptableScore: 3 }).errors.join()).toMatch(/허용 점수 상한/u);
   });
 });

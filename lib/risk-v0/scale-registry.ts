@@ -8,7 +8,8 @@ export const SCALE_IDS = [
   "kosha_3x3_v1",
   "safeclaw_5x5",
   "kras_5x4",
-  "direct_v1"
+  "direct_v1",
+  "chem_4x4"
 ] as const;
 
 export type ScaleId = (typeof SCALE_IDS)[number];
@@ -40,8 +41,14 @@ const SCALES: Readonly<Record<ScaleId, ScaleDefinition>> = {
     numeric: true
   },
   kras_5x4: { id: "kras_5x4", method: "빈도·강도 5×4", rawKeys: ["likelihood", "severity"], needsVerification: true, numeric: true },
-  direct_v1: { id: "direct_v1", method: "OPS·직접 결정", rawKeys: [], needsVerification: false, numeric: false }
+  direct_v1: { id: "direct_v1", method: "OPS·직접 결정", rawKeys: [], needsVerification: false, numeric: false },
+  // KOSHA 화학물질 위험성평가: 노출 수준(측정결과 또는 취급량·비산성/휘발성·밀폐/환기 추정, 1~4) × 유해성(노출기준, 1~4).
+  // 등급 구간·허용 경계는 원문에 없어 사업장 확인 전까지 등급을 내지 않는다.
+  chem_4x4: { id: "chem_4x4", method: "화학물질 위험성평가(노출×유해성)", rawKeys: ["likelihood", "severity"], needsVerification: true, numeric: true }
 };
+
+/** 3단계 판단법의 「저·중·고」 표기 — 같은 등급으로 읽는다(원값은 그대로 둔다) */
+const THREE_LEVEL_ALIASES: Readonly<Record<string, "상" | "중" | "하">> = { 상: "상", 중: "중", 하: "하", 고: "상", 저: "하" };
 
 export function isScaleId(value: unknown): value is ScaleId {
   return typeof value === "string" && (SCALE_IDS as readonly string[]).includes(value);
@@ -74,10 +81,8 @@ export function gradeOf(scaleId: string, raw: RawValues): GradeResult {
     case "direct_v1":
       return { grade: null, reason: "직접 결정은 등급 없음(허용 여부만)" };
     case "three_level_v1": {
-      const level = raw.level;
-      return level === "상" || level === "중" || level === "하"
-        ? { grade: level }
-        : { grade: null, reason: "3단계 원값이 상·중·하가 아님" };
+      const level = typeof raw.level === "string" ? THREE_LEVEL_ALIASES[raw.level.trim()] : undefined;
+      return level ? { grade: level } : { grade: null, reason: "3단계 원값이 상·중·하(저·중·고)가 아님" };
     }
     case "kosha_3x3_v1": {
       const result = product(raw, [3, 3]);

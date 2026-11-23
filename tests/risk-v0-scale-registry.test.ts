@@ -4,7 +4,7 @@ import { SCALE_IDS, getScale, gradeOf } from "@/lib/risk-v0/scale-registry";
 describe("risk-v0 척도 등록부", () => {
   it("사양 §1 의 6개 scaleId 를 등록한다", () => {
     expect([...SCALE_IDS].sort()).toEqual(
-      ["checklist_v1", "direct_v1", "kosha_3x3_v1", "kras_5x4", "safeclaw_5x5", "three_level_v1"].sort()
+      ["checklist_v1", "direct_v1", "kosha_3x3_v1", "kras_5x4", "safeclaw_5x5", "three_level_v1", "chem_4x4"].sort()
     );
     for (const id of SCALE_IDS) expect(getScale(id)?.id).toBe(id);
     expect(getScale("unknown_scale")).toBeUndefined();

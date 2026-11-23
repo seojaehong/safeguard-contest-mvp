@@ -45,8 +45,18 @@ const base: Pick<ScaleSpec, "bands" | "matrix" | "gradeLabels" | "acceptableBoun
 
 /** 내장 척도 — 등급 규칙은 scale-registry.ts(gradeOf)가 정본이다. 구간은 그 규칙을 화면에 보이려고 적은 것(시험이 일치를 고정). */
 export const BUILTIN_SPECS: Readonly<Record<ScaleId, ScaleSpec>> = {
-  three_level_v1: { ...base, key: "three_level_v1", name: "위험성 수준 3단계(상·중·하)", method: "3단계 판단법", formula: null, axes: [{ key: "riskLevel", label: "위험성 수준", values: ["상", "중", "하"] }], gradeLabels: ["상", "중", "하"] },
-  checklist_v1: { ...base, key: "checklist_v1", name: "체크리스트(적정·보완·불량)", method: "체크리스트법", formula: null, axes: [{ key: "riskLevel", label: "점검 결과", values: ["적정", "보완", "불량"] }] },
+  // KOSHA 「상·중·하 또는 저·중·고」 — 저·고 표기도 받고 등급은 상·중·하로 읽는다(원값 표기는 그대로)
+  three_level_v1: { ...base, key: "three_level_v1", name: "위험성 수준 3단계(상·중·하 / 저·중·고)", method: "3단계 판단법", formula: null, axes: [{ key: "riskLevel", label: "위험성 수준", values: ["상", "중", "하", "고", "저"] }], gradeLabels: ["상", "중", "하"] },
+  // KOSHA 「○ 또는 X 등으로 표시 … 허용가능한지 여부」·「개선이 필요한지 여부를 체크」. 허용 경계는 참고 표시(허용 여부는 사람이 고른다)
+  checklist_v1: {
+    ...base,
+    key: "checklist_v1",
+    name: "체크리스트(○·X / 개선 필요 여부 / 적정·보완·불량)",
+    method: "체크리스트법",
+    formula: null,
+    axes: [{ key: "riskLevel", label: "점검 결과", values: ["○", "X", "개선 불필요", "개선 필요", "적정", "보완", "불량", "해당없음"] }],
+    acceptableBoundary: { acceptableGrades: ["○", "개선 불필요", "적정"] }
+  },
   kosha_3x3_v1: {
     ...base,
     key: "kosha_3x3_v1",
@@ -77,7 +87,20 @@ export const BUILTIN_SPECS: Readonly<Record<ScaleId, ScaleSpec>> = {
   },
   // 등급 규칙 미검증(등록부 needsVerification) — 위험성 칸은 서식 표기대로 사람이 적는다
   kras_5x4: { ...base, key: "kras_5x4", name: "빈도·강도 5×4(KRAS, 위험성 직접 기재)", method: "빈도·강도법", formula: null, axes: [LIKELIHOOD(5), SEVERITY(4)] },
-  direct_v1: { ...base, key: "direct_v1", name: "핵심요인 기술법(OPS)", method: "핵심요인 기술법", formula: null, axes: [] }
+  direct_v1: { ...base, key: "direct_v1", name: "핵심요인 기술법(OPS)", method: "핵심요인 기술법", formula: null, axes: [] },
+  // KOSHA 화학물질: 위험성 = 노출 수준(작업환경측정결과, 없으면 하루 취급량·비산성/휘발성·밀폐/환기로 추정, 1~4) × 유해성(노출기준, 1~4).
+  // 곱은 원문 산식이라 계산하고, 등급 구간·허용 경계는 원문에 없어 비워 둔다(사업장 확인 — 등록부 needsVerification)
+  chem_4x4: {
+    ...base,
+    key: "chem_4x4",
+    name: "화학물질 4×4(노출 수준 × 유해성, 등급 사업장 확인)",
+    method: "화학물질 위험성평가",
+    formula: "product",
+    axes: [
+      { key: "likelihood", label: "노출 수준(측정결과·추정)", values: range(4) },
+      { key: "severity", label: "유해성(노출기준)", values: range(4) }
+    ]
+  }
 };
 
 const axisOf = (spec: Pick<ScaleSpec, "axes">, key: ScaleAxisSpec["key"]) => spec.axes.find((a) => a.key === key);
@@ -144,7 +167,7 @@ export function gradeFor(spec: ScaleSpec, raw: PhaseRaw): string | null {
 export function withinBoundary(spec: ScaleSpec, raw: PhaseRaw): boolean | null {
   const boundary = spec.acceptableBoundary;
   if (!boundary) return null;
-  const grade = gradeFor(spec, raw);
+  const grade = shapeOf(spec) === "level" && !blank(raw.level) ? String(raw.level).trim() : gradeFor(spec, raw);
   if (boundary.acceptableGrades?.length && grade !== null) return boundary.acceptableGrades.includes(grade);
   if (typeof boundary.maxAcceptableScore === "number" && computes(spec) && spec.formula !== "matrix") {
     const value = computeLevel(spec, raw.likelihood, raw.severity);
@@ -240,6 +263,8 @@ export type CustomScaleInput = {
   bands?: unknown;
   matrix?: unknown;
   acceptableGrades?: unknown;
+  /** 곱·합 척도: 이 점수 이하를 허용 가능으로(사업장이 정한다, 참고 표시) */
+  maxAcceptableScore?: unknown;
 };
 
 function valuesOf(raw: unknown, numeric: boolean): ScaleValue[] | null {
@@ -332,9 +357,13 @@ export function validateCustomScale(input: CustomScaleInput): { spec: Omit<Scale
     gradeLabels = [...new Set(sorted.map((b) => b.grade))];
   }
   if (acceptable.some((g) => !gradeLabels.includes(g))) errors.push("허용 경계는 등급 글자 중에서 고른다");
+  const maxScore = input.maxAcceptableScore;
+  const hasMax = maxScore !== undefined && maxScore !== null && maxScore !== "";
+  if (hasMax && (formula === "matrix" || !Number.isInteger(Number(maxScore)))) errors.push("허용 점수 상한은 곱·합 척도의 정수");
   if (errors.length) return { spec: null, errors };
+  const boundary = acceptable.length || hasMax ? { ...(acceptable.length ? { acceptableGrades: acceptable } : {}), ...(hasMax ? { maxAcceptableScore: Number(maxScore) } : {}) } : null;
   return {
-    spec: { name, method: "빈도·강도법(자체 척도)", formula: formula as ScaleFormula, axes, bands, matrix, gradeLabels, acceptableBoundary: acceptable.length ? { acceptableGrades: acceptable } : null },
+    spec: { name, method: "빈도·강도법(자체 척도)", formula: formula as ScaleFormula, axes, bands, matrix, gradeLabels, acceptableBoundary: boundary },
     errors
   };
 }
