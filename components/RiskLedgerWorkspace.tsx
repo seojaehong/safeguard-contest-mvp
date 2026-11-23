@@ -6,7 +6,10 @@ import { ACTION_STATUS_LABELS, type ActionStatus } from "@/lib/risk-v0/action-st
 import { PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
 import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
 import { LEDGER_FIELDS, SCALE_AXES, type TargetKey } from "@/lib/risk-v0/sheet-binding";
+import type { ScaleView } from "@/lib/risk-v0/scale-spec";
 import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
+
+import { RowRiskEditor, ScalePicker, type RiskSave, type ScaleChoice, type ScaleOptions } from "./RiskScaleInputs";
 
 import styles from "./RiskLedgerWorkspace.module.css";
 
@@ -68,7 +71,7 @@ type Proposal = {
 };
 type SheetDecision = { name: string; status: "adopted" | "excluded" | "unknown"; reason?: string };
 type Registered = { sourceFile: { id: string; file_name: string; sha256: string }; sheetDecisions: SheetDecision[]; proposals: Proposal[]; reusedPreviousBinding: boolean };
-type Assessment = { id: string; hazardId: string | null; anchorRow: number | null; acceptable: Acceptable; fields: Record<string, string>; scale: Record<string, unknown> };
+type Assessment = { id: string; hazardId: string | null; anchorRow: number | null; scaleId: string | null; ops?: { who?: string; needsImprovement?: "yes" | "no" | null }; acceptable: Acceptable; fields: Record<string, string>; scale: Record<string, unknown> };
 type Finding = { ruleId: string; level: "required" | "warning"; message: string; basis: { ref: string }[] };
 type Quality = { policy: "reason" | "block"; summary: { required: number; warning: number }; findings: Finding[] };
 type ActionItem = { id: string; assessment_id: string; measure: string; owner: string; due_on: string | null; status: ActionStatus; allowedNext: ActionStatus[]; events: unknown[] };
@@ -146,8 +149,11 @@ export function RiskLedgerWorkspace() {
   const [dataStart, setDataStart] = useState(0);
   const [dataEnd, setDataEnd] = useState(0);
   const [columns, setColumns] = useState<Column[]>([]);
-  const [scaleMode, setScaleMode] = useState<"unregistered" | "register">("unregistered");
-  const [scaleName, setScaleName] = useState("");
+  // 척도 — 바인딩 단계 선택 · 회차 척도 바꾸기 선택 · 고를 수 있는 목록 · 이 회차 척도(행별 입력칸 모양)
+  const [bindingChoice, setBindingChoice] = useState<ScaleChoice | null>({ kind: "none" });
+  const [cycleChoice, setCycleChoice] = useState<ScaleChoice | null>(null);
+  const [scaleOptions, setScaleOptions] = useState<ScaleOptions | null>(null);
+  const [cycleScales, setCycleScales] = useState<ScaleView[]>([]);
   const [saveResult, setSaveResult] = useState<string>("");
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [confirmName, setConfirmName] = useState("");
@@ -198,8 +204,13 @@ export function RiskLedgerWorkspace() {
 
   async function refreshAssessments(id = cycleId) {
     if (!scope || !id) return;
-    const data = await call<{ cycle: Cycle; assessments: Assessment[] }>("GET", "assessments", undefined, { ...scope, cycleId: id });
+    const [data, options] = await Promise.all([
+      call<{ cycle: Cycle; assessments: Assessment[]; scales: ScaleView[] }>("GET", "assessments", undefined, { ...scope, cycleId: id }),
+      call<ScaleOptions>("GET", "scales", undefined, { ...scope, cycleId: id })
+    ]);
     setAssessments([...data.assessments].sort((a, b) => (a.anchorRow ?? 1e9) - (b.anchorRow ?? 1e9)));
+    setCycleScales(data.scales);
+    setScaleOptions(options);
     setRecordDraft({ conductedFrom: data.cycle.conducted_from ?? "", conductedTo: data.cycle.conducted_to ?? "", personInCharge: data.cycle.person_in_charge ?? "" });
   }
 
@@ -219,6 +230,28 @@ export function RiskLedgerWorkspace() {
     await run("acceptable", async () => {
       await call("PATCH", `assessments/${row.id}`, { ...scope, acceptable });
       setAssessments((all) => all.map((a) => (a.id === row.id ? { ...a, acceptable } : a)));
+      await refreshLifecycle();
+    });
+  }
+
+  // 행별 위험성 입력 — 한 행을 PATCH 한 번(척도 원값·담당자·예정일)으로 저장하고 품질 점검만 다시 읽는다
+  async function saveRisk(row: Assessment, save: RiskSave) {
+    if (!scope) return;
+    await run("risk", async () => {
+      const data = await call<{ assessment: Assessment }>("PATCH", `assessments/${row.id}`, { ...scope, scale: save.scale, fields: save.fields, ...(save.ops ? { ops: save.ops } : {}) });
+      setAssessments((all) => all.map((a) => (a.id === row.id ? { ...a, ...data.assessment } : a)));
+      const qual = await call<Quality>("GET", "quality", undefined, { ...scope, cycleId });
+      setQuality({ policy: qual.policy, summary: qual.summary, findings: qual.findings });
+      setMessage({ tone: "ok", text: `${row.anchorRow ?? "추가"}행 위험성을 저장했습니다.` });
+    });
+  }
+
+  async function applyCycleScale() {
+    if (!scope || !cycleId || !cycleChoice) return;
+    await run("cycle-scale", async () => {
+      const data = await call<{ scale: ScaleView; updated: number }>("POST", "cycle-scale", { ...scope, cycleId, choice: cycleChoice });
+      setMessage({ tone: "ok", text: `척도 「${data.scale.name}」를 ${data.updated}행에 걸었습니다.` });
+      await refreshAssessments();
       await refreshLifecycle();
     });
   }
@@ -365,7 +398,7 @@ export function RiskLedgerWorkspace() {
         dataEndRow: dataEnd,
         columns: columns.map((c) => ({ col: c.col, target: c.target })),
         sheetDecisions: decisions,
-        scale: scaleMode === "register" && scaleName.trim() ? { scaleKey: `custom-${Date.now()}`, name: scaleName.trim(), formula: null } : null
+        scaleChoice: bindingChoice ?? { kind: "none" }
       });
       const m = data.idMatch;
       setSaveResult(`원장에 ${data.saved}행을 저장했습니다. 파일에 실린 ID ${m.withId}개 중 ${m.matched}개가 기존 위험요인과 맞았습니다(모르는 ID ${m.unknownId} · ID 없음 ${m.noId} · 중복 ${m.duplicateId}).`);
@@ -495,13 +528,8 @@ export function RiskLedgerWorkspace() {
             </table>
           </div>
 
-          <fieldset className={styles.fieldset}>
-            <legend>척도</legend>
-            <label><input type="radio" checked={scaleMode === "unregistered"} onChange={() => setScaleMode("unregistered")} /> 미등록 — 원값만 보존하고 회차 간 비교는 미룹니다</label>
-            <label><input type="radio" checked={scaleMode === "register"} onChange={() => setScaleMode("register")} /> 등록</label>
-            {scaleMode === "register" ? <input aria-label="척도 이름" value={scaleName} onChange={(e) => setScaleName(e.target.value)} placeholder="예: 가능성(5)×중대성(4) 행렬" /> : null}
-          </fieldset>
-          <button type="button" onClick={saveBinding} disabled={Boolean(busy)}>바인딩 확정 · 원장 저장</button>
+          <ScalePicker label="척도(위험성 수준 판단 방법)" options={scaleOptions} allowNone onChoice={setBindingChoice} testId="binding-scale" />
+          <button type="button" onClick={saveBinding} disabled={Boolean(busy) || bindingChoice === null}>바인딩 확정 · 원장 저장</button>
           {saveResult ? <p className={styles.ok}>{saveResult}</p> : null}
         </section>
       ) : null}
@@ -535,6 +563,31 @@ export function RiskLedgerWorkspace() {
               </tbody>
             </table>
           </div>
+          {assessments.length > 0 ? (
+            <section className={styles.fieldset} data-testid="risk-level-input">
+              <p className={styles.notice}>
+                이 회차 척도: {cycleScales.length ? cycleScales.map((s) => `${s.name}(${assessments.filter((a) => a.scaleId === s.id).length}행)`).join(", ") : "없음"}
+                {assessments.some((a) => !a.scaleId) ? ` · 척도 없는 행 ${assessments.filter((a) => !a.scaleId).length}` : ""}
+              </p>
+              {cycle.status !== "confirmed" ? (
+                <div className={styles.bar}>
+                  <ScalePicker label="척도 바꾸기(이 회차 모든 행)" options={scaleOptions} onChoice={setCycleChoice} testId="cycle-scale" />
+                  <button type="button" onClick={applyCycleScale} disabled={!cycleChoice || Boolean(busy)}>이 회차 모든 행에 척도 적용</button>
+                </div>
+              ) : null}
+              {cycle.status !== "confirmed"
+                ? assessments.map((a) => (
+                    <RowRiskEditor
+                      key={`${a.id}:${a.scaleId}:${JSON.stringify(a.scale)}:${JSON.stringify(a.ops ?? {})}:${a.fields.owner}:${a.fields.due}:${a.fields.currentControls}`}
+                      row={a}
+                      scale={cycleScales.find((s) => s.id === a.scaleId) ?? null}
+                      disabled={Boolean(busy)}
+                      onSave={(save) => saveRisk(a, save)}
+                    />
+                  ))
+                : null}
+            </section>
+          ) : null}
           {cycle.status !== "confirmed" && assessments.length > 0 ? (
             <fieldset className={styles.fieldset} data-testid="risk-confirm-record">
               <legend>확정 전 기록 — 실시 시기·담당자(시행규칙 제37조의4제1항)</legend>
