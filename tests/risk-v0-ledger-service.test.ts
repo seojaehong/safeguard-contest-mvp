@@ -96,7 +96,7 @@ describe("경로 A 수직 조각 — 서비스(가짜 작업자·메모리 원�
     const added = await ctx.api(USER_A, "POST", "assessments", { ...A, cycleId, fields: { hazard: "사람이 더한 위험요인" } });
     expect(added.status).toBe(201);
 
-    const confirmed = await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자" });
+    const confirmed = await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자", overrideReason: "합성: 참여·공유 기록은 다음 조각에서 입력" });
     expect(confirmed.status).toBe(200);
     expect(confirmed.body).toMatchObject({ issued: 5, carried: 0 });
     const afterConfirm = await ctx.api(USER_A, "PATCH", `assessments/${rows[0].id}`, { ...A, fields: { owner: "x" } });

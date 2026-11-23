@@ -199,7 +199,7 @@ export interface LedgerStore {
   confirmCycle(
     scope: Scope,
     cycleId: string,
-    patch: { measures_completed_on: string; confirmed_by: string; confirmed_by_name: string; confirm_quality?: Json; confirm_reason?: string | null }
+    patch: { measures_completed_on: string; confirmed_by: string; confirmed_by_name: string; confirm_quality: Json; confirm_reason: string | null }
   ): Promise<CycleRow>;
   insertScaleRow(scope: Scope, row: { cycle_id: string; scale_key: string; name: string; method: string; formula: ScaleRow["formula"]; axes: Json; matrix: Json | null; bands: Json; grade_labels: string[]; acceptable_boundary: Json | null }): Promise<{ id: string }>;
   insertAction(scope: Scope, row: CycleInsert<Pick<ActionRow, "id" | "organization_id" | "site_id" | "created_at" | "cycle_id" | "assessment_id" | "previous_action_id" | "measure" | "control_stage" | "owner" | "due_on" | "note">> & { created_by: string }): Promise<ActionRow>;

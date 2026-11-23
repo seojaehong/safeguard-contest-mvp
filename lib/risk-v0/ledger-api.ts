@@ -49,6 +49,25 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
           status: 201,
           body: { ok: true, ...(await service.carryOver(userId, scopeOf(body), { cycleId: str(body.cycleId), fromCycleId: str(body.fromCycleId) || null, hazardIds: body.hazardIds })) }
         };
+      case "POST decisions":
+        return {
+          status: 201,
+          body: {
+            ok: true,
+            ...(await service.addDecision(userId, scopeOf(body), {
+              cycleId: str(body.cycleId),
+              assessmentId: str(body.assessmentId) || null,
+              meetingKind: body.meetingKind,
+              meetingOn: body.meetingOn,
+              status: body.status,
+              decision: body.decision,
+              confirmedByName: body.confirmedByName,
+              basis: body.basis
+            }))
+          }
+        };
+      case "GET decisions":
+        return { status: 200, body: { ok: true, ...(await service.listDecisions(userId, scopeOf(query), str(query.cycleId))) } };
       case "GET quality":
         return { status: 200, body: { ok: true, ...(await service.quality(userId, scopeOf(query), str(query.cycleId))) } };
       case "POST uploads":
@@ -74,7 +93,7 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
       case "POST confirm":
         return {
           status: 200,
-          body: { ok: true, ...(await service.confirmCycle(userId, scopeOf(body), { cycleId: str(body.cycleId), measuresCompletedOn: str(body.measuresCompletedOn), confirmedByName: str(body.confirmedByName) })) }
+          body: { ok: true, ...(await service.confirmCycle(userId, scopeOf(body), { cycleId: str(body.cycleId), measuresCompletedOn: str(body.measuresCompletedOn), confirmedByName: str(body.confirmedByName), overrideReason: str(body.overrideReason) || null })) }
         };
       case "POST exports":
         return { status: 201, body: { ok: true, ...(await service.exportWorkbook(userId, scopeOf(body), { cycleId: str(body.cycleId), strict: body.strict === true })) } };

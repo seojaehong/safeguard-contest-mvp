@@ -164,3 +164,81 @@ describe("회차 이월(FR-04·FR-10)", () => {
     expect((await ctx.api(USER_A, "POST", "carryover", { ...A, cycleId: c2, fromCycleId: bId })).status).toBe(404);
   });
 });
+
+// ── 결정 입력·확정 잠금 ─────────────────────────────────────
+
+describe("확정 — 품질 점검을 서버가 다시 계산해 확정 기록에 남긴다", () => {
+  it("reason(기본): 필수 누락이 있으면 사유 없이는 422 + 점검 결과, 사유를 적으면 확정되고 점검 결과·사유가 회차에 남는다", async () => {
+    const ctx = setup("reason");
+    const cycleId = await newCycle(ctx, "2026 정기");
+    await addRow(ctx, cycleId, { hazard: "합성 위험요인" });
+    const refused = await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자" });
+    expect(refused.status).toBe(422);
+    expect(refused.body.code).toBe("QUALITY_REASON_REQUIRED");
+    expect((refused.body.findings as unknown[]).length).toBeGreaterThan(0);
+    expect(ctx.ledger.tables.cycles.find((c) => c.id === cycleId)!.status).toBe("draft");
+    expect(ctx.ledger.tables.hazards).toHaveLength(0); // 막힌 확정은 위험요인 id 도 발급하지 않는다
+
+    const ok = await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자", overrideReason: "합성: 실시 시기 자료 확인 중" });
+    expect(ok.status).toBe(200);
+    expect(ok.body.quality).toMatchObject({ policy: "reason", reasonRecorded: true });
+    const cycle = ctx.ledger.tables.cycles.find((c) => c.id === cycleId)! as unknown as { confirm_quality: { summary: { required: number }; findings: { ruleId: string }[] }; confirm_reason: string };
+    expect(cycle.confirm_reason).toBe("합성: 실시 시기 자료 확인 중");
+    expect(cycle.confirm_quality.summary.required).toBeGreaterThan(0);
+    expect(cycle.confirm_quality.findings.some((f) => f.ruleId === "RQ-C01")).toBe(true);
+  });
+
+  it("block: 필수 누락이 있으면 사유가 있어도 422 QUALITY_BLOCKED", async () => {
+    const ctx = setup("block");
+    const cycleId = await newCycle(ctx, "2026 정기");
+    await addRow(ctx, cycleId, { hazard: "합성 위험요인" });
+    const res = await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자", overrideReason: "합성 사유" });
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe("QUALITY_BLOCKED");
+  });
+
+  it("block: 필수 항목을 다 채우면 사유 없이 확정(경고는 남는다)", async () => {
+    const ctx = setup("block");
+    const cycleId = await newCycle(ctx, "2026 정기");
+    await ctx.api(USER_A, "PATCH", `cycles/${cycleId}`, { ...A, conductedFrom: "2026-11-01", personInCharge: "합성 담당" });
+    const rowId = await addRow(ctx, cycleId, { hazard: "합성 위험요인", controlMeasure: "합성 대책", owner: "합성 담당", due: "2026-12-31" }, { riskLevel: 6 });
+    await ctx.api(USER_A, "PATCH", `assessments/${rowId}`, { ...A, acceptable: "unacceptable" });
+    ctx.ledger.tables.participation.push({ id: randomUUID(), organization_id: ORG_A, site_id: SITE_A, cycle_id: cycleId, stage: "hazard_identification", method: "site_walkthrough", method_detail: "", walkthrough_exception_reason: null, held_at: "2026-11-02T00:00:00Z", participant_count: 3, participant_roles: "생산직", worker_rep_requested: null, worker_rep_participated: null, note: "", created_at: "2026-11-02T00:00:00Z" });
+    const res = await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자" });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.quality).toMatchObject({ policy: "block", reasonRecorded: false, summary: { required: 0 } });
+  });
+});
+
+describe("회의 결정(FR-06) — 누가·언제·사유", () => {
+  it("초안 회차에 결정을 남기고(만든 사람·시각은 서버), 확정 뒤에는 409", async () => {
+    const ctx = setup();
+    const cycleId = await newCycle(ctx, "2026 정기");
+    const rowId = await addRow(ctx, cycleId, { hazard: "합성 위험요인" });
+    const res = await ctx.api(USER_A, "POST", "decisions", { ...A, cycleId, assessmentId: rowId, meetingKind: "final", meetingOn: "2026-11-20", status: "adopted", decision: "합성 대책 채택", confirmedByName: "합성 확인자", basis: "합성 회의록 3쪽" });
+    expect(res.status).toBe(201);
+    const decision = res.body.decision as { created_by: string; decided_at: string; basis: string };
+    expect(decision.created_by).toBe(USER_A);
+    expect(decision.decided_at).toBeTruthy();
+    expect((await ctx.api(USER_A, "GET", "decisions", {}, `${QA}&cycleId=${cycleId}`)).body.decisions).toHaveLength(1);
+
+    for (const bad of [{ status: "maybe" }, { basis: " " }, { confirmedByName: "" }, { meetingOn: "어제" }, { assessmentId: randomUUID() }]) {
+      const r = await ctx.api(USER_A, "POST", "decisions", { ...A, cycleId, status: "deferred", confirmedByName: "합성", basis: "합성", ...bad });
+      expect([400, 404], JSON.stringify(bad)).toContain(r.status);
+    }
+
+    await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자", overrideReason: "합성 사유" });
+    const after = await ctx.api(USER_A, "POST", "decisions", { ...A, cycleId, status: "adopted", confirmedByName: "합성", basis: "합성" });
+    expect(after.status).toBe(409);
+    expect((await ctx.api(USER_B, "GET", "decisions", {}, `${QA}&cycleId=${cycleId}`)).status).toBe(403);
+  });
+
+  it("확정 뒤 기록 칸·평가 행 수정은 409", async () => {
+    const ctx = setup();
+    const cycleId = await confirmedCycleWithRows(ctx);
+    const rowId = ctx.ledger.tables.assessments.find((a) => a.cycle_id === cycleId)!.id;
+    expect((await ctx.api(USER_A, "PATCH", `cycles/${cycleId}`, { ...A, personInCharge: "x" })).status).toBe(409);
+    expect((await ctx.api(USER_A, "PATCH", `assessments/${rowId}`, { ...A, acceptable: "acceptable" })).status).toBe(409);
+    expect((await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId, measuresCompletedOn: "2026-11-23", confirmedByName: "x", overrideReason: "x" })).status).toBe(409);
+  });
+});

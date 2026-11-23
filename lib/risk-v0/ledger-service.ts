@@ -9,7 +9,7 @@
 import { artifactPath, assertStoragePath, sourcePath, type RiskFileStore } from "@/lib/risk-v0/file-store";
 import { matchHazardIds, type IdMatchResult } from "@/lib/risk-v0/id-match";
 import { assertLedgerScope, LedgerScopeError, type LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
-import { LedgerStoreError, type AssessmentRow, type BindingRow, type CycleRow, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
+import { LedgerStoreError, type AssessmentRow, type BindingRow, type CycleRow, type DecisionRow, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
 import type { ExtractXlsxRowsResult, FillXlsxData, InspectXlsxData, XlsxRaw, XlsxSheetInfo } from "@/lib/risk-v0/office-contract";
 import type { OfficeJobRequest, OfficeJobSuccess } from "@/lib/risk-v0/office-worker-client";
 import {
@@ -31,7 +31,7 @@ import {
   type SheetBinding,
   type TargetKey
 } from "@/lib/risk-v0/sheet-binding";
-import { DEFAULT_QUALITY_POLICY, evaluateQuality, summarize, type QualityFinding, type QualityPolicy } from "@/lib/risk-v0/quality";
+import { DEFAULT_QUALITY_POLICY, evaluateQuality, qualityGate, summarize, type QualityFinding, type QualityPolicy } from "@/lib/risk-v0/quality";
 import { planWriteback, type WritebackRow } from "@/lib/risk-v0/writeback";
 import type { Json } from "@/lib/supabase-admin";
 
@@ -58,13 +58,18 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/u;
 export class LedgerServiceError extends Error {
   readonly status: number;
   readonly code: string;
-  constructor(status: number, code: string, message: string) {
+  /** 응답에 함께 싣는 값(예: 확정을 막은 품질 점검 결과) */
+  readonly details?: Record<string, unknown>;
+  constructor(status: number, code: string, message: string, details?: Record<string, unknown>) {
     super(message);
     this.name = "LedgerServiceError";
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
+
+const DECISION_STATUS: readonly DecisionRow["status"][] = ["adopted", "modified", "deferred", "rejected"];
 
 const MAX_SHEETS = 12;
 const ASSESSMENT_TYPES = ["initial", "regular", "ad_hoc", "continuous"] as const;
@@ -721,12 +726,24 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     },
 
     /** 확정 — ID 없는 행에 위험요인 uuid 발급(재시도 가능: 빈 행만 발급) 후 회차 잠금 */
-    async confirmCycle(userId: string, scope: Scope, input: { cycleId: string; measuresCompletedOn: string; confirmedByName: string }) {
+    async confirmCycle(userId: string, scope: Scope, input: { cycleId: string; measuresCompletedOn: string; confirmedByName: string; overrideReason?: string | null }) {
       await guard(userId, scope);
-      await draftCycle(scope, input.cycleId);
+      const draft = await draftCycle(scope, input.cycleId);
       if (!/^\d{4}-\d{2}-\d{2}$/u.test(String(input.measuresCompletedOn ?? ""))) throw new LedgerServiceError(400, "BAD_INPUT", "개선대책 수립 완료일(YYYY-MM-DD)이 필요하다");
       const name = String(input.confirmedByName ?? "").trim();
       if (!name) throw new LedgerServiceError(400, "BAD_INPUT", "확정자 이름이 필요하다");
+      const reason = String(input.overrideReason ?? "").trim().slice(0, 2000) || null;
+
+      // 품질 점검을 서버가 다시 계산해 확정 기록에 남긴다(FR-12·FR-14). 필수 누락 처리는 정책(PRD §13-2 미결)을 따른다.
+      const findings = await runQuality(scope, draft);
+      const gate = qualityGate(findings, qualityPolicy, reason);
+      const summary = summarize(findings);
+      if (!gate.allowed) {
+        const message = gate.code === "QUALITY_BLOCKED" ? `필수 항목 누락 ${summary.required}건 — 채운 뒤 확정한다` : `필수 항목 누락 ${summary.required}건 — 확정하려면 사유를 적는다`;
+        throw new LedgerServiceError(422, gate.code, message, { policy: qualityPolicy, summary, findings });
+      }
+      const confirmQuality = { policy: qualityPolicy, checkedOn: today(), summary, reasonRequired: gate.reasonRequired, findings } as unknown as Json;
+
       const rows = await store.listAssessments(scope, input.cycleId);
       const pending = rows.filter((r) => r.hazard_id === null);
       const ids = await store.issueHazards(scope, input.cycleId, pending.length).catch((error) => {
@@ -738,11 +755,56 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         });
       }
       const cycle = await store
-        .confirmCycle(scope, input.cycleId, { measures_completed_on: input.measuresCompletedOn, confirmed_by: userId, confirmed_by_name: name })
+        .confirmCycle(scope, input.cycleId, { measures_completed_on: input.measuresCompletedOn, confirmed_by: userId, confirmed_by_name: name, confirm_quality: confirmQuality, confirm_reason: reason })
         .catch((error) => {
           throw storeErrorToService(error);
         });
-      return { cycle, issued: ids.length, carried: rows.length - pending.length };
+      return { cycle, issued: ids.length, carried: rows.length - pending.length, quality: { policy: qualityPolicy, summary, reasonRecorded: reason !== null } };
+    },
+
+    /** 회의 결정(FR-06) — 사람이 입력한 상태·확인자·근거. 누가(created_by)·언제(decided_at)는 서버가 넣는다. 초안 회차만(확정 뒤 RA001). */
+    async addDecision(
+      userId: string,
+      scope: Scope,
+      input: { cycleId: string; assessmentId?: string | null; meetingKind?: unknown; meetingOn?: unknown; status: unknown; decision?: unknown; confirmedByName: unknown; basis: unknown }
+    ) {
+      await guard(userId, scope);
+      await draftCycle(scope, input.cycleId);
+      if (!DECISION_STATUS.includes(input.status as DecisionRow["status"])) throw new LedgerServiceError(400, "BAD_INPUT", "결정 상태는 adopted·modified·deferred·rejected");
+      const confirmedBy = String(input.confirmedByName ?? "").trim();
+      const basis = String(input.basis ?? "").trim();
+      if (!confirmedBy || confirmedBy.length > 100) throw new LedgerServiceError(400, "BAD_INPUT", "확인자 이름(1~100자)이 필요하다");
+      if (!basis || basis.length > 2000) throw new LedgerServiceError(400, "BAD_INPUT", "결정 근거(사유, 1~2000자)가 필요하다");
+      const meetingKind = input.meetingKind === undefined || input.meetingKind === null || input.meetingKind === "" ? null : input.meetingKind;
+      if (meetingKind !== null && meetingKind !== "pre" && meetingKind !== "final") throw new LedgerServiceError(400, "BAD_INPUT", "회의 종류는 pre·final");
+      const meetingOn = String(input.meetingOn ?? "").trim() || null;
+      if (meetingOn && !ISO_DATE.test(meetingOn)) throw new LedgerServiceError(400, "BAD_INPUT", "회의일은 YYYY-MM-DD");
+      if (input.assessmentId) {
+        const row = await store.getAssessment(scope, input.assessmentId);
+        if (!row || row.cycle_id !== input.cycleId) notFound("평가 행");
+      }
+      const decision = await store
+        .insertDecision(scope, {
+          cycle_id: input.cycleId,
+          assessment_id: input.assessmentId || null,
+          meeting_kind: meetingKind as DecisionRow["meeting_kind"],
+          meeting_on: meetingOn,
+          status: input.status as DecisionRow["status"],
+          decision: String(input.decision ?? "").slice(0, 2000),
+          confirmed_by_name: confirmedBy,
+          basis,
+          created_by: userId
+        })
+        .catch((error) => {
+          throw storeErrorToService(error);
+        });
+      return { decision };
+    },
+
+    async listDecisions(userId: string, scope: Scope, cycleId: string) {
+      await guard(userId, scope);
+      await cycleIn(scope, cycleId);
+      return { decisions: await store.listDecisions(scope, cycleId) };
     },
 
     /** 같은 서식으로 내려받기 — 원본 사본의 바뀐 바인딩 칸만 갱신하고 행마다 위험요인 ID 를 싣는다 */
@@ -812,9 +874,9 @@ export function createLedgerService(deps: LedgerServiceDeps) {
 
 export type LedgerService = ReturnType<typeof createLedgerService>;
 
-export function toErrorResponse(error: unknown): { status: number; body: { ok: false; code: string; message: string } } | null {
+export function toErrorResponse(error: unknown): { status: number; body: { ok: false; code: string; message: string } & Record<string, unknown> } | null {
   const mapped = storeErrorToService(error);
   if (mapped instanceof LedgerScopeError) return { status: mapped.status, body: { ok: false, code: mapped.code, message: mapped.message } };
-  if (mapped instanceof LedgerServiceError) return { status: mapped.status, body: { ok: false, code: mapped.code, message: mapped.message } };
+  if (mapped instanceof LedgerServiceError) return { status: mapped.status, body: { ...(mapped.details ?? {}), ok: false, code: mapped.code, message: mapped.message } };
   return null;
 }
