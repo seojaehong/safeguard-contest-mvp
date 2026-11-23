@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { getScale, gradeOf, SCALE_IDS } from "@/lib/risk-v0/scale-registry";
-import { applyRiskInput, BUILTIN_SPECS, computeLevel, gradeFor, shapeOf, specFromRow, validateCustomScale, viewOf, withinBoundary, type ScaleSpec } from "@/lib/risk-v0/scale-spec";
+import { applyRiskInput, BUILTIN_SPECS, computeLevel, gradeFor, shapeOf, specFromRow, suggestScale, validateCustomScale, viewOf, withinBoundary, type ScaleSpec } from "@/lib/risk-v0/scale-spec";
 import { KOGAS_CUSTOM, kogasMatrix } from "./helpers/risk-scale-fixtures";
 
 function customMatrix(): ScaleSpec {
@@ -189,6 +189,20 @@ describe("KOSHA 위험성평가 방법 표기(산업안전포털 kras-method)", 
     expect(spec.axes[0].values).not.toContain("불량");
     expect(withinBoundary(spec, { level: "적정" })).toBe(true);
     expect(withinBoundary(spec, { level: "보완" })).toBe(false);
+    expect(withinBoundary(spec, { level: "해당없음" })).toBeNull();
+  });
+
+  it("서식에서 척도 제안 — 위험성 칸 없음 OPS · 숫자 최댓값 3×3/5×4/5×5 · 노출 머리글 화학 · 3단계(체크 칸 포함)·체크리스트 값 · 근거 없으면 null", () => {
+    const col = (target: string, samples: unknown[], header = "") => ({ target, samples, header });
+    expect(suggestScale([col("field:hazard", ["합성"])])?.id).toBe("direct_v1");
+    expect(suggestScale([col("scale:likelihood", [1, 3]), col("scale:severity", [2, "3"])])?.id).toBe("kosha_3x3_v1");
+    expect(suggestScale([col("scale:likelihood", [5]), col("scale:severity", [4])])?.id).toBe("kras_5x4");
+    expect(suggestScale([col("scale:likelihood", [5]), col("scale:severity", [5])])?.id).toBe("safeclaw_5x5");
+    expect(suggestScale([col("scale:likelihood", [], "노출 수준"), col("scale:severity", [], "유해성")])?.id).toBe("chem_4x4");
+    expect(suggestScale([col("scale:likelihood", [null]), col("scale:severity", [null]), col("scale:riskLevel", [null])])).toBeNull();
+    expect(suggestScale([col("scale:riskLevel", ["☑□□ 상 중 하", "빨강"])])?.id).toBe("three_level_v1");
+    expect(suggestScale([col("scale:riskLevel", ["적정", "보완"])])?.id).toBe("checklist_v1");
+    expect(suggestScale([col("scale:riskLevel", ["Ⅲ"])])).toBeNull();
   });
 
   it("화학물질 4×4: 노출 수준 × 유해성 곱, 12~16 매우 높음 · 5~11 높음 · 3~4 보통 · 1~2 낮음", () => {

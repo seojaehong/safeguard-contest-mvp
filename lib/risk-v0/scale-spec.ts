@@ -4,7 +4,8 @@
 //   · 자체 척도는 축 값·산식(곱/합/행렬표)·구간·허용 경계를 사용자가 등록한다. 등급은 구간 또는 행렬표에서.
 //   · 원값은 서식 표기 그대로 둔다. 빈도·강도 계산 척도만 위험성 칸(riskLevel)을 서버가 계산해 채운다
 //     (곱·합 = 점수, 행렬표 = 표의 글자). 허용 가능 여부는 여기서 정하지 않는다(사람이 정한다 — FR-06).
-import { gradeOf, isScaleId, type ScaleId } from "@/lib/risk-v0/scale-registry";
+import { gradeOf, isScaleId, threeLevelGrade, type ScaleId } from "@/lib/risk-v0/scale-registry";
+import { readCheckbox } from "@/lib/risk-v0/checkbox-notation";
 
 export type ScaleFormula = "product" | "sum" | "matrix";
 /** 빈도·강도(두 축) · 수준 하나를 고름(3단계·체크리스트 등) · 수준 칸 없음(핵심요인 기술법) · 미등록(원값만) */
@@ -58,7 +59,7 @@ export const BUILTIN_SPECS: Readonly<Record<ScaleId, ScaleSpec>> = {
     method: "체크리스트법",
     formula: null,
     axes: [{ key: "riskLevel", label: "점검 결과", values: ["적정", "보완", "해당없음", "○", "X", "개선 불필요", "개선 필요"] }],
-    acceptableBoundary: { acceptableGrades: ["적정", "○", "개선 불필요"] }
+    acceptableBoundary: { acceptableGrades: ["적정", "○", "개선 불필요"], conditionalGrades: ["해당없음"] }
   },
   // KRAS 3×3: 가능성 상(3)·중(2)·하(1) × 중대성 대(3)·중(2)·소(1). 1~2 낮음 · 3~4 보통 · 6~9 높음. 허용 경계는 사업장이 정한다
   kosha_3x3_v1: {
@@ -435,4 +436,43 @@ export function viewOf(spec: ScaleSpec): ScaleView {
   const shape = shapeOf(spec);
   const note = shape === "frequency_severity" && !computes(spec) ? "가능성·중대성을 고르고 위험성은 서식 표기대로 직접 적습니다(등급 규칙 미등록)" : NOTE[shape];
   return { ...spec, shape, builtin: isScaleId(spec.key), note };
+}
+
+// ── 서식에서 척도 제안(바인딩 화면 기본값 — 사람이 바꾼다) ─────────────
+
+export type ScaleSuggestion = { id: ScaleId; reason: string };
+type SuggestColumn = { header?: string; target: string; samples: readonly unknown[] };
+
+const CHECKLIST_WORDS = new Set(BUILTIN_SPECS.checklist_v1.axes[0].values.map(String));
+
+/**
+ * 바인딩 후보 열과 앞 자료로 내장 척도를 하나 제안한다. 근거가 모자라면 null(미등록으로 둔다).
+ *  · 위험성 관련 열이 하나도 없으면 핵심요인 기술법(OPS)
+ *  · 가능성·중대성 숫자가 있으면 최댓값으로 3×3 / 5×4 / 5×5, 머리글에 「노출」이 있으면 화학물질 4×4
+ *  · 위험성 칸만 있으면 값(체크 칸 표기는 체크된 낱말)이 3단계 표기인지, 체크리스트 표기인지
+ */
+export function suggestScale(columns: readonly SuggestColumn[]): ScaleSuggestion | null {
+  const of = (...keys: string[]) => columns.filter((c) => keys.some((k) => c.target === `scale:${k}`));
+  const likelihood = of("likelihood", "residualLikelihood");
+  const severity = of("severity", "residualSeverity");
+  const level = of("riskLevel", "residualRiskLevel");
+  if (likelihood.length + severity.length + level.length === 0) return { id: "direct_v1", reason: "위험성 칸(가능성·중대성·위험성)이 없는 서식" };
+  const nums = (cols: SuggestColumn[]) => cols.flatMap((c) => c.samples).map((v) => (typeof v === "number" ? v : typeof v === "string" && /^\d+$/u.test(v.trim()) ? Number(v) : NaN)).filter((n) => Number.isInteger(n) && n > 0);
+  if (likelihood.length && severity.length) {
+    if (columns.some((c) => (c.target === "scale:likelihood" || c.target === "scale:severity") && /노출/u.test(c.header ?? ""))) return { id: "chem_4x4", reason: "머리글에 노출 수준이 있는 가능성·중대성 서식" };
+    const l = nums(likelihood);
+    const s = nums(severity);
+    if (!l.length || !s.length) return null;
+    const maxL = Math.max(...l);
+    const maxS = Math.max(...s);
+    if (maxL <= 3 && maxS <= 3) return { id: "kosha_3x3_v1", reason: `가능성 최대 ${maxL} · 중대성 최대 ${maxS}` };
+    if (maxL <= 5 && maxS <= 4) return { id: "kras_5x4", reason: `가능성 최대 ${maxL} · 중대성 최대 ${maxS}` };
+    if (maxL <= 5 && maxS <= 5) return { id: "safeclaw_5x5", reason: `가능성 최대 ${maxL} · 중대성 최대 ${maxS}` };
+    return null;
+  }
+  const words = level.flatMap((c) => c.samples).map((v) => readCheckbox((v ?? null) as never)).filter((v): v is string => typeof v === "string" && v.trim() !== "").map((v) => v.trim());
+  if (!words.length) return null;
+  if (words.every((w) => threeLevelGrade(w) !== null)) return { id: "three_level_v1", reason: `위험성 값 ${[...new Set(words)].join("·")}` };
+  if (words.every((w) => CHECKLIST_WORDS.has(w))) return { id: "checklist_v1", reason: `점검 결과 값 ${[...new Set(words)].join("·")}` };
+  return null;
 }
