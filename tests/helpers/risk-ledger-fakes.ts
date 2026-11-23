@@ -2,7 +2,7 @@
 // 가짜 「파일」 = JSON({sheets, extracts}). 작업자 fill 은 칸 값을 그 JSON 에 적어 새 「파일」로 올린다.
 import { createHash, randomUUID } from "node:crypto";
 import type { LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
-import type { ActionRow, ArtifactRow, AssessmentRow, BindingRow, CycleRow, LedgerStore, ParticipationRow, ScaleRow, Scope, SharingRow, SourceFileRow } from "@/lib/risk-v0/ledger-store";
+import type { ActionEventRow, ActionRow, ArtifactRow, AssessmentRow, BindingRow, CycleRow, DecisionRow, LedgerStore, ParticipationRow, ScaleRow, Scope, SharingRow, SourceFileRow } from "@/lib/risk-v0/ledger-store";
 import { LedgerStoreError } from "@/lib/risk-v0/ledger-store";
 import type { ExtractXlsxRowsResult, FillCell, FillRows, XlsxSheetInfo } from "@/lib/risk-v0/office-contract";
 import type { MemoryRiskFileStore } from "@/lib/risk-v0/file-store";
@@ -96,6 +96,10 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
   const actions: ActionRow[] = [];
   const participation: ParticipationRow[] = [];
   const sharing: SharingRow[] = [];
+  const actionEvents: (ActionEventRow & { organization_id: string; site_id: string })[] = [];
+  const decisions: (DecisionRow & { organization_id: string; site_id: string })[] = [];
+  /** 013 ra_guard_child('frozen') 흉내 — 확정 회차의 평가·결정 행은 추가·수정 불가 */
+  const frozen = (cycleId: string) => cycles.some((c) => c.id === cycleId && c.status === "confirmed");
   const inScope = <T extends { organization_id: string; site_id: string }>(scope: Scope) => (row: T) => row.organization_id === scope.organizationId && row.site_id === scope.siteId;
   const now = () => new Date().toISOString();
 
@@ -199,7 +203,9 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
     async insertAssessments(scope, rows) {
       const out = rows.map((r) => ({ ...r, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId }) as AssessmentRow);
       for (const row of out) {
+        if (frozen(row.cycle_id)) throw new LedgerStoreError("RA001", "확정 회차");
         if (row.hazard_id && !hazards.some((h) => h.id === row.hazard_id && inScope(scope)(h))) throw new LedgerStoreError("23503", "FK");
+        if (row.hazard_id && [...assessments, ...out].some((a) => a !== row && a.cycle_id === row.cycle_id && a.hazard_id === row.hazard_id)) throw new LedgerStoreError("23505", "(cycle_id, hazard_id)");
       }
       assessments.push(...out);
       return out;
@@ -213,6 +219,7 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
     async updateAssessment(scope, id, patch) {
       const row = assessments.filter(inScope(scope)).find((a) => a.id === id);
       if (!row) throw new LedgerStoreError("PGRST116", "없음");
+      if (frozen(row.cycle_id)) throw new LedgerStoreError("RA001", "확정 회차");
       Object.assign(row, patch);
       return row;
     },
@@ -228,7 +235,66 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
       const artifact = { ...row, organization_id: scope.organizationId, site_id: scope.siteId, issued_at: now() } as unknown as ArtifactRow;
       artifacts.push(artifact);
       return artifact;
+    },
+    async insertScaleRow(scope, row) {
+      if (scales.some((s) => s.cycle_id === row.cycle_id && s.scale_key === row.scale_key)) throw new LedgerStoreError("23505", "중복");
+      const scale = { ...row, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId } as ScaleRow & { organization_id: string; site_id: string };
+      scales.push(scale);
+      return { id: scale.id };
+    },
+    async insertAction(scope, row) {
+      const action: ActionRow = {
+        ...row,
+        id: randomUUID(),
+        organization_id: scope.organizationId,
+        site_id: scope.siteId,
+        status: "planned",
+        started_on: null,
+        evidence_refs: [],
+        effect_checked_on: null,
+        effect_checked_by: null,
+        created_at: now()
+      };
+      actions.push(action);
+      return action;
+    },
+    async getAction(scope, id) {
+      return actions.filter(inScope(scope)).find((a) => a.id === id) ?? null;
+    },
+    async listActionEvents(scope, cycleId) {
+      return actionEvents.filter(inScope(scope)).filter((e) => e.cycle_id === cycleId);
+    },
+    async insertActionEvent(scope, row) {
+      // 013 ra_apply_action_event 흉내: 이전 상태 불일치 = RA005, 맞으면 조치 현재 칸 갱신
+      const action = actions.filter(inScope(scope)).find((a) => a.id === row.action_id);
+      if (!action) throw new LedgerStoreError("RA005", "조치 없음");
+      if (action.status !== row.from_status) throw new LedgerStoreError("RA005", "이전 상태 불일치");
+      const event = { ...row, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId, occurred_at: now() };
+      actionEvents.push(event);
+      action.status = row.to_status;
+      action.evidence_refs = [...(action.evidence_refs as unknown[]), ...(row.evidence_refs as unknown[])] as never;
+      if (row.to_status === "effect_verified") Object.assign(action, { effect_checked_on: row.checked_on, effect_checked_by: row.checked_by });
+      return event;
+    },
+    async insertParticipation(scope, row) {
+      const out = { ...row, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId, created_at: now() } as ParticipationRow;
+      participation.push(out);
+      return out;
+    },
+    async insertSharing(scope, row) {
+      const out = { ...row, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId, created_at: now() } as SharingRow;
+      sharing.push(out);
+      return out;
+    },
+    async insertDecision(scope, row) {
+      if (frozen(row.cycle_id)) throw new LedgerStoreError("RA001", "확정 회차");
+      const out = { ...row, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId, decided_at: now() };
+      decisions.push(out);
+      return out;
+    },
+    async listDecisions(scope, cycleId) {
+      return decisions.filter(inScope(scope)).filter((d) => d.cycle_id === cycleId);
     }
   };
-  return { store, reader, tables: { cycles, sources, bindings, assessments, hazards, artifacts, scales, actions, participation, sharing } };
+  return { store, reader, tables: { cycles, sources, bindings, assessments, hazards, artifacts, scales, actions, actionEvents, participation, sharing, decisions } };
 }

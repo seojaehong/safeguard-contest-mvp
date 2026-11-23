@@ -139,7 +139,39 @@ export type AssessmentRow = {
   method: string;
   acceptable: "acceptable" | "unacceptable" | "unknown";
   residual_raw: Json | null;
+  /** 015 — 이 행을 가져온 전 확정 회차의 평가 행 */
+  carried_from_assessment_id?: string | null;
 };
+
+export type ActionEventRow = {
+  id: string;
+  cycle_id: string;
+  action_id: string;
+  from_status: ActionRow["status"];
+  to_status: ActionRow["status"];
+  evidence_refs: Json;
+  checked_by: string | null;
+  checked_on: string | null;
+  occurred_at: string;
+  note: string;
+  created_by: string | null;
+};
+
+export type DecisionRow = {
+  id: string;
+  cycle_id: string;
+  assessment_id: string | null;
+  meeting_kind: "pre" | "final" | null;
+  meeting_on: string | null;
+  status: "adopted" | "modified" | "deferred" | "rejected";
+  decision: string;
+  confirmed_by_name: string;
+  basis: string;
+  decided_at: string;
+  created_by: string | null;
+};
+
+type CycleInsert<T> = Omit<T, "id" | "organization_id" | "site_id" | "created_at">;
 
 export type ArtifactRow = {
   id: string;
@@ -163,7 +195,21 @@ export interface LedgerStore {
   listCycles(scope: Scope): Promise<CycleRow[]>;
   getCycle(scope: Scope, cycleId: string): Promise<CycleRow | null>;
   insertCycle(scope: Scope, row: { cycle_label: string; assessment_type: CycleRow["assessment_type"]; previous_cycle_id: string | null; created_by: string }): Promise<CycleRow>;
-  confirmCycle(scope: Scope, cycleId: string, patch: { measures_completed_on: string; confirmed_by: string; confirmed_by_name: string }): Promise<CycleRow>;
+  /** status 를 confirmed 로 바꾸는 그 UPDATE 에 품질 점검 결과·사유를 싣는다(015, 확정 뒤에는 RA001) */
+  confirmCycle(
+    scope: Scope,
+    cycleId: string,
+    patch: { measures_completed_on: string; confirmed_by: string; confirmed_by_name: string; confirm_quality?: Json; confirm_reason?: string | null }
+  ): Promise<CycleRow>;
+  insertScaleRow(scope: Scope, row: { cycle_id: string; scale_key: string; name: string; method: string; formula: ScaleRow["formula"]; axes: Json; matrix: Json | null; bands: Json; grade_labels: string[]; acceptable_boundary: Json | null }): Promise<{ id: string }>;
+  insertAction(scope: Scope, row: CycleInsert<Pick<ActionRow, "id" | "organization_id" | "site_id" | "created_at" | "cycle_id" | "assessment_id" | "previous_action_id" | "measure" | "control_stage" | "owner" | "due_on" | "note">> & { created_by: string }): Promise<ActionRow>;
+  getAction(scope: Scope, id: string): Promise<ActionRow | null>;
+  listActionEvents(scope: Scope, cycleId: string): Promise<ActionEventRow[]>;
+  insertActionEvent(scope: Scope, row: Omit<ActionEventRow, "id" | "occurred_at">): Promise<ActionEventRow>;
+  insertParticipation(scope: Scope, row: CycleInsert<ParticipationRow> & { created_by: string }): Promise<ParticipationRow>;
+  insertSharing(scope: Scope, row: CycleInsert<SharingRow> & { created_by: string }): Promise<SharingRow>;
+  insertDecision(scope: Scope, row: Omit<DecisionRow, "id" | "decided_at">): Promise<DecisionRow>;
+  listDecisions(scope: Scope, cycleId: string): Promise<DecisionRow[]>;
   /** 초안 회차의 기록 칸(실시 시기·담당자). 확정 회차는 DB 가 거부한다(RA001). */
   updateCycle(scope: Scope, cycleId: string, patch: Partial<Pick<CycleRow, "conducted_from" | "conducted_to" | "person_in_charge">>): Promise<CycleRow>;
   listScales(scope: Scope, cycleId: string): Promise<ScaleRow[]>;
@@ -360,6 +406,51 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       const { data, error } = await client.from("ra_artifacts").insert(withScope(scope, row)).select("*").single();
       if (error) fail("발행 파일 기록", error);
       return data as ArtifactRow;
+    },
+    async insertScaleRow(scope, row) {
+      const { data, error } = await client.from("ra_scales").insert(withScope(scope, row)).select("id").single();
+      if (error) fail("척도 저장", error);
+      return data as { id: string };
+    },
+    async insertAction(scope, row) {
+      const { data, error } = await client.from("ra_actions").insert(withScope(scope, row)).select("*").single();
+      if (error) fail("조치 저장", error);
+      return data as ActionRow;
+    },
+    async getAction(scope, id) {
+      const { data, error } = await scoped("ra_actions", scope).eq("id", id).maybeSingle();
+      if (error) fail("조치 조회", error);
+      return (data ?? null) as ActionRow | null;
+    },
+    async listActionEvents(scope, cycleId) {
+      const { data, error } = await scoped("ra_action_events", scope).eq("cycle_id", cycleId).order("occurred_at");
+      if (error) fail("조치 이력 조회", error);
+      return (data ?? []) as ActionEventRow[];
+    },
+    async insertActionEvent(scope, row) {
+      const { data, error } = await client.from("ra_action_events").insert(withScope(scope, row)).select("*").single();
+      if (error) fail("조치 이력 저장", error);
+      return data as ActionEventRow;
+    },
+    async insertParticipation(scope, row) {
+      const { data, error } = await client.from("ra_participation").insert(withScope(scope, row)).select("*").single();
+      if (error) fail("참여 기록 저장", error);
+      return data as ParticipationRow;
+    },
+    async insertSharing(scope, row) {
+      const { data, error } = await client.from("ra_sharing").insert(withScope(scope, row)).select("*").single();
+      if (error) fail("공유 기록 저장", error);
+      return data as SharingRow;
+    },
+    async insertDecision(scope, row) {
+      const { data, error } = await client.from("ra_decisions").insert(withScope(scope, row)).select("*").single();
+      if (error) fail("결정 저장", error);
+      return data as DecisionRow;
+    },
+    async listDecisions(scope, cycleId) {
+      const { data, error } = await scoped("ra_decisions", scope).eq("cycle_id", cycleId).order("decided_at");
+      if (error) fail("결정 조회", error);
+      return (data ?? []) as DecisionRow[];
     }
   };
 }

@@ -44,6 +44,11 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
           status: 200,
           body: { ok: true, ...(await service.updateCycle(userId, scopeOf(body), { cycleId: id, conductedFrom: body.conductedFrom, conductedTo: body.conductedTo, personInCharge: body.personInCharge })) }
         };
+      case "POST carryover":
+        return {
+          status: 201,
+          body: { ok: true, ...(await service.carryOver(userId, scopeOf(body), { cycleId: str(body.cycleId), fromCycleId: str(body.fromCycleId) || null, hazardIds: body.hazardIds })) }
+        };
       case "GET quality":
         return { status: 200, body: { ok: true, ...(await service.quality(userId, scopeOf(query), str(query.cycleId))) } };
       case "POST uploads":

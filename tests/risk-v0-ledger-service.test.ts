@@ -233,3 +233,32 @@ describe("교차 조직 — 403/404", () => {
     expect(res.status).toBe(415);
   });
 });
+
+describe("이월 + 재업로드 병합", () => {
+  it("이월한 회차에 내려받은 파일을 올리면 새 행을 만들지 않고 이월 행에 앵커·파일 값을 붙인다", async () => {
+    const ctx = setup();
+    const c1 = ((await ctx.api(USER_A, "POST", "cycles", { ...A, cycleLabel: "2026 정기", assessmentType: "regular" })).body.cycle as { id: string }).id;
+    const reg = await upload(ctx, USER_A, A, c1, original());
+    const r = reg.body as unknown as { sourceFile: { id: string }; proposals: { binding: { headerRows: number[]; dataStartRow: number; dataEndRow: number; columns: { col: string; target: string }[] } }[] };
+    const decisions = [
+      { name: "합성 작업", status: "adopted" },
+      { name: "Sheet1", status: "excluded", reason: "척도표" }
+    ];
+    expect((await ctx.api(USER_A, "POST", "bindings", { ...A, sourceFileId: r.sourceFile.id, sheet: "합성 작업", ...r.proposals[0].binding, sheetDecisions: decisions })).status).toBe(201);
+    expect((await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId: c1, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자", overrideReason: "합성 사유" })).status).toBe(200);
+    const exp = (await ctx.api(USER_A, "POST", "exports", { ...A, cycleId: c1 })).body as unknown as { download: { url: string } };
+
+    const c2 = ((await ctx.api(USER_A, "POST", "cycles", { ...A, cycleLabel: "2027 수시", assessmentType: "ad_hoc", previousCycleId: c1 })).body.cycle as { id: string }).id;
+    expect((await ctx.api(USER_A, "POST", "carryover", { ...A, cycleId: c2 })).body).toMatchObject({ carried: 4 });
+    const carriedIds = new Set(ctx.ledger.tables.assessments.filter((a) => a.cycle_id === c2).map((a) => a.id));
+
+    const reg2 = await upload(ctx, USER_A, A, c2, ctx.mem.get(exp.download.url));
+    const r2 = reg2.body as unknown as typeof r;
+    const saved = await ctx.api(USER_A, "POST", "bindings", { ...A, sourceFileId: r2.sourceFile.id, sheet: "합성 작업", ...r2.proposals[0].binding, sheetDecisions: decisions });
+    expect(saved.status).toBe(201);
+    expect(saved.body).toMatchObject({ saved: 4, mergedIntoCarried: 4, idMatch: { matched: 4 } });
+    const rows = ctx.ledger.tables.assessments.filter((a) => a.cycle_id === c2);
+    expect(rows).toHaveLength(4);
+    expect(rows.every((a) => carriedIds.has(a.id) && a.anchor_row !== null && a.source_file_id === r2.sourceFile.id && a.carried_from_assessment_id)).toBe(true);
+  });
+});

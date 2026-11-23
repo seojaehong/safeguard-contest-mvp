@@ -9,7 +9,7 @@
 import { artifactPath, assertStoragePath, sourcePath, type RiskFileStore } from "@/lib/risk-v0/file-store";
 import { matchHazardIds, type IdMatchResult } from "@/lib/risk-v0/id-match";
 import { assertLedgerScope, LedgerScopeError, type LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
-import { LedgerStoreError, type AssessmentRow, type BindingRow, type CycleRow, type LedgerStore, type Scope } from "@/lib/risk-v0/ledger-store";
+import { LedgerStoreError, type AssessmentRow, type BindingRow, type CycleRow, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
 import type { ExtractXlsxRowsResult, FillXlsxData, InspectXlsxData, XlsxRaw, XlsxSheetInfo } from "@/lib/risk-v0/office-contract";
 import type { OfficeJobRequest, OfficeJobSuccess } from "@/lib/risk-v0/office-worker-client";
 import {
@@ -310,6 +310,102 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       return { cycle };
     },
 
+    /**
+     * 회차 이월(FR-04·FR-10) — 전 확정 회차의 평가 행을 새 초안 회차(정기·수시)로 가져온다.
+     *   · 위험요인 id 는 그대로, 출처 행은 carried_from_assessment_id(015)로 남긴다. 전 회차는 건드리지 않는다(013 불변).
+     *   · 원본 파일 앵커·원값 칸(cells)은 가져오지 않는다 — 앵커는 그 회차 파일에 묶여 있다(FK).
+     *     이 회차에 내려받은 파일을 다시 올리면 saveBinding 이 같은 위험요인 id 의 이월 행에 앵커·값을 붙인다.
+     *   · 척도는 회차 데이터라 같은 scale_key 로 이 회차에 복사한다(이미 있으면 그것을 쓴다).
+     *   · 이미 이 회차에 있는 위험요인은 건너뛴다(재시도 가능).
+     */
+    async carryOver(userId: string, scope: Scope, input: { cycleId: string; fromCycleId?: string | null; hazardIds?: unknown }) {
+      await guard(userId, scope);
+      const target = await draftCycle(scope, input.cycleId);
+      const fromId = input.fromCycleId || target.previous_cycle_id;
+      if (!fromId) throw new LedgerServiceError(400, "BAD_INPUT", "이월할 전 회차가 없다(fromCycleId 또는 회차의 전 회차)");
+      if (fromId === target.id) throw new LedgerServiceError(400, "BAD_INPUT", "같은 회차에서 이월할 수 없다");
+      const source = await cycleIn(scope, fromId);
+      if (source.status !== "confirmed") throw new LedgerServiceError(409, "NOT_CONFIRMED", "확정된 회차에서만 이월한다");
+      const wanted = Array.isArray(input.hazardIds) ? new Set(input.hazardIds.map(String)) : null;
+
+      const [sourceRows, targetRows, sourceScales, targetScales] = await Promise.all([
+        store.listAssessments(scope, source.id),
+        store.listAssessments(scope, target.id),
+        store.listScales(scope, source.id),
+        store.listScales(scope, target.id)
+      ]);
+      const present = new Set(targetRows.map((r) => r.hazard_id).filter((v): v is string => v !== null));
+      const picked = sourceRows.filter((r) => r.hazard_id && (!wanted || wanted.has(r.hazard_id)));
+      const unknown = wanted ? [...wanted].filter((id) => !sourceRows.some((r) => r.hazard_id === id)) : [];
+      if (unknown.length) throw new LedgerServiceError(404, "NOT_FOUND", `전 회차에 없는 위험요인 id ${unknown.length}개`);
+      const toCarry = picked.filter((r) => !present.has(r.hazard_id!));
+
+      const scaleMap = new Map<string, string>();
+      for (const scaleId of new Set(toCarry.map((r) => r.scale_id).filter((v): v is string => v !== null))) {
+        const from = sourceScales.find((s) => s.id === scaleId) as (ScaleRow & Record<string, unknown>) | undefined;
+        if (!from) continue;
+        const existing = targetScales.find((s) => s.scale_key === from.scale_key);
+        if (existing) {
+          scaleMap.set(scaleId, existing.id);
+          continue;
+        }
+        const copied = await store
+          .insertScaleRow(scope, {
+            cycle_id: target.id,
+            scale_key: from.scale_key,
+            name: from.name,
+            method: String(from.method ?? ""),
+            formula: from.formula,
+            axes: from.axes,
+            matrix: (from.matrix ?? null) as Json | null,
+            bands: (from.bands ?? []) as Json,
+            grade_labels: (from.grade_labels ?? []) as string[],
+            acceptable_boundary: (from.acceptable_boundary ?? null) as Json | null
+          })
+          .catch((error) => {
+            throw storeErrorToService(error);
+          });
+        scaleMap.set(scaleId, copied.id);
+      }
+
+      const inserted = await store
+        .insertAssessments(
+          scope,
+          toCarry.map((r) => {
+            const raw = rawValuesOf(r);
+            return {
+              cycle_id: target.id,
+              hazard_id: r.hazard_id,
+              scale_id: r.scale_id ? (scaleMap.get(r.scale_id) ?? null) : null,
+              source_file_id: null,
+              anchor_sha256: null,
+              anchor_sheet: null,
+              anchor_row: null,
+              anchor_cell: null,
+              raw_values: { extra: raw.extra ?? {}, scale: raw.scale ?? {} } as unknown as Json,
+              display_order: r.display_order,
+              location: r.location,
+              process: r.process,
+              task: r.task,
+              equipment: r.equipment,
+              hazard_category: r.hazard_category,
+              cause: r.cause,
+              accident_type: r.accident_type,
+              hazard_text: r.hazard_text,
+              current_controls: r.current_controls,
+              method: r.method,
+              acceptable: r.acceptable,
+              residual_raw: r.residual_raw,
+              carried_from_assessment_id: r.id
+            };
+          })
+        )
+        .catch((error) => {
+          throw storeErrorToService(error);
+        });
+      return { fromCycleId: source.id, carried: inserted.length, skipped: picked.length - toCarry.length, scalesCopied: [...scaleMap.values()].filter((id) => !targetScales.some((s) => s.id === id)).length };
+    },
+
     /** 품질 점검 결과(확정 전 화면용). 확정 때는 서버가 다시 계산한다. */
     async quality(userId: string, scope: Scope, cycleId: string) {
       await guard(userId, scope);
@@ -458,10 +554,44 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           throw storeErrorToService(error);
         });
 
+      // 이월 병합: 이 회차에 같은 위험요인 id 의 이월 행(앵커 없음)이 있으면 새 행을 넣지 않고 그 행에 앵커·파일 값을 붙인다.
+      // 파일에 없는 칸(바인딩 안 된 칸)은 이월 값을 그대로 둔다. 앵커 있는 행과 겹치면 DB 고유 제약이 409 로 막는다.
+      const carriedByHazard = new Map(
+        (await store.listAssessments(scope, source.cycle_id)).filter((r) => r.hazard_id && r.anchor_row === null && r.carried_from_assessment_id).map((r) => [r.hazard_id!, r])
+      );
+      const merged: AssessmentRow[] = [];
+      const fresh: number[] = [];
+      for (const [index, draft] of drafts.entries()) {
+        const carried = match.rows[index].hazardId ? carriedByHazard.get(match.rows[index].hazardId!) : undefined;
+        if (!carried) {
+          fresh.push(index);
+          continue;
+        }
+        carriedByHazard.delete(carried.hazard_id!);
+        const before = rawValuesOf(carried);
+        const columns = assessmentColumns({ ...fieldsOf(carried), ...draft.fields }, { ...(before.scale ?? {}), ...draft.scale }, draft.cells);
+        merged.push(
+          await store
+            .updateAssessment(scope, carried.id, {
+              ...columns,
+              source_file_id: source.id,
+              anchor_sha256: draft.anchor.fileSha256,
+              anchor_sheet: draft.anchor.sheet,
+              anchor_row: draft.anchor.row,
+              anchor_cell: draft.anchor.cell,
+              display_order: draft.anchor.row,
+              ...(scaleId ? { scale_id: scaleId, method } : {})
+            } as Partial<AssessmentRow>)
+            .catch((error) => {
+              throw storeErrorToService(error);
+            })
+        );
+      }
+
       const inserted = await store
         .insertAssessments(
           scope,
-          drafts.map((draft, index) => ({
+          fresh.map((index) => [drafts[index], index] as const).map(([draft, index]) => ({
             cycle_id: source.cycle_id,
             hazard_id: match.rows[index].hazardId,
             scale_id: scaleId,
@@ -492,7 +622,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       return {
         bindingId: saved.id,
         rows: { lastRow, adopted: rows.adopted.length, excluded: rows.excluded, unresolved: rows.unresolved, outside: rows.outside, aboveHeader: rows.aboveHeader.length, header: rows.header.length },
-        saved: inserted.length,
+        saved: inserted.length + merged.length,
+        mergedIntoCarried: merged.length,
         idMatch: { ...match.summary, rows: match.rows.map((r, i) => ({ row: drafts[i].anchor.row, ...r })) }
       };
     },
@@ -509,6 +640,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           hazardId: row.hazard_id,
           anchorRow: row.anchor_row,
           anchorSheet: row.anchor_sheet,
+          acceptable: row.acceptable,
+          carriedFrom: row.carried_from_assessment_id ?? null,
           fields: fieldsOf(row),
           scale: rawValuesOf(row).scale ?? {}
         }))

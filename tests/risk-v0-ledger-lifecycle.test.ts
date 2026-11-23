@@ -91,3 +91,76 @@ describe("품질 점검 API(FR-12)", () => {
     expect((await ctx.api(USER_B, "PATCH", `cycles/${cycleId}`, { ...A, personInCharge: "x" })).status).toBe(403);
   });
 });
+
+// ── 회차 이월 ────────────────────────────────────────────────
+
+async function confirmedCycleWithRows(ctx: Ctx, label = "2026 정기") {
+  const cycleId = await newCycle(ctx, label);
+  await addRow(ctx, cycleId, { hazard: "합성 위험요인 1", task: "합성 작업" }, { riskLevel: 6 });
+  await addRow(ctx, cycleId, { hazard: "합성 위험요인 2" }, { riskLevel: 2 });
+  const confirmed = await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자", overrideReason: "합성: 시험용 사유" });
+  expect(confirmed.status).toBe(200);
+  return cycleId;
+}
+
+describe("회차 이월(FR-04·FR-10)", () => {
+  it("전 확정 회차 → 새 수시 회차: 위험요인 id 유지·출처 기록·전 회차 그대로·재시도는 건너뜀", async () => {
+    const ctx = setup();
+    const c1 = await confirmedCycleWithRows(ctx);
+    const before = JSON.stringify(ctx.ledger.tables.assessments.filter((a) => a.cycle_id === c1));
+    const c2 = await newCycle(ctx, "2026 수시", { assessmentType: "ad_hoc", previousCycleId: c1 });
+
+    const carried = await ctx.api(USER_A, "POST", "carryover", { ...A, cycleId: c2 });
+    expect(carried.status).toBe(201);
+    expect(carried.body).toMatchObject({ fromCycleId: c1, carried: 2, skipped: 0 });
+
+    const src = ctx.ledger.tables.assessments.filter((a) => a.cycle_id === c1);
+    const dst = ctx.ledger.tables.assessments.filter((a) => a.cycle_id === c2);
+    expect(dst.map((r) => r.hazard_id).sort()).toEqual(src.map((r) => r.hazard_id).sort());
+    for (const row of dst) {
+      const from = src.find((s) => s.id === row.carried_from_assessment_id)!;
+      expect(from.hazard_id).toBe(row.hazard_id);
+      expect(row.hazard_text).toBe(from.hazard_text);
+      expect(row.anchor_row).toBeNull();
+      expect(row.source_file_id).toBeNull();
+    }
+    expect(JSON.stringify(ctx.ledger.tables.assessments.filter((a) => a.cycle_id === c1))).toBe(before);
+
+    const again = await ctx.api(USER_A, "POST", "carryover", { ...A, cycleId: c2, fromCycleId: c1 });
+    expect(again.body).toMatchObject({ carried: 0, skipped: 2 });
+
+    const list = await ctx.api(USER_A, "GET", "assessments", {}, `${QA}&cycleId=${c2}`);
+    expect((list.body.assessments as { carriedFrom: string | null }[]).every((r) => r.carriedFrom)).toBe(true);
+  });
+
+  it("고른 위험요인만 이월 · 전 회차에 없는 id 는 404", async () => {
+    const ctx = setup();
+    const c1 = await confirmedCycleWithRows(ctx);
+    const c2 = await newCycle(ctx, "2026 수시", { assessmentType: "ad_hoc", previousCycleId: c1 });
+    const one = ctx.ledger.tables.assessments.find((a) => a.cycle_id === c1)!.hazard_id!;
+    expect((await ctx.api(USER_A, "POST", "carryover", { ...A, cycleId: c2, hazardIds: [one] })).body).toMatchObject({ carried: 1 });
+    expect((await ctx.api(USER_A, "POST", "carryover", { ...A, cycleId: c2, hazardIds: [randomUUID()] })).status).toBe(404);
+  });
+
+  it("초안 회차에서 이월 409 · 확정 회차로 이월 409 · 전 회차 없음 400", async () => {
+    const ctx = setup();
+    const draft = await newCycle(ctx, "초안");
+    await addRow(ctx, draft, { hazard: "합성" });
+    const c2 = await newCycle(ctx, "다음", { previousCycleId: draft });
+    expect((await ctx.api(USER_A, "POST", "carryover", { ...A, cycleId: c2 })).status).toBe(409);
+    const c1 = await confirmedCycleWithRows(ctx, "확정");
+    expect((await ctx.api(USER_A, "POST", "carryover", { ...A, cycleId: c1, fromCycleId: c1 })).status).toBe(409);
+    const lone = await newCycle(ctx, "홀로");
+    expect((await ctx.api(USER_A, "POST", "carryover", { ...A, cycleId: lone })).status).toBe(400);
+  });
+
+  it("격리 — 다른 조직 사용자 403 · 자기 범위에 다른 조직 회차 id 는 404", async () => {
+    const ctx = setup();
+    const c1 = await confirmedCycleWithRows(ctx);
+    const c2 = await newCycle(ctx, "다음", { previousCycleId: c1 });
+    expect((await ctx.api(USER_B, "POST", "carryover", { ...A, cycleId: c2 })).status).toBe(403);
+    const bCycle = await ctx.api(USER_B, "POST", "cycles", { organizationId: ORG_B, siteId: SITE_B, cycleLabel: "B", assessmentType: "regular" });
+    const bId = (bCycle.body.cycle as { id: string }).id;
+    expect((await ctx.api(USER_A, "POST", "carryover", { ...A, cycleId: c2, fromCycleId: bId })).status).toBe(404);
+  });
+});
