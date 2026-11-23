@@ -108,6 +108,10 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         return { status: 200, body: { ok: true, ...(await service.listRecords(userId, scopeOf(query), str(query.cycleId))) } };
       case "GET decisions":
         return { status: 200, body: { ok: true, ...(await service.listDecisions(userId, scopeOf(query), str(query.cycleId))) } };
+      case "GET scales":
+        return { status: 200, body: { ok: true, ...(await service.listScaleOptions(userId, scopeOf(query), str(query.cycleId))) } };
+      case "POST cycle-scale":
+        return { status: 200, body: { ok: true, ...(await service.setCycleScale(userId, scopeOf(body), { cycleId: str(body.cycleId), choice: body.choice })) } };
       case "GET quality":
         return { status: 200, body: { ok: true, ...(await service.quality(userId, scopeOf(query), str(query.cycleId))) } };
       case "POST uploads":

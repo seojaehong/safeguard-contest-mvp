@@ -25,7 +25,20 @@ export type CycleRow = {
   created_at: string;
 };
 
-export type ScaleRow = { id: string; cycle_id: string; scale_key: string; name: string; formula: "product" | "sum" | "matrix" | null; axes: Json };
+export type ScaleRow = {
+  id: string;
+  cycle_id: string;
+  scale_key: string;
+  name: string;
+  method?: string;
+  formula: "product" | "sum" | "matrix" | null;
+  axes: Json;
+  matrix?: Json | null;
+  bands?: Json;
+  grade_labels?: string[];
+  acceptable_boundary?: Json | null;
+  created_at?: string;
+};
 
 export type ActionRow = {
   id: string;
@@ -213,6 +226,10 @@ export interface LedgerStore {
   /** 초안 회차의 기록 칸(실시 시기·담당자). 확정 회차는 DB 가 거부한다(RA001). */
   updateCycle(scope: Scope, cycleId: string, patch: Partial<Pick<CycleRow, "conducted_from" | "conducted_to" | "person_in_charge">>): Promise<CycleRow>;
   listScales(scope: Scope, cycleId: string): Promise<ScaleRow[]>;
+  /** 이 조직의 모든 회차 척도(사업장을 가리지 않는다 — 조직 소유자 확인 뒤에만 부른다) */
+  listOrgScales(scope: Scope): Promise<ScaleRow[]>;
+  /** 초안 회차의 모든 평가 행에 척도를 건다(원값은 건드리지 않는다) */
+  setCycleScale(scope: Scope, cycleId: string, scaleId: string, method: string): Promise<number>;
   listActions(scope: Scope, cycleId: string): Promise<ActionRow[]>;
   listParticipation(scope: Scope, cycleId: string): Promise<ParticipationRow[]>;
   listSharing(scope: Scope, cycleId: string): Promise<SharingRow[]>;
@@ -310,6 +327,22 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       const { data, error } = await scoped("ra_scales", scope).eq("cycle_id", cycleId).order("created_at");
       if (error) fail("척도 조회", error);
       return (data ?? []) as ScaleRow[];
+    },
+    async listOrgScales(scope) {
+      const { data, error } = await client.from("ra_scales").select("*").eq("organization_id", scope.organizationId).order("created_at");
+      if (error) fail("척도 조회", error);
+      return (data ?? []) as ScaleRow[];
+    },
+    async setCycleScale(scope, cycleId, scaleId, method) {
+      const { data, error } = await client
+        .from("ra_assessments")
+        .update({ scale_id: scaleId, method })
+        .eq("organization_id", scope.organizationId)
+        .eq("site_id", scope.siteId)
+        .eq("cycle_id", cycleId)
+        .select("id");
+      if (error) fail("척도 걸기", error);
+      return (data ?? []).length;
     },
     async listActions(scope, cycleId) {
       const { data, error } = await scoped("ra_actions", scope).eq("cycle_id", cycleId).order("created_at");

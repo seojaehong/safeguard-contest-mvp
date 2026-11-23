@@ -35,6 +35,8 @@ import {
 } from "@/lib/risk-v0/sheet-binding";
 import { DEFAULT_QUALITY_POLICY, evaluateQuality, qualityGate, summarize, type QualityFinding, type QualityPolicy } from "@/lib/risk-v0/quality";
 import { planWriteback, type WritebackRow } from "@/lib/risk-v0/writeback";
+import { SCALE_IDS, isScaleId } from "@/lib/risk-v0/scale-registry";
+import { applyRiskInput, BUILTIN_SPECS, shapeOf, specFromRow, validateCustomScale, viewOf, type CustomScaleInput, type ScaleSpec, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import type { Json } from "@/lib/supabase-admin";
 
 export type RunOfficeJob = <T>(request: OfficeJobRequest) => Promise<OfficeJobSuccess<T>>;
@@ -148,11 +150,13 @@ function assessmentColumns(fields: Partial<Record<LedgerField, string>>, scale: 
     if (column) dedicated[column] = value;
     else extra[field] = value;
   }
-  const residual = scale.residualRiskLevel;
+  // 개선 후 원값은 raw_values.scale 의 residual* 키가 정본이다. residual_raw 칸은 그 사본(013 칸 이름 그대로)
+  const residual = { riskLevel: scale.residualRiskLevel, likelihood: scale.residualLikelihood, severity: scale.residualSeverity };
+  const present = Object.fromEntries(Object.entries(residual).filter(([, v]) => v !== null && v !== undefined));
   return {
     ...dedicated,
     raw_values: { cells, extra, scale } as unknown as Json,
-    residual_raw: residual === null || residual === undefined ? null : ({ riskLevel: residual } as Json)
+    residual_raw: Object.keys(present).length ? (present as Json) : null
   };
 }
 
@@ -182,8 +186,33 @@ export type SaveBindingInput = {
   dataEndRow: number;
   columns: { col: string; target: TargetKey }[];
   sheetDecisions: SheetDecision[];
+  /** 옛 입력(이름만 등록 = 미등록 척도). scaleChoice 가 있으면 그것을 쓴다 */
   scale?: ScaleInput | null;
+  scaleChoice?: unknown;
 };
+
+/** 척도 고르기 — 내장 · 이 조직에 등록된 척도(다른 회차 것이면 이 회차로 복사) · 새 자체 척도 · 고르지 않음 */
+export type ScaleChoice = { kind: "none" } | { kind: "builtin"; id: string } | { kind: "registered"; scaleId: string } | { kind: "custom"; scale: CustomScaleInput };
+
+function parseScaleChoice(raw: unknown): ScaleChoice {
+  if (!isRecord(raw)) throw new LedgerServiceError(400, "BAD_SCALE", "척도 선택이 없다");
+  if (raw.kind === "none") return { kind: "none" };
+  if (raw.kind === "builtin" && isScaleId(raw.id)) return { kind: "builtin", id: raw.id };
+  if (raw.kind === "registered" && typeof raw.scaleId === "string" && raw.scaleId) return { kind: "registered", scaleId: raw.scaleId };
+  if (raw.kind === "custom" && isRecord(raw.scale)) return { kind: "custom", scale: raw.scale as CustomScaleInput };
+  throw new LedgerServiceError(400, "BAD_SCALE", "척도 선택은 내장(id)·등록된 척도(scaleId)·새 자체 척도(scale) 중 하나");
+}
+
+function scaleView(row: ScaleRow): ScaleView {
+  return viewOf(specFromRow(row));
+}
+
+/** 이 회차 행에 가장 많이 걸린 척도 id(제안값) */
+function dominantScaleId(rows: AssessmentRow[]): string | null {
+  const counts = new Map<string, number>();
+  for (const r of rows) if (r.scale_id) counts.set(r.scale_id, (counts.get(r.scale_id) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
 
 export function createLedgerService(deps: LedgerServiceDeps) {
   const { store, files, runJob, scopeReader } = deps;
@@ -201,7 +230,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     ]);
     return evaluateQuality({
       cycle: { conductedFrom: cycle.conducted_from, personInCharge: cycle.person_in_charge },
-      scales: scales.map((s) => ({ id: s.id, formula: s.formula, axes: s.axes })),
+      scales: scales.map((s) => ({ id: s.id, formula: s.formula, axes: s.axes, scaleKey: s.scale_key })),
       rows: rows.map((r) => ({ id: r.id, hazardId: r.hazard_id, anchorRow: r.anchor_row, scaleId: r.scale_id, acceptable: r.acceptable, fields: fieldsOf(r), scale: rawValuesOf(r).scale ?? {} })),
       actions: actions.map((a) => ({ id: a.id, assessmentId: a.assessment_id, measure: a.measure, controlStage: a.control_stage, owner: a.owner, dueOn: a.due_on, status: a.status })),
       participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested })),
@@ -222,6 +251,57 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     const cycle = await cycleIn(scope, cycleId);
     if (cycle.status !== "draft") throw new LedgerServiceError(409, "CONFIRMED", "확정 회차에는 파일·행을 더할 수 없다(새 판으로)");
     return cycle;
+  }
+
+  /** 척도 선택 → 이 회차의 ra_scales 행(척도는 회차 데이터 — FR-03). 같은 scale_key 가 이미 있으면 그것을 쓴다 */
+  async function resolveScale(scope: Scope, cycleId: string, choice: ScaleChoice): Promise<{ id: string; spec: ScaleSpec } | null> {
+    if (choice.kind === "none") return null;
+    const inCycle = await store.listScales(scope, cycleId);
+    const ensure = async (key: string, spec: Omit<ScaleSpec, "key" | "id">) => {
+      const existing = inCycle.find((s) => s.scale_key === key);
+      if (existing) return { id: existing.id, spec: specFromRow(existing) };
+      const { id } = await store
+        .insertScaleRow(scope, {
+          cycle_id: cycleId,
+          scale_key: key,
+          name: spec.name,
+          method: spec.method,
+          formula: spec.formula,
+          axes: spec.axes as unknown as Json,
+          matrix: (spec.matrix ?? null) as Json | null,
+          bands: spec.bands as unknown as Json,
+          grade_labels: spec.gradeLabels,
+          acceptable_boundary: (spec.acceptableBoundary ?? null) as Json | null
+        })
+        .catch((error) => {
+          throw storeErrorToService(error);
+        });
+      return { id, spec: { ...spec, key, id } };
+    };
+    if (choice.kind === "builtin") return ensure(choice.id, BUILTIN_SPECS[choice.id as (typeof SCALE_IDS)[number]]);
+    if (choice.kind === "registered") {
+      const from = (await store.listOrgScales(scope)).find((s) => s.id === choice.scaleId) ?? notFound("척도");
+      if (from.cycle_id === cycleId) return { id: from.id, spec: specFromRow(from) };
+      const { id: _id, key, ...spec } = specFromRow(from);
+      return ensure(key, spec);
+    }
+    const { spec, errors } = validateCustomScale(choice.scale);
+    if (!spec) throw new LedgerServiceError(400, "BAD_SCALE", errors.join(" · "));
+    return ensure(`custom-${deps.newId()}`, spec);
+  }
+
+  /** 행에 걸린 척도의 명세(없거나 이 회차에 없으면 null) */
+  async function specOfRow(scope: Scope, row: AssessmentRow): Promise<ScaleSpec | null> {
+    if (!row.scale_id) return null;
+    const found = (await store.listScales(scope, row.cycle_id)).find((s) => s.id === row.scale_id);
+    return found ? specFromRow(found) : null;
+  }
+
+  function riskInput(spec: ScaleSpec | null, input: Record<string, unknown>, current: Record<string, unknown>) {
+    for (const key of Object.keys(input)) if (!SCALE_AXES.includes(key as ScaleAxis)) throw new LedgerServiceError(400, "BAD_INPUT", `모르는 척도 축: ${key}`);
+    const { values, errors } = applyRiskInput(spec, input, current);
+    if (errors.length) throw new LedgerServiceError(400, "OUT_OF_SCALE", errors.map((e) => e.message).join(" · "), { errors });
+    return values as Partial<Record<ScaleAxis, XlsxRaw>>;
   }
 
   async function inspect(path: string) {
@@ -432,6 +512,37 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       return { policy: qualityPolicy, summary: summarize(findings), findings };
     },
 
+    /** 척도 고르기 목록 — 내장 6종 · 이 조직에 등록된 자체 척도(scale_key 로 하나씩) · 이 회차 척도 · 제안값(행에 가장 많이 걸린 척도) */
+    async listScaleOptions(userId: string, scope: Scope, cycleId: string) {
+      await guard(userId, scope);
+      await cycleIn(scope, cycleId);
+      const [org, inCycle, rows] = await Promise.all([store.listOrgScales(scope), store.listScales(scope, cycleId), store.listAssessments(scope, cycleId)]);
+      const registered = new Map<string, ScaleView>();
+      for (const s of [...org].reverse()) {
+        if (isScaleId(s.scale_key) || registered.has(s.scale_key)) continue;
+        const view = scaleView(s);
+        if (view.shape !== "unregistered") registered.set(s.scale_key, view);
+      }
+      return {
+        builtins: SCALE_IDS.map((id) => viewOf(BUILTIN_SPECS[id])),
+        registered: [...registered.values()],
+        cycle: inCycle.map(scaleView),
+        suggestedScaleId: dominantScaleId(rows)
+      };
+    },
+
+    /** 회차 척도 정하기 — 이 회차의 모든 행에 건다. 원값은 그대로 두고, 새 척도 범위 밖 원값은 품질 점검(RQ-R05)이 알린다 */
+    async setCycleScale(userId: string, scope: Scope, input: { cycleId: string; choice: unknown }) {
+      await guard(userId, scope);
+      await draftCycle(scope, input.cycleId);
+      const resolved = await resolveScale(scope, input.cycleId, parseScaleChoice(input.choice));
+      if (!resolved) throw new LedgerServiceError(400, "BAD_SCALE", "척도를 골라야 한다");
+      const updated = await store.setCycleScale(scope, input.cycleId, resolved.id, resolved.spec.method || resolved.spec.name).catch((error) => {
+        throw storeErrorToService(error);
+      });
+      return { scale: viewOf({ ...resolved.spec, id: resolved.id }), updated };
+    },
+
     /** 브라우저가 직접 올릴 서명 URL. 경로는 서버가 정한다. */
     async createUpload(userId: string, scope: Scope, input: { cycleId: string; fileName: string }) {
       await guard(userId, scope);
@@ -540,8 +651,13 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const match: IdMatchResult = matchHazardIds(drafts, known);
 
       let scaleId: string | null = null;
-      const method = input.scale?.name?.trim() ?? "";
-      if (input.scale && input.scale.scaleKey?.trim()) {
+      let method = input.scale?.name?.trim() ?? "";
+      if (input.scaleChoice !== undefined && input.scaleChoice !== null) {
+        // 척도 단계: 내장·이미 등록된 척도·새 자체 척도 중 고른다(5단계 빈칸 — 등록된 척도를 고를 수 없던 것)
+        const resolved = await resolveScale(scope, source.cycle_id, parseScaleChoice(input.scaleChoice));
+        scaleId = resolved?.id ?? null;
+        method = resolved ? resolved.spec.method || resolved.spec.name : "";
+      } else if (input.scale && input.scale.scaleKey?.trim()) {
         const formula = input.scale.formula ?? null;
         if (formula !== null && !["product", "sum"].includes(formula)) throw new LedgerServiceError(400, "BAD_INPUT", "행렬표 척도 등록은 다음 단계 — 지금은 곱·합 또는 미등록");
         scaleId = (
@@ -649,15 +765,18 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     async listAssessments(userId: string, scope: Scope, cycleId: string) {
       await guard(userId, scope);
       const cycle = await cycleIn(scope, cycleId);
-      const rows = await store.listAssessments(scope, cycleId);
+      const [rows, scales] = await Promise.all([store.listAssessments(scope, cycleId), store.listScales(scope, cycleId)]);
       return {
         cycle,
         bindings: (await store.listBindings(scope, cycleId)).map((b) => ({ id: b.id, sheet: b.sheet_name, headerRows: b.header_rows, columns: b.columns, rowClassification: b.row_classification })),
+        /** 이 회차 척도(행별 입력칸 모양을 정한다) */
+        scales: scales.map(scaleView),
         assessments: rows.map((row) => ({
           id: row.id,
           hazardId: row.hazard_id,
           anchorRow: row.anchor_row,
           anchorSheet: row.anchor_sheet,
+          scaleId: row.scale_id,
           acceptable: row.acceptable,
           carriedFrom: row.carried_from_assessment_id ?? null,
           fields: fieldsOf(row),
@@ -666,7 +785,10 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       };
     },
 
-    /** 초안 회차의 평가 행 고치기(바인딩 칸 값). 확정 회차는 DB 가 거부한다. */
+    /**
+     * 초안 회차의 평가 행 고치기(바인딩 칸 값·행별 위험성 입력). 확정 회차는 DB 가 거부한다.
+     * 위험성 원값은 행에 걸린 척도로 검사한다 — 범위 밖은 400, 빈도·강도 계산 척도는 위험성 칸을 서버가 계산한다.
+     */
     async updateAssessment(userId: string, scope: Scope, input: { assessmentId: string; fields?: Record<string, unknown>; scale?: Record<string, unknown>; acceptable?: unknown }) {
       await guard(userId, scope);
       const row = (await store.getAssessment(scope, input.assessmentId)) ?? notFound("평가 행");
@@ -676,11 +798,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         if (!LEDGER_FIELDS.includes(key as LedgerField)) throw new LedgerServiceError(400, "BAD_INPUT", `모르는 칸: ${key}`);
         fields[key as LedgerField] = String(value ?? "");
       }
-      const scale = { ...(rawValuesOf(row).scale ?? {}) };
-      for (const [key, value] of Object.entries(input.scale ?? {})) {
-        if (!SCALE_AXES.includes(key as ScaleAxis)) throw new LedgerServiceError(400, "BAD_INPUT", `모르는 척도 축: ${key}`);
-        scale[key as ScaleAxis] = value === null || typeof value === "number" || typeof value === "string" ? value : String(value);
-      }
+      const scale = riskInput(await specOfRow(scope, row), input.scale ?? {}, { ...(rawValuesOf(row).scale ?? {}) });
       if (!String(fields.hazard ?? "").trim()) throw new LedgerServiceError(400, "BAD_INPUT", "위험요인 문장은 비울 수 없다");
       // 허용 여부는 사람이 정한다(척도 값에서 추론하지 않는다 — FR-06)
       if (input.acceptable !== undefined && !ACCEPTABLE.includes(input.acceptable as AssessmentRow["acceptable"])) throw new LedgerServiceError(400, "BAD_INPUT", "허용 여부는 acceptable·unacceptable·unknown");
@@ -688,10 +806,10 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const updated = await store.updateAssessment(scope, row.id, patch as Partial<AssessmentRow>).catch((error) => {
         throw storeErrorToService(error);
       });
-      return { assessment: { id: updated.id, fields: fieldsOf(updated), scale: rawValuesOf(updated).scale ?? {}, acceptable: updated.acceptable } };
+      return { assessment: { id: updated.id, scaleId: updated.scale_id, fields: fieldsOf(updated), scale: rawValuesOf(updated).scale ?? {}, acceptable: updated.acceptable } };
     },
 
-    /** 사람이 원장에 직접 더한 행(앵커 없음) — 내려받을 때 서식 행을 넣어 추가된다 */
+    /** 사람이 원장에 직접 더한 행(앵커 없음) — 내려받을 때 서식 행을 넣어 추가된다. 척도는 이 회차 행에 가장 많이 걸린 것을 따른다 */
     async addAssessment(userId: string, scope: Scope, input: { cycleId: string; fields: Record<string, unknown>; scale?: Record<string, unknown> }) {
       await guard(userId, scope);
       await draftCycle(scope, input.cycleId);
@@ -701,17 +819,16 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         fields[key as LedgerField] = String(value ?? "");
       }
       if (!String(fields.hazard ?? "").trim()) throw new LedgerServiceError(400, "BAD_INPUT", "위험요인 문장이 필요하다");
-      const scale: Partial<Record<ScaleAxis, XlsxRaw>> = {};
-      for (const [key, value] of Object.entries(input.scale ?? {})) {
-        if (!SCALE_AXES.includes(key as ScaleAxis)) throw new LedgerServiceError(400, "BAD_INPUT", `모르는 척도 축: ${key}`);
-        scale[key as ScaleAxis] = value as XlsxRaw;
-      }
+      const scaleId = dominantScaleId(await store.listAssessments(scope, input.cycleId));
+      const scaleRow = scaleId ? (await store.listScales(scope, input.cycleId)).find((s) => s.id === scaleId) : undefined;
+      const spec = scaleRow ? specFromRow(scaleRow) : null;
+      const scale = riskInput(spec, input.scale ?? {}, {});
       const [row] = await store
         .insertAssessments(scope, [
           {
             cycle_id: input.cycleId,
             hazard_id: null,
-            scale_id: null,
+            scale_id: scaleRow?.id ?? null,
             source_file_id: null,
             anchor_sha256: null,
             anchor_sheet: null,
@@ -727,7 +844,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
             accident_type: "",
             hazard_text: "",
             current_controls: "",
-            method: "",
+            method: spec ? spec.method || spec.name : "",
             acceptable: "unknown",
             ...assessmentColumns(fields, scale, {})
           } as Omit<AssessmentRow, "id" | "organization_id" | "site_id">

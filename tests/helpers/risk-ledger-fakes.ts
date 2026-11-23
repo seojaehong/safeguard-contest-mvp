@@ -236,6 +236,15 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
       artifacts.push(artifact);
       return artifact;
     },
+    async listOrgScales(scope) {
+      return scales.filter((s) => (s as unknown as { organization_id: string }).organization_id === scope.organizationId);
+    },
+    async setCycleScale(scope, cycleId, scaleId, method) {
+      const rows = assessments.filter(inScope(scope)).filter((a) => a.cycle_id === cycleId);
+      if (rows.length && cycles.find((c) => c.id === cycleId)?.status === "confirmed") throw new LedgerStoreError("RA001", "확정 회차");
+      for (const row of rows) Object.assign(row, { scale_id: scaleId, method });
+      return rows.length;
+    },
     async insertScaleRow(scope, row) {
       if (scales.some((s) => s.cycle_id === row.cycle_id && s.scale_key === row.scale_key)) throw new LedgerStoreError("23505", "중복");
       const scale = { ...row, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId } as ScaleRow & { organization_id: string; site_id: string };
