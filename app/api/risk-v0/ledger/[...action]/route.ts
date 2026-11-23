@@ -1,0 +1,56 @@
+// 위험성평가 원장 수직 조각 API(경로 A). 기능 플래그 SAFECLAW_RISK_LEDGER_ENABLED=true 일 때만 열린다.
+// 인증 = Supabase Bearer 토큰 → 사용자 id. 조직·사업장 확인과 모든 처리는 lib/risk-v0/ledger-service.ts.
+// 이 경로는 고객 파일을 열지 않는다 — 파일은 서명 URL 로 저장소↔브라우저·작업자 사이에서만 오간다.
+import { randomUUID } from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { createSupabaseAdminClient, getWorkspaceUser } from "@/lib/supabase-admin";
+import { supabaseRiskFileStore, type StorageBucketApi } from "@/lib/risk-v0/file-store";
+import { handleLedgerApi, riskLedgerEnabled } from "@/lib/risk-v0/ledger-api";
+import { supabaseLedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
+import { createLedgerService } from "@/lib/risk-v0/ledger-service";
+import { supabaseLedgerStore } from "@/lib/risk-v0/ledger-store";
+import { OfficeJobError, officeWorkerConfigFromEnv, runOfficeJob, type OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 120;
+
+const MAX_BODY_BYTES = 256 * 1024;
+
+async function handle(request: NextRequest, context: { params: Promise<{ action: string[] }> }) {
+  if (!riskLedgerEnabled(process.env)) return NextResponse.json({ ok: false, code: "NOT_FOUND" }, { status: 404 });
+  const client = createSupabaseAdminClient();
+  if (!client) return NextResponse.json({ ok: false, code: "UNCONFIGURED", message: "저장소 연결 전입니다." }, { status: 503 });
+  const user = await getWorkspaceUser(client, request.headers);
+  if (!user) return NextResponse.json({ ok: false, code: "LOGIN_REQUIRED", message: "로그인이 필요합니다." }, { status: 401 });
+
+  let body: unknown = {};
+  if (request.method !== "GET") {
+    const text = await request.text();
+    if (text.length > MAX_BODY_BYTES) return NextResponse.json({ ok: false, code: "BODY_TOO_LARGE" }, { status: 413 });
+    try {
+      body = text ? JSON.parse(text) : {};
+    } catch {
+      return NextResponse.json({ ok: false, code: "BAD_JSON" }, { status: 400 });
+    }
+  }
+
+  const worker = officeWorkerConfigFromEnv(process.env);
+  const bucket = process.env.RISK_FILES_BUCKET || "ra-files";
+  const service = createLedgerService({
+    store: supabaseLedgerStore(client),
+    files: supabaseRiskFileStore(() => client.storage.from(bucket) as unknown as StorageBucketApi),
+    runJob: <T,>(job: OfficeJobRequest) => {
+      if (!worker) throw new OfficeJobError("MISCONFIGURED", 503, "변환·파싱 작업자(OFFICE_CONVERT_URL·OFFICE_CONVERT_TOKEN)가 설정되지 않았다");
+      return runOfficeJob<T>(worker, job);
+    },
+    scopeReader: supabaseLedgerScopeReader(client),
+    newId: randomUUID
+  });
+  const { action } = await context.params;
+  const result = await handleLedgerApi(service, user.id, { method: request.method, segments: action, query: request.nextUrl.searchParams, body });
+  return NextResponse.json(result.body, { status: result.status, headers: { "cache-control": "no-store" } });
+}
+
+export const GET = handle;
+export const POST = handle;
+export const PATCH = handle;

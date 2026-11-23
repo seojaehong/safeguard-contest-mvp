@@ -1,0 +1,235 @@
+import { randomUUID } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
+import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
+import { createLedgerService } from "@/lib/risk-v0/ledger-service";
+import { HAZARD_ID_MARKER } from "@/lib/risk-v0/sheet-binding";
+import type { OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
+import { encodeWorkbook, fakeWorker, memoryLedger, sheetInfo } from "./helpers/risk-ledger-fakes";
+import { TWO_TIER_SHEET, twoTierExtract } from "./fixtures/risk-v0/two-tier-extract";
+
+// 합성 사용자·조직 — 실제가 아니다.
+const USER_A = "00000000-0000-4000-8000-0000000000aa";
+const USER_B = "00000000-0000-4000-8000-0000000000bb";
+const ORG_A = "00000000-0000-4000-8000-00000000a001";
+const ORG_B = "00000000-0000-4000-8000-00000000b001";
+const SITE_A = "00000000-0000-4000-8000-00000000a002";
+const SITE_B = "00000000-0000-4000-8000-00000000b002";
+const A = { organizationId: ORG_A, siteId: SITE_A };
+const B = { organizationId: ORG_B, siteId: SITE_B };
+
+function setup() {
+  const mem = memoryRiskFileStore("http://127.0.0.1:9");
+  const ledger = memoryLedger(
+    [
+      { id: ORG_A, name: "합성 조직 A", owner_id: USER_A },
+      { id: ORG_B, name: "합성 조직 B", owner_id: USER_B }
+    ],
+    [
+      { id: SITE_A, organization_id: ORG_A, name: "합성 사업장 A" },
+      { id: SITE_B, organization_id: ORG_B, name: "합성 사업장 B" }
+    ]
+  );
+  const jobs: OfficeJobRequest[] = [];
+  const service = createLedgerService({ store: ledger.store, files: mem.store, runJob: fakeWorker(mem, jobs), scopeReader: ledger.reader, newId: randomUUID });
+  const api = (userId: string, method: string, path: string, body: unknown = {}, query = "") =>
+    handleLedgerApi(service, userId, { method, segments: path.split("/"), query: new URLSearchParams(query), body });
+  return { mem, ledger, service, api, jobs };
+}
+
+const original = () =>
+  encodeWorkbook({
+    sheets: [sheetInfo(TWO_TIER_SHEET.name, TWO_TIER_SHEET.dims, { merges: TWO_TIER_SHEET.merges, printArea: TWO_TIER_SHEET.printArea }), sheetInfo("Sheet1", "B2:G6")],
+    extracts: { [TWO_TIER_SHEET.name]: twoTierExtract(), Sheet1: { ok: true, sheet: "Sheet1", headers: ["A"], rows: [], warnings: [] } }
+  });
+
+async function upload(ctx: ReturnType<typeof setup>, userId: string, scope: typeof A, cycleId: string, bytes: Uint8Array) {
+  const up = await ctx.api(userId, "POST", "uploads", { ...scope, cycleId, fileName: "합성 서식.xlsx" });
+  expect(up.status).toBe(200);
+  const { path, upload: signed } = up.body as { path: string; upload: { url: string } };
+  ctx.mem.put(signed.url, bytes);
+  return ctx.api(userId, "POST", "sources", { ...scope, cycleId, path, fileName: "합성 서식.xlsx" });
+}
+
+describe("경로 A 수직 조각 — 서비스(가짜 작업자·메모리 원장)", () => {
+  it("올리기 → 바인딩 저장 → 수정 → 확정 → 내려받기(ID) → 재업로드 ID 매칭 100%", async () => {
+    const ctx = setup();
+    const cycle = await ctx.api(USER_A, "POST", "cycles", { ...A, cycleLabel: "2026 정기", assessmentType: "regular" });
+    expect(cycle.status).toBe(201);
+    const cycleId = (cycle.body.cycle as { id: string }).id;
+
+    const reg = await upload(ctx, USER_A, A, cycleId, original());
+    expect(reg.status).toBe(201);
+    const registered = reg.body as unknown as {
+      sourceFile: { id: string; sha256: string };
+      sheetDecisions: { name: string; status: string }[];
+      proposals: { sheet: string; binding: { headerRows: number[]; dataStartRow: number; dataEndRow: number; columns: { col: string; target: string }[] } }[];
+    };
+    expect(registered.sourceFile.sha256).toMatch(/^[0-9a-f]{64}$/u);
+    expect(registered.sheetDecisions).toEqual([
+      { name: "합성 작업", status: "adopted" },
+      { name: "Sheet1", status: "unknown" }
+    ]);
+    const proposal = registered.proposals[0].binding;
+
+    const saved = await ctx.api(USER_A, "POST", "bindings", {
+      ...A,
+      sourceFileId: registered.sourceFile.id,
+      sheet: "합성 작업",
+      headerRows: proposal.headerRows,
+      dataStartRow: proposal.dataStartRow,
+      dataEndRow: proposal.dataEndRow,
+      columns: proposal.columns,
+      sheetDecisions: [
+        { name: "합성 작업", status: "adopted" },
+        { name: "Sheet1", status: "excluded", reason: "척도표(가능성×중대성)" }
+      ],
+      scale: { scaleKey: "kogas-4x5", name: "합성 행렬 척도", formula: null }
+    });
+    expect(saved.status).toBe(201);
+    expect(saved.body).toMatchObject({ saved: 4, rows: { adopted: 4, unresolved: [{ row: 10, reason: "위험요인 문장 없음" }] }, idMatch: { noId: 4, matched: 0 } });
+
+    const list = await ctx.api(USER_A, "GET", "assessments", {}, `organizationId=${ORG_A}&siteId=${SITE_A}&cycleId=${cycleId}`);
+    const rows = (list.body.assessments as { id: string; anchorRow: number }[]).sort((a, b) => a.anchorRow - b.anchorRow);
+    const patched = await ctx.api(USER_A, "PATCH", `assessments/${rows[0].id}`, { ...A, scale: { severity: "4" }, fields: { owner: "합성 담당 이" } });
+    expect(patched.status).toBe(200);
+    const added = await ctx.api(USER_A, "POST", "assessments", { ...A, cycleId, fields: { hazard: "사람이 더한 위험요인" } });
+    expect(added.status).toBe(201);
+
+    const confirmed = await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자" });
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body).toMatchObject({ issued: 5, carried: 0 });
+    const afterConfirm = await ctx.api(USER_A, "PATCH", `assessments/${rows[0].id}`, { ...A, fields: { owner: "x" } });
+    expect(afterConfirm.status).toBe(409);
+
+    const exported = await ctx.api(USER_A, "POST", "exports", { ...A, cycleId });
+    expect(exported.status).toBe(201);
+    const exp = exported.body as unknown as { plan: { idColumn: string; counts: Record<string, number>; conflicts: unknown[] }; download: { url: string }; idsIncluded: boolean; intendedCells: string[] };
+    expect(exp.idsIncluded).toBe(true);
+    expect(exp.plan.idColumn).toBe("Q");
+    expect(exp.plan.counts).toEqual({ updatedCells: 2, idCells: 5, newRows: 1, missingMarked: 0 });
+    expect(exp.intendedCells).toEqual(["Q5", "H6", "N6", "Q6", "Q7", "Q9", "Q11"]);
+    expect(ctx.ledger.tables.artifacts).toHaveLength(1);
+
+    // 다음 회차 — 내려받은 파일을 그대로 다시 올린다
+    const next = await ctx.api(USER_A, "POST", "cycles", { ...A, cycleLabel: "2027 정기", assessmentType: "regular", previousCycleId: cycleId });
+    const nextId = (next.body.cycle as { id: string }).id;
+    const downloaded = ctx.mem.get(exp.download.url);
+    const reg2 = await upload(ctx, USER_A, A, nextId, downloaded);
+    expect(reg2.status).toBe(201);
+    const p2 = (reg2.body as unknown as typeof registered).proposals[0].binding as { headerRows: number[]; dataStartRow: number; dataEndRow: number; columns: { col: string; target: string }[]; idColumn: string };
+    expect(p2.idColumn).toBe("Q");
+    expect(p2.columns.find((c) => c.col === "Q")?.target).toBe("hazard_id");
+    const saved2 = await ctx.api(USER_A, "POST", "bindings", {
+      ...A,
+      sourceFileId: (reg2.body as unknown as typeof registered).sourceFile.id,
+      sheet: "합성 작업",
+      headerRows: p2.headerRows,
+      dataStartRow: p2.dataStartRow,
+      dataEndRow: 13,
+      columns: p2.columns,
+      sheetDecisions: [
+        { name: "합성 작업", status: "adopted" },
+        { name: "Sheet1", status: "excluded", reason: "척도표" }
+      ]
+    });
+    expect(saved2.status).toBe(201);
+    expect(saved2.body).toMatchObject({ saved: 5, idMatch: { rows: expect.any(Array), withId: 5, matched: 5, unknownId: 0, noId: 0, duplicateId: 0 } });
+    const issued = new Set(ctx.ledger.tables.hazards.map((h) => h.id));
+    const nextRows = ctx.ledger.tables.assessments.filter((a) => a.cycle_id === nextId);
+    expect(nextRows.every((r) => r.hazard_id && issued.has(r.hazard_id))).toBe(true);
+    // 서버는 파일을 열지 않는다 — 모든 파일 작업이 작업자 op 로만 갔다
+    expect(new Set(ctx.jobs.map((j) => j.op))).toEqual(new Set(["xlsx.inspect", "xlsx.extract", "xlsx.fill"]));
+    expect(HAZARD_ID_MARKER).toBe("SAFECLAW_HAZARD_ID");
+  });
+});
+
+describe("교차 조직 — 403/404", () => {
+  async function ownCycle(ctx: ReturnType<typeof setup>, userId: string, scope: typeof A) {
+    const res = await ctx.api(userId, "POST", "cycles", { ...scope, cycleLabel: "정기", assessmentType: "regular" });
+    return (res.body.cycle as { id: string }).id;
+  }
+
+  it("남의 조직 → 403 NOT_ORG_OWNER", async () => {
+    const ctx = setup();
+    const res = await ctx.api(USER_B, "GET", "cycles", {}, `organizationId=${ORG_A}&siteId=${SITE_A}`);
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe("NOT_ORG_OWNER");
+    const write = await ctx.api(USER_B, "POST", "cycles", { ...A, cycleLabel: "x", assessmentType: "regular" });
+    expect(write.status).toBe(403);
+  });
+
+  it("내 조직 + 남의 사업장 → 403 SITE_OTHER_ORG", async () => {
+    const ctx = setup();
+    const res = await ctx.api(USER_A, "POST", "cycles", { organizationId: ORG_A, siteId: SITE_B, cycleLabel: "x", assessmentType: "regular" });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe("SITE_OTHER_ORG");
+  });
+
+  it("내 범위 + 남의 회차·평가·파일 id → 404(존재도 알려주지 않는다)", async () => {
+    const ctx = setup();
+    const cycleB = await ownCycle(ctx, USER_B, B);
+    await upload(ctx, USER_B, B, cycleB, original());
+    const sourceB = ctx.ledger.tables.sources[0];
+    await ownCycle(ctx, USER_A, A);
+    for (const [method, path, body, query] of [
+      ["GET", "assessments", {}, `organizationId=${ORG_A}&siteId=${SITE_A}&cycleId=${cycleB}`],
+      ["POST", "uploads", { ...A, cycleId: cycleB, fileName: "a.xlsx" }, ""],
+      ["POST", "confirm", { ...A, cycleId: cycleB, measuresCompletedOn: "2026-11-23", confirmedByName: "x" }, ""],
+      ["POST", "exports", { ...A, cycleId: cycleB }, ""],
+      ["POST", "bindings", { ...A, sourceFileId: sourceB.id, sheet: "합성 작업", headerRows: [4, 5], dataStartRow: 6, dataEndRow: 12, columns: [], sheetDecisions: [] }, ""]
+    ] as const) {
+      const res = await ctx.api(USER_A, method, path, body, query);
+      expect(res.status, `${method} ${path}`).toBe(404);
+    }
+  });
+
+  it("남의 저장 경로를 접수시키면 403 PATH_OUT_OF_SCOPE", async () => {
+    const ctx = setup();
+    const cycleB = await ownCycle(ctx, USER_B, B);
+    const up = await ctx.api(USER_B, "POST", "uploads", { ...B, cycleId: cycleB, fileName: "b.xlsx" });
+    const cycleA = await ownCycle(ctx, USER_A, A);
+    const res = await ctx.api(USER_A, "POST", "sources", { ...A, cycleId: cycleA, path: up.body.path, fileName: "b.xlsx" });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe("PATH_OUT_OF_SCOPE");
+  });
+
+  it("남의 사업장 위험요인 ID 가 실린 파일은 매칭되지 않는다(모르는 ID → 사람 연결)", async () => {
+    const ctx = setup();
+    const foreign = (await ctx.ledger.store.issueHazards(B, randomUUID(), 1))[0];
+    const extract = twoTierExtract();
+    for (const row of extract.rows) {
+      if (row.rowNumber === 5) row.cells.Q = { cell: "Q5", raw: HAZARD_ID_MARKER };
+      if (row.rowNumber === 6) row.cells.Q = { cell: "Q6", raw: foreign };
+    }
+    extract.headers.push("Q");
+    const bytes = encodeWorkbook({ sheets: [sheetInfo(TWO_TIER_SHEET.name, "A1:Q12")], extracts: { [TWO_TIER_SHEET.name]: extract } });
+    const cycleA = await ownCycle(ctx, USER_A, A);
+    const reg = await upload(ctx, USER_A, A, cycleA, bytes);
+    const p = (reg.body as unknown as { proposals: { binding: { headerRows: number[]; dataStartRow: number; dataEndRow: number; columns: unknown[] } }[]; sourceFile: { id: string } });
+    const saved = await ctx.api(USER_A, "POST", "bindings", {
+      ...A,
+      sourceFileId: p.sourceFile.id,
+      sheet: "합성 작업",
+      ...p.proposals[0].binding,
+      sheetDecisions: [{ name: "합성 작업", status: "adopted" }]
+    });
+    expect(saved.status).toBe(201);
+    expect(saved.body).toMatchObject({ idMatch: { matched: 0, unknownId: 1, noId: 3 } });
+    expect(ctx.ledger.tables.assessments.every((a) => a.hazard_id === null)).toBe(true);
+  });
+
+  it("같은 회차에 같은 파일을 두 번 접수하면 409", async () => {
+    const ctx = setup();
+    const cycleA = await ownCycle(ctx, USER_A, A);
+    expect((await upload(ctx, USER_A, A, cycleA, original())).status).toBe(201);
+    expect((await upload(ctx, USER_A, A, cycleA, original())).status).toBe(409);
+  });
+
+  it(".xlsx 가 아니면 415", async () => {
+    const ctx = setup();
+    const cycleA = await ownCycle(ctx, USER_A, A);
+    const res = await ctx.api(USER_A, "POST", "uploads", { ...A, cycleId: cycleA, fileName: "old.xls" });
+    expect(res.status).toBe(415);
+  });
+});

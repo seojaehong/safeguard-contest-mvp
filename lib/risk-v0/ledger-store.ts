@@ -1,0 +1,267 @@
+// 원장(ra_ 표) 저장소 — service_role 경로. 모든 조회·쓰기에 (organization_id, site_id) 를 함께 건다(FR-11 앱 겹).
+// 클라이언트가 보낸 회차·파일·평가 id 는 이 범위 안에서만 찾는다 — 범위 밖 id 는 「없음」(404)이 된다.
+// DB 겹(복합 FK·RLS·불변 트리거)은 013·014 마이그레이션이 맡는다.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Json } from "@/lib/supabase-admin";
+
+export type Scope = { organizationId: string; siteId: string };
+
+export type CycleRow = {
+  id: string;
+  organization_id: string;
+  site_id: string;
+  cycle_label: string;
+  assessment_type: "initial" | "regular" | "ad_hoc" | "continuous";
+  revision_no: number;
+  previous_cycle_id: string | null;
+  status: "draft" | "confirmed";
+  measures_completed_on: string | null;
+  retention_until: string | null;
+  confirmed_at: string | null;
+  confirmed_by_name: string | null;
+  created_at: string;
+};
+
+export type SourceFileRow = {
+  id: string;
+  organization_id: string;
+  site_id: string;
+  cycle_id: string;
+  sha256: string;
+  file_name: string;
+  storage_path: string;
+  file_format: string;
+  size_bytes: number;
+  received_at: string;
+};
+
+export type BindingRow = {
+  id: string;
+  organization_id: string;
+  site_id: string;
+  cycle_id: string;
+  source_file_id: string;
+  sheet_name: string;
+  header_rows: number[];
+  data_start_row: number;
+  data_end_row: number;
+  id_column: string | null;
+  columns: Json;
+  sheet_decisions: Json;
+  row_classification: Json;
+  engine: Json | null;
+  created_at: string;
+};
+
+export type AssessmentRow = {
+  id: string;
+  organization_id: string;
+  site_id: string;
+  cycle_id: string;
+  hazard_id: string | null;
+  scale_id: string | null;
+  source_file_id: string | null;
+  anchor_sha256: string | null;
+  anchor_sheet: string | null;
+  anchor_row: number | null;
+  anchor_cell: string | null;
+  raw_values: Json;
+  display_order: number | null;
+  location: string;
+  process: string;
+  task: string;
+  equipment: string;
+  hazard_category: string;
+  cause: string;
+  accident_type: string;
+  hazard_text: string;
+  current_controls: string;
+  method: string;
+  acceptable: "acceptable" | "unacceptable" | "unknown";
+  residual_raw: Json | null;
+};
+
+export type ArtifactRow = {
+  id: string;
+  organization_id: string;
+  site_id: string;
+  cycle_id: string;
+  kind: string;
+  edition: string;
+  sha256: string;
+  storage_path: string;
+  size_bytes: number | null;
+  engine_version: string | null;
+  issued_at: string;
+};
+
+type ScopedInsert<T> = Omit<T, "id" | "organization_id" | "site_id" | "created_at"> & { id?: string };
+
+export interface LedgerStore {
+  organizationsOwnedBy(userId: string): Promise<{ id: string; name: string }[]>;
+  sitesOf(organizationIds: string[]): Promise<{ id: string; organization_id: string; name: string }[]>;
+  listCycles(scope: Scope): Promise<CycleRow[]>;
+  getCycle(scope: Scope, cycleId: string): Promise<CycleRow | null>;
+  insertCycle(scope: Scope, row: { cycle_label: string; assessment_type: CycleRow["assessment_type"]; previous_cycle_id: string | null; created_by: string }): Promise<CycleRow>;
+  confirmCycle(scope: Scope, cycleId: string, patch: { measures_completed_on: string; confirmed_by: string; confirmed_by_name: string }): Promise<CycleRow>;
+  insertSourceFile(scope: Scope, row: Omit<SourceFileRow, "organization_id" | "site_id" | "received_at"> & { created_by: string }): Promise<SourceFileRow>;
+  getSourceFile(scope: Scope, id: string): Promise<SourceFileRow | null>;
+  listSourceFiles(scope: Scope, cycleId: string): Promise<SourceFileRow[]>;
+  insertBinding(scope: Scope, row: ScopedInsert<BindingRow> & { created_by: string }): Promise<BindingRow>;
+  listBindings(scope: Scope, cycleId: string): Promise<BindingRow[]>;
+  insertScale(scope: Scope, row: { cycle_id: string; scale_key: string; name: string; method: string; formula: "product" | "sum" | "matrix" | null; axes: Json }): Promise<{ id: string }>;
+  insertAssessments(scope: Scope, rows: Omit<AssessmentRow, "id" | "organization_id" | "site_id">[]): Promise<AssessmentRow[]>;
+  listAssessments(scope: Scope, cycleId: string): Promise<AssessmentRow[]>;
+  getAssessment(scope: Scope, id: string): Promise<AssessmentRow | null>;
+  updateAssessment(scope: Scope, id: string, patch: Partial<Omit<AssessmentRow, "id" | "organization_id" | "site_id" | "cycle_id">>): Promise<AssessmentRow>;
+  /** 이 사업장의 ra_hazards 중 ids 에 있는 것만 */
+  knownHazardIds(scope: Scope, ids: string[]): Promise<Set<string>>;
+  issueHazards(scope: Scope, cycleId: string, count: number): Promise<string[]>;
+  insertArtifact(scope: Scope, row: Omit<ArtifactRow, "id" | "organization_id" | "site_id" | "issued_at"> & { issued_by: string; template_id: string | null }): Promise<ArtifactRow>;
+}
+
+/** 저장소 오류 → 서비스가 HTTP 로 바꿀 수 있게 코드만 남긴다(메시지에 값·경로를 싣지 않는다). */
+export class LedgerStoreError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = "LedgerStoreError";
+    this.code = code;
+  }
+}
+
+type PgError = { code?: string; message: string } | null;
+
+function fail(what: string, error: PgError): never {
+  throw new LedgerStoreError(error?.code ?? "UNKNOWN", `${what}: ${error?.message ?? "응답 없음"}`);
+}
+
+/** Supabase(service_role) 구현. ra_ 표는 WorkspaceDatabase 타입 밖이라 타입 없는 클라이언트로 부른다. */
+export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
+  const client = typed as unknown as SupabaseClient;
+  const scoped = (table: string, scope: Scope) =>
+    client.from(table).select("*").eq("organization_id", scope.organizationId).eq("site_id", scope.siteId);
+  const withScope = <T extends object>(scope: Scope, row: T) => ({ ...row, organization_id: scope.organizationId, site_id: scope.siteId });
+
+  return {
+    async organizationsOwnedBy(userId) {
+      const { data, error } = await client.from("organizations").select("id,name").eq("owner_id", userId).order("created_at");
+      if (error) fail("조직 조회", error);
+      return (data ?? []) as { id: string; name: string }[];
+    },
+    async sitesOf(organizationIds) {
+      if (organizationIds.length === 0) return [];
+      const { data, error } = await client.from("sites").select("id,organization_id,name").in("organization_id", organizationIds).order("created_at");
+      if (error) fail("사업장 조회", error);
+      return (data ?? []) as { id: string; organization_id: string; name: string }[];
+    },
+    async listCycles(scope) {
+      const { data, error } = await scoped("ra_cycles", scope).order("created_at", { ascending: false });
+      if (error) fail("회차 조회", error);
+      return (data ?? []) as CycleRow[];
+    },
+    async getCycle(scope, cycleId) {
+      const { data, error } = await scoped("ra_cycles", scope).eq("id", cycleId).maybeSingle();
+      if (error) fail("회차 조회", error);
+      return (data ?? null) as CycleRow | null;
+    },
+    async insertCycle(scope, row) {
+      const { data, error } = await client.from("ra_cycles").insert(withScope(scope, row)).select("*").single();
+      if (error) fail("회차 만들기", error);
+      return data as CycleRow;
+    },
+    async confirmCycle(scope, cycleId, patch) {
+      const { data, error } = await client
+        .from("ra_cycles")
+        .update({ ...patch, status: "confirmed" })
+        .eq("organization_id", scope.organizationId)
+        .eq("site_id", scope.siteId)
+        .eq("id", cycleId)
+        .select("*")
+        .single();
+      if (error) fail("회차 확정", error);
+      return data as CycleRow;
+    },
+    async insertSourceFile(scope, row) {
+      const { data, error } = await client.from("ra_source_files").insert(withScope(scope, row)).select("*").single();
+      if (error) fail("원본 파일 등록", error);
+      return data as SourceFileRow;
+    },
+    async getSourceFile(scope, id) {
+      const { data, error } = await scoped("ra_source_files", scope).eq("id", id).maybeSingle();
+      if (error) fail("원본 파일 조회", error);
+      return (data ?? null) as SourceFileRow | null;
+    },
+    async listSourceFiles(scope, cycleId) {
+      const { data, error } = await scoped("ra_source_files", scope).eq("cycle_id", cycleId).order("received_at");
+      if (error) fail("원본 파일 조회", error);
+      return (data ?? []) as SourceFileRow[];
+    },
+    async insertBinding(scope, row) {
+      const { data, error } = await client.from("ra_source_bindings").insert(withScope(scope, row)).select("*").single();
+      if (error) fail("바인딩 저장", error);
+      return data as BindingRow;
+    },
+    async listBindings(scope, cycleId) {
+      const { data, error } = await scoped("ra_source_bindings", scope).eq("cycle_id", cycleId).order("created_at");
+      if (error) fail("바인딩 조회", error);
+      return (data ?? []) as BindingRow[];
+    },
+    async insertScale(scope, row) {
+      const { data, error } = await client.from("ra_scales").insert(withScope(scope, row)).select("id").single();
+      if (error) fail("척도 저장", error);
+      return data as { id: string };
+    },
+    async insertAssessments(scope, rows) {
+      if (rows.length === 0) return [];
+      const { data, error } = await client.from("ra_assessments").insert(rows.map((r) => withScope(scope, r))).select("*");
+      if (error) fail("평가 행 저장", error);
+      return (data ?? []) as AssessmentRow[];
+    },
+    async listAssessments(scope, cycleId) {
+      const { data, error } = await scoped("ra_assessments", scope).eq("cycle_id", cycleId).order("display_order", { ascending: true, nullsFirst: false }).order("created_at");
+      if (error) fail("평가 행 조회", error);
+      return (data ?? []) as AssessmentRow[];
+    },
+    async getAssessment(scope, id) {
+      const { data, error } = await scoped("ra_assessments", scope).eq("id", id).maybeSingle();
+      if (error) fail("평가 행 조회", error);
+      return (data ?? null) as AssessmentRow | null;
+    },
+    async updateAssessment(scope, id, patch) {
+      const { data, error } = await client
+        .from("ra_assessments")
+        .update({ ...patch, updated_at: new Date().toISOString() })
+        .eq("organization_id", scope.organizationId)
+        .eq("site_id", scope.siteId)
+        .eq("id", id)
+        .select("*")
+        .single();
+      if (error) fail("평가 행 수정", error);
+      return data as AssessmentRow;
+    },
+    async knownHazardIds(scope, ids) {
+      if (ids.length === 0) return new Set();
+      const { data, error } = await client
+        .from("ra_hazards")
+        .select("id")
+        .eq("organization_id", scope.organizationId)
+        .eq("site_id", scope.siteId)
+        .in("id", ids);
+      if (error) fail("위험요인 조회", error);
+      return new Set(((data ?? []) as { id: string }[]).map((r) => r.id));
+    },
+    async issueHazards(scope, cycleId, count) {
+      if (count === 0) return [];
+      const rows = Array.from({ length: count }, () => withScope(scope, { issued_in_cycle_id: cycleId }));
+      const { data, error } = await client.from("ra_hazards").insert(rows).select("id");
+      if (error) fail("위험요인 발급", error);
+      return ((data ?? []) as { id: string }[]).map((r) => r.id);
+    },
+    async insertArtifact(scope, row) {
+      const { data, error } = await client.from("ra_artifacts").insert(withScope(scope, row)).select("*").single();
+      if (error) fail("발행 파일 기록", error);
+      return data as ArtifactRow;
+    }
+  };
+}

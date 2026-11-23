@@ -1,0 +1,83 @@
+// /api/risk-v0/ledger/[...action] 라우터 — Next 와 분리해 시험한다. 인증(사용자 id)은 route.ts 가 끝낸 뒤 들어온다.
+import { LedgerScopeError } from "@/lib/risk-v0/ledger-scope";
+import { LedgerServiceError, toErrorResponse, type LedgerService, type SaveBindingInput } from "@/lib/risk-v0/ledger-service";
+import { OfficeJobError } from "@/lib/risk-v0/office-worker-client";
+
+export type LedgerApiRequest = { method: string; segments: string[]; query: URLSearchParams; body: unknown };
+export type LedgerApiResponse = { status: number; body: Record<string, unknown> };
+
+/** 기능 플래그 — 꺼져 있으면 경로 자체가 없는 것처럼(404). 홈·기존 경로 노출은 바꾸지 않는다. */
+export function riskLedgerEnabled(env: Record<string, string | undefined>): boolean {
+  return env.SAFECLAW_RISK_LEDGER_ENABLED === "true";
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+function str(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function scopeOf(source: Record<string, unknown>) {
+  return { organizationId: str(source.organizationId), siteId: str(source.siteId) };
+}
+
+export async function handleLedgerApi(service: LedgerService, userId: string, request: LedgerApiRequest): Promise<LedgerApiResponse> {
+  const body = record(request.body);
+  const query = Object.fromEntries(request.query.entries());
+  const [action, id] = request.segments;
+  const route = `${request.method} ${action ?? ""}${id ? "/:id" : ""}`;
+  try {
+    switch (route) {
+      case "GET context":
+        return { status: 200, body: { ok: true, ...(await service.context(userId)) } };
+      case "GET cycles":
+        return { status: 200, body: { ok: true, ...(await service.listCycles(userId, scopeOf(query))) } };
+      case "POST cycles":
+        return {
+          status: 201,
+          body: { ok: true, ...(await service.createCycle(userId, scopeOf(body), { cycleLabel: str(body.cycleLabel), assessmentType: str(body.assessmentType), previousCycleId: str(body.previousCycleId) || null })) }
+        };
+      case "POST uploads":
+        return { status: 200, body: { ok: true, ...(await service.createUpload(userId, scopeOf(body), { cycleId: str(body.cycleId), fileName: str(body.fileName) })) } };
+      case "POST sources":
+        return { status: 201, body: { ok: true, ...(await service.registerSource(userId, scopeOf(body), { cycleId: str(body.cycleId), path: str(body.path), fileName: str(body.fileName) })) } };
+      case "POST preview":
+        return {
+          status: 200,
+          body: { ok: true, ...(await service.previewSheet(userId, scopeOf(body), { sourceFileId: str(body.sourceFileId), sheet: str(body.sheet), headerRows: Array.isArray(body.headerRows) ? body.headerRows.map(Number) : [] })) }
+        };
+      case "POST bindings":
+        return { status: 201, body: { ok: true, ...(await service.saveBinding(userId, scopeOf(body), body as unknown as SaveBindingInput)) } };
+      case "GET assessments":
+        return { status: 200, body: { ok: true, ...(await service.listAssessments(userId, scopeOf(query), str(query.cycleId))) } };
+      case "POST assessments":
+        return {
+          status: 201,
+          body: { ok: true, ...(await service.addAssessment(userId, scopeOf(body), { cycleId: str(body.cycleId), fields: record(body.fields), scale: record(body.scale) })) }
+        };
+      case "PATCH assessments/:id":
+        return { status: 200, body: { ok: true, ...(await service.updateAssessment(userId, scopeOf(body), { assessmentId: id, fields: record(body.fields), scale: record(body.scale) })) } };
+      case "POST confirm":
+        return {
+          status: 200,
+          body: { ok: true, ...(await service.confirmCycle(userId, scopeOf(body), { cycleId: str(body.cycleId), measuresCompletedOn: str(body.measuresCompletedOn), confirmedByName: str(body.confirmedByName) })) }
+        };
+      case "POST exports":
+        return { status: 201, body: { ok: true, ...(await service.exportWorkbook(userId, scopeOf(body), { cycleId: str(body.cycleId), strict: body.strict === true })) } };
+      default:
+        return { status: 404, body: { ok: false, code: "NO_ROUTE", message: `없는 경로: ${route}` } };
+    }
+  } catch (error) {
+    const mapped = toErrorResponse(error);
+    if (mapped) return { status: mapped.status, body: mapped.body };
+    if (error instanceof OfficeJobError) {
+      const status = error.code === "TIMEOUT" ? 504 : error.status >= 500 ? 502 : 422;
+      return { status, body: { ok: false, code: error.code, message: error.message } };
+    }
+    if (error instanceof LedgerScopeError || error instanceof LedgerServiceError) throw error; // toErrorResponse 가 이미 처리
+    console.error("risk ledger api failed", { route, name: (error as Error)?.name, message: (error as Error)?.message });
+    return { status: 500, body: { ok: false, code: "INTERNAL", message: "처리 중 오류가 났습니다." } };
+  }
+}

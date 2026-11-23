@@ -1,0 +1,205 @@
+// 원장 서비스 시험용 가짜 — 메모리 원장(범위 필터를 진짜처럼 건다) + 가짜 작업자.
+// 가짜 「파일」 = JSON({sheets, extracts}). 작업자 fill 은 칸 값을 그 JSON 에 적어 새 「파일」로 올린다.
+import { createHash, randomUUID } from "node:crypto";
+import type { LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
+import type { ArtifactRow, AssessmentRow, BindingRow, CycleRow, LedgerStore, Scope, SourceFileRow } from "@/lib/risk-v0/ledger-store";
+import { LedgerStoreError } from "@/lib/risk-v0/ledger-store";
+import type { ExtractXlsxRowsResult, FillCell, FillRows, XlsxSheetInfo } from "@/lib/risk-v0/office-contract";
+import type { MemoryRiskFileStore } from "@/lib/risk-v0/file-store";
+import type { OfficeJobRequest, OfficeJobSuccess } from "@/lib/risk-v0/office-worker-client";
+
+export type FakeWorkbook = { sheets: XlsxSheetInfo[]; extracts: Record<string, ExtractXlsxRowsResult> };
+
+export function sheetInfo(name: string, dims: string, extra: Partial<XlsxSheetInfo> = {}): XlsxSheetInfo {
+  return { name, dims, merges: [], formulaCells: 0, conditionalRules: 0, validations: [], images: 0, ...extra };
+}
+
+export function encodeWorkbook(book: FakeWorkbook): Uint8Array {
+  return new TextEncoder().encode(JSON.stringify(book));
+}
+
+function decode(bytes: Uint8Array): FakeWorkbook {
+  return JSON.parse(new TextDecoder().decode(bytes)) as FakeWorkbook;
+}
+
+const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+function setCell(extract: ExtractXlsxRowsResult, address: string, value: unknown) {
+  const match = /^([A-Z]+)(\d+)$/u.exec(address)!;
+  const [, col, rowText] = match;
+  const rowNumber = Number(rowText);
+  if (!extract.headers.includes(col) && rowNumber > 1) extract.headers.push(col);
+  let row = extract.rows.find((r) => r.rowNumber === rowNumber);
+  if (!row) {
+    row = { rowNumber, cells: {} };
+    extract.rows.push(row);
+    extract.rows.sort((a, b) => a.rowNumber - b.rowNumber);
+  }
+  const key = Object.keys(row.cells).find((k) => row!.cells[k].cell === address) ?? col;
+  row.cells[key] = { cell: address, raw: value as never };
+}
+
+/** 가짜 작업자 — 서명 URL 을 메모리 저장소로 검사·읽기·쓰기 */
+export function fakeWorker(mem: MemoryRiskFileStore, log: OfficeJobRequest[] = []) {
+  return async function runJob<T>(request: OfficeJobRequest): Promise<OfficeJobSuccess<T>> {
+    log.push(request);
+    const meta = { op: request.op, engine: { name: "k-labor/office", version: "0.0.0-fake", commit: "fake", dirty: false } };
+    const input = request.inputUrl ? mem.get(request.inputUrl) : null;
+    const book = input ? decode(input) : null;
+    const inputInfo = input ? { sha256: sha(input), bytes: input.length } : undefined;
+    if (request.op === "xlsx.inspect") {
+      return { ok: true, op: request.op, data: { sheets: book!.sheets, definedNames: [], inputCandidates: [] } as T, warnings: [], input: inputInfo, meta };
+    }
+    if (request.op === "xlsx.extract") {
+      const sheet = String(request.args?.sheet);
+      const extract = book!.extracts[sheet];
+      return { ok: true, op: request.op, data: { sheet, headers: extract.headers, rows: extract.rows } as T, warnings: [], input: inputInfo, meta };
+    }
+    if (request.op === "xlsx.fill") {
+      const next: FakeWorkbook = JSON.parse(JSON.stringify(book));
+      const cells = (request.args?.cells ?? []) as FillCell[];
+      for (const cell of cells) setCell(next.extracts[cell.sheet], cell.cell, cell.value);
+      const rows = request.args?.rows as FillRows | undefined;
+      if (rows) {
+        rows.data.forEach((record, index) => {
+          for (const [col, key] of Object.entries(rows.columns)) if (record[key] !== undefined) setCell(next.extracts[rows.sheet], `${col}${rows.startRow + index}`, record[key]);
+        });
+      }
+      const out = encodeWorkbook(next);
+      mem.put(request.outputUrl!, out);
+      return {
+        ok: true,
+        op: request.op,
+        data: { changedCells: cells.map((c) => ({ sheet: c.sheet, cell: c.cell })), preserved: { allSame: !rows }, fullCalcOnLoad: true } as T,
+        warnings: [],
+        input: inputInfo,
+        output: { sha256: sha(out), bytes: out.length, contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+        meta
+      };
+    }
+    throw new Error(`가짜 작업자가 모르는 op: ${request.op}`);
+  };
+}
+
+type Org = { id: string; name: string; owner_id: string | null };
+type Site = { id: string; organization_id: string; name: string };
+
+/** 메모리 원장 — 진짜 저장소처럼 모든 조회에 (조직, 사업장)을 건다. FK 대신 같은 범위 검사만 한다. */
+export function memoryLedger(orgs: Org[], sites: Site[]) {
+  const cycles: CycleRow[] = [];
+  const sources: (SourceFileRow & { created_by?: string })[] = [];
+  const bindings: BindingRow[] = [];
+  const assessments: AssessmentRow[] = [];
+  const hazards: { id: string; organization_id: string; site_id: string }[] = [];
+  const artifacts: ArtifactRow[] = [];
+  const inScope = <T extends { organization_id: string; site_id: string }>(scope: Scope) => (row: T) => row.organization_id === scope.organizationId && row.site_id === scope.siteId;
+  const now = () => new Date().toISOString();
+
+  const reader: LedgerScopeReader = {
+    async organizationOwner(id) {
+      const org = orgs.find((o) => o.id === id);
+      return org ? { ownerId: org.owner_id } : null;
+    },
+    async siteOrganization(id) {
+      const site = sites.find((s) => s.id === id);
+      return site ? { organizationId: site.organization_id } : null;
+    }
+  };
+
+  const store: LedgerStore = {
+    async organizationsOwnedBy(userId) {
+      return orgs.filter((o) => o.owner_id === userId).map((o) => ({ id: o.id, name: o.name }));
+    },
+    async sitesOf(ids) {
+      return sites.filter((s) => ids.includes(s.organization_id));
+    },
+    async listCycles(scope) {
+      return cycles.filter(inScope(scope));
+    },
+    async getCycle(scope, id) {
+      return cycles.filter(inScope(scope)).find((c) => c.id === id) ?? null;
+    },
+    async insertCycle(scope, row) {
+      const cycle: CycleRow = {
+        id: randomUUID(),
+        organization_id: scope.organizationId,
+        site_id: scope.siteId,
+        cycle_label: row.cycle_label,
+        assessment_type: row.assessment_type,
+        revision_no: 1,
+        previous_cycle_id: row.previous_cycle_id,
+        status: "draft",
+        measures_completed_on: null,
+        retention_until: null,
+        confirmed_at: null,
+        confirmed_by_name: null,
+        created_at: now()
+      };
+      cycles.push(cycle);
+      return cycle;
+    },
+    async confirmCycle(scope, id, patch) {
+      const cycle = cycles.filter(inScope(scope)).find((c) => c.id === id);
+      if (!cycle) throw new LedgerStoreError("PGRST116", "없음");
+      Object.assign(cycle, patch, { status: "confirmed", confirmed_at: now() });
+      return cycle;
+    },
+    async insertSourceFile(scope, row) {
+      if (sources.some((s) => s.cycle_id === row.cycle_id && s.sha256 === row.sha256)) throw new LedgerStoreError("23505", "중복");
+      const source = { ...row, organization_id: scope.organizationId, site_id: scope.siteId, received_at: now() } as SourceFileRow;
+      sources.push(source);
+      return source;
+    },
+    async getSourceFile(scope, id) {
+      return sources.filter(inScope(scope)).find((s) => s.id === id) ?? null;
+    },
+    async listSourceFiles(scope, cycleId) {
+      return sources.filter(inScope(scope)).filter((s) => s.cycle_id === cycleId);
+    },
+    async insertBinding(scope, row) {
+      const binding = { ...row, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId, created_at: now() } as BindingRow;
+      bindings.push(binding);
+      return binding;
+    },
+    async listBindings(scope, cycleId) {
+      return bindings.filter(inScope(scope)).filter((b) => b.cycle_id === cycleId);
+    },
+    async insertScale() {
+      return { id: randomUUID() };
+    },
+    async insertAssessments(scope, rows) {
+      const out = rows.map((r) => ({ ...r, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId }) as AssessmentRow);
+      for (const row of out) {
+        if (row.hazard_id && !hazards.some((h) => h.id === row.hazard_id && inScope(scope)(h))) throw new LedgerStoreError("23503", "FK");
+      }
+      assessments.push(...out);
+      return out;
+    },
+    async listAssessments(scope, cycleId) {
+      return assessments.filter(inScope(scope)).filter((a) => a.cycle_id === cycleId);
+    },
+    async getAssessment(scope, id) {
+      return assessments.filter(inScope(scope)).find((a) => a.id === id) ?? null;
+    },
+    async updateAssessment(scope, id, patch) {
+      const row = assessments.filter(inScope(scope)).find((a) => a.id === id);
+      if (!row) throw new LedgerStoreError("PGRST116", "없음");
+      Object.assign(row, patch);
+      return row;
+    },
+    async knownHazardIds(scope, ids) {
+      return new Set(hazards.filter(inScope(scope)).filter((h) => ids.includes(h.id)).map((h) => h.id));
+    },
+    async issueHazards(scope, _cycleId, count) {
+      const ids = Array.from({ length: count }, () => randomUUID());
+      hazards.push(...ids.map((id) => ({ id, organization_id: scope.organizationId, site_id: scope.siteId })));
+      return ids;
+    },
+    async insertArtifact(scope, row) {
+      const artifact = { ...row, organization_id: scope.organizationId, site_id: scope.siteId, issued_at: now() } as unknown as ArtifactRow;
+      artifacts.push(artifact);
+      return artifact;
+    }
+  };
+  return { store, reader, tables: { cycles, sources, bindings, assessments, hazards, artifacts } };
+}

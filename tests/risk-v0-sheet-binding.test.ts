@@ -79,9 +79,9 @@ describe("검증", () => {
   it("위험요인 열이 없거나 같은 칸이 두 번이면 거부", () => {
     const b = binding();
     expect(validateSheetBinding(b)).toEqual([]);
-    const noHazard = { ...b, columns: b.columns.map((c) => (c.target === "field:hazard" ? { ...c, target: "unbound" } : c)) };
+    const noHazard = { ...b, columns: b.columns.map((c) => (c.target === "field:hazard" ? { ...c, target: "unbound" as const } : c)) };
     expect(validateSheetBinding(noHazard).join()).toMatch(/위험요인/);
-    const dup = { ...b, columns: b.columns.map((c) => (c.col === "O" ? { ...c, target: "field:owner" } : c)) };
+    const dup = { ...b, columns: b.columns.map((c) => (c.col === "O" ? { ...c, target: "field:owner" as const } : c)) };
     expect(validateSheetBinding(dup).join()).toMatch(/owner/);
     expect(validateSheetBinding({ ...b, headerRows: [4, 6] }).join()).toMatch(/이어진/);
     expect(validateSheetBinding({ ...b, dataStartRow: 5 }).join()).toMatch(/자료 시작/);
@@ -139,7 +139,7 @@ describe("행 초안 — 바인딩 칸 + 미바인딩 열 원값 전부 보존",
 
   it("'clear' 열의 값은 어디에도 옮기지 않는다", () => {
     const b = binding();
-    const cleared = { ...b, columns: b.columns.map((c) => (c.col === "N" ? { ...c, target: "clear" } : c)) };
+    const cleared = { ...b, columns: b.columns.map((c) => (c.col === "N" ? { ...c, target: "clear" as const } : c)) };
     const drafts = buildRowDrafts(twoTierExtract(), cleared, { fileSha256: FILE_SHA, adoptedRows: [9] });
     expect(drafts[0].cells.N).toBeUndefined();
     expect(drafts[0].fields.owner ?? "").toBe("");
