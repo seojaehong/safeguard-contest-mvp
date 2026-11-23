@@ -22,5 +22,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "/tools/risk-ledger(RiskLedgerWorkspace) 확정 단계 입력칸(실시 시기·담당자·행별 허용 여부·회의 결정)·조치 보류 상태(플래그 뒤, 기존 라우트 화면 변화 없음). 브라우저 매트릭스 미재생성 — 로컬 Playwright 390px 가로 넘침 없음 확인, 병합 전 재생성",
     "recordedAt": "2026-11-23"
+  },
+  {
+    "sourceIdentity": "fe3f9602129cc8afc0aea781714e7989949e4eb21ef994c78b7e1626bec91cab",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger(RiskLedgerWorkspace·RiskScaleInputs) 척도 고르기·행별 위험성 입력·OPS 입력칸(플래그 뒤, 기존 라우트 화면 변화 없음). 브라우저 매트릭스 미재생성 — 로컬 Playwright 390px 가로 넘침 없음 확인(ui-shot --scenario risk), 병합 전 재생성",
+    "recordedAt": "2026-11-24"
   }
 ]
