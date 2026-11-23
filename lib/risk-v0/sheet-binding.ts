@@ -1,0 +1,392 @@
+// 서식 바인딩 v1 — 열 문자 기준(FR-02·FR-08, G4 판정표 Act on 1·14).
+// 작업자 xlsx.extract(headerRow=1) 결과만 받는다. 파일을 직접 읽지 않는다.
+//   · 머리행 범위(2단 머리 포함)와 자료 영역을 제안하고 사람이 확정한다.
+//   · 열 ↔ 원장 칸 후보는 머리글 사전(결정적)으로만 만든다. AI 없음.
+//   · 시트의 모든 행을 한 분류에 넣는다(머리행 위·머리행·채택·제외·미해결·영역 밖) — 조용한 누락 0.
+//   · 채택 행은 바인딩 칸 + 모든 열의 원값(미바인딩 포함, 'clear' 제외)을 남긴다. 되쓰기는 이 원값과 비교한다.
+// 기존 binding.ts(머리 이름 기준, 미바인딩 열을 버림)는 v0 경로 B 용으로 그대로 둔다.
+import type { ExtractXlsxRowsResult, ExtractedXlsxCell, XlsxRaw } from "@/lib/risk-v0/office-contract";
+import { isSha256 } from "@/lib/risk-v0/row";
+
+/** 내보낸 파일의 위험요인 ID 열 머리 표지 */
+export const HAZARD_ID_MARKER = "SAFECLAW_HAZARD_ID";
+
+export const LEDGER_FIELDS = [
+  "location",
+  "process",
+  "task",
+  "equipment",
+  "hazardCategory",
+  "cause",
+  "accidentType",
+  "hazard",
+  "identificationMethod",
+  "currentControls",
+  "legalRequirement",
+  "controlMeasure",
+  "interimMeasure",
+  "owner",
+  "due",
+  "completedDate",
+  "verificationChecker",
+  "verificationDate"
+] as const;
+export type LedgerField = (typeof LEDGER_FIELDS)[number];
+
+export const SCALE_AXES = ["likelihood", "severity", "riskLevel", "residualRiskLevel"] as const;
+export type ScaleAxis = (typeof SCALE_AXES)[number];
+
+export type TargetKey = `field:${LedgerField}` | `scale:${ScaleAxis}` | "unbound" | "clear" | "hazard_id";
+
+export const TARGET_KEYS: readonly TargetKey[] = [
+  ...LEDGER_FIELDS.map((f) => `field:${f}` as const),
+  ...SCALE_AXES.map((a) => `scale:${a}` as const),
+  "unbound",
+  "clear",
+  "hazard_id"
+];
+
+export type ColumnBinding = { col: string; header: string; target: TargetKey };
+
+export type SheetBinding = {
+  sheet: string;
+  /** 이어진 머리행(예 [4,5]) */
+  headerRows: number[];
+  dataStartRow: number;
+  /** 포함 */
+  dataEndRow: number;
+  /** 시트 사용 범위의 모든 열 */
+  columns: ColumnBinding[];
+  /** 파일에 실린 위험요인 ID 열(없으면 null) */
+  idColumn: string | null;
+};
+
+export type SheetInfoLite = { name: string; dims: string; merges?: string[]; printArea?: string };
+
+// ── 주소 ────────────────────────────────────────────────────
+
+export function colToNumber(col: string): number {
+  let n = 0;
+  for (const ch of col) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n;
+}
+
+export function numberToCol(n: number): string {
+  let s = "";
+  for (let x = n; x > 0; x = Math.floor((x - 1) / 26)) s = String.fromCharCode(65 + ((x - 1) % 26)) + s;
+  return s;
+}
+
+export function splitAddress(address: string): { col: string; row: number } {
+  const match = /^\$?([A-Z]{1,3})\$?(\d+)$/u.exec(address);
+  if (!match) throw new Error(`칸 주소가 아니다: ${address}`);
+  return { col: match[1], row: Number(match[2]) };
+}
+
+/** 'A1:N29' 또는 "'시트'!$A$1:$N$29" → 끝 열·끝 행 */
+export function rangeEnd(range: string): { col: string; row: number } | null {
+  const last = range.split("!").pop()?.split(":").pop();
+  if (!last) return null;
+  try {
+    return splitAddress(last.replace(/\$/gu, ""));
+  } catch {
+    return null;
+  }
+}
+
+// ── 머리글 사전 ──────────────────────────────────────────────
+
+const RULES: [RegExp, TargetKey][] = [
+  [/서명|날인|도장|결재/u, "clear"],
+  [/개선후|잔류위험|잔여위험/u, "scale:residualRiskLevel"],
+  [/현재.*(조치|대책)|기존.*(조치|대책)/u, "field:currentControls"],
+  [/감소대책|개선대책|개선방안|안전대책|추가조치|개선내용|^대책$/u, "field:controlMeasure"],
+  [/가능성|빈도/u, "scale:likelihood"],
+  [/중대성|강도|심각성|심각도/u, "scale:severity"],
+  [/^(위험성|위험도|위험성수준|위험수준|위험등급|위험성등급|등급|위험성\(등급\)|위험성결정)$/u, "scale:riskLevel"],
+  [/유해위험요인$|유해·위험요인$|^위험요인$|위험한상황|위험상황/u, "field:hazard"],
+  [/^분류$|요인분류|^4M$|위험분류/u, "field:hazardCategory"],
+  [/원인/u, "field:cause"],
+  [/재해유형|사고유형|재해형태/u, "field:accidentType"],
+  [/관련근거|법규|법령|노출기준/u, "field:legalRequirement"],
+  [/세부작업|작업명|작업내용|단위작업|작업단계/u, "field:task"],
+  [/공정/u, "field:process"],
+  [/장소|위치|작업장/u, "field:location"],
+  [/설비|장비|기계기구|기계·기구/u, "field:equipment"],
+  [/예정일|기한|목표일/u, "field:due"],
+  [/완료일|조치일|실시일/u, "field:completedDate"],
+  [/확인자/u, "field:verificationChecker"],
+  [/담당자|담당부서|책임자|조치자/u, "field:owner"]
+];
+
+function squeeze(text: string): string {
+  return text.replace(/\s+/gu, "");
+}
+
+function matchRules(text: string): TargetKey | null {
+  const normalized = squeeze(text);
+  if (!normalized) return null;
+  if (normalized === HAZARD_ID_MARKER) return "hazard_id";
+  for (const [pattern, target] of RULES) if (pattern.test(normalized)) return target;
+  return null;
+}
+
+/** 머리 경로(「위 / 아래」)의 마지막 칸을 먼저, 없으면 경로 전체로 후보를 찾는다. 없으면 'unbound'. */
+export function suggestTarget(header: string): TargetKey {
+  const parts = header.split(" / ");
+  return matchRules(parts[parts.length - 1]) ?? matchRules(header) ?? "unbound";
+}
+
+// ── 머리 경로·제안 ───────────────────────────────────────────
+
+type Grid = Map<number, Map<string, ExtractedXlsxCell>>;
+
+function gridOf(extract: ExtractXlsxRowsResult): Grid {
+  const grid: Grid = new Map();
+  for (const row of extract.rows) {
+    const byCol = new Map<string, ExtractedXlsxCell>();
+    for (const cell of Object.values(row.cells)) byCol.set(splitAddress(cell.cell).col, cell);
+    grid.set(row.rowNumber, byCol);
+  }
+  return grid;
+}
+
+function cellText(raw: XlsxRaw | undefined): string {
+  if (raw === null || raw === undefined) return "";
+  return String(raw).replace(/\s+/gu, " ").trim();
+}
+
+function headerCellText(extract: ExtractXlsxRowsResult, grid: Grid, row: number, col: string): string {
+  if (row === 1) {
+    const name = extract.headers[colToNumber(col) - 1] ?? "";
+    return name === col ? "" : cellText(name);
+  }
+  return cellText(grid.get(row)?.get(col)?.raw);
+}
+
+/** 열 문자 → 머리 경로(머리행마다 글자, 같은 글자가 이어지면 하나로, 「 / 」로 잇는다) */
+export function columnHeaders(extract: ExtractXlsxRowsResult, headerRows: number[], lastCol: string): Record<string, string> {
+  const grid = gridOf(extract);
+  const out: Record<string, string> = {};
+  for (let c = 1; c <= colToNumber(lastCol); c++) {
+    const col = numberToCol(c);
+    const parts: string[] = [];
+    for (const row of headerRows) {
+      const text = headerCellText(extract, grid, row, col);
+      if (text && parts[parts.length - 1] !== text) parts.push(text);
+    }
+    out[col] = parts.join(" / ");
+  }
+  return out;
+}
+
+function lastColumn(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult): string {
+  const fromDims = rangeEnd(sheet.dims)?.col ?? "A";
+  const fromExtract = numberToCol(Math.max(1, extract.headers.length));
+  return colToNumber(fromDims) >= colToNumber(fromExtract) ? fromDims : fromExtract;
+}
+
+export function lastRowOf(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult): number {
+  const fromDims = rangeEnd(sheet.dims)?.row ?? 1;
+  const fromExtract = extract.rows.reduce((max, r) => Math.max(max, r.rowNumber), 1);
+  return Math.max(fromDims, fromExtract);
+}
+
+function rowScore(extract: ExtractXlsxRowsResult, grid: Grid, row: number, lastCol: string): number {
+  let score = 0;
+  for (let c = 1; c <= colToNumber(lastCol); c++) {
+    const col = numberToCol(c);
+    const cell = grid.get(row)?.get(col);
+    if (row !== 1 && cell?.mergedFrom) continue; // 병합 이어짐은 세지 않는다
+    const target = matchRules(headerCellText(extract, grid, row, col));
+    if (target && target !== "clear") score++;
+  }
+  return score;
+}
+
+/** 아래 행이 위 행의 같은 열에서 세로로 병합돼 내려온 칸이 있는가 */
+function verticallyJoined(grid: Grid, upper: number, lower: number): boolean {
+  for (const [col, cell] of grid.get(lower) ?? []) {
+    if (cell.mergedFrom && cell.mergedFrom === `${col}${upper}`) return true;
+  }
+  return false;
+}
+
+export function proposeHeaderRows(extract: ExtractXlsxRowsResult, lastCol: string): number[] {
+  const grid = gridOf(extract);
+  const candidates = [1, ...extract.rows.map((r) => r.rowNumber)].filter((r) => r <= 30);
+  let best = 1;
+  let bestScore = -1;
+  for (const row of candidates) {
+    const score = rowScore(extract, grid, row, lastCol);
+    if (score > bestScore) {
+      best = row;
+      bestScore = score;
+    }
+  }
+  const rows = [best];
+  // 위·아래로 세로 병합이 이어지면 머리를 넓힌다(최대 3행)
+  while (rows.length < 3 && rows[0] > 1 && verticallyJoined(grid, rows[0] - 1, rows[0])) rows.unshift(rows[0] - 1);
+  while (rows.length < 3 && verticallyJoined(grid, rows[rows.length - 1], rows[rows.length - 1] + 1)) rows.push(rows[rows.length - 1] + 1);
+  return rows;
+}
+
+function dedupeTargets(columns: ColumnBinding[]): ColumnBinding[] {
+  const used = new Set<TargetKey>();
+  return columns.map((column) => {
+    const unique = column.target.startsWith("field:") || column.target.startsWith("scale:") || column.target === "hazard_id";
+    if (!unique) return column;
+    if (used.has(column.target)) return { ...column, target: "unbound" };
+    used.add(column.target);
+    return column;
+  });
+}
+
+export function proposeSheetBinding(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult): SheetBinding & { score: number } {
+  const lastCol = lastColumn(sheet, extract);
+  const headerRows = proposeHeaderRows(extract, lastCol);
+  return { ...bindingForHeaderRows(sheet, extract, headerRows), sheet: sheet.name };
+}
+
+/** 머리행을 사람이 바꿨을 때 열 머리·후보를 다시 만든다 */
+export function bindingForHeaderRows(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult, headerRows: number[]): SheetBinding & { score: number } {
+  const lastCol = lastColumn(sheet, extract);
+  const headers = columnHeaders(extract, headerRows, lastCol);
+  const columns = dedupeTargets(Object.entries(headers).map(([col, header]) => ({ col, header, target: suggestTarget(header) })));
+  const idColumn = columns.find((c) => c.target === "hazard_id")?.col ?? null;
+  const score = columns.filter((c) => c.target.startsWith("field:") || c.target.startsWith("scale:")).length;
+  return {
+    sheet: sheet.name,
+    headerRows,
+    dataStartRow: headerRows[headerRows.length - 1] + 1,
+    dataEndRow: lastRowOf(sheet, extract),
+    columns,
+    idColumn,
+    score
+  };
+}
+
+// ── 검증 ────────────────────────────────────────────────────
+
+export function validateSheetBinding(binding: SheetBinding): string[] {
+  const errors: string[] = [];
+  const rows = binding.headerRows;
+  if (rows.length === 0 || rows.length > 5) errors.push("머리행은 1~5행이어야 한다");
+  if (rows.some((r, i) => !Number.isInteger(r) || r < 1 || (i > 0 && r !== rows[i - 1] + 1))) errors.push("머리행은 이어진 행이어야 한다");
+  const lastHeader = rows[rows.length - 1] ?? 0;
+  if (!Number.isInteger(binding.dataStartRow) || binding.dataStartRow <= lastHeader) errors.push("자료 시작 행은 머리행 아래여야 한다");
+  if (!Number.isInteger(binding.dataEndRow) || binding.dataEndRow < binding.dataStartRow) errors.push("자료 끝 행은 자료 시작 행 이상이어야 한다");
+  const seen = new Map<string, string>();
+  for (const column of binding.columns) {
+    if (!/^[A-Z]{1,3}$/u.test(column.col)) errors.push(`열 문자가 아니다: ${column.col}`);
+    if (!TARGET_KEYS.includes(column.target)) errors.push(`모르는 원장 칸: ${column.target}`);
+    const unique = column.target.startsWith("field:") || column.target.startsWith("scale:") || column.target === "hazard_id";
+    if (unique && seen.has(column.target)) errors.push(`같은 원장 칸(${column.target})이 두 열(${seen.get(column.target)}·${column.col})에 있다`);
+    if (unique) seen.set(column.target, column.col);
+  }
+  if (binding.columns.filter((c) => c.target === "field:hazard").length !== 1) errors.push("위험요인(유해·위험요인) 열이 정확히 하나 있어야 한다");
+  const idCol = binding.columns.find((c) => c.target === "hazard_id")?.col ?? null;
+  if (idCol !== binding.idColumn) errors.push("ID 열 표시가 열 바인딩과 다르다");
+  return errors;
+}
+
+// ── 행 분류 ─────────────────────────────────────────────────
+
+export type RowIssue = { row: number; reason: string };
+export type RowClassification = {
+  aboveHeader: number[];
+  header: number[];
+  adopted: number[];
+  excluded: RowIssue[];
+  unresolved: RowIssue[];
+  outside: RowIssue[];
+};
+
+function isBlank(raw: XlsxRaw | undefined): boolean {
+  return raw === null || raw === undefined || (typeof raw === "string" && raw.trim() === "");
+}
+
+function hazardColumn(binding: SheetBinding): string | null {
+  return binding.columns.find((c) => c.target === "field:hazard")?.col ?? null;
+}
+
+/** 1행부터 lastRow 까지 모든 행을 한 분류에 넣는다. extract 에 없는 행 = 엔진이 건너뛴 완전 빈 행. */
+export function classifyRows(extract: ExtractXlsxRowsResult, binding: SheetBinding, lastRow: number): RowClassification {
+  const grid = gridOf(extract);
+  const hazardCol = hazardColumn(binding);
+  const firstHeader = binding.headerRows[0];
+  const lastHeader = binding.headerRows[binding.headerRows.length - 1];
+  const out: RowClassification = { aboveHeader: [], header: [], adopted: [], excluded: [], unresolved: [], outside: [] };
+  for (let row = 1; row <= lastRow; row++) {
+    if (row < firstHeader) out.aboveHeader.push(row);
+    else if (row <= lastHeader) out.header.push(row);
+    else if (row < binding.dataStartRow) out.outside.push({ row, reason: "머리행과 자료 사이" });
+    else if (!grid.has(row)) out.excluded.push({ row, reason: "빈 행" });
+    else if (row > binding.dataEndRow) out.outside.push({ row, reason: "자료 영역 밖" });
+    else if (hazardCol === null || isBlank(grid.get(row)?.get(hazardCol)?.raw)) out.unresolved.push({ row, reason: "위험요인 문장 없음" });
+    else out.adopted.push(row);
+  }
+  return out;
+}
+
+// ── 행 초안 ─────────────────────────────────────────────────
+
+export type CellOriginal = { raw: XlsxRaw; formula?: string; mergedFrom?: string };
+export type ScaleValues = Record<ScaleAxis, XlsxRaw>;
+
+export type RowDraft = {
+  anchor: { fileSha256: string; sheet: string; row: number; cell: string };
+  fields: Partial<Record<LedgerField, string>>;
+  scale: ScaleValues;
+  /** 열 문자 → 원값('clear'·ID 열 제외, 미바인딩 열 포함) */
+  cells: Record<string, CellOriginal>;
+  hazardIdInFile: string | null;
+};
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+
+function original(cell: ExtractedXlsxCell | undefined): CellOriginal {
+  if (!cell) return { raw: null };
+  const out: CellOriginal = { raw: cell.raw };
+  if (cell.formula !== undefined) out.formula = cell.formula;
+  if (cell.mergedFrom !== undefined) out.mergedFrom = cell.mergedFrom;
+  return out;
+}
+
+export function buildRowDrafts(
+  extract: ExtractXlsxRowsResult,
+  binding: SheetBinding,
+  meta: { fileSha256: string; adoptedRows: readonly number[] }
+): RowDraft[] {
+  if (!isSha256(meta.fileSha256)) throw new Error("fileSha256 은 64자 소문자 16진수여야 한다");
+  const grid = gridOf(extract);
+  const hazardCol = hazardColumn(binding);
+  if (!hazardCol) throw new Error("위험요인 열이 없다");
+  return meta.adoptedRows.map((row) => {
+    const byCol = grid.get(row);
+    if (!byCol) throw new Error(`${row}행이 추출 결과에 없다`);
+    const draft: RowDraft = {
+      anchor: { fileSha256: meta.fileSha256, sheet: binding.sheet, row, cell: `${hazardCol}${row}` },
+      fields: {},
+      scale: { likelihood: null, severity: null, riskLevel: null, residualRiskLevel: null },
+      cells: {},
+      hazardIdInFile: null
+    };
+    for (const column of binding.columns) {
+      const cell = byCol.get(column.col);
+      if (column.target === "clear") continue;
+      if (column.target === "hazard_id") {
+        const value = typeof cell?.raw === "string" ? cell.raw.trim().toLowerCase() : "";
+        draft.hazardIdInFile = UUID_PATTERN.test(value) ? value : null;
+        continue;
+      }
+      draft.cells[column.col] = original(cell);
+      if (column.target.startsWith("field:")) {
+        draft.fields[column.target.slice("field:".length) as LedgerField] = isBlank(cell?.raw) ? "" : String(cell?.raw);
+      } else if (column.target.startsWith("scale:")) {
+        draft.scale[column.target.slice("scale:".length) as ScaleAxis] = cell?.raw ?? null;
+      }
+    }
+    return draft;
+  });
+}

@@ -32,7 +32,7 @@ psql_file < "$ROOT/supabase/tests/local/00_supabase_shim.sql" > /dev/null && ok 
 
 for f in "$MIG"/0*.sql; do
   base="$(basename "$f")"
-  [ "$base" = "013_risk_assessment_ledger.sql" ] && continue
+  case "$base" in 013_*|014_*) continue ;; esac # 013·014 는 아래에서 순서대로
   if out="$(psql_file < "$f" 2>&1)"; then ok "기존 $base 적용"; else ng "기존 $base 적용: $(echo "$out" | tail -2)"; fi
 done
 
@@ -89,6 +89,19 @@ self_test() {
   done
   ok "자기시험 $label(잡음: $*)"
 }
+# ── 014 바인딩 표: 013 위에 적용 → 쓰기 시험 → 013 되돌리기는 014 가 있으면 멈춤 → 014 되돌리기 → 다시 적용 ──
+if out="$(psql_file < "$MIG/014_risk_source_bindings.sql" 2>&1)"; then ok "014 적용"; else ng "014 적용: $out"; fi
+b14="$(psql_cmd "select (select count(*) from pg_policies where tablename = 'ra_source_bindings')
+  || '|' || (select count(*) from pg_constraint where contype = 'f' and conrelid = 'public.ra_source_bindings'::regclass and confdeltype = 'r')
+  || '|' || (select relrowsecurity from pg_class where oid = 'public.ra_source_bindings'::regclass)")"
+[ "$b14" = "1|3|true" ] && ok "014 점검 정책 1·restrict FK 3·RLS ($b14)" || ng "014 점검: $b14"
+w14="$(psql_file < "$HERE/write-test-014.sql" 2>&1)"
+echo "$w14" | grep -q "RA014_WRITE_TEST_PASS" && ok "014 쓰기 시험($(echo "$w14" | grep -o 'PASS [A-Z0-9a-z,]*'))" || ng "014 쓰기 시험: $w14"
+d13="$(psql_file < "$ROOT/supabase/rollback/013_risk_assessment_ledger.down.sql" 2>&1)"
+[ "$(psql_cmd "select to_regclass('public.ra_source_files') is not null")" = "t" ] && ok "014 가 있으면 013 되돌리기는 멈춘다" || ng "013 되돌리기가 014 를 두고 진행됨: $d13"
+if out="$(psql_file < "$ROOT/supabase/rollback/014_risk_source_bindings.down.sql" 2>&1)"; then ok "014 되돌리기"; else ng "014 되돌리기: $out"; fi
+if out="$(psql_file < "$MIG/014_risk_source_bindings.sql" 2>&1)"; then ok "014 다시 적용"; else ng "014 다시 적용: $out"; fi
+
 psql_cmd "drop trigger ra_actions_guard on ra_actions" > /dev/null
 self_test "① 조치 보호 제거" E1 E5 E6
 psql_cmd "drop trigger ra_assessments_guard on ra_assessments; drop trigger ra_action_events_guard on ra_action_events" > /dev/null

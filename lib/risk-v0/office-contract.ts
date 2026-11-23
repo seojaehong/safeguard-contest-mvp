@@ -205,3 +205,70 @@ export interface XlsxSpecSheet {
 export interface XlsxSpec {
   sheets: XlsxSpecSheet[];
 }
+
+// ── 작업자 /jobs 의 xlsx.inspect·xlsx.fill 결과(k-labor/office 0.2.x, 원본 src/lib/office/xlsx/inspect.ts·fill.ts) ──
+
+export interface XlsxSheetInfo {
+  name: string;
+  dims: string;
+  merges: string[];
+  formulaCells: number;
+  conditionalRules: number;
+  validations: { range: string; type: string; list?: string[]; formula1?: string }[];
+  images: number;
+  printArea?: string;
+  printTitles?: string;
+  orientation?: "landscape" | "portrait";
+  paper?: string;
+  fitToWidth?: number;
+  freeze?: string;
+}
+
+export interface InspectXlsxData {
+  sheets: XlsxSheetInfo[];
+  definedNames: { name: string; ranges: string[] }[];
+  inputCandidates: { sheet: string; range: string; reason: "validation" }[];
+}
+
+export interface FillCell {
+  sheet: string;
+  cell: string;
+  value: FillValue;
+}
+
+export interface FillRows {
+  sheet: string;
+  startRow: number;
+  /** 열 문자 → data 의 키 */
+  columns: Record<string, string>;
+  data: Record<string, FillValue | undefined>[];
+  overflow?: "error" | "insertRows";
+}
+
+export interface PreservedItem<T> {
+  before: Record<string, T>;
+  after: Record<string, T>;
+  same: boolean;
+}
+
+export interface PreservedReport {
+  merges: PreservedItem<string[]>;
+  formulaCells: PreservedItem<number>;
+  conditionalRules: PreservedItem<number>;
+  validations: PreservedItem<string[]>;
+  printArea: PreservedItem<string | null>;
+  printTitles: PreservedItem<string | null>;
+  orientation: PreservedItem<string | null>;
+  fitToWidth: PreservedItem<number | null>;
+  images: PreservedItem<number>;
+  definedNames: PreservedItem<string[]>;
+  package: { lost: string[]; same: boolean };
+  insertedRows: { count: number; at: number | null; same: boolean };
+  allSame: boolean;
+}
+
+export interface FillXlsxData {
+  changedCells: { sheet: string; cell: string }[];
+  preserved: PreservedReport;
+  fullCalcOnLoad: boolean;
+}

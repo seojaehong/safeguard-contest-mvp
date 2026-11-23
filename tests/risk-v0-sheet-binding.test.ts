@@ -1,0 +1,171 @@
+import { describe, expect, it } from "vitest";
+import {
+  HAZARD_ID_MARKER,
+  buildRowDrafts,
+  classifyRows,
+  columnHeaders,
+  proposeSheetBinding,
+  suggestTarget,
+  validateSheetBinding,
+  type SheetBinding
+} from "@/lib/risk-v0/sheet-binding";
+import { FILE_SHA, SCALE_SHEET, TWO_TIER_SHEET, twoTierExtract } from "./fixtures/risk-v0/two-tier-extract";
+
+describe("머리글 사전 — 결정적 후보(사람이 확정)", () => {
+  it("마지막 머리 칸을 먼저 본다", () => {
+    expect(suggestTarget("유해위험요인 파악 / 분류")).toBe("field:hazardCategory");
+    expect(suggestTarget("유해위험요인 파악 / 유해위험요인")).toBe("field:hazard");
+    expect(suggestTarget("현재 위험성 / 가능성\n(빈도)")).toBe("scale:likelihood");
+    expect(suggestTarget("현재 위험성 / 위험성")).toBe("scale:riskLevel");
+    expect(suggestTarget("개선 후\n위험성\n(등급)")).toBe("scale:residualRiskLevel");
+    expect(suggestTarget("위험성 감소대책")).toBe("field:controlMeasure");
+    expect(suggestTarget("현재안전보건조치")).toBe("field:currentControls");
+    expect(suggestTarget("담당자 서명")).toBe("clear");
+    expect(suggestTarget(HAZARD_ID_MARKER)).toBe("hazard_id");
+    expect(suggestTarget("")).toBe("unbound");
+    expect(suggestTarget("비고")).toBe("unbound");
+  });
+});
+
+describe("2단 머리 제안", () => {
+  const extract = twoTierExtract();
+
+  it("머리행 4~5, 자료 6~12(시트 끝), 열 A~P 전부를 제안한다", () => {
+    const proposal = proposeSheetBinding(TWO_TIER_SHEET, extract);
+    expect(proposal.headerRows).toEqual([4, 5]);
+    expect(proposal.dataStartRow).toBe(6);
+    expect(proposal.dataEndRow).toBe(12);
+    expect(proposal.columns.map((c) => c.col)).toEqual("ABCDEFGHIJKLMNOP".split(""));
+    expect(proposal.idColumn).toBeNull();
+  });
+
+  it("세로·가로 병합 머리를 합쳐 경로로 만든다", () => {
+    const headers = columnHeaders(extract, [4, 5], "P");
+    expect(headers.A).toBe("세부 작업명");
+    expect(headers.C).toBe("유해위험요인 파악 / 원인");
+    expect(headers.I).toBe("현재 위험성 / 위험성");
+    expect(headers.O).toBe("");
+  });
+
+  it("같은 원장 칸 후보가 겹치면 뒤 열은 미바인딩으로 둔다", () => {
+    const proposal = proposeSheetBinding(TWO_TIER_SHEET, extract);
+    const targets = Object.fromEntries(proposal.columns.map((c) => [c.col, c.target]));
+    expect(targets).toMatchObject({
+      A: "field:task",
+      B: "field:hazardCategory",
+      C: "field:cause",
+      D: "field:hazard",
+      E: "field:legalRequirement",
+      F: "field:currentControls",
+      G: "scale:likelihood",
+      H: "scale:severity",
+      I: "scale:riskLevel",
+      J: "field:controlMeasure",
+      K: "scale:residualRiskLevel",
+      L: "field:due",
+      M: "field:completedDate",
+      N: "field:owner",
+      O: "unbound",
+      P: "unbound"
+    });
+  });
+});
+
+function binding(): SheetBinding {
+  return proposeSheetBinding(TWO_TIER_SHEET, twoTierExtract());
+}
+
+describe("검증", () => {
+  it("위험요인 열이 없거나 같은 칸이 두 번이면 거부", () => {
+    const b = binding();
+    expect(validateSheetBinding(b)).toEqual([]);
+    const noHazard = { ...b, columns: b.columns.map((c) => (c.target === "field:hazard" ? { ...c, target: "unbound" } : c)) };
+    expect(validateSheetBinding(noHazard).join()).toMatch(/위험요인/);
+    const dup = { ...b, columns: b.columns.map((c) => (c.col === "O" ? { ...c, target: "field:owner" } : c)) };
+    expect(validateSheetBinding(dup).join()).toMatch(/owner/);
+    expect(validateSheetBinding({ ...b, headerRows: [4, 6] }).join()).toMatch(/이어진/);
+    expect(validateSheetBinding({ ...b, dataStartRow: 5 }).join()).toMatch(/자료 시작/);
+  });
+});
+
+describe("행 분류 — 조용한 누락 0", () => {
+  it("시트 1~12행이 전부 한 분류에 들어간다", () => {
+    const rows = classifyRows(twoTierExtract(), binding(), 12);
+    expect(rows.aboveHeader).toEqual([1, 2, 3]);
+    expect(rows.header).toEqual([4, 5]);
+    expect(rows.adopted).toEqual([6, 7, 9, 11]);
+    expect(rows.excluded).toEqual([
+      { row: 8, reason: "빈 행" },
+      { row: 12, reason: "빈 행" }
+    ]);
+    expect(rows.unresolved).toEqual([{ row: 10, reason: "위험요인 문장 없음" }]);
+    expect(rows.outside).toEqual([]);
+    const all = [
+      ...rows.aboveHeader,
+      ...rows.header,
+      ...rows.adopted,
+      ...rows.excluded.map((r) => r.row),
+      ...rows.unresolved.map((r) => r.row),
+      ...rows.outside.map((r) => r.row)
+    ].sort((a, b) => a - b);
+    expect(all).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  });
+
+  it("자료 끝을 줄이면 그 아래 내용 있는 행은 「영역 밖」으로 남는다", () => {
+    const rows = classifyRows(twoTierExtract(), { ...binding(), dataEndRow: 9 }, 12);
+    expect(rows.outside).toEqual([
+      { row: 10, reason: "자료 영역 밖" },
+      { row: 11, reason: "자료 영역 밖" }
+    ]);
+    expect(rows.excluded.map((r) => r.row)).toEqual([8, 12]);
+  });
+});
+
+describe("행 초안 — 바인딩 칸 + 미바인딩 열 원값 전부 보존", () => {
+  it("앵커·칸·척도 원값·모든 열 원값을 남긴다", () => {
+    const drafts = buildRowDrafts(twoTierExtract(), binding(), { fileSha256: FILE_SHA, adoptedRows: [6, 7, 9, 11] });
+    expect(drafts).toHaveLength(4);
+    const first = drafts[0];
+    expect(first.anchor).toEqual({ fileSha256: FILE_SHA, sheet: "합성 작업", row: 6, cell: "D6" });
+    expect(first.fields).toMatchObject({ task: "합성작업", hazardCategory: "기계적 요인", cause: "끼임", hazard: "합성 위험요인 일", controlMeasure: "합성 대책 일" });
+    expect(first.scale).toEqual({ likelihood: 3, severity: null, riskLevel: null, residualRiskLevel: null });
+    expect(Object.keys(first.cells)).toEqual("ABCDEFGHIJKLMNOP".split(""));
+    expect(first.cells.O).toEqual({ raw: null });
+    const second = drafts[1];
+    expect(second.cells.A).toEqual({ raw: "합성작업", mergedFrom: "A6" });
+    expect(second.cells.I).toEqual({ raw: 6, formula: "G7*H7" });
+    expect(drafts.map((d) => d.hazardIdInFile)).toEqual([null, null, null, null]);
+  });
+
+  it("'clear' 열의 값은 어디에도 옮기지 않는다", () => {
+    const b = binding();
+    const cleared = { ...b, columns: b.columns.map((c) => (c.col === "N" ? { ...c, target: "clear" } : c)) };
+    const drafts = buildRowDrafts(twoTierExtract(), cleared, { fileSha256: FILE_SHA, adoptedRows: [9] });
+    expect(drafts[0].cells.N).toBeUndefined();
+    expect(drafts[0].fields.owner ?? "").toBe("");
+    expect(JSON.stringify(drafts)).not.toContain("합성 담당");
+  });
+
+  it("ID 열이 있으면 행마다 읽는다(uuid 가 아니면 null)", () => {
+    const extract = twoTierExtract();
+    for (const row of extract.rows) {
+      const value = row.rowNumber === 5 ? HAZARD_ID_MARKER : row.rowNumber === 6 ? "11111111-2222-4333-8444-555555555555" : row.rowNumber === 7 ? "아무 글자" : null;
+      row.cells.Q = { cell: `Q${row.rowNumber}`, raw: value };
+    }
+    extract.headers.push("Q");
+    const proposal = proposeSheetBinding({ ...TWO_TIER_SHEET, dims: "A1:Q12" }, extract);
+    expect(proposal.idColumn).toBe("Q");
+    expect(proposal.columns.find((c) => c.col === "Q")?.target).toBe("hazard_id");
+    const drafts = buildRowDrafts(extract, proposal, { fileSha256: FILE_SHA, adoptedRows: [6, 7] });
+    expect(drafts.map((d) => d.hazardIdInFile)).toEqual(["11111111-2222-4333-8444-555555555555", null]);
+    expect(drafts[0].cells.Q).toBeUndefined(); // ID 열은 원값으로 다시 싣지 않는다
+  });
+});
+
+describe("시트 분류 기본값", () => {
+  it("머리글이 맞는 시트만 채택 후보, 나머지는 미확인", () => {
+    const proposal = proposeSheetBinding(TWO_TIER_SHEET, twoTierExtract());
+    expect(proposal.score).toBeGreaterThan(8);
+    expect(SCALE_SHEET.name).toBe("Sheet1");
+  });
+});
