@@ -231,6 +231,25 @@ describe("척도 모양별 위험성 수준 규칙(행별 입력 연동)", () =>
     expect(found.has("RQ-C03")).toBe(false);
   });
 
+  it("OPS ②-2 「추가 조치 없음」·「현재 조치 유지」는 결정 기록 — 감소대책·담당·기한 누락(RQ-R02~R04)이 아니다", () => {
+    for (const measure of ["추가 조치 없음", "현재 조치 유지", "추가조치 없음"]) {
+      const input = withScale(OPS);
+      input.actions = [];
+      for (const row of input.rows) {
+        row.scale = {};
+        row.acceptable = "unknown";
+        row.fields = { ...row.fields, controlMeasure: measure, owner: "", due: "" };
+      }
+      const found = ids(input);
+      for (const rule of ["RQ-R02", "RQ-R03", "RQ-R04"] as const) expect(found.has(rule)).toBe(false);
+    }
+    // OPS 가 아니면 같은 글이어도 담당·기한 누락은 그대로 잡는다
+    const three = withScale(THREE);
+    three.actions = [];
+    for (const row of three.rows) row.fields = { ...row.fields, controlMeasure: "추가 조치 없음", owner: "", due: "" };
+    expect(ids(three).has("RQ-R03")).toBe(true);
+  });
+
   it("같은 공란이라도 OPS 가 아니면 RQ-R01(필수)·RQ-R07 이 뜬다 — 입력하면 풀린다", () => {
     const input = withScale(THREE);
     for (const row of input.rows) row.scale = {};

@@ -126,6 +126,9 @@ function shapeOfInput(scale: QualityScaleInput | undefined): ScaleShape {
 }
 
 /** 개선 후 칸은 같은 축 값 목록으로 본다 */
+/** OPS 「추가 조치 없음」·「현재 조치 유지」(KOSHA OPS 가이드 ②-2 기재 예) */
+export const NO_FURTHER_ACTION = /추가\s*조치\s*없음|현재\s*조치\s*유지/u;
+
 const RESIDUAL_OF: Record<string, ScaleAxis> = { likelihood: "residualLikelihood", severity: "residualSeverity", riskLevel: "residualRiskLevel" };
 
 const DONE_STATUS = new Set(["effect_verified"]);
@@ -179,7 +182,9 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     if (!levelless && blank(row.scale.riskLevel)) add("RQ-R01", "required", target, `${where}: 위험성 수준(결정 결과)이 비어 있습니다. 확인 필요`, [B.record37_4, B.share37_3After]);
     if (row.acceptable === "unknown") add("RQ-R09", "warning", target, `${where}: 허용 가능 여부가 정해지지 않았습니다. 확인 필요`);
     if (row.acceptable !== "acceptable" && !hasMeasure) add("RQ-R02", "required", target, `${where}: 허용 가능으로 표시되지 않았는데 감소대책이 없습니다. 확인 필요`, [B.record37_4, B.share37_3After]);
-    if (hasMeasure) {
+    // OPS ②-2 「추가 조치 없음」·「현재 조치 유지」는 결정 기록이다 — 감소대책 담당·기한 누락으로 보지 않는다
+    const noFurtherAction = levelless && actions.length === 0 && NO_FURTHER_ACTION.test(row.fields.controlMeasure ?? "");
+    if (hasMeasure && !noFurtherAction) {
       const ownerKnown = !blank(row.fields.owner) || (actions.length > 0 && actions.every((a) => !blank(a.owner)));
       const dueKnown = !blank(row.fields.due) || (actions.length > 0 && actions.every((a) => !blank(a.dueOn)));
       if (!ownerKnown) add("RQ-R03", "required", target, `${where}: 감소대책 담당이 비어 있습니다. 확인 필요`);

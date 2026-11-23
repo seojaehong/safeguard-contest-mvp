@@ -25,7 +25,8 @@ export type ScaleSpec = {
   /** 행렬표: matrix[가능성 값][중대성 값] = 등급 글자 */
   matrix: Record<string, Record<string, string>> | null;
   gradeLabels: string[];
-  acceptableBoundary: { acceptableGrades?: string[]; maxAcceptableScore?: number } | null;
+  /** conditionalGrades = 허용 여부가 조건에 달린 등급(경계 표시를 비운다 — 사람이 판단) */
+  acceptableBoundary: { acceptableGrades?: string[]; maxAcceptableScore?: number; conditionalGrades?: string[] } | null;
 };
 
 export type ScaleView = ScaleSpec & { shape: ScaleShape; builtin: boolean; note: string };
@@ -45,25 +46,31 @@ const base: Pick<ScaleSpec, "bands" | "matrix" | "gradeLabels" | "acceptableBoun
 
 /** 내장 척도 — 등급 규칙은 scale-registry.ts(gradeOf)가 정본이다. 구간은 그 규칙을 화면에 보이려고 적은 것(시험이 일치를 고정). */
 export const BUILTIN_SPECS: Readonly<Record<ScaleId, ScaleSpec>> = {
-  // KOSHA 「상·중·하 또는 저·중·고」 — 저·고 표기도 받고 등급은 상·중·하로 읽는다(원값 표기는 그대로)
-  three_level_v1: { ...base, key: "three_level_v1", name: "위험성 수준 3단계(상·중·하 / 저·중·고)", method: "3단계 판단법", formula: null, axes: [{ key: "riskLevel", label: "위험성 수준", values: ["상", "중", "하", "고", "저"] }], gradeLabels: ["상", "중", "하"] },
-  // KOSHA 「○ 또는 X 등으로 표시 … 허용가능한지 여부」·「개선이 필요한지 여부를 체크」. 허용 경계는 참고 표시(허용 여부는 사람이 고른다)
+  // KOSHA 3단계: 상·중·하 / 저·중·고 / 빨강·노랑·초록(상=빨강, 중=노랑, 저=초록) — 등급은 상·중·하로 읽고 원값 표기는 그대로.
+  // 기록 양식의 체크 칸 표기(☑□□ 상 중 하)는 읽을 때 체크된 낱말로, 내려받기 때 원래 모양으로 쓴다(checkbox-notation.ts)
+  three_level_v1: { ...base, key: "three_level_v1", name: "위험성 수준 3단계(상·중·하 / 저·중·고 / 빨강·노랑·초록)", method: "3단계 판단법", formula: null, axes: [{ key: "riskLevel", label: "위험성 수준", values: ["상", "중", "하", "고", "저", "빨강", "노랑", "초록"] }], gradeLabels: ["상", "중", "하"] },
+  // KOSHA 체크리스트 양식: 적정(위험이 무시할 수준이거나 적절히 관리) · 보완(개선 필요 → 개선대책·완료일·담당자) · 해당없음. ○·X 표기도 받는다.
+  // 허용 경계는 참고 표시(허용 여부는 사람이 고른다)
   checklist_v1: {
     ...base,
     key: "checklist_v1",
-    name: "체크리스트(○·X / 개선 필요 여부 / 적정·보완·불량)",
+    name: "체크리스트(적정·보완·해당없음 / ○·X)",
     method: "체크리스트법",
     formula: null,
-    axes: [{ key: "riskLevel", label: "점검 결과", values: ["○", "X", "개선 불필요", "개선 필요", "적정", "보완", "불량", "해당없음"] }],
-    acceptableBoundary: { acceptableGrades: ["○", "개선 불필요", "적정"] }
+    axes: [{ key: "riskLevel", label: "점검 결과", values: ["적정", "보완", "해당없음", "○", "X", "개선 불필요", "개선 필요"] }],
+    acceptableBoundary: { acceptableGrades: ["적정", "○", "개선 불필요"] }
   },
+  // KRAS 3×3: 가능성 상(3)·중(2)·하(1) × 중대성 대(3)·중(2)·소(1). 1~2 낮음 · 3~4 보통 · 6~9 높음. 허용 경계는 사업장이 정한다
   kosha_3x3_v1: {
     ...base,
     key: "kosha_3x3_v1",
-    name: "빈도·강도 3×3(곱)",
+    name: "빈도·강도 3×3(KRAS, 곱)",
     method: "빈도·강도법",
     formula: "product",
-    axes: [LIKELIHOOD(3), SEVERITY(3)],
+    axes: [
+      { key: "likelihood", label: "가능성(빈도) 상3·중2·하1", values: range(3) },
+      { key: "severity", label: "중대성(강도) 대3·중2·소1", values: range(3) }
+    ],
     bands: [
       { min: 1, max: 2, grade: "낮음" },
       { min: 3, max: 5, grade: "보통" },
@@ -89,17 +96,26 @@ export const BUILTIN_SPECS: Readonly<Record<ScaleId, ScaleSpec>> = {
   kras_5x4: { ...base, key: "kras_5x4", name: "빈도·강도 5×4(KRAS, 위험성 직접 기재)", method: "빈도·강도법", formula: null, axes: [LIKELIHOOD(5), SEVERITY(4)] },
   direct_v1: { ...base, key: "direct_v1", name: "핵심요인 기술법(OPS)", method: "핵심요인 기술법", formula: null, axes: [] },
   // KOSHA 화학물질: 위험성 = 노출 수준(작업환경측정결과, 없으면 하루 취급량·비산성/휘발성·밀폐/환기로 추정, 1~4) × 유해성(노출기준, 1~4).
-  // 곱은 원문 산식이라 계산하고, 등급 구간·허용 경계는 원문에 없어 비워 둔다(사업장 확인 — 등록부 needsVerification)
+  // 구간: 12~16 매우 높음(허용불가) · 5~11 높음(허용불가) · 3~4 보통(허용 가능 또는 허용 불가능*) · 1~2 낮음(허용가능).
+  // * 위험성 4 중 직업병 유소견자 발생(노출수준 4) 또는 CMR 물질(유해성 4)이면 허용 불가 — 그래서 보통은 경계 표시를 비우고 사람이 판단한다
   chem_4x4: {
     ...base,
     key: "chem_4x4",
-    name: "화학물질 4×4(노출 수준 × 유해성, 등급 사업장 확인)",
+    name: "화학물질 4×4(노출 수준 × 유해성)",
     method: "화학물질 위험성평가",
     formula: "product",
     axes: [
       { key: "likelihood", label: "노출 수준(측정결과·추정)", values: range(4) },
       { key: "severity", label: "유해성(노출기준)", values: range(4) }
-    ]
+    ],
+    bands: [
+      { min: 1, max: 2, grade: "낮음" },
+      { min: 3, max: 4, grade: "보통" },
+      { min: 5, max: 11, grade: "높음" },
+      { min: 12, max: 16, grade: "매우 높음" }
+    ],
+    gradeLabels: ["낮음", "보통", "높음", "매우 높음"],
+    acceptableBoundary: { acceptableGrades: ["낮음"], conditionalGrades: ["보통"] }
   }
 };
 
@@ -168,6 +184,7 @@ export function withinBoundary(spec: ScaleSpec, raw: PhaseRaw): boolean | null {
   const boundary = spec.acceptableBoundary;
   if (!boundary) return null;
   const grade = shapeOf(spec) === "level" && !blank(raw.level) ? String(raw.level).trim() : gradeFor(spec, raw);
+  if (grade !== null && boundary.conditionalGrades?.includes(grade)) return null;
   if (boundary.acceptableGrades?.length && grade !== null) return boundary.acceptableGrades.includes(grade);
   if (typeof boundary.maxAcceptableScore === "number" && computes(spec) && spec.formula !== "matrix") {
     const value = computeLevel(spec, raw.likelihood, raw.severity);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { gradeOf, SCALE_IDS } from "@/lib/risk-v0/scale-registry";
+import { getScale, gradeOf, SCALE_IDS } from "@/lib/risk-v0/scale-registry";
 import { applyRiskInput, BUILTIN_SPECS, computeLevel, gradeFor, shapeOf, specFromRow, validateCustomScale, viewOf, withinBoundary, type ScaleSpec } from "@/lib/risk-v0/scale-spec";
 import { KOGAS_CUSTOM, kogasMatrix } from "./helpers/risk-scale-fixtures";
 
@@ -175,13 +175,35 @@ describe("KOSHA 위험성평가 방법 표기(산업안전포털 kras-method)", 
     expect(gradeFor(spec, { level: "○" })).toBeNull();
   });
 
-  it("화학물질 4×4: 노출 수준 × 유해성 곱은 계산하되 등급은 내지 않는다(사업장 확인)", () => {
+  it("3단계: 빨강·노랑·초록도 같은 등급(상=빨강, 중=노랑, 저=초록), 원값은 그대로", () => {
+    const spec = BUILTIN_SPECS.three_level_v1;
+    expect(gradeFor(spec, { level: "빨강" })).toBe("상");
+    expect(gradeFor(spec, { level: "노랑" })).toBe("중");
+    expect(gradeFor(spec, { level: "초록" })).toBe("하");
+    expect(applyRiskInput(spec, { riskLevel: "초록" }, {}).values.riskLevel).toBe("초록");
+  });
+
+  it("체크리스트: 양식 표준 적정·보완·해당없음이 앞, 적정은 허용 경계 안·보완은 밖·해당없음은 경계 없음", () => {
+    const spec = BUILTIN_SPECS.checklist_v1;
+    expect(spec.axes[0].values.slice(0, 3)).toEqual(["적정", "보완", "해당없음"]);
+    expect(spec.axes[0].values).not.toContain("불량");
+    expect(withinBoundary(spec, { level: "적정" })).toBe(true);
+    expect(withinBoundary(spec, { level: "보완" })).toBe(false);
+  });
+
+  it("화학물질 4×4: 노출 수준 × 유해성 곱, 12~16 매우 높음 · 5~11 높음 · 3~4 보통 · 1~2 낮음", () => {
     const spec = BUILTIN_SPECS.chem_4x4;
     expect(computeLevel(spec, 3, 4)).toBe(12);
-    expect(gradeFor(spec, { likelihood: 3, severity: 4 })).toBeNull();
-    expect(gradeOf("chem_4x4", { likelihood: 3, severity: 4 }).grade).toBeNull();
-    expect(spec.bands).toEqual([]);
-    expect(spec.acceptableBoundary).toBeNull();
+    const cases: [number, number, string][] = [[1, 1, "낮음"], [1, 2, "낮음"], [1, 3, "보통"], [2, 2, "보통"], [1, 4, "보통"], [4, 1, "보통"], [2, 3, "높음"], [3, 3, "높음"], [4, 3, "매우 높음"], [4, 4, "매우 높음"]];
+    for (const [l, s, g] of cases) {
+      expect(gradeOf("chem_4x4", { likelihood: l, severity: s }).grade).toBe(g);
+      expect(gradeFor(spec, { likelihood: l, severity: s })).toBe(g);
+    }
+    expect(getScale("chem_4x4")?.needsVerification).toBe(false);
+    // 낮음 = 허용가능, 높음 이상 = 허용불가, 보통 = 조건부(유소견자·CMR) → 경계 표시를 비운다
+    expect(withinBoundary(spec, { likelihood: 1, severity: 2 })).toBe(true);
+    expect(withinBoundary(spec, { likelihood: 2, severity: 2 })).toBeNull();
+    expect(withinBoundary(spec, { likelihood: 2, severity: 3 })).toBe(false);
     expect(applyRiskInput(spec, { likelihood: 5 }, {}).errors).toHaveLength(1);
   });
 

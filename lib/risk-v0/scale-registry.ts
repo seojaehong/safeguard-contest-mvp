@@ -43,12 +43,17 @@ const SCALES: Readonly<Record<ScaleId, ScaleDefinition>> = {
   kras_5x4: { id: "kras_5x4", method: "빈도·강도 5×4", rawKeys: ["likelihood", "severity"], needsVerification: true, numeric: true },
   direct_v1: { id: "direct_v1", method: "OPS·직접 결정", rawKeys: [], needsVerification: false, numeric: false },
   // KOSHA 화학물질 위험성평가: 노출 수준(측정결과 또는 취급량·비산성/휘발성·밀폐/환기 추정, 1~4) × 유해성(노출기준, 1~4).
-  // 등급 구간·허용 경계는 원문에 없어 사업장 확인 전까지 등급을 내지 않는다.
-  chem_4x4: { id: "chem_4x4", method: "화학물질 위험성평가(노출×유해성)", rawKeys: ["likelihood", "severity"], needsVerification: true, numeric: true }
+  // 등급 구간(KOSHA 화학물질 가이드): 12~16 매우 높음 · 5~11 높음 · 3~4 보통 · 1~2 낮음.
+  chem_4x4: { id: "chem_4x4", method: "화학물질 위험성평가(노출×유해성)", rawKeys: ["likelihood", "severity"], needsVerification: false, numeric: true }
 };
 
-/** 3단계 판단법의 「저·중·고」 표기 — 같은 등급으로 읽는다(원값은 그대로 둔다) */
-const THREE_LEVEL_ALIASES: Readonly<Record<string, "상" | "중" | "하">> = { 상: "상", 중: "중", 하: "하", 고: "상", 저: "하" };
+/** 3단계 판단법 표기 — 상·중·하 / 저·중·고 / 빨강·노랑·초록은 같은 등급으로 읽는다(원값은 그대로 둔다) */
+const THREE_LEVEL_ALIASES: Readonly<Record<string, "상" | "중" | "하">> = { 상: "상", 중: "중", 하: "하", 고: "상", 저: "하", 빨강: "상", 노랑: "중", 초록: "하" };
+
+/** 3단계 표기를 상·중·하로 읽는다. 아니면 null */
+export function threeLevelGrade(value: string): "상" | "중" | "하" | null {
+  return THREE_LEVEL_ALIASES[value.trim()] ?? null;
+}
 
 export function isScaleId(value: unknown): value is ScaleId {
   return typeof value === "string" && (SCALE_IDS as readonly string[]).includes(value);
@@ -82,12 +87,20 @@ export function gradeOf(scaleId: string, raw: RawValues): GradeResult {
       return { grade: null, reason: "직접 결정은 등급 없음(허용 여부만)" };
     case "three_level_v1": {
       const level = typeof raw.level === "string" ? THREE_LEVEL_ALIASES[raw.level.trim()] : undefined;
-      return level ? { grade: level } : { grade: null, reason: "3단계 원값이 상·중·하(저·중·고)가 아님" };
+      return level ? { grade: level } : { grade: null, reason: "3단계 원값이 상·중·하(저·중·고·빨강·노랑·초록)가 아님" };
     }
     case "kosha_3x3_v1": {
       const result = product(raw, [3, 3]);
       if ("reason" in result) return { grade: null, reason: result.reason };
       if (result.score >= 6) return { grade: "높음" };
+      if (result.score >= 3) return { grade: "보통" };
+      return { grade: "낮음" };
+    }
+    case "chem_4x4": {
+      const result = product(raw, [4, 4]);
+      if ("reason" in result) return { grade: null, reason: result.reason };
+      if (result.score >= 12) return { grade: "매우 높음" };
+      if (result.score >= 5) return { grade: "높음" };
       if (result.score >= 3) return { grade: "보통" };
       return { grade: "낮음" };
     }

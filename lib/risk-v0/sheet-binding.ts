@@ -7,6 +7,7 @@
 // 기존 binding.ts(머리 이름 기준, 미바인딩 열을 버림)는 v0 경로 B 용으로 그대로 둔다.
 import type { ExtractXlsxRowsResult, ExtractedXlsxCell, XlsxRaw } from "@/lib/risk-v0/office-contract";
 import { isSha256 } from "@/lib/risk-v0/row";
+import { readCheckbox } from "@/lib/risk-v0/checkbox-notation";
 
 /** 내보낸 파일의 위험요인 ID 열 머리 표지 */
 export const HAZARD_ID_MARKER = "SAFECLAW_HAZARD_ID";
@@ -387,7 +388,8 @@ export function buildRowDrafts(
       if (column.target.startsWith("field:")) {
         draft.fields[column.target.slice("field:".length) as LedgerField] = isBlank(cell?.raw) ? "" : String(cell?.raw);
       } else if (column.target.startsWith("scale:")) {
-        draft.scale[column.target.slice("scale:".length) as ScaleAxis] = cell?.raw ?? null;
+        // 체크 칸 표기(☑□□ 상 중 하)는 체크된 낱말로 읽는다 — 아무것도 체크 안 됐으면 빈 칸. 원문은 cells 에 그대로 남는다
+        draft.scale[column.target.slice("scale:".length) as ScaleAxis] = readCheckbox(cell?.raw ?? null);
       }
     }
     return draft;

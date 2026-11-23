@@ -5,6 +5,8 @@
 //   · 위험요인 ID 는 같은 행, 사용 범위·인쇄영역 밖 열에 머리 표지와 함께 싣는다(인쇄되지 않는다).
 //   · 원장에서 빠진 행은 지우지 않고 ID 열에 표시한다. 사람이 더한 행은 자료 끝 아래에 행을 넣어 추가한다.
 import type { FillCell, FillRows, FillValue, XlsxRaw } from "@/lib/risk-v0/office-contract";
+import { parseCheckbox, readCheckbox, writeCheckbox } from "@/lib/risk-v0/checkbox-notation";
+import { threeLevelGrade } from "@/lib/risk-v0/scale-registry";
 import {
   HAZARD_ID_MARKER,
   colToNumber,
@@ -18,6 +20,13 @@ import {
 } from "@/lib/risk-v0/sheet-binding";
 
 export const MISSING_ROW_MARK = "SAFECLAW: 원장에 없음";
+
+/** 체크 칸 낱말 맞추기 — 같은 글이거나 3단계 표기 별칭(상·고·빨강 등)이 같은 등급이면 같은 칸 */
+function sameGrade(label: string, next: string): boolean {
+  if (label === next) return true;
+  const a = threeLevelGrade(label);
+  return a !== null && a === threeLevelGrade(next);
+}
 
 export type WritebackRow = {
   hazardId: string | null;
@@ -100,6 +109,19 @@ export function planWriteback(input: {
       if (next === undefined) continue;
       const before = row.cells[column.col] ?? { raw: null };
       if (text(next) === text(before.raw)) continue;
+      // 체크 칸 표기(☑□□ 상 중 하) — 체크된 낱말이 같으면 그대로, 다르면 원래 모양에서 체크만 옮긴다. 낱말을 못 찾으면 충돌
+      const checkbox = column.target.startsWith("scale:") && typeof before.raw === "string" && parseCheckbox(before.raw) ? before.raw : null;
+      if (checkbox !== null) {
+        if (text(next) === text(readCheckbox(checkbox))) continue;
+        const toggled = before.formula === undefined && !before.mergedFrom ? writeCheckbox(checkbox, next, sameGrade) : null;
+        if (toggled === null) {
+          conflicts.push({ row: row.anchorRow, col: column.col, reason: before.formula !== undefined ? "수식 칸이라 쓰지 않음" : before.mergedFrom ? `병합 칸(${before.mergedFrom})의 일부라 쓰지 않음` : `체크 칸 표기에 「${text(next)}」 칸이 없어 쓰지 않음` });
+          continue;
+        }
+        cells.push({ sheet: sheetName, cell: `${column.col}${row.anchorRow}`, value: toggled });
+        counts.updatedCells++;
+        continue;
+      }
       if (before.mergedFrom) {
         conflicts.push({ row: row.anchorRow, col: column.col, reason: `병합 칸(${before.mergedFrom})의 일부라 쓰지 않음` });
         continue;
