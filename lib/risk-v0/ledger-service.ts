@@ -6,10 +6,11 @@
 //   클라이언트가 보낸 회차·파일·평가 id 가 범위 밖이면 「없음」(404)이다.
 // ★ 저장 경로·sha256·크기는 서버(DB id)·작업자 응답에서만 온다. 브라우저 값은 쓰지 않는다.
 // ★ 사이트 AI 호출 0. 바인딩 후보는 머리글 사전, 확정은 사람.
+import { ACTION_TRANSITIONS, CONTROL_STAGES, transitionError } from "@/lib/risk-v0/action-status";
 import { artifactPath, assertStoragePath, sourcePath, type RiskFileStore } from "@/lib/risk-v0/file-store";
 import { matchHazardIds, type IdMatchResult } from "@/lib/risk-v0/id-match";
 import { assertLedgerScope, LedgerScopeError, type LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
-import { LedgerStoreError, type AssessmentRow, type BindingRow, type CycleRow, type DecisionRow, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
+import { LedgerStoreError, type AssessmentRow, type BindingRow, type ActionRow, type CycleRow, type DecisionRow, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
 import type { ExtractXlsxRowsResult, FillXlsxData, InspectXlsxData, XlsxRaw, XlsxSheetInfo } from "@/lib/risk-v0/office-contract";
 import type { OfficeJobRequest, OfficeJobSuccess } from "@/lib/risk-v0/office-worker-client";
 import {
@@ -799,6 +800,75 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           throw storeErrorToService(error);
         });
       return { decision };
+    },
+
+    /** 조치(FR-07) — 평가 행의 감소대책 1:N. 대책 단계(control_stage)는 사람이 고른다(품질 점검 RQ-R06 의 근거). 확정 회차에도 추가할 수 있다(013 'actions'). */
+    async addAction(userId: string, scope: Scope, input: { assessmentId: string; measure: unknown; controlStage?: unknown; owner?: unknown; dueOn?: unknown; previousActionId?: string | null; note?: unknown }) {
+      await guard(userId, scope);
+      const row = (await store.getAssessment(scope, input.assessmentId)) ?? notFound("평가 행");
+      await cycleIn(scope, row.cycle_id);
+      const measure = String(input.measure ?? "").trim();
+      if (!measure || measure.length > 1000) throw new LedgerServiceError(400, "BAD_INPUT", "감소대책(1~1000자)이 필요하다");
+      const stage = input.controlStage === undefined || input.controlStage === null || input.controlStage === "" ? null : input.controlStage;
+      if (stage !== null && !(CONTROL_STAGES as readonly unknown[]).includes(stage)) throw new LedgerServiceError(400, "BAD_INPUT", "대책 단계는 elimination·engineering·administrative·ppe");
+      const dueOn = String(input.dueOn ?? "").trim() || null;
+      if (dueOn && !ISO_DATE.test(dueOn)) throw new LedgerServiceError(400, "BAD_INPUT", "기한은 YYYY-MM-DD");
+      if (input.previousActionId) (await store.getAction(scope, input.previousActionId)) ?? notFound("전 조치");
+      const action = await store
+        .insertAction(scope, {
+          cycle_id: row.cycle_id,
+          assessment_id: row.id,
+          previous_action_id: input.previousActionId || null,
+          measure,
+          control_stage: stage as ActionRow["control_stage"],
+          owner: String(input.owner ?? "").trim().slice(0, 100),
+          due_on: dueOn,
+          note: String(input.note ?? "").slice(0, 2000),
+          created_by: userId
+        })
+        .catch((error) => {
+          throw storeErrorToService(error);
+        });
+      return { action };
+    },
+
+    /** 조치 상태 바꾸기 = ra_action_events 한 줄 추가(초안·확정 모두 이 길 하나). 허용 전이만, 이전 상태는 서버가 읽은 값. */
+    async changeActionStatus(userId: string, scope: Scope, input: { actionId: string; toStatus: unknown; evidenceRefs?: unknown; checkedBy?: unknown; checkedOn?: unknown; note?: unknown; expectedFrom?: unknown }) {
+      await guard(userId, scope);
+      const action = (await store.getAction(scope, input.actionId)) ?? notFound("조치");
+      if (input.expectedFrom !== undefined && input.expectedFrom !== action.status) throw new LedgerServiceError(409, "STATUS_CHANGED", "조치의 현재 상태가 바뀌었다(다시 불러와서)");
+      const evidence = Array.isArray(input.evidenceRefs) ? input.evidenceRefs.map((v) => String(v ?? "").trim()).filter(Boolean) : [];
+      if (evidence.length > 10 || evidence.some((v) => v.length > 500)) throw new LedgerServiceError(400, "BAD_INPUT", "증빙은 한 번에 10개, 각 500자 이내");
+      const checkedBy = String(input.checkedBy ?? "").trim() || null;
+      const checkedOn = String(input.checkedOn ?? "").trim() || null;
+      const existing = Array.isArray(action.evidence_refs) ? action.evidence_refs.length : 0;
+      const error = transitionError({ from: action.status, to: input.toStatus, existingEvidence: existing, newEvidence: evidence.length, checkedBy, checkedOn });
+      if (error) throw new LedgerServiceError(422, "BAD_TRANSITION", error);
+      const event = await store
+        .insertActionEvent(scope, {
+          cycle_id: action.cycle_id,
+          action_id: action.id,
+          from_status: action.status,
+          to_status: input.toStatus as ActionRow["status"],
+          evidence_refs: evidence as unknown as Json,
+          checked_by: input.toStatus === "effect_verified" ? checkedBy : null,
+          checked_on: input.toStatus === "effect_verified" ? checkedOn : null,
+          note: String(input.note ?? "").slice(0, 2000),
+          created_by: userId
+        })
+        .catch((e) => {
+          throw storeErrorToService(e);
+        });
+      return { event, action: await store.getAction(scope, action.id) };
+    },
+
+    async listActions(userId: string, scope: Scope, cycleId: string) {
+      await guard(userId, scope);
+      await cycleIn(scope, cycleId);
+      const [actions, events] = await Promise.all([store.listActions(scope, cycleId), store.listActionEvents(scope, cycleId)]);
+      return {
+        actions: actions.map((a) => ({ ...a, allowedNext: ACTION_TRANSITIONS[a.status], events: events.filter((e) => e.action_id === a.id) }))
+      };
     },
 
     async listDecisions(userId: string, scope: Scope, cycleId: string) {

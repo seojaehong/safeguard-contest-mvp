@@ -242,3 +242,71 @@ describe("회의 결정(FR-06) — 누가·언제·사유", () => {
     expect((await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId, measuresCompletedOn: "2026-11-23", confirmedByName: "x", overrideReason: "x" })).status).toBe(409);
   });
 });
+
+// ── 조치 상태 ───────────────────────────────────────────────
+
+describe("조치 상태(FR-07) — ra_action_events 이력으로만, 허용 전이만", () => {
+  async function actionOn(ctx: Ctx) {
+    const cycleId = await newCycle(ctx, "2026 정기");
+    const rowId = await addRow(ctx, cycleId, { hazard: "합성 위험요인" });
+    const res = await ctx.api(USER_A, "POST", "actions", { ...A, assessmentId: rowId, measure: "합성 방호덮개 설치", controlStage: "engineering", owner: "합성 담당", dueOn: "2026-12-31" });
+    expect(res.status).toBe(201);
+    return { cycleId, rowId, actionId: (res.body.action as { id: string }).id };
+  }
+  const move = (ctx: Ctx, actionId: string, body: Record<string, unknown>) => ctx.api(USER_A, "POST", "action-events", { ...A, actionId, ...body });
+
+  it("예정→진행→증빙 제출→효과 확인, 단계마다 이력 한 줄", async () => {
+    const ctx = setup();
+    const { cycleId, actionId } = await actionOn(ctx);
+    expect((await move(ctx, actionId, { toStatus: "in_progress" })).status).toBe(201);
+    expect((await move(ctx, actionId, { toStatus: "evidence_submitted", evidenceRefs: ["합성 사진 1"] })).status).toBe(201);
+    const done = await move(ctx, actionId, { toStatus: "effect_verified", checkedBy: "합성 확인자", checkedOn: "2026-11-23" });
+    expect(done.status).toBe(201);
+    expect(done.body.action).toMatchObject({ status: "effect_verified", effect_checked_by: "합성 확인자" });
+    const list = await ctx.api(USER_A, "GET", "actions", {}, `${QA}&cycleId=${cycleId}`);
+    const action = (list.body.actions as { events: { from_status: string; to_status: string; created_by: string }[]; allowedNext: string[] }[])[0];
+    expect(action.events.map((e) => `${e.from_status}>${e.to_status}`)).toEqual(["planned>in_progress", "in_progress>evidence_submitted", "evidence_submitted>effect_verified"]);
+    expect(action.events.every((e) => e.created_by === USER_A)).toBe(true);
+    expect(action.allowedNext).toEqual(["redo"]);
+  });
+
+  it("허용 밖 전이·증빙 없는 제출·확인자 없는 효과 확인은 422, 이력이 남지 않는다", async () => {
+    const ctx = setup();
+    const { actionId } = await actionOn(ctx);
+    expect((await move(ctx, actionId, { toStatus: "effect_verified", checkedBy: "x", checkedOn: "2026-11-23" })).status).toBe(422);
+    expect((await move(ctx, actionId, { toStatus: "on_hold" })).status).toBe(422);
+    await move(ctx, actionId, { toStatus: "in_progress" });
+    expect((await move(ctx, actionId, { toStatus: "evidence_submitted" })).status).toBe(422);
+    await move(ctx, actionId, { toStatus: "evidence_submitted", evidenceRefs: ["합성 점검표"] });
+    expect((await move(ctx, actionId, { toStatus: "effect_verified" })).status).toBe(422);
+    expect(ctx.ledger.tables.actionEvents).toHaveLength(2);
+  });
+
+  it("화면이 본 상태와 지금 상태가 다르면 409(동시 수정)", async () => {
+    const ctx = setup();
+    const { actionId } = await actionOn(ctx);
+    await move(ctx, actionId, { toStatus: "in_progress" });
+    expect((await move(ctx, actionId, { toStatus: "evidence_submitted", evidenceRefs: ["x"], expectedFrom: "planned" })).status).toBe(409);
+  });
+
+  it("확정 회차의 조치도 이력으로 상태를 바꾼다 · 단계 입력 검사 · 다른 조직 403", async () => {
+    const ctx = setup();
+    const { cycleId, rowId, actionId } = await actionOn(ctx);
+    await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자", overrideReason: "합성 사유" });
+    expect((await move(ctx, actionId, { toStatus: "in_progress" })).status).toBe(201);
+    expect((await ctx.api(USER_A, "POST", "actions", { ...A, assessmentId: rowId, measure: "합성", controlStage: "magic" })).status).toBe(400);
+    expect((await ctx.api(USER_B, "POST", "action-events", { ...A, actionId, toStatus: "evidence_submitted", evidenceRefs: ["x"] })).status).toBe(403);
+    expect((await ctx.api(USER_A, "POST", "action-events", { ...A, actionId: randomUUID(), toStatus: "in_progress" })).status).toBe(404);
+  });
+
+  it("조치 단계가 보호구뿐인 허용 불가 행은 품질 점검 RQ-R06", async () => {
+    const ctx = setup();
+    const cycleId = await newCycle(ctx, "2026 정기");
+    const rowId = await addRow(ctx, cycleId, { hazard: "합성 위험요인" });
+    await ctx.api(USER_A, "PATCH", `assessments/${rowId}`, { ...A, acceptable: "unacceptable" });
+    await ctx.api(USER_A, "POST", "actions", { ...A, assessmentId: rowId, measure: "합성 보안경 지급", controlStage: "ppe", owner: "합성", dueOn: "2026-12-01" });
+    const ids = ruleIds((await ctx.api(USER_A, "GET", "quality", {}, `${QA}&cycleId=${cycleId}`)).body);
+    expect(ids.has("RQ-R06")).toBe(true);
+    expect(ids.has("RQ-R02")).toBe(false); // 조치 행이 있으면 대책 있음
+  });
+});

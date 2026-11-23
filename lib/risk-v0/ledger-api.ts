@@ -66,6 +66,40 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
             }))
           }
         };
+      case "POST actions":
+        return {
+          status: 201,
+          body: {
+            ok: true,
+            ...(await service.addAction(userId, scopeOf(body), {
+              assessmentId: str(body.assessmentId),
+              measure: body.measure,
+              controlStage: body.controlStage,
+              owner: body.owner,
+              dueOn: body.dueOn,
+              previousActionId: str(body.previousActionId) || null,
+              note: body.note
+            }))
+          }
+        };
+      case "GET actions":
+        return { status: 200, body: { ok: true, ...(await service.listActions(userId, scopeOf(query), str(query.cycleId))) } };
+      case "POST action-events":
+        return {
+          status: 201,
+          body: {
+            ok: true,
+            ...(await service.changeActionStatus(userId, scopeOf(body), {
+              actionId: str(body.actionId),
+              toStatus: body.toStatus,
+              evidenceRefs: body.evidenceRefs,
+              checkedBy: body.checkedBy,
+              checkedOn: body.checkedOn,
+              note: body.note,
+              expectedFrom: body.expectedFrom
+            }))
+          }
+        };
       case "GET decisions":
         return { status: 200, body: { ok: true, ...(await service.listDecisions(userId, scopeOf(query), str(query.cycleId))) } };
       case "GET quality":
