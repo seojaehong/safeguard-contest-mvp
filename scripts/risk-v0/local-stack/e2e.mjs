@@ -170,6 +170,40 @@ const badMove = await api(tokenA, "POST", "action-events", { ...A, actionId, toS
 check("허용 밖 전이 422", badMove.status === 422 && badMove.body.code === "BAD_TRANSITION", badMove.body.code);
 const actions = await api(tokenA, "GET", "actions", null, q(A, { cycleId: cycle1 }));
 check("조치 이력 3줄", actions.body.actions?.[0]?.events?.length === 3, actions.body.actions?.[0]?.events?.map((e) => `${e.from_status}>${e.to_status}`));
+// 보류(015 on_hold): 확정 회차에 새 조치 → 예정→보류 → (보류→증빙 제출 422) → 보류→진행
+const holdAct = await api(tokenA, "POST", "actions", { ...A, assessmentId: rows1[1].id, measure: "합성: 국소배기 설치(예산 대기)", controlStage: "engineering", owner: "합성 설비팀", dueOn: "2026-11-10" });
+const holdId = holdAct.body.action?.id;
+const held = await api(tokenA, "POST", "action-events", { ...A, actionId: holdId, toStatus: "on_hold", note: "합성: 예산 대기" });
+const holdList = await api(tokenA, "GET", "actions", null, q(A, { cycleId: cycle1 }));
+const heldItem = (holdList.body.actions ?? []).find((a) => a.id === holdId);
+check("보류: 예정→보류(DB check 6상태·트리거 갱신), 보류 중 다음 = 예정·진행", holdAct.status === 201 && held.status === 201 && heldItem?.status === "on_hold" && JSON.stringify(heldItem?.allowedNext) === JSON.stringify(["planned", "in_progress"]), { add: holdAct.status, held: `${held.status} ${held.body.code ?? ""}`, status: heldItem?.status, next: heldItem?.allowedNext });
+const holdBad = await api(tokenA, "POST", "action-events", { ...A, actionId: holdId, toStatus: "evidence_submitted", evidenceRefs: ["합성"] });
+const holdBack = await api(tokenA, "POST", "action-events", { ...A, actionId: holdId, toStatus: "in_progress" });
+check("보류: 보류→증빙 제출 422 · 보류→진행 201", holdBad.status === 422 && holdBack.status === 201 && holdBack.body.action?.status === "in_progress", { bad: `${holdBad.status} ${holdBad.body.code ?? ""}`, back: holdBack.status });
+
+// ── 확정 화면 입력칸만으로 사유 없이 확정(화면이 부르는 경로 그대로) ──
+const c3 = await api(tokenA, "POST", "cycles", { ...A, cycleLabel: `${label} 입력칸`, assessmentType: "ad_hoc" });
+const cycle3 = c3.body.cycle?.id;
+const r3a = await api(tokenA, "POST", "assessments", { ...A, cycleId: cycle3, fields: { task: "합성 작업", hazard: "합성: 지게차 후진 충돌", controlMeasure: "합성: 후방 경보기", owner: "합성 물류팀", due: "2026-12-31" }, scale: { riskLevel: "Ⅲ" } });
+const r3b = await api(tokenA, "POST", "assessments", { ...A, cycleId: cycle3, fields: { task: "합성 작업", hazard: "합성: 통로 적재물" }, scale: { riskLevel: "Ⅰ" } });
+const q3a = await api(tokenA, "GET", "quality", null, q(A, { cycleId: cycle3 }));
+const req3a = [...new Set((q3a.body.findings ?? []).filter((f) => f.level === "required").map((f) => f.ruleId))].sort();
+check("입력칸 회차: 남은 필수 = 실시 시기·담당자·참여·허용 미정 행 대책 없음", JSON.stringify(req3a) === JSON.stringify(["RQ-C01", "RQ-C02", "RQ-P01", "RQ-R02"]), req3a);
+const fill3 = [
+  await api(tokenA, "PATCH", `cycles/${cycle3}`, { ...A, conductedFrom: "2026-11-03", conductedTo: "2026-11-20", personInCharge: "안전관리자" }),
+  await api(tokenA, "PATCH", `assessments/${r3a.body.assessmentId}`, { ...A, acceptable: "unacceptable" }),
+  await api(tokenA, "PATCH", `assessments/${r3b.body.assessmentId}`, { ...A, acceptable: "acceptable" }),
+  await api(tokenA, "POST", "decisions", { ...A, cycleId: cycle3, assessmentId: r3b.body.assessmentId, meetingKind: "final", meetingOn: "2026-11-20", status: "adopted", decision: "합성: 현 상태 유지", confirmedByName: "합성 확인자", basis: "합성 회의록 1쪽" }),
+  await api(tokenA, "POST", "participation", { ...A, cycleId: cycle3, stage: "risk_determination", method: "site_walkthrough", heldAt: "2026-11-05", participantCount: 4, participantRoles: "지게차 운전원" })
+];
+const q3b = await api(tokenA, "GET", "quality", null, q(A, { cycleId: cycle3 }));
+const confirm3 = await api(tokenA, "POST", "confirm", { ...A, cycleId: cycle3, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자" });
+const stored3 = await api(tokenA, "GET", "assessments", null, q(A, { cycleId: cycle3 }));
+check(
+  "입력칸만 채우면 필수 0 → 사유 없이 확정(confirm_reason 비어 있음)",
+  fill3.every((r) => r.status === 200 || r.status === 201) && q3b.body.summary?.required === 0 && confirm3.status === 200 && confirm3.body.quality?.reasonRecorded === false && stored3.body.cycle?.confirm_reason === null,
+  { fills: fill3.map((r) => r.status), required: q3b.body.summary?.required, confirm: `${confirm3.status} ${confirm3.body.code ?? ""}`, policy: confirm3.body.quality?.policy, reason: stored3.body.cycle?.confirm_reason ?? null }
+);
 
 const exp = await api(tokenA, "POST", "exports", { ...A, cycleId: cycle1 });
 check("같은 서식 내려받기(작업자 fill)", exp.status === 201, exp.status === 201 ? { idColumn: exp.body.plan.idColumn, counts: exp.body.plan.counts, conflicts: exp.body.plan.conflicts.length, allSame: exp.body.preserved.allSame } : exp.body);

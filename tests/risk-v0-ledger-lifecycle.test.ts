@@ -211,6 +211,39 @@ describe("확정 — 품질 점검을 서버가 다시 계산해 확정 기록�
   });
 });
 
+describe("확정 화면 입력칸(실시 시기·담당자·허용 여부·회의 결정·참여)만으로 사유 없이 확정 — 두 정책", () => {
+  for (const policy of ["reason", "block"] as const) {
+    it(`${policy}: 화면이 부르는 경로로 칸을 채우면 필수 0, 사유 없이 확정되고 confirm_reason 은 비어 있다`, async () => {
+      const ctx = setup(policy);
+      const cycleId = await newCycle(ctx, "2026 정기");
+      // 서식에서 온 행(위험성 수준이 있음): 대책이 있는 행 하나 + 대책 없는 행 하나(허용 여부가 미정이면 RQ-R02 필수)
+      const withMeasure = await addRow(ctx, cycleId, { hazard: "합성 위험요인 1", controlMeasure: "합성 대책", owner: "합성 담당", due: "2026-12-31" }, { riskLevel: 6 });
+      const noMeasure = await addRow(ctx, cycleId, { hazard: "합성 위험요인 2" }, { riskLevel: 2 });
+      const q = async () => (await ctx.api(USER_A, "GET", "quality", {}, `${QA}&cycleId=${cycleId}`)).body as { summary: { required: number }; findings: { ruleId: string; level: string }[] };
+      const before = await q();
+      expect(new Set(before.findings.filter((f) => f.level === "required").map((f) => f.ruleId))).toEqual(new Set(["RQ-C01", "RQ-C02", "RQ-P01", "RQ-R02"]));
+      const blocked = await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자" });
+      expect(blocked.status).toBe(422);
+
+      // 화면 「확정 전 기록」 · 표의 행별 허용 여부 · 「회의 결정」 · 6번 참여 기록과 같은 요청
+      expect((await ctx.api(USER_A, "PATCH", `cycles/${cycleId}`, { ...A, conductedFrom: "2026-11-01", conductedTo: "2026-11-20", personInCharge: "안전관리자" })).status).toBe(200);
+      expect((await ctx.api(USER_A, "PATCH", `assessments/${withMeasure}`, { ...A, acceptable: "unacceptable" })).status).toBe(200);
+      expect((await ctx.api(USER_A, "PATCH", `assessments/${noMeasure}`, { ...A, acceptable: "acceptable" })).status).toBe(200);
+      expect((await ctx.api(USER_A, "POST", "decisions", { ...A, cycleId, assessmentId: noMeasure, meetingKind: "final", meetingOn: "2026-11-20", status: "adopted", decision: "현 상태 유지", confirmedByName: "합성 확인자", basis: "합성 회의록 1쪽" })).status).toBe(201);
+      expect((await ctx.api(USER_A, "POST", "participation", { ...A, cycleId, stage: "risk_determination", method: "site_walkthrough", heldAt: "2026-11-05", participantCount: 4, participantRoles: "지게차 운전원" })).status).toBe(201);
+      expect((await q()).summary.required).toBe(0);
+
+      const ok = await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자" });
+      expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+      expect(ok.body.quality).toMatchObject({ policy, reasonRecorded: false, summary: { required: 0 } });
+      const cycle = ctx.ledger.tables.cycles.find((c) => c.id === cycleId)! as unknown as { confirm_reason: string | null; confirm_quality: { reasonRequired: boolean }; conducted_from: string; person_in_charge: string };
+      expect(cycle.confirm_reason).toBeNull();
+      expect(cycle.confirm_quality.reasonRequired).toBe(false);
+      expect(cycle).toMatchObject({ conducted_from: "2026-11-01", person_in_charge: "안전관리자" });
+    });
+  }
+});
+
 describe("회의 결정(FR-06) — 누가·언제·사유", () => {
   it("초안 회차에 결정을 남기고(만든 사람·시각은 서버), 확정 뒤에는 409", async () => {
     const ctx = setup();

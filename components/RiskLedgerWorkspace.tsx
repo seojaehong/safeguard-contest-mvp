@@ -49,7 +49,9 @@ const TARGET_OPTIONS: { value: TargetKey; label: string }[] = [
 
 type Site = { id: string; name: string };
 type Org = { id: string; name: string; sites: Site[] };
-type Cycle = { id: string; cycle_label: string; status: string; assessment_type: string };
+type Cycle = { id: string; cycle_label: string; status: string; assessment_type: string; conducted_from?: string | null; conducted_to?: string | null; person_in_charge?: string | null };
+type Acceptable = "acceptable" | "unacceptable" | "unknown";
+type DecisionItem = { id: string; assessment_id: string | null; meeting_kind: "pre" | "final" | null; meeting_on: string | null; status: string; decision: string; confirmed_by_name: string; basis: string };
 type Column = { col: string; header: string; target: TargetKey };
 type RowRef = { row: number; reason: string };
 type Proposal = {
@@ -64,12 +66,29 @@ type Proposal = {
 };
 type SheetDecision = { name: string; status: "adopted" | "excluded" | "unknown"; reason?: string };
 type Registered = { sourceFile: { id: string; file_name: string; sha256: string }; sheetDecisions: SheetDecision[]; proposals: Proposal[]; reusedPreviousBinding: boolean };
-type Assessment = { id: string; hazardId: string | null; anchorRow: number | null; fields: Record<string, string>; scale: Record<string, unknown> };
+type Assessment = { id: string; hazardId: string | null; anchorRow: number | null; acceptable: Acceptable; fields: Record<string, string>; scale: Record<string, unknown> };
 type Finding = { ruleId: string; level: "required" | "warning"; message: string; basis: { ref: string }[] };
 type Quality = { policy: "reason" | "block"; summary: { required: number; warning: number }; findings: Finding[] };
 type ActionItem = { id: string; assessment_id: string; measure: string; owner: string; due_on: string | null; status: ActionStatus; allowedNext: ActionStatus[]; events: unknown[] };
 type ParticipationItem = { id: string; stage: string; method: string; held_at: string; participant_count: number; participant_roles: string };
 type SharingItem = { id: string; timing: string; method: string; shared_at: string; audience: string; audience_count: number | null };
+
+const ACCEPTABLE_OPTIONS: { key: Acceptable; label: string }[] = [
+  { key: "unknown", label: "미정" },
+  { key: "acceptable", label: "허용 가능" },
+  { key: "unacceptable", label: "허용 불가" }
+];
+// 회의 결정(FR-06) — 013 ra_decisions.status 네 값. 허용 여부와는 따로 입력한다(결정에서 허용 여부를 추론하지 않는다).
+const DECISION_STATUSES = [
+  { key: "adopted", label: "채택" },
+  { key: "modified", label: "수정 채택" },
+  { key: "deferred", label: "다음 회의로 미룸" },
+  { key: "rejected", label: "기각" }
+] as const;
+const MEETING_KINDS = [
+  { key: "pre", label: "사전 회의" },
+  { key: "final", label: "최종 회의" }
+] as const;
 
 const labelOf = (list: readonly { key: string; label: string }[], key: string) => list.find((x) => x.key === key)?.label ?? key;
 // 저장된 시각(UTC)을 KST 날짜로 보인다 — 날짜만 넣은 값은 KST 0시로 저장된다
@@ -141,6 +160,10 @@ export function RiskLedgerWorkspace() {
   const [sharing, setSharing] = useState<SharingItem[]>([]);
   const [partDraft, setPartDraft] = useState({ stage: PARTICIPATION_STAGES[0].key as string, method: PARTICIPATION_METHODS[0].key as string, heldAt: "", participantCount: "", participantRoles: "", workerRepParticipated: "" });
   const [shareDraft, setShareDraft] = useState({ timing: SHARING_TIMINGS[0].key as string, method: SHARING_METHODS[0].key as string, sharedAt: "", audience: "", audienceCount: "" });
+  // 확정 전 기록 칸 — 실시 시기·담당자(시행규칙 제37조의4제1항제1호). 저장은 PATCH cycles(빈 칸 = 지움이라 회차 값을 먼저 채워 둔다)
+  const [recordDraft, setRecordDraft] = useState({ conductedFrom: "", conductedTo: "", personInCharge: "" });
+  const [decisionList, setDecisionList] = useState<DecisionItem[]>([]);
+  const [decisionDraft, setDecisionDraft] = useState({ meetingKind: "final", meetingOn: "", assessmentId: "", status: "adopted", decision: "", confirmedByName: "", basis: "" });
 
   const cycle = cycles.find((c) => c.id === cycleId) ?? null;
 
@@ -173,8 +196,39 @@ export function RiskLedgerWorkspace() {
 
   async function refreshAssessments(id = cycleId) {
     if (!scope || !id) return;
-    const data = await call<{ assessments: Assessment[] }>("GET", "assessments", undefined, { ...scope, cycleId: id });
+    const data = await call<{ cycle: Cycle; assessments: Assessment[] }>("GET", "assessments", undefined, { ...scope, cycleId: id });
     setAssessments([...data.assessments].sort((a, b) => (a.anchorRow ?? 1e9) - (b.anchorRow ?? 1e9)));
+    setRecordDraft({ conductedFrom: data.cycle.conducted_from ?? "", conductedTo: data.cycle.conducted_to ?? "", personInCharge: data.cycle.person_in_charge ?? "" });
+  }
+
+  async function saveRecord() {
+    if (!scope || !cycleId) return;
+    await run("record", async () => {
+      const data = await call<{ cycle: Cycle }>("PATCH", `cycles/${cycleId}`, { ...scope, ...recordDraft });
+      setRecordDraft({ conductedFrom: data.cycle.conducted_from ?? "", conductedTo: data.cycle.conducted_to ?? "", personInCharge: data.cycle.person_in_charge ?? "" });
+      setMessage({ tone: "ok", text: "실시 시기·담당자를 저장했습니다." });
+      await refreshLifecycle();
+    });
+  }
+
+  // 허용 여부는 사람이 행마다 정한다(척도 값·회의 결정에서 추론하지 않는다 — FR-06)
+  async function setAcceptable(row: Assessment, acceptable: Acceptable) {
+    if (!scope) return;
+    await run("acceptable", async () => {
+      await call("PATCH", `assessments/${row.id}`, { ...scope, acceptable });
+      setAssessments((all) => all.map((a) => (a.id === row.id ? { ...a, acceptable } : a)));
+      await refreshLifecycle();
+    });
+  }
+
+  async function addDecision() {
+    if (!scope || !cycleId) return;
+    await run("decision", async () => {
+      await call("POST", "decisions", { ...scope, cycleId, ...decisionDraft, assessmentId: decisionDraft.assessmentId || null });
+      setDecisionDraft({ ...decisionDraft, decision: "", basis: "" });
+      setMessage({ tone: "ok", text: "회의 결정을 기록했습니다." });
+      await refreshLifecycle();
+    });
   }
 
   function chooseCycle(id: string) {
@@ -194,13 +248,15 @@ export function RiskLedgerWorkspace() {
   async function refreshLifecycle(id = cycleId) {
     if (!scope || !id) return;
     const q = { ...scope, cycleId: id };
-    const [qual, act, rec] = await Promise.all([
+    const [qual, act, rec, dec] = await Promise.all([
       call<Quality>("GET", "quality", undefined, q),
       call<{ actions: ActionItem[] }>("GET", "actions", undefined, q),
-      call<{ participation: ParticipationItem[]; sharing: SharingItem[] }>("GET", "records", undefined, q)
+      call<{ participation: ParticipationItem[]; sharing: SharingItem[] }>("GET", "records", undefined, q),
+      call<{ decisions: DecisionItem[] }>("GET", "decisions", undefined, q)
     ]);
     setQuality({ policy: qual.policy, summary: qual.summary, findings: qual.findings });
     setActions(act.actions);
+    setDecisionList(dec.decisions);
     setParticipation(rec.participation);
     setSharing(rec.sharing);
   }
@@ -453,7 +509,7 @@ export function RiskLedgerWorkspace() {
           <h2>3. 원장({assessments.length}행)</h2>
           <div className={styles.scroll}>
             <table className={styles.table}>
-              <thead><tr><th>행</th><th>작업</th><th>유해·위험요인</th><th>위험성</th><th>담당자</th><th>위험요인 ID</th></tr></thead>
+              <thead><tr><th>행</th><th>작업</th><th>유해·위험요인</th><th>위험성</th><th>허용 여부</th><th>담당자</th><th>위험요인 ID</th></tr></thead>
               <tbody>
                 {assessments.map((a) => (
                   <tr key={a.id}>
@@ -461,6 +517,15 @@ export function RiskLedgerWorkspace() {
                     <td>{a.fields.task}</td>
                     <td>{a.fields.hazard}</td>
                     <td>{cellText(a.scale.riskLevel)}</td>
+                    <td>
+                      {cycle.status !== "confirmed" ? (
+                        <select aria-label={`${a.anchorRow ?? "추가"}행 허용 여부`} value={a.acceptable} onChange={(e) => void setAcceptable(a, e.target.value as Acceptable)} disabled={Boolean(busy)}>
+                          {ACCEPTABLE_OPTIONS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+                        </select>
+                      ) : (
+                        labelOf(ACCEPTABLE_OPTIONS, a.acceptable)
+                      )}
+                    </td>
                     <td>{a.fields.owner}</td>
                     <td className={styles.mono}>{a.hazardId ? a.hazardId.slice(0, 8) : <span className={styles.muted}>확정 때 발급</span>}</td>
                   </tr>
@@ -468,6 +533,57 @@ export function RiskLedgerWorkspace() {
               </tbody>
             </table>
           </div>
+          {cycle.status !== "confirmed" && assessments.length > 0 ? (
+            <fieldset className={styles.fieldset} data-testid="risk-confirm-record">
+              <legend>확정 전 기록 — 실시 시기·담당자(시행규칙 제37조의4제1항)</legend>
+              <div className={styles.bar}>
+                <label className={styles.field}><span>실시 시작일</span><input type="date" value={recordDraft.conductedFrom} onChange={(e) => setRecordDraft({ ...recordDraft, conductedFrom: e.target.value })} /></label>
+                <label className={styles.field}><span>실시 끝날</span><input type="date" value={recordDraft.conductedTo} onChange={(e) => setRecordDraft({ ...recordDraft, conductedTo: e.target.value })} /></label>
+                <label className={styles.field}><span>평가 담당자</span><input value={recordDraft.personInCharge} maxLength={100} onChange={(e) => setRecordDraft({ ...recordDraft, personInCharge: e.target.value })} placeholder="예: 안전관리자" /></label>
+                <button type="button" onClick={saveRecord} disabled={Boolean(busy)}>실시 시기·담당자 저장</button>
+              </div>
+            </fieldset>
+          ) : null}
+          {cycle.status !== "confirmed" && assessments.length > 0 ? (
+            <fieldset className={styles.fieldset} data-testid="risk-decision">
+              <legend>회의 결정(상태·확인자·근거 — 허용 여부는 위 표에서 행마다)</legend>
+              <div className={styles.bar}>
+                <label className={styles.field}>
+                  <span>회의</span>
+                  <select value={decisionDraft.meetingKind} onChange={(e) => setDecisionDraft({ ...decisionDraft, meetingKind: e.target.value })}>
+                    {MEETING_KINDS.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
+                  </select>
+                </label>
+                <label className={styles.field}><span>회의일</span><input type="date" value={decisionDraft.meetingOn} onChange={(e) => setDecisionDraft({ ...decisionDraft, meetingOn: e.target.value })} /></label>
+                <label className={styles.field}>
+                  <span>결정 대상</span>
+                  <select value={decisionDraft.assessmentId} onChange={(e) => setDecisionDraft({ ...decisionDraft, assessmentId: e.target.value })}>
+                    <option value="">회차 전체</option>
+                    {assessments.map((a) => <option key={a.id} value={a.id}>{a.anchorRow ?? "추가"}행 · {cellText(a.fields.hazard)}</option>)}
+                  </select>
+                </label>
+                <label className={styles.field}>
+                  <span>결정</span>
+                  <select value={decisionDraft.status} onChange={(e) => setDecisionDraft({ ...decisionDraft, status: e.target.value })}>
+                    {DECISION_STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                  </select>
+                </label>
+                <label className={styles.field}><span>결정 내용</span><input value={decisionDraft.decision} maxLength={2000} onChange={(e) => setDecisionDraft({ ...decisionDraft, decision: e.target.value })} /></label>
+                <label className={styles.field}><span>결정 확인자</span><input value={decisionDraft.confirmedByName} maxLength={100} onChange={(e) => setDecisionDraft({ ...decisionDraft, confirmedByName: e.target.value })} /></label>
+                <label className={styles.field}><span>결정 근거</span><input value={decisionDraft.basis} maxLength={2000} onChange={(e) => setDecisionDraft({ ...decisionDraft, basis: e.target.value })} placeholder="예: 회의록 2쪽" /></label>
+                <button type="button" onClick={addDecision} disabled={!decisionDraft.confirmedByName.trim() || !decisionDraft.basis.trim() || Boolean(busy)}>결정 기록</button>
+              </div>
+              {decisionList.length ? (
+                <ul className={styles.findings}>
+                  {decisionList.map((d) => (
+                    <li key={d.id}>
+                      결정 · {labelOf(DECISION_STATUSES, d.status)} · {d.meeting_kind ? labelOf(MEETING_KINDS, d.meeting_kind) : "회의 미기재"} {d.meeting_on ?? ""} · {d.assessment_id ? `${assessments.find((a) => a.id === d.assessment_id)?.anchorRow ?? "추가"}행` : "회차 전체"} · {d.decision} · 확인 {d.confirmed_by_name} · 근거 {d.basis}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </fieldset>
+          ) : null}
           {cycle.status !== "confirmed" && assessments.length > 0 ? (
             <div className={styles.bar}>
               <label className={styles.field}><span>감소대책 완료일</span><input type="date" value={completedOn} onChange={(e) => setCompletedOn(e.target.value)} /></label>
@@ -485,6 +601,9 @@ export function RiskLedgerWorkspace() {
               >
                 회차 확정(ID 발급)
               </button>
+              {quality && quality.summary.required > 0 && quality.policy === "block" ? (
+                <p className={styles.error}>필수 점검 {quality.summary.required}건이 남아 확정할 수 없습니다. 4번 목록의 칸을 채워 주십시오.</p>
+              ) : null}
             </div>
           ) : null}
           {assessments.length > 0 ? (
