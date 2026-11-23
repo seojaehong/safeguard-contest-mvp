@@ -444,7 +444,7 @@ describe("browser evidence reconciliation", () => {
         sourceSha: "1".repeat(40),
         sourceIdentity: fixtureIdentity.sourceIdentity,
         status: "pass",
-        counts: { pageFiles: 38, componentFiles: 31 },
+        counts: { pageFiles: 39, componentFiles: 32 },
         coverageIssues: 0,
         violationCount: 0,
       };
@@ -476,7 +476,7 @@ describe("browser evidence reconciliation", () => {
       sourceSha: source.sourceSha,
       sourceIdentity: source.sourceIdentity,
       status: "pass",
-      counts: { pageFiles: 38, componentFiles: 31 },
+      counts: { pageFiles: 39, componentFiles: 32 },
       coverageIssues: 0,
       violationCount: 0,
     };
@@ -490,7 +490,7 @@ describe("browser evidence reconciliation", () => {
       }
     })()`);
     expect(validate(staticAudit.counts)).toBe("accepted");
-    for (const counts of [{ pageFiles: 33, componentFiles: 24 }, { pageFiles: 38, componentFiles: 30 }]) {
+    for (const counts of [{ pageFiles: 33, componentFiles: 24 }, { pageFiles: 38, componentFiles: 30 }, { pageFiles: 38, componentFiles: 31 }]) {
       expect(String(validate(counts))).toContain("Static audit prerequisite failed:");
     }
   }, 30_000);
@@ -508,7 +508,7 @@ describe("browser evidence reconciliation", () => {
       sourceSha: source.sourceSha,
       sourceIdentity: source.sourceIdentity,
       status: "pass",
-      counts: { pageFiles: 38, componentFiles: 31 },
+      counts: { pageFiles: 39, componentFiles: 32 },
       coverageIssues: 0,
       violationCount: 0,
     };
@@ -561,7 +561,7 @@ describe("browser evidence reconciliation", () => {
       sourceSha: verifiedSourceSha,
       sourceIdentity,
       status: "pass",
-      counts: { pageFiles: 38, componentFiles: 31 },
+      counts: { pageFiles: 39, componentFiles: 32 },
       coverageIssues: 0,
       violationCount: 0,
     };
@@ -603,7 +603,7 @@ describe("browser evidence reconciliation", () => {
       sourceSha: source.sourceSha,
       sourceIdentity: source.sourceIdentity,
       status: "fail",
-      counts: { pageFiles: 38, componentFiles: 31 },
+      counts: { pageFiles: 39, componentFiles: 32 },
       coverageIssues: 0,
       violationCount: 1,
     };

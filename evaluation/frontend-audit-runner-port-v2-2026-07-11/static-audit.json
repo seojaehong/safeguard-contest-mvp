@@ -1,12 +1,12 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-01T10:54:24.913Z",
-  "sourceSha": "2ba8547cdd2f7cc9c2a5b72c4d0c3b0b6bd087d8",
-  "sourceIdentity": "12dd144309843aaa2eee6e16f5a624bd57219c0d6decab31e070b66f1d4fe8c2",
+  "generatedAt": "2026-11-23T10:05:28.553Z",
+  "sourceSha": "4c8bd112016060bf6125133fbb04e49566b91b18",
+  "sourceIdentity": "35c4eacf513bdecd06bef5d4788468cb2d0ed2f0a33caaf60074b53a849e6b21",
   "status": "pass",
   "counts": {
-    "pageFiles": 38,
-    "componentFiles": 31,
+    "pageFiles": 39,
+    "componentFiles": 32,
     "cssLines": 24976,
     "importantDeclarations": 0
   },
@@ -86,6 +86,7 @@
       "/tools/leave",
       "/tools/leave/advanced",
       "/tools/leave/settlement",
+      "/tools/risk-ledger",
       "/tools/video-check"
     ],
     "missingRoutes": [],
