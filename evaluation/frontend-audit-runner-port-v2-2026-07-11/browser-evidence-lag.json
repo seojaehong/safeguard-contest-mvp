@@ -16,5 +16,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "/tools/risk-ledger(RiskLedgerWorkspace) 6단계 — 품질 점검 목록·확정 사유·조치 상태·참여/공유 입력 추가(플래그 뒤, 기존 라우트 화면 변화 없음). 브라우저 매트릭스 미재생성 — 로컬 Playwright 390px 가로 넘침 없음 확인, 병합 전 재생성",
     "recordedAt": "2026-11-23"
+  },
+  {
+    "sourceIdentity": "021c7b84dc70f33a4bbd3e62587a4f89ed2468560a5a759ea6bea282ce10a5af",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger(RiskLedgerWorkspace) 확정 단계 입력칸(실시 시기·담당자·행별 허용 여부·회의 결정)·조치 보류 상태(플래그 뒤, 기존 라우트 화면 변화 없음). 브라우저 매트릭스 미재생성 — 로컬 Playwright 390px 가로 넘침 없음 확인, 병합 전 재생성",
+    "recordedAt": "2026-11-23"
   }
 ]
