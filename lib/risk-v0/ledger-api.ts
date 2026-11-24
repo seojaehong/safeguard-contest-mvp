@@ -1,10 +1,13 @@
 // /api/risk-v0/ledger/[...action] 라우터 — Next 와 분리해 시험한다. 인증(사용자 id)은 route.ts 가 끝낸 뒤 들어온다.
+import { parseHazardSuggestQuery, suggestHazards, type HazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
 import { LedgerScopeError } from "@/lib/risk-v0/ledger-scope";
 import { LedgerServiceError, toErrorResponse, type LedgerService, type SaveBindingInput } from "@/lib/risk-v0/ledger-service";
 import { OfficeJobError } from "@/lib/risk-v0/office-worker-client";
 
 export type LedgerApiRequest = { method: string; segments: string[]; query: URLSearchParams; body: unknown };
 export type LedgerApiResponse = { status: number; body: Record<string, unknown> };
+/** 원장 밖 참고 조회(service role 전용 표). 없으면 그 경로는 503 */
+export type LedgerApiExtras = { hazards?: HazardSuggestionReader };
 
 /** 기능 플래그 — 꺼져 있으면 경로 자체가 없는 것처럼(404). 홈·기존 경로 노출은 바꾸지 않는다. */
 export function riskLedgerEnabled(env: Record<string, string | undefined>): boolean {
@@ -23,13 +26,16 @@ function scopeOf(source: Record<string, unknown>) {
   return { organizationId: str(source.organizationId), siteId: str(source.siteId) };
 }
 
-export async function handleLedgerApi(service: LedgerService, userId: string, request: LedgerApiRequest): Promise<LedgerApiResponse> {
+export async function handleLedgerApi(service: LedgerService, userId: string, request: LedgerApiRequest, extras: LedgerApiExtras = {}): Promise<LedgerApiResponse> {
   const body = record(request.body);
   const query = Object.fromEntries(request.query.entries());
   const [action, id] = request.segments;
   const route = `${request.method} ${action ?? ""}${id ? "/:id" : ""}`;
   try {
     switch (route) {
+      case "GET hazard-suggestions":
+        if (!extras.hazards) return { status: 503, body: { ok: false, code: "UNCONFIGURED", message: "위험요인 참고표 연결 전입니다." } };
+        return { status: 200, body: { ok: true, ...(await suggestHazards(extras.hazards, parseHazardSuggestQuery(query))) } };
       case "GET context":
         return { status: 200, body: { ok: true, ...(await service.context(userId)) } };
       case "GET cycles":
