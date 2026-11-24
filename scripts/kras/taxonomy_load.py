@@ -31,7 +31,8 @@ for r in json.load(open(F, encoding="utf-8")):
         "kras_proc_cd": tgt.get("proc_cd"), "proc": r.get("proc"), "task": r.get("task"), "hazard": r["hazard"], "risk_class": r.get("risk_class"),
         "measures": [str(x) for x in r.get("measures") or []], "legal_basis": [str(x) for x in r.get("legal_basis") or []],
         "sources": [str(x) for x in r.get("sources") or []], "sif_refs": [str(x) for x in r.get("sif_refs") or []],
-        "verify": json.dumps(r.get("verify") or {}, ensure_ascii=False), "status": st, "note": r.get("note"),
+        "verify": json.dumps(r.get("verify") or {}, ensure_ascii=False), "status": st,
+        "note": "; ".join(x for x in [r.get("note"), ("KRAS 매핑: " + ", ".join(map(str, r["kras_map"]))) if r.get("kras_map") else None] if x) or None,
     })
 print("적재 대상", len(rows), "| 제외(기각)", skipped, "| 확인대기", sum(1 for x in rows if x["status"] == "확인대기"))
 if TARGET == "prod" and not healthy():
