@@ -1,14 +1,16 @@
 // 천장크레인 모델 사업장 견본 3종(tests/fixtures/risk-v0/crane-cases.ts)을 실제 위험성평가 모듈에 흘린다.
 //   척도 해석(scale-spec) · 행 입력(applyRiskInput) · 품질 점검(quality) · 회차 비교(compare) · 법정 기록 입력(legal-records).
-// 기대값은 견본 요약 쪽의 숫자다. 모듈이 견본을 그대로 못 받는 곳은 「현재 동작」으로 고정하고 it.todo 로 남긴다.
+// 기대값은 견본 요약 쪽의 숫자다. 2026-11-24 todo 5건(조건부 허용 등록·조건부 허용 값·도급 공동평가·확인주기·체크리스트 적합/부적합)을 통과 시험으로 바꿨다.
 import { describe, expect, it } from "vitest";
 
 import { compareRevisions } from "@/lib/risk-v0/compare";
-import { parseParticipation, parseSharing } from "@/lib/risk-v0/legal-records";
+import { parseContractAssessmentMode, parseParticipation, parseSharing } from "@/lib/risk-v0/legal-records";
+import { splitCycleOwner as splitCycleOwnerCell, splitPhaseTriple } from "@/lib/risk-v0/multi-value";
 import { evaluateQuality, parseLooseDate, type QualityFinding, type QualityInput, type QualityRowInput, type QualityScaleInput } from "@/lib/risk-v0/quality";
-import type { RiskV0Acceptable, RiskV0Row } from "@/lib/risk-v0/row";
+import { RISK_V0_ACCEPTABLE, type RiskV0Acceptable, type RiskV0Row } from "@/lib/risk-v0/row";
 import { gradeOf } from "@/lib/risk-v0/scale-registry";
 import { applyRiskInput, BUILTIN_SPECS, computeLevel, gradeFor, suggestScale, validateCustomScale, withinBoundary, type ScaleSpec } from "@/lib/risk-v0/scale-spec";
+import { LEDGER_FIELDS, suggestTarget } from "@/lib/risk-v0/sheet-binding";
 import {
   CASE_A_CONDITIONAL_GRADES,
   CASE_A_ROWS,
@@ -63,24 +65,25 @@ const blankDash = (text: string) => (text.trim() === "—" ? "" : text);
 
 // ── 사례 A: 빈도·강도법 5×4 ─────────────────────────────
 
-/** 「1·4·4」 → 가능성·중대성·위험성 */
+/** 「1·4·4」 → 가능성·중대성·위험성(lib 다중값 분리) */
 function parseAfter(text: string): { likelihood: number; severity: number; risk: number } {
-  const [likelihood, severity, risk] = text.split("·").map((v) => Number(v.trim()));
-  return { likelihood, severity, risk };
+  const triple = splitPhaseTriple(text);
+  if (!triple) throw new Error(`개선 후 칸 「${text}」을 나눌 수 없다`);
+  return { likelihood: triple.likelihood, severity: triple.severity, risk: triple.riskLevel };
 }
 
 const specA = () => registered(CASE_A_SCALE, "custom-5x4-conditional");
-/** 조건부 등급을 명세에 직접 넣은 판(chem_4x4 와 같은 방식). 등록 검사(validateCustomScale)는 이 칸을 받지 않는다 */
+/** 조건부 등급을 명세에 직접 넣은 판(chem_4x4 와 같은 방식). 등록 검사로 넣는 판은 아래 「조건부 허용 등급을 받아」 시험 */
 const specAWithConditional = (): ScaleSpec => {
   const spec = specA();
   return { ...spec, acceptableBoundary: { ...spec.acceptableBoundary, conditionalGrades: [...CASE_A_CONDITIONAL_GRADES] } };
 };
 
-/** 사람이 정한 허용 여부 — 허용 불가 등급이면 unacceptable, 조건부(8)는 세 값 중 맞는 것이 없어 unknown */
+/** 사람이 정한 허용 여부 — 허용 불가 등급이면 unacceptable, 조건부(8)는 conditional(조건부 허용) */
 function acceptableA(spec: ScaleSpec, row: CaseARow): RiskV0Acceptable {
   const grade = gradeFor(spec, { likelihood: row.likelihood, severity: row.severity });
   if (grade !== null && (CASE_A_UNACCEPTABLE_GRADES as readonly string[]).includes(grade)) return "unacceptable";
-  if (grade !== null && (CASE_A_CONDITIONAL_GRADES as readonly string[]).includes(grade)) return "unknown";
+  if (grade !== null && (CASE_A_CONDITIONAL_GRADES as readonly string[]).includes(grade)) return "conditional";
   return "acceptable";
 }
 
@@ -213,7 +216,7 @@ describe("사례 A — 빈도·강도법 5×4(곱) 12행", () => {
     expect(countBy(before, (x) => String(x))).toEqual({ false: 9, null: 3 });
   });
 
-  it("현재 동작 고정: 등록 검사를 거친 척도는 조건부 등급을 몰라 8점을 「경계 밖」으로 본다", () => {
+  it("조건부 등급 없이 등록한 척도는 8점을 「경계 밖」으로 본다(조건부는 등록 때 conditionalGrades 로 넣어야 한다)", () => {
     const spec = specA();
     expect(spec.acceptableBoundary).toEqual({ acceptableGrades: ["매우낮음", "낮음"] });
     expect(withinBoundary(spec, { likelihood: 2, severity: 4 })).toBe(false);
@@ -221,20 +224,67 @@ describe("사례 A — 빈도·강도법 5×4(곱) 12행", () => {
     expect(afterOutside).toEqual([3]);
   });
 
-  it.todo("자체 척도 등록(validateCustomScale)이 조건부 허용 등급(8 보통)을 받는다 — 지금은 acceptableGrades·maxAcceptableScore 만 받는다");
-  it.todo("행 허용 여부(acceptable)에 「조건부 허용」 값이 있다 — 지금은 acceptable·unacceptable·unknown 셋뿐이라 8점 행은 unknown 으로 둔다");
+  it("자체 척도 등록(validateCustomScale)이 조건부 허용 등급(8 보통)을 받아, 8점을 경계 밖이 아니라 「판단 보류(null)」로 둔다", () => {
+    const spec = registered({ ...CASE_A_SCALE, conditionalGrades: [...CASE_A_CONDITIONAL_GRADES] }, "custom-5x4-conditional");
+    expect(spec.acceptableBoundary).toEqual({ acceptableGrades: ["매우낮음", "낮음"], conditionalGrades: ["보통"] });
+    expect(withinBoundary(spec, { likelihood: 2, severity: 4 })).toBeNull();
+    const after = CASE_A_ROWS.map((r) => withinBoundary(spec, parseAfter(r.after)));
+    expect(countBy(after, (x) => String(x))).toEqual({ true: 11, null: 1 });
+    // 조건부 등급은 등급 글자 중에서, 허용 등급과 겹치지 않게
+    expect(validateCustomScale({ ...CASE_A_SCALE, conditionalGrades: ["없는 등급"] }).errors).toContain("조건부 허용 등급은 등급 글자 중에서 고른다");
+    expect(validateCustomScale({ ...CASE_A_SCALE, conditionalGrades: ["낮음"] }).errors).toContain("조건부 허용 등급은 허용 등급과 겹치지 않게 고른다");
+    // 수준 고르기 척도도 같은 칸을 받는다
+    const level = registered({ name: "3단계(중 조건부)", shape: "level", axes: [{ label: "수준", values: ["상", "중", "하"] }], acceptableGrades: ["하"], conditionalGrades: ["중"] }, "custom-level-conditional");
+    expect(level.acceptableBoundary).toEqual({ acceptableGrades: ["하"], conditionalGrades: ["중"] });
+    expect(withinBoundary(level, { level: "중" })).toBeNull();
+  });
 
-  it("척도 제안은 내장 kras_5x4(계산·등급 없음)를 고른다 — 판단 기준 구간은 자체 척도로 따로 등록해야 한다", () => {
+  it("행 허용 여부(acceptable)에 「조건부 허용」(conditional) 값이 있다 — 8점 행(No.6·7·11)은 conditional, 허용 여부 미정(RQ-R09)이 아니다", () => {
+    expect(RISK_V0_ACCEPTABLE).toEqual(["acceptable", "unacceptable", "conditional", "unknown"]);
+    const spec = specA();
+    expect(CASE_A_ROWS.filter((r) => acceptableA(spec, r) === "conditional").map((r) => r.no)).toEqual([6, 7, 11]);
+    const findings = evaluateQuality({
+      cycle: { conductedFrom: SYNTHETIC_DATE, personInCharge: "안전관리자" },
+      scales: [scaleInput(spec, "s-a")],
+      rows: CASE_A_ROWS.map((r) => qualityRowA(spec, r)),
+      actions: [],
+      participation: [],
+      sharing: [],
+      today: TODAY
+    });
+    expect(findings.some((f) => f.ruleId === "RQ-R09")).toBe(false);
+  });
+
+  it("병합 셀 「1·4·4」(개선 후 가능성·중대성·위험성)을 다중값으로 나눈다 — 칸 수가 다르거나 숫자가 아니면 나누지 않는다", () => {
+    expect(splitPhaseTriple("1·4·4")).toEqual({ likelihood: 1, severity: 4, riskLevel: 4 });
+    expect(splitPhaseTriple(" 2 · 4 · 8 ")).toEqual({ likelihood: 2, severity: 4, riskLevel: 8 });
+    expect(splitPhaseTriple("1·4")).toBeNull();
+    expect(splitPhaseTriple("상·중·하")).toBeNull();
+    expect(CASE_A_ROWS.every((r) => splitPhaseTriple(r.after) !== null)).toBe(true);
+  });
+
+  it("척도 제안은 내장 kras_5x4 를 고르고, 내장 5×4 는 곱으로 위험성을 계산해 등급(KOSHA GUIDE X-14-2014 표4 후보 구간)을 낸다", () => {
     const columns = [
       { header: "가능성", target: "scale:likelihood", samples: CASE_A_ROWS.map((r) => r.likelihood) },
       { header: "중대성", target: "scale:severity", samples: CASE_A_ROWS.map((r) => r.severity) },
       { header: "위험성", target: "scale:riskLevel", samples: CASE_A_ROWS.map((r) => r.risk) }
     ];
     expect(suggestScale(columns)?.id).toBe("kras_5x4");
-    expect(computeLevel(BUILTIN_SPECS.kras_5x4, 4, 4)).toBeNull();
+    const kras = BUILTIN_SPECS.kras_5x4;
+    expect(computeLevel(kras, 4, 4)).toBe(16);
+    for (const row of CASE_A_ROWS) expect(computeLevel(kras, row.likelihood, row.severity), `No.${row.no}`).toBe(row.risk);
+    // 개선 전 16점 2 · 12점 3 · 9점 4 · 8점 3 → 매우높음 2 · 약간높음 7 · 보통 3
+    expect(countBy(CASE_A_ROWS, (r) => gradeFor(kras, r))).toEqual({ 매우높음: 2, 약간높음: 7, 보통: 3 });
+    // 등록부(gradeOf)와 명세 구간이 같은 등급을 낸다
+    expect(gradeOf("kras_5x4", { likelihood: 5, severity: 3 }).grade).toBe("높음");
+    expect(gradeOf("kras_5x4", { likelihood: 2, severity: 4 }).grade).toBe(gradeFor(kras, { likelihood: 2, severity: 4 }));
+    // 8점(보통)은 조건부 — 경계 표시를 비운다
+    expect(withinBoundary(kras, { likelihood: 2, severity: 4 })).toBeNull();
+    expect(withinBoundary(kras, { likelihood: 1, severity: 4 })).toBe(true);
+    expect(withinBoundary(kras, { likelihood: 3, severity: 3 })).toBe(false);
   });
 
-  it("품질 점검: 행 결과는 조건부 3행(No.6·7·11)의 허용 여부 미정뿐, 회차는 「이행 후 확인」 참여 기록 없음 1건", () => {
+  it("품질 점검: 행 결과는 연도 없는 기한 12행(RQ-R10)뿐, 회차는 「이행 후 확인」 참여 기록 없음 1건", () => {
     const spec = specA();
     const records = recordsA();
     for (const r of [...records.participation, ...records.sharing]) expect("errors" in r ? r.errors : []).toEqual([]);
@@ -250,14 +300,13 @@ describe("사례 A — 빈도·강도법 5×4(곱) 12행", () => {
       today: TODAY
     };
     const findings = evaluateQuality(input);
-    expect(rowRuleCounts(findings)).toEqual({ "RQ-R09": 3 });
-    expect(rowsOf(findings, "RQ-R09")).toEqual(["A-6", "A-7", "A-11"]);
+    expect(rowRuleCounts(findings)).toEqual({ "RQ-R10": 12 });
     const cycleFindings = findings.filter((f) => f.target.kind === "cycle");
     expect(cycleFindings.map((f) => f.ruleId)).toEqual(["RQ-P02"]);
     expect(cycleFindings[0].message).toContain("이행 후 허용 수준 확인");
   });
 
-  it("현재 동작 고정: 연도 없는 기한(「12. 15.」「'27. 1. 31.」「즉시」)은 날짜로 읽지 않아 기한 경과 점검(RQ-R08)에서 빠진다", () => {
+  it("연도 없는 기한(「12. 15.」「'27. 1. 31.」「즉시」)은 날짜로 짐작하지 않고(RQ-R08 제외), 「기한 형식 확인 필요」(RQ-R10)로 따로 알린다", () => {
     expect(CASE_A_ROWS.map((r) => parseLooseDate(r.due))).toEqual(CASE_A_ROWS.map(() => null));
     const spec = specA();
     const findings = evaluateQuality({
@@ -270,6 +319,28 @@ describe("사례 A — 빈도·강도법 5×4(곱) 12행", () => {
       today: "2028-01-01"
     });
     expect(findings.some((f) => f.ruleId === "RQ-R08")).toBe(false);
+    const r10 = findings.filter((f) => f.ruleId === "RQ-R10");
+    expect(r10.map((f) => (f.target.kind === "row" ? f.target.assessmentId : ""))).toEqual(CASE_A_ROWS.map((r) => `A-${r.no}`));
+    for (const f of r10) {
+      expect(f.level).toBe("warning");
+      expect(f.message).toContain("기한 형식 확인 필요");
+      expect(f.message).not.toMatch(/적법|위법|불법|합법/u);
+    }
+    expect(r10.find((f) => f.target.kind === "row" && f.target.assessmentId === "A-6")?.message).toContain("「즉시」");
+    // 완료일이 있으면 알리지 않는다
+    const done = evaluateQuality({
+      cycle: { conductedFrom: SYNTHETIC_DATE, personInCharge: "안전관리자" },
+      scales: [scaleInput(spec, "s-a")],
+      rows: CASE_A_ROWS.map((r) => {
+        const row = qualityRowA(spec, r);
+        return { ...row, fields: { ...row.fields, completedDate: "2026-12-01" } };
+      }),
+      actions: [],
+      participation: [],
+      sharing: [],
+      today: "2028-01-01"
+    });
+    expect(done.some((f) => f.ruleId === "RQ-R10")).toBe(false);
   });
 
   it("개선 전·후를 두 회차로 넣으면 compareRevisions 가 12행 모두 위험성 감소로 낸다(합계 128 → 48, -80)", () => {
@@ -290,10 +361,11 @@ describe("사례 A — 빈도·강도법 5×4(곱) 12행", () => {
 
 // ── 사례 B: 3단계 판단법(도급 공동평가) ───────────────────
 
-/** 「매일/ 수급인반장」 → 확인주기·담당 */
+/** 「매일/ 수급인반장」 → 확인주기·담당(lib 다중값 분리) */
 function splitCycleOwner(text: string): { checkCycle: string; owner: string } {
-  const [checkCycle, owner] = text.split("/").map((v) => v.trim());
-  return { checkCycle, owner };
+  const split = splitCycleOwnerCell(text);
+  if (!split) throw new Error(`확인주기/담당 칸 「${text}」을 나눌 수 없다`);
+  return split;
 }
 
 const specB3 = () => registered({ name: "3단계(상·중 허용불가)", shape: "level", axes: [{ label: "위험성 수준", values: ["상", "중", "하"] }], acceptableGrades: [...CASE_B_ACCEPTABLE_LEVELS] }, "custom-three-level");
@@ -366,8 +438,60 @@ describe("사례 B — 위험성 수준 3단계 판단법, 도급인·수급인 
     }
   });
 
-  it.todo("도급인·수급인 공동평가 여부와 소속별 참여 인원을 회차·참여 기록에 남긴다(고시 제5조②~④)");
-  it.todo("확인주기(매일·주 1회·작업 전 등)를 감소대책 칸으로 받는다 — 지금은 기한(due)만 있다");
+  it("도급인·수급인 공동평가 여부(회차)와 소속별 참여 인원(참여 기록)을 남긴다(고시 제5조②~④) — 이름은 받지 않는다", () => {
+    expect(parseContractAssessmentMode("joint")).toEqual({ value: "joint" });
+    expect(parseContractAssessmentMode("separate")).toEqual({ value: "separate" });
+    expect(parseContractAssessmentMode("")).toEqual({ value: null });
+    expect("error" in parseContractAssessmentMode("공동")).toBe(true);
+
+    const parsed = parseParticipation({
+      stage: "hazard_identification",
+      method: "site_walkthrough",
+      heldAt: SYNTHETIC_DATE,
+      participantCount: CASE_B_JOINT.contractorWorkers + CASE_B_JOINT.principalWorkers,
+      participantRoles: "수급인 정비원 · 도급인 설비보전",
+      principalWorkerCount: CASE_B_JOINT.principalWorkers,
+      contractorWorkerCount: CASE_B_JOINT.contractorWorkers,
+      workerRepRequested: null,
+      workerRepParticipated: null
+    });
+    expect("value" in parsed).toBe(true);
+    if ("value" in parsed) {
+      expect(parsed.value.principal_worker_count).toBe(2);
+      expect(parsed.value.contractor_worker_count).toBe(3);
+    }
+    // 소속별 인원 합이 참여 인원보다 많으면 거절
+    const over = parseParticipation({ stage: "hazard_identification", method: "site_walkthrough", heldAt: SYNTHETIC_DATE, participantCount: 4, principalWorkerCount: 2, contractorWorkerCount: 3 });
+    expect("errors" in over && over.errors.map((e) => e.field)).toEqual(["contractorWorkerCount"]);
+  });
+
+  it("확인주기(매일·작업 전 등)를 감소대책 칸(checkCycle)으로 받는다 — 「매일/ 수급인반장」 합친 칸은 나눠 넣고, 확인주기는 기한(RQ-R04)을 채우지 않는다", () => {
+    expect(LEDGER_FIELDS).toContain("checkCycle");
+    expect(suggestTarget("확인주기")).toBe("field:checkCycle");
+    expect(suggestTarget("점검 주기")).toBe("field:checkCycle");
+    expect(splitCycleOwnerCell("매일/ 수급인반장")).toEqual({ checkCycle: "매일", owner: "수급인반장" });
+    expect(splitCycleOwnerCell("매일")).toBeNull();
+    const rows: QualityRowInput[] = CASE_B_ROWS.map((r) => ({
+      id: `B-${r.no}`,
+      hazardId: null,
+      anchorRow: r.no + 3,
+      scaleId: "s-b",
+      acceptable: (CASE_B_ACCEPTABLE_LEVELS as readonly string[]).includes(r.before) ? "acceptable" : "unacceptable",
+      fields: { task: r.task, hazard: r.hazard, controlMeasure: r.measure, ...splitCycleOwner(r.cycleOwner) },
+      scale: { riskLevel: r.before, residualRiskLevel: r.after }
+    }));
+    expect(rows.map((r) => r.fields.checkCycle)).toEqual(["매일", "작업전", "작업전", "작업전", "작업중", "작업중", "작업중", "종료시"]);
+    const findings = evaluateQuality({
+      cycle: { conductedFrom: SYNTHETIC_DATE, personInCharge: "설비보전" },
+      scales: [scaleInput(BUILTIN_SPECS.three_level_v1, "s-b")],
+      rows,
+      actions: [],
+      participation: [],
+      sharing: [],
+      today: TODAY
+    });
+    expect(rowRuleCounts(findings)).toEqual({ "RQ-R04": 8 });
+  });
 });
 
 // ── 사례 C: 체크리스트 12항목 + OPS ──────────────────────
@@ -387,23 +511,27 @@ function qualityRowC(item: (typeof CASE_C_ITEMS)[number], scaleId: string): Qual
 }
 
 describe("사례 C — 체크리스트 12항목", () => {
-  it("현재 동작 고정: 내장 체크리스트 척도는 「적합·부적합」 표기를 범위 밖으로 거부한다(적정·보완·○·X 만 받는다)", () => {
-    const { errors } = applyRiskInput(BUILTIN_SPECS.checklist_v1, { riskLevel: "부적합" }, {});
-    expect(errors).toHaveLength(1);
-    expect(suggestScale([{ header: "결과", target: "scale:riskLevel", samples: CASE_C_ITEMS.map((i) => i.result) }])).toBeNull();
+  it("내장 체크리스트 척도가 「적합·부적합」 표기를 받는다 — 적합은 허용 경계 안, 부적합은 밖, 범위 밖 값(RQ-R05) 없음", () => {
+    const checklist = BUILTIN_SPECS.checklist_v1;
+    for (const item of CASE_C_ITEMS) {
+      const { values, errors } = applyRiskInput(checklist, { riskLevel: item.result }, {});
+      expect(errors).toEqual([]);
+      expect(values.riskLevel).toBe(item.result);
+    }
+    expect(suggestScale([{ header: "결과", target: "scale:riskLevel", samples: CASE_C_ITEMS.map((i) => i.result) }])?.id).toBe("checklist_v1");
+    expect(CASE_C_ITEMS.filter((i) => withinBoundary(checklist, { level: i.result }) === true)).toHaveLength(CASE_C_SUMMARY.conforming);
+    expect(CASE_C_ITEMS.filter((i) => withinBoundary(checklist, { level: i.result }) === false)).toHaveLength(CASE_C_SUMMARY.total - CASE_C_SUMMARY.conforming);
     const findings = evaluateQuality({
       cycle: { conductedFrom: SYNTHETIC_DATE, personInCharge: "운전원" },
-      scales: [scaleInput(BUILTIN_SPECS.checklist_v1, "s-c")],
+      scales: [scaleInput(checklist, "s-c")],
       rows: CASE_C_ITEMS.map((i) => qualityRowC(i, "s-c")),
       actions: [],
       participation: [],
       sharing: [],
       today: TODAY
     });
-    expect(rowRuleCounts(findings)["RQ-R05"]).toBe(12);
+    expect(rowRuleCounts(findings)).toEqual({ "RQ-R03": 7, "RQ-R04": 7, "RQ-R07": 7 });
   });
-
-  it.todo("내장 체크리스트 척도가 「적합·부적합」 표기를 받는다(어휘 결정 필요 — 지금은 자체 척도로 등록해야 한다)");
 
   it("자체 척도(적합·부적합, 적합만 허용)로 적합률 5/12(42%)", () => {
     const spec = specChecklist();

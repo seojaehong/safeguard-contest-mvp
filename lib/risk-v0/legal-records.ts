@@ -70,10 +70,27 @@ export type ParticipationInput = {
   held_at: string;
   participant_count: number;
   participant_roles: string;
+  /** 도급인·수급인 소속별 인원(020). 보낸 때만 싣는다 — 020 을 적용하지 않은 DB 에 모르는 칸을 보내지 않게 */
+  principal_worker_count?: number;
+  contractor_worker_count?: number;
   worker_rep_requested: boolean | null;
   worker_rep_participated: boolean | null;
   note: string;
 };
+
+/** 도급인·수급인 위험성평가 실시 방식(고시 제5조②~④) — joint = 공동 실시, separate = 각각 실시. 빈칸 = 도급 관계 기록 안 함 */
+export const CONTRACT_ASSESSMENT_MODES = [
+  { key: "joint", label: "도급인·수급인 공동 실시" },
+  { key: "separate", label: "도급인·수급인 각각 실시" }
+] as const;
+export type ContractAssessmentMode = (typeof CONTRACT_ASSESSMENT_MODES)[number]["key"];
+
+export function parseContractAssessmentMode(value: unknown): { value: ContractAssessmentMode | null } | { error: RecordError } {
+  if (value === undefined || value === null || String(value).trim() === "") return { value: null };
+  const text = String(value).trim();
+  if ((keys(CONTRACT_ASSESSMENT_MODES) as string[]).includes(text)) return { value: text as ContractAssessmentMode };
+  return { error: { field: "contractAssessmentMode", message: "도급 평가 방식은 joint(공동)·separate(각각)·빈칸" } };
+}
 
 export function parseParticipation(body: Record<string, unknown>): { value: ParticipationInput } | { errors: RecordError[] } {
   const errors: RecordError[] = [];
@@ -83,6 +100,12 @@ export function parseParticipation(body: Record<string, unknown>): { value: Part
   if (!heldAt) errors.push({ field: "heldAt", message: "일시는 YYYY-MM-DD 또는 시간대가 붙은 ISO 시각" });
   const participants = count(body.participantCount, true);
   if (participants === undefined || participants === null) errors.push({ field: "participantCount", message: "참여 인원(0 이상 정수)이 필요하다" });
+  const principal = count(body.principalWorkerCount, false);
+  const contractor = count(body.contractorWorkerCount, false);
+  if (principal === undefined) errors.push({ field: "principalWorkerCount", message: "도급인 소속 인원은 0 이상 정수 또는 빈칸" });
+  if (contractor === undefined) errors.push({ field: "contractorWorkerCount", message: "수급인 소속 인원은 0 이상 정수 또는 빈칸" });
+  else if (typeof participants === "number" && (principal ?? 0) + (contractor ?? 0) > participants)
+    errors.push({ field: "contractorWorkerCount", message: "도급인·수급인 소속 인원의 합이 참여 인원보다 많다" });
   const requested = tri(body.workerRepRequested);
   const participated = tri(body.workerRepParticipated);
   if (requested === undefined) errors.push({ field: "workerRepRequested", message: "근로자대표 요구 여부는 true·false·빈칸" });
@@ -99,6 +122,8 @@ export function parseParticipation(body: Record<string, unknown>): { value: Part
       held_at: heldAt!,
       participant_count: participants as number,
       participant_roles: short(body.participantRoles, 200),
+      ...(typeof principal === "number" ? { principal_worker_count: principal } : {}),
+      ...(typeof contractor === "number" ? { contractor_worker_count: contractor } : {}),
       worker_rep_requested: requested as boolean | null,
       worker_rep_participated: participated as boolean | null,
       note: short(body.note, 2000)

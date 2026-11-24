@@ -78,7 +78,11 @@ const POSITIVE: Record<QualityRuleId, (x: QualityInput) => void> = {
   "RQ-R06": (x) => void (x.actions[0].controlStage = "ppe"),
   "RQ-R07": (x) => void delete x.rows[0].scale.residualRiskLevel,
   "RQ-R08": (x) => void (x.actions[0].dueOn = "2026-11-22"),
-  "RQ-R09": (x) => void (x.rows[1].acceptable = "unknown")
+  "RQ-R09": (x) => void (x.rows[1].acceptable = "unknown"),
+  "RQ-R10": (x) => {
+    x.actions = [];
+    x.rows[0].fields.due = "12. 15.";
+  }
 };
 
 /** 양성 표본 하나하나의 결과를 모은 것 */

@@ -34,5 +34,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "/tools/risk-ledger 바인딩 척도 기본값 제안 문구(플래그 뒤, 기존 라우트 화면 변화 없음). 브라우저 매트릭스 미재생성 — 로컬 Playwright 390px 가로 넘침 없음 확인(ui-shot --scenario risk), 병합 전 재생성",
     "recordedAt": "2026-11-24"
+  },
+  {
+    "sourceIdentity": "0628cc79d39d995e7d5f19a56296e8c8e8b6e13c6feb5a70d271dcfef3a9cc4b",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger 열 바인딩 후보에 원장 칸 「확인주기」(checkCycle) 표시 이름 한 줄 — lib/risk-v0 LEDGER_FIELDS 추가에 따른 타입 맞춤(플래그 뒤, 입력칸 추가 없음, 기존 라우트 화면 변화 없음). 브라우저 매트릭스 미재생성 — 브라우저 확인 안 함, 병합 전 재생성",
+    "recordedAt": "2026-11-24"
   }
 ]

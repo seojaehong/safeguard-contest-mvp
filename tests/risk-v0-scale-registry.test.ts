@@ -26,13 +26,26 @@ describe("risk-v0 척도 등록부", () => {
     }
   });
 
-  it("kras_5x4 는 needsVerification 이고 어떤 입력에도 등급을 만들지 않는다", () => {
-    expect(getScale("kras_5x4")?.needsVerification).toBe(true);
-    for (const raw of [{ likelihood: 5, severity: 4 }, { likelihood: 1, severity: 1 }, { level: "상" }, {}]) {
+  it("kras_5x4 는 곱(가능성 1~5 × 중대성 1~4)으로 후보 구간 등급을 낸다(KOSHA GUIDE X-14-2014 표4 후보 — 원문 대조 전)", () => {
+    expect(getScale("kras_5x4")?.needsVerification).toBe(false);
+    expect(getScale("kras_5x4")?.gradeRuleCandidate).toBe(true);
+    const cases: [number, number, string][] = [
+      [1, 1, "매우낮음"], [3, 1, "매우낮음"], [2, 2, "낮음"], [5, 1, "낮음"], [3, 2, "낮음"], [2, 4, "보통"],
+      [3, 3, "약간높음"], [5, 2, "약간높음"], [3, 4, "약간높음"], [5, 3, "높음"], [4, 4, "매우높음"], [5, 4, "매우높음"]
+    ];
+    for (const [likelihood, severity, grade] of cases) expect(gradeOf("kras_5x4", { likelihood, severity }).grade, `${likelihood}×${severity}`).toBe(grade);
+    for (const raw of [{ likelihood: 6, severity: 1 }, { likelihood: 1, severity: 5 }, { level: "상" }, {}]) {
       const result = gradeOf("kras_5x4", raw);
       expect(result.grade).toBeNull();
       expect(result.reason).toBeTruthy();
     }
+  });
+
+  it("three_level_v1 은 원장 칸 이름(riskLevel)으로 온 원값도 등급으로 읽는다(level 키와 같은 결과)", () => {
+    expect(gradeOf("three_level_v1", { riskLevel: "상" }).grade).toBe("상");
+    expect(gradeOf("three_level_v1", { riskLevel: "초록" }).grade).toBe("하");
+    expect(gradeOf("three_level_v1", { level: "중", riskLevel: "상" }).grade).toBe("중");
+    expect(gradeOf("three_level_v1", { riskLevel: "특상" }).grade).toBeNull();
   });
 
   it("safeclaw_5x5 는 기존 riskLevelFromScores 규칙을 따른다", () => {

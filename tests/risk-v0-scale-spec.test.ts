@@ -31,8 +31,8 @@ describe("척도 명세 — 모양", () => {
 });
 
 describe("척도 명세 — 등급은 등록부 gradeOf 와 같다", () => {
-  it("kosha 3×3·safeclaw 5×5 — 모든 조합에서 gradeFor = gradeOf, 구간 표시도 같은 값", () => {
-    for (const id of ["kosha_3x3_v1", "safeclaw_5x5"] as const) {
+  it("kosha 3×3·safeclaw 5×5·kras 5×4 — 모든 조합에서 gradeFor = gradeOf, 구간 표시도 같은 값", () => {
+    for (const id of ["kosha_3x3_v1", "safeclaw_5x5", "kras_5x4"] as const) {
       const spec = BUILTIN_SPECS[id];
       for (const l of spec.axes[0].values)
         for (const s of spec.axes[1].values) {
@@ -45,12 +45,12 @@ describe("척도 명세 — 등급은 등록부 gradeOf 와 같다", () => {
     }
   });
 
-  it("3단계는 원값이 등급, 체크리스트·OPS·KRAS 는 등급 없음", () => {
+  it("3단계는 원값이 등급, 체크리스트·OPS 는 등급 없음, KRAS 5×4 는 곱·후보 구간 등급", () => {
     expect(gradeFor(BUILTIN_SPECS.three_level_v1, { level: "중" })).toBe("중");
     expect(gradeFor(BUILTIN_SPECS.checklist_v1, { level: "보완" })).toBeNull();
     expect(gradeFor(BUILTIN_SPECS.direct_v1, {})).toBeNull();
-    expect(gradeFor(BUILTIN_SPECS.kras_5x4, { likelihood: 5, severity: 4 })).toBeNull();
-    expect(computeLevel(BUILTIN_SPECS.kras_5x4, 5, 4)).toBeNull();
+    expect(gradeFor(BUILTIN_SPECS.kras_5x4, { likelihood: 5, severity: 4 })).toBe("매우높음");
+    expect(computeLevel(BUILTIN_SPECS.kras_5x4, 5, 4)).toBe(20);
   });
 
   it("문자로 온 값도 축 값과 글자 비교로 읽는다(「3」 = 3)", () => {
@@ -136,10 +136,10 @@ describe("행 입력 — 범위 검사·계산(원값 보존)", () => {
     expect(applyRiskInput(BUILTIN_SPECS.direct_v1, { riskLevel: null }, { riskLevel: "상" })).toEqual({ values: { riskLevel: null }, errors: [] });
   });
 
-  it("KRAS 5×4(계산 안 함): 두 축 검사 + 위험성은 글자로 받는다", () => {
-    const { values, errors } = applyRiskInput(BUILTIN_SPECS.kras_5x4, { likelihood: 5, severity: 4, riskLevel: "20" }, {});
+  it("KRAS 5×4(곱): 두 축 검사 + 위험성은 서버가 계산한다(보낸 값은 무시)", () => {
+    const { values, errors } = applyRiskInput(BUILTIN_SPECS.kras_5x4, { likelihood: 5, severity: 4, riskLevel: "높음" }, {});
     expect(errors).toEqual([]);
-    expect(values).toEqual({ likelihood: 5, severity: 4, riskLevel: "20" });
+    expect(values).toEqual({ likelihood: 5, severity: 4, riskLevel: 20 });
     expect(applyRiskInput(BUILTIN_SPECS.kras_5x4, { severity: 5 }, {}).errors).toHaveLength(1);
   });
 

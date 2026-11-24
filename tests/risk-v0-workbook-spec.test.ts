@@ -108,7 +108,7 @@ describe("buildV0WorkbookSpec", () => {
     const main = sheet("3 위험성평가표");
     const letterOf = (key: string) => columnLetter(main.columns.findIndex((c) => c.key === key));
     const byCol = (key: string) => main.validations?.find((v) => v.range.startsWith(letterOf(key)));
-    expect(byCol("acceptable")?.list).toEqual(["허용 가능", "허용 불가", "미정"]);
+    expect(byCol("acceptable")?.list).toEqual(["허용 가능", "허용 불가", "조건부 허용", "미정"]);
     expect(byCol("method")?.list).toEqual(expect.arrayContaining(["체크리스트", "3단계 판단", "빈도·강도 3×3"]));
     expect(byCol("controlStage")?.list).toHaveLength(4);
     for (const v of main.validations ?? []) {

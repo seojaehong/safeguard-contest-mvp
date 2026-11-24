@@ -28,6 +28,8 @@ export const LEDGER_FIELDS = [
   "interimMeasure",
   "owner",
   "due",
+  // 확인주기(매일·작업 전 등) — 기한(due)과 다른 칸. 전용 칸이 없어 raw_values.extra 에 둔다
+  "checkCycle",
   "completedDate",
   "verificationChecker",
   "verificationDate"
@@ -118,6 +120,7 @@ const RULES: [RegExp, TargetKey][] = [
   [/장소|위치|작업장/u, "field:location"],
   [/설비|장비|기계기구|기계·기구/u, "field:equipment"],
   [/예정일|기한|목표일/u, "field:due"],
+  [/확인주기|점검주기/u, "field:checkCycle"],
   [/완료일|조치일|실시일/u, "field:completedDate"],
   [/확인자/u, "field:verificationChecker"],
   [/담당자|담당부서|책임자|조치자/u, "field:owner"]

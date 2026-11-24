@@ -35,6 +35,7 @@ import {
 } from "@/lib/risk-v0/sheet-binding";
 import { DEFAULT_QUALITY_POLICY, evaluateQuality, qualityGate, summarize, type QualityFinding, type QualityPolicy } from "@/lib/risk-v0/quality";
 import { planWriteback, type WritebackRow } from "@/lib/risk-v0/writeback";
+import { RISK_V0_ACCEPTABLE } from "@/lib/risk-v0/row";
 import { SCALE_IDS, isScaleId } from "@/lib/risk-v0/scale-registry";
 import { applyRiskInput, BUILTIN_SPECS, shapeOf, specFromRow, validateCustomScale, viewOf, type CustomScaleInput, type ScaleSpec, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import type { Json } from "@/lib/supabase-admin";
@@ -88,7 +89,7 @@ function refuseNames(body: Record<string, unknown>): void {
 
 const MAX_SHEETS = 12;
 const ASSESSMENT_TYPES = ["initial", "regular", "ad_hoc", "continuous"] as const;
-const ACCEPTABLE: readonly AssessmentRow["acceptable"][] = ["acceptable", "unacceptable", "unknown"];
+const ACCEPTABLE: readonly AssessmentRow["acceptable"][] = RISK_V0_ACCEPTABLE;
 /** ra_assessments 의 개별 칸으로 가는 원장 칸. 나머지는 raw_values.extra */
 const DEDICATED: Partial<Record<LedgerField, keyof AssessmentRow>> = {
   location: "location",
@@ -821,7 +822,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const scale = riskInput(await specOfRow(scope, row), input.scale ?? {}, { ...(rawValuesOf(row).scale ?? {}) });
       if (!String(fields.hazard ?? "").trim()) throw new LedgerServiceError(400, "BAD_INPUT", "위험요인 문장은 비울 수 없다");
       // 허용 여부는 사람이 정한다(척도 값에서 추론하지 않는다 — FR-06)
-      if (input.acceptable !== undefined && !ACCEPTABLE.includes(input.acceptable as AssessmentRow["acceptable"])) throw new LedgerServiceError(400, "BAD_INPUT", "허용 여부는 acceptable·unacceptable·unknown");
+      if (input.acceptable !== undefined && !ACCEPTABLE.includes(input.acceptable as AssessmentRow["acceptable"])) throw new LedgerServiceError(400, "BAD_INPUT", "허용 여부는 acceptable·unacceptable·conditional·unknown");
       const ops = opsInput(input.ops, rawValuesOf(row).ops);
       const patch = { ...assessmentColumns(fields, scale, rawValuesOf(row).cells ?? {}, ops), ...(input.acceptable !== undefined ? { acceptable: input.acceptable as AssessmentRow["acceptable"] } : {}) };
       const updated = await store.updateAssessment(scope, row.id, patch as Partial<AssessmentRow>).catch((error) => {

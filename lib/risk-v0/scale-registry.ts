@@ -24,6 +24,8 @@ export type ScaleDefinition = {
   readonly rawKeys: readonly string[];
   /** 등급 규칙이 확인되지 않은 척도. 등급을 지어내지 않는다. */
   readonly needsVerification: boolean;
+  /** 등급 구간이 공개 지침에서 옮긴 「후보」(원문 대조 전)인 척도 — 등급은 내되 후보로 표시한다 */
+  readonly gradeRuleCandidate?: boolean;
   readonly numeric: boolean;
 };
 
@@ -40,7 +42,9 @@ const SCALES: Readonly<Record<ScaleId, ScaleDefinition>> = {
     needsVerification: false,
     numeric: true
   },
-  kras_5x4: { id: "kras_5x4", method: "빈도·강도 5×4", rawKeys: ["likelihood", "severity"], needsVerification: true, numeric: true },
+  // KRAS 5×4: 가능성(1~5) × 중대성(1~4) 곱. 등급 구간은 KOSHA GUIDE X-14-2014 표4에서 옮긴 「후보」(원문 대조 전):
+  //   1~3 매우낮음 · 4~6 낮음 · 8 보통 · 9~12 약간높음 · 15 높음 · 16~20 매우높음(곱으로 7·11·13·14 는 나오지 않는다)
+  kras_5x4: { id: "kras_5x4", method: "빈도·강도 5×4", rawKeys: ["likelihood", "severity"], needsVerification: false, gradeRuleCandidate: true, numeric: true },
   direct_v1: { id: "direct_v1", method: "OPS·직접 결정", rawKeys: [], needsVerification: false, numeric: false },
   // KOSHA 화학물질 위험성평가: 노출 수준(측정결과 또는 취급량·비산성/휘발성·밀폐/환기 추정, 1~4) × 유해성(노출기준, 1~4).
   // 등급 구간(KOSHA 화학물질 가이드): 12~16 매우 높음 · 5~11 높음 · 3~4 보통 · 1~2 낮음.
@@ -86,7 +90,9 @@ export function gradeOf(scaleId: string, raw: RawValues): GradeResult {
     case "direct_v1":
       return { grade: null, reason: "직접 결정은 등급 없음(허용 여부만)" };
     case "three_level_v1": {
-      const level = typeof raw.level === "string" ? THREE_LEVEL_ALIASES[raw.level.trim()] : undefined;
+      // 원장(scale-spec PHASE_KEYS)은 위험성 칸을 riskLevel 로 둔다 — level 이 없으면 riskLevel 을 읽는다(level 우선)
+      const value = typeof raw.level === "string" ? raw.level : raw.riskLevel;
+      const level = typeof value === "string" ? THREE_LEVEL_ALIASES[value.trim()] : undefined;
       return level ? { grade: level } : { grade: null, reason: "3단계 원값이 상·중·하(저·중·고·빨강·노랑·초록)가 아님" };
     }
     case "kosha_3x3_v1": {
@@ -103,6 +109,17 @@ export function gradeOf(scaleId: string, raw: RawValues): GradeResult {
       if (result.score >= 5) return { grade: "높음" };
       if (result.score >= 3) return { grade: "보통" };
       return { grade: "낮음" };
+    }
+    case "kras_5x4": {
+      // 구간 후보 — KOSHA GUIDE X-14-2014 표4(원문 대조 전). scale-spec BUILTIN_SPECS.kras_5x4.bands 와 같은 값(시험이 고정)
+      const result = product(raw, [5, 4]);
+      if ("reason" in result) return { grade: null, reason: result.reason };
+      if (result.score >= 16) return { grade: "매우높음" };
+      if (result.score >= 15) return { grade: "높음" };
+      if (result.score >= 9) return { grade: "약간높음" };
+      if (result.score >= 8) return { grade: "보통" };
+      if (result.score >= 4) return { grade: "낮음" };
+      return { grade: "매우낮음" };
     }
     case "safeclaw_5x5": {
       // 기존 생성기 규칙(lib/risk-labels.ts riskLevelFromScores)을 그대로 쓴다.

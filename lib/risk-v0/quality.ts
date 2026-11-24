@@ -49,7 +49,7 @@ export type QualityRowInput = {
   hazardId: string | null;
   anchorRow: number | null;
   scaleId: string | null;
-  acceptable: "acceptable" | "unacceptable" | "unknown";
+  acceptable: "acceptable" | "unacceptable" | "conditional" | "unknown";
   fields: Partial<Record<LedgerField, string>>;
   scale: Partial<Record<ScaleAxis, XlsxRaw>>;
 };
@@ -96,7 +96,8 @@ export const QUALITY_RULE_IDS = [
   "RQ-R06", // 허용 불가 행의 대책이 개인보호구 단계뿐
   "RQ-R07", // 개선 후 위험성 미기재
   "RQ-R08", // 기한 지난 조치
-  "RQ-R09" // 허용 여부 미정
+  "RQ-R09", // 허용 여부 미정
+  "RQ-R10" // 기한을 날짜로 읽을 수 없음(연도 없는 「12. 15.」·「즉시」 등) — 기한 경과 점검(RQ-R08)에서 빠지는 행
 ] as const;
 export type QualityRuleId = (typeof QUALITY_RULE_IDS)[number];
 
@@ -211,6 +212,10 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     if (actions.length === 0) {
       const due = parseLooseDate(row.fields.due);
       if (due && due < input.today && blank(row.fields.completedDate)) add("RQ-R08", "warning", target, `${where}: 감소대책 기한(${due})이 지났는데 완료일이 없습니다. 확인 필요`);
+      // 연도를 짐작해 날짜로 바꾸지 않는다 — 기한 경과 점검에서 조용히 빠지지 않게 따로 알린다
+      if (!due && !blank(row.fields.due) && blank(row.fields.completedDate)) {
+        add("RQ-R10", "warning", target, `${where}: 감소대책 기한 「${String(row.fields.due).trim()}」을(를) 날짜(연·월·일)로 읽을 수 없어 기한 경과를 점검하지 못했습니다. 기한 형식 확인 필요`);
+      }
     }
   }
 

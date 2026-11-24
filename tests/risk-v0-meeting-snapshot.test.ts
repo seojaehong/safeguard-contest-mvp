@@ -113,9 +113,8 @@ describe("buildMeetingSnapshot", () => {
       expect("severity" in h).toBe(false);
     }
     expect(byId.get("T")?.grade).toBe("상");
-    // kras_5x4: 숫자는 싣고 등급은 지어내지 않는다
-    expect(byId.get("R")).toMatchObject({ frequency: 4, severity: 3 });
-    expect("grade" in byId.get("R")!).toBe(false);
+    // kras_5x4: 숫자를 싣고 등급은 후보 구간(KOSHA GUIDE X-14-2014 표4, 원문 대조 전)으로 — 4×3 = 12 약간높음
+    expect(byId.get("R")).toMatchObject({ frequency: 4, severity: 3, grade: "약간높음" });
   });
 
   it("척도가 둘 이상이면 scaleName 혼합 — 엔진이 같은 척도 쌍에서도 증감을 내지 못한다", () => {

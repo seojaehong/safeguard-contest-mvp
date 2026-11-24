@@ -32,6 +32,7 @@ const FIELD_LABEL: Record<(typeof LEDGER_FIELDS)[number], string> = {
   interimMeasure: "임시 조치",
   owner: "담당자",
   due: "완료 예정일",
+  checkCycle: "확인주기",
   completedDate: "완료일",
   verificationChecker: "확인자",
   verificationDate: "확인일"

@@ -72,6 +72,9 @@ export type ParticipationRow = {
   held_at: string;
   participant_count: number;
   participant_roles: string;
+  /** 020 — 도급인·수급인 소속별 참여 인원(도급 공동평가, 고시 제5조②~④). 020 전 행에는 칸이 없다 */
+  principal_worker_count?: number | null;
+  contractor_worker_count?: number | null;
   worker_rep_requested: boolean | null;
   worker_rep_participated: boolean | null;
   note: string;
@@ -150,7 +153,8 @@ export type AssessmentRow = {
   hazard_text: string;
   current_controls: string;
   method: string;
-  acceptable: "acceptable" | "unacceptable" | "unknown";
+  /** conditional = 조건부 허용(020 — 운영 DB 에 020 을 적용하기 전에는 check 가 거부한다) */
+  acceptable: "acceptable" | "unacceptable" | "conditional" | "unknown";
   residual_raw: Json | null;
   /** 015 — 이 행을 가져온 전 확정 회차의 평가 행 */
   carried_from_assessment_id?: string | null;

@@ -38,7 +38,8 @@ export type MeetingSnapshotInput = {
 
 const ACCEPTABLE_DECISION: Readonly<Record<Exclude<RiskV0Acceptable, "unknown">, string>> = {
   acceptable: "허용 가능",
-  unacceptable: "허용 불가"
+  unacceptable: "허용 불가",
+  conditional: "조건부 허용"
 };
 
 // anchorText 는 row.ts 로 옮겼다. 기존 import 경로를 깨지 않게 다시 내보낸다.

@@ -3,8 +3,12 @@
 import type { RiskAssessmentRow } from "@/lib/risk-assessment-schema";
 import { getScale, type RawValues, type ScaleId } from "@/lib/risk-v0/scale-registry";
 
-/** 허용 가능 여부는 사람이 정한다. 점수로 만들지 않는다. */
-export type RiskV0Acceptable = "acceptable" | "unacceptable" | "unknown";
+/**
+ * 허용 가능 여부는 사람이 정한다. 점수로 만들지 않는다.
+ * conditional = 조건부 허용(사전에 정한 판단 기준이 「조건부」로 둔 등급을 사람이 그렇게 판단한 것) · unknown = 아직 정하지 않음
+ */
+export const RISK_V0_ACCEPTABLE = ["acceptable", "unacceptable", "conditional", "unknown"] as const;
+export type RiskV0Acceptable = (typeof RISK_V0_ACCEPTABLE)[number];
 
 /** 대책 단계 ①제거·대체 ②공학적 ③관리적 ④개인보호구. */
 export type RiskV0ControlStage = "elimination" | "engineering" | "administrative" | "ppe";

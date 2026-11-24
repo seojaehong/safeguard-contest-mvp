@@ -26,6 +26,7 @@ export type V0WorkbookMeta = {
 const ACCEPTABLE_LABELS: Readonly<Record<RiskV0Acceptable, string>> = {
   acceptable: "허용 가능",
   unacceptable: "허용 불가",
+  conditional: "조건부 허용",
   unknown: "미정"
 };
 
@@ -46,11 +47,11 @@ const RAW_KEY_LABELS: Readonly<Record<string, string>> = {
 
 /** 척도 등록부 표(사양 §1)의 등급 규칙 설명. */
 const SCALE_RULE_TEXT: Readonly<Record<ScaleId, string>> = {
-  checklist_v1: "등급 없음(원값 적정·보완·해당없음이 결과)",
+  checklist_v1: "등급 없음(원값 적정·보완·해당없음·적합·부적합이 결과)",
   three_level_v1: "등급 = 원값(상·중·하 — 고·빨강은 상, 노랑은 중, 저·초록은 하로 읽음)",
   kosha_3x3_v1: "곱 6~9 높음 · 3~4 보통 · 1~2 낮음",
   safeclaw_5x5: "기존 생성기 규칙(곱 10 이상 상 · 5 이상 중 · 그 외 하)",
-  kras_5x4: "등급 규칙 미검증 — 원값만 보존",
+  kras_5x4: "곱 16~20 매우높음 · 15 높음 · 9~12 약간높음 · 8 보통 · 4~6 낮음 · 1~3 매우낮음(KOSHA GUIDE X-14-2014 표4 후보 — 원문 대조 전)",
   direct_v1: "값 없음(허용 여부만)",
   chem_4x4: "곱(노출 수준 × 유해성) 12~16 매우 높음 · 5~11 높음 · 3~4 보통 · 1~2 낮음"
 };
