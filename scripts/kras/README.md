@@ -10,3 +10,13 @@
 수집본(json)은 저장소에 넣지 않는다. 261124 수집본 위치 = `dev/ra-samples-public/manual/kosha_kras_261124/classification/`.
 
 4. 기인물 정리(017): `agent_prep.py` → 세 모델 독립 분류(PROMPT 는 수집본 폴더 agent_terms/) → `agent_merge.py` 다수결 → 이견만 판정 모델 → `agent_load.py <local|prod>`.
+
+## SIF 주기 갱신 (261124, 마이그레이션 018)
+
+- 출처: 공공데이터포털 OpenAPI 15161362 `/B552468/sifArchive/view` — 이용허락범위 제한 없음.
+  기존 파일판(15140383, 공공누리 3유형) 6,032건과 칸 단위 전부 일치(`sif_api_compare.py`).
+- `sif_api_refresh.py <env> <OUT>` 검색어 합집합으로 전량 수집 → `sif_api_YYMMDD.json`
+- `sif_api_sync.py <local|prod> <json> [match.json]` 018 표에 회차 기록(신규·유지·사라짐). 기존 표는 안 씀.
+- `sif_weekly.py` 위 둘 + 텔레그램 알림. 작업 스케줄러 `SafeClaw\SIF_weekly` 매주 월 07:30.
+  신규·사라짐이 나와도 `safety_reference_items` 반영은 사람이 확인한 뒤 따로 한다.
+- KRAS(로그인 필요) 고위험사례·표준 위험요인은 자동 갱신 대상이 아니다 — `kras_highrisk_refresh.py` 수동.

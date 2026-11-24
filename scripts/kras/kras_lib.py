@@ -17,7 +17,8 @@ BASE = "https://portal.kosha.or.kr"
 def auth():
     cap = {}
     with sync_playwright() as p:
-        b = p.chromium.connect_over_cdp("http://127.0.0.1:9345")
+        ws = requests.get("http://127.0.0.1:9345/json/version", timeout=10).json()["webSocketDebuggerUrl"]
+        b = p.chromium.connect_over_cdp(ws, timeout=60000)  # http 주소로 붙으면 「websocket url 받기」에서 멈추는 일이 있었다(261124)
         ctx = b.contexts[0]
         for _ in range(3):
             pg = ctx.new_page()
