@@ -8,3 +8,5 @@
 3. `kras_load.py <local|prod> <OUT> <sif_map.json>` — 016 표에 적재. 운영은 배치 100행·1.5초·1,000행마다 health(261101 장애 규칙). 재실행해도 중복 없음.
 
 수집본(json)은 저장소에 넣지 않는다. 261124 수집본 위치 = `dev/ra-samples-public/manual/kosha_kras_261124/classification/`.
+
+4. 기인물 정리(017): `agent_prep.py` → 세 모델 독립 분류(PROMPT 는 수집본 폴더 agent_terms/) → `agent_merge.py` 다수결 → 이견만 판정 모델 → `agent_load.py <local|prod>`.
