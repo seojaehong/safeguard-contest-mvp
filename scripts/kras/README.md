@@ -20,3 +20,7 @@
 - `sif_weekly.py` 위 둘 + 텔레그램 알림. 작업 스케줄러 `SafeClaw\SIF_weekly` 매주 월 07:30.
   신규·사라짐이 나와도 `safety_reference_items` 반영은 사람이 확인한 뒤 따로 한다.
 - KRAS(로그인 필요) 고위험사례·표준 위험요인은 자동 갱신 대상이 아니다 — `kras_highrisk_refresh.py` 수동.
+- 주간 작업은 SIF 다음에 `file_dataset_watch.py` 로 data.go.kr 파일 데이터셋 9종의 새 판(파일 이름 끝 기준일)을 본다. 상태 = `<OUT>/file_datasets_state.json`. 재적재는 사람이.
+- SIF 신규 반영 = `sif_api_apply.py <local|prod>`(미리보기) → `--apply`. 사라진 사례는 목록만, 지우지 않는다.
+- 업무상 질병사례 API(15163160, callApiId=1180) 수집기 = `work_disease_refresh.py`. 🔴 현재 키는 활용신청 전(403 SERVICE_KEY_IS_NOT_REGISTERED) — 승인 뒤 주간 작업에 붙인다.
+- KRAS(로그인 필요) 수동 갱신 = `KRAS_수동갱신_절차.md`, 지문 = `kras_hr_fingerprint.py`.

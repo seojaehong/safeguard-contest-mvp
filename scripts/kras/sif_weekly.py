@@ -37,4 +37,9 @@ if rc != 0:
     notify("[SafeClaw SIF 주간갱신] 운영 적재 실패 rc=%d — 로그 %s" % (rc, LOG))
     sys.exit(rc)
 changed = ("'신규': 0," not in line) or ("'사라짐': 0," not in line)
-notify("[SafeClaw SIF 주간갱신] %s%s" % (line, " — 변동 있음: 우리 항목 반영 검토 필요" if changed else " — 변동 없음"))
+# data.go.kr 파일 데이터셋 새 판 감시(재적재는 사람이)
+frc, fout = sh([os.path.join(HERE, "file_dataset_watch.py"), os.path.join(OUT, "file_datasets_state.json")])
+fline = (fout.strip().splitlines() or ["파일데이터셋 확인 실패 rc=%d" % frc])[-1]
+fail = next((l for l in fout.splitlines() if l.startswith("확인 실패")), "")
+notify("[SafeClaw 주간갱신] SIF %s%s\n%s%s" % (line, " — 변동 있음: python sif_api_apply.py prod 로 미리보기 후 --apply" if changed else " — 변동 없음",
+                                              fline, ("\n" + fail) if fail else ""))
