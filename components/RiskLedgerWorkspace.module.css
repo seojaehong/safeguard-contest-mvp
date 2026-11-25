@@ -171,3 +171,48 @@
   min-width: 0;
   max-width: 100%;
 }
+
+/* 참고 위험요인 — 항목마다 가는 칸선, 표지는 바탕색으로만(그림자 없음) */
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+}
+
+.suggestion {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--rule-soft);
+  border-radius: 6px;
+  min-width: 0;
+}
+
+.suggestion p {
+  margin: 0;
+}
+
+.suggestionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.tag {
+  padding: 0 var(--space-2);
+  border-radius: 4px;
+  background: var(--desk-2);
+  color: var(--ink);
+  font-size: 0.85rem;
+}
+
+.measureList {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.suggestion a {
+  color: var(--sign-blue);
+}

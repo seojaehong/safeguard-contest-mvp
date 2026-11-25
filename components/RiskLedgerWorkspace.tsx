@@ -9,6 +9,9 @@ import { LEDGER_FIELDS, SCALE_AXES, type TargetKey } from "@/lib/risk-v0/sheet-b
 import { suggestScale, type ScaleSuggestion, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
 
+import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
+
+import { RiskHazardSuggestPanel } from "./RiskHazardSuggestPanel";
 import { RowRiskEditor, ScalePicker, type RiskSave, type ScaleChoice, type ScaleOptions } from "./RiskScaleInputs";
 
 import styles from "./RiskLedgerWorkspace.module.css";
@@ -49,6 +52,7 @@ const TARGET_OPTIONS: { value: TargetKey; label: string }[] = [
   { value: "unbound", label: "묶지 않음(원값 보존)" },
   ...LEDGER_FIELDS.map((f) => ({ value: `field:${f}` as TargetKey, label: FIELD_LABEL[f] })),
   ...SCALE_AXES.map((a) => ({ value: `scale:${a}` as TargetKey, label: `척도 · ${SCALE_LABEL[a]}` })),
+  { value: "check", label: "점검 결과 체크 열(√ — 머리글이 결과)" },
   { value: "clear", label: "옮기지 않음(서명 등)" },
   { value: "hazard_id", label: "위험요인 ID 열" }
 ];
@@ -679,6 +683,8 @@ export function RiskLedgerWorkspace() {
           ) : null}
         </section>
       ) : null}
+
+      {cycle ? <RiskHazardSuggestPanel fetchSuggestions={(query) => call<HazardSuggestResult>("GET", "hazard-suggestions", undefined, query)} disabled={Boolean(busy)} /> : null}
 
       {cycle && quality ? (
         <section className={styles.block} data-testid="risk-quality">
