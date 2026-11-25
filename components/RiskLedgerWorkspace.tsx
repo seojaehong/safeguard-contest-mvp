@@ -417,7 +417,8 @@ export function RiskLedgerWorkspace() {
         const reason = error instanceof ApiError ? readFailReason(error.code, error.status) : "other";
         setUploadNext(READ_FAIL_NEXT[reason]);
         sendUsage(scope, "read_fail", { reason, durationMs: Date.now() - started });
-        throw error;
+        // 작업자 내부 문구(「xlsx.inspect: …」) 대신 쉬운 한 줄 — 할 일은 올리기 칸 아래에 있다
+        throw new ApiError(error instanceof ApiError ? error.status : 500, "READ_FAILED", reason === "login" ? "로그인이 필요합니다." : "서식을 읽지 못했습니다. 올리기 칸 아래 「다음에 할 일」을 확인해 주십시오.");
       }
     });
   }
