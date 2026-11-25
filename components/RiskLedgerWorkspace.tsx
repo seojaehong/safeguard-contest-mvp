@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ACTION_STATUS_LABELS, type ActionStatus } from "@/lib/risk-v0/action-status";
 import { PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
@@ -8,10 +8,12 @@ import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
 import { LEDGER_FIELDS, SCALE_AXES, type TargetKey } from "@/lib/risk-v0/sheet-binding";
 import { suggestScale, type ScaleSuggestion, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import { READ_FAIL_NEXT, readFailReason } from "@/lib/risk-v0/usage-reasons";
+import { funnelClock, usageSessionId, type UsagePayload } from "@/lib/risk-v0/usage-client";
 import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
 
 import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
 
+import { RiskAfterDownload } from "./RiskAfterDownload";
 import { RiskHazardSuggestPanel } from "./RiskHazardSuggestPanel";
 import { RowRiskEditor, ScalePicker, type RiskSave, type ScaleChoice, type ScaleOptions } from "./RiskScaleInputs";
 
@@ -139,9 +141,8 @@ async function call<T>(method: string, path: string, body?: unknown, query?: Rec
 }
 
 // 사용 측정(022) — 정해진 낱말·숫자만 보낸다(파일 이름·셀 값·오류 메시지 없음). 실패해도 화면은 그대로 간다
-type UsagePayload = { formKind?: string; rowCount?: number; durationMs?: number; warningCount?: number; reason?: string };
 function sendUsage(scope: { organizationId: string; siteId: string }, event: string, payload: UsagePayload = {}) {
-  void call("POST", "usage", { ...scope, event, ...payload }).catch(() => undefined);
+  void call("POST", "usage", { ...scope, event, sessionId: usageSessionId(), ...payload }).catch(() => undefined);
 }
 
 // 처음 온 사람에게 보이는 「올릴 수 있는 서식」 — 판독기가 실제로 읽는 표기만 적는다
@@ -199,6 +200,17 @@ export function RiskLedgerWorkspace() {
   const [decisionDraft, setDecisionDraft] = useState({ meetingKind: "final", meetingOn: "", assessmentId: "", status: "adopted", decision: "", confirmedByName: "", basis: "" });
 
   const cycle = cycles.find((c) => c.id === cycleId) ?? null;
+  // 퍼널 — 첫 화면 진입부터 첫 결과물(같은 서식 내려받기)까지 시간·클릭 수, 단계 진입/이탈
+  const clock = useRef(funnelClock());
+  const step = !cycle ? "start" : download ? "export" : registered && !saveResult ? "binding" : assessments.length === 0 ? "upload" : quality ? "quality" : "ledger";
+  const lastStep = useRef<string | null>(null);
+  useEffect(() => {
+    if (!scope) return;
+    if (lastStep.current === null) sendUsage(scope, "landing_view");
+    if (lastStep.current && lastStep.current !== step) sendUsage(scope, "step_leave", { step: lastStep.current });
+    if (lastStep.current !== step) sendUsage(scope, "step_enter", { step });
+    lastStep.current = step;
+  }, [scope, step]);
 
   async function run<T>(label: string, task: () => Promise<T>): Promise<T | undefined> {
     setBusy(label);
@@ -349,6 +361,8 @@ export function RiskLedgerWorkspace() {
     await run("participation", async () => {
       const rep = partDraft.workerRepParticipated;
       await call("POST", "participation", { ...scope, cycleId, ...partDraft, participantCount: Number(partDraft.participantCount), workerRepParticipated: rep === "" ? null : rep === "true", workerRepRequested: null });
+      // 참여 인원 「수」만(이름·직책 없음)
+      sendUsage(scope, "participation", { personCount: Number(partDraft.participantCount) || 0, cycleId });
       await refreshLifecycle();
     });
   }
@@ -357,6 +371,7 @@ export function RiskLedgerWorkspace() {
     if (!scope || !cycleId) return;
     await run("sharing", async () => {
       await call("POST", "sharing", { ...scope, cycleId, ...shareDraft, audienceCount: shareDraft.audienceCount === "" ? null : Number(shareDraft.audienceCount) });
+      sendUsage(scope, "share", { personCount: shareDraft.audienceCount === "" ? undefined : Number(shareDraft.audienceCount), cycleId });
       await refreshLifecycle();
     });
   }
@@ -460,7 +475,7 @@ export function RiskLedgerWorkspace() {
       setSaveResult(`원장에 ${data.saved}행을 저장했습니다. 파일에 실린 ID ${m.withId}개 중 ${m.matched}개가 기존 위험요인과 맞았습니다(모르는 ID ${m.unknownId} · ID 없음 ${m.noId} · 중복 ${m.duplicateId}).`);
       await refreshAssessments();
       const qual = await refreshLifecycle();
-      if (qual) sendUsage(scope, "quality_run", { warningCount: qual.summary.warning, rowCount: data.saved });
+      if (qual) sendUsage(scope, "quality_run", { warningCount: qual.summary.warning, rowCount: data.saved, cycleId });
     });
   }
 
@@ -481,7 +496,9 @@ export function RiskLedgerWorkspace() {
       const started = Date.now();
       const data = await call<{ download: { url: string }; plan: { idColumn: string; counts: { updatedCells: number; idCells: number; newRows: number; missingMarked: number }; conflicts: unknown[] } }>("POST", "exports", { ...scope, cycleId });
       const c = data.plan.counts;
-      sendUsage(scope, "export", { durationMs: Date.now() - started, rowCount: assessments.length });
+      sendUsage(scope, "export", { durationMs: Date.now() - started, rowCount: assessments.length, cycleId });
+      const first = clock.current.firstResult();
+      if (first) sendUsage(scope, "first_result", first);
       setDownload({ url: data.download.url, summary: `바뀐 칸 ${c.updatedCells} · ID ${c.idCells}개(${data.plan.idColumn}열) · 새 행 ${c.newRows} · 원장에 없는 행 표시 ${c.missingMarked} · 충돌 ${data.plan.conflicts.length}` });
     });
   }
@@ -495,7 +512,7 @@ export function RiskLedgerWorkspace() {
 
   const rows = proposal?.rows;
   return (
-    <div className={styles.wrap} data-testid="risk-ledger">
+    <div className={styles.wrap} data-testid="risk-ledger" onClickCapture={() => clock.current.click()}>
       <div className={styles.bar}>
         <label className={styles.field}>
           <span>사업장</span>
@@ -747,6 +764,7 @@ export function RiskLedgerWorkspace() {
               {download ? <span className={styles.muted}>{download.summary}</span> : null}
             </div>
           ) : null}
+          {download ? <RiskAfterDownload onEvent={(event, payload) => sendUsage(scope, event, { ...payload, cycleId })} /> : null}
         </section>
       ) : null}
 
@@ -762,7 +780,7 @@ export function RiskLedgerWorkspace() {
           <p className={styles.muted}>규칙으로만 점검합니다. 필수 항목이 남으면 {quality.policy === "block" ? "확정할 수 없습니다" : "사유를 적어야 확정됩니다"}.</p>
           <button type="button" onClick={() => void run("quality", async () => {
             const qual = await refreshLifecycle();
-            if (qual) sendUsage(scope, "quality_run", { warningCount: qual.summary.warning, rowCount: assessments.length });
+            if (qual) sendUsage(scope, "quality_run", { warningCount: qual.summary.warning, rowCount: assessments.length, cycleId });
           })} disabled={Boolean(busy)}>다시 점검</button>
           <ul className={styles.findings}>
             {quality.findings.slice(0, 50).map((f, i) => (

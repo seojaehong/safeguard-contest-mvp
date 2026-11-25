@@ -39,8 +39,11 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         const row = parseUsageEvent(body);
         if (!row) return { status: 400, body: { ok: false, code: "BAD_INPUT", message: "모르는 이벤트" } };
         const scope = scopeOf(body);
-        await service.listCycles(userId, scope);
-        if (extras.usage) await extras.usage.record(scope, row);
+        const { cycles } = (await service.listCycles(userId, scope)) as { cycles: { id: string }[] };
+        // 회차는 내 범위 안의 것만 해시로 남긴다(남의 회차 id 를 보내면 버린다)
+        const cycleId = str(body.cycleId);
+        const mine = cycleId && cycles.some((c) => c.id === cycleId) ? cycleId : null;
+        if (extras.usage) await extras.usage.record({ userId, scope, cycleId: mine, sessionId: str(body.sessionId) || null }, row);
         return { status: 202, body: { ok: true } };
       }
       case "GET hazard-suggestions":
