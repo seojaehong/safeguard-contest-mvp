@@ -199,6 +199,21 @@ export function gradeFor(spec: ScaleSpec, raw: PhaseRaw): string | null {
   return spec.bands.find((b) => score >= b.min && score <= b.max)?.grade ?? null;
 }
 
+/**
+ * 점수와 등급을 함께 — 「6 상(B)」처럼 둘을 한 칸에 적는 서식과 견줄 때 쓴다.
+ * 점수 = 두 축 값의 곱(합 척도는 합). 행렬표도 축 값이 숫자면 곱을 낸다(위험성 칸 computeLevel 은 표의 글자 그대로).
+ */
+export function scoreAndGrade(spec: ScaleSpec, likelihood: unknown, severity: unknown): { score: number | null; grade: string | null } {
+  const grade = gradeFor(spec, { likelihood, severity });
+  if (!computes(spec)) return { score: null, grade };
+  const lv = pickValue(axisOf(spec, "likelihood"), likelihood);
+  const sv = pickValue(axisOf(spec, "severity"), severity);
+  const l = lv === undefined ? null : asNumber(lv);
+  const s = sv === undefined ? null : asNumber(sv);
+  if (l === null || s === null) return { score: null, grade };
+  return { score: spec.formula === "sum" ? l + s : l * s, grade };
+}
+
 /** 허용 경계 안인지(참고 표시용). 경계가 없거나 판단할 수 없으면 null — 허용 여부를 정하지 않는다 */
 export function withinBoundary(spec: ScaleSpec, raw: PhaseRaw): boolean | null {
   const boundary = spec.acceptableBoundary;

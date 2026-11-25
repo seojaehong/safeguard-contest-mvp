@@ -5,11 +5,13 @@
 import { describe, expect, it } from "vitest";
 
 import { parseContractAssessmentMode, parseParticipation, parseSharing } from "@/lib/risk-v0/legal-records";
-import { splitCycleOwner, splitPhaseTriple } from "@/lib/risk-v0/multi-value";
+import { mergeCheckColumns, splitCycleOwner, splitEstimate, splitHierarchyMeasures, splitOwnerDue, splitPhaseTriple, splitScoreGrade } from "@/lib/risk-v0/multi-value";
+import type { ExtractXlsxRowsResult, ExtractedXlsxCell, XlsxRaw } from "@/lib/risk-v0/office-contract";
 import { evaluateQuality, parseLooseDate, type QualityFinding, type QualityRowInput, type QualityScaleInput } from "@/lib/risk-v0/quality";
 import { threeLevelGrade } from "@/lib/risk-v0/scale-registry";
-import { applyRiskInput, BUILTIN_SPECS, computeLevel, gradeFor, suggestScale, validateCustomScale, withinBoundary, type ScaleSpec } from "@/lib/risk-v0/scale-spec";
-import { suggestTarget } from "@/lib/risk-v0/sheet-binding";
+import { applyRiskInput, BUILTIN_SPECS, computeLevel, gradeFor, scoreAndGrade, suggestScale, validateCustomScale, withinBoundary, type ScaleSpec } from "@/lib/risk-v0/scale-spec";
+import { bindingForHeaderRows, buildRowDrafts, suggestTarget, validateSheetBinding, type SheetBinding, type TargetKey } from "@/lib/risk-v0/sheet-binding";
+import { planWriteback, type WritebackRow } from "@/lib/risk-v0/writeback";
 import { readCheckbox } from "@/lib/risk-v0/checkbox-notation";
 import {
   CW10_CHECKLIST_ROWS,
@@ -80,6 +82,44 @@ function rowRuleCounts(findings: QualityFinding[]): Record<string, number> {
 const undash = (text: string) => (/^[-–—]$/u.test(text.trim()) ? "" : text);
 /** 「12\n높음」 같은 한 칸의 줄 */
 const lines = (text: string) => text.split("\n").map((l) => l.trim());
+
+// ── 합친 칸 시험용 한 장짜리 시트(1행 머리, 2행부터 자료) ──
+const SHA = "a".repeat(64);
+const SHEET = { name: "견본", dims: "A1:Z40" };
+const colOf = (i: number) => String.fromCharCode(65 + i);
+
+function sheetOf(headers: readonly string[], data: readonly (readonly XlsxRaw[])[]): ExtractXlsxRowsResult {
+  return {
+    ok: true,
+    sheet: SHEET.name,
+    headers: [...headers],
+    warnings: [],
+    rows: data.map((values, r) => {
+      const cells: Record<string, ExtractedXlsxCell> = {};
+      values.forEach((raw, i) => (cells[headers[i] || colOf(i)] = { cell: `${colOf(i)}${r + 2}`, raw }));
+      return { rowNumber: r + 2, cells };
+    })
+  } as ExtractXlsxRowsResult;
+}
+
+/** 머리글 제안에 사람이 고친 칸을 덮어 확정한 바인딩 */
+function confirmed(extract: ExtractXlsxRowsResult, overrides: Record<string, TargetKey> = {}): SheetBinding {
+  const proposal = bindingForHeaderRows(SHEET, extract, [1]);
+  const columns = proposal.columns.map((c) => (overrides[c.col] ? { ...c, target: overrides[c.col] } : c));
+  const binding = { ...proposal, dataEndRow: extract.rows.length + 1, columns };
+  expect(validateSheetBinding(binding)).toEqual([]);
+  return binding;
+}
+
+function draftsOf(extract: ExtractXlsxRowsResult, binding: SheetBinding): WritebackRow[] {
+  const rows = extract.rows.map((r) => r.rowNumber);
+  return buildRowDrafts(extract, binding, { fileSha256: SHA, adoptedRows: rows }).map((d) => ({ hazardId: null, anchorRow: d.anchor.row, cells: d.cells, fields: { ...d.fields }, scale: { ...d.scale } }));
+}
+
+function writeback(binding: SheetBinding, rows: WritebackRow[]) {
+  const plan = planWriteback({ binding, sheet: SHEET, rows, adoptedRows: rows.map((r) => r.anchorRow!) });
+  return { ...plan, data: plan.cells.filter((c) => !c.cell.startsWith(plan.idColumn)) };
+}
 
 function quality(scale: QualityScaleInput, rows: QualityRowInput[]) {
   return evaluateQuality({ cycle: { conductedFrom: "2026-10-12", personInCharge: "안전관리자" }, scales: [scale], rows, actions: [], participation: [], sharing: [], today: TODAY });
@@ -231,11 +271,31 @@ describe("과제44 A제철소 — 빈도·강도 5×4, 47건 모두 8점 미만"
     expect(got["현재 안전조치"]).toBe("field:currentControls");
     expect(got["감소대책 (8점 이상)"]).toBe("field:controlMeasure");
     expect(got["개선 후 위험성 가능·중대·위험"]).toBe("scale:residualRiskLevel");
-    expect(got["현재 위험성 가능·중대·위험"]).toBe("unbound");
+    // 세 값 합친 머리글은 위험성 칸 하나로 묶고 값을 나눈다(아래 시험)
+    expect(got["현재 위험성 가능·중대·위험"]).toBe("scale:riskLevel");
   });
-  // 「현재 위험성 가능·중대·위험」처럼 세 값을 한 열에 적은 머리글을 가능성·중대성·위험성 세 칸으로 묶는 바인딩이 없다.
-  // splitPhaseTriple 은 값만 나누고 sheet-binding 이 부르지 않는다(크레인 견본과 같은 공백).
-  it.todo("세 값 합친 열(가능·중대·위험)을 바인딩에서 세 척도 칸으로 나눠 묶는다");
+
+  it("세 값 합친 열(가능·중대·위험)을 바인딩에서 세 척도 칸으로 나눠 묶는다 — 원값은 그대로, 그대로 내려받으면 쓰지 않는다", () => {
+    const extract = sheetOf(
+      CW44_STEEL_HEADERS,
+      CW44_STEEL_ROWS.map((r) => [r.stage, r.category, r.hazard, r.current, r.before, r.measure, r.after, r.dueOwner])
+    );
+    const binding = confirmed(extract, { C: "field:hazard" });
+    expect(binding.columns.find((c) => c.col === "E")?.target).toBe("scale:riskLevel");
+    expect(binding.columns.find((c) => c.col === "G")?.target).toBe("scale:residualRiskLevel");
+    const rows = draftsOf(extract, binding);
+    expect(rows[0].scale).toEqual({ likelihood: 1, severity: 4, riskLevel: "1 · 4 · 4", residualLikelihood: 1, residualSeverity: 4, residualRiskLevel: "1 · 4 · 4" });
+    expect(rows[0].cells.E.raw).toBe("1 · 4 · 4");
+    // 나눈 값으로 품질 점검(RQ-R12 포함)이 돈다 — 47건 견본 5행은 걸리는 규칙이 없다
+    const spec = specs.steel();
+    const q = rows.map((r, i): QualityRowInput => ({ id: `S-${i}`, hazardId: null, anchorRow: r.anchorRow, scaleId: "s", acceptable: "acceptable", fields: { hazard: r.fields.hazard }, scale: r.scale }));
+    expect(rowRuleCounts(quality(scaleInput(spec, "s"), q))).toEqual({});
+    // 아무것도 안 바꾸면 합친 칸을 쓰지 않는다
+    expect(writeback(binding, rows)).toMatchObject({ data: [], conflicts: [] });
+    // 가능성을 바꾸면(서버가 위험성을 다시 계산) 같은 표기로 다시 합친다
+    rows[1].scale = { ...rows[1].scale, likelihood: 4, riskLevel: 8 };
+    expect(writeback(binding, rows).data).toEqual([{ sheet: SHEET.name, cell: "E3", value: "4 · 2 · 8" }]);
+  });
 });
 
 // ── 과제 44 — 군 화생방 가스실습 ──────────────────────────
@@ -267,8 +327,24 @@ describe("과제44 군 가스실습 — 공개 자료 기반 예시 5행", () =>
   // 「위험성 추정」(=위험성)·「결정」(=허용 여부 판정)·「누가」(=담당)·「(나중)」(=개선 후)을 원장 칸으로 제안하는 머리글 사전이 없다.
   // 또 허용 여부(결정 칸 「허용 불가능/허용 가능」)를 파일에서 읽어 acceptable 로 옮기는 바인딩 대상이 없다(사람이 정한다는 원칙과 별개로 원문 판정을 보존할 칸).
   it.todo("군 서식 머리글(위험성 추정·결정·누가·나중)과 원문 허용 판정 칸을 바인딩한다");
-  // 「5 × 2 = 10\n높은 위험」 한 칸에서 가능성·중대성·위험성·등급을 나누는 함수가 없다(splitPhaseTriple 은 가운뎃점 세 칸만).
-  it.todo("「L × S = R 등급」 한 칸을 가능성·중대성·위험성·등급으로 나눈다");
+  it("「L × S = R 등급」 한 칸을 가능성·중대성·위험성·등급으로 나눈다", () => {
+    for (const row of CW44_ARMY_ROWS) {
+      const before = splitEstimate(row.estimateBefore)!;
+      expect(before).toEqual({ likelihood: row.likelihood, severity: row.severity, riskLevel: row.likelihood * row.severity, grade: lines(row.estimateBefore)[1] });
+      expect(splitEstimate(row.estimateAfter)).toMatchObject({ likelihood: row.residualLikelihood, severity: row.residualSeverity });
+    }
+    expect(splitEstimate("2 × 4 = 8\n기준별 상이")?.grade).toBe("기준별 상이");
+    expect(splitEstimate("1 × 4 = 4\n낮은 ~ 중간")?.grade).toBe("낮은 ~ 중간");
+    // 띄어쓰기 없음·한 줄 등급·Windows 줄바꿈
+    expect(splitEstimate("1×3=3")).toEqual({ likelihood: 1, severity: 3, riskLevel: 3, grade: null });
+    expect(splitEstimate("2×4=8 높음")).toEqual({ likelihood: 2, severity: 4, riskLevel: 8, grade: "높음" });
+    expect(splitEstimate("5 x 2 = 10\r\n높은 위험")).toEqual({ likelihood: 5, severity: 2, riskLevel: 10, grade: "높은 위험" });
+    // 나누지 않는 것: 세 줄 칸·식이 아닌 글·숫자 하나
+    for (const t of ["1 × 4 = 4\n낮은\n잠정", "높음", "12", "1 · 4 · 4", "", null]) expect(splitEstimate(t), String(t)).toBeNull();
+    // 적힌 식이 가능성·중대성과 다르면(「1×2=5」) RQ-R12
+    const findings = quality(scaleInput(specs.thesis(), "s"), [{ id: "E-1", hazardId: null, anchorRow: 4, scaleId: "s", acceptable: "acceptable", fields: { hazard: "식 오기" }, scale: { likelihood: 1, severity: 2, riskLevel: "1 × 2 = 5\n낮음" } }]);
+    expect(rowRuleCounts(findings)).toEqual({ "RQ-R12": 1 });
+  });
 });
 
 // ── 과제 61 — A사(플랜트 설비 정비, 합동평가) ────────────────
@@ -318,12 +394,41 @@ describe("과제61 A사 — 5×4 로마 숫자 등급(Ⅰ~Ⅵ), 도급인 합동
     expect(parseLooseDate("11.06.")).toBeNull();
   });
 
-  it("합동평가는 도급 평가 방식 joint 로 남고, 「9\\n(Ⅲ)」 점수·등급 한 칸은 지금 나누는 함수가 없다", () => {
+  it("합동평가는 도급 평가 방식 joint 로 남고, 「9\\n(Ⅲ)」 점수·등급 한 칸은 세 값 나누기로는 나뉘지 않는다", () => {
     expect(parseContractAssessmentMode(CW61_A_HEAD.mode)).toEqual({ value: "joint" });
     expect(splitPhaseTriple(CW61_A_ROWS[1].riskCell)).toBeNull();
   });
-  // 「9 (Ⅲ)」「12 / 높음」「6 상(B)」처럼 점수와 등급을 한 칸에 적은 서식이 넷 중 셋이다. 점수만 riskLevel 로, 등급은 검증용으로 나누는 함수가 없다.
-  it.todo("점수+등급 한 칸(「9 (Ⅲ)」·「12\\n높음」·「6 상(B)」)을 위험성 점수와 등급 글자로 나눈다");
+
+  it("점수+등급 한 칸(「9 (Ⅲ)」·「12\\n높음」·「6 상(B)」)을 위험성 점수와 등급 글자로 나눈다", () => {
+    const spec = specs.cw61A();
+    for (const row of CW61_A_ROWS) expect(splitScoreGrade(row.riskCell)).toEqual({ score: row.likelihood * row.severity, grade: gradeFor(spec, row) });
+    for (const row of CW43_ROWS) expect(splitScoreGrade(row.riskCell)).toEqual({ score: Number(lines(row.riskCell)[0]), grade: lines(row.riskCell)[1] });
+    expect(CW61_B_REAL_ROWS.map((r) => splitScoreGrade(r.grade))).toEqual([{ score: 6, grade: "상(B)" }, { score: 4, grade: "상(C)" }, { score: 2, grade: "중(E)" }]);
+    expect(splitScoreGrade("12 / 높음")).toEqual({ score: 12, grade: "높음" });
+    expect(splitScoreGrade("9 (Ⅲ)")).toEqual({ score: 9, grade: "Ⅲ" });
+    expect(splitScoreGrade("12\r\n높음")).toEqual({ score: 12, grade: "높음" });
+    // 나누지 않는 것: 세 줄 칸(잠정 위험성 — 남은 todo)·날짜·숫자 하나·글자 하나·식
+    for (const t of ["1\n낮음\n잠정 8", "11. 30.", "2026.7.10", "12", "높음", "2 × 4 = 8", "", null]) expect(splitScoreGrade(t), String(t)).toBeNull();
+    // 나눈 점수로 RQ-R12 가 돈다(적힌 9 = 3×3 → 조용, 적힌 8 → 확인 필요)
+    const findingsOf = (riskLevel: string) => quality(scaleInput(spec, "s"), [{ id: "A-1", hazardId: null, anchorRow: 6, scaleId: "s", acceptable: "unacceptable", fields: { hazard: "점수 등급 칸", controlMeasure: "대책", owner: "담당", due: "2026-12-31" }, scale: { likelihood: 3, severity: 3, riskLevel, residualLikelihood: 1, residualSeverity: 3, residualRiskLevel: "3\n(Ⅵ)" } }]);
+    expect(rowRuleCounts(findingsOf("9\n(Ⅲ)"))).toEqual({});
+    expect(rowRuleCounts(findingsOf("8\n(Ⅳ)"))).toEqual({ "RQ-R12": 1 });
+  });
+
+  it("점수+등급 칸은 그대로 내려받으면 쓰지 않고, 점수만 바뀌면 등급을 다시 적어야 하므로 충돌로 돌린다", () => {
+    const extract = sheetOf(["세부작업", "유해·위험요인", "가능성 (빈도)", "중대성 (강도)", "위험성 (등급)"], CW61_A_ROWS.map((r) => [r.task, r.hazard, r.likelihood, r.severity, r.riskCell]));
+    const binding = confirmed(extract);
+    const rows = draftsOf(extract, binding);
+    expect(rows[1].scale.riskLevel).toBe("9\n(Ⅲ)");
+    expect(writeback(binding, rows)).toMatchObject({ data: [], conflicts: [] });
+    // 서버 계산값(숫자)이 원래 점수와 같으면 쓰지 않는다
+    rows[1].scale = { ...rows[1].scale, riskLevel: 9 };
+    expect(writeback(binding, rows)).toMatchObject({ data: [], conflicts: [] });
+    rows[1].scale = { ...rows[1].scale, likelihood: 2, riskLevel: 6 };
+    const plan = writeback(binding, rows);
+    expect(plan.data).toEqual([{ sheet: SHEET.name, cell: "C3", value: 2 }]);
+    expect(plan.conflicts).toEqual([{ row: 3, col: "E", reason: "점수와 등급을 한 칸에 적은 칸이라 등급을 다시 적어야 해 쓰지 않음 — 확인 필요" }]);
+  });
 
   it("머리글 제안(3단 머리): 개선 전 칸은 맞게 묶인다", () => {
     const got = Object.fromEntries(CW61_A_HEADERS.map((h) => [h, suggestTarget(h)]));
@@ -371,8 +476,23 @@ describe("과제61 B사 — 3×3 행렬표(상·중·하 + A~F), 수급인 각�
   it("행렬표 척도는 위험성 칸에 글자(「상(B)」)를 내고 점수(6)는 내지 않는다", () => {
     expect(computeLevel(specs.cw61B(), 2, 3)).toBe("상(B)");
   });
-  // 실제 B사 기록은 「6 상(B)」처럼 점수와 등급을 같이 적는다. 행렬표 척도는 표의 글자만 내고, 곱 척도는 점수만 낸다 — 둘을 같이 두는 척도 모양이 없다.
-  it.todo("행렬표 척도가 점수(곱)와 등급 글자를 함께 낸다(B사 「6 상(B)」)");
+  // 실제 B사 기록은 「6 상(B)」처럼 점수와 등급을 같이 적는다. 위험성 칸(computeLevel)은 표의 글자 그대로 두고, 점수는 따로 낸다.
+  it("행렬표 척도가 점수(곱)와 등급 글자를 함께 낸다(B사 「6 상(B)」) — 위험성 칸 계산값은 글자 그대로", () => {
+    const spec = specs.cw61B();
+    for (const row of CW61_B_REAL_ROWS) {
+      const split = splitScoreGrade(row.grade)!;
+      expect(scoreAndGrade(spec, row.likelihood, row.severity)).toEqual(split);
+    }
+    expect(scoreAndGrade(specs.cw61A(), 3, 3)).toEqual({ score: 9, grade: "Ⅲ" });
+    expect(scoreAndGrade(spec, 4, 3)).toEqual({ score: null, grade: null });
+    expect(computeLevel(spec, 2, 3)).toBe("상(B)");
+    // 행렬표에서도 적힌 점수를 보존해 견준다 — 「6 상(B)」(2×3) 조용, 「4 상(B)」 확인 필요
+    const findingsOf = (riskLevel: string) => quality(scaleInput(spec, "s"), [{ id: "B-1", hazardId: null, anchorRow: 8, scaleId: "s", acceptable: "acceptable", fields: { hazard: "행렬표 점수" }, scale: { likelihood: 2, severity: 3, riskLevel } }]);
+    expect(rowRuleCounts(findingsOf("6 상(B)"))).toEqual({});
+    expect(rowRuleCounts(findingsOf("4 상(B)"))).toEqual({ "RQ-R12": 1 });
+    // 글자만 적은 행렬표 칸은 점수가 없어 견주지 않는다
+    expect(rowRuleCounts(findingsOf("상(B)"))).toEqual({});
+  });
 
   // 계산 척도(곱·합·행렬표)는 개선 후 가능성·중대성이 와야 위험성을 계산한다. 개선 후 등급(B사 재평가)·점수(과제43 「4\n낮음」)만 적는 서식은
   // 그 값이 조용히 버려졌다. 축이 비었으면 적힌 값을 그대로 두고, 계산하지 못한 사실을 품질 점검(RQ-R11)이 알린다.
@@ -479,8 +599,25 @@ describe("과제43 — 빈도·강도 4×4, 14행, 보통도 허용 불가", () 
     // 개선 후 칸은 「점수\n등급」만 있고 개선 후 가능성·중대성이 없다 — RQ-R11 14행
     expect(rowRuleCounts(findings)).toEqual({ "RQ-R03": 1, "RQ-R04": 14, "RQ-R11": 14 });
   });
-  // 「② 통로 분리」처럼 줄 앞 ①~④ 위계 표시를 읽어 조치(controlStage)로 나누는 함수가 없다 — 위 시험은 시험 파일이 직접 나눴다.
-  it.todo("감소대책 칸의 ①~④ 위계 표시를 조치 행(controlStage)으로 나눈다");
+  it("감소대책 칸의 ①~④ 위계 표시를 조치 행(controlStage)으로 나눈다", () => {
+    const all = CW43_ROWS.flatMap((r) => splitHierarchyMeasures(r.measure) ?? []);
+    expect(all).toHaveLength(CW43_SUMMARY.measures.total);
+    expect(countBy(all, (a) => a.controlStage)).toEqual({ elimination: 1, engineering: 15, administrative: 15, ppe: 5 });
+    expect(splitHierarchyMeasures(CW43_ROWS[0].measure)).toEqual([
+      { controlStage: "engineering", measure: "통로 분리(펜스·바닥 도색)" },
+      { controlStage: "engineering", measure: "후방감지기·블루라이트" },
+      { controlStage: "administrative", measure: "작업계획서·교차구역 유도자" }
+    ]);
+    // (잠정)·(1차) 같은 앞말은 대책 글에 남긴다
+    expect(splitHierarchyMeasures(CW43_ROWS.find((r) => r.no === "3-1")!.measure)?.[2]).toEqual({ controlStage: "engineering", measure: "(잠정) 국소배기 보강" });
+    // 위계 표시가 없는 칸(5-5 현 상태 유지)·빈 칸은 나누지 않는다. 표시 없는 이어진 줄은 앞 대책에 붙인다
+    expect(splitHierarchyMeasures(CW43_ROWS.find((r) => r.no === "5-5")!.measure)).toBeNull();
+    expect(splitHierarchyMeasures("")).toBeNull();
+    expect(splitHierarchyMeasures("② 방호 덮개\n  (11월 설치)\r\n④ 보안경")).toEqual([
+      { controlStage: "engineering", measure: "방호 덮개 (11월 설치)" },
+      { controlStage: "ppe", measure: "보안경" }
+    ]);
+  });
 
   it("품질 점검(행, 원장 칸만): 담당·기한을 「담당\\n기한」에서 나눠 넣으면 연도 없는 기한 14행(RQ-R10)과 축 없는 개선 후 위험성 14행(RQ-R11)만 남는다", () => {
     const spec = specs.cw43();
@@ -500,8 +637,35 @@ describe("과제43 — 빈도·강도 4×4, 14행, 보통도 허용 불가", () 
     // 「담당 · 기한」은 슬래시 칸이 아니다 — 확인주기/담당 나누기 함수로는 나뉘지 않는다
     expect(splitCycleOwner(CW43_ROWS[0].ownerDueCell)).toBeNull();
   });
-  // 「물류반장\n11. 30.」(담당·기한 한 칸)과 「생산팀장\n잠정 11. 15.\n대체 2027. 3.」(기한 둘)을 나누는 함수가 없다.
-  it.todo("「담당\\n기한」 한 칸과 기한이 둘인 칸(잠정·대체, 1차·2차)을 나눈다");
+  it("「담당\\n기한」 한 칸과 기한이 둘인 칸(잠정·대체, 1차·2차)을 나눈다", () => {
+    const of = (no: string) => splitOwnerDue(CW43_ROWS.find((r) => r.no === no)!.ownerDueCell);
+    expect(of("1-1")).toEqual({ owner: "물류반장", dues: [{ label: null, text: "11. 30." }], due: "11. 30." });
+    expect(of("3-1")).toEqual({ owner: "생산팀장", dues: [{ label: "잠정", text: "11. 15." }, { label: "대체", text: "2027. 3." }], due: "잠정 11. 15. · 대체 2027. 3." });
+    expect(of("5-4")?.dues.map((d) => d.label)).toEqual(["1차", "2차"]);
+    expect(of("6-1")).toEqual({ owner: "환경담당·수급인", dues: [{ label: null, text: "작업 전" }, { label: null, text: "(11. 20.)" }], due: "작업 전 · (11. 20.)" });
+    expect(of("5-5")?.due).toBe("상시");
+    expect(CW43_ROWS.every((r) => splitOwnerDue(r.ownerDueCell) !== null)).toBe(true);
+    // 한 줄·두 줄 다 사람(「설비파트\n담당B」)은 나누지 않는다
+    for (const t of ["물류반장", "설비파트\n담당B", "", null]) expect(splitOwnerDue(t), String(t)).toBeNull();
+    expect(splitOwnerDue("물류반장\r\n11. 30.")?.owner).toBe("물류반장");
+  });
+
+  it("「담당 · 기한」 열 하나를 담당·기한으로 나눠 원장에 넣고, 그대로 내려받으면 쓰지 않으며 바꾸면 같은 모양으로 합친다", () => {
+    const extract = sheetOf(CW43_HEADERS, CW43_ROWS.map((r) => [r.no, r.process, r.category, r.hazard, r.legal, r.current, r.likelihood, r.severity, r.riskCell, r.measure, r.afterCell, r.ownerDueCell]));
+    const binding = confirmed(extract, { D: "field:hazard" });
+    expect(binding.columns.find((c) => c.col === "L")?.target).toBe("field:due");
+    const rows = draftsOf(extract, binding);
+    expect(rows[0].fields).toMatchObject({ owner: "물류반장", due: "11. 30." });
+    expect(rows[4].fields).toMatchObject({ owner: "생산팀장", due: "잠정 11. 15. · 대체 2027. 3." });
+    expect(rows[0].cells.L.raw).toBe("물류반장\n11. 30.");
+    expect(writeback(binding, rows)).toMatchObject({ data: [], conflicts: [] });
+    rows[0].fields = { ...rows[0].fields, owner: "물류팀장" };
+    rows[4].fields = { ...rows[4].fields, due: "잠정 11. 20. · 대체 2027. 3." };
+    expect(writeback(binding, rows).data).toEqual([
+      { sheet: SHEET.name, cell: "L2", value: "물류팀장\n11. 30." },
+      { sheet: SHEET.name, cell: "L6", value: "생산팀장\n잠정 11. 20.\n대체 2027. 3." }
+    ]);
+  });
   // 3-1 「12 → 잠정 8 → 1」·5-4 「12 → 1차 6 → 3」 — 잠정조치·1차 대책 뒤의 중간 위험성을 담을 칸이 없다(개선 전·후 두 단계뿐).
   // interimMeasure(잠정 조치 글)는 있으나 그 뒤 위험성 값은 없다. 고시 제12조③(이행 후 확인·추가 대책)·④(잠정조치) 기록에 쓰인다.
   it.todo("잠정·1차 대책 뒤 중간 위험성(3-1 잠정 8, 5-4 1차 6)을 기록한다");
@@ -628,10 +792,12 @@ describe("과제10 — 교수님 서식(4×4 예시) · FITI 3×3 · 체크리�
     expect(f.message).toContain("2");
     expect(f.message.endsWith("확인 필요")).toBe(true);
     expect(f.message).not.toMatch(/적법|위법|불법|합법/u);
-    // 계산값과 같으면(글자 「2」 포함) 조용하다. 점수+등급 한 칸(「2\n(Ⅵ)」)은 나누는 함수가 없어 비교하지 않는다
+    // 계산값과 같으면(글자 「2」 포함) 조용하다. 점수+등급 한 칸도 점수를 나눠 견준다
     expect(rowRuleCounts(findingsOf(2))).toEqual({});
     expect(rowRuleCounts(findingsOf("2"))).toEqual({});
-    expect(rowRuleCounts(findingsOf("5\n(Ⅵ)"))).toEqual({});
+    expect(rowRuleCounts(findingsOf("2\n(Ⅵ)"))).toEqual({});
+    expect(rowRuleCounts(findingsOf("5\n(Ⅵ)"))).toEqual({ "RQ-R12": 1 });
+    expect(findingsOf("5\n(Ⅵ)").find((x) => x.ruleId === "RQ-R12")?.message).toContain("「5 (Ⅵ)」");
   });
 
   it("FITI 체크리스트: 적정·보완·해당없음이 세 열로 갈라진 √ 표시 — 시험에서 한 칸으로 모으면 내장 체크리스트가 받고 적정 4 · 보완 2", () => {
@@ -645,6 +811,33 @@ describe("과제10 — 교수님 서식(4×4 예시) · FITI 3×3 · 체크리�
     expect(readCheckbox("√")).toBe("√");
     expect(Math.round((CW10_CHECKLIST_SUMMARY.needsAction / CW10_CHECKLIST_SUMMARY.total) * 100)).toBe(CW10_CHECKLIST_SUMMARY.percent);
   });
-  // 결과가 한 칸이 아니라 「적정 | 보완 | 해당없음」 세 열에 √ 로 갈라진 서식을 결과 한 칸으로 모으는 바인딩이 없다(checkbox-notation 은 한 칸 안의 ☑□ 표기만).
-  it.todo("세 열에 갈라진 √ 표시(적정·보완·해당없음)를 점검 결과 한 칸으로 모은다");
+  it("세 열에 갈라진 √ 표시(적정·보완·해당없음)를 점검 결과 한 칸으로 모은다", () => {
+    expect(mergeCheckColumns([{ label: "적정", raw: "√" }, { label: "보완", raw: "" }, { label: "해당없음", raw: null }])).toBe("적정");
+    expect(mergeCheckColumns([{ label: "적정", raw: " ✔ " }, { label: "보완", raw: null }])).toBe("적정");
+    // 아무것도 없거나 둘 이상이면 고르지 않는다(사람이 확인)
+    expect(mergeCheckColumns([{ label: "적정", raw: "" }, { label: "보완", raw: null }])).toBeNull();
+    expect(mergeCheckColumns([{ label: "적정", raw: "√" }, { label: "보완", raw: "√" }])).toBeNull();
+    expect(mergeCheckColumns([{ label: "적정", raw: "확인함" }, { label: "보완", raw: "" }])).toBeNull();
+
+    const headers = ["점검 항목", "적정", "보완", "해당없음", "개선대책", "관련 근거"];
+    const extract = sheetOf(headers, CW10_CHECKLIST_ROWS.map((r) => [r.item, r.적정, r.보완, r.해당없음, r.measure, r.basis]));
+    const binding = confirmed(extract, { A: "field:hazard" });
+    expect(binding.columns.slice(1, 4).map((c) => c.target)).toEqual(["check", "check", "check"]);
+    const rows = draftsOf(extract, binding);
+    expect(countBy(rows, (r) => String(r.scale.riskLevel))).toEqual({ 적정: 4, 보완: 2 });
+    expect(rows.every((r) => applyRiskInput(BUILTIN_SPECS.checklist_v1, { riskLevel: r.scale.riskLevel }, {}).errors.length === 0)).toBe(true);
+    expect(rows[0].cells.B.raw).toBe("√");
+    // 그대로 내려받으면 쓰지 않고, 결과를 바꾸면 √ 를 옮긴다
+    expect(writeback(binding, rows)).toMatchObject({ data: [], conflicts: [] });
+    rows[0].scale = { ...rows[0].scale, riskLevel: "보완" };
+    expect(writeback(binding, rows).data).toEqual([
+      { sheet: SHEET.name, cell: "B2", value: null },
+      { sheet: SHEET.name, cell: "C2", value: "√" }
+    ]);
+    // 체크 열이 하나뿐이거나 위험성 열과 같이 있으면 바인딩 오류
+    const one = { ...binding, columns: binding.columns.map((c) => (c.col === "C" || c.col === "D" ? { ...c, target: "unbound" as const } : c)) };
+    expect(validateSheetBinding(one).some((e) => e.includes("체크 열"))).toBe(true);
+    const both = { ...binding, columns: binding.columns.map((c) => (c.col === "F" ? { ...c, target: "scale:riskLevel" as const } : c)) };
+    expect(validateSheetBinding(both).some((e) => e.includes("체크 열"))).toBe(true);
+  });
 });

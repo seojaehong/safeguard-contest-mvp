@@ -8,6 +8,7 @@
 import type { ExtractXlsxRowsResult, ExtractedXlsxCell, XlsxRaw } from "@/lib/risk-v0/office-contract";
 import { isSha256 } from "@/lib/risk-v0/row";
 import { readCheckbox } from "@/lib/risk-v0/checkbox-notation";
+import { mergeCheckColumns, splitOwnerDue, splitPhaseCell } from "@/lib/risk-v0/multi-value";
 
 /** 내보낸 파일의 위험요인 ID 열 머리 표지 */
 export const HAZARD_ID_MARKER = "SAFECLAW_HAZARD_ID";
@@ -40,15 +41,26 @@ export type LedgerField = (typeof LEDGER_FIELDS)[number];
 export const SCALE_AXES = ["likelihood", "severity", "riskLevel", "residualLikelihood", "residualSeverity", "residualRiskLevel"] as const;
 export type ScaleAxis = (typeof SCALE_AXES)[number];
 
-export type TargetKey = `field:${LedgerField}` | `scale:${ScaleAxis}` | "unbound" | "clear" | "hazard_id";
+/**
+ * check = 점검 결과가 여러 열(「적정 | 보완 | 해당없음」)에 √ 로 갈라진 서식의 한 열. 체크된 열의 머리글 낱말이 위험성(결과) 칸 값이 된다.
+ * 둘 이상 묶어야 하고 위험성 열(scale:riskLevel)과 같이 쓰지 않는다.
+ */
+export type TargetKey = `field:${LedgerField}` | `scale:${ScaleAxis}` | "check" | "unbound" | "clear" | "hazard_id";
 
 export const TARGET_KEYS: readonly TargetKey[] = [
   ...LEDGER_FIELDS.map((f) => `field:${f}` as const),
   ...SCALE_AXES.map((a) => `scale:${a}` as const),
+  "check",
   "unbound",
   "clear",
   "hazard_id"
 ];
+
+/** 체크 열 머리글(머리 경로의 마지막 칸)이 곧 결과 낱말 */
+export function checkLabel(header: string): string {
+  const parts = header.split(" / ");
+  return parts[parts.length - 1].trim();
+}
 
 export type ColumnBinding = { col: string; header: string; target: TargetKey };
 
@@ -102,6 +114,10 @@ export function rangeEnd(range: string): { col: string; row: number } | null {
 
 const RULES: [RegExp, TargetKey][] = [
   [/서명|날인|도장|결재/u, "clear"],
+  // 「현재 위험성 가능·중대·위험」처럼 세 값을 한 열에 적은 머리글은 위험성 칸 하나로 묶는다 — 값을 buildRowDrafts 가 나눈다
+  [/(개선후|잔류|잔여|재평가).*(가능|빈도).?(중대|강도|심각)/u, "scale:residualRiskLevel"],
+  [/(가능|빈도).?(중대|강도|심각)/u, "scale:riskLevel"],
+  [/^(적정|보완|해당없음|적합|부적합|양호|불량|미흡)$/u, "check"],
   [/(개선후|잔류|잔여).*(가능성|빈도)/u, "scale:residualLikelihood"],
   [/(개선후|잔류|잔여).*(중대성|강도|심각성|심각도)/u, "scale:residualSeverity"],
   [/개선후|잔류위험|잔여위험/u, "scale:residualRiskLevel"],
@@ -263,6 +279,14 @@ function dedupeTargets(columns: ColumnBinding[]): ColumnBinding[] {
   });
 }
 
+/** 체크 열 제안은 둘 이상이고 위험성 열이 없을 때만 남긴다(「적정」 한 열은 결과 칸이 아니다) */
+function keepCheckGroup(columns: ColumnBinding[]): ColumnBinding[] {
+  const checks = columns.filter((c) => c.target === "check").length;
+  const hasLevel = columns.some((c) => c.target === "scale:riskLevel");
+  if (checks >= 2 && !hasLevel) return columns;
+  return columns.map((c) => (c.target === "check" ? { ...c, target: "unbound" } : c));
+}
+
 export function proposeSheetBinding(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult): SheetBinding & { score: number } {
   const lastCol = lastColumn(sheet, extract);
   const headerRows = proposeHeaderRows(extract, lastCol);
@@ -273,7 +297,7 @@ export function proposeSheetBinding(sheet: SheetInfoLite, extract: ExtractXlsxRo
 export function bindingForHeaderRows(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult, headerRows: number[]): SheetBinding & { score: number } {
   const lastCol = lastColumn(sheet, extract);
   const headers = columnHeaders(extract, headerRows, lastCol);
-  const columns = dedupeTargets(Object.entries(headers).map(([col, header]) => ({ col, header, target: suggestTarget(header) })));
+  const columns = keepCheckGroup(dedupeTargets(Object.entries(headers).map(([col, header]) => ({ col, header, target: suggestTarget(header) }))));
   const idColumn = columns.find((c) => c.target === "hazard_id")?.col ?? null;
   const score = columns.filter((c) => c.target.startsWith("field:") || c.target.startsWith("scale:")).length;
   return {
@@ -306,6 +330,10 @@ export function validateSheetBinding(binding: SheetBinding): string[] {
     if (unique) seen.set(column.target, column.col);
   }
   if (binding.columns.filter((c) => c.target === "field:hazard").length !== 1) errors.push("위험요인(유해·위험요인) 열이 정확히 하나 있어야 한다");
+  const checks = binding.columns.filter((c) => c.target === "check");
+  if (checks.length === 1) errors.push("체크 열(적정·보완 등)은 둘 이상 묶어야 한다");
+  if (checks.length > 0 && seen.has("scale:riskLevel")) errors.push("체크 열과 위험성 열을 같이 묶을 수 없다(결과 칸이 둘이 된다)");
+  if (new Set(checks.map((c) => checkLabel(c.header))).size !== checks.length || checks.some((c) => checkLabel(c.header) === "")) errors.push("체크 열 머리글은 서로 다르고 비어 있지 않아야 한다");
   const idCol = binding.columns.find((c) => c.target === "hazard_id")?.col ?? null;
   if (idCol !== binding.idColumn) errors.push("ID 열 표시가 열 바인딩과 다르다");
   return errors;
@@ -409,6 +437,41 @@ export function buildRowDrafts(
         draft.scale[column.target.slice("scale:".length) as ScaleAxis] = readCheckbox(cell?.raw ?? null);
       }
     }
+    splitCombinedCells(draft, binding);
     return draft;
   });
+}
+
+const PHASE_AXES = [
+  { level: "riskLevel", likelihood: "likelihood", severity: "severity" },
+  { level: "residualRiskLevel", likelihood: "residualLikelihood", severity: "residualSeverity" }
+] as const;
+
+/**
+ * 한 칸에 여러 값을 적은 서식을 원장 칸으로 나눈다(multi-value). 바인딩된 칸의 원값은 바꾸지 않고, 따로 묶인 열이 없는 빈 칸만 채운다.
+ *   · 위험성 칸 「1 · 4 · 4」·「5 × 2 = 10\n높은 위험」 → 가능성·중대성(위험성 칸은 원문 그대로 — 점검 RQ-R12 가 나눠 견준다)
+ *   · 담당 또는 기한 칸 「물류반장\n11. 30.」 → 담당·기한
+ *   · 체크 열 √ → 위험성(결과) 칸 = 체크된 열 머리글
+ */
+function splitCombinedCells(draft: RowDraft, binding: SheetBinding): void {
+  const bound = new Set(binding.columns.map((c) => c.target));
+  for (const axes of PHASE_AXES) {
+    const parsed = splitPhaseCell(draft.scale[axes.level]);
+    if (!parsed) continue;
+    if (!bound.has(`scale:${axes.likelihood}`) && isBlank(draft.scale[axes.likelihood])) draft.scale[axes.likelihood] = parsed.likelihood;
+    if (!bound.has(`scale:${axes.severity}`) && isBlank(draft.scale[axes.severity])) draft.scale[axes.severity] = parsed.severity;
+  }
+  const ownerBound = bound.has("field:owner");
+  const dueBound = bound.has("field:due");
+  if (ownerBound !== dueBound) {
+    const split = splitOwnerDue(ownerBound ? draft.fields.owner : draft.fields.due);
+    if (split) {
+      draft.fields.owner = split.owner;
+      draft.fields.due = split.due;
+    }
+  }
+  const checks = binding.columns.filter((c) => c.target === "check");
+  if (checks.length >= 2 && !bound.has("scale:riskLevel")) {
+    draft.scale.riskLevel = mergeCheckColumns(checks.map((c) => ({ label: checkLabel(c.header), raw: draft.cells[c.col]?.raw ?? null })));
+  }
 }

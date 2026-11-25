@@ -7,8 +7,10 @@
 import type { FillCell, FillRows, FillValue, XlsxRaw } from "@/lib/risk-v0/office-contract";
 import { parseCheckbox, readCheckbox, writeCheckbox } from "@/lib/risk-v0/checkbox-notation";
 import { threeLevelGrade } from "@/lib/risk-v0/scale-registry";
+import { isCheckMark, joinOwnerDue, mergeCheckColumns, splitOwnerDue, splitPhaseCell, splitPhaseTriple, splitScoreGrade, writtenScore } from "@/lib/risk-v0/multi-value";
 import {
   HAZARD_ID_MARKER,
+  checkLabel,
   colToNumber,
   numberToCol,
   rangeEnd,
@@ -77,6 +79,50 @@ function currentValue(row: WritebackRow, target: string): XlsxRaw | undefined {
   return undefined;
 }
 
+const GRADE_CONFLICT = "점수와 등급을 한 칸에 적은 칸이라 등급을 다시 적어야 해 쓰지 않음 — 확인 필요";
+const PHASE_OF: Partial<Record<string, { likelihood: ScaleAxis; severity: ScaleAxis }>> = {
+  "scale:riskLevel": { likelihood: "likelihood", severity: "severity" },
+  "scale:residualRiskLevel": { likelihood: "residualLikelihood", severity: "residualSeverity" }
+};
+
+/**
+ * 한 칸에 여러 값을 적었던 칸의 되쓰기 값. null = 합친 칸이 아님(보통 규칙대로), "same" = 나눈 값이 그대로라 쓰지 않음.
+ *   · 「1 · 4 · 4」·「1 × 4 = 4」 → 원래 구분 기호로 다시 합친다. 등급까지 적은 식(「… = 10\n높은 위험」)·「9\n(Ⅲ)」은 등급을 모르므로 충돌.
+ *   · 「담당\n기한」(담당·기한 중 하나만 묶임) → 「담당\n기한…」으로 다시 합친다.
+ */
+function combinedNext(row: WritebackRow, target: string, beforeRaw: XlsxRaw, targets: ReadonlySet<string>): "same" | { value: string } | { conflict: string } | null {
+  if (typeof beforeRaw !== "string") return null;
+  const phase = PHASE_OF[target];
+  if (phase) {
+    const next = currentValue(row, target);
+    const l = row.scale[phase.likelihood];
+    const s = row.scale[phase.severity];
+    const parsed = splitPhaseCell(beforeRaw);
+    if (parsed) {
+      if (text(l) === String(parsed.likelihood) && text(s) === String(parsed.severity) && writtenScore(next) === parsed.riskLevel) return "same";
+      if (parsed.grade !== null) return { conflict: GRADE_CONFLICT };
+      if (!text(l).trim() || !text(s).trim() || !text(next).trim()) return { conflict: "가능성·중대성·위험성을 한 칸에 적은 칸인데 값이 비어 다시 합치지 않음 — 확인 필요" };
+      const dot = /\s*[·•ㆍ]\s*/u.exec(beforeRaw);
+      if (splitPhaseTriple(beforeRaw) && dot) return { value: [l, s, next].map((v) => text(v).trim()).join(dot[0]) };
+      const op = /\s*[×xX*]\s*/u.exec(beforeRaw)?.[0] ?? " × ";
+      const eq = /\s*=\s*/u.exec(beforeRaw)?.[0] ?? " = ";
+      return { value: `${text(l).trim()}${op}${text(s).trim()}${eq}${text(next).trim()}` };
+    }
+    const scoreGrade = splitScoreGrade(beforeRaw);
+    if (scoreGrade) return writtenScore(next) === scoreGrade.score ? "same" : { conflict: GRADE_CONFLICT };
+    return null;
+  }
+  if ((target === "field:owner" || target === "field:due") && targets.has("field:owner") !== targets.has("field:due")) {
+    const parsed = splitOwnerDue(beforeRaw);
+    if (!parsed) return null;
+    const owner = text(row.fields.owner);
+    const due = text(row.fields.due);
+    if (owner.trim() === parsed.owner && due.trim() === parsed.due) return "same";
+    return { value: joinOwnerDue(owner, due) };
+  }
+  return null;
+}
+
 export function planWriteback(input: {
   binding: SheetBinding;
   sheet: SheetInfoLite;
@@ -88,6 +134,8 @@ export function planWriteback(input: {
   const sheetName = binding.sheet;
   const idColumn = chooseIdColumn(binding, input.sheet);
   const bound = binding.columns.filter((c) => c.target.startsWith("field:") || c.target.startsWith("scale:"));
+  const checks = binding.columns.filter((c) => c.target === "check");
+  const targets = new Set(binding.columns.map((c) => c.target));
   const cells: FillCell[] = [];
   const conflicts: WritebackConflict[] = [];
   const counts = { updatedCells: 0, idCells: 0, newRows: 0, missingMarked: 0 };
@@ -105,10 +153,18 @@ export function planWriteback(input: {
     }
     anchored.add(row.anchorRow);
     for (const column of bound) {
-      const next = currentValue(row, column.target);
+      let next = currentValue(row, column.target);
       if (next === undefined) continue;
       const before = row.cells[column.col] ?? { raw: null };
       if (text(next) === text(before.raw)) continue;
+      // 한 칸에 여러 값을 적은 칸(세 값·식·점수+등급·담당+기한) — 나눈 값이 그대로면 쓰지 않고, 바뀌면 같은 모양으로 다시 합친다
+      const combined = combinedNext(row, column.target, before.raw, targets);
+      if (combined === "same") continue;
+      if (combined !== null && "conflict" in combined) {
+        conflicts.push({ row: row.anchorRow, col: column.col, reason: combined.conflict });
+        continue;
+      }
+      if (combined !== null) next = combined.value;
       // 체크 칸 표기(☑□□ 상 중 하) — 체크된 낱말이 같으면 그대로, 다르면 원래 모양에서 체크만 옮긴다. 낱말을 못 찾으면 충돌
       const checkbox = column.target.startsWith("scale:") && typeof before.raw === "string" && parseCheckbox(before.raw) ? before.raw : null;
       if (checkbox !== null) {
@@ -133,6 +189,25 @@ export function planWriteback(input: {
       cells.push({ sheet: sheetName, cell: `${column.col}${row.anchorRow}`, value: toCellValue(next, before.raw) });
       counts.updatedCells++;
     }
+    // 체크 열(「적정 | 보완 | 해당없음」 √) — 결과가 바인딩 때 모은 값과 같으면 그대로, 다르면 √ 를 옮긴다
+    if (checks.length >= 2 && !targets.has("scale:riskLevel")) {
+      const original = mergeCheckColumns(checks.map((c) => ({ label: checkLabel(c.header), raw: row.cells[c.col]?.raw ?? null })));
+      const result = text(row.scale.riskLevel).trim();
+      if (result !== text(original).trim()) {
+        const mark = checks.map((c) => row.cells[c.col]?.raw).find((raw) => isCheckMark(raw));
+        for (const column of checks) {
+          const before = row.cells[column.col] ?? { raw: null };
+          const want = checkLabel(column.header) === result;
+          if (isCheckMark(before.raw) === want) continue;
+          if (before.mergedFrom || before.formula !== undefined) {
+            conflicts.push({ row: row.anchorRow, col: column.col, reason: before.formula !== undefined ? "수식 칸이라 쓰지 않음" : `병합 칸(${before.mergedFrom})의 일부라 쓰지 않음` });
+            continue;
+          }
+          cells.push({ sheet: sheetName, cell: `${column.col}${row.anchorRow}`, value: want ? (typeof mark === "string" ? mark.trim() : "√") : null });
+          counts.updatedCells++;
+        }
+      }
+    }
     if (row.hazardId) {
       cells.push({ sheet: sheetName, cell: `${idColumn}${row.anchorRow}`, value: row.hazardId });
       counts.idCells++;
@@ -149,7 +224,10 @@ export function planWriteback(input: {
   if (added.length > 0) {
     const columns: Record<string, string> = {};
     for (const column of bound) columns[column.col] = column.target;
+    for (const column of checks) columns[column.col] = `check:${column.col}`;
     columns[idColumn] = "hazard_id";
+    // 담당·기한 중 하나만 묶였으면(한 칸에 둘을 적는 서식) 새 행도 「담당\n기한」으로 적는다
+    const ownerDueTarget = targets.has("field:owner") !== targets.has("field:due") ? (targets.has("field:due") ? "field:due" : "field:owner") : null;
     rows = {
       sheet: sheetName,
       startRow: binding.dataEndRow + 1,
@@ -158,8 +236,11 @@ export function planWriteback(input: {
       data: added.map((row) => {
         const record: Record<string, FillValue | undefined> = { hazard_id: row.hazardId ?? undefined };
         for (const column of bound) {
-          const next = currentValue(row, column.target);
+          const next = column.target === ownerDueTarget && text(row.fields.owner).trim() && text(row.fields.due).trim() ? joinOwnerDue(text(row.fields.owner), text(row.fields.due)) : currentValue(row, column.target);
           if (next !== undefined) record[column.target] = toCellValue(next, null);
+        }
+        if (checks.length >= 2 && !targets.has("scale:riskLevel")) {
+          for (const column of checks) record[`check:${column.col}`] = checkLabel(column.header) === text(row.scale.riskLevel).trim() ? "√" : null;
         }
         return record;
       })

@@ -5,6 +5,7 @@
 //   · level: required = 필수 항목 누락(제37조의4 기록 항목 + 과제가 필수로 정한 담당·기한), warning = 그 밖.
 //     확정 때 required 가 남으면 정책(QUALITY_POLICIES)에 따라 사유를 받거나 막는다 — PRD §13-2 미결.
 import type { XlsxRaw } from "@/lib/risk-v0/office-contract";
+import { writtenScore } from "@/lib/risk-v0/multi-value";
 import { shapeOf, type ScaleShape, type ScaleSpec } from "@/lib/risk-v0/scale-spec";
 import type { LedgerField, ScaleAxis } from "@/lib/risk-v0/sheet-binding";
 
@@ -142,20 +143,22 @@ function computesInput(scale: QualityScaleInput | undefined): boolean {
 const PURE_NUMBER = /^-?\d+(?:\.\d+)?$/u;
 
 /**
- * 곱·합 척도에서 적힌 위험성 점수와 계산값을 견준다. 적힌 값이 숫자 하나일 때만 본다
- * (「9 (Ⅲ)」 같은 점수+등급 한 칸은 나누는 함수가 없어 견주지 않는다). 행렬표는 표가 입력에 없어 보지 않는다.
+ * 적힌 위험성 점수와 가능성·중대성 계산값을 견준다. 한 칸에 여러 값을 적은 것(「9\n(Ⅲ)」·「1 · 4 · 4」·「5 × 2 = 10 높은 위험」)은
+ * 점수를 나눠 본다(원값은 그대로). 곱·합 척도는 숫자 하나도 보고, 행렬표 척도는 칸이 글자라 점수를 함께 적은 경우만 곱으로 본다.
  */
 function scoreMismatch(scale: QualityScaleInput | undefined, l: unknown, s: unknown, written: unknown): { written: string; computed: number } | null {
-  if (!scale || (scale.formula !== "product" && scale.formula !== "sum") || blank(written)) return null;
+  if (!scale || !scale.formula || blank(written)) return null;
   const text = String(written).trim();
-  if (!PURE_NUMBER.test(text)) return null;
+  if (scale.formula === "matrix" && PURE_NUMBER.test(text)) return null;
+  const score = writtenScore(text);
+  if (score === null) return null;
   const axes = axesOf(scale);
   const pick = (key: string, v: unknown) => axes.find((a) => a.key === key)?.values?.find((x) => String(x).trim() === String(v ?? "").trim());
   const ln = Number(pick("likelihood", l));
   const sn = Number(pick("severity", s));
   if (blank(l) || blank(s) || !Number.isFinite(ln) || !Number.isFinite(sn)) return null;
-  const computed = scale.formula === "product" ? ln * sn : ln + sn;
-  return Number(text) === computed ? null : { written: text, computed };
+  const computed = scale.formula === "sum" ? ln + sn : ln * sn;
+  return score === computed ? null : { written: text.replace(/\s*\r?\n\s*/gu, " "), computed };
 }
 
 const DONE_STATUS = new Set(["effect_verified"]);
