@@ -5,11 +5,19 @@
 // 측정은 익명 세션 해시로 이벤트만(lib/risk-v0/usage-client). 마지막에 「내 서식으로 하기」 = 로그인.
 import { useEffect, useRef, useState } from "react";
 
-import { funnelClock, sendAnonymousUsage } from "@/lib/risk-v0/usage-client";
-import { runSampleCheck, SAMPLE_FILE_NAME, SAMPLE_HEADERS, SAMPLE_ROWS, sampleWorkbookRows, type SampleResult } from "@/lib/risk-v0/sample-trial";
+import { funnelClock, sendAnonymousUsage as sendAnonymous } from "@/lib/risk-v0/usage-client";
+import { basisCountOf, placeOf, readingChecks, resultHeadline } from "@/lib/risk-v0/result-view";
+import { runSampleCheck, SAMPLE_FILE_NAME, SAMPLE_HEADERS, SAMPLE_ROWS, SAMPLE_SHEET, sampleWorkbookRows, type SampleResult } from "@/lib/risk-v0/sample-trial";
+import { numberToCol } from "@/lib/risk-v0/sheet-binding";
 
 import { RiskAfterDownload } from "./RiskAfterDownload";
+import { RiskFindingList, RiskReadingChecks } from "./RiskFindingList";
+import { RiskSheetPreview, type PreviewFocus } from "./RiskSheetPreview";
 import styles from "./RiskLedgerWorkspace.module.css";
+
+// 견본 서식 미리보기 — 머리글 1행, 자료 2행부터(판독과 같은 칸 주소)
+const PREVIEW_COLUMNS = SAMPLE_HEADERS.map((header, i) => ({ col: numberToCol(i + 1), header }));
+const PREVIEW_ROWS = SAMPLE_ROWS.map((values, r) => ({ row: r + 2, cells: Object.fromEntries(values.map((v, i) => [numberToCol(i + 1), v])) }));
 
 const kstToday = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 
@@ -30,10 +38,13 @@ async function downloadRows(rows: readonly (readonly unknown[])[], fileName: str
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function RiskSampleTrial({ loginHref }: { loginHref: string }) {
+// embedded = 로그인한 원장 첫 화면 안에서 펼쳐 보는 견본(로그인 단추·익명 측정 없음 — 원장 측정과 섞지 않는다)
+export function RiskSampleTrial({ loginHref, embedded = false }: { loginHref: string; embedded?: boolean }) {
+  const sendAnonymousUsage: typeof sendAnonymous = (...args) => (embedded ? undefined : sendAnonymous(...args));
   const [result, setResult] = useState<SampleResult | null>(null);
   const [downloaded, setDownloaded] = useState(false);
   const [error, setError] = useState("");
+  const [focus, setFocus] = useState<PreviewFocus | null>(null);
   const clock = useRef(funnelClock());
 
   useEffect(() => {
@@ -81,31 +92,35 @@ export function RiskSampleTrial({ loginHref }: { loginHref: string }) {
         <div className={styles.bar}>
           <button type="button" onClick={check} data-testid="sample-check">견본 서식 올려 보기</button>
           <button type="button" className={styles.quiet} onClick={() => void downloadRows([[...SAMPLE_HEADERS], ...SAMPLE_ROWS], SAMPLE_FILE_NAME, false)}>견본 서식 먼저 보기</button>
+          {embedded ? null : <a href={loginHref} className={styles.download} data-testid="own-upload">내 서식 올리기(로그인)</a>}
         </div>
       </section>
 
       {result ? (
         <section className={styles.block} data-testid="sample-result">
-          <p className={styles.resultLine}>
-            빠진 곳 <strong>{result.missing}</strong> · 근거 조문 <strong>{result.basisCount}</strong> ·{" "}
+          <p className={styles.resultLine} data-testid="sample-headline">
+            <span>{resultHeadline({ missing: result.missing, basisCount: basisCountOf(result.findings), baseline: null })}</span>
             <button type="button" onClick={() => void download()} data-testid="sample-download">같은 서식 내려받기</button>
           </p>
-          <p className={styles.muted}>행마다 {rowNotes}곳, 평가 전체(실시 시기·참여·공유 기록)에서 {result.missing - rowNotes}곳입니다.</p>
-          <ul className={styles.findings}>
-            {result.findings.slice(0, 8).map((f, i) => (
-              <li key={`${f.ruleId}-${i}`} className={f.level === "required" ? styles.error : styles.notice}>
-                <span data-rule={f.ruleId}>{f.message}</span>
-                {f.basis.length ? <span className={styles.muted}> ({f.basis.map((b) => b.ref).join(", ")})</span> : null}
-              </li>
-            ))}
-          </ul>
-          {result.findings.length > 8 ? <p className={styles.muted}>외 {result.findings.length - 8}곳은 내려받은 파일의 「점검 결과」 열에 있습니다.</p> : null}
+          <p className={styles.muted}>행마다 {rowNotes}곳, 평가 전체(실시 시기·참여·공유 기록)에서 {result.missing - rowNotes}곳입니다. 「이 칸 보기」를 누르면 아래 서식에서 그 칸을 보여 드립니다.</p>
+          <RiskFindingList
+            findings={result.findings}
+            placeFor={(_, i) => placeOf(result.findings[i], [{ sheet: SAMPLE_SHEET.name, columns: result.binding.columns }], SAMPLE_SHEET.name)}
+            onShow={setFocus}
+            limit={60}
+            testId="sample-findings"
+          />
+          <RiskReadingChecks items={readingChecks({ sheet: SAMPLE_SHEET.name, columns: result.binding.columns, unresolved: [] })} onShow={setFocus} firstDataRow={2} />
+          <h3>서식 미리보기 — {SAMPLE_SHEET.name}</h3>
+          <RiskSheetPreview sheet={SAMPLE_SHEET.name} columns={PREVIEW_COLUMNS} rows={PREVIEW_ROWS} focus={focus} />
           {error ? <p className={styles.error} role="status">{error}</p> : null}
           {downloaded ? <RiskAfterDownload onEvent={(event, payload) => sendAnonymousUsage(event, payload)} /> : null}
+          {embedded ? null : (
           <div className={styles.bar}>
             <a href={loginHref} className={styles.download} data-testid="sample-login">내 서식으로 하기(로그인)</a>
             <span className={styles.muted}>로그인하면 쓰던 서식을 올려 같은 방법으로 점검하고, 원장에 남겨 다음 평가 때 이어 씁니다.</span>
           </div>
+          )}
         </section>
       ) : null}
     </div>

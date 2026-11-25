@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { ACTION_STATUS_LABELS, type ActionStatus } from "@/lib/risk-v0/action-status";
 import { PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
 import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
-import { LEDGER_FIELDS, SCALE_AXES, type TargetKey } from "@/lib/risk-v0/sheet-binding";
+import { basisCountOf, defaultCycleLabel, placeOf, readingChecks, resultHeadline, TARGET_LABEL } from "@/lib/risk-v0/result-view";
+import { TARGET_KEYS, type TargetKey } from "@/lib/risk-v0/sheet-binding";
 import { suggestScale, type ScaleSuggestion, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import { READ_FAIL_NEXT, readFailReason } from "@/lib/risk-v0/usage-reasons";
 import { funnelClock, usageSessionId, type UsagePayload } from "@/lib/risk-v0/usage-client";
@@ -14,52 +15,19 @@ import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-clie
 import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
 
 import { RiskAfterDownload } from "./RiskAfterDownload";
+import { RiskFindingList, RiskReadingChecks } from "./RiskFindingList";
 import { RiskHazardSuggestPanel } from "./RiskHazardSuggestPanel";
 import { RiskSampleTrial } from "./RiskSampleTrial";
 import { RowRiskEditor, ScalePicker, type RiskSave, type ScaleChoice, type ScaleOptions } from "./RiskScaleInputs";
+import { RiskSheetPreview, type PreviewFocus } from "./RiskSheetPreview";
 
 import styles from "./RiskLedgerWorkspace.module.css";
 
 // 위험성평가 원장 수직 조각 화면. 파일은 브라우저가 서명 URL 로 저장소에 바로 올리고, 서버는 파일을 열지 않는다
 // (읽기·채우기는 변환 작업자). 열 바인딩 후보는 머리글 사전에서 나오고 사람이 확정한다. 이 화면은 AI 를 부르지 않는다.
 
-const FIELD_LABEL: Record<(typeof LEDGER_FIELDS)[number], string> = {
-  location: "장소",
-  process: "공정",
-  task: "작업",
-  equipment: "설비·기구",
-  hazardCategory: "위험 분류",
-  cause: "원인",
-  accidentType: "재해 형태",
-  hazard: "유해·위험요인",
-  identificationMethod: "파악 방법",
-  currentControls: "현재 안전조치",
-  legalRequirement: "관련 법령",
-  controlMeasure: "감소대책",
-  interimMeasure: "임시 조치",
-  owner: "담당자",
-  due: "완료 예정일",
-  checkCycle: "확인주기",
-  completedDate: "완료일",
-  verificationChecker: "확인자",
-  verificationDate: "확인일"
-};
-const SCALE_LABEL: Record<(typeof SCALE_AXES)[number], string> = {
-  likelihood: "가능성(빈도)",
-  severity: "중대성(강도)",
-  riskLevel: "위험성",
-  residualLikelihood: "개선 후 가능성",
-  residualSeverity: "개선 후 중대성",
-  residualRiskLevel: "개선 후 위험성"
-};
-const TARGET_OPTIONS: { value: TargetKey; label: string }[] = [
-  { value: "unbound", label: "묶지 않음(원값 보존)" },
-  ...LEDGER_FIELDS.map((f) => ({ value: `field:${f}` as TargetKey, label: FIELD_LABEL[f] })),
-  ...SCALE_AXES.map((a) => ({ value: `scale:${a}` as TargetKey, label: `척도 · ${SCALE_LABEL[a]}` })),
-  { value: "check", label: "점검 결과 체크 열(√ — 머리글이 결과)" },
-  { value: "clear", label: "옮기지 않음(서명 등)" },
-  { value: "hazard_id", label: "위험요인 ID 열" }
-];
+// 원장 칸 이름은 lib(result-view.TARGET_LABEL) 한 곳 — 판독 확인 목록과 같은 이름
+const TARGET_OPTIONS: { value: TargetKey; label: string }[] = (["unbound", ...TARGET_KEYS.filter((k) => k !== "unbound")] as TargetKey[]).map((value) => ({ value, label: TARGET_LABEL[value] }));
 
 type Site = { id: string; name: string };
 type Org = { id: string; name: string; sites: Site[] };
@@ -80,8 +48,9 @@ type Proposal = {
 };
 type SheetDecision = { name: string; status: "adopted" | "excluded" | "unknown"; reason?: string };
 type Registered = { sourceFile: { id: string; file_name: string; sha256: string }; sheetDecisions: SheetDecision[]; proposals: Proposal[]; reusedPreviousBinding: boolean };
-type Assessment = { id: string; hazardId: string | null; anchorRow: number | null; scaleId: string | null; ops?: { who?: string; needsImprovement?: "yes" | "no" | null }; acceptable: Acceptable; fields: Record<string, string>; scale: Record<string, unknown> };
-type Finding = { ruleId: string; level: "required" | "warning"; message: string; basis: { ref: string }[] };
+type Assessment = { id: string; hazardId: string | null; anchorRow: number | null; anchorSheet?: string | null; cells?: Record<string, unknown>; scaleId: string | null; ops?: { who?: string; needsImprovement?: "yes" | "no" | null }; acceptable: Acceptable; fields: Record<string, string>; scale: Record<string, unknown> };
+type Finding = { ruleId: string; level: "required" | "warning"; message: string; basis: { ref: string }[]; target: { kind: "cycle" } | { kind: "row"; assessmentId: string; anchorRow: number | null; hazardId: string | null } | { kind: "action"; actionId: string; assessmentId: string }; field?: string };
+type BindingView = { sheet: string; columns: Column[] };
 type Quality = { policy: "reason" | "block"; summary: { required: number; warning: number }; findings: Finding[] };
 type ActionItem = { id: string; assessment_id: string; measure: string; owner: string; due_on: string | null; status: ActionStatus; allowedNext: ActionStatus[]; events: unknown[] };
 type ParticipationItem = { id: string; stage: string; method: string; held_at: string; participant_count: number; participant_roles: string };
@@ -106,6 +75,24 @@ const MEETING_KINDS = [
 
 const labelOf = (list: readonly { key: string; label: string }[], key: string) => list.find((x) => x.key === key)?.label ?? key;
 // 저장된 시각(UTC)을 KST 날짜로 보인다 — 날짜만 넣은 값은 KST 0시로 저장된다
+const kstToday = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+// 회차 첫 점검의 빠진 곳 수(N → M 의 N) — 이 브라우저에만 남긴다(서버 칸은 결정 필요: 명세 8절 2번). 읽기·쓰기 실패는 무시
+const BASELINE_KEY = (cycleId: string) => `safeclaw-risk-first-missing:${cycleId}`;
+function readBaseline(cycleId: string): number | null {
+  try {
+    const value = window.localStorage.getItem(BASELINE_KEY(cycleId));
+    return value !== null && /^\d+$/u.test(value) ? Number(value) : null;
+  } catch {
+    return null;
+  }
+}
+function writeBaseline(cycleId: string, missing: number) {
+  try {
+    window.localStorage.setItem(BASELINE_KEY(cycleId), String(missing));
+  } catch {
+    // 저장 못 하면 다음 점검도 첫 점검으로 보인다
+  }
+}
 const kstDate = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 
 let authClient: ReturnType<typeof createSafeClawBrowserSupabaseClient> | null = null;
@@ -200,6 +187,12 @@ export function RiskLedgerWorkspace() {
   const [recordDraft, setRecordDraft] = useState({ conductedFrom: "", conductedTo: "", personInCharge: "" });
   const [decisionList, setDecisionList] = useState<DecisionItem[]>([]);
   const [decisionDraft, setDecisionDraft] = useState({ meetingKind: "final", meetingOn: "", assessmentId: "", status: "adopted", decision: "", confirmedByName: "", basis: "" });
+  // 원장에 저장된 바인딩(시트·열) — 점검 항목의 「시트!칸」 위치와 서식 미리보기에 쓴다
+  const [bindings, setBindings] = useState<BindingView[]>([]);
+  const [focus, setFocus] = useState<PreviewFocus | null>(null);
+  // 결과 머리 줄 — 이 회차 첫 점검의 빠진 곳 수(재점검이면 「N → M」)
+  const [baseline, setBaseline] = useState<number | null>(null);
+  const rowCount = useRef(0);
 
   const cycle = cycles.find((c) => c.id === cycleId) ?? null;
   // 퍼널 — 첫 화면 진입부터 첫 결과물(같은 서식 내려받기)까지 시간·클릭 수, 단계 진입/이탈
@@ -249,10 +242,12 @@ export function RiskLedgerWorkspace() {
   async function refreshAssessments(id = cycleId) {
     if (!scope || !id) return;
     const [data, options] = await Promise.all([
-      call<{ cycle: Cycle; assessments: Assessment[]; scales: ScaleView[] }>("GET", "assessments", undefined, { ...scope, cycleId: id }),
+      call<{ cycle: Cycle; assessments: Assessment[]; scales: ScaleView[]; bindings?: BindingView[] }>("GET", "assessments", undefined, { ...scope, cycleId: id }),
       call<ScaleOptions>("GET", "scales", undefined, { ...scope, cycleId: id })
     ]);
     setAssessments([...data.assessments].sort((a, b) => (a.anchorRow ?? 1e9) - (b.anchorRow ?? 1e9)));
+    setBindings((data.bindings ?? []).map((b) => ({ sheet: b.sheet, columns: Array.isArray(b.columns) ? b.columns : [] })));
+    rowCount.current = data.assessments.length;
     setCycleScales(data.scales);
     setScaleOptions(options);
     setRecordDraft({ conductedFrom: data.cycle.conducted_from ?? "", conductedTo: data.cycle.conducted_to ?? "", personInCharge: data.cycle.person_in_charge ?? "" });
@@ -286,7 +281,7 @@ export function RiskLedgerWorkspace() {
       const data = await call<{ assessment: Assessment }>("PATCH", `assessments/${row.id}`, { ...scope, scale: save.scale, fields: save.fields, ...(save.ops ? { ops: save.ops } : {}) });
       setAssessments((all) => all.map((a) => (a.id === row.id ? { ...a, ...data.assessment } : a)));
       const qual = await call<Quality>("GET", "quality", undefined, { ...scope, cycleId });
-      setQuality({ policy: qual.policy, summary: qual.summary, findings: qual.findings });
+      acceptQuality(cycleId, qual);
       setMessage({ tone: "ok", text: `${row.anchorRow ?? "추가"}행 위험성을 저장했습니다.` });
     });
   }
@@ -318,6 +313,8 @@ export function RiskLedgerWorkspace() {
     setSaveResult("");
     setDownload(null);
     setQuality(null);
+    setBaseline(null);
+    setFocus(null);
     setUploadNext("");
     void run("assessments", async () => {
       const count = await refreshAssessments(id);
@@ -325,6 +322,17 @@ export function RiskLedgerWorkspace() {
       // 이미 행이 있는 회차를 다시 연 것 = 재방문
       if (scope && count) sendUsage(scope, "revisit", { rowCount: count });
     });
+  }
+
+  // 점검 결과 받기 — 원장에 행이 생긴 뒤 처음 받은 빠진 곳 수를 그 회차의 N 으로 남기고, 그 뒤에는 「N → M」으로 보인다
+  function acceptQuality(id: string, qual: Quality) {
+    setQuality({ policy: qual.policy, summary: qual.summary, findings: qual.findings });
+    if (!id || rowCount.current === 0) return;
+    const first = readBaseline(id);
+    if (first === null) {
+      writeBaseline(id, qual.findings.length);
+      setBaseline(null);
+    } else setBaseline(first);
   }
 
   // 품질 점검(규칙 기반, AI 없음)·조치·참여·공유 기록을 한 번에 다시 읽는다
@@ -337,7 +345,7 @@ export function RiskLedgerWorkspace() {
       call<{ participation: ParticipationItem[]; sharing: SharingItem[] }>("GET", "records", undefined, q),
       call<{ decisions: DecisionItem[] }>("GET", "decisions", undefined, q)
     ]);
-    setQuality({ policy: qual.policy, summary: qual.summary, findings: qual.findings });
+    acceptQuality(id, qual);
     setActions(act.actions);
     setDecisionList(dec.decisions);
     setParticipation(rec.participation);
@@ -405,14 +413,34 @@ export function RiskLedgerWorkspace() {
     });
   }
 
+  // 회차 없이 올리면 기본 이름(「2026 정기」, 겹치면 번호)으로 회차를 먼저 만든다(TOP5-1). 다른 이름이 필요하면 위 칸에서 회차를 만든 뒤 올린다
+  async function startCycleFor(): Promise<string> {
+    if (!scope) throw new ApiError(400, "NO_SCOPE", "사업장이 없습니다.");
+    const previous = cycles.find((c) => c.status === "confirmed");
+    const label = defaultCycleLabel(kstToday(), cycles.map((c) => c.cycle_label));
+    const data = await call<{ cycle: Cycle }>("POST", "cycles", { ...scope, cycleLabel: label, assessmentType: "regular", previousCycleId: previous?.id ?? null });
+    setCycles((all) => [data.cycle, ...all]);
+    setCycleId(data.cycle.id);
+    setRegistered(null);
+    setProposal(null);
+    setSaveResult("");
+    setDownload(null);
+    setQuality(null);
+    setBaseline(null);
+    setFocus(null);
+    await refreshAssessments(data.cycle.id);
+    return data.cycle.id;
+  }
+
   async function upload(file: File | undefined) {
-    if (!file || !scope || !cycleId) return;
+    if (!file || !scope) return;
     setUploadNext("");
     const started = Date.now();
     sendUsage(scope, "upload_start");
     await run("upload", async () => {
       try {
-        await readUpload(file, started);
+        const id = cycleId || (await startCycleFor());
+        await readUpload(file, started, id);
       } catch (error) {
         const reason = error instanceof ApiError ? readFailReason(error.code, error.status) : "other";
         setUploadNext(READ_FAIL_NEXT[reason]);
@@ -423,7 +451,7 @@ export function RiskLedgerWorkspace() {
     });
   }
 
-  async function readUpload(file: File, started: number) {
+  async function readUpload(file: File, started: number, cycleId: string) {
     if (!scope || !cycleId) return;
     {
       if (!/\.xlsx$/iu.test(file.name)) throw new ApiError(415, "XLSX_ONLY", "xlsx 파일만 올릴 수 있습니다.");
@@ -437,7 +465,8 @@ export function RiskLedgerWorkspace() {
       const first = data.proposals.find((p) => p.sheet === adopted?.name) ?? data.proposals[0];
       if (first) applyProposal(first);
       sendUsage(scope, "read_ok", { formKind: first ? formKindOf(first) : "unknown", rowCount: first?.rows.adopted.length, durationMs: Date.now() - started });
-      setMessage({ tone: "ok", text: `「${file.name}」을 읽었습니다. 아래 2단계에서 시트·영역·열이 맞는지 확인해 주십시오.${data.reusedPreviousBinding ? " 이전 회차에 확정한 열 연결을 불러왔습니다." : ""}` });
+      const made = cycles.some((c) => c.id === cycleId) ? "" : ` 회차 「${defaultCycleLabel(kstToday(), cycles.map((c) => c.cycle_label))}」을(를) 새로 만들었습니다.`;
+      setMessage({ tone: "ok", text: `「${file.name}」을 읽었습니다.${made} 아래 2단계에서 시트·영역·열이 맞는지 확인해 주십시오.${data.reusedPreviousBinding ? " 이전 회차에 확정한 열 연결을 불러왔습니다." : ""}` });
     }
   }
 
@@ -522,6 +551,7 @@ export function RiskLedgerWorkspace() {
   }
 
   const rows = proposal?.rows;
+  const preview = previewOf(bindings, assessments);
   return (
     <div className={styles.wrap} data-testid="risk-ledger" onClickCapture={() => clock.current.click()}>
       <div className={styles.bar}>
@@ -550,16 +580,32 @@ export function RiskLedgerWorkspace() {
 
       {message ? <p className={message.tone === "error" ? styles.error : styles.ok} role="status">{message.text}</p> : null}
       {busy ? <p className={styles.notice}>처리 중입니다…</p> : null}
+      {cycle && quality && assessments.length > 0 ? (
+        <p className={styles.headline} data-testid="result-headline">
+          <strong>{resultHeadline({ missing: quality.findings.length, basisCount: basisCountOf(quality.findings), baseline })}</strong>
+          <span className={styles.muted}> (꼭 채울 곳 {quality.summary.required} · 확인할 곳 {quality.summary.warning}) </span>
+          <a href="#risk-quality">점검 목록 보기</a>
+        </p>
+      ) : null}
 
       {!cycle ? (
         <section className={styles.block} data-testid="risk-start">
           <h2>쓰던 서식 그대로 올리면 됩니다</h2>
           <p className={styles.lead}>새 양식에 옮겨 적지 않습니다. 회사에서 쓰던 위험성평가 엑셀을 올리면 빠진 칸을 점검하고, 같은 서식에 결과를 적어 돌려드립니다.</p>
           <ol className={styles.steps}>
-            <li>위에서 회차 이름(예: 2026 정기)을 적고 「회차 만들기」를 누릅니다.</li>
-            <li>쓰던 서식(xlsx)을 올리고, 읽은 시트·열이 맞는지 확인합니다.</li>
+            <li>쓰던 서식(xlsx)을 올립니다. 회차는 「{defaultCycleLabel(kstToday(), cycles.map((c) => c.cycle_label))}」(으)로 저절로 만들어집니다.</li>
+            <li>읽은 시트·열이 맞는지 확인합니다. 평가 행이 없는 시트는 저절로 빠집니다.</li>
             <li>점검 결과를 보고 고친 뒤 같은 서식으로 내려받습니다.</li>
           </ol>
+          <label className={styles.field}>
+            <span>내 서식 올리기(xlsx, 50MB 이하)</span>
+            <input type="file" accept=".xlsx" onChange={(e) => void upload(e.target.files?.[0])} disabled={Boolean(busy)} data-testid="start-upload" />
+          </label>
+          {uploadNext ? <p className={styles.next} data-testid="upload-next">다음에 할 일: {uploadNext}</p> : null}
+          <details className={styles.examples}>
+            <summary>견본 서식으로 먼저 보기</summary>
+            <RiskSampleTrial loginHref="" embedded />
+          </details>
           <FormExamples />
         </section>
       ) : null}
@@ -609,7 +655,8 @@ export function RiskLedgerWorkspace() {
             「{proposal.sheet}」 {proposal.dims} · 인쇄영역 {proposal.printArea ?? "없음"} · 병합 {proposal.merges} — 행 {rows.lastRow}개 분류:
             머리 위 {rows.aboveHeader.length} · 머리 {rows.header.length} · 채택 {rows.adopted.length} · 제외 {rows.excluded.length} · 판단 보류 {rows.unresolved.length} · 영역 밖 {rows.outside.length}
           </p>
-          {rows.unresolved.length ? <p className={styles.error}>판단 보류 행: {rows.unresolved.map((r) => `${r.row}행(${r.reason})`).join(", ")}</p> : null}
+          {/* 판독 확인(TOP5-5) — 확신이 낮은 열과 판단 보류 행을 한 목록으로. 아래 열 표에서 고친다 */}
+          <RiskReadingChecks items={readingChecks({ sheet: proposal.sheet, columns: columns.filter((c) => proposal.binding.columns.find((p) => p.col === c.col)?.target === c.target), unresolved: rows.unresolved, reusedPrevious: registered.reusedPreviousBinding })} />
 
           <div className={styles.scroll}>
             <table className={styles.table}>
@@ -787,21 +834,31 @@ export function RiskLedgerWorkspace() {
 
       {cycle && quality ? (
         <section className={styles.block} data-testid="risk-quality">
-          <h2>4. 품질 점검(필수 {quality.summary.required} · 경고 {quality.summary.warning})</h2>
-          <p className={styles.muted}>규칙으로만 점검합니다. 필수 항목이 남으면 {quality.policy === "block" ? "확정할 수 없습니다" : "사유를 적어야 확정됩니다"}.</p>
+          <h2 id="risk-quality">4. 점검 결과 — {resultHeadline({ missing: quality.findings.length, basisCount: basisCountOf(quality.findings), baseline })}</h2>
+          <p className={styles.muted}>
+            꼭 채울 곳 {quality.summary.required} · 확인할 곳 {quality.summary.warning}. 규칙으로만 점검합니다. 꼭 채울 곳이 남으면 {quality.policy === "block" ? "확정할 수 없습니다" : "사유를 적어야 확정됩니다"}.
+            항목마다 원본 서식의 칸 위치가 붙어 있고, 「이 칸 보기」를 누르면 아래 서식 미리보기에서 그 칸을 보여 드립니다.
+          </p>
           <button type="button" onClick={() => void run("quality", async () => {
             const qual = await refreshLifecycle();
             if (qual) sendUsage(scope, "quality_run", { warningCount: qual.summary.warning, rowCount: assessments.length, cycleId });
           })} disabled={Boolean(busy)}>다시 점검</button>
-          <ul className={styles.findings}>
-            {quality.findings.slice(0, 50).map((f, i) => (
-              <li key={`${f.ruleId}-${i}`} className={f.level === "required" ? styles.error : styles.notice}>
-                <span data-rule={f.ruleId}>{f.message}</span>
-                {f.basis.length ? <span className={styles.muted}> ({f.basis.map((b) => b.ref).join(", ")})</span> : null}
-              </li>
-            ))}
-          </ul>
-          {quality.findings.length > 50 ? <p className={styles.muted}>외 {quality.findings.length - 50}건</p> : null}
+          <RiskFindingList
+            findings={quality.findings}
+            placeFor={(_, i) => {
+              const f = quality.findings[i];
+              const anchorSheet = f.target.kind === "row" ? (assessments.find((a) => a.id === (f.target as { assessmentId: string }).assessmentId)?.anchorSheet ?? null) : null;
+              return placeOf(f as Parameters<typeof placeOf>[0], bindings, anchorSheet);
+            }}
+            onShow={setFocus}
+            testId="quality-findings"
+          />
+          {preview ? (
+            <>
+              <h3>서식 미리보기 — {preview.sheet}</h3>
+              <RiskSheetPreview {...preview} focus={focus} />
+            </>
+          ) : null}
         </section>
       ) : null}
 
@@ -901,6 +958,21 @@ export function RiskLedgerWorkspace() {
       ) : null}
     </div>
   );
+}
+
+// 원장에 저장된 원본 칸 값으로 그리는 서식 미리보기 — 행이 가장 많은 시트 하나(파일을 다시 읽지 않는다)
+function previewOf(bindings: readonly BindingView[], assessments: readonly Assessment[]) {
+  const anchored = assessments.filter((a) => a.anchorRow);
+  const counts = new Map<string, number>();
+  for (const a of anchored) if (a.anchorSheet) counts.set(a.anchorSheet, (counts.get(a.anchorSheet) ?? 0) + 1);
+  const sheet = [...counts.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
+  const binding = bindings.find((b) => b.sheet === sheet);
+  if (!sheet || !binding) return null;
+  return {
+    sheet,
+    columns: binding.columns.map((c) => ({ col: c.col, header: c.header })),
+    rows: anchored.filter((a) => a.anchorSheet === sheet).map((a) => ({ row: a.anchorRow as number, cells: a.cells ?? {} }))
+  };
 }
 
 function FormExamples() {

@@ -57,7 +57,7 @@ export function resultHeadline(input: { missing: number; basisCount: number; bas
   return `빠진 곳 ${missing} · 근거 조문 ${input.basisCount}`;
 }
 
-export function basisCountOf(findings: readonly Pick<QualityFinding, "basis">[]): number {
+export function basisCountOf(findings: readonly { basis: readonly { ref: string }[] }[]): number {
   return new Set(findings.flatMap((f) => f.basis.map((b) => b.ref))).size;
 }
 

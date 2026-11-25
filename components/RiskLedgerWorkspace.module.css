@@ -336,3 +336,78 @@
   font-size: 1.4rem;
   font-variant-numeric: tabular-nums;
 }
+
+/* TOP5-4 점검 항목 위치(「평가표!L12」)·「이 칸 보기」 · TOP5-5 판독 확인 */
+.findingItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.place {
+  font-family: ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.headline {
+  margin: 0;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.headline strong {
+  font-size: 1.3rem;
+}
+
+/* 서식 미리보기(원본 격자) — 「이 칸 보기」로 고른 칸과 그 행을 강조한다 */
+.preview {
+  max-height: 22rem;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+
+.preview table {
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.preview th,
+.preview td {
+  border: 1px solid var(--rule-soft);
+  padding: 2px var(--space-1);
+  vertical-align: top;
+  max-width: 14rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.preview th {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  color: var(--ink-3);
+  font-weight: 600;
+}
+
+.preview td.rowHead {
+  color: var(--ink-3);
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+.preview tr.focusRow td {
+  background: var(--sign-yellow-soft);
+}
+
+.preview td.focusCell {
+  outline: 3px solid var(--sign-blue);
+  outline-offset: -3px;
+  background: var(--sign-yellow-soft);
+  font-weight: 600;
+}
