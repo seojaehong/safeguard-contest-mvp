@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseAdminClient, getWorkspaceUser } from "@/lib/supabase-admin";
 import { supabaseRiskFileStore, type StorageBucketApi } from "@/lib/risk-v0/file-store";
-import { supabaseHazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
+import { hazardSuggestDefaultsFromEnv, supabaseHazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
 import { handleLedgerApi, riskLedgerEnabled } from "@/lib/risk-v0/ledger-api";
 import { supabaseLedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
 import { createLedgerService } from "@/lib/risk-v0/ledger-service";
@@ -51,7 +51,8 @@ async function handle(request: NextRequest, context: { params: Promise<{ action:
   });
   const { action } = await context.params;
   const result = await handleLedgerApi(service, user.id, { method: request.method, segments: action, query: request.nextUrl.searchParams, body }, {
-    hazards: supabaseHazardSuggestionReader(client)
+    hazards: supabaseHazardSuggestionReader(client),
+    hazardDefaults: hazardSuggestDefaultsFromEnv(process.env)
   });
   return NextResponse.json(result.body, { status: result.status, headers: { "cache-control": "no-store" } });
 }
