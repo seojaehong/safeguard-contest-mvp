@@ -1,6 +1,7 @@
 // 기말과제 견본 4건(tests/fixtures/risk-v0/coursework-cases.ts)을 위험성평가 모듈에 흘린다 — 크레인 견본 시험과 같은 방식.
 //   척도 등록·해석(scale-spec) · 행 입력(applyRiskInput) · 품질 점검(quality) · 합친 칸 나누기(multi-value) · 도급·참여·공유(legal-records) · 머리글 제안(sheet-binding).
-// 기대값은 슬라이드에 적힌 숫자와 손 계산이다. 모듈이 아직 못 하는 것은 it.todo 로 두고 이유를 바로 위 주석에 적는다(lib 는 고치지 않았다).
+// 기대값은 슬라이드에 적힌 숫자와 손 계산이다. 모듈이 아직 못 하는 것은 it.todo 로 두고 이유를 바로 위 주석에 적는다.
+// 「조용히 틀리는」 4건(머리 칸 개선 후 문맥 · 개선 후 위험성만 · 서식 값≠계산값 · 확인 일자로 완료)은 lib 를 고쳐 it 로 옮겼다(261125).
 import { describe, expect, it } from "vitest";
 
 import { parseContractAssessmentMode, parseParticipation, parseSharing } from "@/lib/risk-v0/legal-records";
@@ -333,9 +334,18 @@ describe("과제61 A사 — 5×4 로마 숫자 등급(Ⅰ~Ⅵ), 도급인 합동
     expect(got["개선 예정일"]).toBe("field:due");
     expect(got["완료일"]).toBe("field:completedDate");
   });
-  // 머리 경로의 마지막 칸을 먼저 보므로 「재평가 / 개선 후 위험성 / 가능성 (빈도)」가 개선 전 가능성(scale:likelihood)으로 묶인다 —
-  // 위 칸의 「개선 후」를 보지 않는다. 개선 후 중대성·위험성(등급)도 같다.
-  it.todo("머리 경로 위 칸이 「개선 후」면 아래 칸 가능성·중대성·위험성을 residual* 로 묶는다(A사 재평가 3열)");
+  // 머리 경로의 마지막 칸만 보면 「재평가 / 개선 후 위험성 / 가능성 (빈도)」가 개선 전 가능성으로 묶였다 — 위 칸의 「개선 후」 문맥을 반영한다.
+  it("머리 경로 위 칸이 「개선 후」면 아래 칸 가능성·중대성·위험성을 residual* 로 묶는다(A사 재평가 3열)", () => {
+    const got = Object.fromEntries(CW61_A_HEADERS.map((h) => [h, suggestTarget(h)]));
+    expect(got["재평가 / 개선 후 위험성 / 가능성 (빈도)"]).toBe("scale:residualLikelihood");
+    expect(got["재평가 / 개선 후 위험성 / 중대성 (강도)"]).toBe("scale:residualSeverity");
+    expect(got["재평가 / 개선 후 위험성 / 위험성 (등급)"]).toBe("scale:residualRiskLevel");
+    // 개선 전 칸은 그대로, 위 칸이 「재평가」·「잔여」여도 같다. 단독 「재평가」는 아직 묶지 않는다(남은 todo)
+    expect(got["위험성 결정 / 위험성 (등급)"]).toBe("scale:riskLevel");
+    expect(suggestTarget("재평가 / 가능성")).toBe("scale:residualLikelihood");
+    expect(suggestTarget("잔여 위험 / 위험성")).toBe("scale:residualRiskLevel");
+    expect(suggestTarget("재평가")).toBe("unbound");
+  });
 });
 
 // ── 과제 61 — B사(건설 미장·타일, 도급인 C사 검토·승인) ─────────
@@ -364,14 +374,27 @@ describe("과제61 B사 — 3×3 행렬표(상·중·하 + A~F), 수급인 각�
   // 실제 B사 기록은 「6 상(B)」처럼 점수와 등급을 같이 적는다. 행렬표 척도는 표의 글자만 내고, 곱 척도는 점수만 낸다 — 둘을 같이 두는 척도 모양이 없다.
   it.todo("행렬표 척도가 점수(곱)와 등급 글자를 함께 낸다(B사 「6 상(B)」)");
 
-  it("개선 후 등급만 적는 서식(재평가 「중(D)」): 계산 척도에 개선 후 위험성만 보내면 저장되지 않는다", () => {
-    const { values, errors } = applyRiskInput(specs.cw61B(), { residualRiskLevel: "중(D)" }, {});
-    expect(errors).toEqual([]);
-    expect(values.residualRiskLevel).toBeUndefined();
-  });
   // 계산 척도(곱·합·행렬표)는 개선 후 가능성·중대성이 와야 위험성을 계산한다. 개선 후 등급(B사 재평가)·점수(과제43 「4\n낮음」)만 적는 서식은
-  // 그 값이 조용히 버려진다(오류도 없다). 개선 후 축 값 없이 위험성만 받는 길이 필요하다.
-  it.todo("계산 척도에서 개선 후 위험성(등급·점수)만 적힌 행을 받는다(B사 재평가·과제43 개선 후)");
+  // 그 값이 조용히 버려졌다. 축이 비었으면 적힌 값을 그대로 두고, 계산하지 못한 사실을 품질 점검(RQ-R11)이 알린다.
+  it("계산 척도에서 개선 후 위험성(등급·점수)만 적힌 행을 받는다(B사 재평가·과제43 개선 후)", () => {
+    const b = applyRiskInput(specs.cw61B(), { residualRiskLevel: "중(D)" }, {});
+    expect(b.errors).toEqual([]);
+    expect(b.values.residualRiskLevel).toBe("중(D)");
+    const c43 = applyRiskInput(specs.cw43(), { residualRiskLevel: "4\n낮음" }, {});
+    expect(c43.errors).toEqual([]);
+    expect(c43.values.residualRiskLevel).toBe("4\n낮음");
+    // 개선 후 축이 있으면 지금처럼 서버가 계산한다
+    expect(applyRiskInput(specs.cw43(), { residualLikelihood: 1, residualSeverity: 4 }, {}).values.residualRiskLevel).toBe(4);
+
+    const spec = specs.cw61B();
+    const findings = quality(scaleInput(spec, "s"), [
+      { id: "B-1", hazardId: null, anchorRow: 8, scaleId: "s", acceptable: "unacceptable", fields: { hazard: "개선 후 등급만", controlMeasure: "대책", owner: "담당", due: "2026-12-31" }, scale: { likelihood: 2, severity: 3, riskLevel: "상(B)", residualRiskLevel: "중(D)" } }
+    ]);
+    expect(rowRuleCounts(findings)).toEqual({ "RQ-R11": 1 });
+    const f = findings.find((x) => x.ruleId === "RQ-R11")!;
+    expect(f.message.endsWith("확인 필요")).toBe(true);
+    expect(f.message).not.toMatch(/적법|위법|불법|합법/u);
+  });
 
   it("품질 점검(행): 담당·기한 열이 없는 서식이라 8행 모두 RQ-R03·RQ-R04", () => {
     const spec = specs.cw61B();
@@ -384,7 +407,8 @@ describe("과제61 B사 — 3×3 행렬표(상·중·하 + A~F), 수급인 각�
       fields: { task: r.step, hazardCategory: r.fourM, identificationMethod: r.derivedFrom, hazard: r.hazard, accidentType: r.accidentType, controlMeasure: r.measure },
       scale: { likelihood: r.likelihood, severity: r.severity, riskLevel: r.grade, residualRiskLevel: r.regrade }
     }));
-    expect(rowRuleCounts(quality(scaleInput(spec, "s"), rows))).toEqual({ "RQ-R03": 8, "RQ-R04": 8 });
+    // 재평가는 등급만 적어(개선 후 가능성·중대성 없음) 행렬표로 계산하지 못한다 — RQ-R11 8행
+    expect(rowRuleCounts(quality(scaleInput(spec, "s"), rows))).toEqual({ "RQ-R03": 8, "RQ-R04": 8, "RQ-R11": 8 });
   });
 
   it("도급: 수급인 각각 실시(separate)로 남는다", () => {
@@ -452,12 +476,13 @@ describe("과제43 — 빈도·강도 4×4, 14행, 보통도 허용 불가", () 
     expect(findings.some((f) => f.ruleId === "RQ-R06")).toBe(false);
     // 조치 행 기한(dueOn)이 비어 담당은 있어도 기한 누락(RQ-R04)으로 13행이 잡힌다 — 「11. 30.」 같은 연도 없는 기한을 dueOn 으로 못 옮겨서다.
     // 5-5(현 상태 유지)는 위계 표시가 없어 조치 행이 없고, 이 시험은 원장 담당·기한 칸을 비웠으므로 RQ-R03·RQ-R04 가 하나씩 더 잡힌다
-    expect(rowRuleCounts(findings)).toEqual({ "RQ-R03": 1, "RQ-R04": 14 });
+    // 개선 후 칸은 「점수\n등급」만 있고 개선 후 가능성·중대성이 없다 — RQ-R11 14행
+    expect(rowRuleCounts(findings)).toEqual({ "RQ-R03": 1, "RQ-R04": 14, "RQ-R11": 14 });
   });
   // 「② 통로 분리」처럼 줄 앞 ①~④ 위계 표시를 읽어 조치(controlStage)로 나누는 함수가 없다 — 위 시험은 시험 파일이 직접 나눴다.
   it.todo("감소대책 칸의 ①~④ 위계 표시를 조치 행(controlStage)으로 나눈다");
 
-  it("품질 점검(행, 원장 칸만): 담당·기한을 「담당\\n기한」에서 나눠 넣으면 연도 없는 기한 14행(RQ-R10)만 남는다", () => {
+  it("품질 점검(행, 원장 칸만): 담당·기한을 「담당\\n기한」에서 나눠 넣으면 연도 없는 기한 14행(RQ-R10)과 축 없는 개선 후 위험성 14행(RQ-R11)만 남는다", () => {
     const spec = specs.cw43();
     const rows: QualityRowInput[] = CW43_ROWS.map((r) => {
       const [owner, ...due] = lines(r.ownerDueCell);
@@ -471,7 +496,7 @@ describe("과제43 — 빈도·강도 4×4, 14행, 보통도 허용 불가", () 
         scale: { likelihood: r.likelihood, severity: r.severity, riskLevel: Number(lines(r.riskCell)[0]), residualRiskLevel: Number(lines(r.afterCell)[0]) }
       };
     });
-    expect(rowRuleCounts(quality(scaleInput(spec, "s"), rows))).toEqual({ "RQ-R10": 14 });
+    expect(rowRuleCounts(quality(scaleInput(spec, "s"), rows))).toEqual({ "RQ-R10": 14, "RQ-R11": 14 });
     // 「담당 · 기한」은 슬래시 칸이 아니다 — 확인주기/담당 나누기 함수로는 나뉘지 않는다
     expect(splitCycleOwner(CW43_ROWS[0].ownerDueCell)).toBeNull();
   });
@@ -529,7 +554,7 @@ describe("과제10 — 교수님 서식(4×4 예시) · FITI 3×3 · 체크리�
     expect(CW10_PROF_FORM.rows.map((r) => gradeFor(spec, r))).toEqual(["높음", "높음", "보통"]);
   });
 
-  it("품질 점검(행): 완료일 열이 없는 서식이라 확인 일자가 있어도 기한 경과(RQ-R08) 3행, 개선 후 칸도 없어 RQ-R07 3행", () => {
+  it("품질 점검(행): 완료일 열은 없지만 확인 일자가 있어 기한 경과(RQ-R08)는 없고, 개선 후 칸이 없어 RQ-R07 3행", () => {
     const spec = specs.cw10Example();
     const rows: QualityRowInput[] = CW10_PROF_FORM.rows.map((r, i) => ({
       id: `P-${i + 1}`,
@@ -541,10 +566,24 @@ describe("과제10 — 교수님 서식(4×4 예시) · FITI 3×3 · 체크리�
       scale: { likelihood: r.likelihood, severity: r.severity, riskLevel: r.grade }
     }));
     expect(parseLooseDate(CW10_PROF_FORM.rows[0].due)).toBe("2026-07-10");
-    expect(rowRuleCounts(quality(scaleInput(spec, "s"), rows))).toEqual({ "RQ-R07": 3, "RQ-R08": 3 });
+    expect(rowRuleCounts(quality(scaleInput(spec, "s"), rows))).toEqual({ "RQ-R07": 3 });
   });
-  // 이 서식은 「이행 확인 / 확인 일자」가 완료 확인이다. RQ-R08 은 completedDate 만 보므로 확인 일자(verificationDate)가 있어도 기한 경과로 잡는다.
-  it.todo("완료일 열 없이 이행 확인 일자만 있는 서식에서 기한 경과(RQ-R08)를 확인 일자로 본다");
+  // 이 서식은 「이행 확인 / 확인 일자」가 완료 확인이다. RQ-R08 이 completedDate 만 봐서 확인 일자가 있어도 기한 경과로 잡던 것을 고쳤다.
+  it("완료일 열 없이 이행 확인 일자만 있는 서식에서 기한 경과(RQ-R08)를 확인 일자로 본다", () => {
+    const spec = specs.cw10Example();
+    const row = (verificationDate: string): QualityRowInput => ({
+      id: "P-1",
+      hazardId: null,
+      anchorRow: 8,
+      scaleId: "s",
+      acceptable: "unacceptable",
+      fields: { hazard: "확인 일자 행", controlMeasure: "대책", owner: "담당A", due: CW10_PROF_FORM.rows[0].due, verificationDate },
+      scale: { likelihood: 3, severity: 4, riskLevel: 12, residualLikelihood: 1, residualSeverity: 4, residualRiskLevel: 4 }
+    });
+    expect(rowRuleCounts(quality(scaleInput(spec, "s"), [row(CW10_PROF_FORM.rows[0].checkedOn)]))).toEqual({});
+    // 확인 일자도 없으면 그대로 기한 경과
+    expect(rowRuleCounts(quality(scaleInput(spec, "s"), [row("")]))).toEqual({ "RQ-R08": 1 });
+  });
 
   it("머리글 제안: 「확인 일자」는 묶이지 않고 「중점관리대상」 칸도 없다", () => {
     const got = Object.fromEntries(CW10_PROF_FORM.headers.map((h) => [h, suggestTarget(h)]));
@@ -572,18 +611,28 @@ describe("과제10 — 교수님 서식(4×4 예시) · FITI 3×3 · 체크리�
     expect(CW10_FITI_2025_SUMMARY.low + CW10_FITI_2025_SUMMARY.medium + CW10_FITI_2025_SUMMARY.high).toBe(CW10_FITI_2025_SUMMARY.total);
   });
 
-  it("점수 오기(1×2 를 5로 기재): 행 입력은 계산값 2로 덮어쓰고 오류를 내지 않으며, 품질 점검도 알리지 않는다", () => {
+  // 파일에서 읽은 위험성 원값(5)이 가능성×중대성(2)과 다를 때 알리는 품질 규칙이 없었다 — 서버 계산이 조용히 덮어쓰거나(입력), 그대로 뒀다(점검).
+  it("서식 위험성 값과 가능성×중대성 계산값이 다르면 「확인 필요」로 알린다(FITI 「1×2 를 5로 기재」)", () => {
     const spec = specs.fiti2025();
-    const { values, errors } = applyRiskInput(spec, { likelihood: CW10_MISCALC.likelihood, severity: CW10_MISCALC.severity, riskLevel: CW10_MISCALC.written }, {});
+    const { values, errors, written } = applyRiskInput(spec, { likelihood: CW10_MISCALC.likelihood, severity: CW10_MISCALC.severity, riskLevel: CW10_MISCALC.written }, {});
     expect(errors).toEqual([]);
+    // 계산 척도의 위험성 칸은 서버 계산값(계약 그대로)이고, 버린 서식 값은 따로 돌려준다
     expect(values.riskLevel).toBe(2);
-    const findings = quality(scaleInput(spec, "s"), [
-      { id: "M-1", hazardId: null, anchorRow: 9, scaleId: "s", acceptable: "acceptable", fields: { hazard: "오기 행" }, scale: { likelihood: 1, severity: 2, riskLevel: CW10_MISCALC.written } }
-    ]);
-    expect(rowRuleCounts(findings)).toEqual({});
+    expect(written).toEqual({ riskLevel: CW10_MISCALC.written });
+    const findingsOf = (riskLevel: string | number) =>
+      quality(scaleInput(spec, "s"), [{ id: "M-1", hazardId: null, anchorRow: 9, scaleId: "s", acceptable: "acceptable", fields: { hazard: "오기 행" }, scale: { likelihood: 1, severity: 2, riskLevel } }]);
+    const findings = findingsOf(CW10_MISCALC.written);
+    expect(rowRuleCounts(findings)).toEqual({ "RQ-R12": 1 });
+    const f = findings.find((x) => x.ruleId === "RQ-R12")!;
+    expect(f.message).toContain("「5」");
+    expect(f.message).toContain("2");
+    expect(f.message.endsWith("확인 필요")).toBe(true);
+    expect(f.message).not.toMatch(/적법|위법|불법|합법/u);
+    // 계산값과 같으면(글자 「2」 포함) 조용하다. 점수+등급 한 칸(「2\n(Ⅵ)」)은 나누는 함수가 없어 비교하지 않는다
+    expect(rowRuleCounts(findingsOf(2))).toEqual({});
+    expect(rowRuleCounts(findingsOf("2"))).toEqual({});
+    expect(rowRuleCounts(findingsOf("5\n(Ⅵ)"))).toEqual({});
   });
-  // 파일에서 읽은 위험성 원값(5)이 가능성×중대성(2)과 다를 때 알리는 품질 규칙이 없다 — 서버 계산이 조용히 덮어쓰거나(입력), 그대로 둔다(점검).
-  it.todo("서식 위험성 값과 가능성×중대성 계산값이 다르면 「확인 필요」로 알린다(FITI 「1×2 를 5로 기재」)");
 
   it("FITI 체크리스트: 적정·보완·해당없음이 세 열로 갈라진 √ 표시 — 시험에서 한 칸으로 모으면 내장 체크리스트가 받고 적정 4 · 보완 2", () => {
     const result = (r: (typeof CW10_CHECKLIST_ROWS)[number]) => (["적정", "보완", "해당없음"] as const).filter((k) => r[k].trim() === "√");

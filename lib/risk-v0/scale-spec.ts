@@ -222,7 +222,8 @@ export type RiskInputError = { key: string; message: string };
  *   input = 클라이언트가 보낸 척도 칸(바뀐 것만), current = 지금 원값.
  *   · 수준 칸 없음(OPS): 위험성 값이 오면 거부(지우는 null 만 허용).
  *   · 수준 고름: 수준 키만, 값 목록 안에서만.
- *   · 빈도·강도: 두 축 값 목록 안에서만. 계산 척도면 위험성 칸은 서버가 계산한다(보낸 값은 무시).
+ *   · 빈도·강도: 두 축 값 목록 안에서만. 계산 척도면 위험성 칸은 서버가 계산한다(보낸 값이 계산값과 다르면 written 으로 돌려준다).
+ *     개선 후 두 축이 비었는데 개선 후 위험성만 오면 그 값을 그대로 둔다(B사 재평가 「중(D)」 — 계산 못 한 사실은 품질 점검이 알린다).
  *     계산하지 않는 척도(5×4 KRAS 등)는 위험성 칸을 글자로 받는다.
  *   · 미등록 척도: 지금처럼 원값을 그대로 받는다(검사 없음).
  */
@@ -230,9 +231,10 @@ export function applyRiskInput(
   spec: ScaleSpec | null,
   input: Record<string, unknown>,
   current: Record<string, unknown>
-): { values: Record<string, unknown>; errors: RiskInputError[] } {
+): { values: Record<string, unknown>; errors: RiskInputError[]; written?: Record<string, unknown> } {
   const values: Record<string, unknown> = { ...current };
   const errors: RiskInputError[] = [];
+  const written: Record<string, unknown> = {};
   const shape = spec ? shapeOf(spec) : "unregistered";
   const norm = (v: unknown) => (v === null || v === undefined || (typeof v === "string" && v.trim() === "") ? null : typeof v === "number" ? v : String(v).trim());
 
@@ -272,6 +274,18 @@ export function applyRiskInput(
       else values[key] = picked;
     }
     if (computes(spec)) {
+      const sent = keys.level in input ? norm(input[keys.level]) : null;
+      // 개선 후 축이 비었는데 개선 후 위험성(등급·점수)만 왔으면 적힌 값을 그대로 둔다 — 계산하지 못한 사실은 품질 점검(RQ-R11)이 알린다
+      if (phase === "after" && sent !== null && blank(values[keys.likelihood]) && blank(values[keys.severity])) {
+        if (String(sent).length > 40) errors.push({ key: keys.level, message: `${word} 칸은 40자 이하` });
+        else values[keys.level] = sent;
+        continue;
+      }
+      // 계산 척도의 위험성 칸은 서버 계산값이다. 계산값과 다른 서식 값은 버리지 않고 written 으로 돌려준다(불일치는 품질 점검 RQ-R12)
+      if (sent !== null) {
+        const level = computeLevel(spec, values[keys.likelihood], values[keys.severity]);
+        if (!same(sent, level)) written[keys.level] = sent;
+      }
       if (touched.some((k) => k !== keys.level)) {
         const level = computeLevel(spec, values[keys.likelihood], values[keys.severity]);
         // 두 축이 다 차야 계산한다. 한 축을 지우면 계산값도 지운다(파일 원값이 계산값이 아니었으면 그대로 둔다)
@@ -287,7 +301,7 @@ export function applyRiskInput(
       else values[keys.level] = value;
     }
   }
-  return { values, errors };
+  return Object.keys(written).length ? { values, errors, written } : { values, errors };
 }
 
 // ── 자체 척도 등록 검사 ─────────────────────────────────────

@@ -138,10 +138,24 @@ function matchRules(text: string): TargetKey | null {
   return null;
 }
 
-/** 머리 경로(「위 / 아래」)의 마지막 칸을 먼저, 없으면 경로 전체로 후보를 찾는다. 없으면 'unbound'. */
+/** 위 칸(병합 상단 머리)이 개선 후 문맥이면 아래 칸의 개선 전 척도 축을 개선 후 축으로 옮긴다 */
+const RESIDUAL_CONTEXT = /개선후|재평가|잔류|잔여/u;
+const TO_RESIDUAL: Partial<Record<TargetKey, TargetKey>> = {
+  "scale:likelihood": "scale:residualLikelihood",
+  "scale:severity": "scale:residualSeverity",
+  "scale:riskLevel": "scale:residualRiskLevel"
+};
+
+/**
+ * 머리 경로(「위 / 아래」)의 마지막 칸을 먼저, 없으면 경로 전체로 후보를 찾는다. 없으면 'unbound'.
+ * 마지막 칸이 개선 전 척도 축(가능성·중대성·위험성)이고 위 칸에 「개선 후·재평가·잔여(잔류)」가 있으면 개선 후 축으로 묶는다
+ * (A사 「재평가 / 개선 후 위험성 / 가능성 (빈도)」).
+ */
 export function suggestTarget(header: string): TargetKey {
   const parts = header.split(" / ");
-  return matchRules(parts[parts.length - 1]) ?? matchRules(header) ?? "unbound";
+  const last = matchRules(parts[parts.length - 1]);
+  if (last && TO_RESIDUAL[last] && parts.slice(0, -1).some((p) => RESIDUAL_CONTEXT.test(squeeze(p)))) return TO_RESIDUAL[last]!;
+  return last ?? matchRules(header) ?? "unbound";
 }
 
 // ── 머리 경로·제안 ───────────────────────────────────────────

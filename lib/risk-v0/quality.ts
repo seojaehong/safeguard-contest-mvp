@@ -97,7 +97,9 @@ export const QUALITY_RULE_IDS = [
   "RQ-R07", // 개선 후 위험성 미기재
   "RQ-R08", // 기한 지난 조치
   "RQ-R09", // 허용 여부 미정
-  "RQ-R10" // 기한을 날짜로 읽을 수 없음(연도 없는 「12. 15.」·「즉시」 등) — 기한 경과 점검(RQ-R08)에서 빠지는 행
+  "RQ-R10", // 기한을 날짜로 읽을 수 없음(연도 없는 「12. 15.」·「즉시」 등) — 기한 경과 점검(RQ-R08)에서 빠지는 행
+  "RQ-R11", // 계산 척도인데 개선 후 가능성·중대성 없이 개선 후 위험성만 있음(계산하지 못함)
+  "RQ-R12" // 서식에 적힌 위험성 점수가 가능성·중대성 계산값(곱·합)과 다름
 ] as const;
 export type QualityRuleId = (typeof QUALITY_RULE_IDS)[number];
 
@@ -131,6 +133,30 @@ function shapeOfInput(scale: QualityScaleInput | undefined): ScaleShape {
 export const NO_FURTHER_ACTION = /추가\s*조치\s*없음|현재\s*조치\s*유지/u;
 
 const RESIDUAL_OF: Record<string, ScaleAxis> = { likelihood: "residualLikelihood", severity: "residualSeverity", riskLevel: "residualRiskLevel" };
+
+/** 계산 척도(곱·합·행렬표 + 가능성 축 값) — scale-spec.computes 와 같은 판단을 입력 모양으로 */
+function computesInput(scale: QualityScaleInput | undefined): boolean {
+  return shapeOfInput(scale) === "frequency_severity" && scale?.formula != null && Boolean(axesOf(scale).find((a) => a.key === "likelihood")?.values?.length);
+}
+
+const PURE_NUMBER = /^-?\d+(?:\.\d+)?$/u;
+
+/**
+ * 곱·합 척도에서 적힌 위험성 점수와 계산값을 견준다. 적힌 값이 숫자 하나일 때만 본다
+ * (「9 (Ⅲ)」 같은 점수+등급 한 칸은 나누는 함수가 없어 견주지 않는다). 행렬표는 표가 입력에 없어 보지 않는다.
+ */
+function scoreMismatch(scale: QualityScaleInput | undefined, l: unknown, s: unknown, written: unknown): { written: string; computed: number } | null {
+  if (!scale || (scale.formula !== "product" && scale.formula !== "sum") || blank(written)) return null;
+  const text = String(written).trim();
+  if (!PURE_NUMBER.test(text)) return null;
+  const axes = axesOf(scale);
+  const pick = (key: string, v: unknown) => axes.find((a) => a.key === key)?.values?.find((x) => String(x).trim() === String(v ?? "").trim());
+  const ln = Number(pick("likelihood", l));
+  const sn = Number(pick("severity", s));
+  if (blank(l) || blank(s) || !Number.isFinite(ln) || !Number.isFinite(sn)) return null;
+  const computed = scale.formula === "product" ? ln * sn : ln + sn;
+  return Number(text) === computed ? null : { written: text, computed };
+}
 
 const DONE_STATUS = new Set(["effect_verified"]);
 
@@ -203,17 +229,31 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
       }
     }
 
+    // 계산 척도에서 개선 후 위험성만 적고 개선 후 가능성·중대성이 없으면 계산하지 못한 값이다(적힌 값은 보존한다)
+    if (computesInput(scale) && !blank(row.scale.residualRiskLevel) && blank(row.scale.residualLikelihood) && blank(row.scale.residualSeverity)) {
+      add("RQ-R11", "warning", target, `${where}: 개선 후 위험성 「${String(row.scale.residualRiskLevel).trim()}」은(는) 적혀 있지만 개선 후 가능성·중대성이 없어 척도로 계산하지 못했습니다. 확인 필요`);
+    }
+    for (const phase of [
+      { word: "위험성", l: row.scale.likelihood, s: row.scale.severity, level: row.scale.riskLevel },
+      { word: "개선 후 위험성", l: row.scale.residualLikelihood, s: row.scale.residualSeverity, level: row.scale.residualRiskLevel }
+    ]) {
+      const mismatch = scoreMismatch(scale, phase.l, phase.s, phase.level);
+      if (mismatch) add("RQ-R12", "warning", target, `${where}: 서식에 적힌 ${phase.word} 「${mismatch.written}」이(가) 가능성·중대성으로 계산한 값(${mismatch.computed})과 다릅니다. 확인 필요`);
+    }
+
     const staged = actions.filter((a) => a.controlStage !== null);
     if (row.acceptable === "unacceptable" && staged.length > 0 && staged.every((a) => a.controlStage === "ppe")) {
       add("RQ-R06", "warning", target, `${where}: 허용 불가 위험인데 감소대책이 개인보호구 단계뿐입니다. 확인 필요`, [B.order12]);
     }
 
     // 조치 행이 없을 때만 원장 칸의 기한·완료일로 본다(조치 행이 있으면 조치마다 아래에서 본다)
+    // 완료 증거 = 완료일 또는 이행 확인 일자(완료일 열 없이 「이행 확인 / 확인 일자」만 있는 서식)
     if (actions.length === 0) {
       const due = parseLooseDate(row.fields.due);
-      if (due && due < input.today && blank(row.fields.completedDate)) add("RQ-R08", "warning", target, `${where}: 감소대책 기한(${due})이 지났는데 완료일이 없습니다. 확인 필요`);
+      const done = !blank(row.fields.completedDate) || !blank(row.fields.verificationDate);
+      if (due && due < input.today && !done) add("RQ-R08", "warning", target, `${where}: 감소대책 기한(${due})이 지났는데 완료일·확인 일자가 없습니다. 확인 필요`);
       // 연도를 짐작해 날짜로 바꾸지 않는다 — 기한 경과 점검에서 조용히 빠지지 않게 따로 알린다
-      if (!due && !blank(row.fields.due) && blank(row.fields.completedDate)) {
+      if (!due && !blank(row.fields.due) && !done) {
         add("RQ-R10", "warning", target, `${where}: 감소대책 기한 「${String(row.fields.due).trim()}」을(를) 날짜(연·월·일)로 읽을 수 없어 기한 경과를 점검하지 못했습니다. 기한 형식 확인 필요`);
       }
     }

@@ -28,7 +28,7 @@ function clean(): QualityInput {
         scaleId: "s1",
         acceptable: "unacceptable",
         fields: { hazard: "합성 위험요인", controlMeasure: "합성 대책", owner: "합성 담당", due: "2026-12-31" },
-        scale: { likelihood: 3, severity: 2, riskLevel: 6, residualRiskLevel: 2 }
+        scale: { likelihood: 3, severity: 2, riskLevel: 6, residualLikelihood: 1, residualSeverity: 2, residualRiskLevel: 2 }
       },
       { id: "r2", hazardId: null, anchorRow: 7, scaleId: "s1", acceptable: "acceptable", fields: { hazard: "합성 위험요인 2" }, scale: { likelihood: 1, severity: 1, riskLevel: 1 } }
     ],
@@ -82,7 +82,12 @@ const POSITIVE: Record<QualityRuleId, (x: QualityInput) => void> = {
   "RQ-R10": (x) => {
     x.actions = [];
     x.rows[0].fields.due = "12. 15.";
-  }
+  },
+  "RQ-R11": (x) => {
+    delete x.rows[0].scale.residualLikelihood;
+    delete x.rows[0].scale.residualSeverity;
+  },
+  "RQ-R12": (x) => void (x.rows[1].scale.riskLevel = 4)
 };
 
 /** 양성 표본 하나하나의 결과를 모은 것 */
