@@ -40,5 +40,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "/tools/risk-ledger 열 바인딩 후보에 원장 칸 「확인주기」(checkCycle) 표시 이름 한 줄 — lib/risk-v0 LEDGER_FIELDS 추가에 따른 타입 맞춤(플래그 뒤, 입력칸 추가 없음, 기존 라우트 화면 변화 없음). 브라우저 매트릭스 미재생성 — 브라우저 확인 안 함, 병합 전 재생성",
     "recordedAt": "2026-11-24"
+  },
+  {
+    "sourceIdentity": "e79735a39b92048467a97fe343fd6affa0a686120aa45965c444877fec97f65f",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger 참고 위험요인 칸(RiskHazardSuggestPanel — 727bdcb9 추천 응답, 근거 조문 링크·중대성 짧은 말) · 열 바인딩 후보 「점검 결과 체크 열」 한 줄(플래그 뒤, 기존 라우트 화면 변화 없음). 브라우저 매트릭스 미재생성 — 원장 흐름 다듬기 커밋에서 로컬 렌더 확인, 병합 전 재생성",
+    "recordedAt": "2026-11-25"
   }
 ]
