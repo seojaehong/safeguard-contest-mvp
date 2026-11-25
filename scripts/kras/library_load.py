@@ -31,7 +31,14 @@ def q(sql):
                                  data=json.dumps({"query": sql}).encode("utf-8"),
                                  headers={"Authorization": "Bearer " + TOK, "Content-Type": "application/json",
                                           "User-Agent": "library-load"})
-    return json.loads(urllib.request.urlopen(req, timeout=180).read().decode("utf-8"))
+    for attempt in range(5):
+        try:
+            return json.loads(urllib.request.urlopen(req, timeout=180).read().decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError) as e:
+            if attempt == 4:
+                raise
+            print("retry", attempt + 1, type(e).__name__, flush=True)
+            time.sleep(10 * (attempt + 1))
 
 
 def lit(v, col):
@@ -48,10 +55,10 @@ def lit(v, col):
     return "'" + str(v).replace("'", "''") + "'"
 
 
-def load(path, table, cols, conflict):
+def load(path, table, cols, conflict, start=0):
     rows = [json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
-    done = 0
-    for i in range(0, len(rows), 100):
+    done = start
+    for i in range(start, len(rows), 100):
         part = rows[i:i + 100]
         values = ",\n".join("(" + ",".join(lit(r.get(c), c) for c in cols) + ")" for r in part)
         sql = f"insert into {table} ({','.join(cols)}) values\n{values}\n{conflict}"
@@ -65,9 +72,10 @@ def load(path, table, cols, conflict):
     return len(rows)
 
 
+LINK_START = int(next((a.split("=")[1] for a in sys.argv if a.startswith("--links-from=")), "0"))
 upd = ",".join(f"{c}=excluded.{c}" for c in LIB_COLS if c != "concept_id") + ",updated_at=now()"
-n1 = load(ROWS, "safeclaw_hazard_library", LIB_COLS, f"on conflict (concept_id) do update set {upd}")
-n2 = load(LINKS, "safeclaw_hazard_library_links", LINK_COLS, "on conflict (concept_id, link_kind, ref, ref2) do nothing")
+n1 = 0 if LINK_START else load(ROWS, "safeclaw_hazard_library", LIB_COLS, f"on conflict (concept_id) do update set {upd}")
+n2 = load(LINKS, "safeclaw_hazard_library_links", LINK_COLS, "on conflict (concept_id, link_kind, ref, ref2) do nothing", LINK_START)
 print("source rows", n1, n2)
 if not DRY:
     print(q("select (select count(*) from safeclaw_hazard_library) lib, (select count(*) from safeclaw_hazard_library_links) links, "
