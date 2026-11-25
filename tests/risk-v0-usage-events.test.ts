@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import type { LedgerService } from "@/lib/risk-v0/ledger-service";
-import { parseUsageEvent, readFailReason, siteHash, usageRecorder, type UsageRecord } from "@/lib/risk-v0/usage-events";
+import { parseUsageEvent, READ_FAIL_REASONS, readFailReason, siteHash, usageRecorder, type UsageRecord } from "@/lib/risk-v0/usage-events";
+import { READ_FAIL_NEXT } from "@/lib/risk-v0/usage-reasons";
 
 const KEY = "k".repeat(32);
 const SCOPE = { organizationId: "org-1", siteId: "site-1" };
@@ -20,6 +21,13 @@ describe("사용 측정 모양", () => {
     expect(parseUsageEvent({ event: "read_fail", reason: "not_xlsx" })?.reason).toBe("not_xlsx");
     expect(readFailReason("XLSX_ONLY")).toBe("not_xlsx");
     expect(readFailReason(undefined, 502)).toBe("server");
+  });
+
+  it("판독 실패 이유마다 다음 할 일 문구가 있다(금지어·AI 주어 없음)", () => {
+    for (const reason of READ_FAIL_REASONS) {
+      expect(READ_FAIL_NEXT[reason].length).toBeGreaterThan(10);
+      expect(READ_FAIL_NEXT[reason]).not.toMatch(/적법|확률|노무사|AI/u);
+    }
   });
 
   it("사업장은 키 HMAC 32자 — 원래 id 가 들어 있지 않고, 같은 사업장은 같은 값", () => {

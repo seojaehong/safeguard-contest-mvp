@@ -7,6 +7,7 @@ import { PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/r
 import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
 import { LEDGER_FIELDS, SCALE_AXES, type TargetKey } from "@/lib/risk-v0/sheet-binding";
 import { suggestScale, type ScaleSuggestion, type ScaleView } from "@/lib/risk-v0/scale-spec";
+import { READ_FAIL_NEXT, readFailReason } from "@/lib/risk-v0/usage-reasons";
 import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
 
 import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
@@ -137,6 +138,21 @@ async function call<T>(method: string, path: string, body?: unknown, query?: Rec
   return json;
 }
 
+// 사용 측정(022) — 정해진 낱말·숫자만 보낸다(파일 이름·셀 값·오류 메시지 없음). 실패해도 화면은 그대로 간다
+type UsagePayload = { formKind?: string; rowCount?: number; durationMs?: number; warningCount?: number; reason?: string };
+function sendUsage(scope: { organizationId: string; siteId: string }, event: string, payload: UsagePayload = {}) {
+  void call("POST", "usage", { ...scope, event, ...payload }).catch(() => undefined);
+}
+
+// 처음 온 사람에게 보이는 「올릴 수 있는 서식」 — 판독기가 실제로 읽는 표기만 적는다
+const FORM_EXAMPLES = [
+  "빈도·강도(가능성·중대성)를 곱하는 서식 — 5×4, 3×3 등",
+  "상·중·하 3단계로 적는 서식",
+  "적정·보완·해당없음 칸에 √ 표시하는 점검표",
+  "한 칸에 「2×4=8 높음」·「9 (Ⅲ)」처럼 점수와 등급을 같이 적는 서식",
+  "담당자와 기한을 한 칸에 두 줄로 적는 서식"
+] as const;
+
 const cellText = (value: unknown) => (value === null || value === undefined ? "" : String(value)).slice(0, 40);
 
 export function RiskLedgerWorkspace() {
@@ -147,6 +163,8 @@ export function RiskLedgerWorkspace() {
   const [newLabel, setNewLabel] = useState("");
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  // 서식을 못 읽었을 때 다음 할 일 — 올리기 칸 바로 아래에 둔다
+  const [uploadNext, setUploadNext] = useState("");
   const [registered, setRegistered] = useState<Registered | null>(null);
   const [decisions, setDecisions] = useState<SheetDecision[]>([]);
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -219,6 +237,7 @@ export function RiskLedgerWorkspace() {
     setCycleScales(data.scales);
     setScaleOptions(options);
     setRecordDraft({ conductedFrom: data.cycle.conducted_from ?? "", conductedTo: data.cycle.conducted_to ?? "", personInCharge: data.cycle.person_in_charge ?? "" });
+    return data.assessments.length;
   }
 
   async function saveRecord() {
@@ -280,9 +299,12 @@ export function RiskLedgerWorkspace() {
     setSaveResult("");
     setDownload(null);
     setQuality(null);
+    setUploadNext("");
     void run("assessments", async () => {
-      await refreshAssessments(id);
+      const count = await refreshAssessments(id);
       await refreshLifecycle(id);
+      // 이미 행이 있는 회차를 다시 연 것 = 재방문
+      if (scope && count) sendUsage(scope, "revisit", { rowCount: count });
     });
   }
 
@@ -301,6 +323,7 @@ export function RiskLedgerWorkspace() {
     setDecisionList(dec.decisions);
     setParticipation(rec.participation);
     setSharing(rec.sharing);
+    return qual;
   }
 
   async function addAction() {
@@ -362,7 +385,24 @@ export function RiskLedgerWorkspace() {
 
   async function upload(file: File | undefined) {
     if (!file || !scope || !cycleId) return;
+    setUploadNext("");
+    const started = Date.now();
+    sendUsage(scope, "upload_start");
     await run("upload", async () => {
+      try {
+        await readUpload(file, started);
+      } catch (error) {
+        const reason = error instanceof ApiError ? readFailReason(error.code, error.status) : "other";
+        setUploadNext(READ_FAIL_NEXT[reason]);
+        sendUsage(scope, "read_fail", { reason, durationMs: Date.now() - started });
+        throw error;
+      }
+    });
+  }
+
+  async function readUpload(file: File, started: number) {
+    if (!scope || !cycleId) return;
+    {
       if (!/\.xlsx$/iu.test(file.name)) throw new ApiError(415, "XLSX_ONLY", "xlsx 파일만 올릴 수 있습니다.");
       const signed = await call<{ path: string; upload: { url: string } }>("POST", "uploads", { ...scope, cycleId, fileName: file.name });
       const put = await fetch(signed.upload.url, { method: "PUT", headers: { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }, body: file });
@@ -373,8 +413,13 @@ export function RiskLedgerWorkspace() {
       const adopted = data.sheetDecisions.find((d) => d.status === "adopted");
       const first = data.proposals.find((p) => p.sheet === adopted?.name) ?? data.proposals[0];
       if (first) applyProposal(first);
-      setMessage({ tone: "ok", text: `「${file.name}」을 받았습니다. 시트·영역·열을 확인해 주십시오.${data.reusedPreviousBinding ? " 이전 회차 바인딩을 불러왔습니다." : ""}` });
-    });
+      sendUsage(scope, "read_ok", { formKind: first ? formKindOf(first) : "unknown", rowCount: first?.rows.adopted.length, durationMs: Date.now() - started });
+      setMessage({ tone: "ok", text: `「${file.name}」을 읽었습니다. 아래 2단계에서 시트·영역·열이 맞는지 확인해 주십시오.${data.reusedPreviousBinding ? " 이전 회차에 확정한 열 연결을 불러왔습니다." : ""}` });
+    }
+  }
+
+  function formKindOf(p: Proposal): string {
+    return suggestScale(p.binding.columns.map((c) => ({ header: c.header, target: c.target, samples: p.samples[c.col] ?? [] })))?.id ?? "unknown";
   }
 
   function setDecision(name: string, patch: Partial<SheetDecision>) {
@@ -411,9 +456,11 @@ export function RiskLedgerWorkspace() {
         scaleChoice: bindingChoice ?? { kind: "none" }
       });
       const m = data.idMatch;
+      sendUsage(scope, "save", { formKind: formKindOf(proposal), rowCount: data.saved });
       setSaveResult(`원장에 ${data.saved}행을 저장했습니다. 파일에 실린 ID ${m.withId}개 중 ${m.matched}개가 기존 위험요인과 맞았습니다(모르는 ID ${m.unknownId} · ID 없음 ${m.noId} · 중복 ${m.duplicateId}).`);
       await refreshAssessments();
-      await refreshLifecycle();
+      const qual = await refreshLifecycle();
+      if (qual) sendUsage(scope, "quality_run", { warningCount: qual.summary.warning, rowCount: data.saved });
     });
   }
 
@@ -431,8 +478,10 @@ export function RiskLedgerWorkspace() {
   async function exportWorkbook() {
     if (!scope || !cycleId) return;
     await run("export", async () => {
+      const started = Date.now();
       const data = await call<{ download: { url: string }; plan: { idColumn: string; counts: { updatedCells: number; idCells: number; newRows: number; missingMarked: number }; conflicts: unknown[] } }>("POST", "exports", { ...scope, cycleId });
       const c = data.plan.counts;
+      sendUsage(scope, "export", { durationMs: Date.now() - started, rowCount: assessments.length });
       setDownload({ url: data.download.url, summary: `바뀐 칸 ${c.updatedCells} · ID ${c.idCells}개(${data.plan.idColumn}열) · 새 행 ${c.newRows} · 원장에 없는 행 표시 ${c.missingMarked} · 충돌 ${data.plan.conflicts.length}` });
     });
   }
@@ -474,13 +523,29 @@ export function RiskLedgerWorkspace() {
       {message ? <p className={message.tone === "error" ? styles.error : styles.ok} role="status">{message.text}</p> : null}
       {busy ? <p className={styles.notice}>처리 중입니다…</p> : null}
 
+      {!cycle ? (
+        <section className={styles.block} data-testid="risk-start">
+          <h2>쓰던 서식 그대로 올리면 됩니다</h2>
+          <p className={styles.lead}>새 양식에 옮겨 적지 않습니다. 회사에서 쓰던 위험성평가 엑셀을 올리면 빠진 칸을 점검하고, 같은 서식에 결과를 적어 돌려드립니다.</p>
+          <ol className={styles.steps}>
+            <li>위에서 회차 이름(예: 2026 정기)을 적고 「회차 만들기」를 누릅니다.</li>
+            <li>쓰던 서식(xlsx)을 올리고, 읽은 시트·열이 맞는지 확인합니다.</li>
+            <li>점검 결과를 보고 고친 뒤 같은 서식으로 내려받습니다.</li>
+          </ol>
+          <FormExamples />
+        </section>
+      ) : null}
+
       {cycle && cycle.status !== "confirmed" ? (
-        <section className={styles.block}>
+        <section className={styles.block} data-testid="risk-upload">
           <h2>1. 서식 올리기</h2>
+          <p className={styles.lead}>쓰던 서식 그대로 올려 주십시오. 칸 이름·순서를 바꿀 필요가 없습니다.</p>
           <label className={styles.field}>
             <span>위험성평가 서식(xlsx, 50MB 이하)</span>
             <input type="file" accept=".xlsx" onChange={(e) => void upload(e.target.files?.[0])} disabled={Boolean(busy)} />
           </label>
+          {uploadNext ? <p className={styles.next} data-testid="upload-next">다음에 할 일: {uploadNext}</p> : null}
+          {!registered ? <FormExamples /> : null}
         </section>
       ) : null}
 
@@ -550,7 +615,8 @@ export function RiskLedgerWorkspace() {
       {cycle ? (
         <section className={styles.block}>
           <h2>3. 원장({assessments.length}행)</h2>
-          <div className={styles.scroll}>
+          {assessments.length === 0 ? <p className={styles.muted}>아직 원장이 비어 있습니다. 1단계에서 서식을 올리고 2단계에서 확정하면 행이 채워집니다.</p> : null}
+          <div className={`${styles.scroll} ${styles.tall}`}>
             <table className={styles.table}>
               <thead><tr><th>행</th><th>작업</th><th>유해·위험요인</th><th>위험성</th><th>허용 여부</th><th>담당자</th><th>위험요인 ID</th></tr></thead>
               <tbody>
@@ -684,17 +750,24 @@ export function RiskLedgerWorkspace() {
         </section>
       ) : null}
 
-      {cycle ? <RiskHazardSuggestPanel fetchSuggestions={(query) => call<HazardSuggestResult>("GET", "hazard-suggestions", undefined, query)} disabled={Boolean(busy)} /> : null}
+      {cycle ? <RiskHazardSuggestPanel fetchSuggestions={async (query) => {
+        const result = await call<HazardSuggestResult>("GET", "hazard-suggestions", undefined, query);
+        sendUsage(scope, "suggest_view", { rowCount: result.items.length });
+        return result;
+      }} disabled={Boolean(busy)} /> : null}
 
       {cycle && quality ? (
         <section className={styles.block} data-testid="risk-quality">
           <h2>4. 품질 점검(필수 {quality.summary.required} · 경고 {quality.summary.warning})</h2>
           <p className={styles.muted}>규칙으로만 점검합니다. 필수 항목이 남으면 {quality.policy === "block" ? "확정할 수 없습니다" : "사유를 적어야 확정됩니다"}.</p>
-          <button type="button" onClick={() => void run("quality", () => refreshLifecycle())} disabled={Boolean(busy)}>다시 점검</button>
+          <button type="button" onClick={() => void run("quality", async () => {
+            const qual = await refreshLifecycle();
+            if (qual) sendUsage(scope, "quality_run", { warningCount: qual.summary.warning, rowCount: assessments.length });
+          })} disabled={Boolean(busy)}>다시 점검</button>
           <ul className={styles.findings}>
             {quality.findings.slice(0, 50).map((f, i) => (
               <li key={`${f.ruleId}-${i}`} className={f.level === "required" ? styles.error : styles.notice}>
-                <span className={styles.mono}>{f.ruleId}</span> {f.message}
+                <span data-rule={f.ruleId}>{f.message}</span>
                 {f.basis.length ? <span className={styles.muted}> ({f.basis.map((b) => b.ref).join(", ")})</span> : null}
               </li>
             ))}
@@ -798,5 +871,17 @@ export function RiskLedgerWorkspace() {
         </section>
       ) : null}
     </div>
+  );
+}
+
+function FormExamples() {
+  return (
+    <details className={styles.examples}>
+      <summary>이런 서식을 읽습니다</summary>
+      <ul>
+        {FORM_EXAMPLES.map((text) => <li key={text}>{text}</li>)}
+      </ul>
+      <p className={styles.muted}>한글·파워포인트에 만든 표는 엑셀에 붙여 넣어 xlsx 로 저장한 뒤 올려 주십시오.</p>
+    </details>
   );
 }

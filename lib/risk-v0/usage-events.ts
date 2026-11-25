@@ -6,16 +6,16 @@
 // 레포의 기존 계측(lib/leave-analytics.ts = Vercel Web Analytics)은 사업장별 재방문·행 수를 표로 묶어 볼 수 없어 이 표를 따로 둔다.
 import { createHmac } from "node:crypto";
 
+import { READ_FAIL_REASONS, type ReadFailReason } from "@/lib/risk-v0/usage-reasons";
+
+export { READ_FAIL_REASONS, readFailReason, type ReadFailReason } from "@/lib/risk-v0/usage-reasons";
+
 export const USAGE_EVENTS = ["upload_start", "read_ok", "read_fail", "quality_run", "suggest_view", "save", "export", "revisit"] as const;
 export type UsageEvent = (typeof USAGE_EVENTS)[number];
 
 /** 서식 종류 = 서식에서 읽은 척도 제안(내장 척도 id) 또는 정해진 낱말 */
-export const FORM_KINDS = ["checklist_v1", "three_level_v1", "kosha_3x3_v1", "safeclaw_5x5", "kras_5x4", "direct_v1", "custom", "unknown"] as const;
+export const FORM_KINDS = ["checklist_v1", "three_level_v1", "kosha_3x3_v1", "safeclaw_5x5", "kras_5x4", "chem_4x4", "direct_v1", "custom", "unknown"] as const;
 export type FormKind = (typeof FORM_KINDS)[number];
-
-/** 판독 실패 이유 코드 */
-export const READ_FAIL_REASONS = ["not_xlsx", "upload_failed", "unreadable", "no_table", "too_large", "login", "server", "other"] as const;
-export type ReadFailReason = (typeof READ_FAIL_REASONS)[number];
 
 export type UsageRecord = {
   event: UsageEvent;
@@ -75,16 +75,4 @@ export function supabaseUsageSink(client: InsertClient): UsageSink {
       await client.from("ra_usage_events").insert(row);
     }
   };
-}
-
-/** 화면이 잡은 오류 코드 → 이유 코드(메시지는 보지 않는다) */
-export function readFailReason(code: string | undefined, status?: number): ReadFailReason {
-  if (code === "XLSX_ONLY" || status === 415) return "not_xlsx";
-  if (code === "PUT_FAILED") return "upload_failed";
-  if (code === "LOGIN_REQUIRED" || status === 401) return "login";
-  if (code === "BODY_TOO_LARGE" || code === "TOO_LARGE" || status === 413) return "too_large";
-  if (code === "NO_TABLE" || code === "NO_SHEET") return "no_table";
-  if (code === "WORKER_FAILED" || code === "PARSE_FAILED" || code === "BAD_WORKBOOK" || status === 422) return "unreadable";
-  if (status !== undefined && status >= 500) return "server";
-  return "other";
 }

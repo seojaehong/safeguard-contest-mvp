@@ -216,3 +216,71 @@
 .suggestion a {
   color: var(--sign-blue);
 }
+
+/* 처음 온 사람 안내 — 「쓰던 서식 그대로」와 읽는 서식 예시. 안내 글은 본문 폭을 넘기지 않는다 */
+.wrap {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.lead {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+
+.steps {
+  margin: 0;
+  padding-left: var(--space-4);
+  display: grid;
+  gap: var(--space-1);
+  max-width: 68ch;
+}
+
+.examples {
+  max-width: 68ch;
+  border-top: 1px solid var(--rule-soft);
+  padding-top: var(--space-2);
+}
+
+.examples summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--sign-blue);
+  cursor: pointer;
+}
+
+.examples ul {
+  margin: 0 0 var(--space-2);
+  padding-left: var(--space-4);
+  display: grid;
+  gap: var(--space-1);
+}
+
+.examples p {
+  margin: 0;
+}
+
+/* 서식을 못 읽었을 때 다음 할 일 — 노랑은 바탕에만, 글은 먹색 */
+.next {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: 6px;
+  background: var(--sign-yellow-soft);
+  color: var(--ink);
+  max-width: 68ch;
+}
+
+/* 행이 많을 때(200행 등) 원장 표는 높이를 묶고 머리행을 붙여 둔다 */
+.tall {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.tall thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}

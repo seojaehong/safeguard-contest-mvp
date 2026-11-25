@@ -20,7 +20,7 @@ export default function RiskLedgerPage() {
     <SafeClawModuleShell
       eyebrow="위험성평가 원장"
       title="회사 서식 그대로 원장에 묶습니다."
-      description="xlsx 서식을 올리면 시트·영역·열을 사람이 확정하고, 확정 뒤 같은 서식에 위험요인 ID 를 실어 내려받습니다."
+      description="쓰던 위험성평가 서식(xlsx)을 그대로 올리면 빠진 칸을 점검하고, 확정 뒤 같은 서식으로 다시 내려받습니다."
       status="partial"
       mappedTo="서식 올리기 · 바인딩 확정 · 원장 저장 · 같은 서식 내려받기 · 재업로드 ID 매칭"
       activeHref="/tools/risk-ledger"
