@@ -35,6 +35,7 @@ create table if not exists safeclaw_hazard_library (
   overlap_max_lcs smallint,                             -- 문장별 최대 공통 부분문자열 길이
   overlap_meta jsonb not null default '{}'::jsonb,      -- {checker, thresholds, checked_at} — KRAS 문장·키는 넣지 않는다
   review jsonb not null default '{}'::jsonb,            -- 법령 검증·현장 검증 경과(누가·언제·판정·이유)
+  restricted text check (restricted in ('noncommercial')), -- 근거에 비상업 자료(EU-OSHA OiRA 등)가 들어간 행. 상업 화면에서 거른다
   version integer not null default 1,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
