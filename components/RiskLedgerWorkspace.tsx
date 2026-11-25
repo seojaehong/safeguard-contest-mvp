@@ -15,6 +15,7 @@ import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
 
 import { RiskAfterDownload } from "./RiskAfterDownload";
 import { RiskHazardSuggestPanel } from "./RiskHazardSuggestPanel";
+import { RiskSampleTrial } from "./RiskSampleTrial";
 import { RowRiskEditor, ScalePicker, type RiskSave, type ScaleChoice, type ScaleOptions } from "./RiskScaleInputs";
 
 import styles from "./RiskLedgerWorkspace.module.css";
@@ -166,6 +167,7 @@ export function RiskLedgerWorkspace() {
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   // 서식을 못 읽었을 때 다음 할 일 — 올리기 칸 바로 아래에 둔다
   const [uploadNext, setUploadNext] = useState("");
+  const [needsLogin, setNeedsLogin] = useState(false);
   const [registered, setRegistered] = useState<Registered | null>(null);
   const [decisions, setDecisions] = useState<SheetDecision[]>([]);
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -227,6 +229,11 @@ export function RiskLedgerWorkspace() {
 
   useEffect(() => {
     void run("context", async () => {
+      // 로그인 전이면 견본 체험을 보인다(아래 needsLogin)
+      if (!(await readAccessToken())) {
+        setNeedsLogin(true);
+        return;
+      }
       const data = await call<{ organizations: Org[] }>("GET", "context");
       setOrgs(data.organizations);
       const org = data.organizations.find((o) => o.sites.length > 0);
@@ -503,6 +510,9 @@ export function RiskLedgerWorkspace() {
     });
   }
 
+  if (needsLogin) {
+    return <RiskSampleTrial loginHref="/login?next=/tools/risk-ledger" />;
+  }
   if (orgs === null) {
     return <p className={styles.notice}>{message?.text ?? "불러오는 중입니다."}</p>;
   }

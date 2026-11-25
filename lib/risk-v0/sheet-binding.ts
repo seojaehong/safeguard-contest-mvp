@@ -131,7 +131,7 @@ const RULES: [RegExp, TargetKey][] = [
   [/원인/u, "field:cause"],
   [/재해유형|사고유형|재해형태/u, "field:accidentType"],
   [/관련근거|법규|법령|노출기준/u, "field:legalRequirement"],
-  [/세부작업|작업명|작업내용|단위작업|작업단계/u, "field:task"],
+  [/세부작업|작업명|작업내용|단위작업|작업단계|^작업$/u, "field:task"],
   [/공정/u, "field:process"],
   [/장소|위치|작업장/u, "field:location"],
   [/설비|장비|기계기구|기계·기구/u, "field:equipment"],
@@ -139,7 +139,7 @@ const RULES: [RegExp, TargetKey][] = [
   [/확인주기|점검주기/u, "field:checkCycle"],
   [/완료일|조치일|실시일/u, "field:completedDate"],
   [/확인자/u, "field:verificationChecker"],
-  [/담당자|담당부서|책임자|조치자/u, "field:owner"]
+  [/담당자|담당부서|책임자|조치자|^담당$/u, "field:owner"]
 ];
 
 function squeeze(text: string): string {

@@ -321,3 +321,18 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* 견본 체험 결과 한 줄 — 숫자는 굵게, 행동(내려받기)은 같은 줄 단추 */
+.resultLine {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 1.15rem;
+}
+
+.resultLine strong {
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+}
