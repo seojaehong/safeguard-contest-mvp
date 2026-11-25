@@ -40,7 +40,8 @@ export type QualityTarget =
   | { kind: "row"; assessmentId: string; anchorRow: number | null; hazardId: string | null }
   | { kind: "action"; actionId: string; assessmentId: string };
 
-export type QualityFinding = { ruleId: QualityRuleId; level: QualityLevel; target: QualityTarget; message: string; basis: QualityBasis[] };
+/** field = 행 점검 항목이 가리키는 원장 칸(시트·칸 위치를 찾는 데 쓴다 — result-view.placeOf). 회차·조치 항목·허용 여부(R09)는 없음 */
+export type QualityFinding = { ruleId: QualityRuleId; level: QualityLevel; target: QualityTarget; message: string; basis: QualityBasis[]; field?: LedgerField | ScaleAxis };
 
 export type QualityCycleInput = { conductedFrom: string | null; personInCharge: string | null };
 /** scaleKey = ra_scales.scale_key(내장 척도는 등록부 id). 모양(OPS 등)은 scale-spec.shapeOf 로 읽는다 */
@@ -133,6 +134,16 @@ function shapeOfInput(scale: QualityScaleInput | undefined): ScaleShape {
 /** OPS 「추가 조치 없음」·「현재 조치 유지」(KOSHA OPS 가이드 ②-2 기재 예) */
 export const NO_FURTHER_ACTION = /추가\s*조치\s*없음|현재\s*조치\s*유지/u;
 
+/** 화면 문구용 척도 축 이름(영문 키를 사용자에게 보이지 않는다) */
+export const AXIS_LABEL: Record<ScaleAxis, string> = {
+  likelihood: "가능성(빈도)",
+  severity: "중대성(강도)",
+  riskLevel: "위험성",
+  residualLikelihood: "개선 후 가능성",
+  residualSeverity: "개선 후 중대성",
+  residualRiskLevel: "개선 후 위험성"
+};
+
 const RESIDUAL_OF: Record<string, ScaleAxis> = { likelihood: "residualLikelihood", severity: "residualSeverity", riskLevel: "residualRiskLevel" };
 
 /** 계산 척도(곱·합·행렬표 + 가능성 축 값) — scale-spec.computes 와 같은 판단을 입력 모양으로 */
@@ -165,8 +176,8 @@ const DONE_STATUS = new Set(["effect_verified"]);
 
 export function evaluateQuality(input: QualityInput): QualityFinding[] {
   const findings: QualityFinding[] = [];
-  const add = (ruleId: QualityRuleId, level: QualityLevel, target: QualityTarget, message: string, basis: QualityBasis[] = []) =>
-    findings.push({ ruleId, level, target, message, basis });
+  const add = (ruleId: QualityRuleId, level: QualityLevel, target: QualityTarget, message: string, basis: QualityBasis[] = [], field?: LedgerField | ScaleAxis) =>
+    findings.push({ ruleId, level, target, message, basis, ...(field ? { field } : {}) });
   const cycle = { kind: "cycle" } as const;
   const B = QUALITY_BASIS;
 
@@ -209,17 +220,17 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     // 핵심요인 기술법(OPS)처럼 위험성 수준 칸이 없는 척도는 수준 공란을 누락으로 보지 않는다(개선 전·후 모두)
     const scale = row.scaleId ? scaleById.get(row.scaleId) : undefined;
     const levelless = shapeOfInput(scale) === "none";
-    if (!levelless && blank(row.scale.riskLevel)) add("RQ-R01", "required", target, `${where}: 위험성 수준(결정 결과)이 비어 있습니다. 확인 필요`, [B.record37_4, B.share37_3After]);
+    if (!levelless && blank(row.scale.riskLevel)) add("RQ-R01", "required", target, `${where}: 위험성 수준(결정 결과)이 비어 있습니다. 확인 필요`, [B.record37_4, B.share37_3After], "riskLevel");
     if (row.acceptable === "unknown") add("RQ-R09", "warning", target, `${where}: 허용 가능 여부가 정해지지 않았습니다. 확인 필요`);
-    if (row.acceptable !== "acceptable" && !hasMeasure) add("RQ-R02", "required", target, `${where}: 허용 가능으로 표시되지 않았는데 감소대책이 없습니다. 확인 필요`, [B.record37_4, B.share37_3After]);
+    if (row.acceptable !== "acceptable" && !hasMeasure) add("RQ-R02", "required", target, `${where}: 허용 가능으로 표시되지 않았는데 감소대책이 없습니다. 확인 필요`, [B.record37_4, B.share37_3After], "controlMeasure");
     // OPS ②-2 「추가 조치 없음」·「현재 조치 유지」는 결정 기록이다 — 감소대책 담당·기한 누락으로 보지 않는다
     const noFurtherAction = levelless && actions.length === 0 && NO_FURTHER_ACTION.test(row.fields.controlMeasure ?? "");
     if (hasMeasure && !noFurtherAction) {
       const ownerKnown = !blank(row.fields.owner) || (actions.length > 0 && actions.every((a) => !blank(a.owner)));
       const dueKnown = !blank(row.fields.due) || (actions.length > 0 && actions.every((a) => !blank(a.dueOn)));
-      if (!ownerKnown) add("RQ-R03", "required", target, `${where}: 감소대책 담당이 비어 있습니다. 확인 필요`);
-      if (!dueKnown) add("RQ-R04", "required", target, `${where}: 감소대책 기한이 비어 있습니다. 확인 필요`);
-      if (!levelless && blank(row.scale.residualRiskLevel)) add("RQ-R07", "warning", target, `${where}: 개선 후 위험성이 비어 있습니다. 확인 필요`);
+      if (!ownerKnown) add("RQ-R03", "required", target, `${where}: 감소대책 담당이 비어 있습니다. 확인 필요`, [], "owner");
+      if (!dueKnown) add("RQ-R04", "required", target, `${where}: 감소대책 기한이 비어 있습니다. 확인 필요`, [], "due");
+      if (!levelless && blank(row.scale.residualRiskLevel)) add("RQ-R07", "warning", target, `${where}: 개선 후 위험성이 비어 있습니다. 확인 필요`, [], "residualRiskLevel");
     }
 
     for (const axis of axesOf(scale)) {
@@ -228,20 +239,20 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
       for (const key of [axis.key, RESIDUAL_OF[axis.key]].filter(Boolean)) {
         const value = row.scale[key as ScaleAxis];
         if (blank(value)) continue;
-        if (!allowed.includes(String(value).trim())) add("RQ-R05", "warning", target, `${where}: ${key} 값 「${String(value)}」이(가) 척도 범위(${allowed.join("·")}) 밖입니다. 확인 필요`);
+        if (!allowed.includes(String(value).trim())) add("RQ-R05", "warning", target, `${where}: ${AXIS_LABEL[key as ScaleAxis] ?? key} 값 「${String(value)}」이(가) 척도 범위(${allowed.join("·")}) 밖입니다. 확인 필요`, [], key as ScaleAxis);
       }
     }
 
     // 계산 척도에서 개선 후 위험성만 적고 개선 후 가능성·중대성이 없으면 계산하지 못한 값이다(적힌 값은 보존한다)
     if (computesInput(scale) && !blank(row.scale.residualRiskLevel) && blank(row.scale.residualLikelihood) && blank(row.scale.residualSeverity)) {
-      add("RQ-R11", "warning", target, `${where}: 개선 후 위험성 「${String(row.scale.residualRiskLevel).trim()}」은(는) 적혀 있지만 개선 후 가능성·중대성이 없어 척도로 계산하지 못했습니다. 확인 필요`);
+      add("RQ-R11", "warning", target, `${where}: 개선 후 위험성 「${String(row.scale.residualRiskLevel).trim()}」은(는) 적혀 있지만 개선 후 가능성·중대성이 없어 척도로 계산하지 못했습니다. 확인 필요`, [], "residualRiskLevel");
     }
     for (const phase of [
-      { word: "위험성", l: row.scale.likelihood, s: row.scale.severity, level: row.scale.riskLevel },
-      { word: "개선 후 위험성", l: row.scale.residualLikelihood, s: row.scale.residualSeverity, level: row.scale.residualRiskLevel }
+      { word: "위험성", axis: "riskLevel" as const, l: row.scale.likelihood, s: row.scale.severity, level: row.scale.riskLevel },
+      { word: "개선 후 위험성", axis: "residualRiskLevel" as const, l: row.scale.residualLikelihood, s: row.scale.residualSeverity, level: row.scale.residualRiskLevel }
     ]) {
       const mismatch = scoreMismatch(scale, phase.l, phase.s, phase.level);
-      if (mismatch) add("RQ-R12", "warning", target, `${where}: 서식에 적힌 ${phase.word} 「${mismatch.written}」이(가) 가능성·중대성으로 계산한 값(${mismatch.computed})과 다릅니다. 확인 필요`);
+      if (mismatch) add("RQ-R12", "warning", target, `${where}: 서식에 적힌 ${phase.word} 「${mismatch.written}」이(가) 가능성·중대성으로 계산한 값(${mismatch.computed})과 다릅니다. 확인 필요`, [], phase.axis);
     }
 
     const staged = actions.filter((a) => a.controlStage !== null);
@@ -254,10 +265,10 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     if (actions.length === 0) {
       const due = parseLooseDate(row.fields.due);
       const done = !blank(row.fields.completedDate) || !blank(row.fields.verificationDate);
-      if (due && due < input.today && !done) add("RQ-R08", "warning", target, `${where}: 감소대책 기한(${due})이 지났는데 완료일·확인 일자가 없습니다. 확인 필요`);
+      if (due && due < input.today && !done) add("RQ-R08", "warning", target, `${where}: 감소대책 기한(${due})이 지났는데 완료일·확인 일자가 없습니다. 확인 필요`, [], "due");
       // 연도를 짐작해 날짜로 바꾸지 않는다 — 기한 경과 점검에서 조용히 빠지지 않게 따로 알린다
       if (!due && !blank(row.fields.due) && !done) {
-        add("RQ-R10", "warning", target, `${where}: 감소대책 기한 「${String(row.fields.due).trim()}」을(를) 날짜(연·월·일)로 읽을 수 없어 기한 경과를 점검하지 못했습니다. 기한 형식 확인 필요`);
+        add("RQ-R10", "warning", target, `${where}: 감소대책 기한 「${String(row.fields.due).trim()}」을(를) 날짜(연·월·일)로 읽을 수 없어 기한 경과를 점검하지 못했습니다. 기한 형식 확인 필요`, [], "due");
       }
     }
   }

@@ -279,13 +279,13 @@ describe("척도 모양별 위험성 수준 규칙(행별 입력 연동)", () =>
     input.rows[0].scale = { riskLevel: "상", residualRiskLevel: "매우낮음" };
     input.rows[1].scale = { riskLevel: "하" };
     const r05 = evaluateQuality(input).filter((f) => f.ruleId === "RQ-R05");
-    expect(r05.map((f) => f.message.includes("residualRiskLevel"))).toEqual([true]);
+    expect(r05.map((f) => [f.field, f.message.includes("개선 후 위험성")])).toEqual([["residualRiskLevel", true]]);
   });
 
   it("개선 후 가능성·중대성도 축 값으로 범위를 본다", () => {
     const input = clean();
     input.rows[0].scale = { ...input.rows[0].scale, residualLikelihood: 9 };
-    expect(evaluateQuality(input).some((f) => f.ruleId === "RQ-R05" && f.message.includes("residualLikelihood"))).toBe(true);
+    expect(evaluateQuality(input).some((f) => f.ruleId === "RQ-R05" && f.field === "residualLikelihood" && f.message.includes("개선 후 가능성"))).toBe(true);
   });
 
   it("이름만 등록한 척도(축·산식 없음)는 여전히 미등록(RQ-C03)", () => {

@@ -34,6 +34,7 @@ import {
   type TargetKey
 } from "@/lib/risk-v0/sheet-binding";
 import { DEFAULT_QUALITY_POLICY, evaluateQuality, qualityGate, summarize, type QualityFinding, type QualityPolicy } from "@/lib/risk-v0/quality";
+import { proposeSheetDecisions } from "@/lib/risk-v0/result-view";
 import { planWriteback, type WritebackRow } from "@/lib/risk-v0/writeback";
 import { RISK_V0_ACCEPTABLE } from "@/lib/risk-v0/row";
 import { SCALE_IDS, isScaleId } from "@/lib/risk-v0/scale-registry";
@@ -607,9 +608,10 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         const proposed = proposeSheetBinding(info, data);
         proposals.push(proposalFor(info, data, reusePrevious(proposed, previous) ?? proposed, warnings));
       }
-      const best = [...proposals].sort((a, b) => b.binding.score - a.binding.score)[0];
-      const sheetDecisions: SheetDecision[] = inspected.data.sheets.map((s) =>
-        s.name === best?.sheet && best.binding.score >= 3 ? { name: s.name, status: "adopted" } : { name: s.name, status: "unknown" }
+      // 가장 맞는 시트 채택 · 평가 행이 없는 시트(척도표·결재·표지 등) 자동 제외(사유) · 나머지만 사람이 고른다
+      const sheetDecisions: SheetDecision[] = proposeSheetDecisions(
+        inspected.data.sheets.map((s) => s.name),
+        proposals.map((p) => ({ sheet: p.sheet, score: p.binding.score, adopted: p.rows.adopted.length }))
       );
       return {
         sourceFile: source,
@@ -801,7 +803,9 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           carriedFrom: row.carried_from_assessment_id ?? null,
           fields: fieldsOf(row),
           scale: rawValuesOf(row).scale ?? {},
-          ops: rawValuesOf(row).ops ?? {}
+          ops: rawValuesOf(row).ops ?? {},
+          /** 원본 칸 값(열 문자 → 원값) — 「이 칸 보기」 서식 미리보기용. 원값 그대로(바꾸지 않는다) */
+          cells: Object.fromEntries(Object.entries(rawValuesOf(row).cells ?? {}).map(([col, cell]) => [col, (cell as { raw?: unknown })?.raw ?? null]))
         }))
       };
     },

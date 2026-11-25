@@ -66,9 +66,10 @@ describe("경로 A 수직 조각 — 서비스(가짜 작업자·메모리 원�
       proposals: { sheet: string; binding: { headerRows: number[]; dataStartRow: number; dataEndRow: number; columns: { col: string; target: string }[] } }[];
     };
     expect(registered.sourceFile.sha256).toMatch(/^[0-9a-f]{64}$/u);
+    // 평가 행이 없는 시트는 사람이 하나씩 정하지 않아도 「제외(사유)」로 제안된다(TOP5-3)
     expect(registered.sheetDecisions).toEqual([
       { name: "합성 작업", status: "adopted" },
-      { name: "Sheet1", status: "unknown" }
+      { name: "Sheet1", status: "excluded", reason: "평가 행이 없습니다(자동 제외 — 바꿀 수 있습니다)" }
     ]);
     const proposal = registered.proposals[0].binding;
 

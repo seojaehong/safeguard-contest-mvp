@@ -174,6 +174,25 @@ export function suggestTarget(header: string): TargetKey {
   return last ?? matchRules(header) ?? "unbound";
 }
 
+/**
+ * 열 판독 근거(판독 확인 목록용) — 코드가 실제로 가를 수 있는 것만.
+ *   header = 머리글 마지막 칸이 사전과 바로 맞음 · previous = 이전 회차에 사람이 확정한 연결을 다시 씀 ·
+ *   guess = 위 칸 문맥(개선 후)으로 옮겼거나 머리 경로 전체로만 맞춤 · duplicate = 같은 원장 칸 후보가 앞 열에 있어 묶지 않음 ·
+ *   unread = 머리글이 있는데 원장 칸을 찾지 못함
+ */
+export type ColumnReading = "header" | "previous" | "guess" | "duplicate" | "unread";
+
+export function columnReading(column: { col?: string; header: string; target: TargetKey }, previousTargets?: ReadonlyMap<string, TargetKey>): ColumnReading {
+  const suggested = suggestTarget(column.header);
+  if (column.target === "unbound") {
+    if (!column.header.trim()) return "header";
+    return suggested === "unbound" ? "unread" : "duplicate";
+  }
+  if (column.target !== suggested) return column.col && previousTargets?.get(column.col) === column.target ? "previous" : "guess";
+  const parts = column.header.split(" / ");
+  return matchRules(parts[parts.length - 1]) === column.target ? "header" : "guess";
+}
+
 // ── 머리 경로·제안 ───────────────────────────────────────────
 
 type Grid = Map<number, Map<string, ExtractedXlsxCell>>;
