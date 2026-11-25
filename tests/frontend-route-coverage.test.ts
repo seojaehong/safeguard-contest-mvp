@@ -444,7 +444,7 @@ describe("browser evidence reconciliation", () => {
         sourceSha: "1".repeat(40),
         sourceIdentity: fixtureIdentity.sourceIdentity,
         status: "pass",
-        counts: { pageFiles: 39, componentFiles: 32 },
+        counts: { pageFiles: 39, componentFiles: 38 },
         coverageIssues: 0,
         violationCount: 0,
       };
@@ -476,7 +476,7 @@ describe("browser evidence reconciliation", () => {
       sourceSha: source.sourceSha,
       sourceIdentity: source.sourceIdentity,
       status: "pass",
-      counts: { pageFiles: 39, componentFiles: 32 },
+      counts: { pageFiles: 39, componentFiles: 38 },
       coverageIssues: 0,
       violationCount: 0,
     };
@@ -508,7 +508,7 @@ describe("browser evidence reconciliation", () => {
       sourceSha: source.sourceSha,
       sourceIdentity: source.sourceIdentity,
       status: "pass",
-      counts: { pageFiles: 39, componentFiles: 32 },
+      counts: { pageFiles: 39, componentFiles: 38 },
       coverageIssues: 0,
       violationCount: 0,
     };
@@ -561,7 +561,7 @@ describe("browser evidence reconciliation", () => {
       sourceSha: verifiedSourceSha,
       sourceIdentity,
       status: "pass",
-      counts: { pageFiles: 39, componentFiles: 32 },
+      counts: { pageFiles: 39, componentFiles: 38 },
       coverageIssues: 0,
       violationCount: 0,
     };
@@ -603,7 +603,7 @@ describe("browser evidence reconciliation", () => {
       sourceSha: source.sourceSha,
       sourceIdentity: source.sourceIdentity,
       status: "fail",
-      counts: { pageFiles: 39, componentFiles: 32 },
+      counts: { pageFiles: 39, componentFiles: 38 },
       coverageIssues: 0,
       violationCount: 1,
     };

@@ -52,5 +52,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "/tools/risk-ledger 원장 흐름 다듬기(첫 화면 안내·판독 실패 다음 할 일·200행 표 높이) · 내려받은 뒤 1문항·행동 약속(RiskAfterDownload) · 로그인 전 견본 체험(RiskSampleTrial) — 플래그 뒤, 기존 라우트 화면 변화 없음. 브라우저 매트릭스 미재생성 — 로컬 Playwright 1280·390px 가로 넘침 없음 확인(견본 체험·첫 화면·판독 실패·200행), 병합 전 재생성",
     "recordedAt": "2026-11-25"
+  },
+  {
+    "sourceIdentity": "6f5ac192458b4f899fb60620fc853a42c7c60e378e8156fe2e8eff598c4c9db6",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger 사용성 TOP5(올리면 회차 자동·결과 머리 줄 N → M·점검 항목 칸 위치와 「이 칸 보기」 서식 미리보기·판독 확인 목록) · 견본 체험 같은 목록·미리보기(RiskSampleTrial·RiskFindingList·RiskSheetPreview) — 플래그 뒤, 기존 라우트 화면 변화 없음. 브라우저 매트릭스 미재생성 — 로컬 브라우저로 견본 체험 끝까지 확인, 병합 전 재생성",
+    "recordedAt": "2026-11-25"
   }
 ]
