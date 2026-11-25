@@ -3,11 +3,12 @@ import { parseHazardSuggestQuery, suggestHazards, type HazardSuggestDefaults, ty
 import { LedgerScopeError } from "@/lib/risk-v0/ledger-scope";
 import { LedgerServiceError, toErrorResponse, type LedgerService, type SaveBindingInput } from "@/lib/risk-v0/ledger-service";
 import { OfficeJobError } from "@/lib/risk-v0/office-worker-client";
+import { parseUsageEvent, type UsageRecorder } from "@/lib/risk-v0/usage-events";
 
 export type LedgerApiRequest = { method: string; segments: string[]; query: URLSearchParams; body: unknown };
 export type LedgerApiResponse = { status: number; body: Record<string, unknown> };
 /** 원장 밖 참고 조회(service role 전용 표). 없으면 그 경로는 503 */
-export type LedgerApiExtras = { hazards?: HazardSuggestionReader; hazardDefaults?: HazardSuggestDefaults };
+export type LedgerApiExtras = { hazards?: HazardSuggestionReader; hazardDefaults?: HazardSuggestDefaults; usage?: UsageRecorder | null };
 
 /** 기능 플래그 — 꺼져 있으면 경로 자체가 없는 것처럼(404). 홈·기존 경로 노출은 바꾸지 않는다. */
 export function riskLedgerEnabled(env: Record<string, string | undefined>): boolean {
@@ -33,6 +34,15 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
   const route = `${request.method} ${action ?? ""}${id ? "/:id" : ""}`;
   try {
     switch (route) {
+      case "POST usage": {
+        // 사용 측정 — 정해진 낱말·숫자만(usage-events). 내 범위인지 확인한 뒤 기록하고, 기록 실패·미설정은 조용히 202
+        const row = parseUsageEvent(body);
+        if (!row) return { status: 400, body: { ok: false, code: "BAD_INPUT", message: "모르는 이벤트" } };
+        const scope = scopeOf(body);
+        await service.listCycles(userId, scope);
+        if (extras.usage) await extras.usage.record(scope, row);
+        return { status: 202, body: { ok: true } };
+      }
       case "GET hazard-suggestions":
         if (!extras.hazards) return { status: 503, body: { ok: false, code: "UNCONFIGURED", message: "위험요인 참고표 연결 전입니다." } };
         return { status: 200, body: { ok: true, ...(await suggestHazards(extras.hazards, parseHazardSuggestQuery(query), extras.hazardDefaults)) } };
