@@ -75,6 +75,32 @@ function binding(): SheetBinding {
   return proposeSheetBinding(TWO_TIER_SHEET, twoTierExtract());
 }
 
+describe("자료 끝 — 끝의 바닥글(자료 행에 없는 가로 병합 행)은 자료가 아니다", () => {
+  // 새 행은 자료 끝 + 1 에 넣는다. 바닥글을 자료로 세면 새 행이 바닥글 아래로 붙는다(설계 §2-5b)
+  const extract = twoTierExtract();
+  const sheetWith = (lastRow: number, extra: string[]) => ({ ...TWO_TIER_SHEET, dims: `A1:P${lastRow}`, merges: [...TWO_TIER_SHEET.merges, ...extra] });
+
+  it("끝 행이 가로 병합(B13:L13)이면 자료 끝에서 뺀다", () => {
+    expect(proposeSheetBinding(sheetWith(13, ["B13:L13"]), extract).dataEndRow).toBe(12);
+  });
+
+  it("바닥글이 두 줄이면 둘 다 뺀다", () => {
+    expect(proposeSheetBinding(sheetWith(14, ["B13:L13", "A14:F14"]), extract).dataEndRow).toBe(12);
+  });
+
+  it("자료 행과 같은 가로 병합 모양이면 끝 행도 자료다", () => {
+    expect(proposeSheetBinding(sheetWith(13, ["E6:F6", "E13:F13"]), extract).dataEndRow).toBe(13);
+  });
+
+  it("가로 병합이 없는 끝 행은 지금처럼 자료로 둔다", () => {
+    expect(proposeSheetBinding(sheetWith(13, []), extract).dataEndRow).toBe(13);
+  });
+
+  it("세로 병합(한 열)은 바닥글 판정에 쓰지 않는다", () => {
+    expect(proposeSheetBinding(sheetWith(14, ["P13:P14"]), extract).dataEndRow).toBe(14);
+  });
+});
+
 describe("검증", () => {
   it("위험요인 열이 없거나 같은 칸이 두 번이면 거부", () => {
     const b = binding();

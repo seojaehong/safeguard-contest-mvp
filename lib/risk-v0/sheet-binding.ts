@@ -248,6 +248,39 @@ export function lastRowOf(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult):
   return Math.max(fromDims, fromExtract);
 }
 
+/** 그 행을 지나는 가로 병합(두 열 이상)의 열 범위 모양 — 「C:D|F:H」 */
+function horizontalMergeShape(merges: readonly string[], row: number): string {
+  const spans: string[] = [];
+  for (const merge of merges) {
+    const [a, b] = merge.split(":");
+    if (!a || !b) continue;
+    try {
+      const from = splitAddress(a.replace(/\$/gu, ""));
+      const to = splitAddress(b.replace(/\$/gu, ""));
+      if (from.col !== to.col && from.row <= row && row <= to.row) spans.push(`${from.col}:${to.col}`);
+    } catch {
+      continue;
+    }
+  }
+  return spans.sort().join("|");
+}
+
+/**
+ * 자료 끝 = 시트 끝에서 바닥글을 뺀 행. 바닥글 = 끝에 붙은 행 중 자료 첫 행에 없는 가로 병합을 가진 행.
+ * 새 행은 자료 끝 + 1 에 넣으므로 바닥글을 자료로 세면 새 행이 바닥글 아래로 붙는다(설계 §2-5b).
+ */
+export function dataEndRowOf(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult, dataStartRow: number): number {
+  const merges = sheet.merges ?? [];
+  const dataShape = horizontalMergeShape(merges, dataStartRow);
+  let end = lastRowOf(sheet, extract);
+  while (end > dataStartRow) {
+    const shape = horizontalMergeShape(merges, end);
+    if (shape === "" || shape === dataShape) break;
+    end--;
+  }
+  return end;
+}
+
 function rowScore(extract: ExtractXlsxRowsResult, grid: Grid, row: number, lastCol: string): number {
   let score = 0;
   for (let c = 1; c <= colToNumber(lastCol); c++) {
@@ -323,7 +356,7 @@ export function bindingForHeaderRows(sheet: SheetInfoLite, extract: ExtractXlsxR
     sheet: sheet.name,
     headerRows,
     dataStartRow: headerRows[headerRows.length - 1] + 1,
-    dataEndRow: lastRowOf(sheet, extract),
+    dataEndRow: dataEndRowOf(sheet, extract, headerRows[headerRows.length - 1] + 1),
     columns,
     idColumn,
     score
