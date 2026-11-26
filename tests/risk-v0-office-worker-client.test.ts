@@ -17,6 +17,25 @@ describe("변환·파싱 작업자 /jobs 클라이언트", () => {
     expect(officeWorkerConfigFromEnv({ OFFICE_CONVERT_URL: "https://w/", OFFICE_CONVERT_TOKEN: "t" })).toMatchObject({ url: "https://w", token: "t" });
   });
 
+  it("로컬 시험용 인자 덤프 — OFFICE_JOB_ARGS_DUMP_DIR 가 있을 때만 xlsx.fill 의 op·args 를 남기고 서명 URL 은 싣지 않는다", async () => {
+    const { mkdtempSync, readdirSync, readFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    expect(officeWorkerConfigFromEnv({ OFFICE_CONVERT_URL: "https://w", OFFICE_CONVERT_TOKEN: "t" })?.argsDumpDir).toBeUndefined();
+    const dir = mkdtempSync(join(tmpdir(), "ow-dump-"));
+    const cfg = officeWorkerConfigFromEnv({ OFFICE_CONVERT_URL: "https://w", OFFICE_CONVERT_TOKEN: "t", OFFICE_JOB_ARGS_DUMP_DIR: dir });
+    expect(cfg?.argsDumpDir).toBe(dir);
+    const ok = { ok: true, op: "xlsx.fill", data: {}, warnings: [] };
+    const args = { cells: [{ sheet: "S", cell: "A1", value: 1 }], rows: null };
+    await runOfficeJob({ ...cfg!, fetch: fakeFetch(200, ok) }, { op: "xlsx.fill", inputUrl: "https://s/in?token=SECRET", outputUrl: "https://s/out?token=SECRET2", args });
+    await runOfficeJob({ ...cfg!, fetch: fakeFetch(200, { ...ok, op: "xlsx.inspect" }) }, { op: "xlsx.inspect", inputUrl: "https://s/in?token=SECRET" });
+    const files = readdirSync(dir);
+    expect(files).toHaveLength(1);
+    const text = readFileSync(join(dir, files[0]), "utf8");
+    expect(JSON.parse(text)).toEqual({ op: "xlsx.fill", args });
+    expect(text).not.toContain("SECRET");
+  });
+
   it("Bearer 토큰과 JSON 본문으로 POST /jobs 를 부르고 성공 결과를 돌려준다", async () => {
     const seen: { url?: string; init?: RequestInit }[] = [];
     const body = {

@@ -29,6 +29,8 @@ export type OfficeWorkerConfig = {
   token: string;
   timeoutMs?: number;
   fetch?: typeof fetch;
+  /** 로컬 시험 전용: xlsx.fill 의 op·args 를 이 폴더에 JSON 으로 남긴다(서명 URL 은 빼고). 운영에는 두지 않는다 */
+  argsDumpDir?: string;
 };
 
 export class OfficeJobError extends Error {
@@ -50,7 +52,16 @@ export function officeWorkerConfigFromEnv(env: Record<string, string | undefined
   const token = env.OFFICE_CONVERT_TOKEN?.trim();
   if (!url || !token) return null;
   const timeout = Number(env.OFFICE_CONVERT_TIMEOUT_MS);
-  return { url, token, timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : 90_000 };
+  const argsDumpDir = env.OFFICE_JOB_ARGS_DUMP_DIR?.trim();
+  return { url, token, timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : 90_000, ...(argsDumpDir ? { argsDumpDir } : {}) };
+}
+
+async function dumpFillArgs(dir: string, request: OfficeJobRequest): Promise<void> {
+  const { mkdirSync, writeFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  mkdirSync(dir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/gu, "-");
+  writeFileSync(join(dir, `xlsx-fill-${stamp}.json`), JSON.stringify({ op: request.op, args: request.args }, null, 1));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -59,6 +70,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export async function runOfficeJob<T>(config: OfficeWorkerConfig, request: OfficeJobRequest): Promise<OfficeJobSuccess<T>> {
   const doFetch = config.fetch ?? fetch;
+  if (config.argsDumpDir && request.op === "xlsx.fill") await dumpFillArgs(config.argsDumpDir, request);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), config.timeoutMs ?? 90_000);
   let response: Response;
