@@ -21,13 +21,10 @@ psql_file() { docker exec -i "$DB" psql -X -U postgres -d postgres -v ON_ERROR_S
 for _ in $(seq 1 60); do docker exec "$DB" pg_isready -U postgres -q > /dev/null 2>&1 && psql_file -c "select 1" > /dev/null 2>&1 && break; sleep 1; done
 
 psql_file < "$ROOT/supabase/tests/local/00_supabase_shim.sql" > /dev/null || { echo "shim 실패"; exit 2; }
+# 번호순으로 적용한다 — 020 이후는 013·015 칸에 기댄다(261125: 013~015 를 맨 뒤로 돌려 020 이 먼저 돌아 실패)
 for f in "$MIG"/0*.sql; do
-  case "$(basename "$f")" in 013_*|014_*|015_*) continue ;; esac
-  psql_file < "$f" > /dev/null 2>&1 || { echo "적용 실패 $(basename "$f")"; exit 2; }
+  psql_file < "$f" > "$STATE/mig-$(basename "$f").log" 2>&1 || { echo "적용 실패 $(basename "$f")"; tail -5 "$STATE/mig-$(basename "$f").log"; exit 2; }
 done
-psql_file < "$MIG/013_risk_assessment_ledger.sql" > /dev/null || { echo "013 실패"; exit 2; }
-psql_file < "$MIG/014_risk_source_bindings.sql" > /dev/null || { echo "014 실패"; exit 2; }
-psql_file < "$MIG/015_risk_cycle_lifecycle.sql" > /dev/null || { echo "015 실패"; exit 2; }
 psql_file < "$HERE/seed.sql" > /dev/null || { echo "seed 실패"; exit 2; }
 
 docker run -d --name "$REST" --network "$NET" -p 54330:3000 \
