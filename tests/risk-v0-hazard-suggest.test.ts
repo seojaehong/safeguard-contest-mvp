@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import type { LedgerService } from "@/lib/risk-v0/ledger-service";
-import { parseHazardSuggestQuery, suggestHazards } from "@/lib/risk-v0/hazard-suggest";
+import { hazardSuggestDefaultsFromEnv, parseHazardSuggestQuery, suggestHazards } from "@/lib/risk-v0/hazard-suggest";
 import { fakeHazardReader, libraryRow, link, taxonomyRow, type FakeHazardData } from "./helpers/hazard-taxonomy-fakes";
+
+/** 정렬·흡수 시험은 비상업 행(OIRA)까지 넣고 본다 — 서버가 명시적으로 허용한 내부 검토 설정 */
+const ALLOW_NONCOMMERCIAL = { excludeNoncommercial: false } as const;
 
 // 위험요인 제안 — 입력(공정·업종·건설 이름·서비스)을 내부 연결표(021 _links)로 개념에 잇고
 // 화면용 라이브러리(021 safeclaw_hazard_library) 행을 돌려준다. KRAS 원문 문장·KRAS 코드는 응답에 싣지 않는다.
@@ -62,7 +65,7 @@ const request = (query: string) => ({ method: "GET", segments: ["hazard-suggesti
 
 describe("위험요인 제안(suggestHazards) — 화면용 라이브러리", () => {
   it("공정 코드 → 연결표로 개념을 잇고 라이브러리 행을 돌려준다", async () => {
-    const result = await suggestHazards(fakeHazardReader(processData()), { procCd: "T001" });
+    const result = await suggestHazards(fakeHazardReader(processData()), { procCd: "T001" }, ALLOW_NONCOMMERCIAL);
     expect(result.items.map((i) => i.id)).toEqual([CRANE.concept_id, OIRA.concept_id, SLIP.concept_id]);
     expect(result.items[0]).toEqual({
       source: "library",
@@ -106,14 +109,19 @@ describe("위험요인 제안(suggestHazards) — 화면용 라이브러리", ()
     expect(ids).not.toContain(RETIRED.concept_id);
   });
 
-  it("(d) 비상업 행은 기본 포함(restricted 표시), 요청 옵션·env 기본값으로 뺄 수 있다", async () => {
+  it("(d) 비상업 행은 기본으로 빠진다 — 서버가 「제외 안 함」을 명시할 때만 나오고, 요청은 제외를 더할 수만 있다", async () => {
     const reader = fakeHazardReader(processData());
-    const included = await suggestHazards(reader, { procCd: "T001" });
-    expect(included.items.find((i) => i.id === OIRA.concept_id)?.restricted).toBe("noncommercial");
+    const byDefault = await suggestHazards(reader, { procCd: "T001" });
+    expect(byDefault.items.map((i) => i.id)).not.toContain(OIRA.concept_id);
+    expect(byDefault.counts.excludedRestricted).toBe(1);
 
-    const excluded = await suggestHazards(reader, { procCd: "T001", excludeNoncommercial: true });
-    expect(excluded.items.map((i) => i.id)).not.toContain(OIRA.concept_id);
-    expect(excluded.counts.excludedRestricted).toBe(1);
+    // 요청이 false 를 보내도 서버 기본값(미설정 = 제외)을 넘지 못한다
+    const widened = await suggestHazards(reader, { procCd: "T001", excludeNoncommercial: false });
+    expect(widened.items.map((i) => i.id)).not.toContain(OIRA.concept_id);
+
+    // 서버가 명시적으로 허용할 때만 나오고 restricted 표시가 붙는다
+    const allowed = await suggestHazards(reader, { procCd: "T001" }, { excludeNoncommercial: false });
+    expect(allowed.items.find((i) => i.id === OIRA.concept_id)?.restricted).toBe("noncommercial");
 
     expect(parseHazardSuggestQuery({ procCd: "T001", excludeNoncommercial: "true" }).excludeNoncommercial).toBe(true);
     expect(parseHazardSuggestQuery({ procCd: "T001", excludeNoncommercial: "false" }).excludeNoncommercial).toBe(false);
@@ -123,10 +131,18 @@ describe("위험요인 제안(suggestHazards) — 화면용 라이브러리", ()
       const res = await handleLedgerApi(service, "user-1", request(q), { hazards: reader, hazardDefaults: env === undefined ? undefined : { excludeNoncommercial: env } });
       return (res.body.items as Array<{ id: string }>).map((i) => i.id);
     };
-    expect(await ids("procCd=T001")).toContain(OIRA.concept_id);
+    expect(await ids("procCd=T001")).not.toContain(OIRA.concept_id);
+    expect(await ids("procCd=T001&excludeNoncommercial=false")).not.toContain(OIRA.concept_id);
     expect(await ids("procCd=T001", true)).not.toContain(OIRA.concept_id);
-    expect(await ids("procCd=T001&excludeNoncommercial=false", true)).toContain(OIRA.concept_id);
+    expect(await ids("procCd=T001&excludeNoncommercial=false", true)).not.toContain(OIRA.concept_id);
+    expect(await ids("procCd=T001", false)).toContain(OIRA.concept_id);
     expect(await ids("procCd=T001&excludeNoncommercial=true", false)).not.toContain(OIRA.concept_id);
+
+    // env: 미설정·빈 값·오타는 제외, 정확히 "false" 일 때만 허용
+    expect(hazardSuggestDefaultsFromEnv({}).excludeNoncommercial).toBe(true);
+    expect(hazardSuggestDefaultsFromEnv({ SAFECLAW_HAZARD_EXCLUDE_NONCOMMERCIAL: "true" }).excludeNoncommercial).toBe(true);
+    expect(hazardSuggestDefaultsFromEnv({ SAFECLAW_HAZARD_EXCLUDE_NONCOMMERCIAL: "flase" }).excludeNoncommercial).toBe(true);
+    expect(hazardSuggestDefaultsFromEnv({ SAFECLAW_HAZARD_EXCLUDE_NONCOMMERCIAL: "false" }).excludeNoncommercial).toBe(false);
   });
 
   it("(e) 라이브러리가 흡수한 분류표 행은 다시 내지 않고, 흡수 안 된 확인대기 행만 「확인 중」으로 뒤에 붙인다", async () => {
@@ -141,7 +157,7 @@ describe("위험요인 제안(suggestHazards) — 화면용 라이브러리", ()
       taxonomyRow({ id: "PEND-MAP", kras_proc_cd: "T001", hazard: KRAS_SENTENCE, status: "확인대기", note: "KRAS 매핑 — 연결.; KRAS 매핑: T001/101" })
     ];
     data.links = [...(data.links ?? []), link(DRAFT.concept_id, "taxonomy", "ABS-DRAFT")];
-    const result = await suggestHazards(fakeHazardReader(data), { procCd: "T001" });
+    const result = await suggestHazards(fakeHazardReader(data), { procCd: "T001" }, ALLOW_NONCOMMERCIAL);
     expect(result.items.map((i) => [i.source, i.id, i.statusLabel])).toEqual([
       ["library", CRANE.concept_id, null],
       ["library", OIRA.concept_id, null],

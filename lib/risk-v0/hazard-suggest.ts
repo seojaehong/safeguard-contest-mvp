@@ -70,7 +70,7 @@ export type HazardSuggestQuery = {
   constructionType?: string;
   constructionUnit?: string;
   constructionTask?: string;
-  /** 비상업 자료(restricted = noncommercial) 행을 뺀다. 없으면 서버 기본값(env)을 따른다 */
+  /** true 면 비상업 자료(restricted = noncommercial) 행을 뺀다. 요청은 제외를 더할 수만 있고, 서버 기본값(제외)을 풀지 못한다 */
   excludeNoncommercial?: boolean;
 };
 
@@ -147,9 +147,9 @@ export function parseHazardSuggestQuery(source: Record<string, unknown>): Hazard
   return Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined)) as HazardSuggestQuery;
 }
 
-/** env 기본값 — SAFECLAW_HAZARD_EXCLUDE_NONCOMMERCIAL=true 면 요청이 따로 말하지 않을 때 비상업 행을 뺀다 */
+/** env 기본값 — 비상업 행은 기본으로 뺀다(상용 제품). SAFECLAW_HAZARD_EXCLUDE_NONCOMMERCIAL 이 정확히 "false" 일 때만(내부 검토용) 포함한다 */
 export function hazardSuggestDefaultsFromEnv(env: Record<string, string | undefined>): HazardSuggestDefaults {
-  return { excludeNoncommercial: env.SAFECLAW_HAZARD_EXCLUDE_NONCOMMERCIAL === "true" };
+  return { excludeNoncommercial: env.SAFECLAW_HAZARD_EXCLUDE_NONCOMMERCIAL !== "false" };
 }
 
 function isService(sector: string | undefined): boolean {
@@ -370,7 +370,9 @@ export async function suggestHazards(reader: HazardSuggestionReader, query: Haza
   const links = [...byProcess, ...byFactor, ...byTaxonomy];
   const conceptIds = [...new Set(links.map((l) => l.concept_id))];
   const libraryRows = conceptIds.length > 0 ? await reader.library(conceptIds) : [];
-  return mergeHazardSuggestions(libraryRows, links, candidates, { excludeNoncommercial: query.excludeNoncommercial ?? defaults.excludeNoncommercial ?? false });
+  // 서버가 「제외 안 함(false)」을 명시하지 않으면 뺀다. 요청 값은 제외를 더할 수만 있다(요청 false 로 서버 제외를 풀지 못함).
+  const excludeNoncommercial = defaults.excludeNoncommercial !== false || query.excludeNoncommercial === true;
+  return mergeHazardSuggestions(libraryRows, links, candidates, { excludeNoncommercial });
 }
 
 const TAXONOMY_COLUMNS = "id,batch,gap_key,target,sector,kras_sclsf_cd,kras_proc_cd,proc,task,hazard,risk_class,measures,legal_basis,sources,sif_refs,status,note";
