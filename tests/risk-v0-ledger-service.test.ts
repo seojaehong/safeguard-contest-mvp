@@ -109,7 +109,8 @@ describe("경로 A 수직 조각 — 서비스(가짜 작업자·메모리 원�
     expect(exp.idsIncluded).toBe(true);
     expect(exp.plan.idColumn).toBe("Q");
     expect(exp.plan.counts).toEqual({ updatedCells: 2, idCells: 5, newRows: 1, missingMarked: 0 });
-    expect(exp.intendedCells).toEqual(["Q5", "H6", "N6", "Q6", "Q7", "Q9", "Q11"]);
+    // 덧붙이는 13행의 칸도 의도한 변경이다(비교기가 새 행을 예상 밖 변경으로 보지 않게)
+    expect(exp.intendedCells).toEqual(["Q5", "H6", "N6", "Q6", "Q7", "Q9", "Q11", "A13", "B13", "C13", "D13", "F13", "Q13"]);
     expect(ctx.ledger.tables.artifacts).toHaveLength(1);
     // ID 열은 관리용이라 숨겨서 내려보낸다(k-labor 1d26d37 hiddenColumns) — 열 문자는 계획이 고른 ID 열
     const fill = ctx.jobs.find((j) => j.op === "xlsx.fill")!;

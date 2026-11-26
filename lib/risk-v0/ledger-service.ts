@@ -35,7 +35,7 @@ import {
 } from "@/lib/risk-v0/sheet-binding";
 import { DEFAULT_QUALITY_POLICY, evaluateQuality, qualityGate, summarize, type QualityFinding, type QualityPolicy } from "@/lib/risk-v0/quality";
 import { proposeSheetDecisions } from "@/lib/risk-v0/result-view";
-import { planWriteback, type WritebackRow } from "@/lib/risk-v0/writeback";
+import { planWriteback, writebackIntendedCells, type WritebackRow } from "@/lib/risk-v0/writeback";
 import { RISK_V0_ACCEPTABLE } from "@/lib/risk-v0/row";
 import { SCALE_IDS, isScaleId } from "@/lib/risk-v0/scale-registry";
 import { applyRiskInput, BUILTIN_SPECS, shapeOf, specFromRow, validateCustomScale, viewOf, type CustomScaleInput, type ScaleSpec, type ScaleView } from "@/lib/risk-v0/scale-spec";
@@ -1126,7 +1126,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes },
         download,
         plan: { idColumn: plan.idColumn, counts: plan.counts, conflicts: plan.conflicts },
-        intendedCells: plan.cells.map((c) => c.cell),
+        intendedCells: writebackIntendedCells(plan),
         changedCells: filled.data.changedCells,
         preserved: filled.data.preserved,
         warnings: filled.warnings,

@@ -8,14 +8,50 @@
 import AdmZip from "adm-zip";
 import { writeFileSync } from "node:fs";
 
+const MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+const escRe = (s) => s.replace(/[.]/g, "\\.");
+
+/**
+ * 판독용 사본: BOM 을 떼고, 주 네임스페이스가 접두(x: 등)로 묶인 부품은 접두를 걷어 낸다(.NET 생성기 서식).
+ * 바이트 비교(sameBytes)는 원본으로 한다.
+ */
+export function normalizePart(name, buf) {
+  if (!/[.](xml|rels)$/i.test(name)) return buf;
+  let xml = buf.toString("utf8");
+  if (xml.charCodeAt(0) === 0xfeff) xml = xml.slice(1);
+  const root = /<([^?!][^>]*)>/.exec(xml)?.[0] ?? "";
+  const px = new RegExp(`xmlns:([\\w.-]+)="${escRe(MAIN_NS)}"`).exec(root)?.[1];
+  if (px) {
+    xml = xml.replace(new RegExp(`<(/?)${escRe(px)}:`, "g"), "<$1").replace(`xmlns:${px}="${MAIN_NS}"`, `xmlns="${MAIN_NS}"`);
+  }
+  return Buffer.from(xml, "utf8");
+}
+
 function parts(path) {
   const zip = new AdmZip(path);
+  const raw = new Map();
   const out = new Map();
-  for (const entry of zip.getEntries()) if (!entry.isDirectory) out.set(entry.entryName, entry.getData());
+  for (const entry of zip.getEntries()) {
+    if (entry.isDirectory) continue;
+    raw.set(entry.entryName, entry.getData());
+    out.set(entry.entryName, normalizePart(entry.entryName, entry.getData()));
+  }
+  out.raw = raw;
   return out;
 }
 
-const decode = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+// 숫자 문자 참조(&#10; &#x0A;)까지 푼다 — 안 풀면 같은 줄바꿈을 「값 바뀜」으로 본다(S11·S12)
+const decode = (s) =>
+  s
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#([0-9]+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+// 글 칸의 _xHHHH_ 이스케이프(엑셀 규칙 — _x005F_ 는 밑줄 자체라 한 번만 푼다)
+const unescapeX = (s) => s.replace(/_x([0-9A-Fa-f]{4})_/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
 const attrs = (tag) => Object.fromEntries([...tag.matchAll(/([\w:]+)="([^"]*)"/g)].map((m) => [m[1], decode(m[2])]));
 
 /** 작은 XML 나무(글자 마디는 버린다 — 서식 요소에는 글자가 없다) */
@@ -77,7 +113,7 @@ function styles(buf) {
 
 function sharedStrings(buf) {
   if (!buf) return [];
-  return blocks(buf.toString("utf8"), "si").map((si) => decode([...si.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((m) => m[1]).join("")));
+  return blocks(buf.toString("utf8"), "si").map((si) => unescapeX(decode([...si.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((m) => m[1]).join(""))));
 }
 
 function sheetTargets(p) {
@@ -108,11 +144,11 @@ function sheetModel(xml, sst, xfs) {
     const f = /<f\b[^>]*>([\s\S]*?)<\/f>/.exec(inner)?.[1] ?? (/<f\b[^>]*\/>/.test(inner) ? "(shared)" : undefined);
     let value = v === undefined ? null : decode(v);
     if (a.t === "s" && value !== null) value = sst[Number(value)] ?? null;
-    if (a.t === "inlineStr") value = decode([...inner.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((x) => x[1]).join(""));
+    if (a.t === "inlineStr") value = unescapeX(decode([...inner.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((x) => x[1]).join("")));
     if (a.t === "b" && value !== null) value = value === "1" ? "TRUE" : "FALSE";
     // XML 파서는 글자 속 CRLF 를 LF 로 읽는다(엑셀도 같다) — 그래서 LF 로 맞춰 비교한다
     const shown = f !== undefined ? `=${decode(f)}` : value;
-    cells.set(a.r, { value: typeof shown === "string" ? shown.replace(/\r\n/g, "\n") : shown, style: xfs[Number(a.s ?? 0)] ?? xfs[0] ?? "" });
+    cells.set(a.r, { value: typeof shown === "string" ? shown.replace(/\r\n?/g, "\n") : shown, style: xfs[Number(a.s ?? 0)] ?? xfs[0] ?? "" });
   }
   const merges = blocks(xml, "mergeCell").map((b) => attrs(b).ref).sort();
   const cols = {};
@@ -150,7 +186,7 @@ export function compareXlsx(beforePath, afterPath, intended = []) {
   const after = parts(afterPath);
   const lostParts = [...before.keys()].filter((k) => !after.has(k)).sort();
   const addedParts = [...after.keys()].filter((k) => !before.has(k)).sort();
-  const sameBytesParts = [...before.keys()].filter((k) => after.has(k) && before.get(k).equals(after.get(k))).length;
+  const sameBytesParts = [...before.raw.keys()].filter((k) => after.raw.has(k) && before.raw.get(k).equals(after.raw.get(k))).length;
   const xfsB = styles(before.get("xl/styles.xml"));
   const xfsA = styles(after.get("xl/styles.xml"));
   const sstB = sharedStrings(before.get("xl/sharedStrings.xml"));

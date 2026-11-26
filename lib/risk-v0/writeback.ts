@@ -251,3 +251,15 @@ export function planWriteback(input: {
 
   return { idColumn, cells, rows, conflicts, counts };
 }
+
+/** 되쓰기가 바꾸려는 칸 주소 전부 — 제자리 칸 + 덧붙이는 행에서 값이 있는 칸(비교기 intended 용) */
+export function writebackIntendedCells(plan: Pick<WritebackPlan, "cells" | "rows">): string[] {
+  const out = plan.cells.map((c) => c.cell);
+  if (plan.rows) {
+    const { startRow, columns, data } = plan.rows;
+    data.forEach((record, i) => {
+      for (const [col, key] of Object.entries(columns)) if (record[key] !== undefined) out.push(`${col}${startRow + i}`);
+    });
+  }
+  return out;
+}

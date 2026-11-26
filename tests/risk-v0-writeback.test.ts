@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HAZARD_ID_MARKER, buildRowDrafts, proposeSheetBinding } from "@/lib/risk-v0/sheet-binding";
-import { MISSING_ROW_MARK, planWriteback, type WritebackRow } from "@/lib/risk-v0/writeback";
+import { MISSING_ROW_MARK, planWriteback, writebackIntendedCells, type WritebackRow } from "@/lib/risk-v0/writeback";
 import { matchHazardIds } from "@/lib/risk-v0/id-match";
 import { FILE_SHA, TWO_TIER_SHEET, twoTierExtract } from "./fixtures/risk-v0/two-tier-extract";
 
@@ -71,6 +71,15 @@ describe("되쓰기 계획 — 바뀐 바인딩 칸만 제자리, ID 는 인쇄�
       data: [expect.objectContaining({ "field:hazard": "사람이 더한 위험요인", "field:owner": "새 담당", "scale:likelihood": 2, hazard_id: ID(9) })]
     });
     expect(plan.counts).toMatchObject({ newRows: 1, missingMarked: 1 });
+  });
+
+  it("의도한 칸 목록 = 제자리 칸 + 덧붙이는 행의 칸(비교기가 새 행을 「예상 밖 변경」으로 보지 않게)", () => {
+    const { binding, rows } = ledgerRows();
+    rows.push({ hazardId: ID(9), anchorRow: null, cells: {}, fields: { hazard: "사람이 더한 위험요인" }, scale: {} });
+    const plan = planWriteback({ binding, sheet: TWO_TIER_SHEET, rows, adoptedRows: [6, 7, 9, 11] });
+    const intended = writebackIntendedCells(plan);
+    expect(intended).toEqual(expect.arrayContaining(["Q5", "Q6", "Q11", "D13", "Q13"]));
+    expect(intended).not.toContain("N13"); // 값이 없는 열은 쓰지 않는다
   });
 
   it("ID 가 없는 행(확정 전)은 ID 칸을 쓰지 않는다", () => {
