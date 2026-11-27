@@ -36,6 +36,8 @@ import {
 import { DEFAULT_QUALITY_POLICY, evaluateQuality, qualityGate, summarize, type QualityFinding, type QualityPolicy } from "@/lib/risk-v0/quality";
 import { proposeSheetDecisions } from "@/lib/risk-v0/result-view";
 import { planWriteback, writebackIntendedCells, type WritebackRow } from "@/lib/risk-v0/writeback";
+import { ledgerRowToV0Row, meetingHead } from "@/lib/risk-v0/meeting-export";
+import { buildMeetingSnapshot } from "@/lib/risk-v0/meeting-snapshot";
 import { RISK_V0_ACCEPTABLE } from "@/lib/risk-v0/row";
 import { SCALE_IDS, isScaleId } from "@/lib/risk-v0/scale-registry";
 import { applyRiskInput, BUILTIN_SPECS, shapeOf, specFromRow, validateCustomScale, viewOf, type CustomScaleInput, type ScaleSpec, type ScaleView } from "@/lib/risk-v0/scale-spec";
@@ -1132,6 +1134,67 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         warnings: filled.warnings,
         hiddenColumns,
         idsIncluded: cycle.status === "confirmed"
+      };
+    },
+
+    /**
+     * 회의자료 PPT(회의 전 검토안 pre / 회의 후 확정본 final) — 원장 행 → 스냅숏 → 작업자 pptx.meeting(입력 파일 없음).
+     * 올린 서식이 없어도 만든다. 전 회차 행은 회차의 previous_cycle_id 에서. 확정본은 확정 회차에서만.
+     * 조치 원장 상태·사진·근로자 의견은 아직 싣지 않는다(설계 docs/risk-v0/회의·전파_덱_설계_261127.md §5).
+     */
+    async exportMeeting(userId: string, scope: Scope, input: { cycleId: string; kind: unknown; siteName?: string }) {
+      await guard(userId, scope);
+      if (input.kind !== "pre" && input.kind !== "final") throw new LedgerServiceError(400, "BAD_INPUT", "회의 종류는 pre·final");
+      const kind = input.kind;
+      const cycle = await cycleIn(scope, input.cycleId);
+      if (kind === "final" && cycle.status !== "confirmed") throw new LedgerServiceError(409, "NOT_CONFIRMED", "회의 후 확정본은 확정된 회차에서만 만든다");
+      const prev = cycle.previous_cycle_id ? await cycleIn(scope, cycle.previous_cycle_id) : null;
+      const [rows, scales, prevRows, prevScales] = await Promise.all([
+        store.listAssessments(scope, cycle.id),
+        store.listScales(scope, cycle.id),
+        prev ? store.listAssessments(scope, prev.id) : Promise.resolve([] as AssessmentRow[]),
+        prev ? store.listScales(scope, prev.id) : Promise.resolve([] as ScaleRow[])
+      ]);
+      if (!rows.length) throw new LedgerServiceError(422, "NO_ROWS", "평가 행이 없는 회차는 회의자료를 만들지 않는다");
+      const toV0 = (list: AssessmentRow[], scaleRows: ScaleRow[]) => {
+        const keyOf = new Map(scaleRows.map((s) => [s.id, s.scale_key]));
+        return list.map((r) => ledgerRowToV0Row(r, fieldsOf(r), r.scale_id ? (keyOf.get(r.scale_id) ?? null) : null));
+      };
+      const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
+      const snapshot = buildMeetingSnapshot({ ...meetingHead(cycle, kind, site), rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales) });
+
+      const artifactId = deps.newId();
+      const outPath = artifactPath(scope, cycle.id, artifactId, "pptx");
+      const outputUrl = await files.signUpload(outPath);
+      const made = await runJob<{ slides: unknown[]; overflowEstimates: unknown[] }>({ op: "pptx.meeting", outputUrl: outputUrl.url, args: { snapshot, kind } });
+      if (!made.output) throw new LedgerServiceError(502, "WORKER_NO_OUTPUT", "작업자가 결과 파일을 올리지 않았다");
+
+      const label = kind === "pre" ? "회의 전 검토안" : "회의 후 확정본";
+      const edition = `${cycle.cycle_label} r${cycle.revision_no} ${label}`;
+      const artifact = await store
+        .insertArtifact(scope, {
+          id: artifactId,
+          cycle_id: cycle.id,
+          kind: "meeting_pptx",
+          edition,
+          sha256: made.output.sha256,
+          storage_path: outPath,
+          size_bytes: made.output.bytes,
+          template_id: `meeting-${kind}`,
+          template_version: null,
+          engine_version: made.meta.engine ? `${made.meta.engine.name}@${made.meta.engine.version}+${made.meta.engine.commit.slice(0, 12)}${made.meta.engine.dirty ? "-dirty" : ""}` : null,
+          issued_by: userId
+        } as Parameters<LedgerStore["insertArtifact"]>[1])
+        .catch((error) => {
+          throw storeErrorToService(error);
+        });
+      const download = await files.signDownload(outPath, { downloadName: `${cycle.cycle_label}_${label}_SafeClaw.pptx` });
+      return {
+        artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes },
+        download,
+        slides: made.data.slides,
+        overflowEstimates: made.data.overflowEstimates,
+        warnings: made.warnings
       };
     }
   };

@@ -15,12 +15,13 @@ export interface RiskFileStore {
 
 export type FileScope = { organizationId: string; siteId: string };
 export type FileKind = "sources" | "artifacts";
-export type FileExtension = "xlsx";
+/** pptx = 회의자료 산출물(artifacts) */
+export type FileExtension = "xlsx" | "pptx";
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const PATH_PATTERN = new RegExp(`^(${UUID})/(${UUID})/(${UUID})/(sources|artifacts)/(${UUID})\\.(xlsx)$`, "u");
+const PATH_PATTERN = new RegExp(`^(${UUID})/(${UUID})/(${UUID})/(sources|artifacts)/(${UUID})\\.(xlsx|pptx)$`, "u");
 const UUID_PATTERN = new RegExp(`^${UUID}$`, "u");
-const EXTENSIONS: readonly FileExtension[] = ["xlsx"];
+const EXTENSIONS: readonly FileExtension[] = ["xlsx", "pptx"];
 const DEFAULT_EXPIRES = 600;
 
 /** 경로 모양을 검사한다. expected 를 주면 그 조직·사업장·회차 밑인지도 본다. */
