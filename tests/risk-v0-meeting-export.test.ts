@@ -99,7 +99,25 @@ describe("회의자료 PPT 내려받기(POST meeting-exports)", () => {
     expect(uploaded.snapshot.prior).toEqual([]);
   });
 
-  it("kind 는 pre·final 만 — 그 밖은 400", async () => {
+  it("회의 결과 전파본(broadcast)도 확정 회차에서만 — 확정본 스냅숏을 작업자 pptx.broadcast 로, 산출물 kind other·template broadcast", async () => {
+    const ctx = setup();
+    const draft = await cycleWithRows(ctx, "전파 회차", ["합성 감전"]);
+    const refused = await ctx.api(USER_A, "POST", "meeting-exports", { ...A, cycleId: draft, kind: "broadcast" });
+    expect(refused.status).toBe(409);
+    expect(ctx.jobs.some((j) => j.op === "pptx.broadcast")).toBe(false);
+
+    await confirm(ctx, draft);
+    const ok = await ctx.api(USER_A, "POST", "meeting-exports", { ...A, cycleId: draft, kind: "broadcast", siteName: "합성 현장" });
+    expect(ok.status).toBe(201);
+    const job = ctx.jobs.find((j) => j.op === "pptx.broadcast")!;
+    expect(job.inputUrl).toBeUndefined();
+    const snap = job.args?.snapshot as { kind: string; status: { label: string } };
+    expect(snap.kind).toBe("final");
+    expect(snap.status.label).toBe("확정");
+    expect((ok.body as unknown as { artifact: { edition: string } }).artifact.edition).toContain("결과 전파본");
+  });
+
+  it("kind 는 pre·final·broadcast 만 — 그 밖은 400", async () => {
     const ctx = setup();
     const c = await cycleWithRows(ctx, "x", ["합성"]);
     const res = await ctx.api(USER_A, "POST", "meeting-exports", { ...A, cycleId: c, kind: "tbm" });

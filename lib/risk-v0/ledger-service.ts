@@ -1139,16 +1139,18 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     },
 
     /**
-     * 회의자료 PPT(회의 전 검토안 pre / 회의 후 확정본 final) — 원장 행 → 스냅숏 → 작업자 pptx.meeting(입력 파일 없음).
+     * 회의자료 PPT(회의 전 검토안 pre / 회의 후 확정본 final / 회의 결과 전파본 broadcast) — 원장 행 → 스냅숏 → 작업자 pptx.meeting·pptx.broadcast(입력 파일 없음).
      * 올린 서식이 없어도 만든다. 전 회차 행은 회차의 previous_cycle_id 에서. 확정본은 확정 회차에서만.
      * 조치 원장 상태·사진·근로자 의견은 아직 싣지 않는다(설계 docs/risk-v0/회의·전파_덱_설계_261127.md §5).
      */
     async exportMeeting(userId: string, scope: Scope, input: { cycleId: string; kind: unknown; siteName?: string }) {
       await guard(userId, scope);
-      if (input.kind !== "pre" && input.kind !== "final") throw new LedgerServiceError(400, "BAD_INPUT", "회의 종류는 pre·final");
-      const kind = input.kind;
+      if (input.kind !== "pre" && input.kind !== "final" && input.kind !== "broadcast") throw new LedgerServiceError(400, "BAD_INPUT", "회의 종류는 pre·final·broadcast");
+      // broadcast = 회의 결과 전파본(근로자 공유) — 확정본과 같은 스냅숏을 작업자 pptx.broadcast 로 그린다
+      const broadcast = input.kind === "broadcast";
+      const kind: "pre" | "final" = broadcast ? "final" : (input.kind as "pre" | "final");
       const cycle = await cycleIn(scope, input.cycleId);
-      if (kind === "final" && cycle.status !== "confirmed") throw new LedgerServiceError(409, "NOT_CONFIRMED", "회의 후 확정본은 확정된 회차에서만 만든다");
+      if (kind === "final" && cycle.status !== "confirmed") throw new LedgerServiceError(409, "NOT_CONFIRMED", broadcast ? "회의 결과 전파본은 확정된 회차에서만 만든다" : "회의 후 확정본은 확정된 회차에서만 만든다");
       const prev = cycle.previous_cycle_id ? await cycleIn(scope, cycle.previous_cycle_id) : null;
       const [rows, scales, prevRows, prevScales] = await Promise.all([
         store.listAssessments(scope, cycle.id),
@@ -1167,21 +1169,24 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const artifactId = deps.newId();
       const outPath = artifactPath(scope, cycle.id, artifactId, "pptx");
       const outputUrl = await files.signUpload(outPath);
-      const made = await runJob<{ slides: unknown[]; overflowEstimates: unknown[] }>({ op: "pptx.meeting", outputUrl: outputUrl.url, args: { snapshot, kind } });
+      const made = await runJob<{ slides: unknown[]; overflowEstimates: unknown[] }>(
+        broadcast ? { op: "pptx.broadcast", outputUrl: outputUrl.url, args: { snapshot } } : { op: "pptx.meeting", outputUrl: outputUrl.url, args: { snapshot, kind } }
+      );
       if (!made.output) throw new LedgerServiceError(502, "WORKER_NO_OUTPUT", "작업자가 결과 파일을 올리지 않았다");
 
-      const label = kind === "pre" ? "회의 전 검토안" : "회의 후 확정본";
+      const label = broadcast ? "회의 결과 전파본" : kind === "pre" ? "회의 전 검토안" : "회의 후 확정본";
       const edition = `${cycle.cycle_label} r${cycle.revision_no} ${label}`;
       const artifact = await store
         .insertArtifact(scope, {
           id: artifactId,
           cycle_id: cycle.id,
-          kind: "meeting_pptx",
+          // 전파본은 013 check 에 따로 이름이 없어 other(마이그레이션 없음)
+          kind: broadcast ? "other" : "meeting_pptx",
           edition,
           sha256: made.output.sha256,
           storage_path: outPath,
           size_bytes: made.output.bytes,
-          template_id: `meeting-${kind}`,
+          template_id: broadcast ? "broadcast" : `meeting-${kind}`,
           template_version: null,
           engine_version: made.meta.engine ? `${made.meta.engine.name}@${made.meta.engine.version}+${made.meta.engine.commit.slice(0, 12)}${made.meta.engine.dirty ? "-dirty" : ""}` : null,
           issued_by: userId

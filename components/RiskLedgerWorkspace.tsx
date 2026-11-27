@@ -545,13 +545,13 @@ export function RiskLedgerWorkspace() {
   }
 
   /** 회의자료 PPT — pre = 회의 전 검토안, final = 회의 후 확정본(확정 회차만) */
-  async function exportMeeting(kind: "pre" | "final") {
+  async function exportMeeting(kind: "pre" | "final" | "broadcast") {
     if (!scope || !cycleId) return;
     await run("meeting", async () => {
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
       const data = await call<{ download: { url: string }; slides: unknown[]; overflowEstimates: unknown[] }>("POST", "meeting-exports", { ...scope, cycleId, kind, siteName });
       const over = data.overflowEstimates.length;
-      setMeetingDownload({ url: data.download.url, summary: `${kind === "pre" ? "회의 전 검토안" : "회의 후 확정본"} ${data.slides.length}장${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}` });
+      setMeetingDownload({ url: data.download.url, summary: `${kind === "pre" ? "회의 전 검토안" : kind === "final" ? "회의 후 확정본" : "회의 결과 전파본"} ${data.slides.length}장${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}` });
     });
   }
 
@@ -852,7 +852,10 @@ export function RiskLedgerWorkspace() {
             <div className={styles.bar}>
               <button type="button" onClick={() => exportMeeting("pre")} disabled={Boolean(busy)}>회의 전 검토안 PPT</button>
               {cycles.find((c) => c.id === cycleId)?.status === "confirmed" ? (
-                <button type="button" onClick={() => exportMeeting("final")} disabled={Boolean(busy)}>회의 후 확정본 PPT</button>
+                <>
+                  <button type="button" onClick={() => exportMeeting("final")} disabled={Boolean(busy)}>회의 후 확정본 PPT</button>
+                  <button type="button" onClick={() => exportMeeting("broadcast")} disabled={Boolean(busy)}>회의 결과 전파본 PPT</button>
+                </>
               ) : null}
               <label className={styles.field}><span>작업일</span><input type="date" value={tbmDate} onChange={(e) => setTbmDate(e.target.value)} /></label>
               <button type="button" onClick={() => exportTbm()} disabled={Boolean(busy) || !tbmDate}>TBM 카드 PPT</button>

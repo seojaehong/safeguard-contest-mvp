@@ -90,6 +90,18 @@ export function fakeWorker(mem: MemoryRiskFileStore, log: OfficeJobRequest[] = [
         meta
       };
     }
+    if (request.op === "pptx.broadcast") {
+      const out = new TextEncoder().encode(JSON.stringify({ snapshot: request.args?.snapshot }));
+      mem.put(request.outputUrl!, out);
+      return {
+        ok: true,
+        op: request.op,
+        data: { slides: [{ no: 1, code: "B1", title: "요약" }], opinionResults: [], overflowEstimates: [] } as T,
+        warnings: [],
+        output: { sha256: sha(out), bytes: out.length, contentType: "application/vnd.openxmlformats-officedocument.presentationml.presentation" },
+        meta
+      };
+    }
     if (request.op === "pptx.tbm") {
       // 덱 대신 받은 스냅숏을 그대로 올린다(시험이 내용을 읽을 수 있게)
       const out = new TextEncoder().encode(JSON.stringify({ snapshot: request.args?.snapshot }));
