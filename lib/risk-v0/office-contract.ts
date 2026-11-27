@@ -266,7 +266,7 @@ export interface PreservedReport {
   package: { lost: string[]; restored: string[]; same: boolean };
   insertedRows: { count: number; at: number | null; same: boolean };
   /** hiddenColumns 로 숨긴 열 — 의도한 변경이라 늘 same:true(k-labor 1d26d37) */
-  hiddenColumns: { applied: FillHiddenColumns[]; same: true };
+  hiddenColumns: { applied: FillHiddenColumns[]; same: boolean };
   allSame: boolean;
 }
 
