@@ -162,6 +162,8 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         return { status: 201, body: { ok: true, ...(await service.exportWorkbook(userId, scopeOf(body), { cycleId: str(body.cycleId), strict: body.strict === true })) } };
       case "POST meeting-exports":
         return { status: 201, body: { ok: true, ...(await service.exportMeeting(userId, scopeOf(body), { cycleId: str(body.cycleId), kind: body.kind, siteName: str(body.siteName) })) } };
+      case "POST tbm-exports":
+        return { status: 201, body: { ok: true, ...(await service.exportTbm(userId, scopeOf(body), { cycleId: str(body.cycleId), workDate: body.workDate, siteName: str(body.siteName) })) } };
       default:
         return { status: 404, body: { ok: false, code: "NO_ROUTE", message: `없는 경로: ${route}` } };
     }

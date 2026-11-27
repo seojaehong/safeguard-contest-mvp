@@ -175,6 +175,7 @@ export function RiskLedgerWorkspace() {
   const [completedOn, setCompletedOn] = useState("");
   const [download, setDownload] = useState<{ url: string; summary: string } | null>(null);
   const [meetingDownload, setMeetingDownload] = useState<{ url: string; summary: string } | null>(null);
+  const [tbmDate, setTbmDate] = useState("");
   const [quality, setQuality] = useState<Quality | null>(null);
   const [overrideReason, setOverrideReason] = useState("");
   const [actions, setActions] = useState<ActionItem[]>([]);
@@ -554,6 +555,17 @@ export function RiskLedgerWorkspace() {
     });
   }
 
+  /** TBM 카드 PPT — 작업 전 안전점검, 작업별 한 장(작업일을 고른다) */
+  async function exportTbm() {
+    if (!scope || !cycleId || !/^\d{4}-\d{2}-\d{2}$/.test(tbmDate)) return;
+    await run("tbm", async () => {
+      const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
+      const data = await call<{ download: { url: string }; slides: unknown[]; overflowEstimates: unknown[] }>("POST", "tbm-exports", { ...scope, cycleId, workDate: tbmDate, siteName });
+      const over = data.overflowEstimates.length;
+      setMeetingDownload({ url: data.download.url, summary: `TBM 카드 ${data.slides.length}장(작업별)${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}` });
+    });
+  }
+
   if (needsLogin) {
     return <RiskSampleTrial loginHref="/login?next=/tools/risk-ledger" />;
   }
@@ -842,7 +854,9 @@ export function RiskLedgerWorkspace() {
               {cycles.find((c) => c.id === cycleId)?.status === "confirmed" ? (
                 <button type="button" onClick={() => exportMeeting("final")} disabled={Boolean(busy)}>회의 후 확정본 PPT</button>
               ) : null}
-              {meetingDownload ? <a href={meetingDownload.url} className={styles.download}>회의자료 내려받기</a> : null}
+              <label className={styles.field}><span>작업일</span><input type="date" value={tbmDate} onChange={(e) => setTbmDate(e.target.value)} /></label>
+              <button type="button" onClick={() => exportTbm()} disabled={Boolean(busy) || !tbmDate}>TBM 카드 PPT</button>
+              {meetingDownload ? <a href={meetingDownload.url} className={styles.download}>PPT 내려받기</a> : null}
               {meetingDownload ? <span className={styles.muted}>{meetingDownload.summary}</span> : null}
             </div>
           ) : null}

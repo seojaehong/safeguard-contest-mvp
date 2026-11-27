@@ -38,6 +38,7 @@ import { proposeSheetDecisions } from "@/lib/risk-v0/result-view";
 import { planWriteback, writebackIntendedCells, type WritebackRow } from "@/lib/risk-v0/writeback";
 import { ledgerRowToV0Row, meetingHead } from "@/lib/risk-v0/meeting-export";
 import { buildMeetingSnapshot } from "@/lib/risk-v0/meeting-snapshot";
+import { buildTbmSnapshot } from "@/lib/risk-v0/tbm-snapshot";
 import { RISK_V0_ACCEPTABLE } from "@/lib/risk-v0/row";
 import { SCALE_IDS, isScaleId } from "@/lib/risk-v0/scale-registry";
 import { applyRiskInput, BUILTIN_SPECS, shapeOf, specFromRow, validateCustomScale, viewOf, type CustomScaleInput, type ScaleSpec, type ScaleView } from "@/lib/risk-v0/scale-spec";
@@ -1193,6 +1194,67 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes },
         download,
         slides: made.data.slides,
+        overflowEstimates: made.data.overflowEstimates,
+        warnings: made.warnings
+      };
+    },
+
+    /**
+     * TBM 카드 PPT(작업 전 안전점검, 전파 덱) — 원장 행 → 작업별 TBM 스냅숏 → 작업자 pptx.tbm(입력 파일 없음).
+     * 이번 회차 행을 작업(장소·공정·작업)별로 묶어 넘기고, 고르기(3개 이내)는 엔진이 한다. 산출물 kind = other(013 check 그대로), template tbm.
+     * 확인 질문·중대재해 우려 표시는 원장에 칸이 없어 아직 싣지 않는다(설계 docs/risk-v0/회의·전파_덱_설계_261127.md §3).
+     */
+    async exportTbm(userId: string, scope: Scope, input: { cycleId: string; workDate: unknown; siteName?: string }) {
+      await guard(userId, scope);
+      const workDate = String(input.workDate ?? "").trim();
+      if (!ISO_DATE.test(workDate)) throw new LedgerServiceError(400, "BAD_INPUT", "작업일은 YYYY-MM-DD");
+      const cycle = await cycleIn(scope, input.cycleId);
+      const prev = cycle.previous_cycle_id ? await cycleIn(scope, cycle.previous_cycle_id) : null;
+      const [rows, scales, prevRows, prevScales] = await Promise.all([
+        store.listAssessments(scope, cycle.id),
+        store.listScales(scope, cycle.id),
+        prev ? store.listAssessments(scope, prev.id) : Promise.resolve([] as AssessmentRow[]),
+        prev ? store.listScales(scope, prev.id) : Promise.resolve([] as ScaleRow[])
+      ]);
+      const toV0 = (list: AssessmentRow[], scaleRows: ScaleRow[]) => {
+        const keyOf = new Map(scaleRows.map((s) => [s.id, s.scale_key]));
+        return list.map((r) => ledgerRowToV0Row(r, fieldsOf(r), r.scale_id ? (keyOf.get(r.scale_id) ?? null) : null));
+      };
+      const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
+      const head = meetingHead(cycle, "pre", site);
+      const snapshot = buildTbmSnapshot({ site, workDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales) });
+      if (!snapshot.tasks.length) throw new LedgerServiceError(422, "NO_ROWS", "위험요인이 적힌 평가 행이 없는 회차는 TBM 카드를 만들지 않는다");
+
+      const artifactId = deps.newId();
+      const outPath = artifactPath(scope, cycle.id, artifactId, "pptx");
+      const outputUrl = await files.signUpload(outPath);
+      const made = await runJob<{ slides: unknown[]; picks: unknown[]; overflowEstimates: unknown[] }>({ op: "pptx.tbm", outputUrl: outputUrl.url, args: { snapshot } });
+      if (!made.output) throw new LedgerServiceError(502, "WORKER_NO_OUTPUT", "작업자가 결과 파일을 올리지 않았다");
+
+      const edition = `${cycle.cycle_label} r${cycle.revision_no} TBM 카드 ${workDate}`;
+      const artifact = await store
+        .insertArtifact(scope, {
+          id: artifactId,
+          cycle_id: cycle.id,
+          kind: "other",
+          edition,
+          sha256: made.output.sha256,
+          storage_path: outPath,
+          size_bytes: made.output.bytes,
+          template_id: "tbm",
+          template_version: null,
+          engine_version: made.meta.engine ? `${made.meta.engine.name}@${made.meta.engine.version}+${made.meta.engine.commit.slice(0, 12)}${made.meta.engine.dirty ? "-dirty" : ""}` : null,
+          issued_by: userId
+        } as Parameters<LedgerStore["insertArtifact"]>[1])
+        .catch((error) => {
+          throw storeErrorToService(error);
+        });
+      const download = await files.signDownload(outPath, { downloadName: `${cycle.cycle_label}_TBM카드_${workDate}_SafeClaw.pptx` });
+      return {
+        artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes },
+        download,
+        slides: made.data.slides,
+        picks: made.data.picks,
         overflowEstimates: made.data.overflowEstimates,
         warnings: made.warnings
       };
