@@ -248,37 +248,51 @@ export function lastRowOf(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult):
   return Math.max(fromDims, fromExtract);
 }
 
-/** 그 행을 지나는 가로 병합(두 열 이상)의 열 범위 모양 — 「C:D|F:H」 */
-function horizontalMergeShape(merges: readonly string[], row: number): string {
-  const spans: string[] = [];
-  for (const merge of merges) {
-    const [a, b] = merge.split(":");
-    if (!a || !b) continue;
-    try {
-      const from = splitAddress(a.replace(/\$/gu, ""));
-      const to = splitAddress(b.replace(/\$/gu, ""));
-      if (from.col !== to.col && from.row <= row && row <= to.row) spans.push(`${from.col}:${to.col}`);
-    } catch {
-      continue;
-    }
+const MAX_FOOTER_ROWS = 4;
+
+/** 'B20:L20' · '$B$20:$L$20' · "'시트'!$B$20:$L$20" → 양 끝 */
+function mergeBounds(merge: string): { from: { col: string; row: number }; to: { col: string; row: number } } | null {
+  const [a, b] = (merge.split("!").pop() ?? "").replace(/\$/gu, "").toUpperCase().split(":");
+  if (!a || !b) return null;
+  try {
+    return { from: splitAddress(a), to: splitAddress(b) };
+  } catch {
+    return null;
   }
-  return spans.sort().join("|");
 }
 
 /**
- * 자료 끝 = 시트 끝에서 바닥글을 뺀 행. 바닥글 = 끝에 붙은 행 중 자료 첫 행에 없는 가로 병합을 가진 행.
- * 새 행은 자료 끝 + 1 에 넣으므로 바닥글을 자료로 세면 새 행이 바닥글 아래로 붙는다(설계 §2-5b).
+ * 자료 끝 = 시트 끝에서 바닥글을 뺀 행. 새 행은 자료 끝 + 1 에 넣으므로 바닥글을 자료로 세면
+ * 새 행이 바닥글 아래로 붙는다(설계 §2-5b).
+ * 바닥글 = 끝에 붙은 행 중 표 폭(A~마지막 열)의 절반 이상을 한 칸으로 덮는 가로 병합이 지나는 행.
+ * 끝에서 위로 올라가며 바닥글 행과 빈 행(작업자 행 목록에 없음)을 건너뛰고, 바닥글을 하나라도 만났을 때만
+ * 처음 만나는 내용 있는 행을 자료 끝으로 한다. 바닥글이 없으면 지금처럼 시트 끝.
  */
 export function dataEndRowOf(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult, dataStartRow: number): number {
-  const merges = sheet.merges ?? [];
-  const dataShape = horizontalMergeShape(merges, dataStartRow);
-  let end = lastRowOf(sheet, extract);
-  while (end > dataStartRow) {
-    const shape = horizontalMergeShape(merges, end);
-    if (shape === "" || shape === dataShape) break;
-    end--;
+  const last = lastRowOf(sheet, extract);
+  const wide = Math.max(2, Math.ceil(colToNumber(lastColumn(sheet, extract)) / 2));
+  const wideMerges = (sheet.merges ?? []).map(mergeBounds).filter((m): m is NonNullable<typeof m> => m !== null && colToNumber(m.to.col) - colToNumber(m.from.col) + 1 >= wide);
+  // 자료 첫 행에도 있는 넓은 병합 모양(열 범위)은 자료 행의 서식이다
+  const dataSpans = new Set(wideMerges.filter((m) => m.from.row <= dataStartRow && dataStartRow <= m.to.row).map((m) => `${m.from.col}:${m.to.col}`));
+  const footerRows = new Set<number>();
+  for (const m of wideMerges) {
+    if (dataSpans.has(`${m.from.col}:${m.to.col}`)) continue;
+    for (let r = m.from.row; r <= m.to.row; r++) footerRows.add(r);
   }
-  return end;
+  const content = new Set(extract.rows.map((r) => r.rowNumber));
+  let sawFooter = false;
+  let footerSeen = 0;
+  for (let r = last; r > dataStartRow; r--) {
+    if (footerRows.has(r)) {
+      sawFooter = true;
+      // 「바닥글」 행이 네 행을 넘으면 바닥글이 아니라 넓게 병합된 자료·안내문으로 보고 판정하지 않는다
+      if (++footerSeen > MAX_FOOTER_ROWS) return last;
+      continue;
+    }
+    if (!content.has(r)) continue;
+    return sawFooter ? r : last;
+  }
+  return sawFooter ? dataStartRow : last;
 }
 
 function rowScore(extract: ExtractXlsxRowsResult, grid: Grid, row: number, lastCol: string): number {

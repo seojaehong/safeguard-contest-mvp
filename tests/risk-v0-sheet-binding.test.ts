@@ -75,28 +75,54 @@ function binding(): SheetBinding {
   return proposeSheetBinding(TWO_TIER_SHEET, twoTierExtract());
 }
 
-describe("자료 끝 — 끝의 바닥글(자료 행에 없는 가로 병합 행)은 자료가 아니다", () => {
+describe("자료 끝 — 끝의 바닥글(표 폭 절반 이상 가로 병합 행)은 자료가 아니다", () => {
   // 새 행은 자료 끝 + 1 에 넣는다. 바닥글을 자료로 세면 새 행이 바닥글 아래로 붙는다(설계 §2-5b)
+  // 합성 표: 열 A~P(16열, 절반 8열), 내용 있는 마지막 행 11, 12행은 빈 행
   const extract = twoTierExtract();
   const sheetWith = (lastRow: number, extra: string[]) => ({ ...TWO_TIER_SHEET, dims: `A1:P${lastRow}`, merges: [...TWO_TIER_SHEET.merges, ...extra] });
 
-  it("끝 행이 가로 병합(B13:L13)이면 자료 끝에서 뺀다", () => {
-    expect(proposeSheetBinding(sheetWith(13, ["B13:L13"]), extract).dataEndRow).toBe(12);
+  it("끝 행이 넓은 가로 병합(B13:L13)이면 바닥글로 빼고, 사이 빈 행도 새 행 자리로 둔다", () => {
+    expect(proposeSheetBinding(sheetWith(13, ["B13:L13"]), extract).dataEndRow).toBe(11);
   });
 
   it("바닥글이 두 줄이면 둘 다 뺀다", () => {
-    expect(proposeSheetBinding(sheetWith(14, ["B13:L13", "A14:F14"]), extract).dataEndRow).toBe(12);
+    expect(proposeSheetBinding(sheetWith(14, ["B13:L13", "A14:J14"]), extract).dataEndRow).toBe(11);
   });
 
-  it("자료 행과 같은 가로 병합 모양이면 끝 행도 자료다", () => {
-    expect(proposeSheetBinding(sheetWith(13, ["E6:F6", "E13:F13"]), extract).dataEndRow).toBe(13);
+  it("여러 행을 덮는 바닥글 병합(B13:L14)도 뺀다", () => {
+    expect(proposeSheetBinding(sheetWith(14, ["B13:L14"]), extract).dataEndRow).toBe(11);
   });
 
-  it("가로 병합이 없는 끝 행은 지금처럼 자료로 둔다", () => {
+  it("바닥글 아래 빈 서식 행이 있어도 바닥글을 뺀다", () => {
+    expect(proposeSheetBinding(sheetWith(15, ["B13:L13"]), extract).dataEndRow).toBe(11);
+  });
+
+  it("시트 접두·$ 가 붙은 병합 주소도 읽는다", () => {
+    expect(proposeSheetBinding(sheetWith(13, ["'합성 작업'!$B$13:$L$13"]), extract).dataEndRow).toBe(11);
+  });
+
+  it("마지막 자료 행에만 있는 좁은 가로 병합(C11:D11)은 자료다 — 바닥글은 그 아래만", () => {
+    expect(proposeSheetBinding(sheetWith(13, ["C11:D11", "B13:L13"]), extract).dataEndRow).toBe(11);
+    expect(proposeSheetBinding(sheetWith(12, ["C11:D11"]), extract).dataEndRow).toBe(12);
+  });
+
+  it("끝쪽 자료 행을 묶은 좁은 병합(C9:D11)은 바닥글이 아니다", () => {
+    expect(proposeSheetBinding(sheetWith(12, ["C9:D11"]), extract).dataEndRow).toBe(12);
+  });
+
+  it("자료 행마다 같은 넓은 병합(D:L)이 있는 표는 그 병합을 바닥글로 보지 않는다", () => {
+    const rows = ["D6:L6", "D7:L7", "D9:L9", "D11:L11"];
+    expect(proposeSheetBinding(sheetWith(12, rows), extract).dataEndRow).toBe(12);
+    expect(proposeSheetBinding(sheetWith(13, [...rows, "B13:N13"]), extract).dataEndRow).toBe(11);
+  });
+
+  it("넓은 병합 행이 끝에 다섯 행 이상이면 바닥글로 보지 않는다(넓게 병합된 자료·안내문)", () => {
+    expect(proposeSheetBinding(sheetWith(12, ["C7:N7", "C9:N9", "C10:N10", "C11:N11", "C12:N12"]), extract).dataEndRow).toBe(12);
+    expect(proposeSheetBinding(sheetWith(14, ["B11:N14"]), extract).dataEndRow).toBe(10);
+  });
+
+  it("넓은 병합이 없으면 지금처럼 시트 끝을 자료 끝으로 둔다", () => {
     expect(proposeSheetBinding(sheetWith(13, []), extract).dataEndRow).toBe(13);
-  });
-
-  it("세로 병합(한 열)은 바닥글 판정에 쓰지 않는다", () => {
     expect(proposeSheetBinding(sheetWith(14, ["P13:P14"]), extract).dataEndRow).toBe(14);
   });
 });
