@@ -1,0 +1,104 @@
+// 조각 3 — 점검 코어 일반화. 견본 고정값(시트 하나·머리행 [1]·끝 행)을 걷어 내고, 시트 여러 개인 내 서식도
+// 로그인 경로와 같은 시트 제안·시트 결정(proposal.ts)으로 고른 뒤 같은 코어(runTrialCore)로 점검한다.
+// 픽스처 값은 전부 합성이다(실명·주민번호·연락처 없음).
+import { describe, expect, it } from "vitest";
+import type { ExtractXlsxRowsResult, ExtractedXlsxCell, XlsxRaw } from "@/lib/risk-v0/office-contract";
+import { proposeFromExtract } from "@/lib/risk-v0/proposal";
+import { runSampleCheck, SAMPLE_SHEET, sampleExtract } from "@/lib/risk-v0/sample-trial";
+import { bindingForHeaderRows, numberToCol } from "@/lib/risk-v0/sheet-binding";
+import { sheetInfo } from "./helpers/risk-ledger-fakes";
+
+const TODAY = "2026-11-25";
+
+/** 머리행 1행 + 자료 행(2행부터) 추출 결과. 빈 값은 칸을 싣지 않는다(엔진과 같게) */
+function extractOf(sheet: string, headers: readonly string[], rows: readonly (readonly XlsxRaw[])[], startRow = 2): ExtractXlsxRowsResult {
+  const toRow = (values: readonly XlsxRaw[], rowNumber: number) => {
+    const cells: Record<string, ExtractedXlsxCell> = {};
+    values.forEach((raw, i) => {
+      if (raw !== null && raw !== "") cells[headers[i] || `열${i + 1}`] = { cell: `${numberToCol(i + 1)}${rowNumber}`, raw };
+    });
+    return { rowNumber, cells };
+  };
+  return { ok: true, sheet, headers: [...headers], warnings: [], rows: rows.map((values, r) => toRow(values, startRow + r)) };
+}
+
+// 표지 — 제목·사업장·작성일만 있는 시트(평가 행 0)
+const COVER_NAME = "표지";
+const COVER_INFO = sheetInfo(COVER_NAME, "A1:D5", { merges: ["A1:D1"] });
+const coverExtract = () => extractOf(COVER_NAME, ["위험성평가 결과서", "", "", ""], [["", "", "", ""], ["사업장", "합성 사업장", "", ""], ["작성일", "2026-11-01", "", ""], ["작성", "안전관리자", "", ""]]);
+
+const SAMPLE_INFO = sheetInfo(SAMPLE_SHEET.name, SAMPLE_SHEET.dims);
+
+const sheetsOf = (...pairs: [ReturnType<typeof sheetInfo>, ExtractXlsxRowsResult][]) => pairs.map(([info, extract]) => ({ info, extract }));
+
+describe("점검 코어 일반화 — trial-core.ts", () => {
+  it("머리행·끝 행을 고정하지 않아도 견본 제안이 예전 고정값(머리행 [1]·끝 13행)과 같다", () => {
+    const extract = sampleExtract();
+    const auto = proposeFromExtract({ ...SAMPLE_SHEET, merges: [] }, extract);
+    const fixed = proposeFromExtract({ ...SAMPLE_SHEET, merges: [] }, extract, { binding: bindingForHeaderRows(SAMPLE_SHEET, extract, [1]) });
+    expect(auto.binding).toEqual({ ...fixed.binding, dataEndRow: 13 });
+    expect(auto.rows).toEqual(fixed.rows);
+  });
+
+  it("앞에 표지 시트(평가 행 0)를 붙여도 위험성평가표를 채택하고 결과가 견본과 같다", async () => {
+    const { runTrialSheets } = await import("@/lib/risk-v0/trial-core");
+    const out = runTrialSheets(sheetsOf([COVER_INFO, coverExtract()], [SAMPLE_INFO, sampleExtract()]), TODAY);
+    expect(out.decisions.find((d) => d.name === COVER_NAME)?.status).toBe("excluded");
+    expect(out.decisions.find((d) => d.name === SAMPLE_SHEET.name)?.status).toBe("adopted");
+    expect(out.adopted?.sheet).toBe(SAMPLE_SHEET.name);
+    const sample = runSampleCheck(TODAY);
+    const result = out.adopted!.result;
+    expect(result.binding).toEqual(sample.binding);
+    expect(result.scaleId).toBe(sample.scaleId);
+    expect(result.rowCount).toBe(sample.rowCount);
+    expect(result.findings).toEqual(sample.findings);
+    expect(result.basisCount).toBe(sample.basisCount);
+  });
+
+  it("평가 행이 없는 파일은 예외 없이 adopted 없음을 돌려준다", async () => {
+    const { runTrialCore, runTrialSheets } = await import("@/lib/risk-v0/trial-core");
+    // ① 표지만 있는 파일 — 채택할 시트가 없다
+    const coverOnly = runTrialSheets(sheetsOf([COVER_INFO, coverExtract()]), TODAY);
+    expect(coverOnly.adopted).toBeNull();
+    expect(coverOnly.decisions.map((d) => d.status)).not.toContain("adopted");
+    // ② 머리글만 있는 평가표 — 시트는 채택 후보지만 평가 행이 0 이다
+    const headerOnlyInfo = sheetInfo("빈 평가표", "A1:L1");
+    const headerOnly = extractOf("빈 평가표", sampleExtract().headers, []);
+    const empty = runTrialSheets(sheetsOf([COVER_INFO, coverExtract()], [headerOnlyInfo, headerOnly]), TODAY);
+    expect(empty.decisions.find((d) => d.name === "빈 평가표")?.status).toBe("adopted");
+    expect(empty.adopted).toBeNull();
+    // ③ 코어를 직접 불러도(위험요인 열 없는 표지 제안) 예외 없이 빈 결과
+    const coverProposal = proposeFromExtract(COVER_INFO, coverExtract());
+    const direct = runTrialCore(coverExtract(), COVER_INFO, coverProposal, TODAY);
+    expect(direct.rowCount).toBe(0);
+    expect(direct.rowFindings).toEqual([]);
+    expect(direct.missing).toBe(0);
+  });
+
+  it("척도를 못 찾는 서식(scaleId null)과 찾는 서식 둘 다 처리한다", async () => {
+    const { runTrialSheets } = await import("@/lib/risk-v0/trial-core");
+    // 가능성·중대성을 낱말로 적은 서식 — 숫자가 없어 내장 척도를 고르지 못한다
+    const headers = ["No", "작업", "유해·위험요인", "가능성", "중대성", "감소대책", "담당·기한"];
+    const rows: XlsxRaw[][] = [
+      [1, "합성 작업 가", "합성 위험요인 가", "높음", "보통", "합성 대책 가", "작업반장\n2026. 12. 15."],
+      [2, "합성 작업 나", "합성 위험요인 나", "낮음", "높음", "합성 대책 나", "관리감독자\n2026. 12. 31."]
+    ];
+    const noScale = runTrialSheets(sheetsOf([sheetInfo("평가", "A1:G3"), extractOf("평가", headers, rows)]), TODAY);
+    expect(noScale.adopted).not.toBeNull();
+    expect(noScale.adopted!.result.scaleId).toBeNull();
+    expect(noScale.adopted!.result.rowCount).toBe(2);
+    const withScale = runTrialSheets(sheetsOf([SAMPLE_INFO, sampleExtract()]), TODAY);
+    expect(withScale.adopted!.result.scaleId).toBe("kras_5x4");
+  });
+
+  it("회차 단위 결과는 따로 묶이고 missing 에 들지 않는다", async () => {
+    const { runTrialSheets } = await import("@/lib/risk-v0/trial-core");
+    const result = runTrialSheets(sheetsOf([SAMPLE_INFO, sampleExtract()]), TODAY).adopted!.result;
+    expect(result.cycleFindings.length).toBeGreaterThan(0);
+    expect(result.rowFindings.length).toBeGreaterThan(0);
+    expect(result.cycleFindings.every((f) => f.target.kind !== "row")).toBe(true);
+    expect(result.rowFindings.every((f) => f.target.kind === "row")).toBe(true);
+    expect(result.rowFindings.length + result.cycleFindings.length).toBe(result.findings.length);
+    expect(result.missing).toBe(result.rowFindings.length);
+  });
+});
