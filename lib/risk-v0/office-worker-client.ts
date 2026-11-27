@@ -2,7 +2,7 @@
 // 고객 파일 파싱·채우기는 작업자 안에서만 한다. 이 모듈은 JSON 만 주고받는다(파일 바이트를 만지지 않는다).
 // 서명 URL 에는 토큰이 들어 있으므로 오류 메시지·로그에 URL 을 싣지 않는다.
 
-export type OfficeJobOp = "xlsx.inspect" | "xlsx.extract" | "xlsx.fill" | "pptx.meeting" | "pptx.tbm" | "pptx.broadcast" | "convert";
+export type OfficeJobOp = "xlsx.inspect" | "xlsx.extract" | "xlsx.fill" | "pptx.meeting" | "pptx.tbm" | "pptx.broadcast" | "pptx.education" | "convert";
 
 export type OfficeJobRequest = {
   op: OfficeJobOp;

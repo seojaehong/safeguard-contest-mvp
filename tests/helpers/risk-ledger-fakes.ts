@@ -90,6 +90,18 @@ export function fakeWorker(mem: MemoryRiskFileStore, log: OfficeJobRequest[] = [
         meta
       };
     }
+    if (request.op === "pptx.education") {
+      const out = new TextEncoder().encode(JSON.stringify({ snapshot: request.args?.snapshot }));
+      mem.put(request.outputUrl!, out);
+      return {
+        ok: true,
+        op: request.op,
+        data: { slides: [{ no: 1, code: "E1", title: "표지" }], summary: {}, shown: [], omitted: [], overflowEstimates: [] } as T,
+        warnings: [],
+        output: { sha256: sha(out), bytes: out.length, contentType: "application/vnd.openxmlformats-officedocument.presentationml.presentation" },
+        meta
+      };
+    }
     if (request.op === "pptx.broadcast") {
       const out = new TextEncoder().encode(JSON.stringify({ snapshot: request.args?.snapshot }));
       mem.put(request.outputUrl!, out);

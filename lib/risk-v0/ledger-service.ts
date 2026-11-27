@@ -1263,6 +1263,74 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         overflowEstimates: made.data.overflowEstimates,
         warnings: made.warnings
       };
+    },
+
+    /**
+     * 위험성평가 교육 교안 PPT(전파 덱) — 원장 행 → TBM 과 같은 위험요인 묶음을 한 줄로 펴서 작업자 pptx.education.
+     * 근거 = 규칙 별표 5 제1호 가목(정기)·다목(채용 시·작업내용 변경 시) 「위험성 평가에 관한 사항」(261127 원문 확인).
+     * 사고 사례·확인 문제는 원장에 칸이 없어 싣지 않는다(엔진이 사례 장을 빼고 문제는 빈 줄). 산출물 kind other, template education.
+     */
+    async exportEducation(userId: string, scope: Scope, input: { cycleId: string; educationDate: unknown; course: unknown; siteName?: string }) {
+      await guard(userId, scope);
+      const educationDate = String(input.educationDate ?? "").trim();
+      if (!ISO_DATE.test(educationDate)) throw new LedgerServiceError(400, "BAD_INPUT", "교육일은 YYYY-MM-DD");
+      const COURSE_LABEL = { regular: "정기교육", hire: "채용 시 교육", change: "작업내용 변경 시 교육" } as const;
+      const course = String(input.course ?? "") as keyof typeof COURSE_LABEL;
+      if (!(course in COURSE_LABEL)) throw new LedgerServiceError(400, "BAD_INPUT", "교육 종류는 regular·hire·change");
+      const cycle = await cycleIn(scope, input.cycleId);
+      const prev = cycle.previous_cycle_id ? await cycleIn(scope, cycle.previous_cycle_id) : null;
+      const [rows, scales, prevRows, prevScales] = await Promise.all([
+        store.listAssessments(scope, cycle.id),
+        store.listScales(scope, cycle.id),
+        prev ? store.listAssessments(scope, prev.id) : Promise.resolve([] as AssessmentRow[]),
+        prev ? store.listScales(scope, prev.id) : Promise.resolve([] as ScaleRow[])
+      ]);
+      const toV0 = (list: AssessmentRow[], scaleRows: ScaleRow[]) => {
+        const keyOf = new Map(scaleRows.map((s) => [s.id, s.scale_key]));
+        return list.map((r) => ledgerRowToV0Row(r, fieldsOf(r), r.scale_id ? (keyOf.get(r.scale_id) ?? null) : null));
+      };
+      const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
+      const head = meetingHead(cycle, "pre", site);
+      const grouped = buildTbmSnapshot({ site, workDate: educationDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales) });
+      const hazards = grouped.tasks.flatMap((t) => t.hazards);
+      if (!hazards.length) throw new LedgerServiceError(422, "NO_ROWS", "위험요인이 적힌 평가 행이 없는 회차는 교안을 만들지 않는다");
+      const snapshot = { site, basisDate: head.basisDate, educationDate, course, cycle: cycle.cycle_label, hazards };
+
+      const artifactId = deps.newId();
+      const outPath = artifactPath(scope, cycle.id, artifactId, "pptx");
+      const outputUrl = await files.signUpload(outPath);
+      const made = await runJob<{ slides: unknown[]; summary: unknown; shown: string[]; omitted: string[]; overflowEstimates: unknown[] }>({ op: "pptx.education", outputUrl: outputUrl.url, args: { snapshot } });
+      if (!made.output) throw new LedgerServiceError(502, "WORKER_NO_OUTPUT", "작업자가 결과 파일을 올리지 않았다");
+
+      const edition = `${cycle.cycle_label} r${cycle.revision_no} 교안(${COURSE_LABEL[course]}) ${educationDate}`;
+      const artifact = await store
+        .insertArtifact(scope, {
+          id: artifactId,
+          cycle_id: cycle.id,
+          kind: "other",
+          edition,
+          sha256: made.output.sha256,
+          storage_path: outPath,
+          size_bytes: made.output.bytes,
+          template_id: "education",
+          template_version: null,
+          engine_version: made.meta.engine ? `${made.meta.engine.name}@${made.meta.engine.version}+${made.meta.engine.commit.slice(0, 12)}${made.meta.engine.dirty ? "-dirty" : ""}` : null,
+          issued_by: userId
+        } as Parameters<LedgerStore["insertArtifact"]>[1])
+        .catch((error) => {
+          throw storeErrorToService(error);
+        });
+      const download = await files.signDownload(outPath, { downloadName: `${cycle.cycle_label}_위험성평가교안_${COURSE_LABEL[course].replace(/ /g, "")}_${educationDate}_SafeClaw.pptx` });
+      return {
+        artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes },
+        download,
+        slides: made.data.slides,
+        summary: made.data.summary,
+        shown: made.data.shown,
+        omitted: made.data.omitted,
+        overflowEstimates: made.data.overflowEstimates,
+        warnings: made.warnings
+      };
     }
   };
 }

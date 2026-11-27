@@ -176,6 +176,7 @@ export function RiskLedgerWorkspace() {
   const [download, setDownload] = useState<{ url: string; summary: string } | null>(null);
   const [meetingDownload, setMeetingDownload] = useState<{ url: string; summary: string } | null>(null);
   const [tbmDate, setTbmDate] = useState("");
+  const [eduCourse, setEduCourse] = useState<"regular" | "hire" | "change">("regular");
   const [quality, setQuality] = useState<Quality | null>(null);
   const [overrideReason, setOverrideReason] = useState("");
   const [actions, setActions] = useState<ActionItem[]>([]);
@@ -566,6 +567,17 @@ export function RiskLedgerWorkspace() {
     });
   }
 
+  /** 위험성평가 교육 교안 PPT — 규칙 별표 5 제1호(정기·채용 시·작업내용 변경 시). 날짜는 작업일 칸을 같이 쓴다 */
+  async function exportEducation() {
+    if (!scope || !cycleId || !/^\d{4}-\d{2}-\d{2}$/.test(tbmDate)) return;
+    await run("education", async () => {
+      const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
+      const data = await call<{ download: { url: string }; slides: unknown[]; omitted: string[]; overflowEstimates: unknown[] }>("POST", "education-exports", { ...scope, cycleId, educationDate: tbmDate, course: eduCourse, siteName });
+      const over = data.overflowEstimates.length;
+      setMeetingDownload({ url: data.download.url, summary: `교육 교안 ${data.slides.length}장${data.omitted.length ? ` · 위험 ${data.omitted.length}건은 평가표에서 확인` : ""}${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}` });
+    });
+  }
+
   if (needsLogin) {
     return <RiskSampleTrial loginHref="/login?next=/tools/risk-ledger" />;
   }
@@ -859,6 +871,12 @@ export function RiskLedgerWorkspace() {
               ) : null}
               <label className={styles.field}><span>작업일</span><input type="date" value={tbmDate} onChange={(e) => setTbmDate(e.target.value)} /></label>
               <button type="button" onClick={() => exportTbm()} disabled={Boolean(busy) || !tbmDate}>TBM 카드 PPT</button>
+              <select value={eduCourse} onChange={(e) => setEduCourse(e.target.value as typeof eduCourse)} aria-label="교육 종류">
+                <option value="regular">정기교육</option>
+                <option value="hire">채용 시 교육</option>
+                <option value="change">작업내용 변경 시 교육</option>
+              </select>
+              <button type="button" onClick={() => exportEducation()} disabled={Boolean(busy) || !tbmDate} title="교육일은 위 작업일 칸의 날짜를 쓴다">교육 교안 PPT</button>
               {meetingDownload ? <a href={meetingDownload.url} className={styles.download}>PPT 내려받기</a> : null}
               {meetingDownload ? <span className={styles.muted}>{meetingDownload.summary}</span> : null}
             </div>

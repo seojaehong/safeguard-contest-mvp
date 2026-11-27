@@ -113,3 +113,34 @@ describe("TBM 카드 PPT 내려받기(POST tbm-exports)", () => {
     expect((await ctx.api(USER_A, "POST", "tbm-exports", { ...A, cycleId, workDate: "2026-12-02" })).status).toBe(422);
   });
 });
+
+describe("위험성평가 교육 교안 PPT 내려받기(POST education-exports)", () => {
+  it("이번 회차 위험요인을 한 줄로 펴서 작업자 pptx.education, 교육 종류·교육일을 넘기고 산출물 template education", async () => {
+    const ctx = setup();
+    const res0 = await ctx.api(USER_A, "POST", "cycles", { ...A, cycleLabel: "2026-11 정기", assessmentType: "regular" });
+    const cycleId = (res0.body.cycle as { id: string }).id;
+    for (const [hazard, process] of [["합성 추락", "공정 갑"], ["합성 끼임", "공정 을"]]) {
+      await ctx.api(USER_A, "POST", "assessments", { ...A, cycleId, fields: { hazard, process, controlMeasure: `${hazard} 대책` } });
+    }
+    const res = await ctx.api(USER_A, "POST", "education-exports", { ...A, cycleId, educationDate: "2026-12-05", course: "hire", siteName: "합성 현장" });
+    expect(res.status).toBe(201);
+    const job = ctx.jobs.find((j) => j.op === "pptx.education")!;
+    expect(job.inputUrl).toBeUndefined();
+    const snap = job.args?.snapshot as { site: string; educationDate: string; course: string; hazards: { situation: string }[]; cases?: unknown; quiz?: unknown };
+    expect(snap).toMatchObject({ site: "합성 현장", educationDate: "2026-12-05", course: "hire" });
+    expect(snap.hazards.map((h) => h.situation)).toEqual(["합성 추락", "합성 끼임"]);
+    // 사례·확인 문제는 원장에 없다 — 싣지 않는다(지어 쓰지 않음)
+    expect(snap.cases).toBeUndefined();
+    expect(snap.quiz).toBeUndefined();
+    expect((res.body as unknown as { artifact: { edition: string } }).artifact.edition).toContain("채용 시 교육");
+  });
+
+  it("교육 종류·교육일이 틀리면 400, 평가 행이 없으면 422", async () => {
+    const ctx = setup();
+    const res0 = await ctx.api(USER_A, "POST", "cycles", { ...A, cycleLabel: "빈 회차", assessmentType: "regular" });
+    const cycleId = (res0.body.cycle as { id: string }).id;
+    expect((await ctx.api(USER_A, "POST", "education-exports", { ...A, cycleId, educationDate: "2026-12-05", course: "x" })).status).toBe(400);
+    expect((await ctx.api(USER_A, "POST", "education-exports", { ...A, cycleId, educationDate: "12/05", course: "regular" })).status).toBe(400);
+    expect((await ctx.api(USER_A, "POST", "education-exports", { ...A, cycleId, educationDate: "2026-12-05", course: "regular" })).status).toBe(422);
+  });
+});
