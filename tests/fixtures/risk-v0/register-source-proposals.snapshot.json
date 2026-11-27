@@ -1,0 +1,327 @@
+{
+  "proposals": [
+    {
+      "sheet": "합성 작업",
+      "dims": "A1:P12",
+      "printArea": "A1:N12",
+      "merges": 6,
+      "binding": {
+        "sheet": "합성 작업",
+        "headerRows": [
+          4,
+          5
+        ],
+        "dataStartRow": 6,
+        "dataEndRow": 12,
+        "columns": [
+          {
+            "col": "A",
+            "header": "세부 작업명",
+            "target": "field:task"
+          },
+          {
+            "col": "B",
+            "header": "유해위험요인 파악 / 분류",
+            "target": "field:hazardCategory"
+          },
+          {
+            "col": "C",
+            "header": "유해위험요인 파악 / 원인",
+            "target": "field:cause"
+          },
+          {
+            "col": "D",
+            "header": "유해위험요인 파악 / 유해위험요인",
+            "target": "field:hazard"
+          },
+          {
+            "col": "E",
+            "header": "관련근거 / 법규/노출기준 등",
+            "target": "field:legalRequirement"
+          },
+          {
+            "col": "F",
+            "header": "현재안전보건조치",
+            "target": "field:currentControls"
+          },
+          {
+            "col": "G",
+            "header": "현재 위험성 / 가능성 (빈도)",
+            "target": "scale:likelihood"
+          },
+          {
+            "col": "H",
+            "header": "현재 위험성 / 중대성 (강도)",
+            "target": "scale:severity"
+          },
+          {
+            "col": "I",
+            "header": "현재 위험성 / 위험성",
+            "target": "scale:riskLevel"
+          },
+          {
+            "col": "J",
+            "header": "위험성 감소대책",
+            "target": "field:controlMeasure"
+          },
+          {
+            "col": "K",
+            "header": "개선 후 위험성 (등급)",
+            "target": "scale:residualRiskLevel"
+          },
+          {
+            "col": "L",
+            "header": "개선 예정일",
+            "target": "field:due"
+          },
+          {
+            "col": "M",
+            "header": "완료일",
+            "target": "field:completedDate"
+          },
+          {
+            "col": "N",
+            "header": "담당자",
+            "target": "field:owner"
+          },
+          {
+            "col": "O",
+            "header": "",
+            "target": "unbound"
+          },
+          {
+            "col": "P",
+            "header": "",
+            "target": "unbound"
+          }
+        ],
+        "idColumn": null,
+        "score": 14
+      },
+      "rows": {
+        "aboveHeader": [
+          1,
+          2,
+          3
+        ],
+        "header": [
+          4,
+          5
+        ],
+        "adopted": [
+          6,
+          7,
+          9,
+          11
+        ],
+        "excluded": [
+          {
+            "row": 8,
+            "reason": "빈 행"
+          },
+          {
+            "row": 12,
+            "reason": "빈 행"
+          }
+        ],
+        "unresolved": [
+          {
+            "row": 10,
+            "reason": "위험요인 문장 없음"
+          }
+        ],
+        "outside": [],
+        "lastRow": 12
+      },
+      "samples": {
+        "A": [
+          "합성작업",
+          "합성작업",
+          "합성작업"
+        ],
+        "B": [
+          "기계적 요인",
+          "기계적 요인",
+          "화학적 요인"
+        ],
+        "C": [
+          "끼임",
+          "넘어짐",
+          "노출"
+        ],
+        "D": [
+          "합성 위험요인 일",
+          "합성 위험요인 이",
+          "합성 위험요인 삼"
+        ],
+        "E": [
+          "합성 근거 일",
+          null,
+          null
+        ],
+        "F": [
+          null,
+          null,
+          null
+        ],
+        "G": [
+          3,
+          null,
+          null
+        ],
+        "H": [
+          null,
+          null,
+          null
+        ],
+        "I": [
+          null,
+          6,
+          null
+        ],
+        "J": [
+          "합성 대책 일",
+          null,
+          null
+        ],
+        "K": [
+          null,
+          null,
+          null
+        ],
+        "L": [
+          null,
+          null,
+          null
+        ],
+        "M": [
+          null,
+          null,
+          null
+        ],
+        "N": [
+          null,
+          null,
+          "합성 담당"
+        ],
+        "O": [
+          null,
+          null,
+          null
+        ],
+        "P": [
+          null,
+          null,
+          null
+        ]
+      },
+      "warnings": []
+    },
+    {
+      "sheet": "Sheet1",
+      "dims": "B2:G6",
+      "printArea": null,
+      "merges": 0,
+      "binding": {
+        "sheet": "Sheet1",
+        "headerRows": [
+          1
+        ],
+        "dataStartRow": 2,
+        "dataEndRow": 6,
+        "columns": [
+          {
+            "col": "A",
+            "header": "",
+            "target": "unbound"
+          },
+          {
+            "col": "B",
+            "header": "",
+            "target": "unbound"
+          },
+          {
+            "col": "C",
+            "header": "",
+            "target": "unbound"
+          },
+          {
+            "col": "D",
+            "header": "",
+            "target": "unbound"
+          },
+          {
+            "col": "E",
+            "header": "",
+            "target": "unbound"
+          },
+          {
+            "col": "F",
+            "header": "",
+            "target": "unbound"
+          },
+          {
+            "col": "G",
+            "header": "",
+            "target": "unbound"
+          }
+        ],
+        "idColumn": null,
+        "score": 0
+      },
+      "rows": {
+        "aboveHeader": [],
+        "header": [
+          1
+        ],
+        "adopted": [],
+        "excluded": [
+          {
+            "row": 2,
+            "reason": "빈 행"
+          },
+          {
+            "row": 3,
+            "reason": "빈 행"
+          },
+          {
+            "row": 4,
+            "reason": "빈 행"
+          },
+          {
+            "row": 5,
+            "reason": "빈 행"
+          },
+          {
+            "row": 6,
+            "reason": "빈 행"
+          }
+        ],
+        "unresolved": [],
+        "outside": [],
+        "lastRow": 6
+      },
+      "samples": {
+        "A": [],
+        "B": [],
+        "C": [],
+        "D": [],
+        "E": [],
+        "F": [],
+        "G": []
+      },
+      "warnings": []
+    }
+  ],
+  "sheetDecisions": [
+    {
+      "name": "합성 작업",
+      "status": "adopted"
+    },
+    {
+      "name": "Sheet1",
+      "status": "excluded",
+      "reason": "평가 행이 없습니다(자동 제외 — 바꿀 수 있습니다)"
+    }
+  ]
+}

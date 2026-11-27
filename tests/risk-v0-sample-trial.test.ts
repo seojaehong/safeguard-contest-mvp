@@ -27,6 +27,13 @@ describe("견본 체험", () => {
     expect(result.basisCount).toBeGreaterThan(0);
   });
 
+  it("runSampleCheck 결과(findings·missing·basisCount·binding)가 리팩터 전 스냅숏과 같다", async () => {
+    // 조각 2(조합 공용화) 전 값으로 고정했다. 공용 함수로 옮겨도 견본 결과는 한 글자도 바뀌지 않는다.
+    const { binding, scaleId, rowCount, findings, missing, basisCount } = runSampleCheck(TODAY);
+    const text = `${JSON.stringify({ binding, scaleId, rowCount, findings, missing, basisCount }, null, 2)}\n`;
+    await expect(text).toMatchFileSnapshot("./fixtures/risk-v0/sample-check.snapshot.json");
+  });
+
   it("결과 한 줄은 숫자와 행동만 — 「AI」 주어·내부 코드 없음", () => {
     const line = sampleResultLine(runSampleCheck(TODAY));
     expect(line).toMatch(/^빠진 곳 \d+ · 근거 조문 \d+ · 같은 서식 내려받기$/u);

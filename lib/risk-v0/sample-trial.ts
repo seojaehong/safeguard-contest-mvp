@@ -3,6 +3,7 @@
 // 같은 서식(머리글·열 순서·원래 값 그대로) 오른쪽에 「점검 결과」 열을 더한 표로 돌려준다. 파일로 만드는 일은 화면이 한다.
 // 견본 행은 tests/fixtures/risk-v0/crane-cases.ts CASE_A_ROWS 와 같다(시험이 대조한다).
 import type { ExtractXlsxRowsResult, ExtractedXlsxCell, XlsxRaw } from "@/lib/risk-v0/office-contract";
+import { proposeFromExtract } from "@/lib/risk-v0/proposal";
 import { evaluateQuality, type QualityFinding } from "@/lib/risk-v0/quality";
 import { BUILTIN_SPECS, suggestScale } from "@/lib/risk-v0/scale-spec";
 import { bindingForHeaderRows, buildRowDrafts, numberToCol, type SheetBinding } from "@/lib/risk-v0/sheet-binding";
@@ -55,9 +56,10 @@ export type SampleResult = {
 /** 견본을 실제 경로로 점검한다. today = KST YYYY-MM-DD */
 export function runSampleCheck(today: string): SampleResult {
   const extract = sampleExtract();
-  const proposal = bindingForHeaderRows(SAMPLE_SHEET, extract, [1]);
-  const binding: SheetBinding = { ...proposal, dataEndRow: SAMPLE_ROWS.length + 1 };
-  const drafts = buildRowDrafts(extract, binding, { fileSha256: "0".repeat(64), adoptedRows: extract.rows.map((r) => r.rowNumber) });
+  // 로그인 경로와 같은 시트 제안 조합(proposal.ts). 머리행 [1]·끝 행은 견본 고정값이다(조각 3 에서 일반화).
+  const proposal = proposeFromExtract({ ...SAMPLE_SHEET, merges: [] }, extract, { binding: bindingForHeaderRows(SAMPLE_SHEET, extract, [1]) });
+  const binding: SheetBinding = { ...proposal.binding, dataEndRow: SAMPLE_ROWS.length + 1 };
+  const drafts = buildRowDrafts(extract, binding, { fileSha256: "0".repeat(64), adoptedRows: proposal.rows.adopted });
   const samples = (col: string) => drafts.map((d) => d.cells[col]?.raw ?? null);
   const suggestion = suggestScale(binding.columns.map((c) => ({ header: c.header, target: c.target, samples: samples(c.col) })));
   const spec = suggestion && suggestion.id in BUILTIN_SPECS ? BUILTIN_SPECS[suggestion.id as keyof typeof BUILTIN_SPECS] : null;

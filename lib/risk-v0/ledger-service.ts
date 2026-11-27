@@ -27,14 +27,14 @@ import {
   type CellOriginal,
   type ColumnBinding,
   type LedgerField,
-  type RowClassification,
   type RowDraft,
   type ScaleAxis,
   type SheetBinding,
   type TargetKey
 } from "@/lib/risk-v0/sheet-binding";
 import { DEFAULT_QUALITY_POLICY, evaluateQuality, qualityGate, summarize, type QualityFinding, type QualityPolicy } from "@/lib/risk-v0/quality";
-import { proposeSheetDecisions } from "@/lib/risk-v0/result-view";
+import { toExtractResult } from "@/lib/risk-v0/extract-mapping";
+import { decideSheets, proposeFromExtract, type SheetDecision, type SheetProposal } from "@/lib/risk-v0/proposal";
 import { planWriteback, writebackIntendedCells, type WritebackRow } from "@/lib/risk-v0/writeback";
 import { ledgerRowToV0Row, meetingHead } from "@/lib/risk-v0/meeting-export";
 import { buildMeetingSnapshot } from "@/lib/risk-v0/meeting-snapshot";
@@ -169,19 +169,8 @@ function assessmentColumns(fields: Partial<Record<LedgerField, string>>, scale: 
 
 // ── 서비스 ──────────────────────────────────────────────────
 
-export type SheetProposal = {
-  sheet: string;
-  dims: string;
-  printArea: string | null;
-  merges: number;
-  binding: SheetBinding & { score: number };
-  rows: RowClassification & { lastRow: number };
-  /** 열마다 앞 자료 3행의 원값(검수 화면용) */
-  samples: Record<string, XlsxRaw[]>;
-  warnings: string[];
-};
-
-export type SheetDecision = { name: string; status: "adopted" | "excluded" | "unknown"; reason?: string };
+// 시트 제안·시트 결정은 익명 경로와 함께 쓰는 proposal.ts 로 옮겼다(조각 2). 기존 import 경로는 그대로 둔다.
+export type { SheetDecision, SheetProposal } from "@/lib/risk-v0/proposal";
 
 export type ScaleInput = { scaleKey: string; name: string; formula: "product" | "sum" | "matrix" | null; axes?: Json };
 
@@ -340,23 +329,12 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       inputUrl: download.url,
       args: { sheet, headerRow: 1, maxRows: 10000 }
     });
-    const data: ExtractXlsxRowsResult = { ok: true, sheet: result.data.sheet, headers: result.data.headers, rows: result.data.rows, warnings: result.warnings.map((w) => w.message) };
-    return { data, engine: result.meta.engine ?? null, warnings: result.warnings.map((w) => w.message) };
+    const { data, warnings } = toExtractResult(result);
+    return { data, engine: result.meta.engine ?? null, warnings };
   }
 
   function sheetInfo(sheets: XlsxSheetInfo[], name: string): XlsxSheetInfo {
     return sheets.find((s) => s.name === name) ?? notFound(`시트 「${name}」`);
-  }
-
-  function proposalFor(info: XlsxSheetInfo, data: ExtractXlsxRowsResult, binding: SheetBinding & { score: number }, warnings: string[]): SheetProposal {
-    const lastRow = lastRowOf(info, data);
-    const rows = classifyRows(data, binding, lastRow);
-    const samples: Record<string, XlsxRaw[]> = {};
-    const sampleRows = data.rows.filter((r) => rows.adopted.includes(r.rowNumber)).slice(0, 3);
-    for (const column of binding.columns) {
-      samples[column.col] = sampleRows.map((r) => Object.values(r.cells).find((c) => c.cell === `${column.col}${r.rowNumber}`)?.raw ?? null);
-    }
-    return { sheet: info.name, dims: info.dims, printArea: info.printArea ?? null, merges: info.merges.length, binding, rows: { ...rows, lastRow }, samples, warnings };
   }
 
   /** 이전 회차 바인딩이 같은 시트·같은 머리 경로면 사람이 확정했던 열 바인딩을 다시 쓴다 */
@@ -609,12 +587,12 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       for (const info of inspected.data.sheets.slice(0, MAX_SHEETS)) {
         const { data, warnings } = await extract(input.path, info.name);
         const proposed = proposeSheetBinding(info, data);
-        proposals.push(proposalFor(info, data, reusePrevious(proposed, previous) ?? proposed, warnings));
+        proposals.push(proposeFromExtract(info, data, { binding: reusePrevious(proposed, previous) ?? proposed, warnings }));
       }
       // 가장 맞는 시트 채택 · 평가 행이 없는 시트(척도표·결재·표지 등) 자동 제외(사유) · 나머지만 사람이 고른다
-      const sheetDecisions: SheetDecision[] = proposeSheetDecisions(
+      const sheetDecisions: SheetDecision[] = decideSheets(
         inspected.data.sheets.map((s) => s.name),
-        proposals.map((p) => ({ sheet: p.sheet, score: p.binding.score, adopted: p.rows.adopted.length }))
+        proposals
       );
       return {
         sourceFile: source,
@@ -634,7 +612,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const inspected = await inspect(source.storage_path);
       const info = sheetInfo(inspected.data.sheets, input.sheet);
       const { data, warnings } = await extract(source.storage_path, info.name);
-      return { proposal: proposalFor(info, data, bindingForHeaderRows(info, data, input.headerRows), warnings) };
+      return { proposal: proposeFromExtract(info, data, { binding: bindingForHeaderRows(info, data, input.headerRows), warnings }) };
     },
 
     /** 사람이 확정한 바인딩으로 원장에 저장. 행은 작업자가 다시 추출한다(브라우저가 보낸 행을 믿지 않는다). */
