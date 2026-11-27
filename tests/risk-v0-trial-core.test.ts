@@ -55,6 +55,39 @@ describe("점검 코어 일반화 — trial-core.ts", () => {
     expect(result.basisCount).toBe(sample.basisCount);
   });
 
+  it("채택 시트는 놓인 순서가 아니라 시트 결정으로 고른다(표지가 뒤·가운데에 있어도)", async () => {
+    const { runTrialSheets } = await import("@/lib/risk-v0/trial-core");
+    const sample = runSampleCheck(TODAY);
+    const BACK_NAME = "결재";
+    const backInfo = sheetInfo(BACK_NAME, "A1:D5");
+    const backExtract = () => extractOf(BACK_NAME, ["결재", "", "", ""], [["작성", "검토", "승인", ""], ["합성 갑", "합성 을", "합성 병", ""]]);
+    const layouts = [
+      sheetsOf([SAMPLE_INFO, sampleExtract()], [COVER_INFO, coverExtract()]),
+      sheetsOf([COVER_INFO, coverExtract()], [SAMPLE_INFO, sampleExtract()], [backInfo, backExtract()])
+    ];
+    for (const sheets of layouts) {
+      const out = runTrialSheets(sheets, TODAY);
+      const at = sheets.findIndex((s) => s.info.name === SAMPLE_SHEET.name);
+      expect(out.decisions.find((d) => d.name === SAMPLE_SHEET.name)?.status).toBe("adopted");
+      expect(out.adopted?.sheet).toBe(SAMPLE_SHEET.name);
+      expect(out.adopted!.proposal).toBe(out.proposals[at]);
+      expect(out.adopted!.result.findings).toEqual(sample.findings);
+      expect(out.adopted!.result.rowCount).toBe(sample.rowCount);
+    }
+  });
+
+  it("평가 행이 있는 시트가 둘이면 점수가 높은 시트를 채택한다(앞 시트가 아니라)", async () => {
+    const { runTrialSheets } = await import("@/lib/risk-v0/trial-core");
+    const headers = ["No", "작업", "유해·위험요인", "가능성", "중대성", "감소대책", "담당·기한"];
+    const rows: XlsxRaw[][] = [[1, "합성 작업 가", "합성 위험요인 가", "높음", "보통", "합성 대책 가", "작업반장"]];
+    const out = runTrialSheets(sheetsOf([sheetInfo("간이 평가", "A1:G2"), extractOf("간이 평가", headers, rows)], [SAMPLE_INFO, sampleExtract()]), TODAY);
+    const [simple, full] = out.proposals;
+    expect(simple.rows.adopted.length).toBeGreaterThan(0);
+    expect(full.binding.score).toBeGreaterThan(simple.binding.score);
+    expect(out.adopted?.sheet).toBe(SAMPLE_SHEET.name);
+    expect(out.adopted!.proposal).toBe(full);
+  });
+
   it("평가 행이 없는 파일은 예외 없이 adopted 없음을 돌려준다", async () => {
     const { runTrialCore, runTrialSheets } = await import("@/lib/risk-v0/trial-core");
     // ① 표지만 있는 파일 — 채택할 시트가 없다

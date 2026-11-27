@@ -8,7 +8,9 @@ import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import { createLedgerService } from "@/lib/risk-v0/ledger-service";
 import type { ExtractXlsxRowsResult } from "@/lib/risk-v0/office-contract";
 import type { OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
-import { encodeWorkbook, fakeWorker, memoryLedger, sheetInfo } from "./helpers/risk-ledger-fakes";
+import type { SheetProposal } from "@/lib/risk-v0/proposal";
+import { bindingForHeaderRows } from "@/lib/risk-v0/sheet-binding";
+import { encodeWorkbook, fakeWorker, memoryLedger, sheetInfo, type FakeWorkbook } from "./helpers/risk-ledger-fakes";
 import { TWO_TIER_SHEET, twoTierExtract } from "./fixtures/risk-v0/two-tier-extract";
 
 // 합성 사용자·조직 — 실제가 아니다.
@@ -23,6 +25,12 @@ const SHEETS = () => [sheetInfo(TWO_TIER_SHEET.name, TWO_TIER_SHEET.dims, { merg
 const EXTRACTS = (): Record<string, ExtractXlsxRowsResult> => ({ [TWO_TIER_SHEET.name]: twoTierExtract(), Sheet1: EMPTY_SHEET });
 
 async function registered() {
+  const { body } = await registerSource();
+  return JSON.parse(JSON.stringify({ proposals: body.proposals, sheetDecisions: body.sheetDecisions })) as { proposals: unknown[]; sheetDecisions: unknown[] };
+}
+
+/** 합성 서식을 로그인 경로로 접수한다. extractWarnings 가 있으면 가짜 작업자가 시트마다 그 경고를 돌려준다 */
+async function registerSource(extractWarnings?: FakeWorkbook["extractWarnings"]) {
   const mem = memoryRiskFileStore("http://127.0.0.1:9");
   const ledger = memoryLedger([{ id: ORG_A, name: "합성 조직 A", owner_id: USER_A }], [{ id: SITE_A, organization_id: ORG_A, name: "합성 사업장 A" }]);
   const jobs: OfficeJobRequest[] = [];
@@ -32,11 +40,11 @@ async function registered() {
   const cycleId = (cycle.body.cycle as { id: string }).id;
   const up = await api("POST", "uploads", { ...A, cycleId, fileName: "합성 서식.xlsx" });
   const { path, upload } = up.body as { path: string; upload: { url: string } };
-  mem.put(upload.url, encodeWorkbook({ sheets: SHEETS(), extracts: EXTRACTS() }));
+  mem.put(upload.url, encodeWorkbook({ sheets: SHEETS(), extracts: EXTRACTS(), ...(extractWarnings ? { extractWarnings } : {}) }));
   const reg = await api("POST", "sources", { ...A, cycleId, path, fileName: "합성 서식.xlsx" });
   expect(reg.status).toBe(201);
-  const body = reg.body as { proposals: unknown; sheetDecisions: unknown };
-  return JSON.parse(JSON.stringify({ proposals: body.proposals, sheetDecisions: body.sheetDecisions })) as { proposals: unknown[]; sheetDecisions: unknown[] };
+  const body = reg.body as { sourceFile: { id: string }; proposals: SheetProposal[]; sheetDecisions: unknown };
+  return { api, body };
 }
 
 const asText = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
@@ -68,5 +76,32 @@ describe("조합 공용화 — proposal.ts·extract-mapping.ts", () => {
     const mapped = toExtractResult({ data: { sheet: "합성 작업", headers: ["가", "나"], rows }, warnings: [{ message: "병합 머리행" }, { message: "빈 열" }] });
     expect(mapped.data).toEqual({ ok: true, sheet: "합성 작업", headers: ["가", "나"], rows, warnings: ["병합 머리행", "빈 열"] });
     expect(mapped.warnings).toEqual(["병합 머리행", "빈 열"]);
+  });
+
+  it("registerSource 는 작업자 추출 경고를 시트마다 그 시트의 proposal.warnings 로 넘긴다", async () => {
+    const { body } = await registerSource({
+      [TWO_TIER_SHEET.name]: [{ code: "MERGED_HEADER", message: "합성 경고 가" }, { code: "EMPTY_COLUMN", message: "합성 경고 나" }],
+      Sheet1: [{ code: "EMPTY_SHEET", message: "합성 경고 다" }]
+    });
+    expect(body.proposals.map((p) => [p.sheet, p.warnings])).toEqual([
+      [TWO_TIER_SHEET.name, ["합성 경고 가", "합성 경고 나"]],
+      ["Sheet1", ["합성 경고 다"]]
+    ]);
+  });
+
+  it("previewSheet 는 사람이 고른 머리행으로 다시 제안하고 추출 경고를 싣는다", async () => {
+    const { api, body } = await registerSource({ [TWO_TIER_SHEET.name]: [{ code: "MERGED_HEADER", message: "합성 경고 가" }] });
+    const auto = body.proposals.find((p) => p.sheet === TWO_TIER_SHEET.name)!;
+    const headerRows = [4];
+    expect(auto.binding.headerRows).not.toEqual(headerRows); // 자동 제안(머리행 4·5행)과 다른 선택이어야 시험이 의미가 있다
+    const res = await api("POST", "preview", { ...A, sourceFileId: body.sourceFile.id, sheet: TWO_TIER_SHEET.name, headerRows });
+    expect(res.status).toBe(200);
+    const proposal = (res.body as { proposal: SheetProposal }).proposal;
+    const info = SHEETS().find((s) => s.name === TWO_TIER_SHEET.name)!;
+    const expected = JSON.parse(JSON.stringify(bindingForHeaderRows(info, twoTierExtract(), headerRows)));
+    expect(JSON.parse(JSON.stringify(proposal.binding))).toEqual(expected);
+    expect(proposal.binding.headerRows).toEqual(headerRows);
+    expect(proposal.binding).not.toEqual(auto.binding);
+    expect(proposal.warnings).toEqual(["합성 경고 가"]);
   });
 });

@@ -6,9 +6,10 @@ import type { ActionEventRow, ActionRow, ArtifactRow, AssessmentRow, BindingRow,
 import { LedgerStoreError } from "@/lib/risk-v0/ledger-store";
 import type { ExtractXlsxRowsResult, FillCell, FillRows, XlsxSheetInfo } from "@/lib/risk-v0/office-contract";
 import type { MemoryRiskFileStore } from "@/lib/risk-v0/file-store";
-import type { OfficeJobRequest, OfficeJobSuccess } from "@/lib/risk-v0/office-worker-client";
+import type { OfficeJobRequest, OfficeJobSuccess, OfficeJobWarning } from "@/lib/risk-v0/office-worker-client";
 
-export type FakeWorkbook = { sheets: XlsxSheetInfo[]; extracts: Record<string, ExtractXlsxRowsResult> };
+/** extractWarnings — 시트마다 작업자 xlsx.extract 가 돌려줄 경고(없으면 []) */
+export type FakeWorkbook = { sheets: XlsxSheetInfo[]; extracts: Record<string, ExtractXlsxRowsResult>; extractWarnings?: Record<string, OfficeJobWarning[]> };
 
 export function sheetInfo(name: string, dims: string, extra: Partial<XlsxSheetInfo> = {}): XlsxSheetInfo {
   return { name, dims, merges: [], formulaCells: 0, conditionalRules: 0, validations: [], images: 0, ...extra };
@@ -53,7 +54,7 @@ export function fakeWorker(mem: MemoryRiskFileStore, log: OfficeJobRequest[] = [
     if (request.op === "xlsx.extract") {
       const sheet = String(request.args?.sheet);
       const extract = book!.extracts[sheet];
-      return { ok: true, op: request.op, data: { sheet, headers: extract.headers, rows: extract.rows } as T, warnings: [], input: inputInfo, meta };
+      return { ok: true, op: request.op, data: { sheet, headers: extract.headers, rows: extract.rows } as T, warnings: book!.extractWarnings?.[sheet] ?? [], input: inputInfo, meta };
     }
     if (request.op === "xlsx.fill") {
       const next: FakeWorkbook = JSON.parse(JSON.stringify(book));
