@@ -629,7 +629,7 @@ export function RiskLedgerWorkspace() {
       {!cycle ? (
         <section className={styles.block} data-testid="risk-start">
           <h2>쓰던 서식 그대로 올리면 됩니다</h2>
-          <p className={styles.lead}>새 양식에 옮겨 적지 않습니다. 회사에서 쓰던 위험성평가 엑셀을 올리면 빠진 칸을 점검하고, 같은 서식에 결과를 적어 돌려드립니다.</p>
+          <p className={styles.lead}>새 양식에 옮겨 적지 않습니다. 회사에서 쓰던 위험성평가 엑셀을 올리면 확인할 칸을 점검하고, 같은 서식에 결과를 적어 돌려드립니다.</p>
           <ol className={styles.steps}>
             <li>쓰던 서식(xlsx)을 올립니다. 회차는 「{defaultCycleLabel(kstToday(), cycles.map((c) => c.cycle_label))}」(으)로 저절로 만들어집니다.</li>
             <li>읽은 시트·열이 맞는지 확인합니다. 평가 행이 없는 시트는 저절로 빠집니다.</li>
