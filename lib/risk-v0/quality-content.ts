@@ -1,4 +1,4 @@
-// 내용 품질 점검(RQ-Q01~Q08) — 칸이 채워졌는지(quality.ts)가 아니라 적힌 내용이 형식적이거나 과소평가로 의심되는지를 본다.
+// 내용 품질 점검(RQ-Q01~Q09) — 칸이 채워졌는지(quality.ts)가 아니라 적힌 내용이 형식적이거나 과소평가로 의심되는지를 본다.
 // AI 없음: 낱말 사전(harm-lexicon)·척도 위치(scale-spec.axisPosition)·라이브러리 집계(content-reference, 서버가 주입)뿐이다.
 //   · 전부 warning·근거 없음(basis []) — 경험칙이라 확정을 막지 않는다. 메시지는 「…후보」·「…의심」, 끝은 「확인 필요」.
 //   · 사업장(회차) 단위 지적(Q01·Q03·Q05)은 행마다 반복하지 않고 1건. 행 단위(Q02·Q06·Q07·Q08)는 행마다.
@@ -14,13 +14,17 @@ import type { LedgerField, ScaleAxis } from "@/lib/risk-v0/sheet-binding";
 
 /** 라이브러리에서 집계한 재해형태 하나. prevalence = 같은 업종 공정 중 이 재해형태가 걸린 공정 비율(업종·공정을 안 주면 null) */
 export type ContentReferenceHarm = { harmCode: string; label: string; prevalence: number | null; severityFloor: number | null };
-export type ContentReference = { harms: ContentReferenceHarm[]; basis: "library" };
+export type ContentReference = { harms: ContentReferenceHarm[]; basis: "library" | "offline" };
+/** 공정 칸 낱말 하나에 매단 참고 데이터(오프라인 표 — process-harm-reference). present = 사전 밖에서 「있음」으로 볼 낱말 */
+export type ProcessReferenceEntry = { name: string; process: RegExp; reference: ContentReference; present?: RegExp };
 export type ContentPreviousRow = { fields: Partial<Record<LedgerField, string>>; scale: Partial<Record<ScaleAxis, XlsxRaw>> };
 export type ContentQualityInput = {
   /** 라이브러리 참고 데이터(서버 주입). 없으면 Q01·Q02 를 건너뛴다(익명 체험·견본) */
   reference?: ContentReference | null;
   /** 직전 회차 행(위험요인 id → 행). 없으면 Q03 을 건너뛴다 */
   previousRows?: ReadonlyMap<string, ContentPreviousRow> | null;
+  /** 공정별 흔한 위험 오프라인 표(체험 경로가 준다). reference 가 있으면 쓰지 않는다(RQ-Q09) */
+  processReference?: readonly ProcessReferenceEntry[] | null;
 };
 
 /** 「흔한」 재해형태 — 같은 업종 공정의 절반 이상에 걸린 것 */
@@ -115,6 +119,27 @@ export function evaluateContentQuality(rows: readonly QualityRowInput[], scales:
     if (missing.length) {
       const names = missing.map((c) => `「${harmOf.get(c)!.label}」`).join(", ");
       add("RQ-Q01", cycle, `동종 공정에서 흔한 ${names} 위험이 서식에 없습니다(누락 후보) — 해당 없으면 사유를 적어 주세요. 확인 필요`);
+    }
+  }
+
+  // ── RQ-Q09 공정별 흔한 위험 누락 후보(회차, 공정마다 1건) — 라이브러리 참고 데이터가 없을 때만 오프라인 표로 ──
+  //   공정 칸이 표 낱말에 맞는 행을 한 묶음으로 보고(칸 값별이 아니라 표 항목별), 그 묶음 어디에도 기대 재해형태가 없으면 낸다.
+  //   누락이 아니라 추가 제안이라 재현율 낮은 갈래(깔림)도 쓴다 — 대신 present 낱말로 「있음」을 넓게 본다
+  if (!reference && content.processReference?.length) {
+    for (const entry of content.processReference) {
+      const group = hazardRows.filter((r) => entry.process.test(norm(r.fields.process)));
+      if (!group.length) continue;
+      const texts = (r: QualityRowInput) => [r.fields.hazard, r.fields.accidentType, r.fields.hazardCategory, r.fields.cause].map(norm);
+      const present = new Set<string>(
+        group.flatMap((r) => [...[r.fields.accidentType, r.fields.hazardCategory, r.fields.cause].flatMap((t) => mentionsHarms(t, "category")), ...mentionsHarms(r.fields.hazard, "sentence")])
+      );
+      const extra = entry.present && group.some((r) => texts(r).some((t) => entry.present!.test(t)));
+      const missing = entry.reference.harms.filter((h) => !present.has(h.harmCode) && !extra);
+      if (!missing.length) continue;
+      const numbered = group.filter((r) => r.anchorRow).map((r) => r.anchorRow);
+      const span = [numbered.length ? `${numbered.join("·")}행` : "", group.length > numbered.length ? "추가한 행" : ""].filter(Boolean).join("·");
+      const names = missing.map((h) => `「${h.label}」`).join(", ");
+      add("RQ-Q09", cycle, `${entry.name} 공정(${span})에 ${names} 위험이 없어요. ${entry.name} 작업에서 흔히 생기는 위험이에요 — 위험요인으로 추가할까요? 해당 없으면 그대로 두셔도 돼요. 확인 필요`);
     }
   }
 

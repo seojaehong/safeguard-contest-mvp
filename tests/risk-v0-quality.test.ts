@@ -12,6 +12,7 @@ import {
   type QualityInput,
   type QualityRuleId
 } from "@/lib/risk-v0/quality";
+import { PROCESS_HARM_REFERENCE } from "@/lib/risk-v0/process-harm-reference";
 
 // 합성 표본 — 실제 사업장 자료가 아니다.
 const SCALE = { id: "s1", formula: "product" as const, axes: [{ key: "likelihood", values: [1, 2, 3] }, { key: "severity", values: [1, 2, 3, 4] }] };
@@ -158,6 +159,13 @@ const POSITIVE: Record<QualityRuleId, (x: QualityInput) => void> = {
     x.content!.reference = null;
     Object.assign(x.rows[0], { fields: { ...x.rows[0].fields, hazard: "높이 3m 비계에서 자재를 옮기다 떨어짐" } });
     Object.assign(x.rows[0].scale, { severity: 2, riskLevel: 4, residualSeverity: 2, residualRiskLevel: 2 });
+  },
+  // 참고 데이터 없이 오프라인 공정 표(체험 경로) — 프레스 공정 행에 끼임이 없음
+  "RQ-Q09": (x) => {
+    useContent(x);
+    x.content!.reference = null;
+    x.content!.processReference = PROCESS_HARM_REFERENCE;
+    x.rows[0].fields.process = "프레스";
   }
 };
 

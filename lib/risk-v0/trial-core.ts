@@ -6,6 +6,7 @@ import type { ExtractXlsxRowsResult } from "@/lib/risk-v0/office-contract";
 import { decideSheets, proposeFromExtract, type ProposalSheetInfo, type SheetDecision, type SheetProposal } from "@/lib/risk-v0/proposal";
 import { evaluateQuality, type QualityFinding } from "@/lib/risk-v0/quality";
 import { evaluateContentQuality } from "@/lib/risk-v0/quality-content";
+import { PROCESS_HARM_REFERENCE } from "@/lib/risk-v0/process-harm-reference";
 import { BUILTIN_SPECS, suggestScale } from "@/lib/risk-v0/scale-spec";
 import { buildRowDrafts, type SheetBinding } from "@/lib/risk-v0/sheet-binding";
 
@@ -52,8 +53,8 @@ export function runTrialCore(extract: ExtractXlsxRowsResult, sheetInfo: Proposal
     scale: { ...d.scale }
   }));
   const findings = evaluateQuality({ cycle: { conductedFrom: null, personInCharge: null }, scales, rows, actions: [], participation: [], sharing: [], today });
-  // 내용 점검은 따로 — 익명 체험에는 라이브러리 참고 데이터·직전 회차가 없어 Q01~Q03 은 건너뛴다
-  const contentFindings = evaluateContentQuality(rows, scales, {});
+  // 내용 점검은 따로 — 익명 체험에는 라이브러리 참고 데이터·직전 회차가 없어 Q01~Q03 은 건너뛰고, 공정별 흔한 위험은 오프라인 표(Q09)로 본다
+  const contentFindings = evaluateContentQuality(rows, scales, { processReference: PROCESS_HARM_REFERENCE });
   const rowFindings = findings.filter((f) => f.target.kind === "row");
   const cycleFindings = findings.filter((f) => f.target.kind !== "row");
   return {
