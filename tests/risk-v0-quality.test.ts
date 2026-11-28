@@ -30,7 +30,7 @@ function clean(): QualityInput {
         fields: { hazard: "합성 위험요인", controlMeasure: "합성 대책", owner: "합성 담당", due: "2026-12-31" },
         scale: { likelihood: 3, severity: 2, riskLevel: 6, residualLikelihood: 1, residualSeverity: 2, residualRiskLevel: 2 }
       },
-      { id: "r2", hazardId: null, anchorRow: 7, scaleId: "s1", acceptable: "acceptable", fields: { hazard: "합성 위험요인 2" }, scale: { likelihood: 1, severity: 1, riskLevel: 1 } }
+      { id: "r2", hazardId: null, anchorRow: 7, scaleId: "s1", acceptable: "acceptable", fields: { hazard: "합성 위험요인 2" }, scale: { likelihood: 1, severity: 2, riskLevel: 2 } }
     ],
     actions: [{ id: "a1", assessmentId: "r1", measure: "합성 대책", controlStage: "engineering", owner: "합성 담당", dueOn: "2026-12-31", status: "planned" }],
     participation: [
@@ -121,6 +121,8 @@ const POSITIVE: Record<QualityRuleId, (x: QualityInput) => void> = {
     delete x.rows[0].scale.residualSeverity;
   },
   "RQ-R12": (x) => void (x.rows[1].scale.riskLevel = 4),
+  // 척도 경계가 없는 s1 — 서식이 허용으로 표시한 최고 점수(2)보다 개선 후 4 가 높다
+  "RQ-R13": (x) => void Object.assign(x.rows[0].scale, { residualLikelihood: 2, residualSeverity: 2, residualRiskLevel: 4 }),
   "RQ-Q01": (x) => {
     useContent(x);
     x.rows = x.rows.slice(2);
@@ -425,5 +427,71 @@ describe("조치 없음 결정(현 수준 유지) — 등급 있는 척도에도
     const found = withMeasure("acceptable", "전용 커터 사용 유지, 커터 날 주 1회 교체");
     expect(found.has("RQ-R03")).toBe(true);
     expect(found.has("RQ-R04")).toBe(true);
+  });
+});
+
+describe("RQ-R13 개선 후 위험성이 여전히 허용 기준 밖(교차시험 261128)", () => {
+  type Row = [no: number, l: number, s: number, acceptable: "acceptable" | "unacceptable", rl?: number, rs?: number];
+  const build = (scale: QualityInput["scales"][number], list: Row[]): QualityInput => {
+    const input = clean();
+    input.actions = [];
+    input.scales = [scale];
+    input.rows = list.map(([no, l, s, acceptable, rl, rs]) => ({
+      id: `h${no}`,
+      hazardId: null,
+      anchorRow: no + 1,
+      scaleId: scale.id,
+      acceptable,
+      fields: { hazard: `합성 위험요인 ${no}`, controlMeasure: acceptable === "acceptable" ? "현 수준 유지 (허용 가능)" : "합성 공학적 대책", owner: "합성 담당", due: "2026-12-31" },
+      scale: { likelihood: l, severity: s, riskLevel: l * s, ...(rl ? { residualLikelihood: rl, residualSeverity: rs, residualRiskLevel: rl * (rs ?? 0) } : {}) }
+    }));
+    return input;
+  };
+  const flagged = (input: QualityInput) => evaluateQuality(input).filter((f) => f.ruleId === "RQ-R13").map((f) => (f.target.kind === "row" ? f.target.anchorRow! - 1 : -1));
+
+  // 하인리히형 서식(5×5, 내장 척도는 허용 경계 없음) — 행 값만 옮겼다. 허용 행 최고 6, 불가 행 최저 10
+  const S5 = { id: "s5", formula: "product" as const, axes: [{ key: "likelihood", values: [1, 2, 3, 4, 5] }, { key: "severity", values: [1, 2, 3, 4, 5] }], scaleKey: "safeclaw_5x5" };
+  const HEINRICH: Row[] = [
+    [1, 3, 5, "unacceptable", 1, 5],
+    [3, 1, 5, "acceptable"],
+    [6, 1, 4, "acceptable"],
+    [7, 3, 5, "unacceptable", 2, 4],
+    [9, 2, 3, "acceptable"],
+    [11, 2, 5, "unacceptable", 1, 5],
+    [12, 3, 2, "acceptable"],
+    [13, 4, 5, "unacceptable", 2, 5],
+    [16, 4, 5, "unacceptable", 1, 4]
+  ];
+
+  it("경계 없는 척도: 서식이 허용으로 표시한 최고 점수(6)를 넘는 개선 후 10·8 행(No 13·7)만 잡고, 5 이하 행은 잡지 않는다", () => {
+    expect(flagged(build(S5, HEINRICH)).sort((a, b) => a - b)).toEqual([7, 13]);
+  });
+
+  it("경계 없는 척도에서 허용·불가 판단이 점수로 갈리지 않으면(허용 행 점수 ≥ 불가 행 점수) 돌지 않는다", () => {
+    expect(flagged(build(S5, [...HEINRICH, [30, 4, 5, "acceptable"]]))).toEqual([]);
+    expect(flagged(build(S5, HEINRICH.filter((r) => r[3] === "unacceptable")))).toEqual([]);
+  });
+
+  it("척도 허용 경계(등급): KRAS 5×4 — 개선 후 9(약간높음)는 잡고 8(보통, 조건부)·6(낮음)은 잡지 않는다", () => {
+    const K = { id: "k", formula: "product" as const, axes: [{ key: "likelihood", values: [1, 2, 3, 4, 5] }, { key: "severity", values: [1, 2, 3, 4] }], scaleKey: "kras_5x4" };
+    const input = build(K, [
+      [1, 3, 3, "unacceptable", 3, 3],
+      [2, 4, 3, "unacceptable", 2, 4],
+      [3, 3, 3, "unacceptable", 2, 3],
+      [4, 2, 2, "acceptable"]
+    ]);
+    expect(flagged(input)).toEqual([1]);
+    const message = evaluateQuality(input).find((f) => f.ruleId === "RQ-R13")!.message;
+    expect(message).toContain("「9」");
+    expect(message).not.toMatch(/RQ-|residual|kras/u);
+  });
+
+  it("척도 허용 경계(점수): 자체 곱 척도의 허용 점수 상한 4 — 개선 후 6 은 잡고 4 는 잡지 않는다(서식 허용 표시는 보지 않는다)", () => {
+    const custom = { id: "c", formula: "product" as const, axes: [{ key: "likelihood", values: [1, 2, 3] }, { key: "severity", values: [1, 2, 3] }], scaleKey: "custom_x", spec: { key: "custom_x", name: "합성", method: "합성", formula: "product" as const, axes: [{ key: "likelihood" as const, label: "가능성", values: [1, 2, 3] }, { key: "severity" as const, label: "중대성", values: [1, 2, 3] }], bands: [], matrix: null, gradeLabels: [], acceptableBoundary: { maxAcceptableScore: 4 } } };
+    expect(flagged(build(custom, [
+      [1, 3, 3, "unacceptable", 2, 3],
+      [2, 3, 3, "unacceptable", 2, 2],
+      [3, 3, 2, "acceptable"]
+    ]))).toEqual([1]);
   });
 });

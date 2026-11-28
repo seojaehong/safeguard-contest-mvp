@@ -7,7 +7,8 @@
 import type { XlsxRaw } from "@/lib/risk-v0/office-contract";
 import { writtenScore } from "@/lib/risk-v0/multi-value";
 import { evaluateContentQuality, type ContentQualityInput } from "@/lib/risk-v0/quality-content";
-import { shapeOf, type ScaleShape, type ScaleSpec } from "@/lib/risk-v0/scale-spec";
+import { BUILTIN_SPECS, computeLevel, shapeOf, withinBoundary, type ScaleShape, type ScaleSpec } from "@/lib/risk-v0/scale-spec";
+import { isScaleId } from "@/lib/risk-v0/scale-registry";
 import type { LedgerField, ScaleAxis } from "@/lib/risk-v0/sheet-binding";
 
 export type QualityBasis = { ref: string; quote: string };
@@ -46,7 +47,8 @@ export type QualityFinding = { ruleId: QualityRuleId; level: QualityLevel; targe
 
 export type QualityCycleInput = { conductedFrom: string | null; personInCharge: string | null };
 /** scaleKey = ra_scales.scale_key(내장 척도는 등록부 id). 모양(OPS 등)은 scale-spec.shapeOf 로 읽는다 */
-export type QualityScaleInput = { id: string; formula: "product" | "sum" | "matrix" | null; axes: unknown; scaleKey?: string };
+/** spec = 회차 척도 전체(구간·행렬표·허용 경계). 없으면 내장 척도는 BUILTIN_SPECS 로, 그 밖은 산식·축만으로 본다 */
+export type QualityScaleInput = { id: string; formula: "product" | "sum" | "matrix" | null; axes: unknown; scaleKey?: string; spec?: ScaleSpec };
 export type QualityRowInput = {
   id: string;
   hazardId: string | null;
@@ -105,6 +107,7 @@ export const QUALITY_RULE_IDS = [
   "RQ-R10", // 기한을 날짜로 읽을 수 없음(연도 없는 「12. 15.」·「즉시」 등) — 기한 경과 점검(RQ-R08)에서 빠지는 행
   "RQ-R11", // 계산 척도인데 개선 후 가능성·중대성 없이 개선 후 위험성만 있음(계산하지 못함)
   "RQ-R12", // 서식에 적힌 위험성 점수가 가능성·중대성 계산값(곱·합)과 다름
+  "RQ-R13", // 감소대책 뒤 개선 후 위험성이 여전히 허용 기준 밖(척도 허용 경계, 경계 없는 척도는 서식이 허용으로 표시한 최고 점수)
   // ── 내용 점검(quality-content.ts) — 전부 warning·근거 없음. content 를 줄 때만 돈다 ──
   "RQ-Q01", // 업종·공정에서 흔한 재해형태가 서식에 없음(누락 후보, 회차 1건)
   "RQ-Q02", // 중대성이 높게 잡히는 재해형태인데 중대성이 척도 아래쪽(과소평가 의심)
@@ -212,6 +215,34 @@ function scoreMismatch(scale: QualityScaleInput | undefined, l: unknown, s: unkn
   return score === computed ? null : { written: text.replace(/\s*\r?\n\s*/gu, " "), computed };
 }
 
+/** 입력 척도의 전체 명세 — 준 것 → 내장 척도 → 산식·축만(경계 없음) */
+function specOfInput(scale: QualityScaleInput): ScaleSpec {
+  if (scale.spec) return scale.spec;
+  if (scale.scaleKey && isScaleId(scale.scaleKey)) return BUILTIN_SPECS[scale.scaleKey];
+  return { key: scale.scaleKey ?? "", name: "", method: "", formula: scale.formula, axes: axesOf(scale) as ScaleSpec["axes"], bands: [], matrix: null, gradeLabels: [], acceptableBoundary: null };
+}
+
+/** 곱·합 점수(행렬표·계산 못 함은 null) */
+function scoreOf(spec: ScaleSpec, l: unknown, s: unknown): number | null {
+  if (spec.formula === "matrix") return null;
+  const value = computeLevel(spec, l, s);
+  return typeof value === "number" ? value : null;
+}
+
+/**
+ * 척도에 허용 경계가 없을 때 — 그 서식에서 사람이 「허용」으로 표시한 행의 위험성 최고 점수.
+ * 허용·불가 행이 둘 다 있고 점수로 깔끔히 갈릴 때만(허용 최고 < 불가 최저) 낸다. 판단이 섞이면 null(규칙을 돌리지 않는다)
+ */
+function acceptedCeiling(spec: ScaleSpec, rows: QualityRowInput[]): number | null {
+  const scores = (kind: QualityRowInput["acceptable"]) =>
+    rows.filter((r) => r.acceptable === kind).map((r) => scoreOf(spec, r.scale.likelihood, r.scale.severity)).filter((n): n is number => n !== null);
+  const accepted = scores("acceptable");
+  const unaccepted = scores("unacceptable");
+  if (!accepted.length || !unaccepted.length) return null;
+  const ceiling = Math.max(...accepted);
+  return ceiling < Math.min(...unaccepted) ? ceiling : null;
+}
+
 const DONE_STATUS = new Set(["effect_verified"]);
 
 export function evaluateQuality(input: QualityInput): QualityFinding[] {
@@ -250,6 +281,7 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
   // ── 행 ──
   const actionsByRow = new Map<string, QualityActionInput[]>();
   for (const action of input.actions) actionsByRow.set(action.assessmentId, [...(actionsByRow.get(action.assessmentId) ?? []), action]);
+  const ceilingByScale = new Map<string, number | null>();
 
   for (const row of input.rows) {
     const target: QualityTarget = { kind: "row", assessmentId: row.id, anchorRow: row.anchorRow, hazardId: row.hazardId };
@@ -294,6 +326,25 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     ]) {
       const mismatch = scoreMismatch(scale, phase.l, phase.s, phase.level);
       if (mismatch) add("RQ-R12", "warning", target, `${where}: 서식에 적힌 ${phase.word} 「${mismatch.written}」이(가) 가능성·중대성으로 계산한 값(${mismatch.computed})과 다릅니다. 확인 필요`, [], phase.axis);
+    }
+
+    // 감소대책 뒤에도 개선 후 위험성이 허용 기준 밖 — 척도 허용 경계(조건부 등급은 사람이 판단 → 넘긴다), 경계가 없으면 서식의 허용 표시로
+    if (scale && !blank(row.scale.residualLikelihood) && !blank(row.scale.residualSeverity)) {
+      const spec = specOfInput(scale);
+      const residual = { likelihood: row.scale.residualLikelihood, severity: row.scale.residualSeverity };
+      const shown = blank(row.scale.residualRiskLevel) ? String(computeLevel(spec, residual.likelihood, residual.severity) ?? "") : String(row.scale.residualRiskLevel).trim();
+      if (spec.acceptableBoundary) {
+        if (withinBoundary(spec, residual) === false) {
+          add("RQ-R13", "warning", target, `${where}: 감소대책 뒤 개선 후 위험성 「${shown}」이(가) 척도의 허용 기준보다 높아요. 추가 대책이나 판단이 있는지 확인 필요`, [], "residualRiskLevel");
+        }
+      } else {
+        if (!ceilingByScale.has(scale.id)) ceilingByScale.set(scale.id, acceptedCeiling(spec, input.rows.filter((r) => r.scaleId === scale.id)));
+        const ceiling = ceilingByScale.get(scale.id) ?? null;
+        const score = scoreOf(spec, residual.likelihood, residual.severity);
+        if (ceiling !== null && score !== null && score > ceiling) {
+          add("RQ-R13", "warning", target, `${where}: 감소대책 뒤 개선 후 위험성 「${shown}」이(가) 이 서식에서 허용으로 표시한 가장 높은 위험성(${ceiling})보다 높아요. 추가 대책이나 판단이 있는지 확인 필요`, [], "residualRiskLevel");
+        }
+      }
     }
 
     const staged = actions.filter((a) => a.controlStage !== null);
