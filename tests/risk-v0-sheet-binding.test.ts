@@ -5,6 +5,7 @@ import {
   buildRowDrafts,
   classifyRows,
   columnHeaders,
+  parseAcceptable,
   proposeSheetBinding,
   suggestTarget,
   validateSheetBinding,
@@ -281,5 +282,36 @@ describe("시트 분류 기본값", () => {
     const proposal = proposeSheetBinding(TWO_TIER_SHEET, twoTierExtract());
     expect(proposal.score).toBeGreaterThan(8);
     expect(SCALE_SHEET.name).toBe("Sheet1");
+  });
+});
+
+describe("허용 여부 열(교차시험 261128 C3)", () => {
+  it("「허용 여부」·「허용 가능 여부」 머리를 허용 여부 칸으로 묶는다", () => {
+    expect(suggestTarget("허용 여부")).toBe("acceptable");
+    expect(suggestTarget("허용\n여부")).toBe("acceptable");
+    expect(suggestTarget("허용 가능 여부")).toBe("acceptable");
+  });
+
+  it("값을 읽는다 — 부정 먼저(「허용 불가」·「불가능」), 빈 칸·모르는 낱말은 unknown", () => {
+    expect(["허용", "허용 가능", "가능", "O", "○"].map(parseAcceptable)).toEqual(Array(5).fill("acceptable"));
+    expect(["불가", "허용 불가", "허용불가", "불가능", "X", "×"].map(parseAcceptable)).toEqual(Array(6).fill("unacceptable"));
+    expect(parseAcceptable("조건부 허용")).toBe("conditional");
+    expect([null, "", "검토 중", 3].map(parseAcceptable)).toEqual(Array(4).fill("unknown"));
+  });
+
+  it("행 초안에 묶인 열 값이 실리고, 묶인 열이 없으면 unknown", () => {
+    const { info, extract } = flatExtract(["유해위험요인", "허용 여부"], [["합성 위험 문장 일", "불가"], ["합성 위험 문장 이", "허용"], ["합성 위험 문장 삼", null]]);
+    const bound = proposeSheetBinding(info, extract);
+    expect(buildRowDrafts(extract, bound, { fileSha256: FILE_SHA, adoptedRows: [2, 3, 4] }).map((d) => d.acceptable)).toEqual(["unacceptable", "acceptable", "unknown"]);
+    const unbound = { ...bound, columns: bound.columns.map((c) => (c.target === "acceptable" ? { ...c, target: "unbound" as const } : c)) };
+    expect(buildRowDrafts(extract, unbound, { fileSha256: FILE_SHA, adoptedRows: [2, 3] }).map((d) => d.acceptable)).toEqual(["unknown", "unknown"]);
+  });
+
+  it("허용 여부 열은 하나만 — 두 번이면 검증이 거부한다", () => {
+    const { info, extract } = flatExtract(["유해위험요인", "허용 여부"], [["합성 위험 문장 일", "불가"]]);
+    const b = proposeSheetBinding(info, extract);
+    const twice = { ...b, columns: [...b.columns, { col: "C", header: "허용", target: "acceptable" as const }] };
+    expect(validateSheetBinding(b)).toEqual([]);
+    expect(validateSheetBinding(twice)).toContain("같은 원장 칸(acceptable)이 두 열(B·C)에 있다");
   });
 });

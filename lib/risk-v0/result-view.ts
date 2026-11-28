@@ -29,6 +29,7 @@ const FIELD_LABEL: Record<LedgerField, string> = {
 /** 원장 칸 이름(화면용) */
 export const TARGET_LABEL: Record<TargetKey, string> = {
   unbound: "묶지 않음(원값 보존)",
+  acceptable: "허용 여부(허용·불가)",
   check: "점검 결과 체크 열(√ — 머리글이 결과)",
   clear: "옮기지 않음(서명 등)",
   hazard_id: "위험요인 ID 열",

@@ -46,7 +46,8 @@ export function runTrialCore(extract: ExtractXlsxRowsResult, sheetInfo: Proposal
     hazardId: null,
     anchorRow: d.anchor.row,
     scaleId: spec ? TRIAL_SCALE_ID : null,
-    acceptable: "unknown" as const,
+    // 서식의 허용 여부 열이 묶였으면 그 값, 없으면 unknown(교차시험 261128 C3)
+    acceptable: d.acceptable,
     fields: { ...d.fields },
     scale: { ...d.scale }
   }));

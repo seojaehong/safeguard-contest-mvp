@@ -399,3 +399,31 @@ describe("척도 모양별 위험성 수준 규칙(행별 입력 연동)", () =>
     expect(ids(withScale({ id: "s1", formula: null, axes: [], scaleKey: "custom-1" })).has("RQ-C03")).toBe(true);
   });
 });
+
+describe("조치 없음 결정(현 수준 유지) — 등급 있는 척도에도(교차시험 261128 C3)", () => {
+  const withMeasure = (acceptable: "acceptable" | "unacceptable" | "unknown", measure: string) => {
+    const input = clean();
+    input.actions = [];
+    input.rows = [{ id: "r1", hazardId: null, anchorRow: 6, scaleId: "s1", acceptable, fields: { hazard: "합성 위험요인", controlMeasure: measure }, scale: { likelihood: 1, severity: 2, riskLevel: 2 } }];
+    return ids(input);
+  };
+  const OWNER_DUE_RESIDUAL: QualityRuleId[] = ["RQ-R03", "RQ-R04", "RQ-R07"];
+
+  it("허용 행의 「현 수준 유지 (허용 가능)」·「현 상태 유지」는 담당·기한·개선 후 누락(R03·R04·R07)이 아니다", () => {
+    for (const measure of ["현 수준 유지 (허용 가능)", "현 상태 유지", "현재 조치 유지"]) {
+      const found = withMeasure("acceptable", measure);
+      expect(OWNER_DUE_RESIDUAL.filter((r) => found.has(r))).toEqual([]);
+    }
+  });
+
+  it("허용 불가 행이 「현 수준 유지」라고만 적었으면 그대로 R03·R04·R07", () => {
+    const found = withMeasure("unacceptable", "현 수준 유지 (허용 가능)");
+    expect(OWNER_DUE_RESIDUAL.filter((r) => found.has(r))).toEqual(["RQ-R03", "RQ-R04", "RQ-R07"]);
+  });
+
+  it("「유지」가 든 실제 대책 문장은 조치 없음으로 보지 않는다", () => {
+    const found = withMeasure("acceptable", "전용 커터 사용 유지, 커터 날 주 1회 교체");
+    expect(found.has("RQ-R03")).toBe(true);
+    expect(found.has("RQ-R04")).toBe(true);
+  });
+});

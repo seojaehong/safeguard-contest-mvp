@@ -6,7 +6,7 @@
 //   · 채택 행은 바인딩 칸 + 모든 열의 원값(미바인딩 포함, 'clear' 제외)을 남긴다. 되쓰기는 이 원값과 비교한다.
 // 기존 binding.ts(머리 이름 기준, 미바인딩 열을 버림)는 v0 경로 B 용으로 그대로 둔다.
 import type { ExtractXlsxRowsResult, ExtractedXlsxCell, XlsxRaw } from "@/lib/risk-v0/office-contract";
-import { isSha256 } from "@/lib/risk-v0/row";
+import { isSha256, type RiskV0Acceptable } from "@/lib/risk-v0/row";
 import { readCheckbox } from "@/lib/risk-v0/checkbox-notation";
 import { mergeCheckColumns, splitOwnerDue, splitPhaseCell } from "@/lib/risk-v0/multi-value";
 
@@ -45,11 +45,13 @@ export type ScaleAxis = (typeof SCALE_AXES)[number];
  * check = 점검 결과가 여러 열(「적정 | 보완 | 해당없음」)에 √ 로 갈라진 서식의 한 열. 체크된 열의 머리글 낱말이 위험성(결과) 칸 값이 된다.
  * 둘 이상 묶어야 하고 위험성 열(scale:riskLevel)과 같이 쓰지 않는다.
  */
-export type TargetKey = `field:${LedgerField}` | `scale:${ScaleAxis}` | "check" | "unbound" | "clear" | "hazard_id";
+/** acceptable = 서식의 허용 여부 열(「허용」·「불가」) — 원장 assessments.acceptable 로 간다(parseAcceptable). 글자 칸이 아니라 field: 가 아니다 */
+export type TargetKey = `field:${LedgerField}` | `scale:${ScaleAxis}` | "acceptable" | "check" | "unbound" | "clear" | "hazard_id";
 
 export const TARGET_KEYS: readonly TargetKey[] = [
   ...LEDGER_FIELDS.map((f) => `field:${f}` as const),
   ...SCALE_AXES.map((a) => `scale:${a}` as const),
+  "acceptable",
   "check",
   "unbound",
   "clear",
@@ -114,6 +116,7 @@ export function rangeEnd(range: string): { col: string; row: number } | null {
 
 const RULES: [RegExp, TargetKey][] = [
   [/서명|날인|도장|결재/u, "clear"],
+  [/^허용(가능)?여부$|^허용성$/u, "acceptable"],
   // 「현재 위험성 가능·중대·위험」처럼 세 값을 한 열에 적은 머리글은 위험성 칸 하나로 묶는다 — 값을 buildRowDrafts 가 나눈다
   [/(개선후|잔류|잔여|재평가).*(가능|빈도).?(중대|강도|심각)/u, "scale:residualRiskLevel"],
   [/(가능|빈도).?(중대|강도|심각)/u, "scale:riskLevel"],
@@ -352,7 +355,7 @@ export function proposeHeaderRows(extract: ExtractXlsxRowsResult, lastCol: strin
 function dedupeTargets(columns: ColumnBinding[]): ColumnBinding[] {
   const used = new Set<TargetKey>();
   return columns.map((column) => {
-    const unique = column.target.startsWith("field:") || column.target.startsWith("scale:") || column.target === "hazard_id";
+    const unique = column.target.startsWith("field:") || column.target.startsWith("scale:") || column.target === "hazard_id" || column.target === "acceptable";
     if (!unique) return column;
     if (used.has(column.target)) return { ...column, target: "unbound" };
     used.add(column.target);
@@ -437,7 +440,7 @@ export function validateSheetBinding(binding: SheetBinding): string[] {
   for (const column of binding.columns) {
     if (!/^[A-Z]{1,3}$/u.test(column.col)) errors.push(`열 문자가 아니다: ${column.col}`);
     if (!TARGET_KEYS.includes(column.target)) errors.push(`모르는 원장 칸: ${column.target}`);
-    const unique = column.target.startsWith("field:") || column.target.startsWith("scale:") || column.target === "hazard_id";
+    const unique = column.target.startsWith("field:") || column.target.startsWith("scale:") || column.target === "hazard_id" || column.target === "acceptable";
     if (unique && seen.has(column.target)) errors.push(`같은 원장 칸(${column.target})이 두 열(${seen.get(column.target)}·${column.col})에 있다`);
     if (unique) seen.set(column.target, column.col);
   }
@@ -502,9 +505,25 @@ export type RowDraft = {
   /** 열 문자 → 원값('clear'·ID 열 제외, 미바인딩 열 포함) */
   cells: Record<string, CellOriginal>;
   hazardIdInFile: string | null;
+  /** 허용 여부 열(target acceptable) 값. 묶인 열이 없거나 읽지 못하면 unknown */
+  acceptable: RiskV0Acceptable;
 };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+
+/**
+ * 허용 여부 칸 글자 → 원장 값. 부정을 먼저 본다(「허용 불가」에 「허용」, 「불가능」에 「가능」이 들어 있다).
+ * 빈 칸·모르는 낱말은 unknown(짐작해 정하지 않는다 — 허용 여부는 사람이 정한다, 고시 제11조②)
+ */
+export function parseAcceptable(raw: XlsxRaw | undefined): RiskV0Acceptable {
+  if (typeof raw !== "string") return "unknown";
+  const text = raw.replace(/\s+/gu, "");
+  if (!text) return "unknown";
+  if (/조건부/u.test(text)) return "conditional";
+  if (/^(허용)?불가(능)?$|^허용안됨$|^[X×✕✗]$/u.test(text)) return "unacceptable";
+  if (/^(허용)?가능$|^허용$|^[O○◯]$/u.test(text)) return "acceptable";
+  return "unknown";
+}
 
 function original(cell: ExtractedXlsxCell | undefined): CellOriginal {
   if (!cell) return { raw: null };
@@ -531,11 +550,13 @@ export function buildRowDrafts(
       fields: {},
       scale: { likelihood: null, severity: null, riskLevel: null, residualLikelihood: null, residualSeverity: null, residualRiskLevel: null },
       cells: {},
-      hazardIdInFile: null
+      hazardIdInFile: null,
+      acceptable: "unknown"
     };
     for (const column of binding.columns) {
       const cell = byCol.get(column.col);
       if (column.target === "clear") continue;
+      if (column.target === "acceptable") draft.acceptable = parseAcceptable(cell?.raw);
       if (column.target === "hazard_id") {
         const value = typeof cell?.raw === "string" ? cell.raw.trim().toLowerCase() : "";
         draft.hazardIdInFile = UUID_PATTERN.test(value) ? value : null;

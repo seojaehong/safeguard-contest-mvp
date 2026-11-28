@@ -151,3 +151,28 @@ describe("점검 코어 일반화 — trial-core.ts", () => {
     expect(runTrialSheets(sheetsOf([SAMPLE_INFO, sampleExtract()]), TODAY).adopted!.result.contentFindings).toEqual([]);
   });
 });
+
+// 교차시험 261128 C3 — 하인리히형 서식(허용 여부 열 + 허용 행 대책 「현 수준 유지 (허용 가능)」). 값은 합성
+describe("허용 여부 열 — 체험 경로가 묶인 값을 쓴다", () => {
+  const headers = ["No", "유해·위험요인", "빈도", "강도", "위험도", "허용 여부", "감소대책", "개선 후 위험도", "담당자", "개선 예정일"];
+  const rows: XlsxRaw[][] = [
+    [1, "합성 프레스 금형 사이 손 끼임 위험", 3, 5, 15, "불가", "합성 인터록 설치", 5, "합성 보전반장", "2026-12-31"],
+    [2, "합성 통로 바닥 기름 미끄러짐 위험", 1, 2, 2, "허용", "현 수준 유지 (허용 가능)", "", "", ""],
+    [3, "합성 지게차 후진 부딪힘 위험", 2, 3, 6, "", "합성 후방 경보 설치", 3, "합성 물류반장", "2026-12-31"]
+  ];
+  const run = async () => {
+    const { runTrialSheets } = await import("@/lib/risk-v0/trial-core");
+    return runTrialSheets(sheetsOf([sheetInfo("평가표", "A1:J4"), extractOf("평가표", headers, rows)]), TODAY).adopted!.result;
+  };
+
+  it("「허용 여부」 열을 묶고, 허용·불가가 적힌 행은 RQ-R09 를 내지 않는다(빈 칸만 낸다)", async () => {
+    const result = await run();
+    expect(result.binding.columns.find((c) => c.header === "허용 여부")?.target).toBe("acceptable");
+    expect(result.rowFindings.filter((f) => f.ruleId === "RQ-R09").map((f) => (f.target as { anchorRow: number }).anchorRow)).toEqual([4]);
+  });
+
+  it("허용 행의 「현 수준 유지 (허용 가능)」는 조치 없음 결정 — 담당·기한·개선 후 빈칸을 누락으로 보지 않는다", async () => {
+    const result = await run();
+    expect(result.rowFindings.filter((f) => (f.target as { anchorRow: number }).anchorRow === 3)).toEqual([]);
+  });
+});

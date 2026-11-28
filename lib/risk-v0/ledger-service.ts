@@ -733,6 +733,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
               anchor_row: draft.anchor.row,
               anchor_cell: draft.anchor.cell,
               display_order: draft.anchor.row,
+              // 파일의 허용 여부 열이 읽혔을 때만 덮는다(못 읽으면 이월 값 유지)
+              ...(draft.acceptable !== "unknown" ? { acceptable: draft.acceptable } : {}),
               ...(scaleId ? { scale_id: scaleId, method } : {})
             } as Partial<AssessmentRow>)
             .catch((error) => {
@@ -764,7 +766,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
             hazard_text: "",
             current_controls: "",
             method,
-            acceptable: "unknown" as const,
+            acceptable: draft.acceptable,
             ...assessmentColumns(draft.fields, draft.scale, draft.cells)
           })) as Omit<AssessmentRow, "id" | "organization_id" | "site_id">[]
         )
