@@ -1,7 +1,8 @@
 // 내용 품질 점검(RQ-Q01~Q07) — 칸이 채워졌는지(quality.ts)가 아니라 적힌 내용이 형식적이거나 과소평가로 의심되는지를 본다.
 // AI 없음: 낱말 사전(harm-lexicon)·척도 위치(scale-spec.axisPosition)·라이브러리 집계(content-reference, 서버가 주입)뿐이다.
 //   · 전부 warning·근거 없음(basis []) — 경험칙이라 확정을 막지 않는다. 메시지는 「…후보」·「…의심」, 끝은 「확인 필요」.
-//   · 사업장(회차) 단위 지적(Q01·Q03·Q04·Q05)은 행마다 반복하지 않고 1건. 행 단위(Q02·Q06·Q07)는 행마다.
+//   · 사업장(회차) 단위 지적(Q01·Q03·Q05)은 행마다 반복하지 않고 1건. 행 단위(Q02·Q06·Q07)는 행마다.
+//     Q04 는 대책 대부분(80%)이 같으면 회차 1건, 아니면 서로 다른 위험요인 2행 이상에 같은 대책인 행마다.
 //   · 등급 칸 없는 서식(OPS·체크리스트·3단계 수준)은 척도로 판단하는 규칙(Q02·Q05)에서 뺀다. 「추가 조치 없음」·「해당 없음」은 대책 규칙에서 뺀다.
 //   · 응답·메시지에는 우리 어휘(재해형태 이름)만 싣는다. KRAS 코드·원문 문장은 넣지 않는다.
 // ★ 순수 모듈.
@@ -28,8 +29,8 @@ export const COMMON_PREVALENCE = 0.5;
 export const SEVERITY_FLOOR_MIN = 3;
 const MIN_ROWS = 5;
 const DATE_FIELDS = new Set<string>(["due", "completedDate", "verificationDate"]);
-// 서식이 쓰는 「조치 없음」 문구. 새로 넣은 셋(현재의 안전대책 유지·현행 유지·현 상태 유지)은 칸 전체일 때만 — 뒤에 대책이 붙으면 대책으로 본다
-const NO_ACTION = /추가\s*조치\s*없음|현재\s*조치\s*유지|^해당\s*없음$|^(?:현재의?\s*(?:안전\s*)?(?:대책|조치)\s*유지|현행\s*유지|현\s*상태\s*유지)[.\s]*$/u;
+// 서식이 쓰는 「조치 없음」 문구. 새로 넣은 것(현재의 안전대책 유지·현행 유지·현 상태/수준 유지, 꼬리 「(허용 가능)」)은 칸 전체일 때만 — 뒤에 대책이 붙으면 대책으로 본다
+const NO_ACTION = /추가\s*조치\s*없음|현재\s*조치\s*유지|^해당\s*없음$|^(?:현재의?\s*(?:안전\s*)?(?:대책|조치)\s*유지|현행\s*유지|현\s*(?:상태|수준)\s*유지)\s*(?:\(\s*허용\s*가능\s*\))?[.\s]*$/u;
 
 const blank = (v: unknown) => v === null || v === undefined || String(v).trim() === "";
 const norm = (v: unknown) => String(v ?? "").trim();
@@ -146,13 +147,30 @@ export function evaluateContentQuality(rows: readonly QualityRowInput[], scales:
     }
   }
 
-  // ── RQ-Q04 감소대책이 거의 모두 같은 문장(회차) ──
-  const measures = rows.map((r) => norm(r.fields.controlMeasure)).filter((m) => m && !NO_ACTION.test(m) && squash(m));
-  if (measures.length >= MIN_ROWS) {
-    const counts = new Map<string, number>();
-    for (const m of measures) counts.set(squash(m), (counts.get(squash(m)) ?? 0) + 1);
-    const top = Math.max(...counts.values());
-    if (top / measures.length >= 0.8) add("RQ-Q04", cycle, `감소대책이 적힌 ${measures.length}행 가운데 ${top}행이 같은 문장입니다 — 위험요인마다 대책을 따로 정했는지 확인 필요`);
+  // ── RQ-Q04 감소대책이 같은 문장 — 거의 모두 같으면 회차 1건, 아니면 서로 다른 위험요인 2행 이상에 같은 문장인 행마다 ──
+  const measured = rows.filter((r) => {
+    const m = norm(r.fields.controlMeasure);
+    return m && !NO_ACTION.test(m) && squash(m);
+  });
+  if (measured.length >= MIN_ROWS) {
+    const groups = new Map<string, QualityRowInput[]>();
+    for (const r of measured) {
+      const key = squash(r.fields.controlMeasure);
+      groups.set(key, [...(groups.get(key) ?? []), r]);
+    }
+    const top = Math.max(...[...groups.values()].map((g) => g.length));
+    if (top / measured.length >= 0.8) add("RQ-Q04", cycle, `감소대책이 적힌 ${measured.length}행 가운데 ${top}행이 같은 문장입니다 — 위험요인마다 대책을 따로 정했는지 확인 필요`);
+    else {
+      for (const group of groups.values()) {
+        if (group.length < 2 || new Set(group.map((r) => squash(r.fields.hazard))).size < 2) continue;
+        for (const r of group) {
+          const others = group.filter((o) => o !== r);
+          const numbered = others.filter((o) => o.anchorRow).map((o) => o.anchorRow);
+          const list = [numbered.length ? `${numbered.join("·")}행` : "", others.length > numbered.length ? "추가한 행" : ""].filter(Boolean).join("·");
+          add("RQ-Q04", targetOf(r), `${where(r)}: 감소대책이 ${list}과 같은 문장이에요. 위험요인이 다른데 대책이 같아요 — 위험요인마다 맞는 대책을 따로 정했는지 확인 필요`, "controlMeasure");
+        }
+      }
+    }
   }
 
   // ── RQ-Q05 개선 후 위험성이 전부 같음(회차) — 빈도·강도 척도만(3단계에서 전부 「하」는 정상 결과) ──
