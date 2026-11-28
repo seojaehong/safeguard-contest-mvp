@@ -267,4 +267,43 @@ describe("이월 + 재업로드 병합", () => {
     expect(rows).toHaveLength(4);
     expect(rows.every((a) => carriedIds.has(a.id) && a.anchor_row !== null && a.source_file_id === r2.sourceFile.id && a.carried_from_assessment_id)).toBe(true);
   });
+
+  // 전 회차에서 사람이 「허용 가능」으로 정해 확정 → 이월 → 내려받은 파일을 다시 올린다.
+  // 허용 열이 없는 옛 서식이면 종전 값을 지키고, 허용 열이 묶였는데 이번 칸이 비었거나 못 읽으면 종전 값을 쓰지 않고 unknown(확인 대상)
+  async function carriedThenReupload(acceptableCol: string | null) {
+    const ctx = setup();
+    const c1 = ((await ctx.api(USER_A, "POST", "cycles", { ...A, cycleLabel: "2026 정기", assessmentType: "regular" })).body.cycle as { id: string }).id;
+    const reg = await upload(ctx, USER_A, A, c1, original());
+    const r = reg.body as unknown as { sourceFile: { id: string }; proposals: { binding: { headerRows: number[]; dataStartRow: number; dataEndRow: number; columns: { col: string; target: string }[] } }[] };
+    const decisions = [
+      { name: "합성 작업", status: "adopted" },
+      { name: "Sheet1", status: "excluded", reason: "척도표" }
+    ];
+    expect((await ctx.api(USER_A, "POST", "bindings", { ...A, sourceFileId: r.sourceFile.id, sheet: "합성 작업", ...r.proposals[0].binding, sheetDecisions: decisions })).status).toBe(201);
+    for (const row of ctx.ledger.tables.assessments.filter((a) => a.cycle_id === c1)) {
+      expect((await ctx.api(USER_A, "PATCH", `assessments/${row.id}`, { ...A, acceptable: "acceptable" })).status).toBe(200);
+    }
+    expect((await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId: c1, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자", overrideReason: "합성 사유" })).status).toBe(200);
+    const exp = (await ctx.api(USER_A, "POST", "exports", { ...A, cycleId: c1 })).body as unknown as { download: { url: string } };
+    const c2 = ((await ctx.api(USER_A, "POST", "cycles", { ...A, cycleLabel: "2027 수시", assessmentType: "ad_hoc", previousCycleId: c1 })).body.cycle as { id: string }).id;
+    expect((await ctx.api(USER_A, "POST", "carryover", { ...A, cycleId: c2 })).body).toMatchObject({ carried: 4 });
+    expect(ctx.ledger.tables.assessments.filter((a) => a.cycle_id === c2).every((a) => a.acceptable === "acceptable")).toBe(true);
+
+    const r2 = (await upload(ctx, USER_A, A, c2, ctx.mem.get(exp.download.url))).body as unknown as typeof r;
+    const binding = r2.proposals[0].binding;
+    const columns = acceptableCol ? binding.columns.map((c) => (c.col === acceptableCol ? { ...c, target: "acceptable" } : c)) : binding.columns;
+    const saved = await ctx.api(USER_A, "POST", "bindings", { ...A, sourceFileId: r2.sourceFile.id, sheet: "합성 작업", ...binding, columns, sheetDecisions: decisions });
+    expect(saved.status).toBe(201);
+    expect(saved.body).toMatchObject({ mergedIntoCarried: 4 });
+    return ctx.ledger.tables.assessments.filter((a) => a.cycle_id === c2).map((a) => a.acceptable);
+  }
+
+  it("허용 열 자체가 없는 옛 서식 — 이월 행의 종전 허용 여부를 그대로 둔다", async () => {
+    expect(await carriedThenReupload(null)).toEqual(Array(4).fill("acceptable"));
+  });
+
+  it("허용 열이 묶였는데 이번 칸이 비었으면 종전 값을 쓰지 않고 unknown(검수 astra 7)", async () => {
+    // M(완료일) 열은 자료 행이 모두 빈 칸 — 허용 여부 열로 묶는다
+    expect(await carriedThenReupload("M")).toEqual(Array(4).fill("unknown"));
+  });
 });

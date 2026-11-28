@@ -3,6 +3,7 @@
 // 화면 문구에는 내부 값(enum·영문 키)을 내보내지 않는다 — 이름은 TARGET_LABEL 로만.
 import { AXIS_LABEL, isContentFinding, type QualityFinding } from "@/lib/risk-v0/quality";
 import type { CycleRow } from "@/lib/risk-v0/ledger-store";
+import type { RiskV0Acceptable } from "@/lib/risk-v0/row";
 import { columnReading, LEDGER_FIELDS, SCALE_AXES, type LedgerField, type ScaleAxis, type TargetKey } from "@/lib/risk-v0/sheet-binding";
 
 const FIELD_LABEL: Record<LedgerField, string> = {
@@ -37,6 +38,21 @@ export const TARGET_LABEL: Record<TargetKey, string> = {
   ...(Object.fromEntries(LEDGER_FIELDS.map((f) => [`field:${f}`, FIELD_LABEL[f]])) as Record<`field:${LedgerField}`, string>),
   ...(Object.fromEntries(SCALE_AXES.map((a) => [`scale:${a}`, `척도 · ${AXIS_LABEL[a]}`])) as Record<`scale:${ScaleAxis}`, string>)
 };
+
+// ── 0 허용 여부 칸 ──
+
+/** 원장 허용 여부(RISK_V0_ACCEPTABLE) 선택지 — 파일에서 읽은 「조건부」도 고를 수 있어야 한다. 화면에는 이름만 */
+export const ACCEPTABLE_OPTIONS: readonly { key: RiskV0Acceptable; label: string }[] = [
+  { key: "unknown", label: "미정" },
+  { key: "acceptable", label: "허용 가능" },
+  { key: "conditional", label: "조건부 허용" },
+  { key: "unacceptable", label: "허용 불가" }
+];
+
+/** 확정 회차 표시 글자. 모르는 값은 영문 값 대신 「미정」 */
+export function acceptableLabel(key: string): string {
+  return ACCEPTABLE_OPTIONS.find((o) => o.key === key)?.label ?? "미정";
+}
 
 // ── 1 회차 기본 이름 ──
 

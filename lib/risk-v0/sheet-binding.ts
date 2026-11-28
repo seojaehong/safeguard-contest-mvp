@@ -174,7 +174,10 @@ const TO_RESIDUAL: Partial<Record<TargetKey, TargetKey>> = {
 export function suggestTarget(header: string): TargetKey {
   const parts = header.split(" / ");
   const last = matchRules(parts[parts.length - 1]);
-  if (last && TO_RESIDUAL[last] && parts.slice(0, -1).some((p) => RESIDUAL_CONTEXT.test(squeeze(p)))) return TO_RESIDUAL[last]!;
+  const residualAbove = parts.slice(0, -1).some((p) => RESIDUAL_CONTEXT.test(squeeze(p)));
+  if (last && TO_RESIDUAL[last] && residualAbove) return TO_RESIDUAL[last]!;
+  // 개선 후 허용 여부는 원장에 칸이 없다 — 현재 허용 여부로 묶지 않는다(원값은 cells 에 남는다)
+  if (last === "acceptable" && residualAbove) return "unbound";
   return last ?? matchRules(header) ?? "unbound";
 }
 
@@ -451,12 +454,26 @@ function preferSentenceHazard(columns: ColumnBinding[], extract: ExtractXlsxRows
   return columns.map((c) => (c.target === "field:hazard" && c !== chosen ? { ...c, target: "unbound" } : c));
 }
 
+/**
+ * 허용 여부 열은 본 표(위험요인 열에서 머리글이 빈 열 없이 이어지는 범위) 안에서만 받는다.
+ * 빈 열로 떨어진 오른쪽 판정 기준표(「점수 | 등급 | 허용 여부」)의 열을 묶으면 평가 행마다 같은 행 기준표 글자가 허용 여부로 실린다.
+ */
+function besideTableAcceptable(columns: ColumnBinding[]): ColumnBinding[] {
+  const hazard = columns.findIndex((c) => c.target === "field:hazard");
+  if (hazard === -1) return columns;
+  let from = hazard;
+  let to = hazard;
+  while (from > 0 && columns[from - 1].header !== "") from--;
+  while (to < columns.length - 1 && columns[to + 1].header !== "") to++;
+  return columns.map((c, i) => (c.target === "acceptable" && (i < from || i > to) ? { ...c, target: "unbound" } : c));
+}
+
 /** 머리행을 사람이 바꿨을 때 열 머리·후보를 다시 만든다 */
 export function bindingForHeaderRows(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult, headerRows: number[]): SheetBinding & { score: number } {
   const lastCol = lastColumn(sheet, extract);
   const headers = columnHeaders(extract, headerRows, lastCol);
   const dataStartRow = headerRows[headerRows.length - 1] + 1;
-  const suggested = Object.entries(headers).map(([col, header]) => ({ col, header, target: suggestTarget(header) }));
+  const suggested = besideTableAcceptable(Object.entries(headers).map(([col, header]) => ({ col, header, target: suggestTarget(header) })));
   // 표 폭에서 되쓰기 ID 열(인쇄 범위 밖 오른쪽)은 뺀다 — 내려받은 파일을 다시 올려도 처음 올린 파일과 같은 행을 고른다
   const titled = suggested.filter((c) => c.header !== "" && c.target !== "hazard_id");
   const shape: TableShape = {
@@ -586,15 +603,21 @@ export type RowDraft = {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
 /**
- * 허용 여부 칸 글자 → 원장 값. 부정을 먼저 본다(「허용 불가」에 「허용」, 「불가능」에 「가능」이 들어 있다).
- * 빈 칸·모르는 낱말은 unknown(짐작해 정하지 않는다 — 허용 여부는 사람이 정한다, 고시 제11조②)
+ * 허용 여부 칸 글자 → 원장 값. 체크 칸 표기(☐허용 ☑불가)는 체크된 낱말로 먼저 읽는다(readCheckbox — 못 가르면 unknown).
+ * 불가를 가장 먼저 본다(「허용 불가(조건부 작업중지)」·「조건부 허용 불가」는 불가 — 조건부 작업 = 허용 불가인 채 작업).
+ * 조건부는 칸 전체가 「조건부(허용)(가능)」일 때만. 빈 칸·모르는 낱말은 unknown(짐작해 정하지 않는다 — 허용 여부는 사람이 정한다, 고시 제11조②)
  */
+const CHECK_GLYPH = /[☑■▣✔✓□☐]/u;
+
 export function parseAcceptable(raw: XlsxRaw | undefined): RiskV0Acceptable {
-  if (typeof raw !== "string") return "unknown";
-  const text = raw.replace(/\s+/gu, "");
-  if (!text) return "unknown";
-  if (/조건부/u.test(text)) return "conditional";
-  if (/^(허용)?불가(능)?$|^허용안됨$|^[X×✕✗]$/u.test(text)) return "unacceptable";
+  const read = readCheckbox(raw ?? null);
+  if (typeof read !== "string") return "unknown";
+  const text = read.replace(/\s+/gu, "");
+  // 체크 칸을 가르지 못한 글자(낱말 띄어쓰기로 칸 수가 안 맞음·한 칸뿐)는 짐작하지 않는다
+  if (!text || CHECK_GLYPH.test(text)) return "unknown";
+  // 「불가(Ⅳ)」·「X (불가)」는 불가. 「판단 불가」·「불가피」·「불가 아님」은 허용 판정이 아니다
+  if (/(?<!판단)불가(?!피|아님)|허용안됨/u.test(text) || /^[X×✕✗]$/u.test(text)) return "unacceptable";
+  if (/^조건부(허용)?(가능)?$/u.test(text)) return "conditional";
   if (/^(허용)?가능$|^허용$|^[O○◯]$/u.test(text)) return "acceptable";
   return "unknown";
 }

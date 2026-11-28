@@ -64,5 +64,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "/tools/risk-ledger B1-① 회차 만들기 평가 종류 선택(최초·정기·수시·상시)·회차 고르기 칸 종류 표시·자동 회차 이름 종류 반영(RiskLedgerWorkspace) — 플래그 뒤, 기존 라우트 화면 변화 없음. 브라우저 매트릭스 미재생성, 병합 전 재생성",
     "recordedAt": "2026-11-28"
+  },
+  {
+    "sourceIdentity": "a39d884c427bb6922c2ea509c2ff076331c27f0468cc907c53920c53b4e2524a",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger 허용 여부 고르기 칸에 「조건부 허용」 추가·확정 회차 표시를 공용 이름표(result-view.acceptableLabel)로(RiskLedgerWorkspace) — 플래그 뒤, 기존 라우트 화면 변화 없음. 브라우저 매트릭스 미재생성, 병합 전 재생성",
+    "recordedAt": "2026-11-28"
   }
 ]

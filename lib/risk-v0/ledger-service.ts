@@ -714,6 +714,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       );
       const merged: AssessmentRow[] = [];
       const fresh: number[] = [];
+      const acceptableBound = binding.columns.some((c) => c.target === "acceptable");
       for (const [index, draft] of drafts.entries()) {
         const carried = match.rows[index].hazardId ? carriedByHazard.get(match.rows[index].hazardId!) : undefined;
         if (!carried) {
@@ -733,8 +734,9 @@ export function createLedgerService(deps: LedgerServiceDeps) {
               anchor_row: draft.anchor.row,
               anchor_cell: draft.anchor.cell,
               display_order: draft.anchor.row,
-              // 파일의 허용 여부 열이 읽혔을 때만 덮는다(못 읽으면 이월 값 유지)
-              ...(draft.acceptable !== "unknown" ? { acceptable: draft.acceptable } : {}),
+              // 허용 여부 열이 묶였으면 이번 파일 값을 쓴다 — 비었거나 못 읽은 칸은 종전 값이 아니라 unknown(확인 대상).
+              // 허용 열 자체가 없는 옛 서식만 이월 값을 그대로 둔다
+              ...(acceptableBound ? { acceptable: draft.acceptable } : {}),
               ...(scaleId ? { scale_id: scaleId, method } : {})
             } as Partial<AssessmentRow>)
             .catch((error) => {

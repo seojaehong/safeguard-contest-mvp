@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { ACTION_STATUS_LABELS, type ActionStatus } from "@/lib/risk-v0/action-status";
 import { PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
 import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
-import { ASSESSMENT_TYPE_LABEL, ASSESSMENT_TYPES, basisCountOf, CONTENT_FINDING_NOTE, CONTENT_FINDING_TITLE, cycleOptionText, defaultCycleLabel, newCycleRequest, placeOf, readingChecks, resultHeadline, splitContentFindings, TARGET_LABEL, usageWarningCount, type AssessmentType } from "@/lib/risk-v0/result-view";
+import { ACCEPTABLE_OPTIONS, acceptableLabel, ASSESSMENT_TYPE_LABEL, ASSESSMENT_TYPES, basisCountOf, CONTENT_FINDING_NOTE, CONTENT_FINDING_TITLE, cycleOptionText, defaultCycleLabel, newCycleRequest, placeOf, readingChecks, resultHeadline, splitContentFindings, TARGET_LABEL, usageWarningCount, type AssessmentType } from "@/lib/risk-v0/result-view";
 import { TARGET_KEYS, type TargetKey } from "@/lib/risk-v0/sheet-binding";
+import type { RiskV0Acceptable } from "@/lib/risk-v0/row";
 import { suggestScale, type ScaleSuggestion, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import { READ_FAIL_NEXT, readFailReason } from "@/lib/risk-v0/usage-reasons";
 import { funnelClock, usageSessionId, type UsagePayload } from "@/lib/risk-v0/usage-client";
@@ -32,7 +33,7 @@ const TARGET_OPTIONS: { value: TargetKey; label: string }[] = (["unbound", ...TA
 type Site = { id: string; name: string };
 type Org = { id: string; name: string; sites: Site[] };
 type Cycle = { id: string; cycle_label: string; status: string; assessment_type: string; conducted_from?: string | null; conducted_to?: string | null; person_in_charge?: string | null };
-type Acceptable = "acceptable" | "unacceptable" | "unknown";
+type Acceptable = RiskV0Acceptable;
 type DecisionItem = { id: string; assessment_id: string | null; meeting_kind: "pre" | "final" | null; meeting_on: string | null; status: string; decision: string; confirmed_by_name: string; basis: string };
 type Column = { col: string; header: string; target: TargetKey };
 type RowRef = { row: number; reason: string };
@@ -56,11 +57,6 @@ type ActionItem = { id: string; assessment_id: string; measure: string; owner: s
 type ParticipationItem = { id: string; stage: string; method: string; held_at: string; participant_count: number; participant_roles: string };
 type SharingItem = { id: string; timing: string; method: string; shared_at: string; audience: string; audience_count: number | null };
 
-const ACCEPTABLE_OPTIONS: { key: Acceptable; label: string }[] = [
-  { key: "unknown", label: "미정" },
-  { key: "acceptable", label: "허용 가능" },
-  { key: "unacceptable", label: "허용 불가" }
-];
 // 회의 결정(FR-06) — 013 ra_decisions.status 네 값. 허용 여부와는 따로 입력한다(결정에서 허용 여부를 추론하지 않는다).
 const DECISION_STATUSES = [
   { key: "adopted", label: "채택" },
@@ -757,7 +753,7 @@ export function RiskLedgerWorkspace() {
                           {ACCEPTABLE_OPTIONS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
                         </select>
                       ) : (
-                        labelOf(ACCEPTABLE_OPTIONS, a.acceptable)
+                        acceptableLabel(a.acceptable)
                       )}
                     </td>
                     <td>{a.fields.owner}</td>

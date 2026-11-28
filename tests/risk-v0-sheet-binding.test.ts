@@ -452,6 +452,56 @@ describe("허용 여부 열(교차시험 261128 C3)", () => {
     expect(buildRowDrafts(extract, unbound, { fileSha256: FILE_SHA, adoptedRows: [2, 3] }).map((d) => d.acceptable)).toEqual(["unknown", "unknown"]);
   });
 
+  it("불가 판정을 조건부보다 먼저 본다 — 조건부는 칸 전체가 조건부(허용)(가능)일 때만(검수 fable 8)", () => {
+    expect(parseAcceptable("허용 불가(조건부 작업중지)")).toBe("unacceptable");
+    expect(parseAcceptable("조건부 허용 불가")).toBe("unacceptable");
+    expect(parseAcceptable("조건부")).toBe("conditional");
+    expect(parseAcceptable("조건부 허용")).toBe("conditional");
+    expect(parseAcceptable("조건부 허용 가능")).toBe("conditional");
+    expect(parseAcceptable("조건부 검토 중")).toBe("unknown");
+  });
+
+  it("체크 칸 표기(☐허용 ☑불가)는 체크된 낱말로 읽는다 — 아무것도·둘 다 체크면 unknown(검수 astra 7)", () => {
+    expect(parseAcceptable("☐허용 ☑불가")).toBe("unacceptable");
+    expect(parseAcceptable("☑허용 ☐불가")).toBe("acceptable");
+    expect(parseAcceptable("☑ 허용  □ 불가")).toBe("acceptable");
+    expect(parseAcceptable("☐허용 ☐불가")).toBe("unknown");
+    expect(parseAcceptable("☑허용 ☑불가")).toBe("unknown");
+    // 칸 수와 낱말 수가 안 맞아 가르지 못한 표기·한 칸뿐인 표기는 글자 속 「불가」로 짐작하지 않는다
+    expect(parseAcceptable("☑허용 가능 ☐허용 불가")).toBe("unknown");
+    expect(parseAcceptable("☐허용 ☑조건부 허용 ☐불가")).toBe("unknown");
+    expect(parseAcceptable("☐불가")).toBe("unknown");
+  });
+
+  it("「불가」가 든 판정 글자는 불가, 판정이 아닌 「판단 불가」·「불가피」·「불가 아님」은 unknown", () => {
+    expect(["불가(Ⅳ)", "X (불가)", "허용 불가 (즉시 개선)"].map(parseAcceptable)).toEqual(Array(3).fill("unacceptable"));
+    expect(["판단 불가", "불가피한 작업", "불가 아님"].map(parseAcceptable)).toEqual(Array(3).fill("unknown"));
+  });
+
+  it("위 칸이 개선 후·잔여 문맥이면 허용 여부 열을 현재 허용 여부로 묶지 않는다(검수 fable 9)", () => {
+    expect(suggestTarget("개선 후 / 허용 여부")).toBe("unbound");
+    expect(suggestTarget("개선 후 위험성 / 허용 여부")).toBe("unbound");
+    expect(suggestTarget("잔여 위험 / 허용 여부")).toBe("unbound");
+    expect(suggestTarget("현재 위험성 / 허용 여부")).toBe("acceptable");
+  });
+
+  it("옆에 빈 열로 떨어진 판정 기준표의 「허용 여부」 열은 묶지 않는다 — 본 표 연속 열만(검수 opus 3)", () => {
+    const side = flatExtract(
+      ["유해위험요인", "위험도", "감소대책", "", "점수", "등급", "허용 여부"],
+      [
+        ["합성 위험 문장 일", 12, "현 상태 유지", null, "1~3", "낮음", "허용"],
+        ["합성 위험 문장 이", 4, "합성 대책", null, "4~6", "보통", "불가"]
+      ]
+    );
+    const binding = proposeSheetBinding(side.info, side.extract);
+    expect(binding.columns.find((c) => c.col === "G")?.target).toBe("unbound");
+    expect(binding.columns.some((c) => c.target === "acceptable")).toBe(false);
+    expect(buildRowDrafts(side.extract, binding, { fileSha256: FILE_SHA, adoptedRows: [2, 3] }).map((d) => d.acceptable)).toEqual(["unknown", "unknown"]);
+    // 본 표 안에 붙은 허용 여부 열은 그대로 묶는다
+    const inside = flatExtract(["유해위험요인", "위험도", "허용 여부"], [["합성 위험 문장 일", 12, "불가"]]);
+    expect(proposeSheetBinding(inside.info, inside.extract).columns.find((c) => c.col === "C")?.target).toBe("acceptable");
+  });
+
   it("허용 여부 열은 하나만 — 두 번이면 검증이 거부한다", () => {
     const { info, extract } = flatExtract(["유해위험요인", "허용 여부"], [["합성 위험 문장 일", "불가"]]);
     const b = proposeSheetBinding(info, extract);
