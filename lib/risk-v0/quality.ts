@@ -124,9 +124,30 @@ export type QualityRuleId = (typeof QUALITY_RULE_IDS)[number];
 const blank = (value: unknown) => value === null || value === undefined || String(value).trim() === "";
 const DATE = /^(\d{4})[-./](\d{1,2})[-./](\d{1,2})\.?$/u;
 
-/** 'YYYY-MM-DD'·'YYYY.MM.DD'·'YYYY/M/D' → 'YYYY-MM-DD'. 그 밖은 null(날짜로 읽지 않는다) */
+// 엔진이 엑셀 날짜 칸을 주는 모양 「2026-12-31T00:00:00.000Z」(시각·시간대 붙은 ISO)
+const ISO_INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/u;
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+/** ISO 시각 → KST 연월일. UTC 자정(엑셀 날짜 칸)과 시간대 없는 표기는 적힌 날짜 그대로, 그 밖의 시각은 KST 로 옮긴 날짜 */
+function isoInstantToKstDate(text: string): string | null {
+  const match = ISO_INSTANT.exec(text);
+  if (!match) return null;
+  const [, y, m, d, hh, mm, ss, zone] = match;
+  const written = `${y}-${m}-${d}`;
+  const check = new Date(`${written}T00:00:00Z`);
+  if (Number.isNaN(check.getTime()) || check.toISOString().slice(0, 10) !== written) return null;
+  const utcMidnight = (zone === "Z" || zone === "+00:00" || zone === "+0000") && hh === "00" && mm === "00" && (ss ?? "00") === "00";
+  if (!zone || utcMidnight) return written;
+  const instant = new Date(text);
+  if (Number.isNaN(instant.getTime())) return null;
+  return new Date(instant.getTime() + KST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/** 'YYYY-MM-DD'·'YYYY.MM.DD'·'YYYY/M/D'·엔진 ISO('…T00:00:00.000Z') → 'YYYY-MM-DD'(KST). 그 밖은 null(날짜로 읽지 않는다) */
 export function parseLooseDate(value: unknown): string | null {
-  const match = DATE.exec(String(value ?? "").trim());
+  const text = String(value ?? "").trim();
+  if (text.includes("T")) return isoInstantToKstDate(text);
+  const match = DATE.exec(text);
   if (!match) return null;
   const [, y, m, d] = match;
   const iso = `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;

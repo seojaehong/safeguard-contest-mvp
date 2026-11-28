@@ -272,6 +272,36 @@ describe("품질 점검(FR-12) — 결정적 규칙", () => {
     expect(parseLooseDate("2026-02-30")).toBeNull();
     expect(parseLooseDate("연내")).toBeNull();
   });
+
+  // 엔진(extract_xlsx_rows_bytes)은 엑셀 날짜 칸을 UTC 자정 ISO 로 준다(교차시험 261128 가람정밀 P열)
+  it("parseLooseDate — 엔진 ISO 날짜를 KST 연월일로 읽는다(UTC 자정 표기는 그 날짜 그대로)", () => {
+    expect(parseLooseDate("2026-12-31T00:00:00.000Z")).toBe("2026-12-31");
+    expect(parseLooseDate("2026-12-31T00:00:00Z")).toBe("2026-12-31");
+    expect(parseLooseDate("2026-12-30T15:00:00.000Z")).toBe("2026-12-31");
+    expect(parseLooseDate("2026-12-31T00:00:00+09:00")).toBe("2026-12-31");
+    expect(parseLooseDate("2026-02-30T00:00:00.000Z")).toBeNull();
+    expect(parseLooseDate("즉시")).toBeNull();
+  });
+
+  it("ISO 기한이 지났으면 RQ-R08, 「즉시」는 계속 RQ-R10", () => {
+    const past = clean();
+    past.actions = [];
+    past.rows[0].fields.due = "2026-11-20T00:00:00.000Z";
+    const found = evaluateQuality(past);
+    expect(found.filter((f) => f.ruleId === "RQ-R08").map((f) => f.message)).toEqual(["6행: 감소대책 기한(2026-11-20)이 지났는데 완료일·확인 일자가 없습니다. 확인 필요"]);
+    expect(found.some((f) => f.ruleId === "RQ-R10")).toBe(false);
+
+    const future = clean();
+    future.actions = [];
+    future.rows[0].fields.due = "2026-12-31T00:00:00.000Z";
+    expect(ids(future).has("RQ-R08")).toBe(false);
+    expect(ids(future).has("RQ-R10")).toBe(false);
+
+    const now = clean();
+    now.actions = [];
+    now.rows[0].fields.due = "즉시";
+    expect(ids(now).has("RQ-R10")).toBe(true);
+  });
 });
 
 describe("확정 정책(PRD §13-2 미결 — 설정 하나로 바꾼다)", () => {
