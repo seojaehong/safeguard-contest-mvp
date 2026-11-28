@@ -10,3 +10,4 @@
 - 외부 연동은 전부 `mode: mock|live|fallback` + `status.detail` 문자열 패턴 (lib/types.ts AskResponse).
 - 검증 명령 (Windows Git Bash): `npm.cmd test` / `npm.cmd run typecheck` / `npm.cmd run build`.
 - 위험성평가 품질 규칙(`lib/risk-v0/quality.ts`)을 더하면 `QUALITY_RULE_IDS`와 `tests/risk-v0-quality.test.ts`의 `POSITIVE` 양성 표본을 함께 더한다(표가 규칙 전부를 덮는지 시험이 센다). 메시지는 「확인 필요」로 끝낸다. 척도의 허용 경계·구간은 `QualityScaleInput.spec`(원장 = `specFromRow`, 체험 = 내장 `BUILTIN_SPECS`)에서 읽고, 내장 척도에 경계 숫자를 새로 넣지 않는다(사업장이 정한다).
+- 시트 행 분류(`lib/risk-v0/sheet-binding.ts` `classifyRows`)는 넷째 인자로 시트 병합(`info.merges`)을 받아야 공정 구획 제목 행(위험요인 열과 위험성 열을 한 칸으로 덮는 병합)을 뺀다. 새 호출처도 병합을 넘긴다. 시험 합성 입력은 빈 행을 추출에서 빼고, 병합 칸은 엔진처럼 같은 글자를 `mergedFrom` 으로 복제한 모양과 null 모양 둘 다 본다.

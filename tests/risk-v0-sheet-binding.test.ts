@@ -11,6 +11,7 @@ import {
   validateSheetBinding,
   type SheetBinding
 } from "@/lib/risk-v0/sheet-binding";
+import { runTrialSheets } from "@/lib/risk-v0/trial-core";
 import { FILE_SHA, SCALE_SHEET, TWO_TIER_SHEET, twoTierExtract } from "./fixtures/risk-v0/two-tier-extract";
 
 describe("머리글 사전 — 결정적 후보(사람이 확정)", () => {
@@ -182,6 +183,90 @@ describe("자료 끝 — 끝의 바닥글(표 폭 절반 이상 가로 병합 �
     const rows = classifyRows(extract, proposal, 10);
     expect(rows.adopted).toEqual([2, 3, 4]);
     expect(rows.outside.map((o) => o.row)).toEqual([6, 7, 8, 9, 10]);
+  });
+
+  // 검수 회귀(fable 1·6번) — 빈 행 + 표 전폭 병합 「■ 2공정 용접」 같은 공정 구획 제목 아래에 평가 행이 이어지는 서식
+  const SECTIONED: (string | number | null)[][] = [
+    ["합성 1공정 위험 일", 9, "합성 대책", "2026-12-31"],
+    ["합성 1공정 위험 이", 4, "합성 대책", "2026-12-31"],
+    [null, null, null, null],
+    ["■ 2공정 용접", null, null, null],
+    ["합성 2공정 위험 일", 12, "합성 대책", "2026-12-31"],
+    ["합성 2공정 위험 이", 16, "합성 대책", "2026-12-31"],
+    [null, null, null, null],
+    ["■ 3공정 도장", null, null, null],
+    ["합성 3공정 위험 일", 20, "합성 대책", "2026-12-31"]
+  ];
+  const SECTION_HEADERS = ["유해위험요인", "위험성", "감소대책", "기한"];
+  /** 빈 행은 추출에서 빼고(엔진과 같게), mergedFrom=true 면 병합 칸에 엔진처럼 같은 글자를 mergedFrom 으로 복제한다 */
+  function sectionedSheet(rows: (string | number | null)[][], merges: string[], mergedFrom: boolean, startCol = 1) {
+    const headers = [...Array.from({ length: startCol - 1 }, (_, i) => String.fromCharCode(65 + i)), ...SECTION_HEADERS];
+    const cols = headers.map((_, i) => String.fromCharCode(65 + i));
+    const titleRows = new Map(merges.map((m) => [Number(m.match(/\d+/u)?.[0]), m]));
+    const extract: ExtractXlsxRowsResult = {
+      ok: true,
+      sheet: "합성",
+      headers,
+      warnings: [],
+      rows: rows
+        .map((r, i) => {
+          const rowNumber = i + 2;
+          const values = [...Array.from({ length: startCol - 1 }, () => null), ...r];
+          const title = mergedFrom && titleRows.has(rowNumber) ? values[startCol - 1] : null;
+          return {
+            rowNumber,
+            cells: Object.fromEntries(
+              cols.map((c, j) => {
+                const merged = title !== null && j > startCol - 1;
+                return [headers[j], merged ? { cell: `${c}${rowNumber}`, raw: title, mergedFrom: `${cols[startCol - 1]}${rowNumber}` } : { cell: `${c}${rowNumber}`, raw: values[j] }];
+              })
+            )
+          };
+        })
+        .filter((r) => Object.values(r.cells).some((c) => c.raw !== null))
+    };
+    const info = { name: "합성", dims: `A1:${cols[cols.length - 1]}${rows.length + 1}`, merges };
+    return { info, extract };
+  }
+
+  it("공정 구획 제목 아래가 평가 행이면 끊지 않고, 구획 제목 행은 평가 행으로 채택하지 않는다", () => {
+    for (const mergedFrom of [false, true]) {
+      const { info, extract } = sectionedSheet(SECTIONED, ["A5:D5", "A9:D9"], mergedFrom);
+      const proposal = proposeSheetBinding(info, extract);
+      expect(proposal.dataEndRow).toBe(10);
+      const rows = classifyRows(extract, proposal, 10, info.merges);
+      expect(rows.adopted).toEqual([2, 3, 6, 7, 10]);
+      expect(rows.excluded.map((e) => e.row)).toEqual([4, 5, 8, 9]);
+      const trial = runTrialSheets([{ info, extract }], "2026-11-28");
+      expect(trial.adopted?.result.rowCount).toBe(5);
+    }
+  });
+
+  it("구획 제목은 지나가고 끝에 붙은 판정 기준표에서만 끊는다", () => {
+    const rows = [...SECTIONED, [null, null, null, null], ["■ 판정 기준", null, null, null], ["위험성 점수", "등급", "허용 여부", "조치 기준"], ["1~3", "낮음", "허용", "현재 조치 유지"]];
+    const { info, extract } = sectionedSheet(rows, ["A5:D5", "A9:D9", "A12:D12"], true);
+    const proposal = proposeSheetBinding(info, extract);
+    expect(proposal.dataEndRow).toBe(10);
+    const classified = classifyRows(extract, proposal, 14, info.merges);
+    expect(classified.adopted).toEqual([2, 3, 6, 7, 10]);
+    expect(classified.outside.map((o) => o.row)).toEqual([12, 13, 14]);
+  });
+
+  it("표가 B열에서 시작해도 머리글 폭 전체를 덮는 제목 아래 기준표는 자료가 아니다", () => {
+    const rows = [
+      ["합성 위험 문장 일", 9, "합성 대책", "2026-12-31"],
+      ["합성 위험 문장 이", 4, "합성 대책", "2026-12-31"],
+      [null, null, null, null],
+      ["■ 판정 기준", null, null, null],
+      ["위험성 점수", "등급", "허용 여부", "조치 기준"],
+      ["1~3", "낮음", "허용", "현재 조치 유지"]
+    ];
+    const { info, extract } = sectionedSheet(rows, ["B5:E5"], true, 2);
+    const proposal = proposeSheetBinding(info, extract);
+    expect(proposal.dataEndRow).toBe(3);
+    const classified = classifyRows(extract, proposal, 7, info.merges);
+    expect(classified.adopted).toEqual([2, 3]);
+    expect(classified.outside.map((o) => o.row)).toEqual([5, 6, 7]);
   });
 
   it("넓은 병합이 없으면 지금처럼 시트 끝을 자료 끝으로 둔다", () => {

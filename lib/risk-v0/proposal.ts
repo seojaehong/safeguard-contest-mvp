@@ -33,7 +33,7 @@ export function proposeFromExtract(
   const binding = options.binding ?? proposeSheetBinding(info, data);
   const warnings = options.warnings ?? [];
   const lastRow = lastRowOf(info, data);
-  const rows = classifyRows(data, binding, lastRow);
+  const rows = classifyRows(data, binding, lastRow, info.merges ?? []);
   const samples: Record<string, XlsxRaw[]> = {};
   const sampleRows = data.rows.filter((r) => rows.adopted.includes(r.rowNumber)).slice(0, 3);
   for (const column of binding.columns) {

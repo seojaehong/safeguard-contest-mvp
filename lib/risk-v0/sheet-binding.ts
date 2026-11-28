@@ -272,7 +272,28 @@ function mergeBounds(merge: string): { from: { col: string; row: number }; to: {
  * 끝에서 위로 올라가며 바닥글 행과 빈 행(작업자 행 목록에 없음)을 건너뛰고, 바닥글을 하나라도 만났을 때만
  * 처음 만나는 내용 있는 행을 자료 끝으로 한다. 바닥글이 없으면 지금처럼 시트 끝.
  */
-export function dataEndRowOf(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult, dataStartRow: number): number {
+/** 자료 끝 판정에 쓰는 표 모양 — 머리글이 있는 첫 열~끝 열, 위험요인 후보 열, 현재 위험성(가능성·중대성·위험성) 열 */
+export type TableShape = { firstCol: string; lastCol: string; hazardCols: readonly string[]; scaleCols: readonly string[] };
+
+function isScaleNumber(raw: XlsxRaw | undefined): boolean {
+  if (typeof raw === "number") return Number.isFinite(raw);
+  return typeof raw === "string" && /^\d+(\.\d+)?$/u.test(raw.trim());
+}
+
+/**
+ * 평가 행 모양 = 위험요인 후보 열에 글자가 있고 현재 위험성 열 하나에 숫자가 있다. 가로 병합이 이어진 칸은 자기 값으로 세지 않는다.
+ * 기준표(「위험성 점수 | 등급」·「1~3 | 낮음」)·행렬(개선 후 열에만 숫자)은 평가 행 모양이 아니다.
+ * 한계: 위험성을 등급 낱말(상·중·하)로만 적는 서식의 구획 제목은 지금처럼 끊긴다.
+ */
+function looksLikeAssessmentRow(grid: Grid, row: number, shape: TableShape): boolean {
+  const own = (col: string) => {
+    const cell = grid.get(row)?.get(col);
+    return cell && !cell.mergedFrom ? cell.raw : null;
+  };
+  return shape.hazardCols.some((col) => cellText(own(col)) !== "") && shape.scaleCols.some((col) => isScaleNumber(own(col)));
+}
+
+export function dataEndRowOf(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult, dataStartRow: number, shape?: TableShape): number {
   const last = lastRowOf(sheet, extract);
   const wide = Math.max(2, Math.ceil(colToNumber(lastColumn(sheet, extract)) / 2));
   const wideMerges = (sheet.merges ?? []).map(mergeBounds).filter((m): m is NonNullable<typeof m> => m !== null && colToNumber(m.to.col) - colToNumber(m.from.col) + 1 >= wide);
@@ -284,16 +305,26 @@ export function dataEndRowOf(sheet: SheetInfoLite, extract: ExtractXlsxRowsResul
     for (let r = m.from.row; r <= m.to.row; r++) footerRows.add(r);
   }
   const content = new Set(extract.rows.map((r) => r.rowNumber));
-  // 빈 행 바로 아래 표 전폭(첫 열~마지막 열) 병합 행 = 평가표 아래 붙은 다른 표의 제목(가람정밀 「■ 판정 기준」 22행, 교차시험 261128).
-  // 그 아래 기준표·행렬은 자료가 아니다 — 자료 끝은 빈 행 위의 내용 있는 행이다
-  const lastColNumber = colToNumber(lastColumn(sheet, extract));
+  // 빈 행 바로 아래 표 전폭(머리글이 있는 첫 열~끝 열) 병합 행 = 평가표 아래 붙은 다른 표의 제목(가람정밀 「■ 판정 기준」 22행, 교차시험 261128).
+  // 그 아래 기준표·행렬은 자료가 아니다 — 자료 끝은 빈 행 위의 내용 있는 행이다.
+  // 단 제목 아래(다음 전폭 제목 전까지)에 평가 행 모양이 있으면 공정 구획 제목(「■ 2공정 용접」)이라 끊지 않는다
+  const firstColNumber = shape ? colToNumber(shape.firstCol) : 1;
+  const lastColNumber = colToNumber(shape?.lastCol ?? lastColumn(sheet, extract));
   const fullWidthRows = new Set<number>();
   for (const m of wideMerges) {
-    if (dataSpans.has(`${m.from.col}:${m.to.col}`) || colToNumber(m.from.col) !== 1 || colToNumber(m.to.col) < lastColNumber) continue;
+    if (dataSpans.has(`${m.from.col}:${m.to.col}`) || colToNumber(m.from.col) > firstColNumber || colToNumber(m.to.col) < lastColNumber) continue;
     fullWidthRows.add(m.from.row);
   }
+  const grid = gridOf(extract);
+  const assessmentBelow = (title: number): boolean => {
+    if (!shape) return false;
+    for (let r = title + 1; r <= last && !fullWidthRows.has(r); r++) {
+      if (looksLikeAssessmentRow(grid, r, shape)) return true;
+    }
+    return false;
+  };
   for (let r = dataStartRow + 2; r <= last; r++) {
-    if (!fullWidthRows.has(r) || content.has(r - 1)) continue;
+    if (!fullWidthRows.has(r) || content.has(r - 1) || assessmentBelow(r)) continue;
     let above = r - 2;
     while (above >= dataStartRow && !content.has(above)) above--;
     if (above >= dataStartRow) return above;
@@ -410,8 +441,15 @@ export function bindingForHeaderRows(sheet: SheetInfoLite, extract: ExtractXlsxR
   const lastCol = lastColumn(sheet, extract);
   const headers = columnHeaders(extract, headerRows, lastCol);
   const dataStartRow = headerRows[headerRows.length - 1] + 1;
-  const dataEndRow = dataEndRowOf(sheet, extract, dataStartRow);
   const suggested = Object.entries(headers).map(([col, header]) => ({ col, header, target: suggestTarget(header) }));
+  const titled = suggested.filter((c) => c.header !== "");
+  const shape: TableShape = {
+    firstCol: titled[0]?.col ?? "A",
+    lastCol: titled[titled.length - 1]?.col ?? lastCol,
+    hazardCols: suggested.filter((c) => c.target === "field:hazard").map((c) => c.col),
+    scaleCols: suggested.filter((c) => c.target === "scale:likelihood" || c.target === "scale:severity" || c.target === "scale:riskLevel").map((c) => c.col)
+  };
+  const dataEndRow = dataEndRowOf(sheet, extract, dataStartRow, shape);
   const columns = keepCheckGroup(dedupeTargets(preferSentenceHazard(suggested, extract, dataStartRow, dataEndRow)));
   const idColumn = columns.find((c) => c.target === "hazard_id")?.col ?? null;
   const score = columns.filter((c) => c.target.startsWith("field:") || c.target.startsWith("scale:")).length;
@@ -474,10 +512,29 @@ function hazardColumn(binding: SheetBinding): string | null {
   return binding.columns.find((c) => c.target === "field:hazard")?.col ?? null;
 }
 
-/** 1행부터 lastRow 까지 모든 행을 한 분류에 넣는다. extract 에 없는 행 = 엔진이 건너뛴 완전 빈 행. */
-export function classifyRows(extract: ExtractXlsxRowsResult, binding: SheetBinding, lastRow: number): RowClassification {
+/**
+ * 위험요인 열과 위험성 열을 한 칸으로 덮는 가로 병합이 지나는 행 = 공정 구획 제목(「■ 2공정 용접」). 평가 행은 위험요인과 점수를 합치지 않는다
+ */
+function sectionTitleRows(binding: SheetBinding, hazardCol: string | null, merges: readonly string[]): Set<number> {
+  const rows = new Set<number>();
+  if (hazardCol === null) return rows;
+  const scaleCols = binding.columns.filter((c) => c.target.startsWith("scale:")).map((c) => colToNumber(c.col));
+  const hazard = colToNumber(hazardCol);
+  for (const m of merges.map(mergeBounds)) {
+    if (!m) continue;
+    const from = colToNumber(m.from.col);
+    const to = colToNumber(m.to.col);
+    if (from > hazard || to < hazard || !scaleCols.some((c) => from <= c && c <= to)) continue;
+    for (let r = m.from.row; r <= m.to.row; r++) rows.add(r);
+  }
+  return rows;
+}
+
+/** 1행부터 lastRow 까지 모든 행을 한 분류에 넣는다. extract 에 없는 행 = 엔진이 건너뛴 완전 빈 행. merges = 시트 병합(구획 제목 행 제외에 쓴다) */
+export function classifyRows(extract: ExtractXlsxRowsResult, binding: SheetBinding, lastRow: number, merges: readonly string[] = []): RowClassification {
   const grid = gridOf(extract);
   const hazardCol = hazardColumn(binding);
+  const titles = sectionTitleRows(binding, hazardCol, merges);
   const firstHeader = binding.headerRows[0];
   const lastHeader = binding.headerRows[binding.headerRows.length - 1];
   const out: RowClassification = { aboveHeader: [], header: [], adopted: [], excluded: [], unresolved: [], outside: [] };
@@ -487,6 +544,7 @@ export function classifyRows(extract: ExtractXlsxRowsResult, binding: SheetBindi
     else if (row < binding.dataStartRow) out.outside.push({ row, reason: "머리행과 자료 사이" });
     else if (!grid.has(row)) out.excluded.push({ row, reason: "빈 행" });
     else if (row > binding.dataEndRow) out.outside.push({ row, reason: "자료 영역 밖" });
+    else if (titles.has(row)) out.excluded.push({ row, reason: "구획 제목 행" });
     else if (hazardCol === null || isBlank(grid.get(row)?.get(hazardCol)?.raw)) out.unresolved.push({ row, reason: "위험요인 문장 없음" });
     else out.adopted.push(row);
   }

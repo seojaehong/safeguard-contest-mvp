@@ -663,7 +663,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       if (errors.length) throw new LedgerServiceError(400, "BAD_BINDING", errors.join(" · "));
 
       const lastRow = lastRowOf(info, data);
-      const rows = classifyRows(data, binding, lastRow);
+      const rows = classifyRows(data, binding, lastRow, info.merges ?? []);
       const drafts: RowDraft[] = buildRowDrafts(data, binding, { fileSha256: source.sha256, adoptedRows: rows.adopted });
       const ids = [...new Set(drafts.map((d) => d.hazardIdInFile).filter((v): v is string => v !== null))];
       const known = await store.knownHazardIds(scope, ids);
