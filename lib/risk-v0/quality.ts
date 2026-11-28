@@ -5,7 +5,7 @@
 //   · level: required = 필수 항목 누락(제37조의4 기록 항목 + 과제가 필수로 정한 담당·기한), warning = 그 밖.
 //     확정 때 required 가 남으면 정책(QUALITY_POLICIES)에 따라 사유를 받거나 막는다 — PRD §13-2 미결.
 import type { XlsxRaw } from "@/lib/risk-v0/office-contract";
-import { writtenScore } from "@/lib/risk-v0/multi-value";
+import { splitHierarchyMeasures, writtenScore } from "@/lib/risk-v0/multi-value";
 import { evaluateContentQuality, type ContentQualityInput } from "@/lib/risk-v0/quality-content";
 import { BUILTIN_SPECS, computeLevel, shapeOf, withinBoundary, type ScaleShape, type ScaleSpec } from "@/lib/risk-v0/scale-spec";
 import { isScaleId } from "@/lib/risk-v0/scale-registry";
@@ -177,6 +177,33 @@ function shapeOfInput(scale: QualityScaleInput | undefined): ScaleShape {
  * 「방호장치 설치 전까지 현재 조치 유지」·「…사용 유지, …」 같은 대책 문장은 아니다(검수 261128 2번)
  */
 export const NO_FURTHER_ACTION = /^\s*(?:추가\s*조치\s*없음|현재\s*조치\s*유지|현\s*(?:수준|상태)\s*유지)\s*(?:\(\s*허용\s*(?:가능)?\s*\))?\s*\.?\s*$/u;
+
+const PPE_WORD =
+  /(?:개인\s*)?보호구|안전모|안전대|안전화|안전벨트|안전\s*장갑|절연\s*(?:장갑|장화|화)|차광\s*보안경|보안경|보안면|보호\s*(?:안경|복|장갑|면)|용접\s*(?:면|마스크)|(?:방진|방독|송기)\s*마스크|마스크|귀마개|귀덮개|방열복|토시|장갑/gu;
+/** 보호구 낱말을 지운 뒤 남아도 되는 말(착용·지급 같은 동작과 강조) — 하나라도 다른 말이 남으면 보호구뿐이 아니다 */
+const PPE_FILLER = /^(?:착용|지급|비치|사용|철저|의무화|의무|필수|반드시|상시|항상|준수|작업|시|중|및|등)+(?:을|를|은|는|이|가|와|과|도)?$/u;
+const BRACKET_TAG = /\[([^\]]*)\]/gu;
+
+/**
+ * 대책 칸 글자가 개인보호구 착용뿐인가(조치 행이 없을 때 RQ-R06 이 쓴다).
+ * 보호구 낱말이 있고, 그 낱말과 착용·지급·철저 같은 말을 지우면 아무것도 남지 않을 때만 참이다 — 설비·작업 방법·교육 같은 말이 하나라도 있으면 거짓.
+ * 줄 앞 ①~④ 위계 표시는 전부 ④일 때, [공학적]·[관리적] 같은 꼬리표는 전부 [보호구]일 때만 참이 될 수 있다.
+ */
+export function ppeOnlyMeasure(text: unknown): boolean {
+  const s = String(text ?? "").trim();
+  if (!s) return false;
+  const staged = splitHierarchyMeasures(s);
+  if (staged) return staged.every((m) => m.controlStage === "ppe");
+  const tags = [...s.matchAll(BRACKET_TAG)].map((m) => m[1].replace(/\s/gu, ""));
+  if (tags.some((t) => t !== "보호구" && t !== "개인보호구")) return false;
+  const body = s.replace(BRACKET_TAG, " ");
+  const residue = body.replace(PPE_WORD, " ");
+  if (residue === body) return false;
+  return residue
+    .split(/[\s·ㆍ,、/;:()+]+/u)
+    .filter(Boolean)
+    .every((token) => PPE_FILLER.test(token));
+}
 
 /** 화면 문구용 척도 축 이름(영문 키를 사용자에게 보이지 않는다) */
 export const AXIS_LABEL: Record<ScaleAxis, string> = {
@@ -351,9 +378,11 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
       }
     }
 
+    // 조치 행이 있으면 사람이 고른 대책 단계로, 없으면(체험 경로·파일만 올린 회차) 대책 칸 글자로 본다
     const staged = actions.filter((a) => a.controlStage !== null);
-    if (row.acceptable === "unacceptable" && staged.length > 0 && staged.every((a) => a.controlStage === "ppe")) {
-      add("RQ-R06", "warning", target, `${where}: 허용 불가 위험인데 감소대책이 개인보호구 단계뿐입니다. 확인 필요`, [B.order12]);
+    const ppeOnly = actions.length > 0 ? staged.length > 0 && staged.every((a) => a.controlStage === "ppe") : ppeOnlyMeasure(row.fields.controlMeasure);
+    if (row.acceptable === "unacceptable" && ppeOnly) {
+      add("RQ-R06", "warning", target, `${where}: 허용 불가 위험인데 감소대책이 개인보호구뿐이에요. 설비를 고치거나 작업 방법을 바꾸는 대책(공학적·관리적)이 있는지 확인 필요`, [B.order12], "controlMeasure");
     }
 
     // 조치 행이 없을 때만 원장 칸의 기한·완료일로 본다(조치 행이 있으면 조치마다 아래에서 본다)
