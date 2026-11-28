@@ -401,13 +401,324 @@
   font-family: ui-monospace, Consolas, monospace;
 }
 
-.preview tr.focusRow td {
+.preview tr.focusRow td:not([data-mark]) {
   background: var(--sign-yellow-soft);
 }
 
-.preview td.focusCell {
-  outline: 3px solid var(--sign-blue);
-  outline-offset: -3px;
+/* 점검이 짚은 칸 — 단계 색(빨강 꼭 고칠 것 · 노랑 확인해 볼 것 · 회색 참고). 노랑은 바탕·테두리에만, 글은 먹색 */
+.preview td.markFix {
+  background: var(--sign-red-soft);
+  box-shadow: inset 0 0 0 2px var(--sign-red);
+}
+
+.preview td.markCheck {
   background: var(--sign-yellow-soft);
+  box-shadow: inset 0 0 0 2px var(--sign-yellow);
+}
+
+.preview td.markNote {
+  background: var(--desk-2);
+  box-shadow: inset 0 0 0 2px var(--ink-3);
+}
+
+.preview td.focusCell {
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
   font-weight: 600;
+}
+
+.preview td.focusCell:not([data-mark]) {
+  background: var(--sign-yellow-soft);
+}
+
+/* ── 결과 화면(RiskResultBoard) — 시안 B 바탕 + A 한 장씩 + D 0곳. 숫자 하나만 크게, 단계 색만, 단추는 먹색 ── */
+.board {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.board p {
+  margin: 0;
+}
+
+.board button,
+.board .download,
+.trial button,
+.trial .download {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.board button.quiet,
+.trial button.quiet {
+  background: var(--paper);
+  border-color: var(--rule);
+  color: var(--ink);
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.summaryLabel {
+  font-size: var(--text-support);
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.bigNumber {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.bigNumber strong {
+  font-size: var(--text-display);
+  line-height: 1;
+  font-weight: 800;
+}
+
+.bigNumber span {
+  font-size: var(--text-component-title);
+  font-weight: 700;
+}
+
+.summaryMeta {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.tierLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  font-size: var(--text-support);
+  color: var(--ink-2);
+}
+
+.tierLine > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.tierDot {
+  display: inline-block;
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  background: var(--ink-3);
+}
+
+.tierFix .tierDot,
+.tierDot.tierFix {
+  background: var(--sign-red);
+}
+
+.tierCheck .tierDot,
+.tierDot.tierCheck {
+  background: var(--sign-yellow);
+}
+
+.change {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.zero {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.zeroLine {
+  font-size: var(--text-component-title);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.boardDownload {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.boardDownload p {
+  font-size: var(--text-caption);
+  color: var(--ink-3);
+}
+
+.boardBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, 24rem);
+  gap: var(--space-4);
+  align-items: start;
+  min-width: 0;
+}
+
+.gridPane {
+  min-width: 0;
+}
+
+.gridPane .preview {
+  max-height: 75vh;
+}
+
+.listPane {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.tierSection {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.tierHead {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-body);
+}
+
+.cards {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.card {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--rule-soft);
+  border-left: 4px solid var(--ink-3);
+  border-radius: 6px;
+  background: var(--paper);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.card.tierFix {
+  border-left-color: var(--sign-red);
+}
+
+.card.tierCheck {
+  border-left-color: var(--sign-yellow);
+}
+
+.card > button {
+  justify-self: start;
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-support);
+  color: var(--ink-2);
+}
+
+.cardText {
+  line-height: 1.55;
+}
+
+.cardTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.basis {
+  font-size: var(--text-caption);
+  color: var(--ink-3);
+}
+
+.groupRows summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--ink-2);
+}
+
+.groupRows ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.groupRows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.deckBody {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  max-width: 40rem;
+}
+
+.deck {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.deckCount {
+  font-size: var(--text-support);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.gridFold {
+  min-width: 0;
+  border-top: 1px solid var(--rule-soft);
+  padding-top: var(--space-2);
+}
+
+.gridFold summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* 좁은 화면 — 카드 목록 먼저, 격자는 아래(한 장씩 보기에서는 「원본에서 보기」로 접힌다) */
+@media (max-width: 720px) {
+  .boardBody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .listPane {
+    order: -1;
+  }
+
+  .summary {
+    gap: var(--space-3);
+  }
 }

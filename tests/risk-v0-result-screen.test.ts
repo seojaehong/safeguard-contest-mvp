@@ -3,7 +3,7 @@
 // 맨 위 숫자 「남은 확인 N곳」·단계별 수·「n / N」·「처음 N곳 → 지금 M곳」이 전부 같은 카드 목록에서 나온다(N = 꼭 고칠 것 + 확인해 볼 것 카드 수).
 import { describe, expect, it } from "vitest";
 
-import { placeOf, buildResultCards, findingText, remainingOf, resultSummary, resultTier, TIER_LABEL, trialResultView, type CardFinding } from "@/lib/risk-v0/result-view";
+import { placeOf, buildResultCards, findingText, gridMarks, remainingOf, resultSummary, resultTier, TIER_LABEL, trialResultView, type CardFinding } from "@/lib/risk-v0/result-view";
 import { runSampleCheck, SAMPLE_SHEET } from "@/lib/risk-v0/sample-trial";
 
 const TODAY = "2026-11-28";
@@ -81,6 +81,19 @@ describe("반복 묶기", () => {
     ]);
     expect(cards[2].content).toBe(true);
     expect(cards[1].content).toBe(false);
+  });
+});
+
+describe("격자 표시", () => {
+  it("짚은 칸마다 단계, 한 칸에 여럿이면 더 급한 단계 · 칸을 모르면 행 번호 칸", () => {
+    const at = (row: number, col: string | null) => ({ sheet: "평가서", row, col, label: "" });
+    expect(
+      gridMarks([
+        { tier: "check", places: [at(3, "K"), at(4, "K")] },
+        { tier: "fix", places: [at(3, "K")] },
+        { tier: "note", places: [at(5, null)] }
+      ])
+    ).toEqual({ K3: "fix", K4: "check", "row:5": "note" });
   });
 });
 

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ACTION_STATUS_LABELS, type ActionStatus } from "@/lib/risk-v0/action-status";
 import { PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
 import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
-import { ACCEPTABLE_OPTIONS, acceptableLabel, ASSESSMENT_TYPE_LABEL, ASSESSMENT_TYPES, basisCountOf, CONTENT_FINDING_NOTE, CONTENT_FINDING_TITLE, cycleLabelPlaceholder, cycleOptionText, DEFAULT_ASSESSMENT_TYPE, defaultCycleLabel, newCycleRequest, placeOf, readingChecks, resultHeadline, splitContentFindings, TARGET_LABEL, usageWarningCount, type AssessmentType } from "@/lib/risk-v0/result-view";
+import { ACCEPTABLE_OPTIONS, acceptableLabel, ASSESSMENT_TYPE_LABEL, ASSESSMENT_TYPES, buildResultCards, cycleLabelPlaceholder, cycleOptionText, DEFAULT_ASSESSMENT_TYPE, defaultCycleLabel, newCycleRequest, placeOf, readingChecks, remainingOf, resultSummary, TARGET_LABEL, usageWarningCount, type AssessmentType } from "@/lib/risk-v0/result-view";
 import { TARGET_KEYS, type TargetKey } from "@/lib/risk-v0/sheet-binding";
 import type { RiskV0Acceptable } from "@/lib/risk-v0/row";
 import { suggestScale, type ScaleSuggestion, type ScaleView } from "@/lib/risk-v0/scale-spec";
@@ -16,11 +16,11 @@ import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-clie
 import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
 
 import { RiskAfterDownload } from "./RiskAfterDownload";
-import { RiskFindingList, RiskReadingChecks } from "./RiskFindingList";
+import { RiskReadingChecks, RiskResultBoard } from "./RiskFindingList";
 import { RiskHazardSuggestPanel } from "./RiskHazardSuggestPanel";
 import { RiskSampleTrial } from "./RiskSampleTrial";
 import { RowRiskEditor, ScalePicker, type RiskSave, type ScaleChoice, type ScaleOptions } from "./RiskScaleInputs";
-import { RiskSheetPreview, type PreviewFocus } from "./RiskSheetPreview";
+import type { PreviewFocus } from "./RiskSheetPreview";
 
 import styles from "./RiskLedgerWorkspace.module.css";
 
@@ -72,8 +72,9 @@ const MEETING_KINDS = [
 const labelOf = (list: readonly { key: string; label: string }[], key: string) => list.find((x) => x.key === key)?.label ?? key;
 // 저장된 시각(UTC)을 KST 날짜로 보인다 — 날짜만 넣은 값은 KST 0시로 저장된다
 const kstToday = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
-// 회차 첫 점검의 빠진 곳 수(N → M 의 N) — 이 브라우저에만 남긴다(서버 칸은 결정 필요: 명세 8절 2번). 읽기·쓰기 실패는 무시
-const BASELINE_KEY = (cycleId: string) => `safeclaw-risk-first-missing:${cycleId}`;
+// 회차 첫 점검의 남은 확인 수(「처음 N곳 → 지금 M곳」의 N) — 이 브라우저에만 남긴다(서버 칸은 결정 필요: 명세 8절 2번). 읽기·쓰기 실패는 무시
+// 261128 결과 화면부터 카드 수(반복 묶음은 한 장, result-view.remainingOf)로 센다 — 뜻이 바뀌어 키를 바꿨다(예전 건수와 섞이지 않게)
+const BASELINE_KEY = (cycleId: string) => `safeclaw-risk-first-remaining:${cycleId}`;
 function readBaseline(cycleId: string): number | null {
   try {
     const value = window.localStorage.getItem(BASELINE_KEY(cycleId));
@@ -190,7 +191,7 @@ export function RiskLedgerWorkspace() {
   // 원장에 저장된 바인딩(시트·열) — 점검 항목의 「시트!칸」 위치와 서식 미리보기에 쓴다
   const [bindings, setBindings] = useState<BindingView[]>([]);
   const [focus, setFocus] = useState<PreviewFocus | null>(null);
-  // 결과 머리 줄 — 이 회차 첫 점검의 빠진 곳 수(재점검이면 「N → M」)
+  // 결과 머리 줄 — 이 회차 첫 점검의 남은 확인 수(재점검이면 「처음 N곳 → 지금 M곳」)
   const [baseline, setBaseline] = useState<number | null>(null);
   const rowCount = useRef(0);
 
@@ -325,13 +326,13 @@ export function RiskLedgerWorkspace() {
     });
   }
 
-  // 점검 결과 받기 — 원장에 행이 생긴 뒤 처음 받은 빠진 곳 수를 그 회차의 N 으로 남기고, 그 뒤에는 「N → M」으로 보인다
+  // 점검 결과 받기 — 원장에 행이 생긴 뒤 처음 받은 남은 확인 수를 그 회차의 N 으로 남기고, 그 뒤에는 「처음 N곳 → 지금 M곳」으로 보인다
   function acceptQuality(id: string, qual: Quality) {
     setQuality({ policy: qual.policy, summary: qual.summary, findings: qual.findings });
     if (!id || rowCount.current === 0) return;
     const first = readBaseline(id);
     if (first === null) {
-      writeBaseline(id, splitContentFindings(qual.findings).main.length);
+      writeBaseline(id, remainingOf(qual.findings));
       setBaseline(null);
     } else setBaseline(first);
   }
@@ -587,12 +588,13 @@ export function RiskLedgerWorkspace() {
 
   const rows = proposal?.rows;
   const preview = previewOf(bindings, assessments);
-  // 칸 점검(빠진 곳)과 내용 점검(후보)을 나눠 보인다 — 내용 점검은 「빠진 곳」 수에 넣지 않는다
-  const checks = quality ? splitContentFindings(quality.findings) : null;
+  // 결과 화면 카드(견본 체험과 같은 순수 함수) — 단계 셋, 반복 묶음, 남은 확인 = 꼭 고칠 것 + 확인해 볼 것 카드 수
   const findingPlace = (f: Finding) => {
     const anchorSheet = f.target.kind === "row" ? (assessments.find((a) => a.id === (f.target as { assessmentId: string }).assessmentId)?.anchorSheet ?? null) : null;
     return placeOf(f as Parameters<typeof placeOf>[0], bindings, anchorSheet);
   };
+  const cards = quality ? buildResultCards({ findings: quality.findings, placeFor: (f) => findingPlace(f as Finding) }) : [];
+  const summary = resultSummary(cards, baseline);
 
   return (
     <div className={styles.wrap} data-testid="risk-ledger" onClickCapture={() => clock.current.click()}>
@@ -630,8 +632,8 @@ export function RiskLedgerWorkspace() {
       {busy ? <p className={styles.notice}>처리 중입니다…</p> : null}
       {cycle && quality && assessments.length > 0 ? (
         <p className={styles.headline} data-testid="result-headline">
-          <strong>{resultHeadline({ missing: checks!.main.length, basisCount: basisCountOf(checks!.main), baseline })}</strong>
-          <span className={styles.muted}> (꼭 채울 곳 {quality.summary.required} · 확인할 곳 {quality.summary.warning - checks!.content.length}) </span>
+          <strong>남은 확인 {summary.remaining}곳</strong>
+          {summary.change ? <span className={styles.muted}> ({summary.change}) </span> : " "}
           <a href="#risk-quality">점검 목록 보기</a>
         </p>
       ) : null}
@@ -903,29 +905,24 @@ export function RiskLedgerWorkspace() {
 
       {cycle && quality ? (
         <section className={styles.block} data-testid="risk-quality">
-          <h2 id="risk-quality">4. 점검 결과 — {resultHeadline({ missing: checks!.main.length, basisCount: basisCountOf(checks!.main), baseline })}</h2>
+          <h2 id="risk-quality">4. 점검 결과</h2>
           <p className={styles.muted}>
-            꼭 채울 곳 {quality.summary.required} · 확인할 곳 {quality.summary.warning - checks!.content.length}. 규칙으로만 점검합니다. 꼭 채울 곳이 남으면 {quality.policy === "block" ? "확정할 수 없습니다" : "사유를 적어야 확정됩니다"}.
-            항목마다 원본 서식의 칸 위치가 붙어 있고, 「이 칸 보기」를 누르면 아래 서식 미리보기에서 그 칸을 보여 드립니다.
+            규칙으로만 점검합니다. 꼭 고칠 것(필수 점검 {quality.summary.required}건)이 남으면 {quality.policy === "block" ? "확정할 수 없습니다" : "사유를 적어야 확정됩니다"}.
+            카드마다 원본 서식의 칸 위치가 붙어 있고, 「이 칸 보기」를 누르면 서식에서 그 칸을 보여 드립니다.
           </p>
           <button type="button" onClick={() => void run("quality", async () => {
             const qual = await refreshLifecycle();
             if (qual) sendUsage(scope, "quality_run", { warningCount: usageWarningCount(qual), rowCount: assessments.length, cycleId });
           })} disabled={Boolean(busy)}>다시 점검</button>
-          <RiskFindingList findings={checks!.main} placeFor={(_, i) => findingPlace(checks!.main[i])} onShow={setFocus} testId="quality-findings" />
-          {checks!.content.length ? (
-            <>
-              <h3>{CONTENT_FINDING_TITLE} {checks!.content.length}</h3>
-              <p className={styles.muted}>{CONTENT_FINDING_NOTE}</p>
-              <RiskFindingList findings={checks!.content} placeFor={(_, i) => findingPlace(checks!.content[i])} onShow={setFocus} testId="quality-content-findings" />
-            </>
-          ) : null}
-          {preview ? (
-            <>
-              <h3>서식 미리보기 — {preview.sheet}</h3>
-              <RiskSheetPreview {...preview} focus={focus} />
-            </>
-          ) : null}
+          <RiskResultBoard
+            cards={cards}
+            baseline={baseline}
+            preview={preview}
+            focus={focus}
+            onFocus={setFocus}
+            download={{ label: "같은 서식으로 내려받기", onClick: () => void exportWorkbook(), href: download?.url ?? null, disabled: Boolean(busy), when: "zero" }}
+            testId="quality-findings"
+          />
         </section>
       ) : null}
 

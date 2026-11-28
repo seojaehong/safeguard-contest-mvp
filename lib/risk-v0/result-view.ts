@@ -312,6 +312,19 @@ export function resultSummary(cards: readonly Pick<ResultCard, "tier">[], baseli
   return { remaining, byTier, zero: remaining === 0, change };
 }
 
+/** 격자 표시 — 카드가 짚은 칸(칸을 모르면 「row:행」)의 단계. 한 칸에 여럿이면 더 급한 단계 */
+export function gridMarks(cards: readonly Pick<ResultCard, "tier" | "places">[]): Record<string, ResultTier> {
+  const marks: Record<string, ResultTier> = {};
+  for (const card of cards) {
+    for (const p of card.places) {
+      const key = p.col ? `${p.col}${p.row}` : `row:${p.row}`;
+      const prev = marks[key];
+      if (!prev || RESULT_TIERS.indexOf(card.tier) < RESULT_TIERS.indexOf(prev)) marks[key] = card.tier;
+    }
+  }
+  return marks;
+}
+
 /** 원장 회차의 첫 점검 수(baseline)를 화면과 같은 뜻으로 센다 */
 export function remainingOf(findings: readonly CardFinding[]): number {
   return resultSummary(buildResultCards({ findings })).remaining;
