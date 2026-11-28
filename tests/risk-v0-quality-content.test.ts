@@ -6,8 +6,8 @@ import { evaluateQuality, type QualityFinding, type QualityInput, type QualityRo
 import { splitPhaseTriple } from "@/lib/risk-v0/multi-value";
 import { BUILTIN_SPECS, validateCustomScale } from "@/lib/risk-v0/scale-spec";
 import { KOGAS_CUSTOM } from "./helpers/risk-scale-fixtures";
-import { CASE_A_ROWS, CASE_A_SCALE, CASE_B_ROWS } from "./fixtures/risk-v0/crane-cases";
-import { CW10_FITI_2025_ROWS, CW10_FITI_2025_SCALE, CW43_ROWS, CW43_SCALE } from "./fixtures/risk-v0/coursework-cases";
+import { CASE_A_ROWS, CASE_A_SCALE, CASE_B_ROWS, CASE_C_ITEMS, CASE_C_OPS } from "./fixtures/risk-v0/crane-cases";
+import { CW10_CHECKLIST_ROWS, CW10_FITI_2025_ROWS, CW10_FITI_2025_SCALE, CW43_ROWS, CW43_SCALE } from "./fixtures/risk-v0/coursework-cases";
 
 const builtin = (id: keyof typeof BUILTIN_SPECS, sid = "s"): QualityScaleInput => ({ id: sid, formula: BUILTIN_SPECS[id].formula, axes: BUILTIN_SPECS[id].axes, scaleKey: id });
 const custom = (input: Parameters<typeof validateCustomScale>[0], key: string): QualityScaleInput => {
@@ -89,6 +89,21 @@ describe("RQ-Q01 누락 후보(회차 1건)", () => {
     const rows = goodRows().slice(2);
     expect(rules(q(rows, {}))).not.toContain("RQ-Q01");
     expect(rules(q(rows, { reference: FLOORS_ONLY }))).not.toContain("RQ-Q01");
+  });
+
+  it("서식의 옛 재해형태 낱말(「전도」=넘어짐 · 「절단」=베임)도 있는 것으로 본다 — 있는데 없다고 내지 않는다", () => {
+    const ref: ContentReference = {
+      basis: "library",
+      harms: [
+        { harmCode: "SLIP_TRIP", label: "넘어짐(미끄러짐·걸림)", prevalence: 0.7, severityFloor: 2 },
+        { harmCode: "CUT", label: "베임·찔림", prevalence: 0.7, severityFloor: 1 }
+      ]
+    };
+    const rows = [row({ ...GOOD[2] }, 1), row({ ...GOOD[2], hazard: "통로 바닥 단차", accident: "전도" }, 2), row({ ...GOOD[2], hazard: "프레스 금형 사이 손가락", accident: "절단" }, 3)];
+    expect(rules(q(rows, { reference: ref }))).not.toContain("RQ-Q01");
+    const missing = q(rows.slice(0, 1), { reference: ref }).filter((f) => f.ruleId === "RQ-Q01");
+    expect(missing).toHaveLength(1);
+    expect(missing[0].message).toContain("「넘어짐(미끄러짐·걸림)」, 「베임·찔림」");
   });
 
   it("위험요인 문장·위험 분류 칸에 적혀 있어도 있는 것으로 본다", () => {
@@ -256,5 +271,14 @@ describe("실제 서식 음성 — 견본·과제 서식의 내용 점검 오탐
     expect(countByRule(q(caseB(), { reference: FLOORS_ONLY }, [builtin("three_level_v1")]))).toEqual({});
     expect(countByRule(q(fiti(), { reference: FLOORS_ONLY }, [custom(CW10_FITI_2025_SCALE, "fiti")]))).toEqual({});
     expect(countByRule(q(cw43(), { reference: FLOORS_ONLY }, [custom(CW43_SCALE, "cw43")]))).toEqual({});
+  });
+
+  it("등급 칸 없는 서식(체크리스트·OPS)도 오탐이 없다", () => {
+    const checklistC = CASE_C_ITEMS.map((r, i) => ({ id: `k${i}`, hazardId: null, anchorRow: 6 + i, scaleId: "s", acceptable: "unknown" as const, fields: { hazard: r.item, controlMeasure: r.action }, scale: { riskLevel: r.result } }));
+    expect(countByRule(q(checklistC, { reference: FLOORS_ONLY }, [builtin("checklist_v1")]))).toEqual({});
+    const ops = CASE_C_OPS.hazards.map((h, i) => ({ id: `o${i}`, hazardId: null, anchorRow: 6 + i, scaleId: "s", acceptable: "unknown" as const, fields: { task: CASE_C_OPS.title, hazard: h, controlMeasure: CASE_C_OPS.rules.join(" / ") }, scale: {} }));
+    expect(countByRule(q(ops, { reference: FLOORS_ONLY }, [builtin("direct_v1")]))).toEqual({});
+    const lab = CW10_CHECKLIST_ROWS.map((r, i) => ({ id: `l${i}`, hazardId: null, anchorRow: 6 + i, scaleId: "s", acceptable: "unknown" as const, fields: { hazard: r.item, controlMeasure: r.measure }, scale: { riskLevel: r.적정 ? "적정" : r.보완 ? "보완" : "해당없음" } }));
+    expect(countByRule(q(lab, { reference: FLOORS_ONLY }, [builtin("checklist_v1")]))).toEqual({});
   });
 });

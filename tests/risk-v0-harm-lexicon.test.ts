@@ -1,6 +1,6 @@
 // 재해형태 대응표(harm-lexicon) — 갈래별 양성·음성 문장. 문장은 전부 우리가 지은 합성 문장이다(라이브러리·KRAS 문장 아님).
 import { describe, expect, it } from "vitest";
-import { HARM_CODES, HARM_LEXICON_MEASURED, HARM_PRECISION_OK, HARM_RECALL_OK, matchHarms, type HarmCode } from "@/lib/risk-v0/harm-lexicon";
+import { HARM_CODES, HARM_LEXICON_MEASURED, HARM_PRECISION_OK, HARM_RECALL_OK, matchHarms, mentionsHarms, type HarmCode } from "@/lib/risk-v0/harm-lexicon";
 
 const CASES: Record<HarmCode, { yes: string; no: string }> = {
   FALL_HEIGHT: { yes: "사다리 위 작업 중 발을 헛디뎌 추락", no: "선반 위 공구가 떨어져 맞음" },
@@ -42,5 +42,12 @@ describe("재해형태 대응표 — matchHarms", () => {
     expect(HARM_PRECISION_OK).toEqual(["ELECTRIC", "FIRE_EXPLOSION", "ASPHYXIA"]);
     // 질식·깔림·교통은 재현율이 낮아 누락 판정에 쓰지 않는다
     for (const code of ["ASPHYXIA", "OVERTURN", "TRAFFIC"] as const) expect(HARM_LEXICON_MEASURED[code].recall).toBeLessThan(0.85);
+  });
+
+  it("mentionsHarms(누락 후보용)는 옛 낱말도 넓게 본다 — matchHarms(과소평가용)는 그대로", () => {
+    expect(mentionsHarms("전도")).toContain("SLIP_TRIP");
+    expect(mentionsHarms("절단")).toContain("CUT");
+    expect(matchHarms("절단")).not.toContain("CUT");
+    expect(mentionsHarms("")).toEqual([]);
   });
 });

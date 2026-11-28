@@ -77,3 +77,25 @@ export const HARM_LEXICON_MEASURED: Readonly<Record<HarmCode, { n: number; recal
 export const HARM_RECALL_OK: readonly HarmCode[] = HARM_CODES.filter((c) => HARM_LEXICON_MEASURED[c].recall >= 0.85);
 /** 위험요인 문장만으로 재해형태를 짐작해도 되는 갈래 — 정밀도 0.9 이상 */
 export const HARM_PRECISION_OK: readonly HarmCode[] = HARM_CODES.filter((c) => HARM_LEXICON_MEASURED[c].precision >= 0.9);
+
+/**
+ * 「서식에 이 재해형태가 있다」를 넓게 보는 낱말 — 누락 후보(RQ-Q01)에만 쓴다. 서식은 옛 재해형태 낱말(전도·절단 등)을 쓰므로
+ * 있는데도 「없다」고 내지 않게 한다(넓게 보면 누락 후보가 줄 뿐이다). 과소평가 판정(Q02)은 matchHarms 그대로 쓴다.
+ */
+const PRESENCE_EXTRA: Partial<Record<HarmCode, RegExp>> = {
+  FALL_HEIGHT: /떨어|낙상|추락/u,
+  CAUGHT_IN: /끼|협착|말려|말림|감김/u,
+  ELECTRIC: /감전|전기|누전/u,
+  SLIP_TRIP: /전도|넘어|미끄|걸림|헛디/u,
+  CUT: /절단|잘림|베|찔|자상/u,
+  BURN: /화상|고온|뜨거/u
+};
+
+/** 글에 이 재해형태가 언급됐다고 볼 수 있는 코드(matchHarms ∪ 넓은 낱말) */
+export function mentionsHarms(text: string | null | undefined): HarmCode[] {
+  const value = String(text ?? "").trim();
+  if (!value) return [];
+  const hits = new Set(matchHarms(value));
+  for (const [code, re] of Object.entries(PRESENCE_EXTRA) as [HarmCode, RegExp][]) if (re.test(value)) hits.add(code);
+  return HARM_CODES.filter((c) => hits.has(c));
+}

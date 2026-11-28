@@ -5,7 +5,7 @@
 //   · 등급 칸 없는 서식(OPS·체크리스트·3단계 수준)은 척도로 판단하는 규칙(Q02·Q05)에서 뺀다. 「추가 조치 없음」·「해당 없음」은 대책 규칙에서 뺀다.
 //   · 응답·메시지에는 우리 어휘(재해형태 이름)만 싣는다. KRAS 코드·원문 문장은 넣지 않는다.
 // ★ 순수 모듈.
-import { HARM_PRECISION_OK, HARM_RECALL_OK, matchHarms, type HarmCode } from "@/lib/risk-v0/harm-lexicon";
+import { HARM_PRECISION_OK, HARM_RECALL_OK, matchHarms, mentionsHarms, type HarmCode } from "@/lib/risk-v0/harm-lexicon";
 import type { XlsxRaw } from "@/lib/risk-v0/office-contract";
 import type { QualityFinding, QualityRowInput, QualityScaleInput, QualityTarget } from "@/lib/risk-v0/quality";
 import { axisPosition, shapeOf, type ScaleSpec } from "@/lib/risk-v0/scale-spec";
@@ -84,7 +84,7 @@ export function evaluateContentQuality(rows: readonly QualityRowInput[], scales:
 
   // ── RQ-Q01 누락 후보(회차) — 업종·공정에서 흔한 재해형태가 서식 어디에도 없음. 재현율 낮은 갈래(질식·깔림·교통)는 넣지 않는다 ──
   if (reference && rows.length > 0) {
-    const present = new Set<HarmCode>(rows.flatMap((r) => [r.fields.accidentType, r.fields.hazard, r.fields.hazardCategory].flatMap((t) => matchHarms(t))));
+    const present = new Set<HarmCode>(rows.flatMap((r) => [r.fields.accidentType, r.fields.hazard, r.fields.hazardCategory].flatMap((t) => mentionsHarms(t))));
     const missing = HARM_RECALL_OK.filter((code) => {
       const h = harmOf.get(code);
       return h && h.prevalence !== null && h.prevalence >= COMMON_PREVALENCE && !present.has(code);
