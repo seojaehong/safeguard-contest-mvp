@@ -148,9 +148,19 @@ function isoInstantToKstDate(text: string): string | null {
   return new Date(instant.getTime() + KST_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-/** 'YYYY-MM-DD'·'YYYY.MM.DD'·'YYYY/M/D'·엔진 ISO('…T00:00:00.000Z') → 'YYYY-MM-DD'(KST). 그 밖은 null(날짜로 읽지 않는다) */
+/**
+ * 'YYYY-MM-DD'·'YYYY.MM.DD'·'YYYY/M/D'·엔진 ISO('…T00:00:00.000Z') → 'YYYY-MM-DD'(KST). 그 밖은 null(날짜로 읽지 않는다).
+ * 한 칸에 날짜가 공백·줄바꿈·쉼표로 여럿 이어 적혀 있으면(대책마다 기한) 가장 늦은 날짜. 하나라도 날짜가 아니면 null
+ */
 export function parseLooseDate(value: unknown): string | null {
-  const text = String(value ?? "").trim();
+  const parts = String(value ?? "").trim().split(/[\s,，、;]+/u).filter((p) => p !== "");
+  if (parts.length <= 1) return parseOneDate(parts[0] ?? "");
+  const dates = parts.map(parseOneDate);
+  if (dates.some((d) => d === null)) return null;
+  return (dates as string[]).reduce((a, b) => (b > a ? b : a));
+}
+
+function parseOneDate(text: string): string | null {
   if (text.includes("T")) return isoInstantToKstDate(text);
   const match = DATE.exec(text);
   if (!match) return null;
