@@ -151,6 +151,13 @@ const POSITIVE: Record<QualityRuleId, (x: QualityInput) => void> = {
   "RQ-Q07": (x) => {
     useContent(x);
     x.rows[0].fields.controlMeasure = "안전교육 실시";
+  },
+  // 참고 데이터 없이(체험 경로) — 있으면 같은 행에 RQ-Q02 가 먼저 난다
+  "RQ-Q08": (x) => {
+    useContent(x);
+    x.content!.reference = null;
+    Object.assign(x.rows[0], { fields: { ...x.rows[0].fields, hazard: "높이 3m 비계에서 자재를 옮기다 떨어짐" } });
+    Object.assign(x.rows[0].scale, { severity: 2, riskLevel: 4, residualSeverity: 2, residualRiskLevel: 2 });
   }
 };
 

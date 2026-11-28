@@ -1,7 +1,7 @@
-// 내용 품질 점검(RQ-Q01~Q07) — 칸이 채워졌는지(quality.ts)가 아니라 적힌 내용이 형식적이거나 과소평가로 의심되는지를 본다.
+// 내용 품질 점검(RQ-Q01~Q08) — 칸이 채워졌는지(quality.ts)가 아니라 적힌 내용이 형식적이거나 과소평가로 의심되는지를 본다.
 // AI 없음: 낱말 사전(harm-lexicon)·척도 위치(scale-spec.axisPosition)·라이브러리 집계(content-reference, 서버가 주입)뿐이다.
 //   · 전부 warning·근거 없음(basis []) — 경험칙이라 확정을 막지 않는다. 메시지는 「…후보」·「…의심」, 끝은 「확인 필요」.
-//   · 사업장(회차) 단위 지적(Q01·Q03·Q05)은 행마다 반복하지 않고 1건. 행 단위(Q02·Q06·Q07)는 행마다.
+//   · 사업장(회차) 단위 지적(Q01·Q03·Q05)은 행마다 반복하지 않고 1건. 행 단위(Q02·Q06·Q07·Q08)는 행마다.
 //     Q04 는 대책 대부분(80%)이 같으면 회차 1건, 아니면 서로 다른 위험요인 2행 이상에 같은 대책인 행마다.
 //   · 등급 칸 없는 서식(OPS·체크리스트·3단계 수준)은 척도로 판단하는 규칙(Q02·Q05)에서 뺀다. 「추가 조치 없음」·「해당 없음」은 대책 규칙에서 뺀다.
 //   · 응답·메시지에는 우리 어휘(재해형태 이름)만 싣는다. KRAS 코드·원문 문장은 넣지 않는다.
@@ -72,6 +72,20 @@ function genericOnly(text: string, generic: RegExp): boolean {
 
 const clip = (text: string, n = 30) => (text.length > n ? `${text.slice(0, n)}…` : text);
 
+// ── 높은 곳 떨어짐(Q08) ──
+/** 이 높이(m) 이상의 떨어짐은 중대성을 낮게 잡기 어렵다(산업안전보건기준에 관한 규칙의 추락 방지 기준 높이) */
+export const FALL_HEIGHT_MIN_METERS = 2;
+// 「2m」·「2.5 m」·「2미터」 — mm·cm·㎡ 는 높이로 읽지 않는다
+const HEIGHT = /(?<![\d.a-zA-Z])(\d+(?:\.\d+)?)\s*(?:미터|m(?![a-zA-Z²³\d]))/gu;
+
+/** 위험요인 문장에 적힌 높이(m, 여럿이면 가장 높은 값) — 위험요인이나 재해형태 칸에 사람이 떨어지는 낱말이 없으면 null */
+export function fallHeightMeters(hazard: string | null | undefined, accidentType?: string | null): number | null {
+  const falls = [hazard, accidentType].some((t) => matchHarms(t).includes("FALL_HEIGHT"));
+  if (!falls) return null;
+  const heights = [...String(hazard ?? "").matchAll(HEIGHT)].map((m) => Number(m[1])).filter((n) => Number.isFinite(n));
+  return heights.length ? Math.max(...heights) : null;
+}
+
 export function evaluateContentQuality(rows: readonly QualityRowInput[], scales: readonly QualityScaleInput[], content: ContentQualityInput): QualityFinding[] {
   const findings: QualityFinding[] = [];
   const cycle = { kind: "cycle" } as const;
@@ -105,6 +119,7 @@ export function evaluateContentQuality(rows: readonly QualityRowInput[], scales:
   }
 
   // ── RQ-Q02 과소평가 의심(행) — 라이브러리 중대성 최솟값이 3 이상인 재해형태인데 중대성이 척도 아래쪽 절반 ──
+  const q02Rows = new Set<string>();
   if (reference) {
     for (const row of rows) {
       const spec = specFor(row);
@@ -117,6 +132,7 @@ export function evaluateContentQuality(rows: readonly QualityRowInput[], scales:
       if (!hits.length) continue;
       const values = spec.axes.find((a) => a.key === "severity")!.values;
       const names = hits.map((h) => `「${h.label}」`).join(", ");
+      q02Rows.add(row.id);
       add(
         "RQ-Q02",
         targetOf(row),
@@ -124,6 +140,24 @@ export function evaluateContentQuality(rows: readonly QualityRowInput[], scales:
         "severity"
       );
     }
+  }
+
+  // ── RQ-Q08 높이 2m 이상 떨어짐인데 중대성이 척도 최대의 절반 이하(행) — 라이브러리 없이 문장으로. RQ-Q02 가 난 행은 건너뛴다 ──
+  for (const row of rows) {
+    if (q02Rows.has(row.id)) continue;
+    const spec = specFor(row);
+    if (!spec || axisPosition(spec, "severity", row.scale.severity) === null) continue;
+    const values = spec.axes.find((a) => a.key === "severity")!.values.map(Number);
+    const max = Math.max(...values);
+    if (Number(norm(row.scale.severity)) > max / 2) continue;
+    const meters = fallHeightMeters(row.fields.hazard, row.fields.accidentType);
+    if (meters === null || meters < FALL_HEIGHT_MIN_METERS) continue;
+    add(
+      "RQ-Q08",
+      targetOf(row),
+      `${where(row)}: 높이 ${String(meters)}m에서 떨어질 수 있는 작업인데 중대성이 ${norm(row.scale.severity)}/${String(max)}로 낮게 적혀 있어요. 2m 이상 높이에서 떨어지면 크게 다칠 수 있어요 — 중대성을 이렇게 매긴 까닭이 있는지 확인 필요`,
+      "severity"
+    );
   }
 
   // ── RQ-Q03 날짜만 바뀐 행 비율(회차) — 이 회차에 파일로 올린 행이 있을 때만(이월만 한 초안은 정의상 같다) ──
