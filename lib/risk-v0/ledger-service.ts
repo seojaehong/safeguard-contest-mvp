@@ -390,9 +390,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const label = String(input.cycleLabel ?? "").trim();
       if (!label || label.length > 100) throw new LedgerServiceError(400, "BAD_INPUT", "회차 이름은 1~100자");
       if (!ASSESSMENT_TYPES.includes(input.assessmentType as (typeof ASSESSMENT_TYPES)[number])) throw new LedgerServiceError(400, "BAD_INPUT", "평가 종류가 올바르지 않다");
-      if (input.assessmentType === "initial" && input.previousCycleId) throw new LedgerServiceError(400, "BAD_INPUT", "최초 평가에는 전 회차를 붙일 수 없어요. 전 회차 없이 만들어 주세요.");
-      if (input.previousCycleId && input.assessmentType === "initial") throw new LedgerServiceError(400, "BAD_INPUT", "최초 평가 회차에는 전 회차를 붙이지 않는다");
-      if (input.previousCycleId) await cycleIn(scope, input.previousCycleId);
+      if (input.assessmentType === "initial" && input.previousCycleId) throw new LedgerServiceError(400, "BAD_INPUT", "최초 평가에는 전 회차를 붙일 수 없어요. 전 회차 없이 만들어 주세요.");      if (input.previousCycleId) await cycleIn(scope, input.previousCycleId);
       const cycle = await store.insertCycle(scope, {
         cycle_label: label,
         assessment_type: input.assessmentType as CycleRow["assessment_type"],
