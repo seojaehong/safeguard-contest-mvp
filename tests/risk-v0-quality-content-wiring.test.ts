@@ -137,4 +137,16 @@ describe("결과 화면 — 내용 점검(후보) 묶음", () => {
     expect(CONTENT_FINDING_TITLE).toBe("내용 점검(후보)");
     expect(`${CONTENT_FINDING_TITLE}${CONTENT_FINDING_NOTE}`).not.toMatch(/적법|보장|적정성 확인/u);
   });
+
+  it("사용 기록 quality_run 의 경고 수는 칸 점검 경고만 센다(내용 점검 후보 제외) — 023 일별 합계·화면 「확인할 곳」과 같은 뜻", async () => {
+    const { usageWarningCount } = await import("@/lib/risk-v0/result-view");
+    const findings = [
+      { ruleId: "RQ-R01", level: "warning" },
+      { ruleId: "RQ-Q01", level: "warning" },
+      { ruleId: "RQ-Q06", level: "warning" },
+      { ruleId: "RQ-C01", level: "required" }
+    ];
+    expect(usageWarningCount({ summary: { warning: 3 }, findings })).toBe(1);
+    expect(usageWarningCount({ summary: { warning: 0 }, findings: [] })).toBe(0);
+  });
 });

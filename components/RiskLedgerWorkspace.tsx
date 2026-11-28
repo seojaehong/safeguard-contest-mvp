@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ACTION_STATUS_LABELS, type ActionStatus } from "@/lib/risk-v0/action-status";
 import { PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
 import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
-import { basisCountOf, CONTENT_FINDING_NOTE, CONTENT_FINDING_TITLE, defaultCycleLabel, placeOf, readingChecks, resultHeadline, splitContentFindings, TARGET_LABEL } from "@/lib/risk-v0/result-view";
+import { basisCountOf, CONTENT_FINDING_NOTE, CONTENT_FINDING_TITLE, defaultCycleLabel, placeOf, readingChecks, resultHeadline, splitContentFindings, TARGET_LABEL, usageWarningCount } from "@/lib/risk-v0/result-view";
 import { TARGET_KEYS, type TargetKey } from "@/lib/risk-v0/sheet-binding";
 import { suggestScale, type ScaleSuggestion, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import { READ_FAIL_NEXT, readFailReason } from "@/lib/risk-v0/usage-reasons";
@@ -517,7 +517,7 @@ export function RiskLedgerWorkspace() {
       setSaveResult(`원장에 ${data.saved}행을 저장했습니다. 파일에 실린 ID ${m.withId}개 중 ${m.matched}개가 기존 위험요인과 맞았습니다(모르는 ID ${m.unknownId} · ID 없음 ${m.noId} · 중복 ${m.duplicateId}).`);
       await refreshAssessments();
       const qual = await refreshLifecycle();
-      if (qual) sendUsage(scope, "quality_run", { warningCount: qual.summary.warning, rowCount: data.saved, cycleId });
+      if (qual) sendUsage(scope, "quality_run", { warningCount: usageWarningCount(qual), rowCount: data.saved, cycleId });
     });
   }
 
@@ -907,7 +907,7 @@ export function RiskLedgerWorkspace() {
           </p>
           <button type="button" onClick={() => void run("quality", async () => {
             const qual = await refreshLifecycle();
-            if (qual) sendUsage(scope, "quality_run", { warningCount: qual.summary.warning, rowCount: assessments.length, cycleId });
+            if (qual) sendUsage(scope, "quality_run", { warningCount: usageWarningCount(qual), rowCount: assessments.length, cycleId });
           })} disabled={Boolean(busy)}>다시 점검</button>
           <RiskFindingList findings={checks!.main} placeFor={(_, i) => findingPlace(checks!.main[i])} onShow={setFocus} testId="quality-findings" />
           {checks!.content.length ? (

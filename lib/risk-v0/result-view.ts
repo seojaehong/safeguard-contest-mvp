@@ -168,3 +168,8 @@ export function splitContentFindings<T extends { ruleId: string }>(findings: rea
   for (const f of findings) (isContentFinding(f) ? content : main).push(f);
   return { main, content };
 }
+
+/** 사용 기록 quality_run 의 경고 수 — 내용 점검 후보(RQ-Q*, 전부 warning)를 빼고 센다. 화면 「확인할 곳」·023 이전 일별 합계와 같은 뜻 */
+export function usageWarningCount(quality: { summary: { warning: number }; findings: readonly { ruleId: string; level?: string }[] }): number {
+  return quality.summary.warning - quality.findings.filter((f) => isContentFinding(f) && f.level === "warning").length;
+}
