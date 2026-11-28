@@ -269,9 +269,69 @@ describe("자료 끝 — 끝의 바닥글(표 폭 절반 이상 가로 병합 �
     expect(classified.outside.map((o) => o.row)).toEqual([5, 6, 7]);
   });
 
+  // 검수(opus 4번·astra 3번) — 내려받은 파일을 다시 올리면 오른쪽에 되쓰기 ID 열이 붙는다. 표 폭은 ID 열을 빼고 잰다
+  it("되쓰기 ID 열이 붙은 재업로드에서도 판정 기준표는 자료가 아니다(채택 행이 처음 올린 파일과 같다)", () => {
+    const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+    const rows: (string | number | null)[][] = [
+      ["합성 위험 문장 일", 9, "불가", "2026-12-31", id(1)],
+      ["합성 위험 문장 이", 4, "허용", "2026-12-31", id(2)],
+      ["합성 위험 문장 삼", 6, "허용", "2026-12-31", id(3)],
+      [null, null, null, null, null],
+      ["■ 판정 기준", null, null, null, null],
+      ["위험성 점수", "등급", "허용 여부", "조치 기준", null],
+      ["1~3", "낮음", "허용", "현재 조치 유지", null],
+      [null, null, 5, 10, null],
+      ["가능성: 1 거의 없음", null, null, null, null]
+    ];
+    const { info, extract: flat } = flatExtract(["유해위험요인", "위험성", "허용 여부", "기한", HAZARD_ID_MARKER], rows);
+    const extract = { ...flat, rows: flat.rows.filter((r) => r.rowNumber !== 5) };
+    const sheet = { ...info, merges: ["A6:D6", "A10:D10"] };
+    const proposal = proposeSheetBinding(sheet, extract);
+    expect(proposal.idColumn).toBe("E");
+    expect(proposal.dataEndRow).toBe(4);
+    const classified = classifyRows(extract, proposal, 10, sheet.merges);
+    expect(classified.adopted).toEqual([2, 3, 4]);
+    expect(classified.outside.map((o) => o.row)).toEqual([6, 7, 8, 9, 10]);
+  });
+
   it("넓은 병합이 없으면 지금처럼 시트 끝을 자료 끝으로 둔다", () => {
     expect(proposeSheetBinding(sheetWith(13, []), extract).dataEndRow).toBe(13);
     expect(proposeSheetBinding(sheetWith(14, ["P13:P14"]), extract).dataEndRow).toBe(14);
+  });
+});
+
+// 검수(astra 2번·opus 11번) — 시트 위쪽 판정 기준표 머리와 본 표 머리가 머리글 점수로 동점일 때
+describe("머리행 고르기 — 위쪽 판정 기준표 머리와 동점이면 본 표 머리", () => {
+  /** 1행 = 추출 머리(headers), rows = 2행부터 시트 행(null 행은 엔진처럼 뺀다) */
+  function sheetFrom(row1: string[], rows: (string | number | null)[][]) {
+    const cols = row1.map((_, i) => String.fromCharCode(65 + i));
+    const extract: ExtractXlsxRowsResult = {
+      ok: true,
+      sheet: "합성",
+      headers: row1,
+      warnings: [],
+      rows: rows
+        .map((r, i) => ({ rowNumber: i + 2, cells: Object.fromEntries(cols.map((c, j) => [`${c}열`, { cell: `${c}${i + 2}`, raw: r[j] ?? null }])) }))
+        .filter((r) => Object.values(r.cells).some((c) => c.raw !== null))
+    };
+    return { info: { name: "합성", dims: `A1:${cols[cols.length - 1]}${rows.length + 1}`, merges: [] as string[] }, extract };
+  }
+
+  it("1행 「위험도 | 허용 여부」·4행 「위험요인 | 기한」이면 4행을 머리로 골라 5행을 채택한다", () => {
+    const { info, extract } = sheetFrom(["위험도", "허용 여부"], [["낮음", "허용"], [null, null], ["위험요인", "기한"], ["지게차 충돌", "2026-12-31"]]);
+    const proposal = proposeSheetBinding(info, extract);
+    expect(proposal.headerRows).toEqual([4]);
+    expect(classifyRows(extract, proposal, 5).adopted).toEqual([5]);
+  });
+
+  it("1행 기준표 머리(가능성·중대성·위험성·허용 여부)와 5행 본 표 머리가 동점이면 5행", () => {
+    const { info, extract } = sheetFrom(
+      ["가능성", "중대성", "위험성", "허용 여부"],
+      [[1, 1, 1, "허용"], [null, null, null, null], [null, null, null, null], ["유해위험요인", "위험성", "감소대책", "담당자"], ["합성 위험 문장", 6, "합성 대책", "합성 담당"]]
+    );
+    const proposal = proposeSheetBinding(info, extract);
+    expect(proposal.headerRows).toEqual([5]);
+    expect(classifyRows(extract, proposal, 6).adopted).toEqual([6]);
   });
 });
 

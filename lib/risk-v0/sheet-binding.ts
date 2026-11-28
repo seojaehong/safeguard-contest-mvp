@@ -364,16 +364,31 @@ function verticallyJoined(grid: Grid, upper: number, lower: number): boolean {
   return false;
 }
 
+/** 머리 후보 행이 위험요인 열을 묶고, 그 아래 행에 그 열 글자가 있는가(위쪽 판정 기준표 머리와 본 표 머리를 가른다) */
+function bindsHazardWithRowsBelow(extract: ExtractXlsxRowsResult, grid: Grid, row: number, lastCol: string): boolean {
+  for (let c = 1; c <= colToNumber(lastCol); c++) {
+    const col = numberToCol(c);
+    if (matchRules(headerCellText(extract, grid, row, col)) !== "field:hazard") continue;
+    if (extract.rows.some((r) => r.rowNumber > row && cellText(grid.get(r.rowNumber)?.get(col)?.raw) !== "")) return true;
+  }
+  return false;
+}
+
 export function proposeHeaderRows(extract: ExtractXlsxRowsResult, lastCol: string): number[] {
   const grid = gridOf(extract);
   const candidates = [1, ...extract.rows.map((r) => r.rowNumber)].filter((r) => r <= 30);
   let best = 1;
   let bestScore = -1;
+  let bestBinds = false;
   for (const row of candidates) {
     const score = rowScore(extract, grid, row, lastCol);
-    if (score > bestScore) {
+    if (score < bestScore) continue;
+    // 동점이면 앞 행이 이기되, 앞 행이 위험요인 열을 못 묶고 이 행은 묶으면(아래 자료도 있음) 이 행(1행 판정 기준표 머리 「위험도 | 허용 여부」)
+    const binds = bindsHazardWithRowsBelow(extract, grid, row, lastCol);
+    if (score > bestScore || (binds && !bestBinds)) {
       best = row;
       bestScore = score;
+      bestBinds = binds;
     }
   }
   const rows = [best];
@@ -442,7 +457,8 @@ export function bindingForHeaderRows(sheet: SheetInfoLite, extract: ExtractXlsxR
   const headers = columnHeaders(extract, headerRows, lastCol);
   const dataStartRow = headerRows[headerRows.length - 1] + 1;
   const suggested = Object.entries(headers).map(([col, header]) => ({ col, header, target: suggestTarget(header) }));
-  const titled = suggested.filter((c) => c.header !== "");
+  // 표 폭에서 되쓰기 ID 열(인쇄 범위 밖 오른쪽)은 뺀다 — 내려받은 파일을 다시 올려도 처음 올린 파일과 같은 행을 고른다
+  const titled = suggested.filter((c) => c.header !== "" && c.target !== "hazard_id");
   const shape: TableShape = {
     firstCol: titled[0]?.col ?? "A",
     lastCol: titled[titled.length - 1]?.col ?? lastCol,
