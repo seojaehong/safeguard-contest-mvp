@@ -203,7 +203,7 @@ export function readingChecks(input: {
 // ── 6 내용 점검(후보) 묶음 ──
 
 export const CONTENT_FINDING_TITLE = "내용 점검(후보)";
-export const CONTENT_FINDING_NOTE = "빠진 칸이 아니라 적힌 내용이 형식적이거나 낮게 평가된 것으로 의심되는 곳입니다. 규칙·참고 라이브러리로만 고른 후보이고, 「빠진 곳」 수에는 넣지 않습니다.";
+export const CONTENT_FINDING_NOTE = "「내용 의심」은 적힌 내용이 형식적이거나 위험을 낮게 잡은 것으로 보이는 곳입니다. 규칙으로 고른 후보라, 현장과 맞으면 그대로 두셔도 됩니다.";
 
 /** 점검 결과를 칸 점검(빠진 곳)과 내용 점검(RQ-Q*, 후보)으로 나눈다. 순서는 그대로 */
 export function splitContentFindings<T extends { ruleId: string }>(findings: readonly T[]): { main: T[]; content: T[] } {
@@ -216,4 +216,141 @@ export function splitContentFindings<T extends { ruleId: string }>(findings: rea
 /** 사용 기록 quality_run 의 경고 수 — 내용 점검 후보(RQ-Q*, 전부 warning)를 빼고 센다. 화면 「확인할 곳」·023 이전 일별 합계와 같은 뜻 */
 export function usageWarningCount(quality: { summary: { warning: number }; findings: readonly { ruleId: string; level?: string }[] }): number {
   return quality.summary.warning - quality.findings.filter((f) => isContentFinding(f) && f.level === "warning").length;
+}
+
+// ── 7 결과 화면 — 단계 셋 · 반복 묶기 · 남은 확인(261128 시안 B·A·D) ──
+// 숫자는 전부 카드 목록 하나에서 센다: 맨 위 「남은 확인 N곳」 = 꼭 고칠 것 + 확인해 볼 것 카드 수(묶음은 한 장).
+// 단계별 수·「n / N」·「처음 N곳 → 지금 M곳」도 같은 카드로 센다. 참고는 세지 않는다.
+
+export type ResultTier = "fix" | "check" | "note";
+export const RESULT_TIERS = ["fix", "check", "note"] as const satisfies readonly ResultTier[];
+export const TIER_LABEL: Record<ResultTier, string> = { fix: "꼭 고칠 것", check: "확인해 볼 것", note: "참고" };
+
+/** 단계 매핑 — 필수 = 꼭 고칠 것, 경고·내용 점검 후보(전부 경고) = 확인해 볼 것, 참고 표시 = 참고 */
+export function resultTier(item: { level: "required" | "warning"; ruleId?: string; reference?: boolean }): ResultTier {
+  if (item.reference) return "note";
+  return item.level === "required" ? "fix" : "check";
+}
+
+/** 카드 문장 — 행 머리말(「3행: 」)은 위치로 따로 보이므로 빼고, 문장 끝에 따로 붙은 「확인 필요」도 뺀다 */
+export function findingText(message: string): string {
+  return message.replace(/^(?:\d+행|추가한 행):\s*/u, "").replace(/\.\s*확인 필요$/u, ".");
+}
+
+export type CardFinding = {
+  ruleId: string;
+  level: "required" | "warning";
+  target: { kind: "cycle" } | { kind: "row"; anchorRow: number | null } | { kind: "action" };
+  message: string;
+  basis: readonly { ref: string }[];
+  field?: string;
+  /** 체험 경로가 파일 내용으로 판정한 회차 결과(trial-core fileCycleFindings) */
+  evidence?: "file";
+};
+export type CardNote = { key: string; text: string; place: FindingPlace | null };
+
+export type ResultCard = {
+  key: string;
+  tier: ResultTier;
+  text: string;
+  /** 행 카드 = 그 행(묶음이면 행 순서대로 전부), 평가 전체·조치 = 비어 있음 */
+  places: FindingPlace[];
+  /** 같은 내용으로 묶인 행 수(묶음이 아니면 1, 평가 전체·조치는 0) */
+  rows: number;
+  scope: "row" | "cycle" | "action";
+  basis: string[];
+  /** 내용 점검 후보(의심) */
+  content: boolean;
+  /** 파일 내용으로 판정한 평가 전체 결과 */
+  fromFile: boolean;
+};
+
+/**
+ * 점검 결과 → 카드. 행 결과는 규칙·단계·칸·문장이 같으면 카드 하나로 묶는다(AIR 서식의 R09·R02 행마다 반복).
+ * 순서는 단계(꼭 고칠 것 → 확인해 볼 것 → 참고), 같은 단계 안은 들어온 순서.
+ */
+export function buildResultCards(input: { findings: readonly CardFinding[]; notes?: readonly CardNote[]; placeFor?: (finding: CardFinding) => FindingPlace | null }): ResultCard[] {
+  const placeFor = input.placeFor ?? (() => null);
+  const cards: (ResultCard & { order: number })[] = [];
+  const groups = new Map<string, ResultCard>();
+  input.findings.forEach((f, order) => {
+    const text = findingText(f.message);
+    const place = placeFor(f);
+    const base = { tier: resultTier(f), text, basis: f.basis.map((b) => b.ref), content: isContentFinding(f), fromFile: f.evidence === "file" };
+    if (f.target.kind === "row") {
+      const groupKey = [f.ruleId, f.level, f.field ?? "", text].join("|");
+      const group = groups.get(groupKey);
+      if (group) {
+        group.rows += 1;
+        if (place) group.places.push(place);
+        return;
+      }
+      const card = { ...base, key: `${f.ruleId}-${order}`, places: place ? [place] : [], rows: 1, scope: "row" as const, order };
+      groups.set(groupKey, card);
+      cards.push(card);
+      return;
+    }
+    cards.push({ ...base, key: `${f.ruleId}-${order}`, places: [], rows: 0, scope: f.target.kind, order });
+  });
+  (input.notes ?? []).forEach((n, i) =>
+    cards.push({ key: n.key, tier: "note", text: n.text, places: n.place ? [n.place] : [], rows: 0, scope: n.place ? "row" : "cycle", basis: [], content: false, fromFile: true, order: input.findings.length + i })
+  );
+  for (const card of cards) card.places.sort((a, b) => a.row - b.row);
+  return cards
+    .sort((a, b) => RESULT_TIERS.indexOf(a.tier) - RESULT_TIERS.indexOf(b.tier) || a.order - b.order)
+    .map(({ order: _order, ...card }) => card);
+}
+
+export type ResultSummary = { remaining: number; byTier: Record<ResultTier, number>; zero: boolean; change: string | null };
+
+/** 남은 확인 = 꼭 고칠 것 + 확인해 볼 것 카드 수. baseline(이 회차 첫 점검의 남은 확인)이 다르면 「처음 N곳 → 지금 M곳」 */
+export function resultSummary(cards: readonly Pick<ResultCard, "tier">[], baseline: number | null = null): ResultSummary {
+  const byTier: Record<ResultTier, number> = { fix: 0, check: 0, note: 0 };
+  for (const c of cards) byTier[c.tier] += 1;
+  const remaining = byTier.fix + byTier.check;
+  const change = baseline !== null && baseline !== remaining ? `처음 ${baseline}곳 → 지금 ${remaining}곳` : null;
+  return { remaining, byTier, zero: remaining === 0, change };
+}
+
+/** 원장 회차의 첫 점검 수(baseline)를 화면과 같은 뜻으로 센다 */
+export function remainingOf(findings: readonly CardFinding[]): number {
+  return resultSummary(buildResultCards({ findings })).remaining;
+}
+
+/** 남은 확인 0곳인데 전후 비교(baseline)가 없을 때 — 처음부터 짚은 곳이 없었다 */
+export const ZERO_NOTE = "점검한 칸에서 확인할 곳을 찾지 못했습니다.";
+/** 책임 문구 — 내려받기 단추 옆에 한 번만 */
+export const DOWNLOAD_NOTE = "점검 결과는 규칙으로 고른 참고 자료입니다. 고칠지는 현장을 보고 정해 주십시오.";
+
+// 체험 결과(trial-core·견본) → 카드. 파일로 알 수 없는 회차 결과는 세지 않고 한 줄로 알린다
+const LEDGER_ONLY_NAME: Record<string, string> = {
+  "RQ-C01": "실시 시기",
+  "RQ-C02": "평가 담당자",
+  "RQ-P01": "근로자 참여",
+  "RQ-S01": "실시 전 공유",
+  "RQ-S02": "실시 후 공유",
+  "RQ-S03": "신규·작업 변경 근로자 공유"
+};
+const RECORD_NOTE_NAME = { participation: "근로자 참여 기록", sharing: "결과 공유 기록" } as const;
+
+type TrialRecordNote = { ruleId: string; kind: keyof typeof RECORD_NOTE_NAME; trace: { sheet: string; cell: string | null; text: string } };
+
+function tracePlace(trace: TrialRecordNote["trace"]): FindingPlace | null {
+  const m = trace.cell ? /^([A-Z]+)(\d+)$/u.exec(trace.cell) : null;
+  return m ? { sheet: trace.sheet, row: Number(m[2]), col: m[1], label: `${trace.sheet}!${trace.cell}` } : null;
+}
+
+export function trialResultView(
+  result: { findings: readonly CardFinding[]; fileCycleFindings: readonly CardFinding[]; contentFindings: readonly CardFinding[]; recordNotes: readonly TrialRecordNote[]; ledgerFindings: readonly { ruleId: string; message: string }[] },
+  placeFor?: (finding: CardFinding) => FindingPlace | null
+): { cards: ResultCard[]; summary: ResultSummary; ledgerLine: string | null } {
+  const notes = result.recordNotes.map((n, i) => {
+    const place = tracePlace(n.trace);
+    const where = place ? "" : n.trace.sheet === n.trace.text ? " — 시트 이름" : ` — ${n.trace.sheet} 시트`;
+    return { key: `note-${n.ruleId}-${i}`, text: `${RECORD_NOTE_NAME[n.kind]}으로 보이는 이름표가 있습니다(「${n.trace.text}」${where}). 내용이 채워졌는지 확인해 보십시오.`, place };
+  });
+  const cards = buildResultCards({ findings: [...result.findings.filter((f) => f.target.kind === "row"), ...result.fileCycleFindings, ...result.contentFindings], notes, placeFor });
+  const names = result.ledgerFindings.map((f) => LEDGER_ONLY_NAME[f.ruleId] ?? findingText(f.message));
+  const ledgerLine = names.length ? `${names.join(" · ")}는 파일만으로 알 수 없어 세지 않았습니다. 로그인해 원장에 남기면 함께 점검합니다.` : null;
+  return { cards, summary: resultSummary(cards), ledgerLine };
 }
