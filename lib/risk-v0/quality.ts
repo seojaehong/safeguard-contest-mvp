@@ -133,16 +133,21 @@ const DATE = /^(\d{4})[-./](\d{1,2})[-./](\d{1,2})\.?$/u;
 const ISO_INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/u;
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
-/** ISO 시각 → KST 연월일. UTC 자정(엑셀 날짜 칸)과 시간대 없는 표기는 적힌 날짜 그대로, 그 밖의 시각은 KST 로 옮긴 날짜 */
+/**
+ * ISO 시각 → KST 연월일. 시·분·초가 범위 밖이면 null.
+ * 엔진(labor-law-guide src/lib/office/xlsx/extract.ts toRaw)은 ExcelJS Date 를 toISOString() 으로 싣는데,
+ * ExcelJS 는 엑셀 일련값(벽시계)을 UTC 로 읽는다 — Z 는 엑셀에 적힌 시각이므로 시각과 무관하게 적힌 연월일을 쓴다.
+ * 시간대 없는 표기도 적힌 날짜 그대로. 명시적 오프셋(+09:00·-05:00·+00:00)만 KST 로 옮긴다
+ */
 function isoInstantToKstDate(text: string): string | null {
   const match = ISO_INSTANT.exec(text);
   if (!match) return null;
   const [, y, m, d, hh, mm, ss, zone] = match;
+  if (Number(hh) > 23 || Number(mm) > 59 || Number(ss ?? "0") > 59) return null;
   const written = `${y}-${m}-${d}`;
   const check = new Date(`${written}T00:00:00Z`);
   if (Number.isNaN(check.getTime()) || check.toISOString().slice(0, 10) !== written) return null;
-  const utcMidnight = (zone === "Z" || zone === "+00:00" || zone === "+0000") && hh === "00" && mm === "00" && (ss ?? "00") === "00";
-  if (!zone || utcMidnight) return written;
+  if (!zone || zone === "Z") return written;
   const instant = new Date(text);
   if (Number.isNaN(instant.getTime())) return null;
   return new Date(instant.getTime() + KST_OFFSET_MS).toISOString().slice(0, 10);

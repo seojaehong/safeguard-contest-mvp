@@ -291,14 +291,27 @@ describe("품질 점검(FR-12) — 결정적 규칙", () => {
     expect(parseLooseDate("연내")).toBeNull();
   });
 
-  // 엔진(extract_xlsx_rows_bytes)은 엑셀 날짜 칸을 UTC 자정 ISO 로 준다(교차시험 261128 가람정밀 P열)
-  it("parseLooseDate — 엔진 ISO 날짜를 KST 연월일로 읽는다(UTC 자정 표기는 그 날짜 그대로)", () => {
+  // 엔진(extract_xlsx_rows_bytes)은 엑셀 날짜 칸을 ExcelJS Date → toISOString() 으로 준다.
+  // ExcelJS 는 엑셀 일련값(벽시계)을 UTC 로 읽으므로 Z 는 「엑셀에 적힌 시각」이다(교차시험 261128 가람정밀 P열)
+  it("parseLooseDate — 엔진 Z 표기는 시각과 무관하게 적힌 연월일, 명시적 오프셋만 KST 로 옮긴다", () => {
     expect(parseLooseDate("2026-12-31T00:00:00.000Z")).toBe("2026-12-31");
     expect(parseLooseDate("2026-12-31T00:00:00Z")).toBe("2026-12-31");
-    expect(parseLooseDate("2026-12-30T15:00:00.000Z")).toBe("2026-12-31");
+    expect(parseLooseDate("2026-12-30T15:00:00.000Z")).toBe("2026-12-30");
+    expect(parseLooseDate("2026-12-31T23:59:59.000Z")).toBe("2026-12-31");
     expect(parseLooseDate("2026-12-31T00:00:00+09:00")).toBe("2026-12-31");
+    expect(parseLooseDate("2026-12-30T20:00:00-05:00")).toBe("2026-12-31");
+    expect(parseLooseDate("2026-12-30T15:00:00+00:00")).toBe("2026-12-31");
     expect(parseLooseDate("2026-02-30T00:00:00.000Z")).toBeNull();
     expect(parseLooseDate("즉시")).toBeNull();
+  });
+
+  it("parseLooseDate — 시·분·초가 범위 밖이면 날짜로 읽지 않는다", () => {
+    expect(parseLooseDate("2026-12-31T99:99")).toBeNull();
+    expect(parseLooseDate("2026-12-31T24:00:00Z")).toBeNull();
+    expect(parseLooseDate("2026-12-31T23:60:00Z")).toBeNull();
+    expect(parseLooseDate("2026-12-31T23:59:60Z")).toBeNull();
+    expect(parseLooseDate("2026-12-31T25:00:00+09:00")).toBeNull();
+    expect(parseLooseDate("2026-12-31T23:59")).toBe("2026-12-31");
   });
 
   // 하인리히형 서식은 대책마다 기한을 한 칸에 이어 적는다(교차시험 261128 「2026-12-12 2026-12-12」)
@@ -344,6 +357,12 @@ describe("품질 점검(FR-12) — 결정적 규칙", () => {
     now.actions = [];
     now.rows[0].fields.due = "즉시";
     expect(ids(now).has("RQ-R10")).toBe(true);
+
+    const badTime = clean();
+    badTime.actions = [];
+    badTime.rows[0].fields.due = "2020-01-01T99:99";
+    expect(ids(badTime).has("RQ-R10")).toBe(true);
+    expect(ids(badTime).has("RQ-R08")).toBe(false);
   });
 });
 
