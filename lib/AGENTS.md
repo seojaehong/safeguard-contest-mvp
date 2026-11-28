@@ -9,3 +9,4 @@
 - Vertex 호출은 `lib/vertex/client.ts` `generateWithVertex(model, prompt, {generationConfig, timeoutMs})` 경유. Promise.race 타임아웃 내장.
 - 외부 연동은 전부 `mode: mock|live|fallback` + `status.detail` 문자열 패턴 (lib/types.ts AskResponse).
 - 검증 명령 (Windows Git Bash): `npm.cmd test` / `npm.cmd run typecheck` / `npm.cmd run build`.
+- 위험성평가 품질 규칙(`lib/risk-v0/quality.ts`)을 더하면 `QUALITY_RULE_IDS`와 `tests/risk-v0-quality.test.ts`의 `POSITIVE` 양성 표본을 함께 더한다(표가 규칙 전부를 덮는지 시험이 센다). 메시지는 「확인 필요」로 끝낸다. 척도의 허용 경계·구간은 `QualityScaleInput.spec`(원장 = `specFromRow`, 체험 = 내장 `BUILTIN_SPECS`)에서 읽고, 내장 척도에 경계 숫자를 새로 넣지 않는다(사업장이 정한다).
