@@ -390,6 +390,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const label = String(input.cycleLabel ?? "").trim();
       if (!label || label.length > 100) throw new LedgerServiceError(400, "BAD_INPUT", "회차 이름은 1~100자");
       if (!ASSESSMENT_TYPES.includes(input.assessmentType as (typeof ASSESSMENT_TYPES)[number])) throw new LedgerServiceError(400, "BAD_INPUT", "평가 종류가 올바르지 않다");
+      if (input.assessmentType === "initial" && input.previousCycleId) throw new LedgerServiceError(400, "BAD_INPUT", "최초 평가에는 전 회차를 붙일 수 없어요. 전 회차 없이 만들어 주세요.");
+      if (input.previousCycleId && input.assessmentType === "initial") throw new LedgerServiceError(400, "BAD_INPUT", "최초 평가 회차에는 전 회차를 붙이지 않는다");
       if (input.previousCycleId) await cycleIn(scope, input.previousCycleId);
       const cycle = await store.insertCycle(scope, {
         cycle_label: label,
@@ -437,6 +439,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     async carryOver(userId: string, scope: Scope, input: { cycleId: string; fromCycleId?: string | null; hazardIds?: unknown }) {
       await guard(userId, scope);
       const target = await draftCycle(scope, input.cycleId);
+      if (target.assessment_type === "initial") throw new LedgerServiceError(400, "BAD_INPUT", "최초 평가 회차에는 전 회차 행을 가져올 수 없어요.");
       const fromId = input.fromCycleId || target.previous_cycle_id;
       if (!fromId) throw new LedgerServiceError(400, "BAD_INPUT", "이월할 전 회차가 없다(fromCycleId 또는 회차의 전 회차)");
       if (fromId === target.id) throw new LedgerServiceError(400, "BAD_INPUT", "같은 회차에서 이월할 수 없다");

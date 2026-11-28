@@ -165,6 +165,37 @@ describe("회차 이월(FR-04·FR-10)", () => {
   });
 });
 
+describe("최초 회차에는 전 회차가 없다(서버 검사)", () => {
+  it("최초 + 전 회차 → 400 · 최초 단독 → 201 · 정기 + 전 회차 → 201", async () => {
+    const ctx = setup();
+    const c1 = await confirmedCycleWithRows(ctx);
+    const bad = await ctx.api(USER_A, "POST", "cycles", { ...A, cycleLabel: "2027 최초", assessmentType: "initial", previousCycleId: c1 });
+    expect(bad.status).toBe(400);
+    expect(bad.body).toMatchObject({ ok: false, code: "BAD_INPUT" });
+    expect(String(bad.body.message)).toContain("최초 평가");
+    expect(ctx.ledger.tables.cycles.some((c) => c.cycle_label === "2027 최초")).toBe(false);
+
+    const alone = await ctx.api(USER_A, "POST", "cycles", { ...A, cycleLabel: "2027 최초", assessmentType: "initial" });
+    expect(alone.status).toBe(201);
+    expect((alone.body.cycle as { previous_cycle_id: string | null }).previous_cycle_id).toBeNull();
+
+    const regular = await ctx.api(USER_A, "POST", "cycles", { ...A, cycleLabel: "2027 정기", assessmentType: "regular", previousCycleId: c1 });
+    expect(regular.status).toBe(201);
+    expect((regular.body.cycle as { previous_cycle_id: string | null }).previous_cycle_id).toBe(c1);
+  });
+
+  it("최초 회차로는 이월하지 않는다 — fromCycleId 를 줘도 400, 아무것도 안 옮긴다", async () => {
+    const ctx = setup();
+    const c1 = await confirmedCycleWithRows(ctx);
+    const first = await newCycle(ctx, "2027 최초", { assessmentType: "initial" });
+    const res = await ctx.api(USER_A, "POST", "carryover", { ...A, cycleId: first, fromCycleId: c1 });
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ ok: false, code: "BAD_INPUT" });
+    expect(String(res.body.message)).toContain("최초 평가");
+    expect(ctx.ledger.tables.assessments.some((a) => a.cycle_id === first)).toBe(false);
+  });
+});
+
 // ── 결정 입력·확정 잠금 ─────────────────────────────────────
 
 describe("확정 — 품질 점검을 서버가 다시 계산해 확정 기록에 남긴다", () => {
