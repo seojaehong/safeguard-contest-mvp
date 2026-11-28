@@ -58,5 +58,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "/tools/risk-ledger 사용성 TOP5(올리면 회차 자동·결과 머리 줄 N → M·점검 항목 칸 위치와 「이 칸 보기」 서식 미리보기·판독 확인 목록) · 견본 체험 같은 목록·미리보기(RiskSampleTrial·RiskFindingList·RiskSheetPreview) — 플래그 뒤, 기존 라우트 화면 변화 없음. 브라우저 매트릭스 미재생성 — 로컬 브라우저로 견본 체험 끝까지 확인, 병합 전 재생성",
     "recordedAt": "2026-11-25"
+  },
+  {
+    "sourceIdentity": "49a5b22dcc7a2f5a8b7338f4f41c7299661dcf514bf3df2804f98de5b1658670",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger B1-① 회차 만들기 평가 종류 선택(최초·정기·수시·상시)·회차 고르기 칸 종류 표시·자동 회차 이름 종류 반영(RiskLedgerWorkspace) — 플래그 뒤, 기존 라우트 화면 변화 없음. 브라우저 매트릭스 미재생성, 병합 전 재생성",
+    "recordedAt": "2026-11-28"
   }
 ]
