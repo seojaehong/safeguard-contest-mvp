@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { ExtractXlsxRowsResult } from "@/lib/risk-v0/office-contract";
 import {
   HAZARD_ID_MARKER,
   buildRowDrafts,
@@ -24,6 +25,41 @@ describe("머리글 사전 — 결정적 후보(사람이 확정)", () => {
     expect(suggestTarget(HAZARD_ID_MARKER)).toBe("hazard_id");
     expect(suggestTarget("")).toBe("unbound");
     expect(suggestTarget("비고")).toBe("unbound");
+  });
+});
+
+/** 1행 머리 + 자료 행 합성 추출(열 A부터) — 교차시험 261128 서식 모양만 본뜬 합성값 */
+function flatExtract(headers: string[], rows: (string | number | null)[][]): { info: { name: string; dims: string; merges: string[] }; extract: ExtractXlsxRowsResult } {
+  const cols = headers.map((_, i) => String.fromCharCode(65 + i));
+  return {
+    info: { name: "합성", dims: `A1:${cols[cols.length - 1]}${rows.length + 1}`, merges: [] },
+    extract: {
+      ok: true,
+      sheet: "합성",
+      headers,
+      warnings: [],
+      rows: rows.map((r, i) => ({ rowNumber: i + 2, cells: Object.fromEntries(headers.map((h, j) => [h, { cell: `${cols[j]}${i + 2}`, raw: r[j] }])) }))
+    }
+  };
+}
+
+describe("머리글 사전 — 교차시험 261128 서식(예상위험·법적 근거·담당(역할))", () => {
+  it("「예상위험」은 위험요인, 「관련 법적 근거」는 관련 법령, 「담당 (역할)」은 담당", () => {
+    expect(suggestTarget("잠재위험 / 예상위험")).toBe("field:hazard");
+    expect(suggestTarget("관련 법적 근거")).toBe("field:legalRequirement");
+    expect(suggestTarget("담당\n(역할)")).toBe("field:owner");
+    expect(suggestTarget("담당 (역할)")).toBe("field:owner");
+  });
+
+  const SENTENCE = ["프레스 금형 교체 중 슬라이드가 내려와 손이 끼일 위험", "소재 투입 중 손이 금형 사이에 들어갈 위험"];
+  const CATEGORY = ["기계적 요인", "기계적 요인"];
+
+  it("위험요인 후보가 두 열이면 문장 열을 위험요인으로 묶는다(분류어 열이 왼쪽이어도)", () => {
+    const right = flatExtract(["예상위험", "위험요인", "빈도"], SENTENCE.map((s, i) => [s, CATEGORY[i], 3]));
+    const left = flatExtract(["위험요인", "예상위험", "빈도"], SENTENCE.map((s, i) => [CATEGORY[i], s, 3]));
+    const target = (x: ReturnType<typeof flatExtract>) => Object.fromEntries(proposeSheetBinding(x.info, x.extract).columns.map((c) => [c.header, c.target]));
+    expect(target(right)).toMatchObject({ 예상위험: "field:hazard", 위험요인: "unbound" });
+    expect(target(left)).toMatchObject({ 예상위험: "field:hazard", 위험요인: "unbound" });
   });
 });
 

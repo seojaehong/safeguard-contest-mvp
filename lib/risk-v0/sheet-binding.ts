@@ -126,11 +126,12 @@ const RULES: [RegExp, TargetKey][] = [
   [/가능성|빈도/u, "scale:likelihood"],
   [/중대성|강도|심각성|심각도/u, "scale:severity"],
   [/^(위험성|위험도|위험성수준|위험수준|위험등급|위험성등급|등급|위험성\(등급\)|위험성결정)$/u, "scale:riskLevel"],
-  [/유해위험요인$|유해·위험요인$|^위험요인$|위험한상황|위험상황/u, "field:hazard"],
+  // 「예상위험」 = GS AIR 서식의 위험 문장 열(교차시험 261128)
+  [/유해위험요인$|유해·위험요인$|^위험요인$|위험한상황|위험상황|^예상위험$/u, "field:hazard"],
   [/^분류$|요인분류|^4M$|위험분류/u, "field:hazardCategory"],
   [/원인/u, "field:cause"],
   [/재해유형|사고유형|재해형태/u, "field:accidentType"],
-  [/관련근거|법규|법령|노출기준/u, "field:legalRequirement"],
+  [/관련근거|법적근거|법규|법령|노출기준/u, "field:legalRequirement"],
   [/세부작업|작업명|작업내용|단위작업|작업단계|^작업$/u, "field:task"],
   [/공정/u, "field:process"],
   [/장소|위치|작업장/u, "field:location"],
@@ -139,7 +140,7 @@ const RULES: [RegExp, TargetKey][] = [
   [/확인주기|점검주기/u, "field:checkCycle"],
   [/완료일|조치일|실시일/u, "field:completedDate"],
   [/확인자/u, "field:verificationChecker"],
-  [/담당자|담당부서|책임자|조치자|^담당$/u, "field:owner"]
+  [/담당자|담당부서|책임자|조치자|^담당$|^담당\(.*\)$/u, "field:owner"]
 ];
 
 function squeeze(text: string): string {
@@ -359,18 +360,49 @@ export function proposeSheetBinding(sheet: SheetInfoLite, extract: ExtractXlsxRo
   return { ...bindingForHeaderRows(sheet, extract, headerRows), sheet: sheet.name };
 }
 
+/**
+ * 위험요인 후보 열이 둘 이상이면(AIR 「잠재위험 / 예상위험」 문장 + 「잠재위험 / 위험요인」 분류어) 자료 행 글자가 긴 쪽(문장 열)을 묶고
+ * 나머지는 미바인딩으로 둔다. 길이가 같으면 앞 열.
+ */
+function preferSentenceHazard(columns: ColumnBinding[], extract: ExtractXlsxRowsResult, dataStartRow: number, dataEndRow: number): ColumnBinding[] {
+  const candidates = columns.filter((c) => c.target === "field:hazard");
+  if (candidates.length < 2) return columns;
+  const grid = gridOf(extract);
+  const meanLength = (col: string) => {
+    const texts: string[] = [];
+    for (let row = dataStartRow; row <= dataEndRow; row++) {
+      const text = cellText(grid.get(row)?.get(col)?.raw);
+      if (text) texts.push(text);
+    }
+    return texts.length ? texts.reduce((sum, t) => sum + t.length, 0) / texts.length : 0;
+  };
+  let chosen = candidates[0];
+  let best = meanLength(chosen.col);
+  for (const c of candidates.slice(1)) {
+    const length = meanLength(c.col);
+    if (length > best) {
+      chosen = c;
+      best = length;
+    }
+  }
+  return columns.map((c) => (c.target === "field:hazard" && c !== chosen ? { ...c, target: "unbound" } : c));
+}
+
 /** 머리행을 사람이 바꿨을 때 열 머리·후보를 다시 만든다 */
 export function bindingForHeaderRows(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult, headerRows: number[]): SheetBinding & { score: number } {
   const lastCol = lastColumn(sheet, extract);
   const headers = columnHeaders(extract, headerRows, lastCol);
-  const columns = keepCheckGroup(dedupeTargets(Object.entries(headers).map(([col, header]) => ({ col, header, target: suggestTarget(header) }))));
+  const dataStartRow = headerRows[headerRows.length - 1] + 1;
+  const dataEndRow = dataEndRowOf(sheet, extract, dataStartRow);
+  const suggested = Object.entries(headers).map(([col, header]) => ({ col, header, target: suggestTarget(header) }));
+  const columns = keepCheckGroup(dedupeTargets(preferSentenceHazard(suggested, extract, dataStartRow, dataEndRow)));
   const idColumn = columns.find((c) => c.target === "hazard_id")?.col ?? null;
   const score = columns.filter((c) => c.target.startsWith("field:") || c.target.startsWith("scale:")).length;
   return {
     sheet: sheet.name,
     headerRows,
-    dataStartRow: headerRows[headerRows.length - 1] + 1,
-    dataEndRow: dataEndRowOf(sheet, extract, headerRows[headerRows.length - 1] + 1),
+    dataStartRow,
+    dataEndRow,
     columns,
     idColumn,
     score
