@@ -920,7 +920,7 @@ export function RiskLedgerWorkspace() {
             preview={preview}
             focus={focus}
             onFocus={setFocus}
-            download={{ label: "같은 서식으로 내려받기", onClick: () => void exportWorkbook(), href: download?.url ?? null, disabled: Boolean(busy), when: "zero" }}
+            download={assessments.length > 0 ? { label: "같은 서식으로 내려받기", onClick: () => void exportWorkbook(), href: download?.url ?? null, disabled: Boolean(busy), when: "zero" } : undefined}
             testId="quality-findings"
           />
         </section>

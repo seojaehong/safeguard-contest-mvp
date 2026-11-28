@@ -470,6 +470,21 @@
   color: var(--ink);
 }
 
+/* 공용 단추 :hover 규칙(0-3-1)이 파랑으로 바꾸지 않게 같은 무게로 */
+.board button:not(.quiet):hover,
+.trial button:not(.quiet):hover {
+  background: var(--ink-2);
+  border-color: var(--ink-2);
+  color: var(--paper);
+}
+
+.board button.quiet:hover,
+.trial button.quiet:hover {
+  background: var(--desk-2);
+  border-color: var(--ink-3);
+  color: var(--ink);
+}
+
 .summary {
   display: flex;
   flex-wrap: wrap;
