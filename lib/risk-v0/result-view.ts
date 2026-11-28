@@ -2,6 +2,7 @@
 //   1 회차 기본 이름 · 2 결과 머리 줄(빠진 곳 N → M) · 3 시트 자동 분류 · 4 점검 항목의 시트·칸 위치 · 5 판독 확인 목록
 // 화면 문구에는 내부 값(enum·영문 키)을 내보내지 않는다 — 이름은 TARGET_LABEL 로만.
 import { AXIS_LABEL, isContentFinding, type QualityFinding } from "@/lib/risk-v0/quality";
+import type { CycleRow } from "@/lib/risk-v0/ledger-store";
 import { columnReading, LEDGER_FIELDS, SCALE_AXES, type LedgerField, type ScaleAxis, type TargetKey } from "@/lib/risk-v0/sheet-binding";
 
 const FIELD_LABEL: Record<LedgerField, string> = {
@@ -38,12 +39,30 @@ export const TARGET_LABEL: Record<TargetKey, string> = {
 
 // ── 1 회차 기본 이름 ──
 
-/** 「YYYY 정기」(today = KST YYYY-MM-DD). 같은 이름이 있으면 「 (2)」·「 (3)」 */
-export function defaultCycleLabel(today: string, existing: readonly string[]): string {
-  const base = `${today.slice(0, 4)} 정기`;
+/** 평가 종류(최초·정기·수시·상시). 값은 원장 칸(013 assessment_type)과 같다 — 화면에는 이름만 내보낸다 */
+export const ASSESSMENT_TYPES = ["initial", "regular", "ad_hoc", "continuous"] as const satisfies readonly CycleRow["assessment_type"][];
+export type AssessmentType = (typeof ASSESSMENT_TYPES)[number];
+export const ASSESSMENT_TYPE_LABEL: Record<CycleRow["assessment_type"], string> = { initial: "최초", regular: "정기", ad_hoc: "수시", continuous: "상시" };
+
+/** 「YYYY 종류」(today = KST YYYY-MM-DD, 종류 기본 = 정기). 같은 이름이 있으면 「 (2)」·「 (3)」 */
+export function defaultCycleLabel(today: string, existing: readonly string[], type: AssessmentType = "regular"): string {
+  const base = `${today.slice(0, 4)} ${ASSESSMENT_TYPE_LABEL[type]}`;
   const taken = new Set(existing.map((s) => s.trim()));
   if (!taken.has(base)) return base;
   for (let n = 2; ; n++) if (!taken.has(`${base} (${n})`)) return `${base} (${n})`;
+}
+
+/** 회차 만들기 요청 본문. 최초는 전 회차를 달지 않고, 나머지는 확정 회차(목록 첫째)를 전 회차로 단다 */
+export function newCycleRequest(input: { label: string; type: AssessmentType; cycles: readonly { id: string; status: string }[] }) {
+  const previous = input.type === "initial" ? undefined : input.cycles.find((c) => c.status === "confirmed");
+  return { cycleLabel: input.label.trim(), assessmentType: input.type, previousCycleId: previous?.id ?? null };
+}
+
+/** 회차 고르기 칸의 한 줄 — 「이름 (종류 · 상태)」. 모르는 종류 값은 내보내지 않는다 */
+export function cycleOptionText(cycle: { cycle_label: string; assessment_type: string; status: string }): string {
+  const kind = (ASSESSMENT_TYPES as readonly string[]).includes(cycle.assessment_type) ? ASSESSMENT_TYPE_LABEL[cycle.assessment_type as AssessmentType] : "";
+  const status = cycle.status === "confirmed" ? "확정" : "초안";
+  return `${cycle.cycle_label} (${kind ? `${kind} · ` : ""}${status})`;
 }
 
 // ── 2 결과 머리 줄 ──
