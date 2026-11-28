@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ACTION_STATUS_LABELS, type ActionStatus } from "@/lib/risk-v0/action-status";
 import { PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
 import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
-import { basisCountOf, CONTENT_FINDING_NOTE, CONTENT_FINDING_TITLE, defaultCycleLabel, placeOf, readingChecks, resultHeadline, splitContentFindings, TARGET_LABEL, usageWarningCount } from "@/lib/risk-v0/result-view";
+import { ASSESSMENT_TYPE_LABEL, ASSESSMENT_TYPES, basisCountOf, CONTENT_FINDING_NOTE, CONTENT_FINDING_TITLE, cycleOptionText, defaultCycleLabel, newCycleRequest, placeOf, readingChecks, resultHeadline, splitContentFindings, TARGET_LABEL, usageWarningCount, type AssessmentType } from "@/lib/risk-v0/result-view";
 import { TARGET_KEYS, type TargetKey } from "@/lib/risk-v0/sheet-binding";
 import { suggestScale, type ScaleSuggestion, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import { READ_FAIL_NEXT, readFailReason } from "@/lib/risk-v0/usage-reasons";
@@ -150,6 +150,7 @@ export function RiskLedgerWorkspace() {
   const [cycles, setCycles] = useState<Cycle[]>([]);
   const [cycleId, setCycleId] = useState("");
   const [newLabel, setNewLabel] = useState("");
+  const [newType, setNewType] = useState<AssessmentType>("regular");
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   // 서식을 못 읽었을 때 다음 할 일 — 올리기 칸 바로 아래에 둔다
@@ -409,20 +410,18 @@ export function RiskLedgerWorkspace() {
   async function createCycle() {
     if (!scope || !newLabel.trim()) return;
     await run("create", async () => {
-      const previous = cycles.find((c) => c.status === "confirmed");
-      const data = await call<{ cycle: Cycle }>("POST", "cycles", { ...scope, cycleLabel: newLabel.trim(), assessmentType: "regular", previousCycleId: previous?.id ?? null });
+      const data = await call<{ cycle: Cycle }>("POST", "cycles", { ...scope, ...newCycleRequest({ label: newLabel, type: newType, cycles }) });
       setCycles([data.cycle, ...cycles]);
       setNewLabel("");
       chooseCycle(data.cycle.id);
     });
   }
 
-  // 회차 없이 올리면 기본 이름(「2026 정기」, 겹치면 번호)으로 회차를 먼저 만든다(TOP5-1). 다른 이름이 필요하면 위 칸에서 회차를 만든 뒤 올린다
+  // 회차 없이 올리면 위에서 고른 종류의 기본 이름(「2026 정기」, 겹치면 번호)으로 회차를 먼저 만든다(TOP5-1·B1-①). 다른 이름이 필요하면 위 칸에서 회차를 만든 뒤 올린다
   async function startCycleFor(): Promise<string> {
     if (!scope) throw new ApiError(400, "NO_SCOPE", "사업장이 없습니다.");
-    const previous = cycles.find((c) => c.status === "confirmed");
-    const label = defaultCycleLabel(kstToday(), cycles.map((c) => c.cycle_label));
-    const data = await call<{ cycle: Cycle }>("POST", "cycles", { ...scope, cycleLabel: label, assessmentType: "regular", previousCycleId: previous?.id ?? null });
+    const label = defaultCycleLabel(kstToday(), cycles.map((c) => c.cycle_label), newType);
+    const data = await call<{ cycle: Cycle }>("POST", "cycles", { ...scope, ...newCycleRequest({ label, type: newType, cycles }) });
     setCycles((all) => [data.cycle, ...all]);
     setCycleId(data.cycle.id);
     setRegistered(null);
@@ -470,7 +469,7 @@ export function RiskLedgerWorkspace() {
       const first = data.proposals.find((p) => p.sheet === adopted?.name) ?? data.proposals[0];
       if (first) applyProposal(first);
       sendUsage(scope, "read_ok", { formKind: first ? formKindOf(first) : "unknown", rowCount: first?.rows.adopted.length, durationMs: Date.now() - started });
-      const made = cycles.some((c) => c.id === cycleId) ? "" : ` 회차 「${defaultCycleLabel(kstToday(), cycles.map((c) => c.cycle_label))}」을(를) 새로 만들었습니다.`;
+      const made = cycles.some((c) => c.id === cycleId) ? "" : ` 회차 「${defaultCycleLabel(kstToday(), cycles.map((c) => c.cycle_label), newType)}」을(를) 새로 만들었습니다.`;
       setMessage({ tone: "ok", text: `「${file.name}」을 읽었습니다.${made} 아래 2단계에서 시트·영역·열이 맞는지 확인해 주십시오.${data.reusedPreviousBinding ? " 이전 회차에 확정한 열 연결을 불러왔습니다." : ""}` });
     }
   }
@@ -613,7 +612,13 @@ export function RiskLedgerWorkspace() {
           <span>회차</span>
           <select value={cycleId} onChange={(e) => chooseCycle(e.target.value)}>
             <option value="">회차를 고르십시오</option>
-            {cycles.map((c) => <option key={c.id} value={c.id}>{c.cycle_label} ({c.status === "confirmed" ? "확정" : "초안"})</option>)}
+            {cycles.map((c) => <option key={c.id} value={c.id}>{cycleOptionText(c)}</option>)}
+          </select>
+        </label>
+        <label className={styles.field}>
+          <span>평가 종류</span>
+          <select value={newType} onChange={(e) => setNewType(e.target.value as AssessmentType)} data-testid="cycle-type">
+            {ASSESSMENT_TYPES.map((t) => <option key={t} value={t}>{ASSESSMENT_TYPE_LABEL[t]}</option>)}
           </select>
         </label>
         <label className={styles.field}>
@@ -638,7 +643,7 @@ export function RiskLedgerWorkspace() {
           <h2>쓰던 서식 그대로 올리면 됩니다</h2>
           <p className={styles.lead}>새 양식에 옮겨 적지 않습니다. 회사에서 쓰던 위험성평가 엑셀을 올리면 확인할 칸을 점검하고, 같은 서식에 결과를 적어 돌려드립니다.</p>
           <ol className={styles.steps}>
-            <li>쓰던 서식(xlsx)을 올립니다. 회차는 「{defaultCycleLabel(kstToday(), cycles.map((c) => c.cycle_label))}」(으)로 저절로 만들어집니다.</li>
+            <li>쓰던 서식(xlsx)을 올립니다. 회차는 「{defaultCycleLabel(kstToday(), cycles.map((c) => c.cycle_label), newType)}」(으)로 저절로 만들어집니다. 평가 종류는 위 「평가 종류」에서 바꿉니다.</li>
             <li>읽은 시트·열이 맞는지 확인합니다. 평가 행이 없는 시트는 저절로 빠집니다.</li>
             <li>점검 결과를 보고 고친 뒤 같은 서식으로 내려받습니다.</li>
           </ol>
