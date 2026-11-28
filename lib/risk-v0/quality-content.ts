@@ -28,7 +28,8 @@ export const COMMON_PREVALENCE = 0.5;
 export const SEVERITY_FLOOR_MIN = 3;
 const MIN_ROWS = 5;
 const DATE_FIELDS = new Set<string>(["due", "completedDate", "verificationDate"]);
-const NO_ACTION = /추가\s*조치\s*없음|현재\s*조치\s*유지|^해당\s*없음$/u;
+// 서식이 쓰는 「조치 없음」 문구. 새로 넣은 셋(현재의 안전대책 유지·현행 유지·현 상태 유지)은 칸 전체일 때만 — 뒤에 대책이 붙으면 대책으로 본다
+const NO_ACTION = /추가\s*조치\s*없음|현재\s*조치\s*유지|^해당\s*없음$|^(?:현재의?\s*(?:안전\s*)?(?:대책|조치)\s*유지|현행\s*유지|현\s*상태\s*유지)[.\s]*$/u;
 
 const blank = (v: unknown) => v === null || v === undefined || String(v).trim() === "";
 const norm = (v: unknown) => String(v ?? "").trim();
@@ -83,8 +84,15 @@ export function evaluateContentQuality(rows: readonly QualityRowInput[], scales:
   const harmOf = new Map((reference?.harms ?? []).map((h) => [h.harmCode, h]));
 
   // ── RQ-Q01 누락 후보(회차) — 업종·공정에서 흔한 재해형태가 서식 어디에도 없음. 재현율 낮은 갈래(질식·깔림·교통)는 넣지 않는다 ──
-  if (reference && rows.length > 0) {
-    const present = new Set<HarmCode>(rows.flatMap((r) => [r.fields.accidentType, r.fields.hazard, r.fields.hazardCategory].flatMap((t) => mentionsHarms(t))));
+  //   체크리스트 척도 행은 점검 문항이지 위험요인 목록이 아니라 뺀다. 분류 칸(재해형태·위험 분류·원인)은 옛 분류어까지, 위험요인 문장은 matchHarms 그대로 본다
+  const hazardRows = rows.filter((r) => specFor(r)?.key !== "checklist_v1");
+  if (reference && hazardRows.length > 0) {
+    const present = new Set<HarmCode>(
+      hazardRows.flatMap((r) => [
+        ...[r.fields.accidentType, r.fields.hazardCategory, r.fields.cause].flatMap((t) => mentionsHarms(t, "category")),
+        ...mentionsHarms(r.fields.hazard, "sentence")
+      ])
+    );
     const missing = HARM_RECALL_OK.filter((code) => {
       const h = harmOf.get(code);
       return h && h.prevalence !== null && h.prevalence >= COMMON_PREVALENCE && !present.has(code);

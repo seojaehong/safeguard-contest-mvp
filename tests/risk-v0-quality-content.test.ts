@@ -112,6 +112,43 @@ describe("RQ-Q01 누락 후보(회차 1건)", () => {
     rows[1].fields.hazard = "롤러 사이에 손가락이 말려 들어감";
     expect(rules(q(rows, { reference: REF }))).not.toContain("RQ-Q01");
   });
+
+  it("「원인」 칸(field:cause)에 적힌 재해형태도 있는 것으로 본다 — 날씨 분류어 「고온」은 화상이 아니다", () => {
+    const ref: ContentReference = {
+      basis: "library",
+      harms: [
+        { harmCode: "CUT", label: "베임·찔림", prevalence: 0.7, severityFloor: 1 },
+        { harmCode: "BURN", label: "화상", prevalence: 0.7, severityFloor: 2 }
+      ]
+    };
+    const base = row({ ...GOOD[2], hazard: "도장 보수 중 공구 취급", accident: "" }, 1);
+    const withCause = { ...base, fields: { ...base.fields, cause: "절단, 베임" } };
+    const found = q([withCause], { reference: ref }).filter((f) => f.ruleId === "RQ-Q01");
+    expect(found).toHaveLength(1);
+    expect(found[0].message).not.toContain("베임·찔림");
+    expect(found[0].message).toContain("「화상」");
+    const weather = { ...base, fields: { ...base.fields, cause: "고온" } };
+    expect(q([weather], { reference: ref }).filter((f) => f.ruleId === "RQ-Q01")[0].message).toContain("「화상」");
+  });
+
+  it("물체가 떨어져 맞는 행·「베어링」 행이 떨어짐·베임 누락 후보를 지우지 않는다", () => {
+    const ref: ContentReference = {
+      basis: "library",
+      harms: [
+        { harmCode: "FALL_HEIGHT", label: "떨어짐(추락)", prevalence: 0.8, severityFloor: 3 },
+        { harmCode: "CUT", label: "베임·찔림", prevalence: 0.7, severityFloor: 1 }
+      ]
+    };
+    const rows = [row({ ...GOOD[2], hazard: "크레인 인양 중 자재가 떨어져 맞음", accident: "맞음" }, 1), row({ ...GOOD[2], hazard: "베어링 교체 작업", accident: "기타" }, 2)];
+    const found = q(rows, { reference: ref }).filter((f) => f.ruleId === "RQ-Q01");
+    expect(found).toHaveLength(1);
+    expect(found[0].message).toContain("「떨어짐(추락)」, 「베임·찔림」");
+  });
+
+  it("체크리스트 척도 행은 점검 문항이지 위험요인 목록이 아니므로 누락 후보를 내지 않는다", () => {
+    const rows = goodRows().slice(2).map((r) => ({ ...r, scaleId: "k" }));
+    expect(rules(q(rows, { reference: REF }, [builtin("checklist_v1", "k")]))).not.toContain("RQ-Q01");
+  });
 });
 
 describe("RQ-Q02 과소평가 의심 — 중대성 축 하한(축소판)", () => {
@@ -189,6 +226,10 @@ describe("RQ-Q04 모든 행 대책이 같은 문장(회차)", () => {
   it("「추가 조치 없음」 5행·「해당 없음」 5행은 안 뜬다", () => {
     expect(rules(q(same(5, "추가 조치 없음"), {}))).not.toContain("RQ-Q04");
     expect(rules(q(same(5, "해당 없음"), {}))).not.toContain("RQ-Q04");
+  });
+  it("서식이 쓰는 조치 없음 문구(「현재의 안전대책 유지」·「현행 유지」·「현 상태 유지」)도 안 뜬다 — 뒤에 대책이 붙으면 대책으로 본다", () => {
+    for (const m of ["현재의 안전대책 유지", "현행 유지", "현 상태 유지", "현행유지."]) expect(rules(q(same(5, m), {})), m).not.toContain("RQ-Q04");
+    expect(q(same(5, "현행 유지 및 방호덮개 추가"), {}).filter((f) => f.ruleId === "RQ-Q04")).toHaveLength(1);
   });
 });
 
@@ -273,7 +314,32 @@ describe("실제 서식 음성 — 견본·과제 서식의 내용 점검 오탐
     expect(countByRule(q(cw43(), { reference: FLOORS_ONLY }, [custom(CW43_SCALE, "cw43")]))).toEqual({});
   });
 
-  it("등급 칸 없는 서식(체크리스트·OPS)도 오탐이 없다", () => {
+  it("업종 집계(prevalence)가 있는 참고 데이터로 체크리스트·OPS 를 돌린다 — 체크리스트는 누락 후보 없음, OPS 는 적힌 재해형태만 빠진다", () => {
+    // 최악 가정: 누락 판정 6갈래가 전부 흔하다(0.6)
+    const ALL_COMMON: ContentReference = {
+      basis: "library",
+      harms: [
+        { harmCode: "FALL_HEIGHT", label: "떨어짐(추락)", prevalence: 0.6, severityFloor: 3 },
+        { harmCode: "CAUGHT_IN", label: "끼임·말림", prevalence: 0.6, severityFloor: 2 },
+        { harmCode: "ELECTRIC", label: "감전", prevalence: 0.6, severityFloor: 3 },
+        { harmCode: "SLIP_TRIP", label: "넘어짐(미끄러짐·걸림)", prevalence: 0.6, severityFloor: 2 },
+        { harmCode: "CUT", label: "베임·찔림", prevalence: 0.6, severityFloor: 1 },
+        { harmCode: "BURN", label: "화상", prevalence: 0.6, severityFloor: 2 }
+      ]
+    };
+    const checklistC = CASE_C_ITEMS.map((r, i) => ({ id: `k${i}`, hazardId: null, anchorRow: 6 + i, scaleId: "s", acceptable: "unknown" as const, fields: { hazard: r.item, controlMeasure: r.action }, scale: { riskLevel: r.result } }));
+    expect(countByRule(q(checklistC, { reference: ALL_COMMON }, [builtin("checklist_v1")]))).toEqual({});
+    const lab = CW10_CHECKLIST_ROWS.map((r, i) => ({ id: `l${i}`, hazardId: null, anchorRow: 6 + i, scaleId: "s", acceptable: "unknown" as const, fields: { hazard: r.item, controlMeasure: r.measure }, scale: { riskLevel: r.적정 ? "적정" : r.보완 ? "보완" : "해당없음" } }));
+    expect(countByRule(q(lab, { reference: ALL_COMMON }, [builtin("checklist_v1")]))).toEqual({});
+    const ops = CASE_C_OPS.hazards.map((h, i) => ({ id: `o${i}`, hazardId: null, anchorRow: 6 + i, scaleId: "s", acceptable: "unknown" as const, fields: { task: CASE_C_OPS.title, hazard: h, controlMeasure: CASE_C_OPS.rules.join(" / ") }, scale: {} }));
+    const opsFound = q(ops, { reference: ALL_COMMON }, [builtin("direct_v1")]);
+    expect(countByRule(opsFound)).toEqual({ "RQ-Q01": 1 });
+    // OPS 에 적힌 끼임은 빠지고, 적히지 않은 5갈래가 후보로 남는다(최악 가정이라 규칙대로)
+    expect(opsFound[0].message).toContain("「떨어짐(추락)」, 「감전」, 「넘어짐(미끄러짐·걸림)」, 「베임·찔림」, 「화상」");
+    expect(opsFound[0].message).not.toContain("끼임");
+  });
+
+  it("등급 칸 없는 서식(체크리스트·OPS) — 업종 집계 없는 참고 데이터(중대성 하한만)로는 0건(Q01 은 이 시험에서 돌지 않는다)", () => {
     const checklistC = CASE_C_ITEMS.map((r, i) => ({ id: `k${i}`, hazardId: null, anchorRow: 6 + i, scaleId: "s", acceptable: "unknown" as const, fields: { hazard: r.item, controlMeasure: r.action }, scale: { riskLevel: r.result } }));
     expect(countByRule(q(checklistC, { reference: FLOORS_ONLY }, [builtin("checklist_v1")]))).toEqual({});
     const ops = CASE_C_OPS.hazards.map((h, i) => ({ id: `o${i}`, hazardId: null, anchorRow: 6 + i, scaleId: "s", acceptable: "unknown" as const, fields: { task: CASE_C_OPS.title, hazard: h, controlMeasure: CASE_C_OPS.rules.join(" / ") }, scale: {} }));

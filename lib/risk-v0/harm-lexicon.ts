@@ -29,7 +29,8 @@ export const HARM_LEXICON: Readonly<Record<HarmCode, Entry>> = {
   CAUGHT_IN: { include: /끼(?:임|일|여|어|는|인)|말(?:림|려|릴)|협착|감(?:김|겨|길)/u },
   ELECTRIC: { include: /감전|누전|충전부|활선|전격/u },
   SLIP_TRIP: { include: /넘어(?:짐|질|져|지)|미끄러|걸려\s*넘|헛디/u },
-  CUT: { include: /베(?:임|일|여|이)|찔(?:림|릴|려)|자상|날카로|예리/u },
+  // 「컨베이어」·「베이스」의 「베이」는 베임이 아니다
+  CUT: { include: /(?<!컨)베(?:임|일|여|이(?!스))|찔(?:림|릴|려)|자상|날카로|예리/u },
   FIRE_EXPLOSION: { include: /화재|폭발|인화|발화|점화/u },
   ASPHYXIA: { include: /질식|산소\s*결핍|저산소/u },
   COLLAPSE: { include: /붕괴|무너|도괴|매몰/u },
@@ -55,7 +56,7 @@ export function matchHarms(text: string | null | undefined): HarmCode[] {
 
 /**
  * 라이브러리 위험요인 문장(overlap_passed 이상 1,196개념, 각 문장의 harm_code 를 정답으로)에 이 사전을 돌린 값 — 261128 측정.
- * 사전을 고치면 다시 잰다. 문장이 여러 재해형태를 함께 말해도 정답은 하나라 정밀도는 낮게 나온다(하한).
+ * 사전을 고치면 다시 잰다(★ 261128 CUT 의 「컨베이어·베이스」 제외 뒤 다시 재지 않았다 — 측정 스크립트가 이 레포에 없다). 문장이 여러 재해형태를 함께 말해도 정답은 하나라 정밀도는 낮게 나온다(하한).
  */
 export const HARM_LEXICON_MEASURED: Readonly<Record<HarmCode, { n: number; recall: number; precision: number }>> = {
   FALL_HEIGHT: { n: 89, recall: 0.99, precision: 0.62 },
@@ -79,23 +80,30 @@ export const HARM_RECALL_OK: readonly HarmCode[] = HARM_CODES.filter((c) => HARM
 export const HARM_PRECISION_OK: readonly HarmCode[] = HARM_CODES.filter((c) => HARM_LEXICON_MEASURED[c].precision >= 0.9);
 
 /**
- * 「서식에 이 재해형태가 있다」를 넓게 보는 낱말 — 누락 후보(RQ-Q01)에만 쓴다. 서식은 옛 재해형태 낱말(전도·절단 등)을 쓰므로
- * 있는데도 「없다」고 내지 않게 한다(넓게 보면 누락 후보가 줄 뿐이다). 과소평가 판정(Q02)은 matchHarms 그대로 쓴다.
+ * 분류 칸(재해형태·위험 분류·원인)에서만 더 보는 옛 재해형태 낱말 — 누락 후보(RQ-Q01)에만 쓴다. 서식은 옛 분류어(전도·절단 등)를 쓰므로
+ * 있는데도 「없다」고 내지 않게 한다. 칸을 구분자로 나눈 낱말이 이것과 똑같을 때만 맞는다(「전도성」은 아니다). 위험요인 문장(「굴착기 전도 위험」)에는 쓰지 않는다 — 분류 칸에 장비 넘어짐이 적히면 넘어짐으로 보는 한계는 남는다.
+ * 짧은 조각(끼·베·전기·고온·걸림)은 넣지 않는다 — 넓히면 없는 재해형태를 있다고 봐서 진짜 누락을 놓친다.
+ * 과소평가 판정(Q02)은 matchHarms 그대로 쓴다.
  */
-const PRESENCE_EXTRA: Partial<Record<HarmCode, RegExp>> = {
-  FALL_HEIGHT: /떨어|낙상|추락/u,
-  CAUGHT_IN: /끼|협착|말려|말림|감김/u,
-  ELECTRIC: /감전|전기|누전/u,
-  SLIP_TRIP: /전도|넘어|미끄|걸림|헛디/u,
-  CUT: /절단|잘림|베|찔|자상/u,
-  BURN: /화상|고온|뜨거/u
+const CATEGORY_WORDS: Readonly<Record<string, HarmCode>> = {
+  추락: "FALL_HEIGHT",
+  낙상: "FALL_HEIGHT",
+  전도: "SLIP_TRIP",
+  절단: "CUT",
+  잘림: "CUT"
 };
+const CELL_SPLIT = /[\s,，·ㆍ/、()[\]「」+&-]+/u;
 
-/** 글에 이 재해형태가 언급됐다고 볼 수 있는 코드(matchHarms ∪ 넓은 낱말) */
-export function mentionsHarms(text: string | null | undefined): HarmCode[] {
+/** 글에 이 재해형태가 언급됐다고 볼 수 있는 코드. sentence(위험요인 문장) = matchHarms 그대로 · category(분류 칸) = matchHarms ∪ 옛 분류어 낱말 */
+export function mentionsHarms(text: string | null | undefined, kind: "sentence" | "category"): HarmCode[] {
   const value = String(text ?? "").trim();
   if (!value) return [];
   const hits = new Set(matchHarms(value));
-  for (const [code, re] of Object.entries(PRESENCE_EXTRA) as [HarmCode, RegExp][]) if (re.test(value)) hits.add(code);
+  if (kind === "category") {
+    for (const token of value.split(CELL_SPLIT)) {
+      const code = CATEGORY_WORDS[token];
+      if (code) hits.add(code);
+    }
+  }
   return HARM_CODES.filter((c) => hits.has(c));
 }

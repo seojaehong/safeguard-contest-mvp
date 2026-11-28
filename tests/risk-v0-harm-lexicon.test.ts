@@ -44,10 +44,42 @@ describe("재해형태 대응표 — matchHarms", () => {
     for (const code of ["ASPHYXIA", "OVERTURN", "TRAFFIC"] as const) expect(HARM_LEXICON_MEASURED[code].recall).toBeLessThan(0.85);
   });
 
-  it("mentionsHarms(누락 후보용)는 옛 낱말도 넓게 본다 — matchHarms(과소평가용)는 그대로", () => {
-    expect(mentionsHarms("전도")).toContain("SLIP_TRIP");
-    expect(mentionsHarms("절단")).toContain("CUT");
+  it("mentionsHarms(누락 후보용) — 분류 칸(재해형태·위험 분류·원인)은 옛 낱말(「전도」=넘어짐 · 「절단」=베임)을 낱말째로만 더 본다", () => {
+    expect(mentionsHarms("전도", "category")).toContain("SLIP_TRIP");
+    expect(mentionsHarms("절단, 베임", "category")).toContain("CUT");
+    expect(mentionsHarms("낙상", "category")).toContain("FALL_HEIGHT");
     expect(matchHarms("절단")).not.toContain("CUT");
-    expect(mentionsHarms("")).toEqual([]);
+    expect(mentionsHarms("", "category")).toEqual([]);
+    // 위험요인 문장은 matchHarms 그대로 — 「굴착기 전도」는 장비 넘어짐(깔림)이지 사람 넘어짐이 아니다
+    expect(mentionsHarms("굴착기 전도 위험", "sentence")).not.toContain("SLIP_TRIP");
+    expect(mentionsHarms("절단기 날에 손가락 베임", "sentence")).toContain("CUT");
+  });
+
+  it("mentionsHarms 는 짧은 낱말 조각·제외 규칙 무시로 없는 재해형태를 있다고 보지 않는다", () => {
+    const none: [string, HarmCode][] = [
+      ["안전조끼 미착용", "CAUGHT_IN"],
+      ["끼니 거름", "CAUGHT_IN"],
+      ["발전기 소음", "ELECTRIC"],
+      ["전기 드릴 소음", "ELECTRIC"],
+      ["베어링 교체", "CUT"],
+      ["베어링 마모", "CUT"],
+      ["전도성 바닥", "SLIP_TRIP"],
+      ["걸림돌 정리", "SLIP_TRIP"],
+      ["고온 스팀 배관", "BURN"],
+      ["고온", "BURN"],
+      ["자재가 떨어져 맞음", "FALL_HEIGHT"],
+      ["선반 위 공구가 떨어져 맞음", "FALL_HEIGHT"]
+    ];
+    for (const kind of ["sentence", "category"] as const) {
+      for (const [text, code] of none) expect(mentionsHarms(text, kind), `${kind}: ${text}`).not.toContain(code);
+    }
+  });
+
+  it("「컨베이어」·「베이스」의 「베이」는 베임이 아니다 — 「베여」·「베이다」는 그대로 베임", () => {
+    expect(matchHarms("컨베이어 벨트 점검")).not.toContain("CUT");
+    expect(matchHarms("베이스 플레이트 고정")).not.toContain("CUT");
+    expect(mentionsHarms("컨베이어 벨트 점검", "category")).not.toContain("CUT");
+    expect(matchHarms("칼날에 손이 베여 출혈")).toContain("CUT");
+    expect(matchHarms("칼날에 손이 베이는 사고")).toContain("CUT");
   });
 });
