@@ -63,6 +63,23 @@ describe("머리글 사전 — 교차시험 261128 서식(예상위험·법적 �
     expect(target(right)).toMatchObject({ 예상위험: "field:hazard", 위험요인: "unbound" });
     expect(target(left)).toMatchObject({ 예상위험: "field:hazard", 위험요인: "unbound" });
   });
+
+  it("몇 행에만 긴 글이 있는 보조 열보다 빠짐없이 채운 열을 위험요인으로 묶는다(채움 먼저, 비슷할 때만 길이)", () => {
+    const sparse = flatExtract(
+      ["유해위험요인", "위험상황", "위험성"],
+      [
+        ["회전체 끼임", null, 9],
+        ["고소 추락", null, 12],
+        ["지게차 부딪힘", "합성 지게차가 후진하다 보행자와 부딪히는 상황을 길게 적은 설명 문장", 8],
+        ["감전", null, 6],
+        ["화재", null, 4]
+      ]
+    );
+    const proposal = proposeSheetBinding(sparse.info, sparse.extract);
+    const targets = Object.fromEntries(proposal.columns.map((c) => [c.header, c.target]));
+    expect(targets).toMatchObject({ 유해위험요인: "field:hazard", 위험상황: "unbound" });
+    expect(classifyRows(sparse.extract, proposal, 6).adopted).toEqual([2, 3, 4, 5, 6]);
+  });
 });
 
 describe("2단 머리 제안", () => {

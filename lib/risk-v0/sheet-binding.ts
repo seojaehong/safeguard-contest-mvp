@@ -428,27 +428,33 @@ export function proposeSheetBinding(sheet: SheetInfoLite, extract: ExtractXlsxRo
 
 /**
  * 위험요인 후보 열이 둘 이상이면(AIR 「잠재위험 / 예상위험」 문장 + 「잠재위험 / 위험요인」 분류어) 자료 행 글자가 긴 쪽(문장 열)을 묶고
- * 나머지는 미바인딩으로 둔다. 길이가 같으면 앞 열.
+ * 나머지는 미바인딩으로 둔다. 채운 행 수를 먼저 본다 — 몇 행에만 긴 설명을 적은 보조 열이 이기면 나머지 행이 전부 「위험요인 문장 없음」이 된다.
+ * 채운 행 수가 비슷하면(많은 쪽의 20% 이내 차이) 평균 길이가 긴 쪽, 그것도 같으면 앞 열.
  */
 function preferSentenceHazard(columns: ColumnBinding[], extract: ExtractXlsxRowsResult, dataStartRow: number, dataEndRow: number): ColumnBinding[] {
   const candidates = columns.filter((c) => c.target === "field:hazard");
   if (candidates.length < 2) return columns;
   const grid = gridOf(extract);
-  const meanLength = (col: string) => {
+  const fillOf = (col: string) => {
     const texts: string[] = [];
     for (let row = dataStartRow; row <= dataEndRow; row++) {
       const text = cellText(grid.get(row)?.get(col)?.raw);
       if (text) texts.push(text);
     }
-    return texts.length ? texts.reduce((sum, t) => sum + t.length, 0) / texts.length : 0;
+    return { filled: texts.length, meanLength: texts.length ? texts.reduce((sum, t) => sum + t.length, 0) / texts.length : 0 };
+  };
+  const beats = (a: { filled: number; meanLength: number }, b: { filled: number; meanLength: number }) => {
+    const most = Math.max(a.filled, b.filled);
+    const similar = most === 0 || Math.abs(a.filled - b.filled) <= most * 0.2;
+    return similar ? a.meanLength > b.meanLength : a.filled > b.filled;
   };
   let chosen = candidates[0];
-  let best = meanLength(chosen.col);
+  let best = fillOf(chosen.col);
   for (const c of candidates.slice(1)) {
-    const length = meanLength(c.col);
-    if (length > best) {
+    const fill = fillOf(c.col);
+    if (beats(fill, best)) {
       chosen = c;
-      best = length;
+      best = fill;
     }
   }
   return columns.map((c) => (c.target === "field:hazard" && c !== chosen ? { ...c, target: "unbound" } : c));
