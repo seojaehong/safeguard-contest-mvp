@@ -150,7 +150,7 @@ export function fieldsOf(row: AssessmentRow): Partial<Record<LedgerField, string
 
 function toWritebackRow(row: AssessmentRow): WritebackRow {
   const raw = rawValuesOf(row);
-  return { hazardId: row.hazard_id, anchorRow: row.anchor_row, cells: raw.cells ?? {}, fields: fieldsOf(row), scale: raw.scale ?? {} };
+  return { hazardId: row.hazard_id, anchorRow: row.anchor_row, cells: raw.cells ?? {}, fields: fieldsOf(row), scale: raw.scale ?? {}, acceptable: row.acceptable };
 }
 
 function assessmentColumns(fields: Partial<Record<LedgerField, string>>, scale: Partial<Record<ScaleAxis, XlsxRaw>>, cells: Record<string, CellOriginal>, ops?: OpsRaw) {

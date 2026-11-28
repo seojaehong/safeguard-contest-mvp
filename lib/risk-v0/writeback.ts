@@ -13,6 +13,7 @@ import {
   checkLabel,
   colToNumber,
   numberToCol,
+  parseAcceptable,
   rangeEnd,
   type CellOriginal,
   type LedgerField,
@@ -20,6 +21,7 @@ import {
   type SheetBinding,
   type SheetInfoLite
 } from "@/lib/risk-v0/sheet-binding";
+import type { RiskV0Acceptable } from "@/lib/risk-v0/row";
 
 export const MISSING_ROW_MARK = "SAFECLAW: 원장에 없음";
 
@@ -39,6 +41,8 @@ export type WritebackRow = {
   /** 원장의 지금 값 */
   fields: Partial<Record<LedgerField, string>>;
   scale: Partial<Record<ScaleAxis, XlsxRaw>>;
+  /** 원장 허용 여부. 없으면 허용 여부 열을 쓰지 않는다 */
+  acceptable?: RiskV0Acceptable;
 };
 
 export type WritebackConflict = { row: number; col: string; reason: string };
@@ -123,6 +127,32 @@ function combinedNext(row: WritebackRow, target: string, beforeRaw: XlsxRaw, tar
   return null;
 }
 
+const SYMBOL = /^[O○◯X×✕✗]$/u;
+const ACCEPTABLE_NAME: Record<RiskV0Acceptable, string> = { acceptable: "허용", unacceptable: "불가", conditional: "조건부 허용", unknown: "미정" };
+
+/**
+ * 허용 여부 칸에 쓸 값 — 원래 칸(비었으면 같은 열의 다른 칸)의 표기를 따른다.
+ *   · 체크 칸(☐허용 ☑불가) → 체크만 옮긴다 · 기호(O/X·○/×) → 기호 · 낱말 → 「허용/불가」·「허용 가능/허용 불가」·「가능/불가」 계열
+ *   · 미정 → 빈 칸(체크 칸은 모두 끔). 표기로 나타낼 수 없으면(기호에 조건부) 충돌
+ */
+function acceptableCell(next: RiskV0Acceptable, notation: string): { value: FillValue } | { conflict: string } {
+  if (parseCheckbox(notation)) {
+    const toggled = writeCheckbox(notation, next === "unknown" ? null : next, (label, want) => parseAcceptable(label) === want);
+    return toggled === null ? { conflict: `체크 칸 표기에 「${ACCEPTABLE_NAME[next]}」 칸이 없어 쓰지 않음 — 확인 필요` } : { value: toggled };
+  }
+  if (next === "unknown") return { value: null };
+  const trimmed = notation.trim();
+  if (SYMBOL.test(trimmed)) {
+    if (next === "conditional") return { conflict: "O/X 기호로 적는 칸이라 「조건부 허용」을 적지 않음 — 확인 필요" };
+    const round = /[○◯×]/u.test(trimmed);
+    return { value: next === "acceptable" ? (round ? "○" : "O") : round ? "×" : "X" };
+  }
+  if (/허용\s*(가능|불가)/u.test(trimmed)) return { value: { acceptable: "허용 가능", unacceptable: "허용 불가", conditional: "조건부 허용" }[next] };
+  // 「불가」 하나만으로는 짝(허용/가능)을 모른다 — 흔한 「허용/불가」로 쓴다
+  if (trimmed === "가능") return { value: { acceptable: "가능", unacceptable: "불가", conditional: "조건부 가능" }[next] };
+  return { value: ACCEPTABLE_NAME[next] };
+}
+
 export function planWriteback(input: {
   binding: SheetBinding;
   sheet: SheetInfoLite;
@@ -136,6 +166,9 @@ export function planWriteback(input: {
   const bound = binding.columns.filter((c) => c.target.startsWith("field:") || c.target.startsWith("scale:"));
   const checks = binding.columns.filter((c) => c.target === "check");
   const targets = new Set(binding.columns.map((c) => c.target));
+  // 허용 여부 열(묶였을 때만) — 빈 칸·새 행은 같은 열에서 처음 글자가 있는 칸의 표기를 따른다
+  const acceptableCol = binding.columns.find((c) => c.target === "acceptable")?.col ?? null;
+  const columnNotation = acceptableCol ? (input.rows.map((r) => text(r.cells[acceptableCol]?.raw).trim()).find((t) => t) ?? "") : "";
   const cells: FillCell[] = [];
   const conflicts: WritebackConflict[] = [];
   const counts = { updatedCells: 0, idCells: 0, newRows: 0, missingMarked: 0 };
@@ -189,6 +222,19 @@ export function planWriteback(input: {
       cells.push({ sheet: sheetName, cell: `${column.col}${row.anchorRow}`, value: toCellValue(next, before.raw) });
       counts.updatedCells++;
     }
+    // 허용 여부 — 원래 칸을 읽은 값과 같으면 그대로(못 읽는 글자를 미정으로 지우지 않는다), 다르면 원래 표기로 쓴다
+    if (acceptableCol && row.acceptable !== undefined) {
+      const before = row.cells[acceptableCol] ?? { raw: null };
+      if (parseAcceptable(before.raw) !== row.acceptable) {
+        const written = acceptableCell(row.acceptable, text(before.raw).trim() || columnNotation);
+        const blocked = before.formula !== undefined ? "수식 칸이라 쓰지 않음" : before.mergedFrom ? `병합 칸(${before.mergedFrom})의 일부라 쓰지 않음` : "conflict" in written ? written.conflict : null;
+        if (blocked !== null) conflicts.push({ row: row.anchorRow, col: acceptableCol, reason: blocked });
+        else if ("value" in written) {
+          cells.push({ sheet: sheetName, cell: `${acceptableCol}${row.anchorRow}`, value: written.value });
+          counts.updatedCells++;
+        }
+      }
+    }
     // 체크 열(「적정 | 보완 | 해당없음」 √) — 결과가 바인딩 때 모은 값과 같으면 그대로, 다르면 √ 를 옮긴다
     if (checks.length >= 2 && !targets.has("scale:riskLevel")) {
       const original = mergeCheckColumns(checks.map((c) => ({ label: checkLabel(c.header), raw: row.cells[c.col]?.raw ?? null })));
@@ -225,6 +271,7 @@ export function planWriteback(input: {
     const columns: Record<string, string> = {};
     for (const column of bound) columns[column.col] = column.target;
     for (const column of checks) columns[column.col] = `check:${column.col}`;
+    if (acceptableCol) columns[acceptableCol] = "acceptable";
     columns[idColumn] = "hazard_id";
     // 담당·기한 중 하나만 묶였으면(한 칸에 둘을 적는 서식) 새 행도 「담당\n기한」으로 적는다
     const ownerDueTarget = targets.has("field:owner") !== targets.has("field:due") ? (targets.has("field:due") ? "field:due" : "field:owner") : null;
@@ -241,6 +288,10 @@ export function planWriteback(input: {
         }
         if (checks.length >= 2 && !targets.has("scale:riskLevel")) {
           for (const column of checks) record[`check:${column.col}`] = checkLabel(column.header) === text(row.scale.riskLevel).trim() ? "√" : null;
+        }
+        if (acceptableCol && row.acceptable !== undefined && row.acceptable !== "unknown") {
+          const written = acceptableCell(row.acceptable, columnNotation);
+          if ("value" in written && written.value !== null) record.acceptable = written.value;
         }
         return record;
       })

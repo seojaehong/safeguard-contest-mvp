@@ -270,7 +270,7 @@ describe("이월 + 재업로드 병합", () => {
 
   // 전 회차에서 사람이 「허용 가능」으로 정해 확정 → 이월 → 내려받은 파일을 다시 올린다.
   // 허용 열이 없는 옛 서식이면 종전 값을 지키고, 허용 열이 묶였는데 이번 칸이 비었거나 못 읽으면 종전 값을 쓰지 않고 unknown(확인 대상)
-  async function carriedThenReupload(acceptableCol: string | null) {
+  async function carriedThenReupload(acceptableCol: string | null, firstAcceptableCol: string | null = null) {
     const ctx = setup();
     const c1 = ((await ctx.api(USER_A, "POST", "cycles", { ...A, cycleLabel: "2026 정기", assessmentType: "regular" })).body.cycle as { id: string }).id;
     const reg = await upload(ctx, USER_A, A, c1, original());
@@ -279,7 +279,8 @@ describe("이월 + 재업로드 병합", () => {
       { name: "합성 작업", status: "adopted" },
       { name: "Sheet1", status: "excluded", reason: "척도표" }
     ];
-    expect((await ctx.api(USER_A, "POST", "bindings", { ...A, sourceFileId: r.sourceFile.id, sheet: "합성 작업", ...r.proposals[0].binding, sheetDecisions: decisions })).status).toBe(201);
+    const firstColumns = firstAcceptableCol ? r.proposals[0].binding.columns.map((c) => (c.col === firstAcceptableCol ? { ...c, target: "acceptable" } : c)) : r.proposals[0].binding.columns;
+    expect((await ctx.api(USER_A, "POST", "bindings", { ...A, sourceFileId: r.sourceFile.id, sheet: "합성 작업", ...r.proposals[0].binding, columns: firstColumns, sheetDecisions: decisions })).status).toBe(201);
     for (const row of ctx.ledger.tables.assessments.filter((a) => a.cycle_id === c1)) {
       expect((await ctx.api(USER_A, "PATCH", `assessments/${row.id}`, { ...A, acceptable: "acceptable" })).status).toBe(200);
     }
@@ -305,5 +306,10 @@ describe("이월 + 재업로드 병합", () => {
   it("허용 열이 묶였는데 이번 칸이 비었으면 종전 값을 쓰지 않고 unknown(검수 astra 7)", async () => {
     // M(완료일) 열은 자료 행이 모두 빈 칸 — 허용 여부 열로 묶는다
     expect(await carriedThenReupload("M")).toEqual(Array(4).fill("unknown"));
+  });
+
+  it("허용 여부를 되쓴 내려받은 파일을 다시 올리면 사람이 정한 값이 그대로다(검수 fable 4)", async () => {
+    // 1회차부터 M 열을 허용 여부로 묶고 사람이 「허용 가능」으로 정한다 → 내려받은 파일 M 칸에 「허용」이 적힌다
+    expect(await carriedThenReupload("M", "M")).toEqual(Array(4).fill("acceptable"));
   });
 });
