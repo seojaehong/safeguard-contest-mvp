@@ -78,7 +78,7 @@
     "recordedAt": "2026-11-28"
   },
   {
-    "sourceIdentity": "ed6d48a143dc0e21d411934f5823f48ce4422b7f7f18fec95bd0daa0395d4c13",
+    "sourceIdentity": "45109004b142ff75083ed156f3fe7074e4076b1dd206e698fb6e16e0eac72aa2",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "/tools/risk-ledger 점검 결과 화면 개편 — 공용 RiskResultBoard(남은 확인 N곳·단계 셋·반복 묶음·격자 단계 색·한 장씩 보기·0곳 상태)로 견본 체험(RiskSampleTrial)과 원장 4절(RiskLedgerWorkspace)을 바꿈, RiskSheetPreview 에 칸 표시(marks) — 플래그 뒤, 기존 라우트 화면 변화 없음. 브라우저 매트릭스 미재생성, 병합 전 재생성",
     "recordedAt": "2026-11-28"

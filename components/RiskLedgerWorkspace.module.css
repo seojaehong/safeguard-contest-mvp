@@ -442,13 +442,25 @@
   margin: 0;
 }
 
-.board button,
+/* 먹색 단추 — 작업 공간 공용 단추 규칙(.safeclaw-module-shell.module-variant-document button:not(…), 0-2-1)보다 앞서도록 :not(.quiet) 로 같은 무게 */
+.board button:not(.quiet),
 .board .download,
-.trial button,
+.trial button:not(.quiet),
 .trial .download {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--paper);
+}
+
+/* 결과 화면 격자 — 칸이 한 글자 폭으로 눌리지 않게 최소 폭, 넘치면 격자 안에서 옆으로 민다 */
+.board .preview th,
+.board .preview td {
+  min-width: 4.5rem;
+}
+
+.board .preview th:first-child,
+.board .preview td.rowHead {
+  min-width: 2rem;
 }
 
 .board button.quiet,
@@ -561,7 +573,7 @@
 
 .boardBody {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(17rem, 24rem);
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 20rem);
   gap: var(--space-4);
   align-items: start;
   min-width: 0;
