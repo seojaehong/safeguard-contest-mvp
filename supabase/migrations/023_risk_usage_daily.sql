@@ -7,8 +7,8 @@
 -- ra_usage_rollup_and_purge(retain_days) — 매일 크론(/api/risk-v0/usage-retention)이 service role 로 부른다.
 --   ① 원 행이 남아 있는 지난 날짜(KST, 오늘 제외)를 전부 다시 세어 덮어쓴다. 같은 날을 여러 번 돌려도 값이 같다(두 배가 되지 않는다).
 --      어제 자정 직전에 들어온 행이 늦게 커밋돼도 다음 실행에서 다시 세어 들어간다.
---   ② KST 날짜가 (오늘 − retain_days) 보다 이른 원 행을 지운다. 날짜 단위로 통째 지워 반쯤 지운 날이 생기지 않는다
---      (반쯤 지운 날을 다시 세면 합계가 줄어든다). 그래서 원 행은 30일을 조금 넘겨(최대 약 31일) 남는다.
+--   ② KST 날짜가 (오늘 − retain_days + 1) 보다 이른 원 행을 지운다(오늘 포함 retain_days 일치만 남긴다). 날짜 단위로 통째 지워 반쯤 지운 날이 생기지 않는다
+--      (반쯤 지운 날을 다시 세면 합계가 줄어든다). 크론이 04:10 KST 에 돌아 원 행은 최대 30일 4시간 남는다. 알려진 한계: occurred_at 을 과거로 직접 넣는 쓰기(현재 앱은 안 함)는 이미 지운 날의 합계를 덮어쓸 수 있다.
 --      지우는 조건 안에 「그 날짜가 합계 표에 있다」를 넣어 합계 없이 지워지는 일이 구조적으로 없다. ①②는 한 트랜잭션.
 --   동시 실행은 advisory lock 으로 줄 세운다.
 -- 운영 적용 전(별도 승인). 적용 전 크론은 함수가 없다는 코드만 돌려준다.
@@ -52,7 +52,7 @@ begin
   if retain_days is null or retain_days < 1 then
     raise exception using errcode = '22023', message = 'ra_usage_rollup_and_purge: retain_days 는 1 이상';
   end if;
-  purge_before := ((today_kst - retain_days)::timestamp at time zone 'Asia/Seoul');
+  purge_before := ((today_kst - retain_days + 1)::timestamp at time zone 'Asia/Seoul');
 
   perform pg_advisory_xact_lock(hashtext('ra_usage_rollup_and_purge'));
 
