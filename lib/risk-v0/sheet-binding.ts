@@ -281,6 +281,20 @@ export function dataEndRowOf(sheet: SheetInfoLite, extract: ExtractXlsxRowsResul
     for (let r = m.from.row; r <= m.to.row; r++) footerRows.add(r);
   }
   const content = new Set(extract.rows.map((r) => r.rowNumber));
+  // 빈 행 바로 아래 표 전폭(첫 열~마지막 열) 병합 행 = 평가표 아래 붙은 다른 표의 제목(가람정밀 「■ 판정 기준」 22행, 교차시험 261128).
+  // 그 아래 기준표·행렬은 자료가 아니다 — 자료 끝은 빈 행 위의 내용 있는 행이다
+  const lastColNumber = colToNumber(lastColumn(sheet, extract));
+  const fullWidthRows = new Set<number>();
+  for (const m of wideMerges) {
+    if (dataSpans.has(`${m.from.col}:${m.to.col}`) || colToNumber(m.from.col) !== 1 || colToNumber(m.to.col) < lastColNumber) continue;
+    fullWidthRows.add(m.from.row);
+  }
+  for (let r = dataStartRow + 2; r <= last; r++) {
+    if (!fullWidthRows.has(r) || content.has(r - 1)) continue;
+    let above = r - 2;
+    while (above >= dataStartRow && !content.has(above)) above--;
+    if (above >= dataStartRow) return above;
+  }
   let sawFooter = false;
   let footerSeen = 0;
   for (let r = last; r > dataStartRow; r--) {

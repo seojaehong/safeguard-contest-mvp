@@ -157,6 +157,32 @@ describe("자료 끝 — 끝의 바닥글(표 폭 절반 이상 가로 병합 �
     expect(proposeSheetBinding(sheetWith(14, ["B11:N14"]), extract).dataEndRow).toBe(10);
   });
 
+  // 가람정밀(교차시험 261128) 모양 — 평가 행 아래 빈 행, 표 전폭 제목 「■ 판정 기준」, 기준표·행렬, 끝에 전폭 주석
+  it("빈 행 뒤 표 전폭 병합 제목 아래 기준표는 자료가 아니다(자료 끝 = 빈 행 위)", () => {
+    const blank = [null, null, null, null];
+    const { info, extract: flat } = flatExtract(
+      ["유해위험요인", "위험성", "허용 여부", "기한"],
+      [
+        ["합성 위험 문장 일", 9, "불가", "2026-12-31"],
+        ["합성 위험 문장 이", 4, "허용", "2026-12-31"],
+        ["합성 위험 문장 삼", 6, "허용", "2026-12-31"],
+        blank,
+        ["■ 판정 기준", null, null, null],
+        ["위험성 점수", "등급", "허용 여부", "조치 기준"],
+        ["1~3", "낮음", "허용", "현재 조치 유지"],
+        [null, null, 5, 10],
+        ["가능성: 1 거의 없음", null, null, null]
+      ]
+    );
+    const extract = { ...flat, rows: flat.rows.filter((r) => r.rowNumber !== 5) };
+    const sheet = { ...info, merges: ["A6:D6", "A10:D10"] };
+    const proposal = proposeSheetBinding(sheet, extract);
+    expect(proposal.dataEndRow).toBe(4);
+    const rows = classifyRows(extract, proposal, 10);
+    expect(rows.adopted).toEqual([2, 3, 4]);
+    expect(rows.outside.map((o) => o.row)).toEqual([6, 7, 8, 9, 10]);
+  });
+
   it("넓은 병합이 없으면 지금처럼 시트 끝을 자료 끝으로 둔다", () => {
     expect(proposeSheetBinding(sheetWith(13, []), extract).dataEndRow).toBe(13);
     expect(proposeSheetBinding(sheetWith(14, ["P13:P14"]), extract).dataEndRow).toBe(14);
