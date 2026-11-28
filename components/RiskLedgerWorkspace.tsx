@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ACTION_STATUS_LABELS, type ActionStatus } from "@/lib/risk-v0/action-status";
 import { PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
 import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
-import { ACCEPTABLE_OPTIONS, acceptableLabel, ASSESSMENT_TYPE_LABEL, ASSESSMENT_TYPES, basisCountOf, CONTENT_FINDING_NOTE, CONTENT_FINDING_TITLE, cycleOptionText, defaultCycleLabel, newCycleRequest, placeOf, readingChecks, resultHeadline, splitContentFindings, TARGET_LABEL, usageWarningCount, type AssessmentType } from "@/lib/risk-v0/result-view";
+import { ACCEPTABLE_OPTIONS, acceptableLabel, ASSESSMENT_TYPE_LABEL, ASSESSMENT_TYPES, basisCountOf, CONTENT_FINDING_NOTE, CONTENT_FINDING_TITLE, cycleLabelPlaceholder, cycleOptionText, DEFAULT_ASSESSMENT_TYPE, defaultCycleLabel, newCycleRequest, placeOf, readingChecks, resultHeadline, splitContentFindings, TARGET_LABEL, usageWarningCount, type AssessmentType } from "@/lib/risk-v0/result-view";
 import { TARGET_KEYS, type TargetKey } from "@/lib/risk-v0/sheet-binding";
 import type { RiskV0Acceptable } from "@/lib/risk-v0/row";
 import { suggestScale, type ScaleSuggestion, type ScaleView } from "@/lib/risk-v0/scale-spec";
@@ -146,7 +146,7 @@ export function RiskLedgerWorkspace() {
   const [cycles, setCycles] = useState<Cycle[]>([]);
   const [cycleId, setCycleId] = useState("");
   const [newLabel, setNewLabel] = useState("");
-  const [newType, setNewType] = useState<AssessmentType>("regular");
+  const [newType, setNewType] = useState<AssessmentType>(DEFAULT_ASSESSMENT_TYPE);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   // 서식을 못 읽었을 때 다음 할 일 — 올리기 칸 바로 아래에 둔다
@@ -409,6 +409,7 @@ export function RiskLedgerWorkspace() {
       const data = await call<{ cycle: Cycle }>("POST", "cycles", { ...scope, ...newCycleRequest({ label: newLabel, type: newType, cycles }) });
       setCycles([data.cycle, ...cycles]);
       setNewLabel("");
+      setNewType(DEFAULT_ASSESSMENT_TYPE);
       chooseCycle(data.cycle.id);
     });
   }
@@ -419,6 +420,7 @@ export function RiskLedgerWorkspace() {
     const label = defaultCycleLabel(kstToday(), cycles.map((c) => c.cycle_label), newType);
     const data = await call<{ cycle: Cycle }>("POST", "cycles", { ...scope, ...newCycleRequest({ label, type: newType, cycles }) });
     setCycles((all) => [data.cycle, ...all]);
+    setNewType(DEFAULT_ASSESSMENT_TYPE);
     setCycleId(data.cycle.id);
     setRegistered(null);
     setProposal(null);
@@ -619,7 +621,7 @@ export function RiskLedgerWorkspace() {
         </label>
         <label className={styles.field}>
           <span>새 회차 이름</span>
-          <input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="예: 2026 정기" />
+          <input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder={cycleLabelPlaceholder(kstToday(), cycles.map((c) => c.cycle_label), newType)} />
         </label>
         <button type="button" onClick={createCycle} disabled={!newLabel.trim() || Boolean(busy)}>회차 만들기</button>
       </div>

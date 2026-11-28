@@ -69,6 +69,14 @@ export function defaultCycleLabel(today: string, existing: readonly string[], ty
   for (let n = 2; ; n++) if (!taken.has(`${base} (${n})`)) return `${base} (${n})`;
 }
 
+/** 평가 종류 칸의 기본값. 회차를 만든 뒤에도 이 값으로 돌아간다(최초가 남아 또 만들어지지 않게) */
+export const DEFAULT_ASSESSMENT_TYPE: AssessmentType = "regular";
+
+/** 새 회차 이름 칸 예시 문구 — 고른 종류로 저절로 만들어질 이름과 같다 */
+export function cycleLabelPlaceholder(today: string, existing: readonly string[], type: AssessmentType): string {
+  return `예: ${defaultCycleLabel(today, existing, type)}`;
+}
+
 /** 회차 만들기 요청 본문. 최초는 전 회차를 달지 않고, 나머지는 확정 회차(목록 첫째)를 전 회차로 단다 */
 export function newCycleRequest(input: { label: string; type: AssessmentType; cycles: readonly { id: string; status: string }[] }) {
   const previous = input.type === "initial" ? undefined : input.cycles.find((c) => c.status === "confirmed");

@@ -6,7 +6,7 @@ import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import { createLedgerService } from "@/lib/risk-v0/ledger-service";
 import type { CycleRow } from "@/lib/risk-v0/ledger-store";
-import { ASSESSMENT_TYPE_LABEL, ASSESSMENT_TYPES, cycleOptionText, defaultCycleLabel, newCycleRequest } from "@/lib/risk-v0/result-view";
+import { ASSESSMENT_TYPE_LABEL, ASSESSMENT_TYPES, cycleLabelPlaceholder, cycleOptionText, DEFAULT_ASSESSMENT_TYPE, defaultCycleLabel, newCycleRequest } from "@/lib/risk-v0/result-view";
 import { fakeWorker, memoryLedger } from "./helpers/risk-ledger-fakes";
 
 const USER = "00000000-0000-4000-8000-0000000000aa";
@@ -46,6 +46,23 @@ describe("자동 회차 이름이 고른 종류와 맞는다", () => {
     }
     // 다른 종류 이름과는 겹치지 않는다
     expect(defaultCycleLabel(TODAY, ["2026 정기"], "ad_hoc")).toBe("2026 수시");
+  });
+});
+
+describe("새 회차 이름 칸 예시 문구가 고른 종류를 따른다", () => {
+  it("4종 각각 「예: YYYY 종류」", () => {
+    for (const t of ASSESSMENT_TYPES) expect(cycleLabelPlaceholder(TODAY, [], t)).toBe(`예: 2026 ${ASSESSMENT_TYPE_LABEL[t]}`);
+    expect(cycleLabelPlaceholder(TODAY, [], "ad_hoc")).toBe("예: 2026 수시");
+  });
+  it("예시는 저절로 만들어질 이름과 같다(겹치면 번호)", () => {
+    for (const t of ASSESSMENT_TYPES) {
+      const existing = [`2026 ${ASSESSMENT_TYPE_LABEL[t]}`];
+      expect(cycleLabelPlaceholder(TODAY, existing, t)).toBe(`예: ${defaultCycleLabel(TODAY, existing, t)}`);
+    }
+  });
+  it("회차를 만든 뒤 돌아갈 기본 종류는 정기", () => {
+    expect(DEFAULT_ASSESSMENT_TYPE).toBe("regular");
+    expect(cycleLabelPlaceholder(TODAY, [], DEFAULT_ASSESSMENT_TYPE)).toBe("예: 2026 정기");
   });
 });
 

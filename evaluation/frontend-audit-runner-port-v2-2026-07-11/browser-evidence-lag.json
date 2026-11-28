@@ -70,5 +70,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "/tools/risk-ledger 허용 여부 고르기 칸에 「조건부 허용」 추가·확정 회차 표시를 공용 이름표(result-view.acceptableLabel)로(RiskLedgerWorkspace) — 플래그 뒤, 기존 라우트 화면 변화 없음. 브라우저 매트릭스 미재생성, 병합 전 재생성",
     "recordedAt": "2026-11-28"
+  },
+  {
+    "sourceIdentity": "242e65ea01a4c1d19c338eedd403d559ede18a0865147de734acaf753450ce1c",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger 새 회차 이름 칸 예시 문구가 고른 평가 종류를 따름·회차를 만든 뒤 종류를 정기로 되돌림(RiskLedgerWorkspace) — 플래그 뒤, 기존 라우트 화면 변화 없음. 브라우저 매트릭스 미재생성, 병합 전 재생성",
+    "recordedAt": "2026-11-28"
   }
 ]
