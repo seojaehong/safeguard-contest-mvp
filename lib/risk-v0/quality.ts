@@ -172,10 +172,11 @@ function shapeOfInput(scale: QualityScaleInput | undefined): ScaleShape {
 
 /** 개선 후 칸은 같은 축 값 목록으로 본다 */
 /**
- * OPS 「추가 조치 없음」·「현재 조치 유지」(KOSHA OPS 가이드 ②-2 기재 예) +
- * 칸 전체가 「현 수준 유지 (허용 가능)」·「현 상태 유지」인 경우(하인리히·가람정밀 허용 행, 교차시험 261128). 「…사용 유지, …」 같은 대책 문장은 아니다
+ * 칸 전체가 OPS 「추가 조치 없음」·「현재 조치 유지」(KOSHA OPS 가이드 ②-2 기재 예)이거나
+ * 「현 수준 유지 (허용 가능)」·「현 상태 유지」인 경우(하인리히·가람정밀 허용 행, 교차시험 261128). 괄호 안은 「허용 (가능)」만.
+ * 「방호장치 설치 전까지 현재 조치 유지」·「…사용 유지, …」 같은 대책 문장은 아니다(검수 261128 2번)
  */
-export const NO_FURTHER_ACTION = /추가\s*조치\s*없음|현재\s*조치\s*유지|^\s*현\s*(?:수준|상태)\s*유지\s*(?:\([^)]*\))?\s*\.?\s*$/u;
+export const NO_FURTHER_ACTION = /^\s*(?:추가\s*조치\s*없음|현재\s*조치\s*유지|현\s*(?:수준|상태)\s*유지)\s*(?:\(\s*허용\s*(?:가능)?\s*\))?\s*\.?\s*$/u;
 
 /** 화면 문구용 척도 축 이름(영문 키를 사용자에게 보이지 않는다) */
 export const AXIS_LABEL: Record<ScaleAxis, string> = {
@@ -296,8 +297,11 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     if (row.acceptable === "unknown") add("RQ-R09", "warning", target, `${where}: 허용 가능 여부가 정해지지 않았습니다. 확인 필요`);
     if (row.acceptable !== "acceptable" && !hasMeasure) add("RQ-R02", "required", target, `${where}: 허용 가능으로 표시되지 않았는데 감소대책이 없습니다. 확인 필요`, [B.record37_4, B.share37_3After], "controlMeasure");
     // OPS ②-2 「추가 조치 없음」·「현재 조치 유지」는 결정 기록이다 — 감소대책 담당·기한 누락으로 보지 않는다.
-    // 등급 있는 척도도 같다. 다만 허용 불가로 표시된 행이 「현 수준 유지」만 적었으면 그대로 누락으로 본다
-    const noFurtherAction = (levelless || row.acceptable !== "unacceptable") && actions.length === 0 && NO_FURTHER_ACTION.test(row.fields.controlMeasure ?? "");
+    // 등급 있는 척도는 허용으로 표시된 행, 또는 허용 여부가 미정이지만 현재 위험성이 척도 허용 경계 안인 행만.
+    // 미정·조건부·불가인 고위험 행이 「현 수준 유지」만 적었으면 그대로 누락으로 본다(검수 261128 2번)
+    const decidedNoAction =
+      levelless || row.acceptable === "acceptable" || (row.acceptable === "unknown" && scale !== undefined && withinBoundary(specOfInput(scale), { likelihood: row.scale.likelihood, severity: row.scale.severity, level: row.scale.riskLevel }) === true);
+    const noFurtherAction = decidedNoAction && actions.length === 0 && NO_FURTHER_ACTION.test(row.fields.controlMeasure ?? "");
     if (hasMeasure && !noFurtherAction) {
       const ownerKnown = !blank(row.fields.owner) || (actions.length > 0 && actions.every((a) => !blank(a.owner)));
       const dueKnown = !blank(row.fields.due) || (actions.length > 0 && actions.every((a) => !blank(a.dueOn)));

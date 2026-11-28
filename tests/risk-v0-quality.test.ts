@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   QUALITY_BASIS,
+  NO_FURTHER_ACTION,
   QUALITY_RULE_IDS,
   evaluateQuality,
   parseLooseDate,
@@ -427,6 +428,43 @@ describe("조치 없음 결정(현 수준 유지) — 등급 있는 척도에도
     const found = withMeasure("acceptable", "전용 커터 사용 유지, 커터 날 주 1회 교체");
     expect(found.has("RQ-R03")).toBe(true);
     expect(found.has("RQ-R04")).toBe(true);
+  });
+
+  // 검수 261128 2번 — 허용 여부가 미정·조건부인 고위험 행이 「유지」만 적어 확정 문턱을 조용히 넘지 않는다
+  const S54 = { id: "s54", formula: "product" as const, axes: [{ key: "likelihood", values: [1, 2, 3, 4, 5] }, { key: "severity", values: [1, 2, 3, 4] }] };
+  const highRow = (acceptable: "unknown" | "conditional", measure: string, scale: QualityInput["scales"][number] = S54, l = 5, s = 4) => {
+    const input = clean();
+    input.actions = [];
+    input.scales = [scale];
+    input.rows = [{ id: "r1", hazardId: null, anchorRow: 6, scaleId: scale.id, acceptable, fields: { hazard: "합성 위험", controlMeasure: measure }, scale: { likelihood: l, severity: s, riskLevel: l * s } }];
+    return evaluateQuality(input).filter((f) => f.target.kind === "row").map((f) => `${f.ruleId}:${f.level}`);
+  };
+
+  it("허용 여부 미정·조건부 20점 행: 「현 수준 유지」류만 적어도 담당·기한(필수)·개선 후 누락을 그대로 짚는다", () => {
+    expect(highRow("unknown", "현 수준 유지")).toEqual(expect.arrayContaining(["RQ-R09:warning", "RQ-R03:required", "RQ-R04:required", "RQ-R07:warning"]));
+    expect(highRow("unknown", "현재 조치 유지하되 방호덮개 추가 설치")).toEqual(expect.arrayContaining(["RQ-R09:warning", "RQ-R03:required", "RQ-R04:required", "RQ-R07:warning"]));
+    expect(highRow("conditional", "현재 조치 유지")).toEqual(expect.arrayContaining(["RQ-R03:required", "RQ-R04:required", "RQ-R07:warning"]));
+  });
+
+  it("허용 여부 미정이어도 척도 허용 경계 안(낮음 이하)이면 「현 수준 유지」는 조치 없음 결정", () => {
+    const KRAS = { id: "k", scaleKey: "kras_5x4", formula: "product" as const, axes: [{ key: "likelihood", values: [1, 2, 3, 4, 5] }, { key: "severity", values: [1, 2, 3, 4] }] };
+    const low = highRow("unknown", "현 수준 유지", KRAS, 1, 2);
+    expect(low.filter((r) => /RQ-R0[347]/u.test(r))).toEqual([]);
+    const high = highRow("unknown", "현 수준 유지", KRAS, 5, 4);
+    expect(high).toEqual(expect.arrayContaining(["RQ-R03:required", "RQ-R04:required"]));
+  });
+
+  it("조치 없음 낱말은 칸 전체가 그 말일 때만 — 괄호 안은 「허용 가능」류만", () => {
+    for (const m of ["현 수준 유지 (허용 가능)", "현 상태 유지", "현재 조치 유지", "추가 조치 없음", "추가조치 없음", "현 수준 유지\n(허용 가능)", "현 수준 유지(허용)"]) expect([m, NO_FURTHER_ACTION.test(m)]).toEqual([m, true]);
+    for (const m of [
+      "방호장치 설치 전까지 현재 조치 유지",
+      "현재 조치 유지하되 방호덮개 추가 설치",
+      "국소배기 설치(추가 조치 없음 시 작업중지)",
+      "현 상태 유지 (예산 확보 후 방호울 설치 예정)",
+      "현 수준 유지 (허용 불가 — 즉시 개선)",
+      "현 수준 유지, 주 1회 점검"
+    ])
+      expect([m, NO_FURTHER_ACTION.test(m)]).toEqual([m, false]);
   });
 });
 
