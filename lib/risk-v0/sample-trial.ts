@@ -6,7 +6,7 @@ import type { ExtractXlsxRowsResult, ExtractedXlsxCell, XlsxRaw } from "@/lib/ri
 import { proposeFromExtract } from "@/lib/risk-v0/proposal";
 import type { QualityFinding } from "@/lib/risk-v0/quality";
 import { numberToCol, type SheetBinding } from "@/lib/risk-v0/sheet-binding";
-import { runTrialCore } from "@/lib/risk-v0/trial-core";
+import { runTrialCore, type FileCycleFinding, type RecordNote } from "@/lib/risk-v0/trial-core";
 
 export const SAMPLE_SHEET = { name: "위험성평가표", dims: "A1:L13" } as const;
 export const SAMPLE_FILE_NAME = "견본_천장크레인_위험성평가표.xlsx";
@@ -51,6 +51,11 @@ export type SampleResult = {
   missing: number;
   /** 근거 조문 = 결과에 걸린 서로 다른 조문 수 */
   basisCount: number;
+  /** 화면이 쓰는 묶음(trial-core 와 같은 뜻) — 파일에서 확인한 회차 결과 · 기록 위치 참고 · 원장에 남기면 확인 · 내용 점검 후보 */
+  fileCycleFindings: FileCycleFinding[];
+  recordNotes: RecordNote[];
+  ledgerFindings: QualityFinding[];
+  contentFindings: QualityFinding[];
 };
 
 /** 견본을 실제 경로로 점검한다. today = KST YYYY-MM-DD */
@@ -58,9 +63,9 @@ export function runSampleCheck(today: string): SampleResult {
   const extract = sampleExtract();
   const info = { ...SAMPLE_SHEET, merges: [] };
   // 로그인 경로와 같은 시트 제안(proposal.ts) + 공용 점검 코어(trial-core.ts). 머리행·끝 행은 제안을 따른다.
-  const { binding, scaleId, rowCount, findings, basisCount } = runTrialCore(extract, info, proposeFromExtract(info, extract), today);
-  // 견본 결과 한 줄은 지금처럼 회차 단위 결과까지 센다(견본 결과 불변)
-  return { binding, scaleId, rowCount, findings, missing: findings.length, basisCount };
+  const { binding, scaleId, rowCount, findings, basisCount, fileCycleFindings, recordNotes, ledgerFindings, contentFindings } = runTrialCore(extract, info, proposeFromExtract(info, extract), today);
+  // 견본 결과 한 줄·내려받기·익명 측정은 지금처럼 회차 단위 결과까지 센다(견본 결과 불변). 화면 숫자는 묶음으로 따로 센다
+  return { binding, scaleId, rowCount, findings, missing: findings.length, basisCount, fileCycleFindings, recordNotes, ledgerFindings, contentFindings };
 }
 
 export function sampleResultLine(result: Pick<SampleResult, "missing" | "basisCount">): string {
