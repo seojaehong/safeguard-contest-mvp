@@ -8,6 +8,7 @@ import { supabaseRiskFileStore, type StorageBucketApi } from "@/lib/risk-v0/file
 import { hazardSuggestDefaultsFromEnv, supabaseHazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
 import { handleLedgerApi, riskLedgerEnabled } from "@/lib/risk-v0/ledger-api";
 import { supabaseLedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
+import { buildContentReference } from "@/lib/risk-v0/content-reference";
 import { createLedgerService } from "@/lib/risk-v0/ledger-service";
 import { supabaseLedgerStore } from "@/lib/risk-v0/ledger-store";
 import { qualityPolicyFromEnv } from "@/lib/risk-v0/quality";
@@ -39,6 +40,7 @@ async function handle(request: NextRequest, context: { params: Promise<{ action:
 
   const worker = officeWorkerConfigFromEnv(process.env);
   const bucket = process.env.RISK_FILES_BUCKET || "ra-files";
+  const hazards = supabaseHazardSuggestionReader(client);
   const service = createLedgerService({
     store: supabaseLedgerStore(client),
     files: supabaseRiskFileStore(() => client.storage.from(bucket) as unknown as StorageBucketApi),
@@ -48,11 +50,12 @@ async function handle(request: NextRequest, context: { params: Promise<{ action:
     },
     scopeReader: supabaseLedgerScopeReader(client),
     newId: randomUUID,
-    qualityPolicy: qualityPolicyFromEnv(process.env)
+    qualityPolicy: qualityPolicyFromEnv(process.env),
+    contentReference: (codes) => buildContentReference(hazards, codes)
   });
   const { action } = await context.params;
   const result = await handleLedgerApi(service, user.id, { method: request.method, segments: action, query: request.nextUrl.searchParams, body }, {
-    hazards: supabaseHazardSuggestionReader(client),
+    hazards,
     hazardDefaults: hazardSuggestDefaultsFromEnv(process.env),
     usage: usageRecorder(supabaseUsageSink(client as unknown as Parameters<typeof supabaseUsageSink>[0]), process.env.RISK_USAGE_HASH_KEY)
   });

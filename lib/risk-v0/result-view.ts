@@ -1,7 +1,7 @@
 // 사용성 TOP5(docs/risk-v0/UX설계명세_사용성정확성_261125.md 8절 1~5번) — 화면이 쓰는 순수 함수. AI 없음.
 //   1 회차 기본 이름 · 2 결과 머리 줄(빠진 곳 N → M) · 3 시트 자동 분류 · 4 점검 항목의 시트·칸 위치 · 5 판독 확인 목록
 // 화면 문구에는 내부 값(enum·영문 키)을 내보내지 않는다 — 이름은 TARGET_LABEL 로만.
-import { AXIS_LABEL, type QualityFinding } from "@/lib/risk-v0/quality";
+import { AXIS_LABEL, isContentFinding, type QualityFinding } from "@/lib/risk-v0/quality";
 import { columnReading, LEDGER_FIELDS, SCALE_AXES, type LedgerField, type ScaleAxis, type TargetKey } from "@/lib/risk-v0/sheet-binding";
 
 const FIELD_LABEL: Record<LedgerField, string> = {
@@ -154,4 +154,17 @@ export function readingChecks(input: {
     items.push({ kind: "row", sheet: input.sheet, col: null, row: r.row, label: `${input.sheet}!${r.row}행`, message: `판단 보류 — ${r.reason}. 평가 행이면 자료 영역·위험요인 열을 확인해 주십시오.` });
   }
   return items;
+}
+
+// ── 6 내용 점검(후보) 묶음 ──
+
+export const CONTENT_FINDING_TITLE = "내용 점검(후보)";
+export const CONTENT_FINDING_NOTE = "빠진 칸이 아니라 적힌 내용이 형식적이거나 낮게 평가된 것으로 의심되는 곳입니다. 규칙·참고 라이브러리로만 고른 후보이고, 「빠진 곳」 수에는 넣지 않습니다.";
+
+/** 점검 결과를 칸 점검(빠진 곳)과 내용 점검(RQ-Q*, 후보)으로 나눈다. 순서는 그대로 */
+export function splitContentFindings<T extends { ruleId: string }>(findings: readonly T[]): { main: T[]; content: T[] } {
+  const main: T[] = [];
+  const content: T[] = [];
+  for (const f of findings) (isContentFinding(f) ? content : main).push(f);
+  return { main, content };
 }

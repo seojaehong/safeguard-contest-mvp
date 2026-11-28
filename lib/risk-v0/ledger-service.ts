@@ -33,6 +33,7 @@ import {
   type TargetKey
 } from "@/lib/risk-v0/sheet-binding";
 import { DEFAULT_QUALITY_POLICY, evaluateQuality, qualityGate, summarize, type QualityFinding, type QualityPolicy } from "@/lib/risk-v0/quality";
+import type { ContentPreviousRow, ContentReference } from "@/lib/risk-v0/quality-content";
 import { toExtractResult } from "@/lib/risk-v0/extract-mapping";
 import { decideSheets, proposeFromExtract, type SheetDecision, type SheetProposal } from "@/lib/risk-v0/proposal";
 import { planWriteback, writebackIntendedCells, type WritebackRow } from "@/lib/risk-v0/writeback";
@@ -56,7 +57,12 @@ export type LedgerServiceDeps = {
   today?: () => string;
   /** 필수 누락 시 확정 정책(PRD §13-2 미결). 기본 reason */
   qualityPolicy?: QualityPolicy;
+  /** 내용 점검(RQ-Q01·Q02) 참고 데이터 — 라이브러리 집계(content-reference, service role). 없거나 실패하면 그 두 규칙만 건너뛴다 */
+  contentReference?: (query: ContentCodes) => Promise<ContentReference | null>;
 };
+
+/** 내용 점검 누락 후보(RQ-Q01)에 쓰는 업종(소분류)·공정 코드. 회차·사이트에 저장 칸이 없어(024 안) 점검 요청 인자로만 받는다 */
+export type ContentCodes = { sclsfCd?: string; procCd?: string };
 
 export function kstToday(now: number = Date.now()): string {
   return new Date(now + 9 * 3600 * 1000).toISOString().slice(0, 10);
@@ -233,14 +239,23 @@ export function createLedgerService(deps: LedgerServiceDeps) {
   const qualityPolicy = deps.qualityPolicy ?? DEFAULT_QUALITY_POLICY;
 
   /** 회차 원장 전체로 품질 점검(FR-12). 확정 때도 서버가 다시 계산한다(브라우저 결과를 믿지 않는다). */
-  async function runQuality(scope: Scope, cycle: CycleRow): Promise<QualityFinding[]> {
-    const [rows, scales, actions, participation, sharing] = await Promise.all([
+  async function runQuality(scope: Scope, cycle: CycleRow, codes: ContentCodes = {}): Promise<QualityFinding[]> {
+    const [rows, scales, actions, participation, sharing, previous, reference] = await Promise.all([
       store.listAssessments(scope, cycle.id),
       store.listScales(scope, cycle.id),
       store.listActions(scope, cycle.id),
       store.listParticipation(scope, cycle.id),
-      store.listSharing(scope, cycle.id)
+      store.listSharing(scope, cycle.id),
+      cycle.previous_cycle_id ? store.listAssessments(scope, cycle.previous_cycle_id) : Promise.resolve([] as AssessmentRow[]),
+      // 참고 데이터는 보조 — 읽기 실패로 품질 점검·확정이 막히지 않게 한다
+      deps.contentReference
+        ? deps.contentReference(codes).catch((error) => {
+            console.error("risk content reference failed", { message: (error as Error)?.message });
+            return null;
+          })
+        : Promise.resolve(null)
     ]);
+    const previousRows = new Map<string, ContentPreviousRow>(previous.filter((r) => r.hazard_id).map((r) => [r.hazard_id!, { fields: fieldsOf(r), scale: rawValuesOf(r).scale ?? {} }]));
     return evaluateQuality({
       cycle: { conductedFrom: cycle.conducted_from, personInCharge: cycle.person_in_charge },
       scales: scales.map((s) => ({ id: s.id, formula: s.formula, axes: s.axes, scaleKey: s.scale_key })),
@@ -248,7 +263,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       actions: actions.map((a) => ({ id: a.id, assessmentId: a.assessment_id, measure: a.measure, controlStage: a.control_stage, owner: a.owner, dueOn: a.due_on, status: a.status })),
       participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested })),
       sharing: sharing.map((s) => ({ timing: s.timing, forNewOrChangedWorkers: s.for_new_or_changed_workers })),
-      today: today()
+      today: today(),
+      content: { reference, previousRows }
     });
   }
 
@@ -507,10 +523,10 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     },
 
     /** 품질 점검 결과(확정 전 화면용). 확정 때는 서버가 다시 계산한다. */
-    async quality(userId: string, scope: Scope, cycleId: string) {
+    async quality(userId: string, scope: Scope, cycleId: string, codes: ContentCodes = {}) {
       await guard(userId, scope);
       const cycle = await cycleIn(scope, cycleId);
-      const findings = await runQuality(scope, cycle);
+      const findings = await runQuality(scope, cycle, codes);
       return { policy: qualityPolicy, summary: summarize(findings), findings };
     },
 

@@ -55,10 +55,17 @@ export type LibraryLinkRow = { concept_id: string; link_kind: LibraryLinkKind; r
 /** kinds 중 하나이고, refs 를 주면 ref 가 그 안에, ref2 를 주면 ref2 가 같은 연결 */
 export type LibraryLinkFilter = { kinds: LibraryLinkKind[]; refs?: string[]; ref2?: string };
 
+/** 내용 점검 집계용 — 라이브러리 개념의 재해형태·중대성만 */
+export type LibraryHarmRow = Pick<HazardLibraryRow, "concept_id" | "harm_code" | "harm_label" | "severity">;
+
 export interface HazardSuggestionReader {
   libraryLinks(filter: LibraryLinkFilter): Promise<LibraryLinkRow[]>;
   library(conceptIds: string[]): Promise<HazardLibraryRow[]>;
   taxonomy(filter: TaxonomyFilter): Promise<TaxonomyRow[]>;
+  /** 화면에 내는 검증 단계의 라이브러리 전체(재해형태·중대성만). 없으면 내용 점검의 Q01·Q02 를 건너뛴다(content-reference) */
+  libraryHarms?(): Promise<LibraryHarmRow[]>;
+  /** 업종(소분류) → 공정 코드 목록(KRAS 공정 표). 집계에만 쓰고 응답에 싣지 않는다 */
+  industryProcesses?(sclsfCd: string): Promise<string[]>;
 }
 
 export type HazardSuggestQuery = {
@@ -424,6 +431,26 @@ export function supabaseHazardSuggestionReader(typed: SupabaseClient): HazardSug
         )
       );
       return parts.flat();
+    },
+    libraryHarms: async () => {
+      const out: LibraryHarmRow[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const page = await rows<LibraryHarmRow>(
+          client
+            .from("safeclaw_hazard_library")
+            .select("concept_id,harm_code,harm_label,severity")
+            .in("status", [...VISIBLE_LIBRARY_STATUSES])
+            .order("concept_id")
+            .range(from, from + PAGE - 1),
+          "safeclaw_hazard_library"
+        );
+        out.push(...page);
+        if (page.length < PAGE) return out;
+      }
+    },
+    industryProcesses: async (sclsfCd) => {
+      const page = await rows<{ proc_cd: string }>(client.from("kras_processes").select("proc_cd").eq("parent_kind", "sclsf").eq("parent_cd", sclsfCd).limit(1000), "kras_processes");
+      return [...new Set(page.map((r) => r.proc_cd))];
     },
     taxonomy: (filter) => {
       let q = client.from("safeclaw_hazard_taxonomy").select(TAXONOMY_COLUMNS);

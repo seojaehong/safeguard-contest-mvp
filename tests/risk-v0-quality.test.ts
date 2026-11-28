@@ -49,6 +49,39 @@ function clean(): QualityInput {
 
 const ids = (input: QualityInput) => new Set(evaluateQuality(input).map((f) => f.ruleId));
 
+/** 내용 점검(RQ-Q) 표본 — 5×5 척도에 재해형태가 다른 좋은 행 5개 + 합성 참고 데이터. 이 상태로는 0건이다(아래 시험) */
+const CONTENT_ROWS = [
+  ["개구부 단부에서 자재를 옮기다 떨어짐", "떨어짐", 2, 4, "개구부 덮개·안전난간 설치", 4],
+  ["컨베이어 벨트 회전부에 손 끼임", "끼임", 3, 3, "회전부 방호덮개 설치", 3],
+  ["분전반 충전부 노출로 감전", "감전", 2, 4, "충전부 절연덮개 부착·분전반 잠금", 4],
+  ["젖은 바닥에서 미끄러져 넘어짐", "넘어짐", 3, 2, "미끄럼방지 매트·배수로 정비", 2],
+  ["절단기 날에 손 베임", "베임", 2, 3, "절단기 날 방호판 설치", 3]
+] as const;
+function useContent(x: QualityInput) {
+  x.scales = [{ id: "s5", formula: "product", axes: [{ key: "likelihood", values: [1, 2, 3, 4, 5] }, { key: "severity", values: [1, 2, 3, 4, 5] }], scaleKey: "safeclaw_5x5" }];
+  x.actions = [];
+  x.rows = CONTENT_ROWS.map(([hazard, accidentType, l, s, controlMeasure, rs], i) => ({
+    id: `c${i}`,
+    hazardId: `H-${i}`,
+    anchorRow: 10 + i,
+    scaleId: "s5",
+    acceptable: "unacceptable" as const,
+    fields: { hazard, accidentType, controlMeasure, owner: "합성 담당", due: "2026-12-31" },
+    scale: { likelihood: l, severity: s, riskLevel: l * s, residualLikelihood: 1, residualSeverity: rs, residualRiskLevel: rs }
+  }));
+  x.content = {
+    reference: {
+      basis: "library",
+      harms: [
+        { harmCode: "FALL_HEIGHT", label: "떨어짐(추락)", prevalence: 0.8, severityFloor: 3 },
+        { harmCode: "CAUGHT_IN", label: "끼임·말림", prevalence: 0.6, severityFloor: 2 },
+        { harmCode: "ELECTRIC", label: "감전", prevalence: 0.2, severityFloor: 3 }
+      ]
+    },
+    previousRows: new Map()
+  };
+}
+
 /** 규칙마다 양성 표본(그 규칙만 새로 뜨게 바꾼 회차) */
 const POSITIVE: Record<QualityRuleId, (x: QualityInput) => void> = {
   "RQ-C01": (x) => void (x.cycle.conductedFrom = null),
@@ -87,7 +120,35 @@ const POSITIVE: Record<QualityRuleId, (x: QualityInput) => void> = {
     delete x.rows[0].scale.residualLikelihood;
     delete x.rows[0].scale.residualSeverity;
   },
-  "RQ-R12": (x) => void (x.rows[1].scale.riskLevel = 4)
+  "RQ-R12": (x) => void (x.rows[1].scale.riskLevel = 4),
+  "RQ-Q01": (x) => {
+    useContent(x);
+    x.rows = x.rows.slice(2);
+  },
+  "RQ-Q02": (x) => {
+    useContent(x);
+    Object.assign(x.rows[2].scale, { severity: 1, riskLevel: 2, residualSeverity: 1, residualRiskLevel: 1 });
+  },
+  "RQ-Q03": (x) => {
+    useContent(x);
+    x.content!.previousRows = new Map(x.rows.map((r) => [r.hazardId!, { fields: { ...r.fields, due: "2025-12-31" }, scale: { ...r.scale } }]));
+  },
+  "RQ-Q04": (x) => {
+    useContent(x);
+    for (const r of x.rows) r.fields.controlMeasure = "작업 전 점검표 작성";
+  },
+  "RQ-Q05": (x) => {
+    useContent(x);
+    for (const r of x.rows) Object.assign(r.scale, { residualLikelihood: 1, residualSeverity: 2, residualRiskLevel: 2 });
+  },
+  "RQ-Q06": (x) => {
+    useContent(x);
+    x.rows[0].fields.hazard = "작업자 부주의";
+  },
+  "RQ-Q07": (x) => {
+    useContent(x);
+    x.rows[0].fields.controlMeasure = "안전교육 실시";
+  }
 };
 
 /** 양성 표본 하나하나의 결과를 모은 것 */
@@ -102,6 +163,22 @@ function allPositive() {
 describe("품질 점검(FR-12) — 결정적 규칙", () => {
   it("깨끗한 회차는 점검 결과 0건(모든 규칙의 음성 표본)", () => {
     expect(evaluateQuality(clean())).toEqual([]);
+  });
+
+  it("내용 점검(content)을 붙여도 좋은 행만 있는 회차는 0건", () => {
+    const input = clean();
+    useContent(input);
+    expect(evaluateQuality(input)).toEqual([]);
+  });
+
+  it("내용 점검(RQ-Q*)은 전부 warning 이고 근거 조문이 없다(경험칙 — 확정을 막지 않는다)", () => {
+    const content = allPositive().filter((f) => f.ruleId.startsWith("RQ-Q"));
+    expect(new Set(content.map((f) => f.ruleId)).size).toBe(QUALITY_RULE_IDS.filter((id) => id.startsWith("RQ-Q")).length);
+    for (const f of content) {
+      expect(f.level).toBe("warning");
+      expect(f.basis).toEqual([]);
+      expect(f.message).not.toMatch(/보장|적정성 확인/u);
+    }
   });
 
   it.each(QUALITY_RULE_IDS.map((id) => [id]))("%s 양성 표본은 그 규칙을 낸다", (ruleId) => {

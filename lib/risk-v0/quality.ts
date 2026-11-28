@@ -6,6 +6,7 @@
 //     확정 때 required 가 남으면 정책(QUALITY_POLICIES)에 따라 사유를 받거나 막는다 — PRD §13-2 미결.
 import type { XlsxRaw } from "@/lib/risk-v0/office-contract";
 import { writtenScore } from "@/lib/risk-v0/multi-value";
+import { evaluateContentQuality, type ContentQualityInput } from "@/lib/risk-v0/quality-content";
 import { shapeOf, type ScaleShape, type ScaleSpec } from "@/lib/risk-v0/scale-spec";
 import type { LedgerField, ScaleAxis } from "@/lib/risk-v0/sheet-binding";
 
@@ -76,6 +77,8 @@ export type QualityInput = {
   sharing: QualitySharingInput[];
   /** KST 오늘(YYYY-MM-DD) — 호출하는 쪽이 준다 */
   today: string;
+  /** 내용 점검(RQ-Q*) 입력. 없으면 내용 점검을 돌지 않는다(지금까지와 같은 결과) */
+  content?: ContentQualityInput;
 };
 
 /** 규칙 ID 전부(시험이 양성·음성 표본을 하나씩 갖는지 이 목록으로 센다) */
@@ -101,8 +104,21 @@ export const QUALITY_RULE_IDS = [
   "RQ-R09", // 허용 여부 미정
   "RQ-R10", // 기한을 날짜로 읽을 수 없음(연도 없는 「12. 15.」·「즉시」 등) — 기한 경과 점검(RQ-R08)에서 빠지는 행
   "RQ-R11", // 계산 척도인데 개선 후 가능성·중대성 없이 개선 후 위험성만 있음(계산하지 못함)
-  "RQ-R12" // 서식에 적힌 위험성 점수가 가능성·중대성 계산값(곱·합)과 다름
+  "RQ-R12", // 서식에 적힌 위험성 점수가 가능성·중대성 계산값(곱·합)과 다름
+  // ── 내용 점검(quality-content.ts) — 전부 warning·근거 없음. content 를 줄 때만 돈다 ──
+  "RQ-Q01", // 업종·공정에서 흔한 재해형태가 서식에 없음(누락 후보, 회차 1건)
+  "RQ-Q02", // 중대성이 높게 잡히는 재해형태인데 중대성이 척도 아래쪽(과소평가 의심)
+  "RQ-Q03", // 직전 회차 대비 날짜만 바뀐 행이 90% 이상(회차 1건)
+  "RQ-Q04", // 감소대책이 80% 이상 같은 문장(회차 1건)
+  "RQ-Q05", // 개선 후 위험성이 전부 같은 값(회차 1건)
+  "RQ-Q06", // 위험요인 문장이 일반어뿐
+  "RQ-Q07" // 감소대책이 일반어뿐
 ] as const;
+
+/** 내용 점검(RQ-Q*) 결과인가 — 화면에서 「내용 점검(후보)」로 따로 묶고, 「빠진 곳」 수에 넣지 않는다 */
+export function isContentFinding(finding: { ruleId: string }): boolean {
+  return finding.ruleId.startsWith("RQ-Q");
+}
 export type QualityRuleId = (typeof QUALITY_RULE_IDS)[number];
 
 const blank = (value: unknown) => value === null || value === undefined || String(value).trim() === "";
@@ -280,6 +296,7 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
       add("RQ-R08", "warning", { kind: "action", actionId: action.id, assessmentId: action.assessmentId }, `조치 「${action.measure.slice(0, 40)}」의 기한(${action.dueOn})이 지났는데 효과 확인 전입니다${held}. 확인 필요`);
     }
   }
+  if (input.content) findings.push(...evaluateContentQuality(input.rows, input.scales, input.content));
   return findings;
 }
 

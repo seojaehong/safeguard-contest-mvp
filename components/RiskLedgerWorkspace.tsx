@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ACTION_STATUS_LABELS, type ActionStatus } from "@/lib/risk-v0/action-status";
 import { PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
 import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
-import { basisCountOf, defaultCycleLabel, placeOf, readingChecks, resultHeadline, TARGET_LABEL } from "@/lib/risk-v0/result-view";
+import { basisCountOf, CONTENT_FINDING_NOTE, CONTENT_FINDING_TITLE, defaultCycleLabel, placeOf, readingChecks, resultHeadline, splitContentFindings, TARGET_LABEL } from "@/lib/risk-v0/result-view";
 import { TARGET_KEYS, type TargetKey } from "@/lib/risk-v0/sheet-binding";
 import { suggestScale, type ScaleSuggestion, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import { READ_FAIL_NEXT, readFailReason } from "@/lib/risk-v0/usage-reasons";
@@ -334,7 +334,7 @@ export function RiskLedgerWorkspace() {
     if (!id || rowCount.current === 0) return;
     const first = readBaseline(id);
     if (first === null) {
-      writeBaseline(id, qual.findings.length);
+      writeBaseline(id, splitContentFindings(qual.findings).main.length);
       setBaseline(null);
     } else setBaseline(first);
   }
@@ -590,6 +590,13 @@ export function RiskLedgerWorkspace() {
 
   const rows = proposal?.rows;
   const preview = previewOf(bindings, assessments);
+  // 칸 점검(빠진 곳)과 내용 점검(후보)을 나눠 보인다 — 내용 점검은 「빠진 곳」 수에 넣지 않는다
+  const checks = quality ? splitContentFindings(quality.findings) : null;
+  const findingPlace = (f: Finding) => {
+    const anchorSheet = f.target.kind === "row" ? (assessments.find((a) => a.id === (f.target as { assessmentId: string }).assessmentId)?.anchorSheet ?? null) : null;
+    return placeOf(f as Parameters<typeof placeOf>[0], bindings, anchorSheet);
+  };
+
   return (
     <div className={styles.wrap} data-testid="risk-ledger" onClickCapture={() => clock.current.click()}>
       <div className={styles.bar}>
@@ -620,8 +627,8 @@ export function RiskLedgerWorkspace() {
       {busy ? <p className={styles.notice}>처리 중입니다…</p> : null}
       {cycle && quality && assessments.length > 0 ? (
         <p className={styles.headline} data-testid="result-headline">
-          <strong>{resultHeadline({ missing: quality.findings.length, basisCount: basisCountOf(quality.findings), baseline })}</strong>
-          <span className={styles.muted}> (꼭 채울 곳 {quality.summary.required} · 확인할 곳 {quality.summary.warning}) </span>
+          <strong>{resultHeadline({ missing: checks!.main.length, basisCount: basisCountOf(checks!.main), baseline })}</strong>
+          <span className={styles.muted}> (꼭 채울 곳 {quality.summary.required} · 확인할 곳 {quality.summary.warning - checks!.content.length}) </span>
           <a href="#risk-quality">점검 목록 보기</a>
         </p>
       ) : null}
@@ -893,25 +900,23 @@ export function RiskLedgerWorkspace() {
 
       {cycle && quality ? (
         <section className={styles.block} data-testid="risk-quality">
-          <h2 id="risk-quality">4. 점검 결과 — {resultHeadline({ missing: quality.findings.length, basisCount: basisCountOf(quality.findings), baseline })}</h2>
+          <h2 id="risk-quality">4. 점검 결과 — {resultHeadline({ missing: checks!.main.length, basisCount: basisCountOf(checks!.main), baseline })}</h2>
           <p className={styles.muted}>
-            꼭 채울 곳 {quality.summary.required} · 확인할 곳 {quality.summary.warning}. 규칙으로만 점검합니다. 꼭 채울 곳이 남으면 {quality.policy === "block" ? "확정할 수 없습니다" : "사유를 적어야 확정됩니다"}.
+            꼭 채울 곳 {quality.summary.required} · 확인할 곳 {quality.summary.warning - checks!.content.length}. 규칙으로만 점검합니다. 꼭 채울 곳이 남으면 {quality.policy === "block" ? "확정할 수 없습니다" : "사유를 적어야 확정됩니다"}.
             항목마다 원본 서식의 칸 위치가 붙어 있고, 「이 칸 보기」를 누르면 아래 서식 미리보기에서 그 칸을 보여 드립니다.
           </p>
           <button type="button" onClick={() => void run("quality", async () => {
             const qual = await refreshLifecycle();
             if (qual) sendUsage(scope, "quality_run", { warningCount: qual.summary.warning, rowCount: assessments.length, cycleId });
           })} disabled={Boolean(busy)}>다시 점검</button>
-          <RiskFindingList
-            findings={quality.findings}
-            placeFor={(_, i) => {
-              const f = quality.findings[i];
-              const anchorSheet = f.target.kind === "row" ? (assessments.find((a) => a.id === (f.target as { assessmentId: string }).assessmentId)?.anchorSheet ?? null) : null;
-              return placeOf(f as Parameters<typeof placeOf>[0], bindings, anchorSheet);
-            }}
-            onShow={setFocus}
-            testId="quality-findings"
-          />
+          <RiskFindingList findings={checks!.main} placeFor={(_, i) => findingPlace(checks!.main[i])} onShow={setFocus} testId="quality-findings" />
+          {checks!.content.length ? (
+            <>
+              <h3>{CONTENT_FINDING_TITLE} {checks!.content.length}</h3>
+              <p className={styles.muted}>{CONTENT_FINDING_NOTE}</p>
+              <RiskFindingList findings={checks!.content} placeFor={(_, i) => findingPlace(checks!.content[i])} onShow={setFocus} testId="quality-content-findings" />
+            </>
+          ) : null}
           {preview ? (
             <>
               <h3>서식 미리보기 — {preview.sheet}</h3>

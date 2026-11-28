@@ -131,8 +131,11 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         return { status: 200, body: { ok: true, ...(await service.listScaleOptions(userId, scopeOf(query), str(query.cycleId))) } };
       case "POST cycle-scale":
         return { status: 200, body: { ok: true, ...(await service.setCycleScale(userId, scopeOf(body), { cycleId: str(body.cycleId), choice: body.choice })) } };
-      case "GET quality":
-        return { status: 200, body: { ok: true, ...(await service.quality(userId, scopeOf(query), str(query.cycleId))) } };
+      case "GET quality": {
+        // 업종(소분류)·공정 코드는 내용 점검 누락 후보(RQ-Q01)에만 쓴다 — 위험요인 제안과 같은 검사(길이)를 거친다
+        const { sclsfCd, procCd } = parseHazardSuggestQuery({ sclsfCd: query.sclsfCd, procCd: query.procCd });
+        return { status: 200, body: { ok: true, ...(await service.quality(userId, scopeOf(query), str(query.cycleId), { sclsfCd, procCd })) } };
+      }
       case "POST uploads":
         return { status: 200, body: { ok: true, ...(await service.createUpload(userId, scopeOf(body), { cycleId: str(body.cycleId), fileName: str(body.fileName) })) } };
       case "POST sources":

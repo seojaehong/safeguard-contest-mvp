@@ -5,6 +5,7 @@
 import type { ExtractXlsxRowsResult } from "@/lib/risk-v0/office-contract";
 import { decideSheets, proposeFromExtract, type ProposalSheetInfo, type SheetDecision, type SheetProposal } from "@/lib/risk-v0/proposal";
 import { evaluateQuality, type QualityFinding } from "@/lib/risk-v0/quality";
+import { evaluateContentQuality } from "@/lib/risk-v0/quality-content";
 import { BUILTIN_SPECS, suggestScale } from "@/lib/risk-v0/scale-spec";
 import { buildRowDrafts, type SheetBinding } from "@/lib/risk-v0/sheet-binding";
 
@@ -23,6 +24,8 @@ export type TrialCoreResult = {
   rowFindings: QualityFinding[];
   /** 회차 단위 결과(파일에 없는 회차 기록) — 「빠진 곳」 수에 넣지 않는다 */
   cycleFindings: QualityFinding[];
+  /** 내용 점검(RQ-Q*) 후보 — 참고 데이터가 없어 Q04~Q07 만 돈다. findings·missing 에 넣지 않는다(누락이 아니라 의심) */
+  contentFindings: QualityFinding[];
   /** 빠진 곳 = 행 결과 건수 */
   missing: number;
   /** 근거 조문 = 결과 전부에 걸린 서로 다른 조문 수 */
@@ -37,23 +40,19 @@ export function runTrialCore(extract: ExtractXlsxRowsResult, sheetInfo: Proposal
   const samples = (col: string) => drafts.map((d) => d.cells[col]?.raw ?? null);
   const suggestion = suggestScale(binding.columns.map((c) => ({ header: c.header, target: c.target, samples: samples(c.col) })));
   const spec = suggestion ? BUILTIN_SPECS[suggestion.id] : null;
-  const findings = evaluateQuality({
-    cycle: { conductedFrom: null, personInCharge: null },
-    scales: spec ? [{ id: TRIAL_SCALE_ID, formula: spec.formula, axes: spec.axes, scaleKey: spec.key }] : [],
-    rows: drafts.map((d) => ({
-      id: `row-${d.anchor.row}`,
-      hazardId: null,
-      anchorRow: d.anchor.row,
-      scaleId: spec ? TRIAL_SCALE_ID : null,
-      acceptable: "unknown" as const,
-      fields: { ...d.fields },
-      scale: { ...d.scale }
-    })),
-    actions: [],
-    participation: [],
-    sharing: [],
-    today
-  });
+  const scales = spec ? [{ id: TRIAL_SCALE_ID, formula: spec.formula, axes: spec.axes, scaleKey: spec.key }] : [];
+  const rows = drafts.map((d) => ({
+    id: `row-${d.anchor.row}`,
+    hazardId: null,
+    anchorRow: d.anchor.row,
+    scaleId: spec ? TRIAL_SCALE_ID : null,
+    acceptable: "unknown" as const,
+    fields: { ...d.fields },
+    scale: { ...d.scale }
+  }));
+  const findings = evaluateQuality({ cycle: { conductedFrom: null, personInCharge: null }, scales, rows, actions: [], participation: [], sharing: [], today });
+  // 내용 점검은 따로 — 익명 체험에는 라이브러리 참고 데이터·직전 회차가 없어 Q01~Q03 은 건너뛴다
+  const contentFindings = evaluateContentQuality(rows, scales, {});
   const rowFindings = findings.filter((f) => f.target.kind === "row");
   const cycleFindings = findings.filter((f) => f.target.kind !== "row");
   return {
@@ -64,6 +63,7 @@ export function runTrialCore(extract: ExtractXlsxRowsResult, sheetInfo: Proposal
     findings,
     rowFindings,
     cycleFindings,
+    contentFindings,
     missing: rowFindings.length,
     basisCount: new Set(findings.flatMap((f) => f.basis.map((b) => b.ref))).size
   };

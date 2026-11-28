@@ -155,6 +155,21 @@ export function computes(spec: ScaleSpec): boolean {
   return shapeOf(spec) === "frequency_severity" && spec.formula !== null && Boolean(axisOf(spec, "likelihood")?.values.length);
 }
 
+/**
+ * 축 값의 상대 위치 0~1(= 순번/(개수-1)). 숫자 축이 곱·합 산식이고 값이 엄격한 오름차순일 때만 낸다(내장 3×3·5×5·5×4, 사용자 곱·합 척도).
+ * 행렬표·글자 축·순서가 뒤섞인 사용자 척도는 방향을 알 수 없어 null(validateCustomScale 이 축 순서를 강제하지 않는다).
+ * 화학물질 4×4(유해성 축)·수준만 있는 척도·OPS·척도 밖 값도 null.
+ */
+export function axisPosition(spec: Pick<ScaleSpec, "key" | "formula" | "axes">, axis: "likelihood" | "severity", value: unknown): number | null {
+  if (spec.key === "chem_4x4" || (spec.formula !== "product" && spec.formula !== "sum") || shapeOf(spec) !== "frequency_severity") return null;
+  const values = axisOf(spec, axis)?.values ?? [];
+  const numbers = values.map((v) => (typeof v === "number" ? v : Number(String(v).trim())));
+  if (numbers.length < 2 || numbers.some((n, i) => !Number.isFinite(n) || (i > 0 && n <= numbers[i - 1]))) return null;
+  if (value === null || value === undefined || String(value).trim() === "") return null;
+  const index = numbers.indexOf(Number(String(value).trim()));
+  return index < 0 ? null : index / (numbers.length - 1);
+}
+
 const same = (a: unknown, b: unknown) => String(a ?? "").trim() === String(b ?? "").trim();
 const blank = (v: unknown) => v === null || v === undefined || String(v).trim() === "";
 

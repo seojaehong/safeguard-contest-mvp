@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { getScale, gradeOf, SCALE_IDS } from "@/lib/risk-v0/scale-registry";
-import { applyRiskInput, BUILTIN_SPECS, computeLevel, gradeFor, shapeOf, specFromRow, suggestScale, validateCustomScale, viewOf, withinBoundary, type ScaleSpec } from "@/lib/risk-v0/scale-spec";
+import { applyRiskInput, axisPosition, BUILTIN_SPECS, computeLevel, gradeFor, shapeOf, specFromRow, suggestScale, validateCustomScale, viewOf, withinBoundary, type ScaleSpec } from "@/lib/risk-v0/scale-spec";
 import { KOGAS_CUSTOM, kogasMatrix } from "./helpers/risk-scale-fixtures";
 
 function customMatrix(): ScaleSpec {
@@ -233,5 +233,34 @@ describe("KOSHA 위험성평가 방법 표기(산업안전포털 kras-method)", 
     const sum = validateCustomScale({ name: "3×3 합", shape: "frequency_severity", formula: "sum", axes, bands: [{ min: 2, max: 3, grade: "낮음" }, { min: 4, max: 6, grade: "높음" }] });
     expect(computeLevel({ ...sum.spec!, key: "custom-s" }, 3, 3)).toBe(6);
     expect(validateCustomScale({ ...KOGAS_CUSTOM, maxAcceptableScore: 3 }).errors.join()).toMatch(/허용 점수 상한/u);
+  });
+});
+
+describe("척도 축 상대 위치(axisPosition) — 0~1", () => {
+  it("숫자 오름차순 내장 척도는 끝값 0·1, 가운데는 index/(n-1)", () => {
+    for (const id of ["kosha_3x3_v1", "safeclaw_5x5", "kras_5x4"] as const) {
+      const spec = BUILTIN_SPECS[id];
+      const values = spec.axes.find((a) => a.key === "severity")!.values;
+      expect(axisPosition(spec, "severity", values[0])).toBe(0);
+      expect(axisPosition(spec, "severity", values[values.length - 1])).toBe(1);
+    }
+    expect(axisPosition(BUILTIN_SPECS.safeclaw_5x5, "severity", 2)).toBe(0.25);
+    expect(axisPosition(BUILTIN_SPECS.kosha_3x3_v1, "severity", "2")).toBe(0.5);
+  });
+
+  it("화학물질 4×4·수준 척도·OPS·행렬표 사용자 척도·척도 밖 값은 null", () => {
+    expect(axisPosition(BUILTIN_SPECS.chem_4x4, "severity", 1)).toBeNull();
+    expect(axisPosition(BUILTIN_SPECS.three_level_v1, "severity", "하")).toBeNull();
+    expect(axisPosition(BUILTIN_SPECS.direct_v1, "severity", 1)).toBeNull();
+    expect(axisPosition(customMatrix(), "severity", customMatrix().axes[1].values[0])).toBeNull();
+    expect(axisPosition(BUILTIN_SPECS.safeclaw_5x5, "severity", 9)).toBeNull();
+    expect(axisPosition(BUILTIN_SPECS.safeclaw_5x5, "severity", "")).toBeNull();
+  });
+
+  it("사용자 곱 척도: 오름차순이면 값, 순서가 뒤섞이면 null", () => {
+    const up = { key: "custom-p", formula: "product" as const, axes: [{ key: "likelihood" as const, label: "가", values: [1, 2, 3] }, { key: "severity" as const, label: "중", values: [1, 3, 5] }] };
+    expect(axisPosition(up, "severity", 3)).toBe(0.5);
+    const mixed = { ...up, axes: [up.axes[0], { ...up.axes[1], values: [5, 1, 3] }] };
+    expect(axisPosition(mixed, "severity", 3)).toBeNull();
   });
 });

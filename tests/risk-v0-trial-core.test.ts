@@ -134,4 +134,20 @@ describe("점검 코어 일반화 — trial-core.ts", () => {
     expect(result.rowFindings.length + result.cycleFindings.length).toBe(result.findings.length);
     expect(result.missing).toBe(result.rowFindings.length);
   });
+
+  it("내용 점검(RQ-Q)은 contentFindings 로만 묶이고 findings·missing 에 들지 않는다(참고 데이터 없는 Q04~Q07 만)", async () => {
+    const { runTrialSheets } = await import("@/lib/risk-v0/trial-core");
+    const headers = ["No", "유해·위험요인", "감소대책", "가능성", "중대성", "위험성"];
+    const rows = [1, 2, 3, 4, 5].map((n) => [n, "작업자 부주의", "안전교육 실시", 2, 2, 4]);
+    const result = runTrialSheets(sheetsOf([sheetInfo("평가표", "A1:F6"), extractOf("평가표", headers, rows)]), TODAY).adopted!.result;
+    const counts = result.contentFindings.reduce<Record<string, number>>((acc, f) => ((acc[f.ruleId] = (acc[f.ruleId] ?? 0) + 1), acc), {});
+    expect(counts).toEqual({ "RQ-Q04": 1, "RQ-Q06": 5, "RQ-Q07": 5 });
+    expect(result.findings.some((f) => f.ruleId.startsWith("RQ-Q"))).toBe(false);
+    expect(result.missing).toBe(result.rowFindings.length);
+  });
+
+  it("견본(천장크레인 사례 A)은 내용 점검 0건", async () => {
+    const { runTrialSheets } = await import("@/lib/risk-v0/trial-core");
+    expect(runTrialSheets(sheetsOf([SAMPLE_INFO, sampleExtract()]), TODAY).adopted!.result.contentFindings).toEqual([]);
+  });
 });
