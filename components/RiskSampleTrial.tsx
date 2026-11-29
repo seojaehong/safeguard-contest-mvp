@@ -40,7 +40,7 @@ async function downloadRows(rows: readonly (readonly unknown[])[], fileName: str
 }
 
 // embedded = 로그인한 원장 첫 화면 안에서 펼쳐 보는 견본(로그인 단추·익명 측정 없음 — 원장 측정과 섞지 않는다)
-export function RiskSampleTrial({ loginHref, embedded = false }: { loginHref: string; embedded?: boolean }) {
+export function RiskSampleTrial({ loginHref, embedded = false, onOwnUpload }: { loginHref: string; embedded?: boolean; onOwnUpload?: () => void }) {
   const sendAnonymousUsage: typeof sendAnonymous = (...args) => (embedded ? undefined : sendAnonymous(...args));
   const [result, setResult] = useState<SampleResult | null>(null);
   const [downloaded, setDownloaded] = useState(false);
@@ -114,12 +114,13 @@ export function RiskSampleTrial({ loginHref, embedded = false }: { loginHref: st
           <RiskReadingChecks items={readingChecks({ sheet: SAMPLE_SHEET.name, columns: result.binding.columns, unresolved: [] })} onShow={setFocus} firstDataRow={2} />
           {error ? <p className={styles.error} role="status">{error}</p> : null}
           {downloaded ? <RiskAfterDownload onEvent={(event, payload) => sendAnonymousUsage(event, payload)} /> : null}
-          {embedded ? null : (
           <div className={styles.bar}>
-            <a href={loginHref} className={styles.download} data-testid="sample-login">내 서식으로 하기(로그인)</a>
-            <span className={styles.muted}>로그인하면 쓰던 서식을 올려 같은 방법으로 점검하고, 원장에 남겨 다음 평가 때 이어 씁니다.</span>
+            {onOwnUpload ? (
+              <button type="button" onClick={onOwnUpload} data-testid="sample-own-upload">내 서식으로 같은 점검 하기</button>
+            ) : (
+              <a href={loginHref} className={styles.download} data-testid="sample-login">내 서식으로 같은 점검 하기</a>
+            )}
           </div>
-          )}
         </section>
       ) : null}
     </div>

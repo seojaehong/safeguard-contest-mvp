@@ -650,7 +650,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const targets = new Map((input.columns ?? []).map((c) => [c.col, c.target]));
       const columns = proposal.columns.map((c) => {
         const target = targets.get(c.col) ?? c.target;
-        if (!TARGET_KEYS.includes(target)) throw new LedgerServiceError(400, "BAD_INPUT", `모르는 원장 칸: ${String(target)}`);
+        if (!TARGET_KEYS.includes(target)) throw new LedgerServiceError(400, "BAD_INPUT", `알 수 없는 평가표 칸: ${String(target)}`);
         return { ...c, target };
       });
       const binding: SheetBinding = {

@@ -40,7 +40,7 @@ export function RiskHazardSuggestPanel({ fetchSuggestions, disabled }: { fetchSu
   return (
     <section className={styles.block} data-testid="risk-hazard-suggest">
       <h2>참고 위험요인</h2>
-      <p className={styles.muted}>빠뜨린 위험요인이 없는지 견줘 보는 참고표입니다. 원장에 자동으로 넣지 않고, 현장 평가가 우선합니다.</p>
+      <p className={styles.muted}>빠뜨린 위험요인이 없는지 견줘 보는 참고표입니다. 평가표에 자동으로 넣지 않고, 현장 평가가 우선합니다.</p>
       <div className={styles.bar} role="radiogroup" aria-label="찾는 방법">
         <label className={styles.choice}>
           <input type="radio" name="suggest-kind" checked={kind === "construction"} onChange={() => setKind("construction")} /> 건설 공사

@@ -102,7 +102,7 @@ describe("2단 머리 제안", () => {
     expect(headers.O).toBe("");
   });
 
-  it("같은 원장 칸 후보가 겹치면 뒤 열은 미바인딩으로 둔다", () => {
+  it("같은 평가표 칸 후보가 겹치면 뒤 열은 미바인딩으로 둔다", () => {
     const proposal = proposeSheetBinding(TWO_TIER_SHEET, extract);
     const targets = Object.fromEntries(proposal.columns.map((c) => [c.col, c.target]));
     expect(targets).toMatchObject({
@@ -524,6 +524,6 @@ describe("허용 여부 열(교차시험 261128 C3)", () => {
     const b = proposeSheetBinding(info, extract);
     const twice = { ...b, columns: [...b.columns, { col: "C", header: "허용", target: "acceptable" as const }] };
     expect(validateSheetBinding(b)).toEqual([]);
-    expect(validateSheetBinding(twice)).toContain("같은 원장 칸(acceptable)이 두 열(B·C)에 있다");
+    expect(validateSheetBinding(twice)).toContain("같은 평가표 칸(acceptable)이 두 열(B·C)에 있다");
   });
 });

@@ -39,8 +39,12 @@ function whereOf(card: ResultCard): string {
   return card.places[0]?.label ?? (card.scope === "action" ? "조치" : "평가 전체");
 }
 
-function ResultCardItem({ card, onShow }: { card: ResultCard; onShow: (focus: PreviewFocus) => void }) {
+type CardActions = { onShow: (focus: PreviewFocus) => void; onEdit?: (id: string) => void };
+
+function ResultCardItem({ card, onShow, onEdit }: { card: ResultCard } & CardActions) {
   const first = card.places[0] ?? null;
+  const editRows = card.editRows ?? [];
+  const firstEdit = editRows[0];
   return (
     <li className={`${styles.card} ${TIER_CLASS[card.tier] ?? ""}`} data-testid="result-card">
       <p className={styles.cardHead}>
@@ -48,7 +52,9 @@ function ResultCardItem({ card, onShow }: { card: ResultCard; onShow: (focus: Pr
         <span>{TIER_LABEL[card.tier]}</span>
         <span className={styles.place} data-testid="finding-place">{whereOf(card)}</span>
       </p>
-      <p className={styles.cardText}>{card.text}</p>
+      <p className={styles.cardText}>{onEdit && firstEdit ? (
+        <button type="button" className={styles.link} onClick={() => onEdit(firstEdit.id)} data-testid="edit-finding">{card.text}</button>
+      ) : card.text}</p>
       {card.content || (card.fromFile && card.tier !== "note") ? (
         <p className={styles.cardTags}>
           {card.content ? <span className={styles.tag}>내용 의심</span> : null}
@@ -70,6 +76,16 @@ function ResultCardItem({ card, onShow }: { card: ResultCard; onShow: (focus: Pr
           </ul>
         </details>
       ) : null}
+      {onEdit && editRows.length > 1 ? (
+        <details className={styles.groupRows}>
+          <summary>고칠 행 선택</summary>
+          <ul>{editRows.map(({ id, label }, index) => (
+            <li key={id}><button type="button" className={styles.quiet} onClick={() => onEdit(id)}>
+              {label === "추가행" ? `추가행 ${index + 1}` : label} 고치기
+            </button></li>
+          ))}</ul>
+        </details>
+      ) : null}
       {first ? (
         <button type="button" className={styles.quiet} onClick={() => onShow({ row: first.row, col: first.col })} data-testid="show-cell">
           이 칸 보기
@@ -80,7 +96,7 @@ function ResultCardItem({ card, onShow }: { card: ResultCard; onShow: (focus: Pr
   );
 }
 
-function TierSection({ tier, cards, onShow }: { tier: ResultTier; cards: readonly ResultCard[]; onShow: (focus: PreviewFocus) => void }) {
+function TierSection({ tier, cards, onShow, onEdit }: { tier: ResultTier; cards: readonly ResultCard[] } & CardActions) {
   if (!cards.length) return null;
   return (
     <section className={styles.tierSection} aria-label={TIER_LABEL[tier]}>
@@ -90,7 +106,7 @@ function TierSection({ tier, cards, onShow }: { tier: ResultTier; cards: readonl
       </h3>
       <ul className={styles.cards}>
         {cards.map((card) => (
-          <ResultCardItem key={card.key} card={card} onShow={onShow} />
+          <ResultCardItem key={card.key} card={card} onShow={onShow} onEdit={onEdit} />
         ))}
       </ul>
     </section>
@@ -117,6 +133,7 @@ export function RiskResultBoard({
   preview,
   focus,
   onFocus,
+  onEdit,
   download,
   ledgerLine,
   initialMode = "list",
@@ -128,6 +145,7 @@ export function RiskResultBoard({
   preview: BoardPreview | null;
   focus: PreviewFocus | null;
   onFocus: (focus: PreviewFocus) => void;
+  onEdit?: CardActions["onEdit"];
   download?: BoardDownload;
   /** 파일로 알 수 없어 세지 않은 회차 결과 한 줄(견본 체험) */
   ledgerLine?: string | null;
@@ -198,7 +216,7 @@ export function RiskResultBoard({
           {grid ? <div className={styles.gridPane}>{grid}</div> : null}
           <div className={styles.listPane} data-testid="result-list">
             {RESULT_TIERS.map((tier) => (
-              <TierSection key={tier} tier={tier} cards={cards.filter((c) => c.tier === tier)} onShow={show} />
+              <TierSection key={tier} tier={tier} cards={cards.filter((c) => c.tier === tier)} onShow={show} onEdit={onEdit} />
             ))}
           </div>
         </div>
@@ -210,7 +228,7 @@ export function RiskResultBoard({
                 {at + 1} / {active.length}
               </p>
               <ul className={styles.cards}>
-                <ResultCardItem card={active[at]} onShow={show} />
+                <ResultCardItem card={active[at]} onShow={show} onEdit={onEdit} />
               </ul>
               <div className={styles.bar}>
                 <button type="button" className={styles.quiet} onClick={() => setIndex(Math.max(at - 1, 0))} disabled={at === 0}>
@@ -222,7 +240,7 @@ export function RiskResultBoard({
               </div>
             </div>
           ) : null}
-          <TierSection tier="note" cards={notes} onShow={show} />
+          <TierSection tier="note" cards={notes} onShow={show} onEdit={onEdit} />
           {grid ? (
             <details className={styles.gridFold} open={gridOpen} onToggle={(e) => setGridOpen(e.currentTarget.open)} data-testid="grid-fold">
               <summary>원본에서 보기</summary>

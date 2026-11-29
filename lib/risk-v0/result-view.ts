@@ -188,9 +188,9 @@ export function readingChecks(input: {
       reading === "guess"
         ? `${head} 열을 「${TARGET_LABEL[c.target]}」(으)로 읽었습니다(머리글이 사전과 바로 맞지 않아 추정). 맞는지 확인해 주십시오.`
         : reading === "duplicate"
-          ? `${head} 열은 원장 칸 후보가 다른 열과 겹쳐 묶지 않았습니다(원래 값은 그대로 둡니다). 필요하면 원장 칸을 골라 주십시오.`
+          ? `${head} 열은 평가표 칸 후보가 다른 열과 겹쳐 묶지 않았습니다(원래 값은 그대로 둡니다). 필요하면 평가표 칸을 골라 주십시오.`
           : reading === "unread" && !NUMBER_HEADER.test(c.header.trim())
-            ? `${head} 열은 맞는 원장 칸을 찾지 못해 묶지 않았습니다(원래 값은 그대로 둡니다). 필요하면 원장 칸을 골라 주십시오.`
+            ? `${head} 열은 맞는 평가표 칸을 찾지 못해 묶지 않았습니다(원래 값은 그대로 둡니다). 필요하면 평가표 칸을 골라 주십시오.`
             : null;
     if (message) items.push({ kind: "column", sheet: input.sheet, col: c.col, row: null, label: `${input.sheet}!${c.col}열`, message });
   }
@@ -240,7 +240,7 @@ export function findingText(message: string): string {
 export type CardFinding = {
   ruleId: string;
   level: "required" | "warning";
-  target: { kind: "cycle" } | { kind: "row"; anchorRow: number | null } | { kind: "action" };
+  target: { kind: "cycle" } | { kind: "row"; anchorRow: number | null; assessmentId?: string } | { kind: "action"; assessmentId?: string };
   message: string;
   basis: readonly { ref: string }[];
   field?: string;
@@ -255,6 +255,7 @@ export type ResultCard = {
   text: string;
   /** 행 카드 = 그 행(묶음이면 행 순서대로 전부), 평가 전체·조치 = 비어 있음 */
   places: FindingPlace[];
+  editRows?: { id: string; label: string }[];
   /** 같은 내용으로 묶인 행 수(묶음이 아니면 1, 평가 전체·조치는 0) */
   rows: number;
   scope: "row" | "cycle" | "action";
@@ -277,20 +278,24 @@ export function buildResultCards(input: { findings: readonly CardFinding[]; note
     const text = findingText(f.message);
     const place = placeFor(f);
     const base = { tier: resultTier(f), text, basis: f.basis.map((b) => b.ref), content: isContentFinding(f), fromFile: f.evidence === "file" };
+    const editRows = f.target.kind !== "cycle" && f.target.assessmentId
+      ? [{ id: f.target.assessmentId, label: place?.label ?? (f.target.kind === "row" && f.target.anchorRow !== null ? `${f.target.anchorRow}행` : f.target.kind === "row" ? "추가행" : "대상 행") }]
+      : [];
     if (f.target.kind === "row") {
       const groupKey = [f.ruleId, f.level, f.field ?? "", text].join("|");
       const group = groups.get(groupKey);
       if (group) {
         group.rows += 1;
         if (place) group.places.push(place);
+        group.editRows?.push(...editRows);
         return;
       }
-      const card = { ...base, key: `${f.ruleId}-${order}`, places: place ? [place] : [], rows: 1, scope: "row" as const, order };
+      const card = { ...base, key: `${f.ruleId}-${order}`, places: place ? [place] : [], editRows, rows: 1, scope: "row" as const, order };
       groups.set(groupKey, card);
       cards.push(card);
       return;
     }
-    cards.push({ ...base, key: `${f.ruleId}-${order}`, places: [], rows: 0, scope: f.target.kind, order });
+    cards.push({ ...base, key: `${f.ruleId}-${order}`, places: [], editRows, rows: 0, scope: f.target.kind, order });
   });
   (input.notes ?? []).forEach((n, i) =>
     cards.push({ key: n.key, tier: "note", text: n.text, places: n.place ? [n.place] : [], rows: 0, scope: n.place ? "row" : "cycle", basis: [], content: false, fromFile: true, order: input.findings.length + i })
@@ -364,6 +369,6 @@ export function trialResultView(
   });
   const cards = buildResultCards({ findings: [...result.findings.filter((f) => f.target.kind === "row"), ...result.fileCycleFindings, ...result.contentFindings], notes, placeFor });
   const names = result.ledgerFindings.map((f) => LEDGER_ONLY_NAME[f.ruleId] ?? findingText(f.message));
-  const ledgerLine = names.length ? `${names.join(" · ")}는 파일만으로 알 수 없어 세지 않았습니다. 로그인해 원장에 남기면 함께 점검합니다.` : null;
+  const ledgerLine = names.length ? `${names.join(" · ")}는 파일만으로 알 수 없어 세지 않았습니다. 로그인해 평가표에 남기면 함께 점검합니다.` : null;
   return { cards, summary: resultSummary(cards), ledgerLine };
 }

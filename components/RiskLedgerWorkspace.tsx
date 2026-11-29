@@ -198,10 +198,29 @@ export function RiskLedgerWorkspace() {
   const [uploadProgress, setUploadProgress] = useState<string[]>([]);
   const uploadInput = useRef<HTMLInputElement>(null);
   const stepHeading = useRef<HTMLHeadingElement>(null);
+  const sampleDisclosure = useRef<HTMLDetailsElement>(null);
+  const [entryChoice, setEntryChoice] = useState<"upload" | "new">("upload");
+  const jumpRow = useRef<string | null>(null);
   const [draftVersion, setDraftVersion] = useState(0);
   useEffect(() => {
+    if (activeStep === "fix" && jumpRow.current) {
+      const row = document.getElementById(`risk-edit-${jumpRow.current}`);
+      const editor = row?.querySelector("details");
+      if (editor) editor.open = true;
+      row?.focus();
+      jumpRow.current = null;
+      return;
+    }
     if (activeStep !== "start") stepHeading.current?.focus();
   }, [activeStep]);
+
+  function openOwnUpload() {
+    if (cycle?.status === "confirmed") resetCycle("");
+    if (sampleDisclosure.current) sampleDisclosure.current.open = false;
+    setEntryChoice("upload");
+    setActiveStep("start");
+    requestAnimationFrame(() => uploadInput.current?.focus());
+  }
 
   const cycle = cycles.find((c) => c.id === cycleId) ?? null;
   // 퍼널 — 첫 화면 진입부터 첫 결과물(같은 서식 내려받기)까지 시간·클릭 수, 단계 진입/이탈
@@ -321,6 +340,7 @@ export function RiskLedgerWorkspace() {
     setMeetingDownload(null);
     setBaseline(null);
     setFocus(null);
+    jumpRow.current = null;
     setOverrideReason("");
     setConfirmName("");
     setCompletedOn("");
@@ -556,7 +576,7 @@ export function RiskLedgerWorkspace() {
       });
       const m = data.idMatch;
       sendUsage(scope, "save", { formKind: formKindOf(proposal), rowCount: data.saved });
-      setSaveResult(`원장에 ${data.saved}행을 저장했습니다. 파일에 실린 ID ${m.withId}개 중 ${m.matched}개가 기존 위험요인과 맞았습니다(모르는 ID ${m.unknownId} · ID 없음 ${m.noId} · 중복 ${m.duplicateId}).`);
+      setSaveResult(`평가표에 ${data.saved}행을 저장했습니다. 파일에 실린 ID ${m.withId}개 중 ${m.matched}개가 기존 위험요인과 맞았습니다(모르는 ID ${m.unknownId} · ID 없음 ${m.noId} · 중복 ${m.duplicateId}).`);
       await refreshAssessments();
       await openResults();
     });
@@ -590,7 +610,7 @@ export function RiskLedgerWorkspace() {
       sendUsage(scope, "export", { durationMs: Date.now() - started, rowCount: assessments.length, cycleId });
       const first = clock.current.firstResult();
       if (first) sendUsage(scope, "first_result", first);
-      setDownload({ url: data.download.url, summary: `바뀐 칸 ${c.updatedCells} · ID ${c.idCells}개(${data.plan.idColumn}열) · 새 행 ${c.newRows} · 원장에 없는 행 표시 ${c.missingMarked} · 충돌 ${data.plan.conflicts.length}` });
+      setDownload({ url: data.download.url, summary: `바뀐 칸 ${c.updatedCells} · ID ${c.idCells}개(${data.plan.idColumn}열) · 새 행 ${c.newRows} · 평가표에 없는 행 표시 ${c.missingMarked} · 충돌 ${data.plan.conflicts.length}` });
     });
   }
 
@@ -666,6 +686,11 @@ export function RiskLedgerWorkspace() {
           <div id="risk-step-start" hidden={activeStep !== "start"}>
             <section className={styles.block} data-testid="risk-start">
               <h2>시작하기</h2>
+              <div className={styles.bar}>
+                <button type="button" aria-pressed={entryChoice === "upload"} onClick={openOwnUpload} disabled={Boolean(busy)}>쓰던 서식이 있어요</button>
+                <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")} disabled={Boolean(busy)}>처음 만들어요</button>
+              </div>
+              {entryChoice === "new" ? <p className={styles.notice} role="status">준비 중</p> : null}
               <details className={styles.examples}>
                 <summary>저장한 평가표 열기</summary>
       <div className={styles.bar}>
@@ -691,11 +716,11 @@ export function RiskLedgerWorkspace() {
         </label>
             </div>
               </details>
+              <div hidden={entryChoice !== "upload"}>
               {cycle?.status === "confirmed" ? (
                 <p className={styles.notice}>확정된 회차입니다. 새 서식을 올리려면 「저장한 평가표 열기」에서 회차 선택을 해제해 주세요.</p>
               ) : (
                 <div data-testid="risk-upload">
-                  <h3>쓰던 서식이 있어요</h3>
                   <p className={styles.lead}>쓰던 위험성평가 엑셀을 올리면 확인할 칸을 짚어 드리고, 같은 서식으로 돌려드립니다.</p>
                   <label className={styles.field}>
                     <span>내 서식 올리기(xlsx, 50MB 이하)</span>
@@ -708,9 +733,10 @@ export function RiskLedgerWorkspace() {
                   <FormExamples />
                 </div>
               )}
-              <details className={styles.examples}>
+              </div>
+              <details className={styles.examples} ref={sampleDisclosure}>
                 <summary>견본 서식으로 먼저 보기</summary>
-                <RiskSampleTrial loginHref="" embedded />
+                <RiskSampleTrial loginHref="" embedded onOwnUpload={openOwnUpload} />
               </details>
             </section>
           </div>
@@ -753,7 +779,7 @@ export function RiskLedgerWorkspace() {
 
           <div className={styles.scroll}>
             <table className={styles.table}>
-              <thead><tr><th>열</th><th>서식 머리글</th><th>앞 자료</th><th>원장 칸(후보 → 사람 확정)</th></tr></thead>
+              <thead><tr><th>열</th><th>서식 머리글</th><th>앞 자료</th><th>평가표 칸(후보 → 사람 확정)</th></tr></thead>
               <tbody>
                 {columns.map((c, i) => (
                   <tr key={c.col}>
@@ -761,7 +787,7 @@ export function RiskLedgerWorkspace() {
                     <td>{c.header || <span className={styles.muted}>(머리글 없음)</span>}</td>
                     <td className={styles.muted}>{(proposal.samples[c.col] ?? []).map(cellText).filter(Boolean).join(" / ")}</td>
                     <td>
-                      <select aria-label={`${c.col}열 원장 칸`} value={c.target} onChange={(e) => setColumns(columns.map((x, j) => (j === i ? { ...x, target: e.target.value as TargetKey } : x)))}>
+                      <select aria-label={`${c.col}열 평가표 칸`} value={c.target} onChange={(e) => setColumns(columns.map((x, j) => (j === i ? { ...x, target: e.target.value as TargetKey } : x)))}>
                         {TARGET_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                       </select>
                     </td>
@@ -771,7 +797,7 @@ export function RiskLedgerWorkspace() {
             </table>
           </div>
 
-          <button type="button" onClick={saveBinding} disabled={Boolean(busy) || Boolean(saveResult)}>바인딩 확정 · 원장 저장</button>
+          <button type="button" onClick={saveBinding} disabled={Boolean(busy) || Boolean(saveResult)}>연결 확인 · 평가표 저장</button>
 
         </section>
       ) : null}
@@ -804,6 +830,11 @@ export function RiskLedgerWorkspace() {
             preview={preview}
             focus={focus}
             onFocus={setFocus}
+            onEdit={(id) => {
+              if (busy) return;
+              jumpRow.current = id;
+              setActiveStep("fix");
+            }}
             testId="quality-findings"
           />
         </section>
@@ -843,7 +874,7 @@ export function RiskLedgerWorkspace() {
               <thead><tr><th>행</th><th>작업</th><th>유해·위험요인</th><th>위험성</th><th>허용 여부</th><th>담당자</th><th>위험요인 ID</th></tr></thead>
               <tbody>
                 {assessments.map((a) => (
-                  <tr key={a.id}>
+                  <tr key={a.id} id={cycle.status === "confirmed" ? `risk-edit-${a.id}` : undefined} tabIndex={cycle.status === "confirmed" ? -1 : undefined}>
                     <td>{a.anchorRow ?? "추가"}</td>
                     <td>{a.fields.task}</td>
                     <td>{a.fields.hazard}</td>
@@ -881,13 +912,15 @@ export function RiskLedgerWorkspace() {
               ) : null}
               {cycle.status !== "confirmed"
                 ? assessments.map((a) => (
+                    <div key={a.id} id={`risk-edit-${a.id}`} tabIndex={-1}>
                     <RowRiskEditor
-                      key={`${a.id}:${a.scaleId}:${JSON.stringify(a.scale)}:${JSON.stringify(a.ops ?? {})}:${a.fields.owner}:${a.fields.due}:${a.fields.currentControls}`}
+                      key={`${a.scaleId}:${JSON.stringify(a.scale)}:${JSON.stringify(a.ops ?? {})}:${a.fields.owner}:${a.fields.due}:${a.fields.currentControls}`}
                       row={a}
                       scale={cycleScales.find((s) => s.id === a.scaleId) ?? null}
                       disabled={Boolean(busy)}
                       onSave={(save) => saveRisk(a, save)}
                     />
+                    </div>
                   ))
                 : null}
             </section>

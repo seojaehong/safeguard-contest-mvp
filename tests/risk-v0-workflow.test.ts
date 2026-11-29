@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { RiskWorkflowMenu, riskWorkflowSteps } from "@/components/RiskWorkflowMenu";
+import { buildResultCards } from "@/lib/risk-v0/result-view";
 
 const start = { hasSource: false, hasRows: false, remaining: null, confirmed: false, downloadReady: false };
 
@@ -40,5 +41,20 @@ describe("workspace step wiring", () => {
   it("moves from file reading to table review and resets results for a different source", () => {
     expect(source).toMatch(/call<Registered>\("POST", "sources"[\s\S]*?resetResult\(\)[\s\S]*?setActiveStep\("review"\)/u);
     expect(source).toMatch(/function resetResult\(\) \{[\s\S]*?setQuality\(null\)[\s\S]*?setDownload\(null\)/u);
+  });
+
+  it("keeps exact assessment IDs when a result groups rows without an original cell", () => {
+    const cards = buildResultCards({ findings: ["one", "two"].map((assessmentId) => ({
+      ruleId: "RQ-X", level: "warning", message: "담당자를 확인해 주세요.", basis: [],
+      target: { kind: "row", assessmentId, anchorRow: null, hazardId: null },
+    })) });
+    expect(cards[0]).toMatchObject({ editRows: [{ id: "one", label: "추가행" }, { id: "two", label: "추가행" }] });
+  });
+
+  it("leaves the new assessment entry as a placeholder and sends the sample to upload", () => {
+    expect(source.includes("처음 만들어요") && source.includes("준비 중")).toBe(true);
+    const trial = readFileSync("components/RiskSampleTrial.tsx", "utf8");
+    expect(trial).toContain("내 서식으로 같은 점검 하기");
+    expect(trial).toContain("onOwnUpload");
   });
 });

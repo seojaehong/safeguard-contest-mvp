@@ -516,9 +516,9 @@ export function validateSheetBinding(binding: SheetBinding): string[] {
   const seen = new Map<string, string>();
   for (const column of binding.columns) {
     if (!/^[A-Z]{1,3}$/u.test(column.col)) errors.push(`열 문자가 아니다: ${column.col}`);
-    if (!TARGET_KEYS.includes(column.target)) errors.push(`모르는 원장 칸: ${column.target}`);
+    if (!TARGET_KEYS.includes(column.target)) errors.push(`알 수 없는 평가표 칸: ${column.target}`);
     const unique = column.target.startsWith("field:") || column.target.startsWith("scale:") || column.target === "hazard_id" || column.target === "acceptable";
-    if (unique && seen.has(column.target)) errors.push(`같은 원장 칸(${column.target})이 두 열(${seen.get(column.target)}·${column.col})에 있다`);
+    if (unique && seen.has(column.target)) errors.push(`같은 평가표 칸(${column.target})이 두 열(${seen.get(column.target)}·${column.col})에 있다`);
     if (unique) seen.set(column.target, column.col);
   }
   if (binding.columns.filter((c) => c.target === "field:hazard").length !== 1) errors.push("위험요인(유해·위험요인) 열이 정확히 하나 있어야 한다");
