@@ -311,6 +311,14 @@ async function roundTripScenario() {
   const finding = qualitySection().getByTestId("edit-finding").first();
   await finding.click();
   await page.waitForFunction(() => document.activeElement?.id.startsWith("risk-edit-") && document.activeElement.querySelector("details")?.open);
+  const focusedId = await page.evaluate(() => document.activeElement.id);
+  const draft = page.locator(`#${focusedId}`).getByLabel(/행 담당자/u);
+  const originalOwner = await draft.inputValue();
+  await draft.fill("합성 임시 담당");
+  await goStep("점검 결과");
+  await finding.click();
+  assert.equal(await draft.inputValue(), "합성 임시 담당");
+  await draft.fill(originalOwner);
   await captureStage("04-fix");
   const actionsBox = page.getByTestId("risk-actions");
   await actionsBox.getByLabel("대상 행").selectOption({ index: 1 });

@@ -839,7 +839,7 @@ export function RiskLedgerWorkspace() {
               <section className={styles.block} data-testid="risk-quality">
                 <p className={styles.muted}>
                   규칙으로만 점검합니다. 꼭 고칠 것(필수 점검 {quality.summary.required}건)이 남으면 {quality.policy === "block" ? "확정할 수 없습니다" : "사유를 적어야 확정됩니다"}.
-                  카드마다 원본 서식의 칸 위치가 붙어 있고, 「이 칸 보기」를 누르면 서식에서 그 칸을 보여 드립니다.
+                  행을 짚은 카드의 문장을 누르면 해당 행을 엽니다. 「이 칸 보기」로 원본 서식의 칸을 볼 수 있습니다.
                 </p>
                 <button type="button" onClick={() => void run("quality", async () => {
                   const qual = await refreshLifecycle();

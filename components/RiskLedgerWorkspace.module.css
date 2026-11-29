@@ -21,6 +21,10 @@
   display: block;
 }
 
+.wrap .workflowMenu button small {
+  color: inherit;
+}
+
 @media (max-width: 720px) {
   .workflow {
     grid-template-columns: minmax(0, 1fr);
