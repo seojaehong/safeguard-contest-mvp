@@ -88,5 +88,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "위험성평가 결과 격자와 카드 목록의 폭 및 스크롤 조정. 원본 격자가 없는 원장은 카드 전체 폭 적용. 해당 화면은 로컬 1440·390에서 확인하고 전체 브라우저 매트릭스는 병합 전 재생성.",
     "recordedAt": "2026-11-29"
+  },
+  {
+    "sourceIdentity": "86669803b308640169db4011b0febba30d37bb1582936294a42a193e743b50d0",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger 기존 서식 작업을 5단계로 재배치하고 개인정보처리방침의 화면 명칭을 맞춤. 위험성평가 흐름은 로컬 1440·390에서 확인. 전체 브라우저 매트릭스는 병합 전 재생성.",
+    "recordedAt": "2026-11-30"
   }
 ]

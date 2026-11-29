@@ -2,6 +2,7 @@
 // 로컬 스택에 대고 /tools/risk-ledger 화면을 한 바퀴 돌며 스크린숏을 남긴다(Playwright). 운영과 무관.
 // 로그인은 게이트웨이 비밀번호 토큰을 받아 supabase-js 세션 키(localStorage)에 넣는다 — 앱 코드에 우회 없음.
 // 사용: node scripts/risk-v0/local-stack/ui-shot.mjs --sample <xlsx> --out artifacts/risk-ledger-local/ui-<시각>
+import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
@@ -9,6 +10,7 @@ import { chromium } from "playwright";
 const arg = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
 const SAMPLE = arg("--sample");
 const OUT = arg("--out");
+const FLOW_SHOTS = arg("--flow-shots");
 const APP = arg("--app", "http://127.0.0.1:3100");
 const GATEWAY = arg("--gateway", "http://127.0.0.1:54331");
 // risk = 위험성 수준 입력(가스공사 표본 행렬표 → 필수 0 → 사유 없이 확정 → 내려받은 칸, 척도 바꾸기 등록·3단계·OPS)
@@ -20,6 +22,7 @@ if (!SAMPLE || !OUT || !ANON) {
   process.exit(2);
 }
 mkdirSync(OUT, { recursive: true });
+if (FLOW_SHOTS) mkdirSync(FLOW_SHOTS, { recursive: true });
 
 // 가스공사 공개 표본 Sheet1 과 같은 5×4 행렬표(가능성 1~5 × 중대성 1~4 → Ⅰ~Ⅵ). matrix[가능성][중대성]
 const KOGAS_ROWS = { 4: ["Ⅵ", "Ⅵ", "Ⅳ", "Ⅲ", "Ⅱ"], 3: ["Ⅴ", "Ⅳ", "Ⅳ", "Ⅱ", "Ⅰ"], 2: ["Ⅳ", "Ⅲ", "Ⅱ", "Ⅱ", "Ⅰ"], 1: ["Ⅱ", "Ⅱ", "Ⅰ", "Ⅰ", "Ⅰ"] };
@@ -29,12 +32,65 @@ const SCALE_NAME = "합성 5×4 행렬(Ⅰ~Ⅵ)";
 const waitIdle = () => page.getByText("처리 중입니다…").waitFor({ state: "detached", timeout: 60000 });
 const qualitySection = () => page.getByTestId("risk-quality");
 const requiredCount = () => qualitySection().getByText(/필수 점검 \d+건/u);
-const selectCycle = (cycleId) => page.locator("select").filter({
-  has: page.locator(`option[value="${cycleId}"]`)
-}).selectOption({ value: cycleId });
+const menu = () => page.getByRole("navigation", { name: "위험성평가 진행 단계" });
+const menuStep = (name) => menu().getByRole("button", { name: new RegExp(`^${name}`, "u") });
+async function goStep(name) {
+  await waitIdle();
+  await menuStep(name).click();
+  await page.getByRole("heading", { name, exact: true }).waitFor();
+}
+async function selectCycle(cycleId) {
+  await page.getByText("저장한 평가표 열기", { exact: true }).click();
+  const cycle = page.getByTestId("cycle-select");
+  await cycle.locator(`option[value="${cycleId}"]`).waitFor({ state: "attached" });
+  await cycle.selectOption({ value: cycleId });
+  await page.getByRole("heading", { name: "평가표 확인", exact: true }).waitFor();
+  await waitIdle();
+}
 async function waitForNoRequiredFindings() {
-  await qualitySection().getByRole("heading", { name: "4. 점검 결과", exact: true }).waitFor({ timeout: 30000 });
+  await page.getByRole("heading", { name: "점검 결과", exact: true }).waitFor();
   await requiredCount().filter({ hasText: /필수 점검 0건/u }).waitFor({ timeout: 30000 });
+}
+
+async function captureStage(stage) {
+  if (!FLOW_SHOTS) return;
+  const previous = page.viewportSize();
+  for (const [width, height] of [[1440, 1000], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    assert.equal(await overflowOf(), null, `${stage} ${width}px horizontal overflow: ${JSON.stringify(await overflowOf())}`);
+    const boxes = await page.evaluate(() => {
+      const nav = document.querySelector('nav[aria-label="위험성평가 진행 단계"]');
+      const panel = document.querySelector('div[id^="risk-step-"]:not([hidden])');
+      return { nav: nav.getBoundingClientRect().toJSON(), panel: panel.getBoundingClientRect().toJSON() };
+    });
+    assert.ok(width === 1440 ? boxes.nav.right <= boxes.panel.left : boxes.nav.bottom <= boxes.panel.top);
+    const path = join(FLOW_SHOTS, `flow-${stage}-${width}.png`);
+    await page.screenshot({ path, fullPage: true });
+    shots.push(path);
+  }
+  await page.setViewportSize(previous);
+}
+
+async function uploadForReview(file = SAMPLE) {
+  const input = page.getByTestId("start-upload");
+  await input.waitFor({ timeout: 60000 });
+  await waitIdle();
+  const [response] = await Promise.all([
+    page.waitForResponse((result) => result.url().endsWith("/ledger/sources") && result.request().method() === "POST", { timeout: 90000 }),
+    input.setInputFiles(file),
+  ]);
+  assert.equal(response.status(), 201);
+  const body = await response.json();
+  await page.getByRole("heading", { name: "평가표 확인", exact: true }).waitFor({ timeout: 90000 });
+  await page.getByLabel("Sheet1 분류").selectOption("excluded");
+  await page.getByLabel("Sheet1 제외 사유").fill("척도표");
+  return body;
+}
+
+async function saveReview() {
+  await page.getByRole("button", { name: "연결 확인 · 평가표 저장" }).click();
+  await qualitySection().waitFor({ timeout: 90000 });
+  await waitIdle();
 }
 
 const session = await (await fetch(`${GATEWAY}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: ANON, "content-type": "application/json" }, body: JSON.stringify({ email: "owner-a@local.test", password: "local-only-a" }) })).json();
@@ -90,15 +146,17 @@ async function inputsScenario() {
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${APP}/tools/risk-ledger`);
-  await page.getByText("새 회차 이름").waitFor({ timeout: 60000 });
   await selectCycle(cycleId);
-  await page.getByText("3. 원장(2행)").waitFor({ timeout: 30000 });
-  await page.getByTestId("risk-quality").waitFor({ timeout: 30000 });
+  await goStep("점검 결과");
   inputs.requiredBefore = Number((await requiredCount().innerText()).match(/필수 점검 (\d+)건/u)?.[1]);
   // 완료일·확정자를 먼저 넣어도, 필수가 남아 있으면(사유 없이) 확정 버튼은 잠겨 있어야 한다 — 두 정책 모두
+  await goStep("확정·내려받기");
   await page.getByLabel("감소대책 완료일").fill("2026-11-23");
   await page.getByLabel("확정자").fill("합성 확정자");
   inputs.confirmEnabledBefore = await page.getByRole("button", { name: "회차 확정(ID 발급)" }).isEnabled();
+  inputs.reasonShownBefore = await page.getByLabel(/확정하는 사유/u).isVisible();
+  inputs.blockHintBefore = await page.getByText(/필수 점검 \d+건이 남아 확정할 수 없습니다/u).isVisible();
+  await goStep("고치기");
   const record = page.getByTestId("risk-confirm-record");
   await record.getByLabel("실시 시작일").fill("2026-11-03");
   await record.getByLabel("실시 끝날").fill("2026-11-20");
@@ -125,8 +183,10 @@ async function inputsScenario() {
   await records.getByLabel("역할(예: 지게차 운전원)").fill("지게차 운전원");
   await records.getByRole("button", { name: "참여 기록 추가" }).click();
   await records.getByText(/참여 · /u).waitFor({ timeout: 30000 });
+  await goStep("점검 결과");
   await waitForNoRequiredFindings();
-  inputs.reasonBoxes = await page.getByLabel(/확정하는 사유/u).count();
+  await goStep("확정·내려받기");
+  inputs.reasonBoxes = await page.getByLabel(/확정하는 사유/u).filter({ visible: true }).count();
   await page.setViewportSize({ width: 390, height: 844 });
   inputs.overflowBeforeConfirm = await overflowOf();
   await shoot(page, "05-mobile-390-confirm-inputs");
@@ -148,7 +208,7 @@ async function inputsScenario() {
   inputs.storedRecord = { conductedFrom: stored.body.cycle?.conducted_from, conductedTo: stored.body.cycle?.conducted_to, personInCharge: stored.body.cycle?.person_in_charge };
   inputs.acceptable = (stored.body.assessments ?? []).map((a) => a.acceptable).sort();
   inputs.ok =
-    inputs.requiredBefore > 0 && inputs.confirmEnabledBefore === false && inputs.reasonBoxes === 0 && inputs.confirmEnabled && !inputs.overrideReasonSent && inputs.confirmReason === null && inputs.reasonRequired === false && inputs.overflowBeforeConfirm === null;
+    inputs.requiredBefore > 0 && inputs.confirmEnabledBefore === false && inputs.reasonShownBefore === (inputs.policy === "reason") && inputs.blockHintBefore === (inputs.policy === "block") && inputs.reasonBoxes === 0 && inputs.confirmEnabled && !inputs.overrideReasonSent && inputs.confirmReason === null && inputs.reasonRequired === false && inputs.overflowBeforeConfirm === null;
   return inputs;
 }
 
@@ -167,7 +227,10 @@ try {
     if (!ok) process.exitCode = 1;
   } else {
     let roundTrip = null;
-    if (SCENARIO === "all") roundTrip = await roundTripScenario();
+    if (SCENARIO === "all") {
+      await anonymousEntryScenario();
+      roundTrip = await roundTripScenario();
+    }
     const inputs = await inputsScenario();
     const ok = inputs.ok && errors.length === 0 && (roundTrip === null || (!roundTrip.mobileHorizontalOverflow && !roundTrip.mobileHorizontalOverflowDraft));
     console.log(JSON.stringify({ ok, scenario: SCENARIO, shots, pageErrors: errors, ...(roundTrip ?? {}), inputs }, null, 1));
@@ -184,23 +247,71 @@ try {
   await browser.close();
 }
 
+async function anonymousEntryScenario() {
+  const guest = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "ko-KR" });
+  try {
+    const entry = await guest.newPage();
+    await entry.goto(`${APP}/tools/risk-ledger`);
+    await entry.getByRole("button", { name: "처음 만들어요" }).click();
+    await entry.getByText("준비 중", { exact: true }).waitFor();
+    await entry.getByTestId("sample-check").click();
+    const own = entry.getByRole("link", { name: "내 서식으로 같은 점검 하기" });
+    assert.equal(await own.getAttribute("href"), "/login?next=/tools/risk-ledger");
+  } finally {
+    await guest.close();
+  }
+}
+
 // 서식 왕복: 올리기 → 바인딩 → 조치·참여·공유 → 사유로 확정 → 같은 서식 내려받기(표본 서식은 위험성 수준 칸이 비어 필수가 남는다)
 async function roundTripScenario() {
   await page.goto(`${APP}/tools/risk-ledger`);
-  await page.getByText("새 회차 이름").waitFor({ timeout: 60000 });
-  await page.getByPlaceholder("예: 2026 정기").fill(`화면 확인 ${new Date().toISOString().slice(11, 19)}`);
-  await page.getByRole("button", { name: "회차 만들기" }).click();
-  await page.getByText("1. 서식 올리기").waitFor({ timeout: 30000 });
+  await page.getByTestId("start-upload").waitFor({ timeout: 60000 });
+  await waitIdle();
+  assert.ok(await menuStep("평가표 확인").isDisabled());
+  await page.getByRole("button", { name: "처음 만들어요" }).click();
+  await page.getByText("준비 중", { exact: true }).waitFor();
+  assert.ok(await page.getByTestId("start-upload").isHidden());
+  await page.getByText("견본 서식으로 먼저 보기", { exact: true }).click();
+  await page.getByTestId("sample-check").click();
+  await page.getByRole("button", { name: "내 서식으로 같은 점검 하기" }).click();
+  await page.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "start-upload");
+  await captureStage("01-start");
   await shoot(page, "01-cycle");
-  await page.locator('input[type="file"]').setInputFiles(SAMPLE);
-  await page.getByText("2. 시트·영역·열 확정").waitFor({ timeout: 90000 });
-  await page.getByLabel("Sheet1 분류").selectOption("excluded");
-  await page.getByLabel("Sheet1 제외 사유").fill("척도표");
+  const initial = await uploadForReview();
+  assert.ok(await menuStep("점검 결과").isDisabled());
+  await goStep("시작하기");
+  assert.equal(await page.getByRole("log", { name: "판독 진행" }).locator("div").count(), 3);
+  await goStep("평가표 확인");
+  assert.equal(await page.getByLabel("Sheet1 제외 사유").inputValue(), "척도표");
+  await captureStage("02-review");
+  assert.ok(await page.getByTestId("cycle-scale").isHidden());
   await shoot(page, "02-binding-review");
-  await page.getByRole("button", { name: "바인딩 확정 · 원장 저장" }).click();
-  await page.getByText(/원장에 \d+행을 저장했습니다/).waitFor({ timeout: 90000 });
-  // 6단계: 품질 점검 목록·조치·참여·공유 입력(합성 값, 이름 없음)
-  await page.getByTestId("risk-quality").waitFor({ timeout: 30000 });
+  await saveReview();
+  await captureStage("03-results");
+  await goStep("확정·내려받기");
+  await page.getByRole("button", { name: "같은 서식으로 내려받기" }).click();
+  await page.getByRole("link", { name: "내려받기", exact: true }).waitFor();
+  await goStep("시작하기");
+  const { default: ExcelJS } = await import("exceljs");
+  const nextBook = new ExcelJS.Workbook();
+  await nextBook.xlsx.readFile(SAMPLE);
+  nextBook.title = "합성 교체 서식";
+  const replacement = await uploadForReview({
+    name: "replacement.xlsx",
+    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: Buffer.from(await nextBook.xlsx.writeBuffer()),
+  });
+  assert.notEqual(initial.sourceFile.sha256, replacement.sourceFile.sha256);
+  assert.notEqual(initial.sourceFile.cycle_id, replacement.sourceFile.cycle_id);
+  await waitIdle();
+  assert.ok(await menuStep("점검 결과").isDisabled());
+  assert.ok(await menuStep("확정·내려받기").isDisabled());
+  assert.equal(await page.locator('#risk-step-finish a').count(), 0);
+  await saveReview();
+  const finding = qualitySection().getByTestId("edit-finding").first();
+  await finding.click();
+  await page.waitForFunction(() => document.activeElement?.id.startsWith("risk-edit-") && document.activeElement.querySelector("details")?.open);
+  await captureStage("04-fix");
   const actionsBox = page.getByTestId("risk-actions");
   await actionsBox.getByLabel("대상 행").selectOption({ index: 1 });
   await actionsBox.getByLabel("감소대책").fill("합성 감소대책");
@@ -234,38 +345,45 @@ async function roundTripScenario() {
   }
   await shoot(page, "025-mobile-390-draft");
   await page.setViewportSize({ width: 1280, height: 900 });
+  await goStep("확정·내려받기");
   await page.getByLabel("감소대책 완료일").fill("2026-11-23");
   await page.getByLabel("확정자").fill("합성 확정자");
   const reason = page.getByLabel(/확정하는 사유/);
-  if (await reason.count()) await reason.fill("합성: 남은 필수 점검은 다음 회차에 보완");
+  await reason.waitFor();
+  assert.ok(await page.getByRole("button", { name: "회차 확정(ID 발급)" }).isDisabled());
+  await reason.fill("합성: 남은 필수 점검은 다음 회차에 보완");
+  await goStep("점검 결과");
+  await goStep("확정·내려받기");
+  assert.equal(await reason.inputValue(), "합성: 남은 필수 점검은 다음 회차에 보완");
   await page.getByRole("button", { name: "회차 확정(ID 발급)" }).click();
   await page.getByText(/회차를 확정했습니다/).waitFor({ timeout: 60000 });
   await page.getByRole("button", { name: "같은 서식으로 내려받기" }).click();
   await page.getByRole("link", { name: "내려받기" }).waitFor({ timeout: 90000 });
+  await captureStage("05-finish");
   await shoot(page, "03-confirmed-export");
   await page.setViewportSize({ width: 390, height: 844 });
   await shoot(page, "04-mobile-390");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  await goStep("시작하기");
+  await page.getByText("저장한 평가표 열기", { exact: true }).click();
+  await page.getByTestId("cycle-select").selectOption("");
+  assert.ok(await menuStep("확정·내려받기").isDisabled());
+  assert.equal(await page.locator('#risk-step-finish a').count(), 0);
   return { mobileHorizontalOverflow: overflow, mobileHorizontalOverflowDraft: overflowDraft };
 }
 
 // ── 위험성 수준 입력(척도 3종 이상) ─────────────────────────────
 async function riskScenario() {
   const out = {};
-  const label = `위험성 입력 ${new Date().toISOString().slice(11, 19)}`;
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${APP}/tools/risk-ledger`);
-  await page.getByText("새 회차 이름").waitFor({ timeout: 60000 });
-  await page.getByPlaceholder("예: 2026 정기").fill(label);
-  await page.getByRole("button", { name: "회차 만들기" }).click();
-  await page.getByText("1. 서식 올리기").waitFor({ timeout: 30000 });
-  await page.locator('input[type="file"]').setInputFiles(SAMPLE);
-  await page.getByText("2. 시트·영역·열 확정").waitFor({ timeout: 90000 });
-  await page.getByLabel("Sheet1 분류").selectOption("excluded");
-  await page.getByLabel("Sheet1 제외 사유").fill("척도표");
+  const source = await uploadForReview();
+  const cycleId = source.sourceFile.cycle_id;
+  await saveReview();
+  await goStep("고치기");
   // 척도 단계: 새 자체 척도(행렬표) 등록 — 축 값·행렬 20칸·허용 경계
-  const picker = page.getByTestId("binding-scale");
-  await picker.getByLabel("척도(위험성 수준 판단 방법)").selectOption("custom");
+  const picker = page.getByTestId("cycle-scale");
+  await picker.getByLabel("척도 바꾸기(이 회차 모든 행)").selectOption("custom");
   await picker.getByLabel("척도 이름").fill(SCALE_NAME);
   await picker.getByLabel("첫째 축 이름").fill("가능성");
   await picker.getByLabel("둘째 축 이름").fill("중대성");
@@ -277,13 +395,10 @@ async function riskScenario() {
   out.scaleSuggestion = await page.getByTestId("scale-suggestion").innerText();
   await shoot(page, "12-mobile-390-binding-scale");
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.getByRole("button", { name: "바인딩 확정 · 원장 저장" }).click();
-  await page.getByText(/원장에 \d+행을 저장했습니다/u).waitFor({ timeout: 90000 });
-  await page.getByTestId("risk-quality").waitFor({ timeout: 30000 });
+  await page.getByRole("button", { name: "이 회차 모든 행에 척도 적용" }).click();
+  await page.getByText(/척도 「.+」를 \d+행에 걸었습니다/u).waitFor();
   await waitIdle();
 
-  const ctx = await api("GET", "cycles", undefined, SCOPE);
-  const cycleId = ctx.body.cycles.find((c) => c.cycle_label === label).id;
   const findings = async () => (await api("GET", "quality", undefined, { ...SCOPE, cycleId })).body.findings;
   const byRule = (list) => {
     const req = list.filter((f) => f.level === "required");
@@ -345,9 +460,11 @@ async function riskScenario() {
   const after = await findings();
   out.requiredAfter = { total: after.filter((f) => f.level === "required").length, byRule: byRule(after) };
   out.r02SetAcceptable = left.filter((x) => x.ruleId === "RQ-R02").length;
+  await goStep("점검 결과");
   await page.getByRole("button", { name: "다시 점검" }).click();
   await waitForNoRequiredFindings();
-  out.reasonBoxes = await page.getByLabel(/확정하는 사유/u).count();
+  await goStep("확정·내려받기");
+  out.reasonBoxes = await page.getByLabel(/확정하는 사유/u).filter({ visible: true }).count();
   await page.getByLabel("감소대책 완료일").fill("2026-11-23");
   await page.getByLabel("확정자").fill("합성 확정자");
   const sent = page.waitForRequest((r) => r.url().includes("/api/risk-v0/ledger/confirm") && r.method() === "POST");
@@ -400,10 +517,9 @@ async function scaleSwitchScenario() {
     await api("POST", "assessments", { ...SCOPE, cycleId, fields: { task: "합성 작업", hazard, controlMeasure: "합성 대책", owner: "합성 팀", due: "2026-12-31" } });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${APP}/tools/risk-ledger`);
-  await page.getByText("새 회차 이름").waitFor({ timeout: 60000 });
   await selectCycle(cycleId);
-  await page.getByText("3. 원장(2행)").waitFor({ timeout: 30000 });
-  await page.getByTestId("risk-quality").waitFor({ timeout: 30000 });
+  await goStep("점검 결과");
+  await goStep("고치기");
   const picker = page.getByTestId("cycle-scale");
   const select = picker.getByLabel("척도 바꾸기(이 회차 모든 행)");
   const apply = async (option) => {
