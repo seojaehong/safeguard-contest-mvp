@@ -27,7 +27,15 @@ const MATRIX = {};
 for (const [s, cells] of Object.entries(KOGAS_ROWS)) cells.forEach((g, i) => ((MATRIX[5 - i] ??= {})[s] = g));
 const SCALE_NAME = "합성 5×4 행렬(Ⅰ~Ⅵ)";
 const waitIdle = () => page.getByText("처리 중입니다…").waitFor({ state: "detached", timeout: 60000 });
-
+const qualitySection = () => page.getByTestId("risk-quality");
+const requiredCount = () => qualitySection().getByText(/필수 점검 \d+건/u);
+const selectCycle = (cycleId) => page.locator("select").filter({
+  has: page.locator(`option[value="${cycleId}"]`)
+}).selectOption({ value: cycleId });
+async function waitForNoRequiredFindings() {
+  await qualitySection().getByRole("heading", { name: "4. 점검 결과", exact: true }).waitFor({ timeout: 30000 });
+  await requiredCount().filter({ hasText: /필수 점검 0건/u }).waitFor({ timeout: 30000 });
+}
 
 const session = await (await fetch(`${GATEWAY}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: ANON, "content-type": "application/json" }, body: JSON.stringify({ email: "owner-a@local.test", password: "local-only-a" }) })).json();
 const storageKey = `sb-${new URL(GATEWAY).hostname.split(".")[0]}-auth-token`;
@@ -83,10 +91,10 @@ async function inputsScenario() {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${APP}/tools/risk-ledger`);
   await page.getByText("새 회차 이름").waitFor({ timeout: 60000 });
-  await page.locator("select").filter({ has: page.locator("option", { hasText: label }) }).selectOption({ label: `${label} (초안)` });
+  await selectCycle(cycleId);
   await page.getByText("3. 원장(2행)").waitFor({ timeout: 30000 });
   await page.getByTestId("risk-quality").waitFor({ timeout: 30000 });
-  inputs.requiredBefore = Number((await page.getByTestId("risk-quality").locator("h2").innerText()).match(/필수 (\d+)/u)?.[1]);
+  inputs.requiredBefore = Number((await requiredCount().innerText()).match(/필수 점검 (\d+)건/u)?.[1]);
   // 완료일·확정자를 먼저 넣어도, 필수가 남아 있으면(사유 없이) 확정 버튼은 잠겨 있어야 한다 — 두 정책 모두
   await page.getByLabel("감소대책 완료일").fill("2026-11-23");
   await page.getByLabel("확정자").fill("합성 확정자");
@@ -117,7 +125,7 @@ async function inputsScenario() {
   await records.getByLabel("역할(예: 지게차 운전원)").fill("지게차 운전원");
   await records.getByRole("button", { name: "참여 기록 추가" }).click();
   await records.getByText(/참여 · /u).waitFor({ timeout: 30000 });
-  await page.getByTestId("risk-quality").getByRole("heading", { name: /필수 0 · / }).waitFor({ timeout: 30000 });
+  await waitForNoRequiredFindings();
   inputs.reasonBoxes = await page.getByLabel(/확정하는 사유/u).count();
   await page.setViewportSize({ width: 390, height: 844 });
   inputs.overflowBeforeConfirm = await overflowOf();
@@ -338,7 +346,7 @@ async function riskScenario() {
   out.requiredAfter = { total: after.filter((f) => f.level === "required").length, byRule: byRule(after) };
   out.r02SetAcceptable = left.filter((x) => x.ruleId === "RQ-R02").length;
   await page.getByRole("button", { name: "다시 점검" }).click();
-  await page.getByTestId("risk-quality").getByRole("heading", { name: /필수 0 · / }).waitFor({ timeout: 30000 });
+  await waitForNoRequiredFindings();
   out.reasonBoxes = await page.getByLabel(/확정하는 사유/u).count();
   await page.getByLabel("감소대책 완료일").fill("2026-11-23");
   await page.getByLabel("확정자").fill("합성 확정자");
@@ -393,7 +401,7 @@ async function scaleSwitchScenario() {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${APP}/tools/risk-ledger`);
   await page.getByText("새 회차 이름").waitFor({ timeout: 60000 });
-  await page.locator("select").filter({ has: page.locator("option", { hasText: label }) }).selectOption({ label: `${label} (초안)` });
+  await selectCycle(cycleId);
   await page.getByText("3. 원장(2행)").waitFor({ timeout: 30000 });
   await page.getByTestId("risk-quality").waitFor({ timeout: 30000 });
   const picker = page.getByTestId("cycle-scale");
