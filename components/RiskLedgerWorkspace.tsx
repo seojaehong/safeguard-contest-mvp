@@ -20,7 +20,8 @@ import { RiskReadingChecks, RiskResultBoard } from "./RiskFindingList";
 import { RiskHazardSuggestPanel } from "./RiskHazardSuggestPanel";
 import { RiskSampleTrial } from "./RiskSampleTrial";
 import { RowRiskEditor, ScalePicker, type RiskSave, type ScaleChoice, type ScaleOptions } from "./RiskScaleInputs";
-import type { PreviewFocus } from "./RiskSheetPreview";
+import { RiskSheetPreview, type PreviewFocus } from "./RiskSheetPreview";
+import { RiskWorkflowMenu, riskWorkflowSteps, type RiskWorkflowStep } from "./RiskWorkflowMenu";
 
 import styles from "./RiskLedgerWorkspace.module.css";
 
@@ -161,7 +162,6 @@ export function RiskLedgerWorkspace() {
   const [dataEnd, setDataEnd] = useState(0);
   const [columns, setColumns] = useState<Column[]>([]);
   // 척도 — 바인딩 단계 선택 · 회차 척도 바꾸기 선택 · 고를 수 있는 목록 · 이 회차 척도(행별 입력칸 모양)
-  const [bindingChoice, setBindingChoice] = useState<ScaleChoice | null>({ kind: "none" });
   // 서식에서 읽은 척도 제안(기본값) — 사람이 바꿀 수 있다
   const [suggestion, setSuggestion] = useState<ScaleSuggestion | null>(null);
   const [cycleChoice, setCycleChoice] = useState<ScaleChoice | null>(null);
@@ -194,11 +194,19 @@ export function RiskLedgerWorkspace() {
   // 결과 머리 줄 — 이 회차 첫 점검의 남은 확인 수(재점검이면 「처음 N곳 → 지금 M곳」)
   const [baseline, setBaseline] = useState<number | null>(null);
   const rowCount = useRef(0);
+  const [activeStep, setActiveStep] = useState<RiskWorkflowStep>("start");
+  const [uploadProgress, setUploadProgress] = useState<string[]>([]);
+  const uploadInput = useRef<HTMLInputElement>(null);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const [draftVersion, setDraftVersion] = useState(0);
+  useEffect(() => {
+    if (activeStep !== "start") stepHeading.current?.focus();
+  }, [activeStep]);
 
   const cycle = cycles.find((c) => c.id === cycleId) ?? null;
   // 퍼널 — 첫 화면 진입부터 첫 결과물(같은 서식 내려받기)까지 시간·클릭 수, 단계 진입/이탈
   const clock = useRef(funnelClock());
-  const step = !cycle ? "start" : download ? "export" : registered && !saveResult ? "binding" : assessments.length === 0 ? "upload" : quality ? "quality" : "ledger";
+  const step = { start: busy === "upload" ? "upload" : "start", review: "binding", results: "quality", fix: "ledger", finish: "export" }[activeStep];
   const lastStep = useRef<string | null>(null);
   useEffect(() => {
     if (!scope) return;
@@ -307,22 +315,60 @@ export function RiskLedgerWorkspace() {
     });
   }
 
-  function chooseCycle(id: string) {
+  function resetResult() {
+    setQuality(null);
+    setDownload(null);
+    setMeetingDownload(null);
+    setBaseline(null);
+    setFocus(null);
+    setOverrideReason("");
+    setConfirmName("");
+    setCompletedOn("");
+    setTbmDate("");
+    setEduCourse("regular");
+    setActionDraft({ assessmentId: "", measure: "", owner: "", dueOn: "" });
+    setEventDraft({ evidence: "", checkedBy: "", checkedOn: "" });
+    setDecisionDraft({ meetingKind: "final", meetingOn: "", assessmentId: "", status: "adopted", decision: "", confirmedByName: "", basis: "" });
+    setPartDraft({ stage: PARTICIPATION_STAGES[0].key, method: PARTICIPATION_METHODS[0].key, heldAt: "", participantCount: "", participantRoles: "", workerRepParticipated: "" });
+    setShareDraft({ timing: SHARING_TIMINGS[0].key, method: SHARING_METHODS[0].key, sharedAt: "", audience: "", audienceCount: "" });
+    setCycleChoice(null);
+    setDraftVersion((version) => version + 1);
+  }
+
+  function resetCycle(id: string) {
+    resetResult();
     setCycleId(id);
     setRegistered(null);
     setProposal(null);
+    setDecisions([]);
     setSaveResult("");
-    setDownload(null);
-    setMeetingDownload(null);
-    setQuality(null);
-    setBaseline(null);
-    setFocus(null);
     setUploadNext("");
-    void run("assessments", async () => {
+    setUploadProgress([]);
+    if (uploadInput.current) uploadInput.current.value = "";
+    setAssessments([]);
+    setBindings([]);
+    setActions([]);
+    setDecisionList([]);
+    setParticipation([]);
+    setSharing([]);
+    setCycleScales([]);
+    setScaleOptions(null);
+    setRecordDraft({ conductedFrom: "", conductedTo: "", personInCharge: "" });
+    rowCount.current = 0;
+    setActiveStep("start");
+  }
+
+  async function chooseCycle(id: string) {
+    if (id === cycleId) return;
+    resetCycle(id);
+    if (!id) return;
+    await run("assessments", async () => {
       const count = await refreshAssessments(id);
-      await refreshLifecycle(id);
-      // 이미 행이 있는 회차를 다시 연 것 = 재방문
-      if (scope && count) sendUsage(scope, "revisit", { rowCount: count });
+      if (count) {
+        setActiveStep("review");
+        await refreshLifecycle(id);
+        if (scope) sendUsage(scope, "revisit", { rowCount: count });
+      }
     });
   }
 
@@ -401,7 +447,6 @@ export function RiskLedgerWorkspace() {
     setColumns(next.binding.columns);
     const suggested = suggestScale(next.binding.columns.map((c) => ({ header: c.header, target: c.target, samples: next.samples[c.col] ?? [] })));
     setSuggestion(suggested);
-    setBindingChoice(suggested ? { kind: "builtin", id: suggested.id } : { kind: "none" });
   }
 
   async function createCycle() {
@@ -411,7 +456,8 @@ export function RiskLedgerWorkspace() {
       setCycles([data.cycle, ...cycles]);
       setNewLabel("");
       setNewType(DEFAULT_ASSESSMENT_TYPE);
-      chooseCycle(data.cycle.id);
+      resetCycle(data.cycle.id);
+      await refreshAssessments(data.cycle.id);
     });
   }
 
@@ -423,21 +469,14 @@ export function RiskLedgerWorkspace() {
     setCycles((all) => [data.cycle, ...all]);
     setNewType(DEFAULT_ASSESSMENT_TYPE);
     setCycleId(data.cycle.id);
-    setRegistered(null);
-    setProposal(null);
-    setSaveResult("");
-    setDownload(null);
-    setMeetingDownload(null);
-    setQuality(null);
-    setBaseline(null);
-    setFocus(null);
     await refreshAssessments(data.cycle.id);
     return data.cycle.id;
   }
 
   async function upload(file: File | undefined) {
-    if (!file || !scope) return;
+    if (!file || !scope || busy) return;
     setUploadNext("");
+    setUploadProgress(["파일을 확인하고 있습니다."]);
     const started = Date.now();
     sendUsage(scope, "upload_start");
     await run("upload", async () => {
@@ -461,15 +500,20 @@ export function RiskLedgerWorkspace() {
       const signed = await call<{ path: string; upload: { url: string } }>("POST", "uploads", { ...scope, cycleId, fileName: file.name });
       const put = await fetch(signed.upload.url, { method: "PUT", headers: { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }, body: file });
       if (!put.ok) throw new ApiError(put.status, "PUT_FAILED", "파일을 저장소에 올리지 못했습니다.");
+      setUploadProgress((lines) => [...lines, "파일을 올렸습니다. 시트와 열을 읽고 있습니다."]);
       const data = await call<Registered>("POST", "sources", { ...scope, cycleId, path: signed.path, fileName: file.name });
+      resetResult();
+      setSaveResult("");
       setRegistered(data);
+      setProposal(null);
       setDecisions(data.sheetDecisions);
       const adopted = data.sheetDecisions.find((d) => d.status === "adopted");
       const first = data.proposals.find((p) => p.sheet === adopted?.name) ?? data.proposals[0];
       if (first) applyProposal(first);
       sendUsage(scope, "read_ok", { formKind: first ? formKindOf(first) : "unknown", rowCount: first?.rows.adopted.length, durationMs: Date.now() - started });
-      const made = cycles.some((c) => c.id === cycleId) ? "" : ` 회차 「${defaultCycleLabel(kstToday(), cycles.map((c) => c.cycle_label), newType)}」을(를) 새로 만들었습니다.`;
-      setMessage({ tone: "ok", text: `「${file.name}」을 읽었습니다.${made} 아래 2단계에서 시트·영역·열이 맞는지 확인해 주십시오.${data.reusedPreviousBinding ? " 이전 회차에 확정한 열 연결을 불러왔습니다." : ""}` });
+      setUploadProgress((lines) => [...lines, "시트와 열을 읽었습니다."]);
+      setMessage({ tone: "ok", text: `「${file.name}」을 읽었습니다. 시트·영역·열이 맞는지 확인해 주십시오.${data.reusedPreviousBinding ? " 이전 회차에 확정한 열 연결을 불러왔습니다." : ""}` });
+      setActiveStep("review");
     }
   }
 
@@ -495,7 +539,7 @@ export function RiskLedgerWorkspace() {
   }
 
   async function saveBinding() {
-    if (!scope || !registered || !proposal) return;
+    if (!scope || !registered || !proposal || saveResult) return;
     await run("save", async () => {
       const undecided = decisions.filter((d) => d.status === "unknown");
       if (undecided.length) throw new ApiError(400, "UNDECIDED", `시트 분류를 정해 주십시오: ${undecided.map((d) => d.name).join(", ")}`);
@@ -508,19 +552,26 @@ export function RiskLedgerWorkspace() {
         dataEndRow: dataEnd,
         columns: columns.map((c) => ({ col: c.col, target: c.target })),
         sheetDecisions: decisions,
-        scaleChoice: bindingChoice ?? { kind: "none" }
+        scaleChoice: suggestion ? { kind: "builtin", id: suggestion.id } : { kind: "none" }
       });
       const m = data.idMatch;
       sendUsage(scope, "save", { formKind: formKindOf(proposal), rowCount: data.saved });
       setSaveResult(`원장에 ${data.saved}행을 저장했습니다. 파일에 실린 ID ${m.withId}개 중 ${m.matched}개가 기존 위험요인과 맞았습니다(모르는 ID ${m.unknownId} · ID 없음 ${m.noId} · 중복 ${m.duplicateId}).`);
       await refreshAssessments();
-      const qual = await refreshLifecycle();
-      if (qual) sendUsage(scope, "quality_run", { warningCount: usageWarningCount(qual), rowCount: data.saved, cycleId });
+      await openResults();
     });
   }
 
+  async function openResults() {
+    const qual = await refreshLifecycle();
+    if (qual && rowCount.current > 0) {
+      if (scope) sendUsage(scope, "quality_run", { warningCount: usageWarningCount(qual), rowCount: rowCount.current, cycleId });
+      setActiveStep("results");
+    }
+  }
+
   async function confirmCycle() {
-    if (!scope || !cycleId) return;
+    if (!scope || !cycleId || !quality) return;
     await run("confirm", async () => {
       const data = await call<{ cycle: Cycle; issued: number }>("POST", "confirm", { ...scope, cycleId, measuresCompletedOn: completedOn, confirmedByName: confirmName, overrideReason: overrideReason.trim() || undefined });
       setCycles((all) => all.map((c) => (c.id === cycleId ? { ...c, status: data.cycle.status } : c)));
@@ -594,88 +645,80 @@ export function RiskLedgerWorkspace() {
     return placeOf(f as Parameters<typeof placeOf>[0], bindings, anchorSheet);
   };
   const cards = quality ? buildResultCards({ findings: quality.findings, placeFor: (f) => findingPlace(f as Finding) }) : [];
-  const summary = resultSummary(cards, baseline);
+  const pendingSource = Boolean(registered && !saveResult);
+  const hasRows = !pendingSource && assessments.length > 0;
+  const hasResult = hasRows && quality !== null;
+  const steps = riskWorkflowSteps({
+    hasSource: registered !== null,
+    hasRows,
+    remaining: hasResult ? resultSummary(cards, baseline).remaining : null,
+    confirmed: cycle?.status === "confirmed",
+    downloadReady: download !== null,
+  });
 
   return (
     <div className={styles.wrap} data-testid="risk-ledger" onClickCapture={() => clock.current.click()}>
+      {message ? <p className={message.tone === "error" ? styles.error : styles.ok} role="status">{message.text}</p> : null}
+      {busy ? <p className={styles.notice}>처리 중입니다…</p> : null}
+      <div className={styles.workflow}>
+        <RiskWorkflowMenu current={activeStep} steps={steps} onStep={setActiveStep} busy={Boolean(busy)} />
+        <div>
+          <div id="risk-step-start" hidden={activeStep !== "start"}>
+            <section className={styles.block} data-testid="risk-start">
+              <h2>시작하기</h2>
+              <details className={styles.examples}>
+                <summary>저장한 평가표 열기</summary>
       <div className={styles.bar}>
         <label className={styles.field}>
           <span>사업장</span>
-          <select value={scope.siteId} onChange={(e) => {
+          <select disabled={Boolean(busy)} value={scope.siteId} onChange={(e) => {
             const org = orgs.find((o) => o.sites.some((s) => s.id === e.target.value));
-            if (org) setScope({ organizationId: org.id, siteId: e.target.value });
+            if (org) {
+              resetCycle("");
+              setCycles([]);
+              setScope({ organizationId: org.id, siteId: e.target.value });
+            }
           }}>
             {orgs.flatMap((o) => o.sites.map((s) => <option key={s.id} value={s.id}>{o.name} · {s.name}</option>))}
           </select>
         </label>
         <label className={styles.field}>
           <span>회차</span>
-          <select value={cycleId} onChange={(e) => chooseCycle(e.target.value)}>
+          <select disabled={Boolean(busy)} value={cycleId} onChange={(e) => chooseCycle(e.target.value)}>
             <option value="">회차를 고르십시오</option>
             {cycles.map((c) => <option key={c.id} value={c.id}>{cycleOptionText(c)}</option>)}
           </select>
         </label>
-        <label className={styles.field}>
-          <span>평가 종류</span>
-          <select value={newType} onChange={(e) => setNewType(e.target.value as AssessmentType)} data-testid="cycle-type">
-            {ASSESSMENT_TYPES.map((t) => <option key={t} value={t}>{ASSESSMENT_TYPE_LABEL[t]}</option>)}
-          </select>
-        </label>
-        <label className={styles.field}>
-          <span>새 회차 이름</span>
-          <input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder={cycleLabelPlaceholder(kstToday(), cycles.map((c) => c.cycle_label), newType)} />
-        </label>
-        <button type="button" onClick={createCycle} disabled={!newLabel.trim() || Boolean(busy)}>회차 만들기</button>
-      </div>
-
-      {message ? <p className={message.tone === "error" ? styles.error : styles.ok} role="status">{message.text}</p> : null}
-      {busy ? <p className={styles.notice}>처리 중입니다…</p> : null}
-      {cycle && quality && assessments.length > 0 ? (
-        <p className={styles.headline} data-testid="result-headline">
-          <strong>남은 확인 {summary.remaining}곳</strong>
-          {summary.change ? <span className={styles.muted}> ({summary.change}) </span> : " "}
-          <a href="#risk-quality">점검 목록 보기</a>
-        </p>
-      ) : null}
-
-      {!cycle ? (
-        <section className={styles.block} data-testid="risk-start">
-          <h2>쓰던 서식 그대로 올리면 됩니다</h2>
-          <p className={styles.lead}>새 양식에 옮겨 적지 않습니다. 회사에서 쓰던 위험성평가 엑셀을 올리면 확인할 칸을 점검하고, 같은 서식에 결과를 적어 돌려드립니다.</p>
-          <ol className={styles.steps}>
-            <li>쓰던 서식(xlsx)을 올립니다. 회차는 「{defaultCycleLabel(kstToday(), cycles.map((c) => c.cycle_label), newType)}」(으)로 저절로 만들어집니다. 평가 종류는 위 「평가 종류」에서 바꿉니다.</li>
-            <li>읽은 시트·열이 맞는지 확인합니다. 평가 행이 없는 시트는 저절로 빠집니다.</li>
-            <li>점검 결과를 보고 고친 뒤 같은 서식으로 내려받습니다.</li>
-          </ol>
-          <label className={styles.field}>
-            <span>내 서식 올리기(xlsx, 50MB 이하)</span>
-            <input type="file" accept=".xlsx" onChange={(e) => void upload(e.target.files?.[0])} disabled={Boolean(busy)} data-testid="start-upload" />
-          </label>
-          {uploadNext ? <p className={styles.next} data-testid="upload-next">다음에 할 일: {uploadNext}</p> : null}
-          <details className={styles.examples}>
-            <summary>견본 서식으로 먼저 보기</summary>
-            <RiskSampleTrial loginHref="" embedded />
-          </details>
-          <FormExamples />
-        </section>
-      ) : null}
-
-      {cycle && cycle.status !== "confirmed" ? (
-        <section className={styles.block} data-testid="risk-upload">
-          <h2>1. 서식 올리기</h2>
-          <p className={styles.lead}>쓰던 서식 그대로 올려 주십시오. 칸 이름·순서를 바꿀 필요가 없습니다.</p>
-          <label className={styles.field}>
-            <span>위험성평가 서식(xlsx, 50MB 이하)</span>
-            <input type="file" accept=".xlsx" onChange={(e) => void upload(e.target.files?.[0])} disabled={Boolean(busy)} />
-          </label>
-          {uploadNext ? <p className={styles.next} data-testid="upload-next">다음에 할 일: {uploadNext}</p> : null}
-          {!registered ? <FormExamples /> : null}
-        </section>
-      ) : null}
-
-      {registered && proposal && rows ? (
+            </div>
+              </details>
+              {cycle?.status === "confirmed" ? (
+                <p className={styles.notice}>확정된 회차입니다. 새 서식을 올리려면 「저장한 평가표 열기」에서 회차 선택을 해제해 주세요.</p>
+              ) : (
+                <div data-testid="risk-upload">
+                  <h3>쓰던 서식이 있어요</h3>
+                  <p className={styles.lead}>쓰던 위험성평가 엑셀을 올리면 확인할 칸을 짚어 드리고, 같은 서식으로 돌려드립니다.</p>
+                  <label className={styles.field}>
+                    <span>내 서식 올리기(xlsx, 50MB 이하)</span>
+                    <input ref={uploadInput} type="file" accept=".xlsx" onChange={(e) => void upload(e.target.files?.[0])} disabled={Boolean(busy)} data-testid="start-upload" />
+                  </label>
+                  <div role="log" aria-label="판독 진행">
+                    {uploadProgress.map((line) => <div key={line}>{line}</div>)}
+                  </div>
+                  {uploadNext ? <p className={styles.next} data-testid="upload-next">다음에 할 일: {uploadNext}</p> : null}
+                  <FormExamples />
+                </div>
+              )}
+              <details className={styles.examples}>
+                <summary>견본 서식으로 먼저 보기</summary>
+                <RiskSampleTrial loginHref="" embedded />
+              </details>
+            </section>
+          </div>
+          <div id="risk-step-review" hidden={activeStep !== "review"}>
+            <h2 tabIndex={-1} ref={activeStep === "review" ? stepHeading : undefined}>평가표 확인</h2>
+      {pendingSource && registered && proposal && rows ? (
         <section className={styles.block}>
-          <h2>2. 시트·영역·열 확정</h2>
+          <h3>시트·영역·열 확인</h3>
           <table className={styles.table}>
             <thead><tr><th>시트</th><th>분류</th><th>제외 사유</th></tr></thead>
             <tbody>
@@ -728,19 +771,73 @@ export function RiskLedgerWorkspace() {
             </table>
           </div>
 
-          <p className={styles.muted} data-testid="scale-suggestion">
-            {suggestion ? `서식에서 읽은 제안: ${scaleOptions?.builtins.find((s) => s.key === suggestion.id)?.name ?? suggestion.id} (${suggestion.reason}) — 바꿀 수 있습니다` : "서식에서 척도를 읽지 못했습니다(위험성 칸이 비었거나 표기가 내장 척도와 다름) — 직접 고르십시오"}
-          </p>
-          <ScalePicker key={`${proposal.sheet}:${suggestion?.id ?? "none"}`} label="척도(위험성 수준 판단 방법)" options={scaleOptions} allowNone defaultValue={suggestion ? `builtin:${suggestion.id}` : undefined} onChoice={setBindingChoice} testId="binding-scale" />
-          <button type="button" onClick={saveBinding} disabled={Boolean(busy) || bindingChoice === null}>바인딩 확정 · 원장 저장</button>
-          {saveResult ? <p className={styles.ok}>{saveResult}</p> : null}
+          <button type="button" onClick={saveBinding} disabled={Boolean(busy) || Boolean(saveResult)}>바인딩 확정 · 원장 저장</button>
+
         </section>
       ) : null}
 
+
+            {saveResult ? <p className={styles.ok} role="status">{saveResult}</p> : null}
+            {hasRows ? (
+              <section className={styles.block}>
+                <h3>평가표({assessments.length}행)</h3>
+                {preview ? <RiskSheetPreview {...preview} focus={null} /> : <ul>{assessments.map((row) => <li key={row.id}>{row.fields.task} · {row.fields.hazard}</li>)}</ul>}
+                <button type="button" onClick={() => void run("quality", openResults)} disabled={Boolean(busy)}>점검 결과 보기</button>
+              </section>
+            ) : null}
+          </div>
+          <div id="risk-step-results" hidden={activeStep !== "results"}>
+            <h2 tabIndex={-1} ref={activeStep === "results" ? stepHeading : undefined}>점검 결과</h2>
+      {cycle && quality ? (
+        <section className={styles.block} data-testid="risk-quality">
+          <p className={styles.muted}>
+            규칙으로만 점검합니다. 꼭 고칠 것(필수 점검 {quality.summary.required}건)이 남으면 {quality.policy === "block" ? "확정할 수 없습니다" : "사유를 적어야 확정됩니다"}.
+            카드마다 원본 서식의 칸 위치가 붙어 있고, 「이 칸 보기」를 누르면 서식에서 그 칸을 보여 드립니다.
+          </p>
+          <button type="button" onClick={() => void run("quality", async () => {
+            const qual = await refreshLifecycle();
+            if (qual) sendUsage(scope, "quality_run", { warningCount: usageWarningCount(qual), rowCount: assessments.length, cycleId });
+          })} disabled={Boolean(busy)}>다시 점검</button>
+          <RiskResultBoard
+            cards={cards}
+            baseline={baseline}
+            preview={preview}
+            focus={focus}
+            onFocus={setFocus}
+            testId="quality-findings"
+          />
+        </section>
+      ) : null}
+
+
+            <div className={styles.bar}>
+              <button type="button" onClick={() => setActiveStep("fix")} disabled={Boolean(busy)}>고치기로</button>
+              <button type="button" onClick={() => setActiveStep("finish")} disabled={Boolean(busy)}>확정·내려받기로</button>
+            </div>
+          </div>
+          <div id="risk-step-fix" hidden={activeStep !== "fix"} key={draftVersion}>
+            <h2 tabIndex={-1} ref={activeStep === "fix" ? stepHeading : undefined}>고치기</h2>
+            {hasResult ? (
+              <details className={styles.examples}>
+                <summary>회차 설정</summary>
+                <div className={styles.bar}>
+        <label className={styles.field}>
+          <span>평가 종류</span>
+          <select disabled={Boolean(busy)} value={newType} onChange={(e) => setNewType(e.target.value as AssessmentType)} data-testid="cycle-type">
+            {ASSESSMENT_TYPES.map((t) => <option key={t} value={t}>{ASSESSMENT_TYPE_LABEL[t]}</option>)}
+          </select>
+        </label>
+        <label className={styles.field}>
+          <span>새 회차 이름</span>
+          <input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder={cycleLabelPlaceholder(kstToday(), cycles.map((c) => c.cycle_label), newType)} />
+        </label>
+        <button type="button" onClick={createCycle} disabled={!newLabel.trim() || Boolean(busy)}>회차 만들기</button>
+      </div>
+              </details>
+            ) : null}
       {cycle ? (
         <section className={styles.block}>
-          <h2>3. 원장({assessments.length}행)</h2>
-          {assessments.length === 0 ? <p className={styles.muted}>아직 원장이 비어 있습니다. 1단계에서 서식을 올리고 2단계에서 확정하면 행이 채워집니다.</p> : null}
+          <h3>평가표({assessments.length}행)</h3>
           <div className={`${styles.scroll} ${styles.tall}`}>
             <table className={styles.table}>
               <thead><tr><th>행</th><th>작업</th><th>유해·위험요인</th><th>위험성</th><th>허용 여부</th><th>담당자</th><th>위험요인 ID</th></tr></thead>
@@ -769,6 +866,9 @@ export function RiskLedgerWorkspace() {
           </div>
           {assessments.length > 0 ? (
             <section className={styles.fieldset} data-testid="risk-level-input">
+          <p className={styles.muted} data-testid="scale-suggestion">
+            {suggestion ? `서식에서 읽은 제안: ${scaleOptions?.builtins.find((s) => s.key === suggestion.id)?.name ?? suggestion.id} (${suggestion.reason})` : "서식에서 척도를 읽지 못했습니다(위험성 칸이 비었거나 표기가 내장 척도와 다름)"}
+          </p>
               <p className={styles.notice}>
                 이 회차 척도: {cycleScales.length ? cycleScales.map((s) => `${s.name}(${assessments.filter((a) => a.scaleId === s.id).length}행)`).join(", ") : "없음"}
                 {assessments.some((a) => !a.scaleId) ? ` · 척도 없는 행 ${assessments.filter((a) => !a.scaleId).length}` : ""}
@@ -843,92 +943,17 @@ export function RiskLedgerWorkspace() {
               ) : null}
             </fieldset>
           ) : null}
-          {cycle.status !== "confirmed" && assessments.length > 0 ? (
-            <div className={styles.bar}>
-              <label className={styles.field}><span>감소대책 완료일</span><input type="date" value={completedOn} onChange={(e) => setCompletedOn(e.target.value)} /></label>
-              <label className={styles.field}><span>확정자</span><input value={confirmName} onChange={(e) => setConfirmName(e.target.value)} /></label>
-              {quality && quality.summary.required > 0 && quality.policy === "reason" ? (
-                <label className={styles.field}>
-                  <span>필수 점검 {quality.summary.required}건을 남긴 채 확정하는 사유</span>
-                  <textarea className={styles.textarea} value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} rows={2} />
-                </label>
-              ) : null}
-              <button
-                type="button"
-                onClick={confirmCycle}
-                disabled={!completedOn || !confirmName.trim() || Boolean(busy) || (quality !== null && quality.summary.required > 0 && (quality.policy === "block" || !overrideReason.trim()))}
-              >
-                회차 확정(ID 발급)
-              </button>
-              {quality && quality.summary.required > 0 && quality.policy === "block" ? (
-                <p className={styles.error}>필수 점검 {quality.summary.required}건이 남아 확정할 수 없습니다. 4번 목록의 칸을 채워 주십시오.</p>
-              ) : null}
-            </div>
-          ) : null}
-          {assessments.length > 0 ? (
-            <div className={styles.bar}>
-              <button type="button" onClick={exportWorkbook} disabled={Boolean(busy)}>같은 서식으로 내려받기</button>
-              {download ? <a href={download.url} className={styles.download}>내려받기</a> : null}
-              {download ? <span className={styles.muted}>{download.summary}</span> : null}
-            </div>
-          ) : null}
-          {assessments.length > 0 ? (
-            <div className={styles.bar}>
-              <button type="button" onClick={() => exportMeeting("pre")} disabled={Boolean(busy)}>회의 전 검토안 PPT</button>
-              {cycles.find((c) => c.id === cycleId)?.status === "confirmed" ? (
-                <>
-                  <button type="button" onClick={() => exportMeeting("final")} disabled={Boolean(busy)}>회의 후 확정본 PPT</button>
-                  <button type="button" onClick={() => exportMeeting("broadcast")} disabled={Boolean(busy)}>회의 결과 전파본 PPT</button>
-                </>
-              ) : null}
-              <label className={styles.field}><span>작업일</span><input type="date" value={tbmDate} onChange={(e) => setTbmDate(e.target.value)} /></label>
-              <button type="button" onClick={() => exportTbm()} disabled={Boolean(busy) || !tbmDate}>TBM 카드 PPT</button>
-              <select value={eduCourse} onChange={(e) => setEduCourse(e.target.value as typeof eduCourse)} aria-label="교육 종류">
-                <option value="regular">정기교육</option>
-                <option value="hire">채용 시 교육</option>
-                <option value="change">작업내용 변경 시 교육</option>
-              </select>
-              <button type="button" onClick={() => exportEducation()} disabled={Boolean(busy) || !tbmDate} title="교육일은 위 작업일 칸의 날짜를 쓴다">교육 교안 PPT</button>
-              {meetingDownload ? <a href={meetingDownload.url} className={styles.download}>PPT 내려받기</a> : null}
-              {meetingDownload ? <span className={styles.muted}>{meetingDownload.summary}</span> : null}
-            </div>
-          ) : null}
-          {download ? <RiskAfterDownload onEvent={(event, payload) => sendUsage(scope, event, { ...payload, cycleId })} /> : null}
         </section>
       ) : null}
-
       {cycle ? <RiskHazardSuggestPanel fetchSuggestions={async (query) => {
         const result = await call<HazardSuggestResult>("GET", "hazard-suggestions", undefined, query);
         sendUsage(scope, "suggest_view", { rowCount: result.items.length });
         return result;
       }} disabled={Boolean(busy)} /> : null}
 
-      {cycle && quality ? (
-        <section className={styles.block} data-testid="risk-quality">
-          <h2 id="risk-quality">4. 점검 결과</h2>
-          <p className={styles.muted}>
-            규칙으로만 점검합니다. 꼭 고칠 것(필수 점검 {quality.summary.required}건)이 남으면 {quality.policy === "block" ? "확정할 수 없습니다" : "사유를 적어야 확정됩니다"}.
-            카드마다 원본 서식의 칸 위치가 붙어 있고, 「이 칸 보기」를 누르면 서식에서 그 칸을 보여 드립니다.
-          </p>
-          <button type="button" onClick={() => void run("quality", async () => {
-            const qual = await refreshLifecycle();
-            if (qual) sendUsage(scope, "quality_run", { warningCount: usageWarningCount(qual), rowCount: assessments.length, cycleId });
-          })} disabled={Boolean(busy)}>다시 점검</button>
-          <RiskResultBoard
-            cards={cards}
-            baseline={baseline}
-            preview={preview}
-            focus={focus}
-            onFocus={setFocus}
-            download={assessments.length > 0 ? { label: "같은 서식으로 내려받기", onClick: () => void exportWorkbook(), href: download?.url ?? null, disabled: Boolean(busy), when: "zero" } : undefined}
-            testId="quality-findings"
-          />
-        </section>
-      ) : null}
-
       {cycle && assessments.length > 0 ? (
         <section className={styles.block} data-testid="risk-actions">
-          <h2>5. 조치({actions.length}건)</h2>
+          <h2>조치({actions.length}건)</h2>
           {cycle.status !== "confirmed" ? (
             <div className={styles.bar}>
               <label className={styles.field}>
@@ -968,7 +993,7 @@ export function RiskLedgerWorkspace() {
 
       {cycle ? (
         <section className={styles.block} data-testid="risk-records">
-          <h2>6. 근로자 참여·공유 기록</h2>
+          <h2>근로자 참여·공유 기록</h2>
           <p className={styles.muted}>역할과 인원수만 적습니다. 이름은 받지 않습니다.</p>
           <div className={styles.bar}>
             <label className={styles.field}>
@@ -1020,6 +1045,71 @@ export function RiskLedgerWorkspace() {
           </ul>
         </section>
       ) : null}
+
+            <button type="button" onClick={() => setActiveStep("finish")} disabled={Boolean(busy)}>확정·내려받기로</button>
+          </div>
+          <div id="risk-step-finish" hidden={activeStep !== "finish"}>
+            <h2 tabIndex={-1} ref={activeStep === "finish" ? stepHeading : undefined}>확정·내려받기</h2>
+      {cycle ? (
+        <section className={styles.block}>
+          {cycle.status !== "confirmed" && assessments.length > 0 ? (
+            <div className={styles.bar}>
+              <label className={styles.field}><span>감소대책 완료일</span><input type="date" value={completedOn} onChange={(e) => setCompletedOn(e.target.value)} /></label>
+              <label className={styles.field}><span>확정자</span><input value={confirmName} onChange={(e) => setConfirmName(e.target.value)} /></label>
+              {quality && quality.summary.required > 0 && quality.policy === "reason" ? (
+                <label className={styles.field}>
+                  <span>필수 점검 {quality.summary.required}건을 남긴 채 확정하는 사유</span>
+                  <textarea className={styles.textarea} value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} rows={2} />
+                </label>
+              ) : null}
+              <button
+                type="button"
+                onClick={confirmCycle}
+                disabled={!completedOn || !confirmName.trim() || Boolean(busy) || (!quality || (quality.summary.required > 0 && (quality.policy === "block" || !overrideReason.trim())))}
+              >
+                회차 확정(ID 발급)
+              </button>
+              {quality && quality.summary.required > 0 && quality.policy === "block" ? (
+                <p className={styles.error}>필수 점검 {quality.summary.required}건이 남아 확정할 수 없습니다. 점검 결과의 칸을 채워 주십시오.</p>
+              ) : null}
+            </div>
+          ) : null}
+          {assessments.length > 0 ? (
+            <div className={styles.bar}>
+              <button type="button" onClick={exportWorkbook} disabled={Boolean(busy)}>같은 서식으로 내려받기</button>
+              {download ? <a href={download.url} className={styles.download}>내려받기</a> : null}
+              {download ? <span className={styles.muted}>{download.summary}</span> : null}
+            </div>
+          ) : null}
+          {assessments.length > 0 ? (
+            <div className={styles.bar}>
+              <button type="button" onClick={() => exportMeeting("pre")} disabled={Boolean(busy)}>회의 전 검토안 PPT</button>
+              {cycles.find((c) => c.id === cycleId)?.status === "confirmed" ? (
+                <>
+                  <button type="button" onClick={() => exportMeeting("final")} disabled={Boolean(busy)}>회의 후 확정본 PPT</button>
+                  <button type="button" onClick={() => exportMeeting("broadcast")} disabled={Boolean(busy)}>회의 결과 전파본 PPT</button>
+                </>
+              ) : null}
+              <label className={styles.field}><span>작업일</span><input type="date" value={tbmDate} onChange={(e) => setTbmDate(e.target.value)} /></label>
+              <button type="button" onClick={() => exportTbm()} disabled={Boolean(busy) || !tbmDate}>TBM 카드 PPT</button>
+              <select value={eduCourse} onChange={(e) => setEduCourse(e.target.value as typeof eduCourse)} aria-label="교육 종류">
+                <option value="regular">정기교육</option>
+                <option value="hire">채용 시 교육</option>
+                <option value="change">작업내용 변경 시 교육</option>
+              </select>
+              <button type="button" onClick={() => exportEducation()} disabled={Boolean(busy) || !tbmDate} title="교육일은 위 작업일 칸의 날짜를 쓴다">교육 교안 PPT</button>
+              {meetingDownload ? <a href={meetingDownload.url} className={styles.download}>PPT 내려받기</a> : null}
+              {meetingDownload ? <span className={styles.muted}>{meetingDownload.summary}</span> : null}
+            </div>
+          ) : null}
+          {download ? <RiskAfterDownload onEvent={(event, payload) => sendUsage(scope, event, { ...payload, cycleId })} /> : null}
+        </section>
+      ) : null}
+
+
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

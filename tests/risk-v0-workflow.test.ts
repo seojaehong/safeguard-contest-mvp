@@ -1,4 +1,5 @@
 import { createElement } from "react";
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -24,5 +25,20 @@ describe("risk assessment workflow", () => {
     expect(render(ready)).toContain("평가표 확인");
     expect(render(ready)).not.toContain("원장");
     expect(riskWorkflowSteps({ ...start, hasRows: true, remaining: 0, confirmed: true, downloadReady: true }).map((step) => step.status)).toEqual(Array(5).fill("끝남"));
+  });
+});
+
+describe("workspace step wiring", () => {
+  const source = readFileSync("components/RiskLedgerWorkspace.tsx", "utf8");
+
+  it("keeps all five input panels mounted when going back", () => {
+    for (const step of ["start", "review", "results", "fix", "finish"]) {
+      expect(source).toContain(`id="risk-step-${step}" hidden={activeStep !== "${step}"}`);
+    }
+  });
+
+  it("moves from file reading to table review and resets results for a different source", () => {
+    expect(source).toMatch(/call<Registered>\("POST", "sources"[\s\S]*?resetResult\(\)[\s\S]*?setActiveStep\("review"\)/u);
+    expect(source).toMatch(/function resetResult\(\) \{[\s\S]*?setQuality\(null\)[\s\S]*?setDownload\(null\)/u);
   });
 });
