@@ -1,0 +1,56 @@
+import styles from "./RiskLedgerWorkspace.module.css";
+
+const STEPS = [
+  ["start", "시작하기"],
+  ["review", "평가표 확인"],
+  ["results", "점검 결과"],
+  ["fix", "고치기"],
+  ["finish", "확정·내려받기"],
+] as const;
+
+export type RiskWorkflowStep = (typeof STEPS)[number][0];
+
+export function riskWorkflowSteps({ hasSource, hasRows, remaining, confirmed, downloadReady }: {
+  hasSource: boolean;
+  hasRows: boolean;
+  remaining: number | null;
+  confirmed: boolean;
+  downloadReady: boolean;
+}) {
+  const hasResult = remaining !== null;
+  const reason = hasRows ? "점검 결과를 먼저 불러와 주세요." : "평가표를 먼저 확인해 주세요.";
+  return STEPS.map(([id, label], index) => {
+    const status = [
+      hasSource || hasRows ? "끝남" : "아직",
+      hasRows ? "끝남" : "아직",
+      hasResult ? "끝남" : "아직",
+      remaining ? `고칠 것 ${remaining}` : hasResult ? "끝남" : "아직",
+      confirmed && downloadReady ? "끝남" : "아직",
+    ][index];
+    const lock = [null, hasSource || hasRows ? null : "서식을 먼저 올려 주세요.", hasRows ? null : reason, hasResult ? null : reason, hasResult ? null : reason][index];
+    return { id, label, status, reason: lock };
+  });
+}
+
+export function RiskWorkflowMenu({ current, steps, onStep, busy = false }: {
+  current: RiskWorkflowStep;
+  steps: ReturnType<typeof riskWorkflowSteps>;
+  onStep: (step: RiskWorkflowStep) => void;
+  busy?: boolean;
+}) {
+  return (
+    <nav aria-label="위험성평가 진행 단계" className={styles.workflowMenu}>
+      <ol>
+        {steps.map(({ id, label, status, reason }) => (
+          <li key={id}>
+            <button type="button" className={current === id ? undefined : styles.quiet} aria-current={current === id ? "step" : undefined} aria-controls={`risk-step-${id}`} aria-describedby={reason ? `risk-step-reason-${id}` : undefined} disabled={Boolean(reason) || busy} onClick={() => onStep(id)}>
+              <span>{label}</span>
+              <small>{status}</small>
+            </button>
+            {reason ? <small id={`risk-step-reason-${id}`} className={styles.muted}>{reason}</small> : null}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
