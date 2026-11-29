@@ -153,6 +153,6 @@ describe("023 마이그레이션(정적) — 일별 합계·지우기 전 합계
 describe("처리방침", () => {
   it("이용 기록 30일 삭제·일별 통계만 보관 문구", () => {
     const page = readFileSync("app/privacy/page.tsx", "utf8");
-    expect(page).toContain("위험성평가 원장 이용 기록은 30일 뒤 삭제하며, 개인을 알 수 없는 일별 통계만 보관합니다.");
+    expect(page).toContain("위험성평가표 이용 기록은 30일 뒤 삭제하며, 개인을 알 수 없는 일별 통계만 보관합니다.");
   });
 });
