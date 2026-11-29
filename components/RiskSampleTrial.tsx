@@ -95,7 +95,6 @@ export function RiskSampleTrial({ loginHref, embedded = false, onOwnUpload }: { 
         <div className={styles.bar}>
           <button type="button" onClick={check} data-testid="sample-check">견본 서식 올려 보기</button>
           <button type="button" className={styles.quiet} onClick={() => void downloadRows([[...SAMPLE_HEADERS], ...SAMPLE_ROWS], SAMPLE_FILE_NAME, false)}>견본 서식 먼저 보기</button>
-          {embedded ? null : <a href={loginHref} className={styles.download} data-testid="own-upload">내 서식 올리기(로그인)</a>}
         </div>
       </section>
 

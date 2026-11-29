@@ -11,7 +11,9 @@
   list-style: none;
 }
 
-.workflowMenu button {
+.wrap .workflowMenu button {
+  display: grid;
+  justify-items: start;
   width: 100%;
 }
 
@@ -28,8 +30,13 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
-  .workflowMenu button {
+  .wrap .workflowMenu button {
+    height: 100%;
+    justify-items: center;
+    grid-template-rows: 1fr auto;
     padding-inline: 0;
+    word-break: keep-all;
+    overflow-wrap: normal;
   }
 }
 

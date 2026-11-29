@@ -6,7 +6,7 @@ import { SafeClawModuleShell } from "@/components/SafeClawModuleShell";
 import { riskLedgerEnabled } from "@/lib/risk-v0/ledger-api";
 
 export const metadata: Metadata = {
-  title: "위험성평가 평가표 | SafeClaw",
+  title: "위험성평가표 | SafeClaw",
   description: "회사 위험성평가 서식(xlsx)을 올려 평가표에 묶고, 같은 서식으로 다시 내려받습니다.",
   robots: { index: false, follow: false }
 };
@@ -18,7 +18,7 @@ export default function RiskLedgerPage() {
   if (!riskLedgerEnabled(process.env)) notFound();
   return (
     <SafeClawModuleShell
-      eyebrow="위험성평가 평가표"
+      eyebrow="위험성평가"
       title="회사에서 쓰던 위험성평가표를 점검합니다."
       description="쓰던 위험성평가 서식(xlsx)을 그대로 올리면 확인할 칸을 점검하고, 확정 뒤 같은 서식으로 다시 내려받습니다."
       status="partial"

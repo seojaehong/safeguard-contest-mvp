@@ -27,7 +27,7 @@ export function riskWorkflowSteps({ hasSource, hasRows, remaining, confirmed, do
       remaining ? `고칠 것 ${remaining}` : hasResult ? "끝남" : "아직",
       confirmed && downloadReady ? "끝남" : "아직",
     ][index];
-    const lock = [null, hasSource || hasRows ? null : "서식을 먼저 올려 주세요.", hasRows ? null : reason, hasResult ? null : reason, hasResult ? null : reason][index];
+    const lock = [null, hasSource || hasRows ? null : "서식을 먼저 올려 주세요.", hasResult ? null : reason, hasResult ? null : reason, hasResult ? null : reason][index];
     return { id, label, status, reason: lock };
   });
 }
@@ -35,22 +35,23 @@ export function riskWorkflowSteps({ hasSource, hasRows, remaining, confirmed, do
 export function RiskWorkflowMenu({ current, steps, onStep, busy = false }: {
   current: RiskWorkflowStep;
   steps: ReturnType<typeof riskWorkflowSteps>;
-  onStep: (step: RiskWorkflowStep) => void;
+  onStep?: (step: RiskWorkflowStep) => void;
   busy?: boolean;
 }) {
+  const reasons = [...new Set(steps.flatMap((step) => step.reason ? [step.reason] : []))];
   return (
     <nav aria-label="위험성평가 진행 단계" className={styles.workflowMenu}>
       <ol>
         {steps.map(({ id, label, status, reason }) => (
           <li key={id}>
-            <button type="button" className={current === id ? undefined : styles.quiet} aria-current={current === id ? "step" : undefined} aria-controls={`risk-step-${id}`} aria-describedby={reason ? `risk-step-reason-${id}` : undefined} disabled={Boolean(reason) || busy} onClick={() => onStep(id)}>
-              <span>{label}</span>
+            <button type="button" className={current === id ? undefined : styles.quiet} aria-label={`${label} ${status}`} aria-current={current === id ? "step" : undefined} aria-controls={onStep || id === current ? `risk-step-${id}` : undefined} aria-describedby={reason ? `risk-step-reason-${reasons.indexOf(reason)}` : undefined} disabled={Boolean(reason) || busy} onClick={() => onStep?.(id)}>
+              <span>{id === "finish" ? <>확정·<wbr />내려받기</> : label}</span>
               <small>{status}</small>
             </button>
-            {reason ? <small id={`risk-step-reason-${id}`} className={styles.muted}>{reason}</small> : null}
           </li>
         ))}
       </ol>
+      {reasons.map((reason, index) => <small key={reason} id={`risk-step-reason-${index}`} className={styles.muted}>{reason}</small>)}
     </nav>
   );
 }

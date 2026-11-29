@@ -8,7 +8,7 @@ import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
 import { ACCEPTABLE_OPTIONS, acceptableLabel, ASSESSMENT_TYPE_LABEL, ASSESSMENT_TYPES, buildResultCards, cycleLabelPlaceholder, cycleOptionText, DEFAULT_ASSESSMENT_TYPE, defaultCycleLabel, newCycleRequest, placeOf, readingChecks, remainingOf, resultSummary, TARGET_LABEL, usageWarningCount, type AssessmentType } from "@/lib/risk-v0/result-view";
 import { TARGET_KEYS, type TargetKey } from "@/lib/risk-v0/sheet-binding";
 import type { RiskV0Acceptable } from "@/lib/risk-v0/row";
-import { suggestScale, type ScaleSuggestion, type ScaleView } from "@/lib/risk-v0/scale-spec";
+import { suggestScale, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import { READ_FAIL_NEXT, readFailReason } from "@/lib/risk-v0/usage-reasons";
 import { funnelClock, usageSessionId, type UsagePayload } from "@/lib/risk-v0/usage-client";
 import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
@@ -91,6 +91,13 @@ function writeBaseline(cycleId: string, missing: number) {
     // 저장 못 하면 다음 점검도 첫 점검으로 보인다
   }
 }
+function clearBaseline(cycleId: string) {
+  try {
+    window.localStorage.removeItem(BASELINE_KEY(cycleId));
+  } catch (error) {
+    console.warn("Could not clear the first risk check count", error);
+  }
+}
 const kstDate = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 
 let authClient: ReturnType<typeof createSafeClawBrowserSupabaseClient> | null = null;
@@ -161,9 +168,6 @@ export function RiskLedgerWorkspace() {
   const [dataStart, setDataStart] = useState(0);
   const [dataEnd, setDataEnd] = useState(0);
   const [columns, setColumns] = useState<Column[]>([]);
-  // 척도 — 바인딩 단계 선택 · 회차 척도 바꾸기 선택 · 고를 수 있는 목록 · 이 회차 척도(행별 입력칸 모양)
-  // 서식에서 읽은 척도 제안(기본값) — 사람이 바꿀 수 있다
-  const [suggestion, setSuggestion] = useState<ScaleSuggestion | null>(null);
   const [cycleChoice, setCycleChoice] = useState<ScaleChoice | null>(null);
   const [scaleOptions, setScaleOptions] = useState<ScaleOptions | null>(null);
   const [cycleScales, setCycleScales] = useState<ScaleView[]>([]);
@@ -223,6 +227,7 @@ export function RiskLedgerWorkspace() {
   }
 
   const cycle = cycles.find((c) => c.id === cycleId) ?? null;
+  const suggestion = proposal ? suggestScale(columns.map((column) => ({ ...column, samples: proposal.samples[column.col] ?? [] }))) : null;
   // 퍼널 — 첫 화면 진입부터 첫 결과물(같은 서식 내려받기)까지 시간·클릭 수, 단계 진입/이탈
   const clock = useRef(funnelClock());
   const step = { start: busy === "upload" ? "upload" : "start", review: "binding", results: "quality", fix: "ledger", finish: "export" }[activeStep];
@@ -355,16 +360,19 @@ export function RiskLedgerWorkspace() {
     setDraftVersion((version) => version + 1);
   }
 
-  function resetCycle(id: string) {
+  function resetCycle(id: string, keepUpload = false) {
     resetResult();
+    setMessage(null);
     setCycleId(id);
     setRegistered(null);
     setProposal(null);
     setDecisions([]);
     setSaveResult("");
     setUploadNext("");
-    setUploadProgress([]);
-    if (uploadInput.current) uploadInput.current.value = "";
+    if (!keepUpload) {
+      setUploadProgress([]);
+      if (uploadInput.current) uploadInput.current.value = "";
+    }
     setAssessments([]);
     setBindings([]);
     setActions([]);
@@ -465,8 +473,6 @@ export function RiskLedgerWorkspace() {
     setDataStart(next.binding.dataStartRow);
     setDataEnd(next.binding.dataEndRow);
     setColumns(next.binding.columns);
-    const suggested = suggestScale(next.binding.columns.map((c) => ({ header: c.header, target: c.target, samples: next.samples[c.col] ?? [] })));
-    setSuggestion(suggested);
   }
 
   async function createCycle() {
@@ -481,14 +487,14 @@ export function RiskLedgerWorkspace() {
     });
   }
 
-  // 회차 없이 올리면 위에서 고른 종류의 기본 이름(「2026 정기」, 겹치면 번호)으로 회차를 먼저 만든다(TOP5-1·B1-①). 다른 이름이 필요하면 위 칸에서 회차를 만든 뒤 올린다
+  // Keep each saved cycle tied to one workbook. A different upload starts a new cycle once that workbook is bound.
   async function startCycleFor(): Promise<string> {
     if (!scope) throw new ApiError(400, "NO_SCOPE", "사업장이 없습니다.");
     const label = defaultCycleLabel(kstToday(), cycles.map((c) => c.cycle_label), newType);
     const data = await call<{ cycle: Cycle }>("POST", "cycles", { ...scope, ...newCycleRequest({ label, type: newType, cycles }) });
     setCycles((all) => [data.cycle, ...all]);
     setNewType(DEFAULT_ASSESSMENT_TYPE);
-    setCycleId(data.cycle.id);
+    resetCycle(data.cycle.id, true);
     await refreshAssessments(data.cycle.id);
     return data.cycle.id;
   }
@@ -501,9 +507,11 @@ export function RiskLedgerWorkspace() {
     sendUsage(scope, "upload_start");
     await run("upload", async () => {
       try {
-        const id = cycleId || (await startCycleFor());
+        if (!/\.xlsx$/iu.test(file.name)) throw new ApiError(415, "XLSX_ONLY", "xlsx 파일만 올릴 수 있습니다.");
+        const id = !cycleId || bindings.length > 0 ? await startCycleFor() : cycleId;
         await readUpload(file, started, id);
       } catch (error) {
+        if (uploadInput.current) uploadInput.current.value = "";
         const reason = error instanceof ApiError ? readFailReason(error.code, error.status) : "other";
         setUploadNext(READ_FAIL_NEXT[reason]);
         sendUsage(scope, "read_fail", { reason, durationMs: Date.now() - started });
@@ -515,26 +523,24 @@ export function RiskLedgerWorkspace() {
 
   async function readUpload(file: File, started: number, cycleId: string) {
     if (!scope || !cycleId) return;
-    {
-      if (!/\.xlsx$/iu.test(file.name)) throw new ApiError(415, "XLSX_ONLY", "xlsx 파일만 올릴 수 있습니다.");
-      const signed = await call<{ path: string; upload: { url: string } }>("POST", "uploads", { ...scope, cycleId, fileName: file.name });
-      const put = await fetch(signed.upload.url, { method: "PUT", headers: { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }, body: file });
-      if (!put.ok) throw new ApiError(put.status, "PUT_FAILED", "파일을 저장소에 올리지 못했습니다.");
-      setUploadProgress((lines) => [...lines, "파일을 올렸습니다. 시트와 열을 읽고 있습니다."]);
-      const data = await call<Registered>("POST", "sources", { ...scope, cycleId, path: signed.path, fileName: file.name });
-      resetResult();
-      setSaveResult("");
-      setRegistered(data);
-      setProposal(null);
-      setDecisions(data.sheetDecisions);
-      const adopted = data.sheetDecisions.find((d) => d.status === "adopted");
-      const first = data.proposals.find((p) => p.sheet === adopted?.name) ?? data.proposals[0];
-      if (first) applyProposal(first);
-      sendUsage(scope, "read_ok", { formKind: first ? formKindOf(first) : "unknown", rowCount: first?.rows.adopted.length, durationMs: Date.now() - started });
-      setUploadProgress((lines) => [...lines, "시트와 열을 읽었습니다."]);
-      setMessage({ tone: "ok", text: `「${file.name}」을 읽었습니다. 시트·영역·열이 맞는지 확인해 주십시오.${data.reusedPreviousBinding ? " 이전 회차에 확정한 열 연결을 불러왔습니다." : ""}` });
-      setActiveStep("review");
-    }
+    const signed = await call<{ path: string; upload: { url: string } }>("POST", "uploads", { ...scope, cycleId, fileName: file.name });
+    const put = await fetch(signed.upload.url, { method: "PUT", headers: { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }, body: file });
+    if (!put.ok) throw new ApiError(put.status, "PUT_FAILED", "파일을 저장소에 올리지 못했습니다.");
+    setUploadProgress((lines) => [...lines, "파일을 올렸습니다. 시트와 열을 읽고 있습니다."]);
+    const data = await call<Registered>("POST", "sources", { ...scope, cycleId, path: signed.path, fileName: file.name });
+    resetResult();
+    clearBaseline(cycleId);
+    setSaveResult("");
+    setRegistered(data);
+    setProposal(null);
+    setDecisions(data.sheetDecisions);
+    const adopted = data.sheetDecisions.find((d) => d.status === "adopted");
+    const first = data.proposals.find((p) => p.sheet === adopted?.name) ?? data.proposals[0];
+    if (first) applyProposal(first);
+    sendUsage(scope, "read_ok", { formKind: first ? formKindOf(first) : "unknown", rowCount: first?.rows.adopted.length, durationMs: Date.now() - started });
+    setUploadProgress((lines) => [...lines, "시트와 열을 읽었습니다."]);
+    setMessage({ tone: "ok", text: `「${file.name}」을 읽었습니다. 시트·영역·열이 맞는지 확인해 주십시오.${data.reusedPreviousBinding ? " 이전 회차에 확정한 열 연결을 불러왔습니다." : ""}` });
+    setActiveStep("review");
   }
 
   function formKindOf(p: Proposal): string {
@@ -648,7 +654,22 @@ export function RiskLedgerWorkspace() {
   }
 
   if (needsLogin) {
-    return <RiskSampleTrial loginHref="/login?next=/tools/risk-ledger" />;
+    const loginHref = "/login?next=/tools/risk-ledger";
+    const steps = riskWorkflowSteps({ hasSource: false, hasRows: false, remaining: null, confirmed: false, downloadReady: false });
+    return (
+      <div className={`${styles.wrap} ${styles.workflow}`}>
+        <RiskWorkflowMenu current="start" steps={steps} />
+        <div id="risk-step-start">
+          <h2>시작하기</h2>
+          <div className={styles.bar}>
+            <a className={styles.download} href={loginHref}>쓰던 서식이 있어요</a>
+            <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")}>처음 만들어요</button>
+          </div>
+          {entryChoice === "new" ? <p className={styles.notice} role="status">준비 중</p> : null}
+          <RiskSampleTrial loginHref={loginHref} />
+        </div>
+      </div>
+    );
   }
   if (orgs === null) {
     return <p className={styles.notice}>{message?.text ?? "불러오는 중입니다."}</p>;
@@ -693,46 +714,47 @@ export function RiskLedgerWorkspace() {
               {entryChoice === "new" ? <p className={styles.notice} role="status">준비 중</p> : null}
               <details className={styles.examples}>
                 <summary>저장한 평가표 열기</summary>
-      <div className={styles.bar}>
-        <label className={styles.field}>
-          <span>사업장</span>
-          <select disabled={Boolean(busy)} value={scope.siteId} onChange={(e) => {
-            const org = orgs.find((o) => o.sites.some((s) => s.id === e.target.value));
-            if (org) {
-              resetCycle("");
-              setCycles([]);
-              setScope({ organizationId: org.id, siteId: e.target.value });
-            }
-          }}>
-            {orgs.flatMap((o) => o.sites.map((s) => <option key={s.id} value={s.id}>{o.name} · {s.name}</option>))}
-          </select>
-        </label>
-        <label className={styles.field}>
-          <span>회차</span>
-          <select disabled={Boolean(busy)} value={cycleId} onChange={(e) => chooseCycle(e.target.value)}>
-            <option value="">회차를 고르십시오</option>
-            {cycles.map((c) => <option key={c.id} value={c.id}>{cycleOptionText(c)}</option>)}
-          </select>
-        </label>
-            </div>
+                <div className={styles.bar}>
+                  <label className={styles.field}>
+                    <span>사업장</span>
+                    <select disabled={Boolean(busy)} value={scope.siteId} onChange={(e) => {
+                      const org = orgs.find((o) => o.sites.some((s) => s.id === e.target.value));
+                      if (org) {
+                        resetCycle("");
+                        setCycles([]);
+                        setScope({ organizationId: org.id, siteId: e.target.value });
+                      }
+                    }}>
+                      {orgs.flatMap((o) => o.sites.map((s) => <option key={s.id} value={s.id}>{o.name} · {s.name}</option>))}
+                    </select>
+                  </label>
+                  <label className={styles.field}>
+                    <span>회차</span>
+                    <select disabled={Boolean(busy)} value={cycleId} onChange={(e) => void chooseCycle(e.target.value)} data-testid="cycle-select">
+                      <option value="">회차를 고르십시오</option>
+                      {cycles.map((c) => <option key={c.id} value={c.id}>{cycleOptionText(c)}</option>)}
+                    </select>
+                  </label>
+                </div>
               </details>
               <div hidden={entryChoice !== "upload"}>
-              {cycle?.status === "confirmed" ? (
-                <p className={styles.notice}>확정된 회차입니다. 새 서식을 올리려면 「저장한 평가표 열기」에서 회차 선택을 해제해 주세요.</p>
-              ) : (
-                <div data-testid="risk-upload">
-                  <p className={styles.lead}>쓰던 위험성평가 엑셀을 올리면 확인할 칸을 짚어 드리고, 같은 서식으로 돌려드립니다.</p>
-                  <label className={styles.field}>
-                    <span>내 서식 올리기(xlsx, 50MB 이하)</span>
-                    <input ref={uploadInput} type="file" accept=".xlsx" onChange={(e) => void upload(e.target.files?.[0])} disabled={Boolean(busy)} data-testid="start-upload" />
-                  </label>
-                  <div role="log" aria-label="판독 진행">
-                    {uploadProgress.map((line) => <div key={line}>{line}</div>)}
+                {cycle?.status === "confirmed" ? (
+                  <p className={styles.notice}>확정된 회차입니다. 새 서식을 올리려면 「저장한 평가표 열기」에서 회차 선택을 해제해 주세요.</p>
+                ) : (
+                  <div data-testid="risk-upload">
+                    <p className={styles.lead}>쓰던 위험성평가 엑셀을 올리면 확인할 칸을 짚어 드리고, 같은 서식으로 돌려드립니다.</p>
+                    {bindings.length > 0 ? <p className={styles.notice}>다른 원본을 올리면 새 회차에서 확인합니다.</p> : null}
+                    <label className={styles.field}>
+                      <span>내 서식 올리기(xlsx, 50MB 이하)</span>
+                      <input ref={uploadInput} type="file" accept=".xlsx" onChange={(e) => void upload(e.target.files?.[0])} disabled={Boolean(busy)} data-testid="start-upload" />
+                    </label>
+                    <div role="log" aria-label="판독 진행">
+                      {uploadProgress.map((line) => <div key={line}>{line}</div>)}
+                    </div>
+                    {uploadNext ? <p className={styles.next} data-testid="upload-next">다음에 할 일: {uploadNext}</p> : null}
+                    <FormExamples />
                   </div>
-                  {uploadNext ? <p className={styles.next} data-testid="upload-next">다음에 할 일: {uploadNext}</p> : null}
-                  <FormExamples />
-                </div>
-              )}
+                )}
               </div>
               <details className={styles.examples} ref={sampleDisclosure}>
                 <summary>견본 서식으로 먼저 보기</summary>
@@ -742,66 +764,65 @@ export function RiskLedgerWorkspace() {
           </div>
           <div id="risk-step-review" hidden={activeStep !== "review"}>
             <h2 tabIndex={-1} ref={activeStep === "review" ? stepHeading : undefined}>평가표 확인</h2>
-      {pendingSource && registered && proposal && rows ? (
-        <section className={styles.block}>
-          <h3>시트·영역·열 확인</h3>
-          <table className={styles.table}>
-            <thead><tr><th>시트</th><th>분류</th><th>제외 사유</th></tr></thead>
-            <tbody>
-              {decisions.map((d) => (
-                <tr key={d.name}>
-                  <td>{d.name}</td>
-                  <td>
-                    <select aria-label={`${d.name} 분류`} value={d.status} onChange={(e) => setDecision(d.name, { status: e.target.value as SheetDecision["status"] })}>
-                      <option value="adopted">채택</option>
-                      <option value="excluded">제외</option>
-                      <option value="unknown">미확인</option>
-                    </select>
-                  </td>
-                  <td>{d.status === "excluded" ? <input aria-label={`${d.name} 제외 사유`} value={d.reason ?? ""} onChange={(e) => setDecision(d.name, { reason: e.target.value })} placeholder="예: 척도표" /> : null}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            {pendingSource && registered && proposal && rows ? (
+              <section className={styles.block}>
+                <h3>시트·영역·열 확인</h3>
+                <table className={styles.table}>
+                  <thead><tr><th>시트</th><th>분류</th><th>제외 사유</th></tr></thead>
+                  <tbody>
+                    {decisions.map((d) => (
+                      <tr key={d.name}>
+                        <td>{d.name}</td>
+                        <td>
+                          <select aria-label={`${d.name} 분류`} value={d.status} onChange={(e) => setDecision(d.name, { status: e.target.value as SheetDecision["status"] })}>
+                            <option value="adopted">채택</option>
+                            <option value="excluded">제외</option>
+                            <option value="unknown">미확인</option>
+                          </select>
+                        </td>
+                        <td>{d.status === "excluded" ? <input aria-label={`${d.name} 제외 사유`} value={d.reason ?? ""} onChange={(e) => setDecision(d.name, { reason: e.target.value })} placeholder="예: 척도표" /> : null}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
 
-          <div className={styles.bar}>
-            <label className={styles.field}><span>머리행(쉼표)</span><input value={headerRowsText} onChange={(e) => setHeaderRowsText(e.target.value)} /></label>
-            <button type="button" onClick={repropose} disabled={Boolean(busy)}>머리행으로 다시 제안</button>
-            <label className={styles.field}><span>자료 시작 행</span><input type="number" value={dataStart} onChange={(e) => setDataStart(Number(e.target.value))} /></label>
-            <label className={styles.field}><span>자료 끝 행</span><input type="number" value={dataEnd} onChange={(e) => setDataEnd(Number(e.target.value))} /></label>
-          </div>
-          <p className={styles.notice}>
-            「{proposal.sheet}」 {proposal.dims} · 인쇄영역 {proposal.printArea ?? "없음"} · 병합 {proposal.merges} — 행 {rows.lastRow}개 분류:
-            머리 위 {rows.aboveHeader.length} · 머리 {rows.header.length} · 채택 {rows.adopted.length} · 제외 {rows.excluded.length} · 판단 보류 {rows.unresolved.length} · 영역 밖 {rows.outside.length}
-          </p>
-          {/* 판독 확인(TOP5-5) — 확신이 낮은 열과 판단 보류 행을 한 목록으로. 아래 열 표에서 고친다 */}
-          <RiskReadingChecks items={readingChecks({ sheet: proposal.sheet, columns: columns.filter((c) => proposal.binding.columns.find((p) => p.col === c.col)?.target === c.target), unresolved: rows.unresolved, reusedPrevious: registered.reusedPreviousBinding })} />
+                <div className={styles.bar}>
+                  <label className={styles.field}><span>머리행(쉼표)</span><input value={headerRowsText} onChange={(e) => setHeaderRowsText(e.target.value)} /></label>
+                  <button type="button" onClick={repropose} disabled={Boolean(busy)}>머리행으로 다시 제안</button>
+                  <label className={styles.field}><span>자료 시작 행</span><input type="number" value={dataStart} onChange={(e) => setDataStart(Number(e.target.value))} /></label>
+                  <label className={styles.field}><span>자료 끝 행</span><input type="number" value={dataEnd} onChange={(e) => setDataEnd(Number(e.target.value))} /></label>
+                </div>
+                <p className={styles.notice}>
+                  「{proposal.sheet}」 {proposal.dims} · 인쇄영역 {proposal.printArea ?? "없음"} · 병합 {proposal.merges} — 행 {rows.lastRow}개 분류:
+                  머리 위 {rows.aboveHeader.length} · 머리 {rows.header.length} · 채택 {rows.adopted.length} · 제외 {rows.excluded.length} · 판단 보류 {rows.unresolved.length} · 영역 밖 {rows.outside.length}
+                </p>
+                {/* 판독 확인(TOP5-5) — 확신이 낮은 열과 판단 보류 행을 한 목록으로. 아래 열 표에서 고친다 */}
+                <RiskReadingChecks items={readingChecks({ sheet: proposal.sheet, columns: columns.filter((c) => proposal.binding.columns.find((p) => p.col === c.col)?.target === c.target), unresolved: rows.unresolved, reusedPrevious: registered.reusedPreviousBinding })} />
 
-          <div className={styles.scroll}>
-            <table className={styles.table}>
-              <thead><tr><th>열</th><th>서식 머리글</th><th>앞 자료</th><th>평가표 칸(후보 → 사람 확정)</th></tr></thead>
-              <tbody>
-                {columns.map((c, i) => (
-                  <tr key={c.col}>
-                    <td>{c.col}</td>
-                    <td>{c.header || <span className={styles.muted}>(머리글 없음)</span>}</td>
-                    <td className={styles.muted}>{(proposal.samples[c.col] ?? []).map(cellText).filter(Boolean).join(" / ")}</td>
-                    <td>
-                      <select aria-label={`${c.col}열 평가표 칸`} value={c.target} onChange={(e) => setColumns(columns.map((x, j) => (j === i ? { ...x, target: e.target.value as TargetKey } : x)))}>
-                        {TARGET_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                      </select>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                <div className={styles.scroll}>
+                  <table className={styles.table}>
+                    <thead><tr><th>열</th><th>서식 머리글</th><th>앞 자료</th><th>평가표 칸(후보 → 사람 확정)</th></tr></thead>
+                    <tbody>
+                      {columns.map((c, i) => (
+                        <tr key={c.col}>
+                          <td>{c.col}</td>
+                          <td>{c.header || <span className={styles.muted}>(머리글 없음)</span>}</td>
+                          <td className={styles.muted}>{(proposal.samples[c.col] ?? []).map(cellText).filter(Boolean).join(" / ")}</td>
+                          <td>
+                            <select aria-label={`${c.col}열 평가표 칸`} value={c.target} onChange={(e) => setColumns(columns.map((x, j) => (j === i ? { ...x, target: e.target.value as TargetKey } : x)))}>
+                              {TARGET_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                            </select>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
 
-          <button type="button" onClick={saveBinding} disabled={Boolean(busy) || Boolean(saveResult)}>연결 확인 · 평가표 저장</button>
+                <button type="button" onClick={saveBinding} disabled={Boolean(busy) || Boolean(saveResult)}>연결 확인 · 평가표 저장</button>
 
-        </section>
-      ) : null}
-
+              </section>
+            ) : null}
 
             {saveResult ? <p className={styles.ok} role="status">{saveResult}</p> : null}
             {hasRows ? (
@@ -814,32 +835,31 @@ export function RiskLedgerWorkspace() {
           </div>
           <div id="risk-step-results" hidden={activeStep !== "results"}>
             <h2 tabIndex={-1} ref={activeStep === "results" ? stepHeading : undefined}>점검 결과</h2>
-      {cycle && quality ? (
-        <section className={styles.block} data-testid="risk-quality">
-          <p className={styles.muted}>
-            규칙으로만 점검합니다. 꼭 고칠 것(필수 점검 {quality.summary.required}건)이 남으면 {quality.policy === "block" ? "확정할 수 없습니다" : "사유를 적어야 확정됩니다"}.
-            카드마다 원본 서식의 칸 위치가 붙어 있고, 「이 칸 보기」를 누르면 서식에서 그 칸을 보여 드립니다.
-          </p>
-          <button type="button" onClick={() => void run("quality", async () => {
-            const qual = await refreshLifecycle();
-            if (qual) sendUsage(scope, "quality_run", { warningCount: usageWarningCount(qual), rowCount: assessments.length, cycleId });
-          })} disabled={Boolean(busy)}>다시 점검</button>
-          <RiskResultBoard
-            cards={cards}
-            baseline={baseline}
-            preview={preview}
-            focus={focus}
-            onFocus={setFocus}
-            onEdit={(id) => {
-              if (busy) return;
-              jumpRow.current = id;
-              setActiveStep("fix");
-            }}
-            testId="quality-findings"
-          />
-        </section>
-      ) : null}
-
+            {cycle && quality ? (
+              <section className={styles.block} data-testid="risk-quality">
+                <p className={styles.muted}>
+                  규칙으로만 점검합니다. 꼭 고칠 것(필수 점검 {quality.summary.required}건)이 남으면 {quality.policy === "block" ? "확정할 수 없습니다" : "사유를 적어야 확정됩니다"}.
+                  카드마다 원본 서식의 칸 위치가 붙어 있고, 「이 칸 보기」를 누르면 서식에서 그 칸을 보여 드립니다.
+                </p>
+                <button type="button" onClick={() => void run("quality", async () => {
+                  const qual = await refreshLifecycle();
+                  if (qual) sendUsage(scope, "quality_run", { warningCount: usageWarningCount(qual), rowCount: assessments.length, cycleId });
+                })} disabled={Boolean(busy)}>다시 점검</button>
+                <RiskResultBoard
+                  cards={cards}
+                  baseline={baseline}
+                  preview={preview}
+                  focus={focus}
+                  onFocus={setFocus}
+                  onEdit={(id) => {
+                    if (busy) return;
+                    jumpRow.current = id;
+                    setActiveStep("fix");
+                  }}
+                  testId="quality-findings"
+                />
+              </section>
+            ) : null}
 
             <div className={styles.bar}>
               <button type="button" onClick={() => setActiveStep("fix")} disabled={Boolean(busy)}>고치기로</button>
@@ -852,293 +872,292 @@ export function RiskLedgerWorkspace() {
               <details className={styles.examples}>
                 <summary>회차 설정</summary>
                 <div className={styles.bar}>
-        <label className={styles.field}>
-          <span>평가 종류</span>
-          <select disabled={Boolean(busy)} value={newType} onChange={(e) => setNewType(e.target.value as AssessmentType)} data-testid="cycle-type">
-            {ASSESSMENT_TYPES.map((t) => <option key={t} value={t}>{ASSESSMENT_TYPE_LABEL[t]}</option>)}
-          </select>
-        </label>
-        <label className={styles.field}>
-          <span>새 회차 이름</span>
-          <input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder={cycleLabelPlaceholder(kstToday(), cycles.map((c) => c.cycle_label), newType)} />
-        </label>
-        <button type="button" onClick={createCycle} disabled={!newLabel.trim() || Boolean(busy)}>회차 만들기</button>
-      </div>
+                  <label className={styles.field}>
+                    <span>평가 종류</span>
+                    <select disabled={Boolean(busy)} value={newType} onChange={(e) => setNewType(e.target.value as AssessmentType)} data-testid="cycle-type">
+                      {ASSESSMENT_TYPES.map((t) => <option key={t} value={t}>{ASSESSMENT_TYPE_LABEL[t]}</option>)}
+                    </select>
+                  </label>
+                  <label className={styles.field}>
+                    <span>새 회차 이름</span>
+                    <input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder={cycleLabelPlaceholder(kstToday(), cycles.map((c) => c.cycle_label), newType)} />
+                  </label>
+                  <button type="button" onClick={createCycle} disabled={!newLabel.trim() || Boolean(busy)}>회차 만들기</button>
+                </div>
               </details>
             ) : null}
-      {cycle ? (
-        <section className={styles.block}>
-          <h3>평가표({assessments.length}행)</h3>
-          <div className={`${styles.scroll} ${styles.tall}`}>
-            <table className={styles.table}>
-              <thead><tr><th>행</th><th>작업</th><th>유해·위험요인</th><th>위험성</th><th>허용 여부</th><th>담당자</th><th>위험요인 ID</th></tr></thead>
-              <tbody>
-                {assessments.map((a) => (
-                  <tr key={a.id} id={cycle.status === "confirmed" ? `risk-edit-${a.id}` : undefined} tabIndex={cycle.status === "confirmed" ? -1 : undefined}>
-                    <td>{a.anchorRow ?? "추가"}</td>
-                    <td>{a.fields.task}</td>
-                    <td>{a.fields.hazard}</td>
-                    <td>{cellText(a.scale.riskLevel)}</td>
-                    <td>
-                      {cycle.status !== "confirmed" ? (
-                        <select aria-label={`${a.anchorRow ?? "추가"}행 허용 여부`} value={a.acceptable} onChange={(e) => void setAcceptable(a, e.target.value as Acceptable)} disabled={Boolean(busy)}>
-                          {ACCEPTABLE_OPTIONS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
-                        </select>
-                      ) : (
-                        acceptableLabel(a.acceptable)
-                      )}
-                    </td>
-                    <td>{a.fields.owner}</td>
-                    <td className={styles.mono}>{a.hazardId ? a.hazardId.slice(0, 8) : <span className={styles.muted}>확정 때 발급</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {assessments.length > 0 ? (
-            <section className={styles.fieldset} data-testid="risk-level-input">
-          <p className={styles.muted} data-testid="scale-suggestion">
-            {suggestion ? `서식에서 읽은 제안: ${scaleOptions?.builtins.find((s) => s.key === suggestion.id)?.name ?? suggestion.id} (${suggestion.reason})` : "서식에서 척도를 읽지 못했습니다(위험성 칸이 비었거나 표기가 내장 척도와 다름)"}
-          </p>
-              <p className={styles.notice}>
-                이 회차 척도: {cycleScales.length ? cycleScales.map((s) => `${s.name}(${assessments.filter((a) => a.scaleId === s.id).length}행)`).join(", ") : "없음"}
-                {assessments.some((a) => !a.scaleId) ? ` · 척도 없는 행 ${assessments.filter((a) => !a.scaleId).length}` : ""}
-              </p>
-              {cycle.status !== "confirmed" ? (
-                <div className={styles.bar}>
-                  <ScalePicker label="척도 바꾸기(이 회차 모든 행)" options={scaleOptions} onChoice={setCycleChoice} testId="cycle-scale" />
-                  <button type="button" onClick={applyCycleScale} disabled={!cycleChoice || Boolean(busy)}>이 회차 모든 행에 척도 적용</button>
+            {cycle ? (
+              <section className={styles.block}>
+                <h3>평가표({assessments.length}행)</h3>
+                <div className={`${styles.scroll} ${styles.tall}`}>
+                  <table className={styles.table}>
+                    <thead><tr><th>행</th><th>작업</th><th>유해·위험요인</th><th>위험성</th><th>허용 여부</th><th>담당자</th><th>위험요인 ID</th></tr></thead>
+                    <tbody>
+                      {assessments.map((a) => (
+                        <tr key={a.id} id={cycle.status === "confirmed" ? `risk-edit-${a.id}` : undefined} tabIndex={cycle.status === "confirmed" ? -1 : undefined}>
+                          <td>{a.anchorRow ?? "추가"}</td>
+                          <td>{a.fields.task}</td>
+                          <td>{a.fields.hazard}</td>
+                          <td>{cellText(a.scale.riskLevel)}</td>
+                          <td>
+                            {cycle.status !== "confirmed" ? (
+                              <select aria-label={`${a.anchorRow ?? "추가"}행 허용 여부`} value={a.acceptable} onChange={(e) => void setAcceptable(a, e.target.value as Acceptable)} disabled={Boolean(busy)}>
+                                {ACCEPTABLE_OPTIONS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+                              </select>
+                            ) : (
+                              acceptableLabel(a.acceptable)
+                            )}
+                          </td>
+                          <td>{a.fields.owner}</td>
+                          <td className={styles.mono}>{a.hazardId ? a.hazardId.slice(0, 8) : <span className={styles.muted}>확정 때 발급</span>}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              ) : null}
-              {cycle.status !== "confirmed"
-                ? assessments.map((a) => (
-                    <div key={a.id} id={`risk-edit-${a.id}`} tabIndex={-1}>
-                    <RowRiskEditor
-                      key={`${a.scaleId}:${JSON.stringify(a.scale)}:${JSON.stringify(a.ops ?? {})}:${a.fields.owner}:${a.fields.due}:${a.fields.currentControls}`}
-                      row={a}
-                      scale={cycleScales.find((s) => s.id === a.scaleId) ?? null}
-                      disabled={Boolean(busy)}
-                      onSave={(save) => saveRisk(a, save)}
-                    />
-                    </div>
-                  ))
-                : null}
-            </section>
-          ) : null}
-          {cycle.status !== "confirmed" && assessments.length > 0 ? (
-            <fieldset className={styles.fieldset} data-testid="risk-confirm-record">
-              <legend>확정 전 기록 — 실시 시기·담당자(시행규칙 제37조의4제1항)</legend>
-              <div className={styles.bar}>
-                <label className={styles.field}><span>실시 시작일</span><input type="date" value={recordDraft.conductedFrom} onChange={(e) => setRecordDraft({ ...recordDraft, conductedFrom: e.target.value })} /></label>
-                <label className={styles.field}><span>실시 끝날</span><input type="date" value={recordDraft.conductedTo} onChange={(e) => setRecordDraft({ ...recordDraft, conductedTo: e.target.value })} /></label>
-                <label className={styles.field}><span>평가 담당자</span><input value={recordDraft.personInCharge} maxLength={100} onChange={(e) => setRecordDraft({ ...recordDraft, personInCharge: e.target.value })} placeholder="예: 안전관리자" /></label>
-                <button type="button" onClick={saveRecord} disabled={Boolean(busy)}>실시 시기·담당자 저장</button>
-              </div>
-            </fieldset>
-          ) : null}
-          {cycle.status !== "confirmed" && assessments.length > 0 ? (
-            <fieldset className={styles.fieldset} data-testid="risk-decision">
-              <legend>회의 결정(상태·확인자·근거 — 허용 여부는 위 표에서 행마다)</legend>
-              <div className={styles.bar}>
-                <label className={styles.field}>
-                  <span>회의</span>
-                  <select value={decisionDraft.meetingKind} onChange={(e) => setDecisionDraft({ ...decisionDraft, meetingKind: e.target.value })}>
-                    {MEETING_KINDS.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
-                  </select>
-                </label>
-                <label className={styles.field}><span>회의일</span><input type="date" value={decisionDraft.meetingOn} onChange={(e) => setDecisionDraft({ ...decisionDraft, meetingOn: e.target.value })} /></label>
-                <label className={styles.field}>
-                  <span>결정 대상</span>
-                  <select value={decisionDraft.assessmentId} onChange={(e) => setDecisionDraft({ ...decisionDraft, assessmentId: e.target.value })}>
-                    <option value="">회차 전체</option>
-                    {assessments.map((a) => <option key={a.id} value={a.id}>{a.anchorRow ?? "추가"}행 · {cellText(a.fields.hazard)}</option>)}
-                  </select>
-                </label>
-                <label className={styles.field}>
-                  <span>결정</span>
-                  <select value={decisionDraft.status} onChange={(e) => setDecisionDraft({ ...decisionDraft, status: e.target.value })}>
-                    {DECISION_STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-                  </select>
-                </label>
-                <label className={styles.field}><span>결정 내용</span><input value={decisionDraft.decision} maxLength={2000} onChange={(e) => setDecisionDraft({ ...decisionDraft, decision: e.target.value })} /></label>
-                <label className={styles.field}><span>결정 확인자</span><input value={decisionDraft.confirmedByName} maxLength={100} onChange={(e) => setDecisionDraft({ ...decisionDraft, confirmedByName: e.target.value })} /></label>
-                <label className={styles.field}><span>결정 근거</span><input value={decisionDraft.basis} maxLength={2000} onChange={(e) => setDecisionDraft({ ...decisionDraft, basis: e.target.value })} placeholder="예: 회의록 2쪽" /></label>
-                <button type="button" onClick={addDecision} disabled={!decisionDraft.confirmedByName.trim() || !decisionDraft.basis.trim() || Boolean(busy)}>결정 기록</button>
-              </div>
-              {decisionList.length ? (
-                <ul className={styles.findings}>
-                  {decisionList.map((d) => (
-                    <li key={d.id}>
-                      결정 · {labelOf(DECISION_STATUSES, d.status)} · {d.meeting_kind ? labelOf(MEETING_KINDS, d.meeting_kind) : "회의 미기재"} {d.meeting_on ?? ""} · {d.assessment_id ? `${assessments.find((a) => a.id === d.assessment_id)?.anchorRow ?? "추가"}행` : "회차 전체"} · {d.decision} · 확인 {d.confirmed_by_name} · 근거 {d.basis}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </fieldset>
-          ) : null}
-        </section>
-      ) : null}
-      {cycle ? <RiskHazardSuggestPanel fetchSuggestions={async (query) => {
-        const result = await call<HazardSuggestResult>("GET", "hazard-suggestions", undefined, query);
-        sendUsage(scope, "suggest_view", { rowCount: result.items.length });
-        return result;
-      }} disabled={Boolean(busy)} /> : null}
-
-      {cycle && assessments.length > 0 ? (
-        <section className={styles.block} data-testid="risk-actions">
-          <h2>조치({actions.length}건)</h2>
-          {cycle.status !== "confirmed" ? (
-            <div className={styles.bar}>
-              <label className={styles.field}>
-                <span>대상 행</span>
-                <select value={actionDraft.assessmentId} onChange={(e) => setActionDraft({ ...actionDraft, assessmentId: e.target.value })}>
-                  <option value="">고르십시오</option>
-                  {assessments.map((a) => <option key={a.id} value={a.id}>{a.anchorRow ?? "추가"}행 · {cellText(a.fields.hazard)}</option>)}
-                </select>
-              </label>
-              <label className={styles.field}><span>감소대책</span><input value={actionDraft.measure} onChange={(e) => setActionDraft({ ...actionDraft, measure: e.target.value })} /></label>
-              <label className={styles.field}><span>담당</span><input value={actionDraft.owner} onChange={(e) => setActionDraft({ ...actionDraft, owner: e.target.value })} /></label>
-              <label className={styles.field}><span>완료 예정일</span><input type="date" value={actionDraft.dueOn} onChange={(e) => setActionDraft({ ...actionDraft, dueOn: e.target.value })} /></label>
-              <button type="button" onClick={addAction} disabled={!actionDraft.assessmentId || !actionDraft.measure.trim() || Boolean(busy)}>조치 추가</button>
-            </div>
-          ) : null}
-          {actions.length ? (
-            <>
-              <div className={styles.bar}>
-                <label className={styles.field}><span>증빙(쉼표로 구분)</span><input value={eventDraft.evidence} onChange={(e) => setEventDraft({ ...eventDraft, evidence: e.target.value })} placeholder="예: 사진-01" /></label>
-                <label className={styles.field}><span>효과 확인자</span><input value={eventDraft.checkedBy} onChange={(e) => setEventDraft({ ...eventDraft, checkedBy: e.target.value })} /></label>
-                <label className={styles.field}><span>효과 확인일</span><input type="date" value={eventDraft.checkedOn} onChange={(e) => setEventDraft({ ...eventDraft, checkedOn: e.target.value })} /></label>
-              </div>
-              <ul className={styles.findings}>
-                {actions.map((a) => (
-                  <li key={a.id}>
-                    <strong>{ACTION_STATUS_LABELS[a.status]}</strong> · {a.measure} · {a.owner || "담당 없음"} · {a.due_on ?? "기한 없음"} · 이력 {a.events.length}
+                {assessments.length > 0 ? (
+                  <section className={styles.fieldset} data-testid="risk-level-input">
+                <p className={styles.muted} data-testid="scale-suggestion">
+                  {suggestion ? `서식에서 읽은 제안: ${scaleOptions?.builtins.find((s) => s.key === suggestion.id)?.name ?? suggestion.id} (${suggestion.reason})` : "서식에서 척도를 읽지 못했습니다(위험성 칸이 비었거나 표기가 내장 척도와 다름)"}
+                </p>
+                    <p className={styles.notice}>
+                      이 회차 척도: {cycleScales.length ? cycleScales.map((s) => `${s.name}(${assessments.filter((a) => a.scaleId === s.id).length}행)`).join(", ") : "없음"}
+                      {assessments.some((a) => !a.scaleId) ? ` · 척도 없는 행 ${assessments.filter((a) => !a.scaleId).length}` : ""}
+                    </p>
+                    {cycle.status !== "confirmed" ? (
+                      <div className={styles.bar}>
+                        <ScalePicker label="척도 바꾸기(이 회차 모든 행)" options={scaleOptions} onChoice={setCycleChoice} testId="cycle-scale" />
+                        <button type="button" onClick={applyCycleScale} disabled={!cycleChoice || Boolean(busy)}>이 회차 모든 행에 척도 적용</button>
+                      </div>
+                    ) : null}
+                    {cycle.status !== "confirmed"
+                      ? assessments.map((a) => (
+                          <div key={a.id} id={`risk-edit-${a.id}`} tabIndex={-1}>
+                          <RowRiskEditor
+                            key={`${a.scaleId}:${JSON.stringify(a.scale)}:${JSON.stringify(a.ops ?? {})}:${a.fields.owner}:${a.fields.due}:${a.fields.currentControls}`}
+                            row={a}
+                            scale={cycleScales.find((s) => s.id === a.scaleId) ?? null}
+                            disabled={Boolean(busy)}
+                            onSave={(save) => saveRisk(a, save)}
+                          />
+                          </div>
+                        ))
+                      : null}
+                  </section>
+                ) : null}
+                {cycle.status !== "confirmed" && assessments.length > 0 ? (
+                  <fieldset className={styles.fieldset} data-testid="risk-confirm-record">
+                    <legend>확정 전 기록 — 실시 시기·담당자(시행규칙 제37조의4제1항)</legend>
                     <div className={styles.bar}>
-                      {a.allowedNext.map((s) => <button key={s} type="button" onClick={() => void moveAction(a, s)} disabled={Boolean(busy)}>{ACTION_STATUS_LABELS[s]}(으)로</button>)}
+                      <label className={styles.field}><span>실시 시작일</span><input type="date" value={recordDraft.conductedFrom} onChange={(e) => setRecordDraft({ ...recordDraft, conductedFrom: e.target.value })} /></label>
+                      <label className={styles.field}><span>실시 끝날</span><input type="date" value={recordDraft.conductedTo} onChange={(e) => setRecordDraft({ ...recordDraft, conductedTo: e.target.value })} /></label>
+                      <label className={styles.field}><span>평가 담당자</span><input value={recordDraft.personInCharge} maxLength={100} onChange={(e) => setRecordDraft({ ...recordDraft, personInCharge: e.target.value })} placeholder="예: 안전관리자" /></label>
+                      <button type="button" onClick={saveRecord} disabled={Boolean(busy)}>실시 시기·담당자 저장</button>
                     </div>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-        </section>
-      ) : null}
+                  </fieldset>
+                ) : null}
+                {cycle.status !== "confirmed" && assessments.length > 0 ? (
+                  <fieldset className={styles.fieldset} data-testid="risk-decision">
+                    <legend>회의 결정(상태·확인자·근거 — 허용 여부는 위 표에서 행마다)</legend>
+                    <div className={styles.bar}>
+                      <label className={styles.field}>
+                        <span>회의</span>
+                        <select value={decisionDraft.meetingKind} onChange={(e) => setDecisionDraft({ ...decisionDraft, meetingKind: e.target.value })}>
+                          {MEETING_KINDS.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
+                        </select>
+                      </label>
+                      <label className={styles.field}><span>회의일</span><input type="date" value={decisionDraft.meetingOn} onChange={(e) => setDecisionDraft({ ...decisionDraft, meetingOn: e.target.value })} /></label>
+                      <label className={styles.field}>
+                        <span>결정 대상</span>
+                        <select value={decisionDraft.assessmentId} onChange={(e) => setDecisionDraft({ ...decisionDraft, assessmentId: e.target.value })}>
+                          <option value="">회차 전체</option>
+                          {assessments.map((a) => <option key={a.id} value={a.id}>{a.anchorRow ?? "추가"}행 · {cellText(a.fields.hazard)}</option>)}
+                        </select>
+                      </label>
+                      <label className={styles.field}>
+                        <span>결정</span>
+                        <select value={decisionDraft.status} onChange={(e) => setDecisionDraft({ ...decisionDraft, status: e.target.value })}>
+                          {DECISION_STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                        </select>
+                      </label>
+                      <label className={styles.field}><span>결정 내용</span><input value={decisionDraft.decision} maxLength={2000} onChange={(e) => setDecisionDraft({ ...decisionDraft, decision: e.target.value })} /></label>
+                      <label className={styles.field}><span>결정 확인자</span><input value={decisionDraft.confirmedByName} maxLength={100} onChange={(e) => setDecisionDraft({ ...decisionDraft, confirmedByName: e.target.value })} /></label>
+                      <label className={styles.field}><span>결정 근거</span><input value={decisionDraft.basis} maxLength={2000} onChange={(e) => setDecisionDraft({ ...decisionDraft, basis: e.target.value })} placeholder="예: 회의록 2쪽" /></label>
+                      <button type="button" onClick={addDecision} disabled={!decisionDraft.confirmedByName.trim() || !decisionDraft.basis.trim() || Boolean(busy)}>결정 기록</button>
+                    </div>
+                    {decisionList.length ? (
+                      <ul className={styles.findings}>
+                        {decisionList.map((d) => (
+                          <li key={d.id}>
+                            결정 · {labelOf(DECISION_STATUSES, d.status)} · {d.meeting_kind ? labelOf(MEETING_KINDS, d.meeting_kind) : "회의 미기재"} {d.meeting_on ?? ""} · {d.assessment_id ? `${assessments.find((a) => a.id === d.assessment_id)?.anchorRow ?? "추가"}행` : "회차 전체"} · {d.decision} · 확인 {d.confirmed_by_name} · 근거 {d.basis}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </fieldset>
+                ) : null}
+              </section>
+            ) : null}
+            {cycle ? <RiskHazardSuggestPanel fetchSuggestions={async (query) => {
+              const result = await call<HazardSuggestResult>("GET", "hazard-suggestions", undefined, query);
+              sendUsage(scope, "suggest_view", { rowCount: result.items.length });
+              return result;
+            }} disabled={Boolean(busy)} /> : null}
 
-      {cycle ? (
-        <section className={styles.block} data-testid="risk-records">
-          <h2>근로자 참여·공유 기록</h2>
-          <p className={styles.muted}>역할과 인원수만 적습니다. 이름은 받지 않습니다.</p>
-          <div className={styles.bar}>
-            <label className={styles.field}>
-              <span>참여 단계</span>
-              <select value={partDraft.stage} onChange={(e) => setPartDraft({ ...partDraft, stage: e.target.value })}>
-                {PARTICIPATION_STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-              </select>
-            </label>
-            <label className={styles.field}>
-              <span>방법</span>
-              <select value={partDraft.method} onChange={(e) => setPartDraft({ ...partDraft, method: e.target.value })}>
-                {PARTICIPATION_METHODS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-              </select>
-            </label>
-            <label className={styles.field}><span>일자</span><input type="date" value={partDraft.heldAt} onChange={(e) => setPartDraft({ ...partDraft, heldAt: e.target.value })} /></label>
-            <label className={styles.field}><span>인원</span><input type="number" min={0} value={partDraft.participantCount} onChange={(e) => setPartDraft({ ...partDraft, participantCount: e.target.value })} /></label>
-            <label className={styles.field}><span>역할(예: 지게차 운전원)</span><input value={partDraft.participantRoles} onChange={(e) => setPartDraft({ ...partDraft, participantRoles: e.target.value })} /></label>
-            <label className={styles.field}>
-              <span>근로자대표 참여</span>
-              <select value={partDraft.workerRepParticipated} onChange={(e) => setPartDraft({ ...partDraft, workerRepParticipated: e.target.value })}>
-                <option value="">미기재</option>
-                <option value="true">참여</option>
-                <option value="false">불참</option>
-              </select>
-            </label>
-            <button type="button" onClick={addParticipation} disabled={!partDraft.heldAt || partDraft.participantCount === "" || Boolean(busy)}>참여 기록 추가</button>
-          </div>
-          <div className={styles.bar}>
-            <label className={styles.field}>
-              <span>공유 시점</span>
-              <select value={shareDraft.timing} onChange={(e) => setShareDraft({ ...shareDraft, timing: e.target.value })}>
-                {SHARING_TIMINGS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-              </select>
-            </label>
-            <label className={styles.field}>
-              <span>공유 방법</span>
-              <select value={shareDraft.method} onChange={(e) => setShareDraft({ ...shareDraft, method: e.target.value })}>
-                {SHARING_METHODS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-              </select>
-            </label>
-            <label className={styles.field}><span>일자</span><input type="date" value={shareDraft.sharedAt} onChange={(e) => setShareDraft({ ...shareDraft, sharedAt: e.target.value })} /></label>
-            <label className={styles.field}><span>대상(직무·부서)</span><input value={shareDraft.audience} onChange={(e) => setShareDraft({ ...shareDraft, audience: e.target.value })} /></label>
-            <label className={styles.field}><span>인원</span><input type="number" min={0} value={shareDraft.audienceCount} onChange={(e) => setShareDraft({ ...shareDraft, audienceCount: e.target.value })} /></label>
-            <button type="button" onClick={addSharing} disabled={!shareDraft.sharedAt || !shareDraft.audience.trim() || Boolean(busy)}>공유 기록 추가</button>
-          </div>
-          <ul className={styles.findings}>
-            {participation.map((p) => <li key={p.id}>참여 · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {kstDate(p.held_at)} · {p.participant_count}명 {p.participant_roles}</li>)}
-            {sharing.map((s) => <li key={s.id}>공유 · {labelOf(SHARING_TIMINGS, s.timing)} · {labelOf(SHARING_METHODS, s.method)} · {kstDate(s.shared_at)} · {s.audience} {s.audience_count ?? "-"}명</li>)}
-          </ul>
-        </section>
-      ) : null}
+            {cycle && assessments.length > 0 ? (
+              <section className={styles.block} data-testid="risk-actions">
+                <h2>조치({actions.length}건)</h2>
+                {cycle.status !== "confirmed" ? (
+                  <div className={styles.bar}>
+                    <label className={styles.field}>
+                      <span>대상 행</span>
+                      <select value={actionDraft.assessmentId} onChange={(e) => setActionDraft({ ...actionDraft, assessmentId: e.target.value })}>
+                        <option value="">고르십시오</option>
+                        {assessments.map((a) => <option key={a.id} value={a.id}>{a.anchorRow ?? "추가"}행 · {cellText(a.fields.hazard)}</option>)}
+                      </select>
+                    </label>
+                    <label className={styles.field}><span>감소대책</span><input value={actionDraft.measure} onChange={(e) => setActionDraft({ ...actionDraft, measure: e.target.value })} /></label>
+                    <label className={styles.field}><span>담당</span><input value={actionDraft.owner} onChange={(e) => setActionDraft({ ...actionDraft, owner: e.target.value })} /></label>
+                    <label className={styles.field}><span>완료 예정일</span><input type="date" value={actionDraft.dueOn} onChange={(e) => setActionDraft({ ...actionDraft, dueOn: e.target.value })} /></label>
+                    <button type="button" onClick={addAction} disabled={!actionDraft.assessmentId || !actionDraft.measure.trim() || Boolean(busy)}>조치 추가</button>
+                  </div>
+                ) : null}
+                {actions.length ? (
+                  <>
+                    <div className={styles.bar}>
+                      <label className={styles.field}><span>증빙(쉼표로 구분)</span><input value={eventDraft.evidence} onChange={(e) => setEventDraft({ ...eventDraft, evidence: e.target.value })} placeholder="예: 사진-01" /></label>
+                      <label className={styles.field}><span>효과 확인자</span><input value={eventDraft.checkedBy} onChange={(e) => setEventDraft({ ...eventDraft, checkedBy: e.target.value })} /></label>
+                      <label className={styles.field}><span>효과 확인일</span><input type="date" value={eventDraft.checkedOn} onChange={(e) => setEventDraft({ ...eventDraft, checkedOn: e.target.value })} /></label>
+                    </div>
+                    <ul className={styles.findings}>
+                      {actions.map((a) => (
+                        <li key={a.id}>
+                          <strong>{ACTION_STATUS_LABELS[a.status]}</strong> · {a.measure} · {a.owner || "담당 없음"} · {a.due_on ?? "기한 없음"} · 이력 {a.events.length}
+                          <div className={styles.bar}>
+                            {a.allowedNext.map((s) => <button key={s} type="button" onClick={() => void moveAction(a, s)} disabled={Boolean(busy)}>{ACTION_STATUS_LABELS[s]}(으)로</button>)}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : null}
+              </section>
+            ) : null}
+
+            {cycle ? (
+              <section className={styles.block} data-testid="risk-records">
+                <h2>근로자 참여·공유 기록</h2>
+                <p className={styles.muted}>역할과 인원수만 적습니다. 이름은 받지 않습니다.</p>
+                <div className={styles.bar}>
+                  <label className={styles.field}>
+                    <span>참여 단계</span>
+                    <select value={partDraft.stage} onChange={(e) => setPartDraft({ ...partDraft, stage: e.target.value })}>
+                      {PARTICIPATION_STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                    </select>
+                  </label>
+                  <label className={styles.field}>
+                    <span>방법</span>
+                    <select value={partDraft.method} onChange={(e) => setPartDraft({ ...partDraft, method: e.target.value })}>
+                      {PARTICIPATION_METHODS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                    </select>
+                  </label>
+                  <label className={styles.field}><span>일자</span><input type="date" value={partDraft.heldAt} onChange={(e) => setPartDraft({ ...partDraft, heldAt: e.target.value })} /></label>
+                  <label className={styles.field}><span>인원</span><input type="number" min={0} value={partDraft.participantCount} onChange={(e) => setPartDraft({ ...partDraft, participantCount: e.target.value })} /></label>
+                  <label className={styles.field}><span>역할(예: 지게차 운전원)</span><input value={partDraft.participantRoles} onChange={(e) => setPartDraft({ ...partDraft, participantRoles: e.target.value })} /></label>
+                  <label className={styles.field}>
+                    <span>근로자대표 참여</span>
+                    <select value={partDraft.workerRepParticipated} onChange={(e) => setPartDraft({ ...partDraft, workerRepParticipated: e.target.value })}>
+                      <option value="">미기재</option>
+                      <option value="true">참여</option>
+                      <option value="false">불참</option>
+                    </select>
+                  </label>
+                  <button type="button" onClick={addParticipation} disabled={!partDraft.heldAt || partDraft.participantCount === "" || Boolean(busy)}>참여 기록 추가</button>
+                </div>
+                <div className={styles.bar}>
+                  <label className={styles.field}>
+                    <span>공유 시점</span>
+                    <select value={shareDraft.timing} onChange={(e) => setShareDraft({ ...shareDraft, timing: e.target.value })}>
+                      {SHARING_TIMINGS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                    </select>
+                  </label>
+                  <label className={styles.field}>
+                    <span>공유 방법</span>
+                    <select value={shareDraft.method} onChange={(e) => setShareDraft({ ...shareDraft, method: e.target.value })}>
+                      {SHARING_METHODS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                    </select>
+                  </label>
+                  <label className={styles.field}><span>일자</span><input type="date" value={shareDraft.sharedAt} onChange={(e) => setShareDraft({ ...shareDraft, sharedAt: e.target.value })} /></label>
+                  <label className={styles.field}><span>대상(직무·부서)</span><input value={shareDraft.audience} onChange={(e) => setShareDraft({ ...shareDraft, audience: e.target.value })} /></label>
+                  <label className={styles.field}><span>인원</span><input type="number" min={0} value={shareDraft.audienceCount} onChange={(e) => setShareDraft({ ...shareDraft, audienceCount: e.target.value })} /></label>
+                  <button type="button" onClick={addSharing} disabled={!shareDraft.sharedAt || !shareDraft.audience.trim() || Boolean(busy)}>공유 기록 추가</button>
+                </div>
+                <ul className={styles.findings}>
+                  {participation.map((p) => <li key={p.id}>참여 · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {kstDate(p.held_at)} · {p.participant_count}명 {p.participant_roles}</li>)}
+                  {sharing.map((s) => <li key={s.id}>공유 · {labelOf(SHARING_TIMINGS, s.timing)} · {labelOf(SHARING_METHODS, s.method)} · {kstDate(s.shared_at)} · {s.audience} {s.audience_count ?? "-"}명</li>)}
+                </ul>
+              </section>
+            ) : null}
 
             <button type="button" onClick={() => setActiveStep("finish")} disabled={Boolean(busy)}>확정·내려받기로</button>
           </div>
           <div id="risk-step-finish" hidden={activeStep !== "finish"}>
             <h2 tabIndex={-1} ref={activeStep === "finish" ? stepHeading : undefined}>확정·내려받기</h2>
-      {cycle ? (
-        <section className={styles.block}>
-          {cycle.status !== "confirmed" && assessments.length > 0 ? (
-            <div className={styles.bar}>
-              <label className={styles.field}><span>감소대책 완료일</span><input type="date" value={completedOn} onChange={(e) => setCompletedOn(e.target.value)} /></label>
-              <label className={styles.field}><span>확정자</span><input value={confirmName} onChange={(e) => setConfirmName(e.target.value)} /></label>
-              {quality && quality.summary.required > 0 && quality.policy === "reason" ? (
-                <label className={styles.field}>
-                  <span>필수 점검 {quality.summary.required}건을 남긴 채 확정하는 사유</span>
-                  <textarea className={styles.textarea} value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} rows={2} />
-                </label>
-              ) : null}
-              <button
-                type="button"
-                onClick={confirmCycle}
-                disabled={!completedOn || !confirmName.trim() || Boolean(busy) || (!quality || (quality.summary.required > 0 && (quality.policy === "block" || !overrideReason.trim())))}
-              >
-                회차 확정(ID 발급)
-              </button>
-              {quality && quality.summary.required > 0 && quality.policy === "block" ? (
-                <p className={styles.error}>필수 점검 {quality.summary.required}건이 남아 확정할 수 없습니다. 점검 결과의 칸을 채워 주십시오.</p>
-              ) : null}
-            </div>
-          ) : null}
-          {assessments.length > 0 ? (
-            <div className={styles.bar}>
-              <button type="button" onClick={exportWorkbook} disabled={Boolean(busy)}>같은 서식으로 내려받기</button>
-              {download ? <a href={download.url} className={styles.download}>내려받기</a> : null}
-              {download ? <span className={styles.muted}>{download.summary}</span> : null}
-            </div>
-          ) : null}
-          {assessments.length > 0 ? (
-            <div className={styles.bar}>
-              <button type="button" onClick={() => exportMeeting("pre")} disabled={Boolean(busy)}>회의 전 검토안 PPT</button>
-              {cycles.find((c) => c.id === cycleId)?.status === "confirmed" ? (
-                <>
-                  <button type="button" onClick={() => exportMeeting("final")} disabled={Boolean(busy)}>회의 후 확정본 PPT</button>
-                  <button type="button" onClick={() => exportMeeting("broadcast")} disabled={Boolean(busy)}>회의 결과 전파본 PPT</button>
-                </>
-              ) : null}
-              <label className={styles.field}><span>작업일</span><input type="date" value={tbmDate} onChange={(e) => setTbmDate(e.target.value)} /></label>
-              <button type="button" onClick={() => exportTbm()} disabled={Boolean(busy) || !tbmDate}>TBM 카드 PPT</button>
-              <select value={eduCourse} onChange={(e) => setEduCourse(e.target.value as typeof eduCourse)} aria-label="교육 종류">
-                <option value="regular">정기교육</option>
-                <option value="hire">채용 시 교육</option>
-                <option value="change">작업내용 변경 시 교육</option>
-              </select>
-              <button type="button" onClick={() => exportEducation()} disabled={Boolean(busy) || !tbmDate} title="교육일은 위 작업일 칸의 날짜를 쓴다">교육 교안 PPT</button>
-              {meetingDownload ? <a href={meetingDownload.url} className={styles.download}>PPT 내려받기</a> : null}
-              {meetingDownload ? <span className={styles.muted}>{meetingDownload.summary}</span> : null}
-            </div>
-          ) : null}
-          {download ? <RiskAfterDownload onEvent={(event, payload) => sendUsage(scope, event, { ...payload, cycleId })} /> : null}
-        </section>
-      ) : null}
-
+            {cycle ? (
+              <section className={styles.block}>
+                {cycle.status !== "confirmed" && assessments.length > 0 ? (
+                  <div className={styles.bar}>
+                    <label className={styles.field}><span>감소대책 완료일</span><input type="date" value={completedOn} onChange={(e) => setCompletedOn(e.target.value)} /></label>
+                    <label className={styles.field}><span>확정자</span><input value={confirmName} onChange={(e) => setConfirmName(e.target.value)} /></label>
+                    {quality && quality.summary.required > 0 && quality.policy === "reason" ? (
+                      <label className={styles.field}>
+                        <span>필수 점검 {quality.summary.required}건을 남긴 채 확정하는 사유</span>
+                        <textarea className={styles.textarea} value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} rows={2} />
+                      </label>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={confirmCycle}
+                      disabled={!completedOn || !confirmName.trim() || Boolean(busy) || (!quality || (quality.summary.required > 0 && (quality.policy === "block" || !overrideReason.trim())))}
+                    >
+                      회차 확정(ID 발급)
+                    </button>
+                    {quality && quality.summary.required > 0 && quality.policy === "block" ? (
+                      <p className={styles.error}>필수 점검 {quality.summary.required}건이 남아 확정할 수 없습니다. 점검 결과의 칸을 채워 주십시오.</p>
+                    ) : null}
+                  </div>
+                ) : null}
+                {assessments.length > 0 ? (
+                  <div className={styles.bar}>
+                    <button type="button" onClick={exportWorkbook} disabled={Boolean(busy)}>같은 서식으로 내려받기</button>
+                    {download ? <a href={download.url} className={styles.download}>내려받기</a> : null}
+                    {download ? <span className={styles.muted}>{download.summary}</span> : null}
+                  </div>
+                ) : null}
+                {assessments.length > 0 ? (
+                  <div className={styles.bar}>
+                    <button type="button" onClick={() => exportMeeting("pre")} disabled={Boolean(busy)}>회의 전 검토안 PPT</button>
+                    {cycles.find((c) => c.id === cycleId)?.status === "confirmed" ? (
+                      <>
+                        <button type="button" onClick={() => exportMeeting("final")} disabled={Boolean(busy)}>회의 후 확정본 PPT</button>
+                        <button type="button" onClick={() => exportMeeting("broadcast")} disabled={Boolean(busy)}>회의 결과 전파본 PPT</button>
+                      </>
+                    ) : null}
+                    <label className={styles.field}><span>작업일</span><input type="date" value={tbmDate} onChange={(e) => setTbmDate(e.target.value)} /></label>
+                    <button type="button" onClick={() => exportTbm()} disabled={Boolean(busy) || !tbmDate}>TBM 카드 PPT</button>
+                    <select value={eduCourse} onChange={(e) => setEduCourse(e.target.value as typeof eduCourse)} aria-label="교육 종류">
+                      <option value="regular">정기교육</option>
+                      <option value="hire">채용 시 교육</option>
+                      <option value="change">작업내용 변경 시 교육</option>
+                    </select>
+                    <button type="button" onClick={() => exportEducation()} disabled={Boolean(busy) || !tbmDate} title="교육일은 위 작업일 칸의 날짜를 쓴다">교육 교안 PPT</button>
+                    {meetingDownload ? <a href={meetingDownload.url} className={styles.download}>PPT 내려받기</a> : null}
+                    {meetingDownload ? <span className={styles.muted}>{meetingDownload.summary}</span> : null}
+                  </div>
+                ) : null}
+                {download ? <RiskAfterDownload onEvent={(event, payload) => sendUsage(scope, event, { ...payload, cycleId })} /> : null}
+              </section>
+            ) : null}
 
           </div>
         </div>

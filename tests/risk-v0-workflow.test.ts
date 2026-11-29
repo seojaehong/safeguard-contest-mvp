@@ -12,6 +12,7 @@ describe("risk assessment workflow", () => {
   it("locks later steps until the evaluation table and findings are available", () => {
     expect(riskWorkflowSteps(start).map((step) => Boolean(step.reason))).toEqual([false, true, true, true, true]);
     expect(riskWorkflowSteps({ ...start, hasSource: true }).map((step) => Boolean(step.reason))).toEqual([false, false, true, true, true]);
+    expect(riskWorkflowSteps({ ...start, hasRows: true })[2].reason).toBe("점검 결과를 먼저 불러와 주세요.");
     expect(riskWorkflowSteps({ ...start, hasRows: true, remaining: 2 }).every((step) => !step.reason)).toBe(true);
   });
 
