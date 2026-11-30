@@ -1,4 +1,7 @@
 // TBM 카드 PPT 내려받기 — 원장 → TBM 스냅숏 → 작업자 pptx.tbm → 산출물·서명 URL. 합성 값만 쓴다.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { TbmCalendar } from "@/components/RiskTbmJournal";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
@@ -78,7 +81,7 @@ function setup() {
   const jobs: OfficeJobRequest[] = [];
   const service = createLedgerService({ store: ledger.store, files: mem.store, runJob: fakeWorker(mem, jobs), scopeReader: ledger.reader, newId: randomUUID });
   const api = (userId: string, method: string, path: string, body: unknown = {}) =>
-    handleLedgerApi(service, userId, { method, segments: path.split("/"), query: new URLSearchParams(), body });
+    handleLedgerApi(service, userId, { method, segments: path.split("/"), query: method === "GET" ? new URLSearchParams(body as Record<string, string>) : new URLSearchParams(), body });
   return { mem, api, jobs };
 }
 
@@ -142,5 +145,54 @@ describe("위험성평가 교육 교안 PPT 내려받기(POST education-exports)
     expect((await ctx.api(USER_A, "POST", "education-exports", { ...A, cycleId, educationDate: "2026-12-05", course: "x" })).status).toBe(400);
     expect((await ctx.api(USER_A, "POST", "education-exports", { ...A, cycleId, educationDate: "12/05", course: "regular" })).status).toBe(400);
     expect((await ctx.api(USER_A, "POST", "education-exports", { ...A, cycleId, educationDate: "2026-12-05", course: "regular" })).status).toBe(422);
+  });
+});
+
+describe("작업 전 안전회의 일지", () => {
+  it("실제 공유를 확인한 한 건만 같은 회차에 고정하고 결과 공유 점검에 반영한다", async () => {
+    const { api } = setup();
+    const create = async (label: string) => {
+      const response = await api(USER_A, "POST", "cycles", { ...A, cycleLabel: label, assessmentType: "continuous" });
+      return (response.body.cycle as { id: string }).id;
+    };
+    const cycleId = await create("합성 상시 회차");
+    const scope = { ...A, cycleId };
+    const fields = { process: "합성 운반", task: "상자 이동", hazard: "통로에서 부딪힘" };
+    const added = await api(USER_A, "POST", "assessments", { ...scope, fields });
+    const rowId = added.body.assessmentId as string;
+    const entry = { ...scope, assessmentId: rowId, workDate: "2026-12-01", taskLabel: "합성 운반 · 상자 이동",
+      hazard: fields.hazard, principalCount: 2, contractorCount: 1, facilitator: "현장 반장", confirmed: true };
+    const findings = async () => ((await api(USER_A, "GET", "quality", scope)).body.findings as { ruleId: string }[]).map((f) => f.ruleId);
+    expect(await findings()).toContain("RQ-S02");
+    const card = await api(USER_A, "POST", "tbm-exports", { ...scope, workDate: entry.workDate });
+    const artifactId = (card.body.artifact as { id: string }).id;
+    const history = (await api(USER_A, "GET", "records", scope)).body.tbmCards;
+    expect(history).toEqual([expect.objectContaining({ id: artifactId })]);
+    expect(await findings()).toContain("RQ-S02");
+    const saved = await api(USER_A, "POST", "tbm-logs", { ...entry, artifactId });
+    expect(saved.status).toBe(201);
+    for (const patch of [{ confirmed: false }, { workDate: "2026-02-30" }, { principalCount: -1 }, { contractorCount: "" },
+      { principalCount: 0, contractorCount: 0 }, { facilitator: " " }, { artifactId: randomUUID() }, { artifactId, workDate: "2026-12-02" }, { hazard: "이미 변경된 값" }, { cycleId: await create("다른 회차") }]) {
+      expect((await api(USER_A, "POST", "tbm-logs", { ...entry, ...patch })).status).toBeGreaterThanOrEqual(400);
+    }
+    expect((await api(USER_A, "PATCH", `assessments/${rowId}`, { ...A, fields: { hazard: "수정된 위험" } })).status).toBe(200);
+    const records = (await api(USER_A, "GET", "records", scope)).body.sharing as { id: string; method: string; audience: string; method_detail: string; shared_at: string; audience_count: number; note: string }[];
+    expect(records).toHaveLength(1);
+    expect(new Date(records[0].shared_at).toISOString()).toBe("2026-11-30T15:00:00.000Z");
+    const calendarRecord = { ...records[0], shared_at: new Date(records[0].shared_at).toISOString() };
+    const render = (month: string) => renderToStaticMarkup(createElement(TbmCalendar, { month, records: [
+      calendarRecord, { ...calendarRecord, id: "other", method_detail: "주간 회의", note: "다른 회의 기록" }] }));
+    expect(render("2026-12")).toContain("dateTime=\"2026-12-01\">1</time>");
+    expect(render("2026-12")).toContain(entry.hazard);
+    expect(render("2026-12")).not.toContain("다른 회의 기록");
+    expect(render("2026-11")).not.toContain(entry.hazard);
+    expect(records[0]).toMatchObject({ method_detail: "작업 전 안전회의 일지", audience_count: 3 });
+    expect(records[0]).toMatchObject({ evidence_refs: expect.arrayContaining([expect.stringContaining(artifactId)]) });
+    expect(records[0].note).toContain(entry.hazard);
+    expect(records[0].note).toContain(entry.taskLabel);
+    expect(records[0].note).toContain(entry.facilitator);
+    expect(records[0].note).not.toContain("수정된 위험");
+    expect(await findings()).not.toContain("RQ-S02");
+    expect(await findings()).toContain("RQ-S01");
   });
 });

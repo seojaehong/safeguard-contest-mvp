@@ -1,0 +1,37 @@
+
+ RUN  v4.1.10 C:/Users/iceam/dev/_wt/safeclaw-ralph-edge
+
+ ❯ tests/risk-v0-tbm-export.test.ts (8 tests | 1 failed | 7 skipped) 32ms
+     × 실제 공유를 확인한 한 건만 같은 회차에 고정하고 결과 공유 점검에 반영한다 30ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/risk-v0-tbm-export.test.ts > 작업 전 안전회의 일지 > 실제 공유를 확인한 한 건만 같은 회차에 고정하고 결과 공유 점검에 반영한다
+AssertionError: expected undefined to deeply equal [ ObjectContaining{…} ]
+
+- Expected:
+[
+  ObjectContaining {
+    "id": "1150a57c-856c-4b31-9726-5881d36250ed",
+  },
+]
+
++ Received:
+undefined
+
+ ❯ tests/risk-v0-tbm-export.test.ts:170:21
+    168|     const artifactId = (card.body.artifact as { id: string }).id;
+    169|     const history = (await api(USER_A, "GET", "records", scope)).body.…
+    170|     expect(history).toEqual([expect.objectContaining({ id: artifactId …
+       |                     ^
+    171|     expect(await findings()).toContain("RQ-S02");
+    172|     const saved = await api(USER_A, "POST", "tbm-logs", { ...entry, ar…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 skipped (8)
+   Start at  23:09:49
+   Duration  1.87s (transform 1.17s, setup 0ms, import 1.43s, tests 32ms, environment 0ms)
+

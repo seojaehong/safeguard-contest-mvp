@@ -1,0 +1,228 @@
+
+ RUN  v4.1.10 C:/Users/iceam/dev/_wt/safeclaw-ralph-edge
+
+ ❯ tests/risk-v0-ledger-service.test.ts (15 tests | 2 failed | 13 skipped) 23ms
+     × 서식의 세 단계와 작업 구분을 서로 다른 칸에 연결한다 8ms
+     × 기존 행의 빈 분류와 비정형 행 누락을 알리고 저장·재조회한 값으로 다시 점검한다 14ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/risk-v0-ledger-service.test.ts > 공종 분류와 비정형 작업 > 서식의 세 단계와 작업 구분을 서로 다른 칸에 연결한다
+AssertionError: expected [ 'unbound', 'field:task', …(2) ] to deeply equal [ 'field:process', 'field:task', …(2) ]
+
+- Expected
++ Received
+
+  [
+-   "field:process",
++   "unbound",
+    "field:task",
+-   "field:taskDetail",
+-   "field:taskType",
++   "field:task",
++   "unbound",
+  ]
+
+ ❯ tests/risk-v0-ledger-service.test.ts:386:8
+    384|   it("서식의 세 단계와 작업 구분을 서로 다른 칸에 연결한다", () => {
+    385|     expect(["공종", "단위작업", "세부작업", "작업 구분"].map(suggestTarget))
+    386|       .toEqual(["field:process", "field:task", "field:taskDetail", "fi…
+       |        ^
+    387|   });
+    388|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/risk-v0-ledger-service.test.ts > 공종 분류와 비정형 작업 > 기존 행의 빈 분류와 비정형 행 누락을 알리고 저장·재조회한 값으로 다시 점검한다
+AssertionError: expected [ { ruleId: 'RQ-C01', …(4) }, …(9) ] to deeply equal ArrayContaining{…}
+
+- Expected
++ Received
+
+- ArrayContaining [
+-   ObjectContaining {
+-     "field": "task",
+-     "ruleId": "RQ-R15",
+-     "target": ObjectContaining {
++ [
++   {
++     "basis": [
++       {
++         "quote": "실시 시기·담당자 / 참여 근로자·근로자대표 / 제37조의3제2호 사항",
++         "ref": "산업안전보건법 시행규칙 제37조의4제1항",
++       },
++     ],
++     "level": "required",
++     "message": "위험성평가 실시 시기가 비어 있습니다. 확인 필요",
++     "ruleId": "RQ-C01",
++     "target": {
++       "kind": "cycle",
++     },
++   },
++   {
++     "basis": [
++       {
++         "quote": "실시 시기·담당자 / 참여 근로자·근로자대표 / 제37조의3제2호 사항",
++         "ref": "산업안전보건법 시행규칙 제37조의4제1항",
++       },
++     ],
++     "level": "required",
++     "message": "위험성평가 담당자가 비어 있습니다. 확인 필요",
++     "ruleId": "RQ-C02",
++     "target": {
++       "kind": "cycle",
++     },
++   },
++   {
++     "basis": [],
++     "level": "warning",
++     "message": "척도(산식)가 등록되지 않은 행이 1개 있습니다 — 원값만 보존하고 회차 비교는 하지 않습니다. 확인 필요",
++     "ruleId": "RQ-C03",
++     "target": {
++       "kind": "cycle",
++     },
++   },
++   {
++     "basis": [
++       {
++         "quote": "실시 시기·담당자 / 참여 근로자·근로자대표 / 제37조의3제2호 사항",
++         "ref": "산업안전보건법 시행규칙 제37조의4제1항",
++       },
++       {
++         "quote": "①유해·위험요인 파악 ②위험성 결정 ③개선대책 수립 ④이행 후 허용 수준 확인 — 네 단계에 실제 종사 근로자 참여",
++         "ref": "고용노동부고시 제2026-73호 제6조",
++       },
++     ],
++     "level": "required",
++     "message": "근로자 참여 기록이 없습니다. 확인 필요",
++     "ruleId": "RQ-P01",
++     "target": {
++       "kind": "cycle",
++     },
++   },
++   {
++     "basis": [
++       {
++         "quote": "실시 전: 일정",
++         "ref": "산업안전보건법 시행규칙 제37조의3",
++       },
++       {
++         "quote": "교육·설명회·게시·문서·작업 전 회의·전자적 방법·그 밖에 입증 가능한 방법 중 하나 이상",
++         "ref": "고용노동부고시 제2026-73호 제17조",
++       },
++     ],
++     "level": "warning",
++     "message": "실시 전 공유(일정) 기록이 없습니다. 확인 필요",
++     "ruleId": "RQ-S01",
++     "target": {
++       "kind": "cycle",
++     },
++   },
++   {
++     "basis": [
++       {
++         "quote": "실시 후: 파악한 요인·위험성 결정·개선대책 수립 내용 및 이행 결과",
++         "ref": "산업안전보건법 시행규칙 제37조의3",
++       },
++       {
++         "quote": "교육·설명회·게시·문서·작업 전 회의·전자적 방법·그 밖에 입증 가능한 방법 중 하나 이상",
++         "ref": "고용노동부고시 제2026-73호 제17조",
++       },
++     ],
++     "level": "warning",
++     "message": "실시 후 공유(결과) 기록이 없습니다. 확인 필요",
++     "ruleId": "RQ-S02",
++     "target": {
++       "kind": "cycle",
++     },
++   },
++   {
++     "basis": [
++       {
++         "quote": "② 신규 채용·작업 변경 근로자는 작업 시작 전",
++         "ref": "고용노동부고시 제2026-73호 제17조②",
++       },
++     ],
++     "level": "warning",
++     "message": "신규 채용·작업 변경 근로자에 대한 공유 기록이 없습니다(해당자가 없으면 무시). 확인 필요",
++     "ruleId": "RQ-S03",
++     "target": {
++       "kind": "cycle",
++     },
++   },
++   {
++     "basis": [
++       {
++         "quote": "실시 시기·담당자 / 참여 근로자·근로자대표 / 제37조의3제2호 사항",
++         "ref": "산업안전보건법 시행규칙 제37조의4제1항",
++       },
++       {
++         "quote": "실시 후: 파악한 요인·위험성 결정·개선대책 수립 내용 및 이행 결과",
++         "ref": "산업안전보건법 시행규칙 제37조의3",
++       },
++     ],
++     "field": "riskLevel",
++     "level": "required",
++     "message": "추가한 행: 위험성 수준(결정 결과)이 비어 있습니다. 확인 필요",
++     "ruleId": "RQ-R01",
++     "target": {
++       "anchorRow": null,
+        "assessmentId": "33e638df-32de-4b48-a5ff-7be09b16716d",
++       "hazardId": null,
++       "kind": "row",
+      },
+    },
+-   ObjectContaining {
++   {
++     "basis": [],
+      "level": "warning",
+-     "ruleId": "RQ-C04",
++     "message": "추가한 행: 허용 가능 여부가 정해지지 않았습니다. 확인 필요",
++     "ruleId": "RQ-R09",
++     "target": {
++       "anchorRow": null,
++       "assessmentId": "33e638df-32de-4b48-a5ff-7be09b16716d",
++       "hazardId": null,
++       "kind": "row",
++     },
++   },
++   {
++     "basis": [
++       {
++         "quote": "실시 시기·담당자 / 참여 근로자·근로자대표 / 제37조의3제2호 사항",
++         "ref": "산업안전보건법 시행규칙 제37조의4제1항",
++       },
++       {
++         "quote": "실시 후: 파악한 요인·위험성 결정·개선대책 수립 내용 및 이행 결과",
++         "ref": "산업안전보건법 시행규칙 제37조의3",
++       },
++     ],
++     "field": "controlMeasure",
++     "level": "required",
++     "message": "추가한 행: 허용 가능으로 표시되지 않았는데 감소대책이 없습니다. 확인 필요",
++     "ruleId": "RQ-R02",
++     "target": {
++       "anchorRow": null,
++       "assessmentId": "33e638df-32de-4b48-a5ff-7be09b16716d",
++       "hazardId": null,
++       "kind": "row",
++     },
+    },
+  ]
+
+ ❯ tests/risk-v0-ledger-service.test.ts:394:30
+    392|     const { assessmentId } = await service.addAssessment(USER_A, A, { …
+    393|     const findings = async () => (await service.quality(USER_A, A, cyc…
+    394|     expect(await findings()).toEqual(expect.arrayContaining([
+       |                              ^
+    395|       expect.objectContaining({ ruleId: "RQ-R15", field: "task", targe…
+    396|       expect.objectContaining({ ruleId: "RQ-C04", level: "warning" })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 13 skipped (15)
+   Start at  23:12:22
+   Duration  3.52s (transform 570ms, setup 0ms, import 3.22s, tests 23ms, environment 0ms)
+

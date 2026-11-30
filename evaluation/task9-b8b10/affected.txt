@@ -1,0 +1,59 @@
+tests/affected-tests-selection.test.ts	화면 변경 → 화면 감사를 돌리는 시험 · 화면 변경 → 브라우저로 그리는 시험
+tests/ai-connect-design-contract.test.ts	화면 변경 → 화면 감사를 돌리는 시험
+tests/ai-connect-production-matrix.test.ts	화면 변경 → 브라우저로 그리는 시험
+tests/auth-callback.test.ts	경로 언급 components/RiskLedgerWorkspace.tsx
+tests/document-typography-production-matrix.test.ts	화면 변경 → 브라우저로 그리는 시험
+tests/documents-editor-layout.test.ts	화면 변경 → 브라우저로 그리는 시험
+tests/font-family-production-matrix.test.ts	화면 변경 → 브라우저로 그리는 시험
+tests/frontend-design-contract.test.ts	화면 변경 → 화면 감사를 돌리는 시험
+tests/isolated-next-browser-harness.test.ts	화면 변경 → 브라우저로 그리는 시험
+tests/knowledge-mobile-ia-browser.test.ts	화면 변경 → 브라우저로 그리는 시험
+tests/knowledge-review-inbox-browser.test.ts	화면 변경 → 브라우저로 그리는 시험
+tests/mixed-typography-production-matrix.test.ts	화면 변경 → 브라우저로 그리는 시험
+tests/mixed-typography-role-contract.test.ts	화면 변경 → 화면 감사를 돌리는 시험
+tests/module-shell-design-regression.test.ts	화면 변경 → 브라우저로 그리는 시험
+tests/north-star-document-ux.test.ts	화면 변경 → 브라우저로 그리는 시험
+tests/ontology-typography-production-matrix.test.ts	화면 변경 → 브라우저로 그리는 시험
+tests/ontology-typography-role-contract.test.ts	화면 변경 → 화면 감사를 돌리는 시험
+tests/reports-design-remediation.test.ts	화면 변경 → 브라우저로 그리는 시험
+tests/risk-v0-acceptable-label.test.ts	경로 언급 lib/risk-v0/result-view.ts
+tests/risk-v0-assessment-type.test.ts	경로 언급 lib/risk-v0/ledger-api.ts · 경로 언급 lib/risk-v0/ledger-service.ts · 경로 언급 lib/risk-v0/ledger-store.ts · 경로 언급 lib/risk-v0/result-view.ts
+tests/risk-v0-checkbox-notation.test.ts	경로 언급 lib/risk-v0/sheet-binding.ts
+tests/risk-v0-coursework-cases.test.ts	경로 언급 lib/risk-v0/legal-records.ts · 경로 언급 lib/risk-v0/quality.ts · 경로 언급 lib/risk-v0/sheet-binding.ts
+tests/risk-v0-crane-cases.test.ts	경로 언급 lib/risk-v0/legal-records.ts · 경로 언급 lib/risk-v0/quality.ts · 경로 언급 lib/risk-v0/sheet-binding.ts
+tests/risk-v0-fall-height-severity.test.ts	경로 언급 lib/risk-v0/quality.ts
+tests/risk-v0-first-time-create.test.ts	경로 언급 lib/risk-v0/ledger-api.ts · 경로 언급 lib/risk-v0/ledger-service.ts
+tests/risk-v0-first-time-export.test.ts	경로 언급 lib/risk-v0/ledger-api.ts · 경로 언급 lib/risk-v0/ledger-service.ts
+tests/risk-v0-hazard-suggest.test.ts	경로 언급 lib/risk-v0/ledger-api.ts · 경로 언급 lib/risk-v0/ledger-service.ts
+tests/risk-v0-ledger-flag.test.ts	경로 언급 lib/risk-v0/ledger-api.ts
+tests/risk-v0-ledger-lifecycle.test.ts	경로 언급 lib/risk-v0/ledger-api.ts · 경로 언급 lib/risk-v0/ledger-service.ts · 경로 언급 lib/risk-v0/quality.ts
+tests/risk-v0-ledger-service.test.ts	경로 언급 lib/risk-v0/ledger-api.ts · 경로 언급 lib/risk-v0/ledger-service.ts · 경로 언급 lib/risk-v0/sheet-binding.ts
+tests/risk-v0-meeting-export.test.ts	경로 언급 lib/risk-v0/ledger-api.ts · 경로 언급 lib/risk-v0/ledger-service.ts · 경로 언급 lib/risk-v0/ledger-store.ts · 경로 언급 lib/risk-v0/meeting-export.ts
+tests/risk-v0-no-local-office.test.ts	경로 언급 components/RiskLedgerWorkspace.tsx · 경로 언급 lib/risk-v0/sheet-binding.ts
+tests/risk-v0-ppe-only-measure.test.ts	경로 언급 lib/risk-v0/quality.ts
+tests/risk-v0-process-harm-reference.test.ts	경로 언급 lib/risk-v0/quality.ts · 경로 언급 lib/risk-v0/sheet-binding.ts
+tests/risk-v0-proposal.test.ts	경로 언급 lib/risk-v0/ledger-api.ts · 경로 언급 lib/risk-v0/ledger-service.ts · 경로 언급 lib/risk-v0/sheet-binding.ts
+tests/risk-v0-quality-content-wiring.test.ts	경로 언급 lib/risk-v0/ledger-api.ts · 경로 언급 lib/risk-v0/ledger-service.ts · 경로 언급 lib/risk-v0/result-view.ts
+tests/risk-v0-quality-content.test.ts	경로 언급 lib/risk-v0/quality.ts
+tests/risk-v0-quality.test.ts	경로 언급 lib/risk-v0/quality.ts
+tests/risk-v0-repeated-measure.test.ts	경로 언급 lib/risk-v0/quality.ts
+tests/risk-v0-result-board.test.ts	경로 언급 lib/risk-v0/result-view.ts · 경로 언급 lib/risk-v0/sheet-binding.ts
+tests/risk-v0-result-screen.test.ts	경로 언급 lib/risk-v0/result-view.ts
+tests/risk-v0-risk-level-input.test.ts	경로 언급 lib/risk-v0/ledger-api.ts · 경로 언급 lib/risk-v0/ledger-service.ts
+tests/risk-v0-sheet-binding.test.ts	경로 언급 lib/risk-v0/sheet-binding.ts
+tests/risk-v0-task8-inputs.test.ts	경로 언급 components/RiskScaleInputs.tsx
+tests/risk-v0-tbm-export.test.ts	경로 언급 components/RiskTbmJournal.tsx · 경로 언급 lib/risk-v0/ledger-api.ts · 경로 언급 lib/risk-v0/ledger-service.ts · 경로 언급 lib/risk-v0/tbm-snapshot.ts
+tests/risk-v0-trial-core.test.ts	경로 언급 lib/risk-v0/sheet-binding.ts
+tests/risk-v0-trial-records.test.ts	경로 언급 lib/risk-v0/sheet-binding.ts
+tests/risk-v0-usability-top5.test.ts	경로 언급 lib/risk-v0/quality.ts · 경로 언급 lib/risk-v0/result-view.ts · 경로 언급 lib/risk-v0/sheet-binding.ts
+tests/risk-v0-usage-events.test.ts	경로 언급 lib/risk-v0/ledger-api.ts · 경로 언급 lib/risk-v0/ledger-service.ts
+tests/risk-v0-workflow.test.ts	경로 언급 components/RiskLedgerWorkspace.tsx · 경로 언급 lib/risk-v0/result-view.ts
+tests/risk-v0-writeback.test.ts	경로 언급 lib/risk-v0/sheet-binding.ts
+tests/share-recipient-portal-browser.test.ts	화면 변경 → 브라우저로 그리는 시험
+tests/why-mobile-layout.test.ts	화면 변경 → 브라우저로 그리는 시험
+tests/workflow-share-capability-browser.test.ts	화면 변경 → 브라우저로 그리는 시험
+tests/workspace-layout-regression.test.ts	화면 변경 → 브라우저로 그리는 시험
+tests/workspace-share-mobile-browser.test.ts	화면 변경 → 브라우저로 그리는 시험
+# npm.cmd run -s audit:frontend-consistency  (화면 지문 identity 3파일 변경 → static-audit.json 재생성·커밋)
+# node ./scripts/frontend_consistency_browser_audit.mjs  (브라우저 매트릭스 재생성) 또는 browser-evidence-lag.json 에 재생성 뒤 identity·사유 한 줄
+바뀐 파일 12 → vitest 56 · leave 0

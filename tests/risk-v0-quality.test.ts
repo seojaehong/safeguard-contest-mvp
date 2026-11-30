@@ -88,6 +88,8 @@ function useContent(x: QualityInput) {
 const POSITIVE: Record<QualityRuleId, (x: QualityInput) => void> = {
   "RQ-C01": (x) => void (x.cycle.conductedFrom = null),
   "RQ-C02": (x) => void (x.cycle.personInCharge = " "),
+  "RQ-C04": (x) => { x.checkTaskClassification = true; },
+  "RQ-R15": (x) => { x.checkTaskClassification = true; },
   "RQ-C03": (x) => void (x.rows[1].scaleId = null),
   "RQ-P01": (x) => void (x.participation = []),
   "RQ-P02": (x) => void (x.participation = x.participation.filter((p) => p.stage !== "post_control_check")),

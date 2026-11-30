@@ -8,8 +8,10 @@ import { columnReading, LEDGER_FIELDS, SCALE_AXES, type LedgerField, type ScaleA
 
 const FIELD_LABEL: Record<LedgerField, string> = {
   location: "장소",
-  process: "공정",
-  task: "작업",
+  process: "공정(공종)",
+  task: "단위작업",
+  taskDetail: "세부작업",
+  taskType: "작업 구분",
   equipment: "설비·기구",
   hazardCategory: "위험 분류",
   cause: "원인",

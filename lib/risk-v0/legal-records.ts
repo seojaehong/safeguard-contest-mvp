@@ -186,3 +186,27 @@ export function parseSharing(body: Record<string, unknown>): { value: SharingInp
     }
   };
 }
+
+export const TBM_LOG_LABEL = "작업 전 안전회의 일지";
+
+export function parseTbmLog(body: Record<string, unknown>, task: string, hazard: string): ReturnType<typeof parseSharing> {
+  const invalid = (field: string, message: string) => ({ errors: [{ field, message }] });
+  if (!task || !hazard || body.taskLabel !== task || body.hazard !== hazard)
+    return invalid("assessmentId", "작업이나 위험 내용이 달라졌습니다. 평가표를 다시 확인해 주세요.");
+  const date = typeof body.workDate === "string" ? body.workDate : "";
+  const instant = new Date(date + "T00:00:00Z");
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(date) || !Number.isFinite(instant.getTime()) || instant.toISOString().slice(0, 10) !== date)
+    return invalid("workDate", "작업일을 확인해 주세요.");
+  const validCount = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+  const { principalCount, contractorCount } = body;
+  if (!validCount(principalCount) || !validCount(contractorCount) || principalCount + contractorCount < 1 || principalCount + contractorCount > 2147483647)
+    return invalid("audienceCount", "참석 인원을 소속별로 적어 주세요. 참석자가 한 명 이상이어야 합니다.");
+  const role = typeof body.facilitator === "string" ? body.facilitator.trim() : "";
+  if (!role || role.length > 100 || body.confirmed !== true)
+    return invalid("confirmed", "진행 역할을 적고 실제로 공유한 내용을 확인해 주세요.");
+  const audience = `도급인 ${principalCount}명 · 수급인 ${contractorCount}명`;
+  const parsed = parseSharing({ timing: "after", method: "periodic_meeting", sharedAt: date, audience,
+    audienceCount: principalCount + contractorCount, evidenceRefs: [`평가 행 ${body.assessmentId}`] });
+  if ("errors" in parsed) return parsed;
+  return { value: { ...parsed.value, method_detail: TBM_LOG_LABEL, note: `${task} — ${hazard} · 진행 ${role} · 공유 확인` } };
+}

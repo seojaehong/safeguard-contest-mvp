@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 
+import { TASK_CLASSIFICATION, TASK_CLASS_FIELDS, isNonRoutineTask } from "@/lib/risk-v0/sheet-binding";
+
 import { boundaryGrades, type ScaleBoundary, computeLevel, computes, gradeFor, withinBoundary, type ScaleView } from "@/lib/risk-v0/scale-spec";
 
 import { CONTROL_STAGES, CONTROL_STAGE_LABELS } from "@/lib/risk-v0/action-status";
@@ -242,6 +244,10 @@ export function RowRiskEditor(props: { row: RiskRow; scale: ScaleView | null; di
     return out;
   }, [row.scale]);
   const [draft, setDraft] = useState(initial);
+  const [classification, setClassification] = useState({
+    process: row.fields.process ?? "", task: row.fields.task ?? "", taskDetail: row.fields.taskDetail ?? "",
+    taskType: row.fields.taskType ?? ""
+  });
   const [hazard, setHazard] = useState(row.fields.hazard ?? "");
   const [owner, setOwner] = useState(row.fields.owner ?? "");
   const [due, setDue] = useState(row.fields.due ?? "");
@@ -262,6 +268,9 @@ export function RowRiskEditor(props: { row: RiskRow; scale: ScaleView | null; di
       changed[k] = value;
     }
     const fields: Record<string, string> = {};
+    for (const key of [...TASK_CLASS_FIELDS, "taskType"] as const) {
+      if (classification[key] !== (row.fields[key] ?? "")) fields[key] = classification[key];
+    }
     if (hazard !== (row.fields.hazard ?? "")) fields.hazard = hazard;
     if (owner !== (row.fields.owner ?? "")) fields.owner = owner;
     if (due !== (row.fields.due ?? "")) fields.due = due;
@@ -280,6 +289,18 @@ export function RowRiskEditor(props: { row: RiskRow; scale: ScaleView | null; di
       <summary>
         {label} · {(row.fields.hazard ?? "").slice(0, 40)} · <strong>{summary}</strong>
       </summary>
+      <fieldset className={styles.fieldset} disabled={props.disabled}><legend>작업 분류</legend>
+        {TASK_CLASS_FIELDS.map((key) => <label key={key} className={styles.field}><span>{TASK_CLASSIFICATION[key]}</span>
+          <input value={classification[key]} onChange={(e) => setClassification({ ...classification, [key]: e.target.value })} /></label>)}
+        <label className={styles.field}><span>작업 구분</span>
+          <select value={isNonRoutineTask(classification.taskType) ? "비정형 작업" : classification.taskType}
+            onChange={(e) => setClassification({ ...classification, taskType: e.target.value })}>
+            <option value="">미입력</option><option>일상 작업</option><option value="비정형 작업">비정형 작업(평소와 다른 작업)</option>
+            {classification.taskType && classification.taskType !== "일상 작업" && !isNonRoutineTask(classification.taskType)
+              && <option value={classification.taskType}>원본 표기 확인 필요</option>}
+          </select>
+        </label>
+      </fieldset>
       <label className={styles.field}><span>위험요인 문장</span><input aria-label={`${label} 위험요인 문장`} value={hazard} onChange={(e) => setHazard(e.target.value)} disabled={props.disabled} /></label>
       {PHASES.map((p) => {
         const values = { likelihood: draft[p.l], severity: draft[p.s], level: draft[p.r] };

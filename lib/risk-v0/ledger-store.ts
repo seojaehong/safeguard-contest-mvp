@@ -206,7 +206,10 @@ export type ArtifactRow = {
 
 type ScopedInsert<T> = Omit<T, "id" | "organization_id" | "site_id" | "created_at"> & { id?: string };
 
+export type TbmCard = Pick<ArtifactRow, "id" | "edition" | "issued_at">;
+
 export interface LedgerStore {
+  listTbmCards(scope: Scope, cycleId: string): Promise<TbmCard[]>;
   organizationsOwnedBy(userId: string): Promise<{ id: string; name: string }[]>;
   sitesOf(organizationIds: string[]): Promise<{ id: string; organization_id: string; name: string }[]>;
   listCycles(scope: Scope): Promise<CycleRow[]>;
@@ -439,6 +442,13 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       const { data, error } = await client.from("ra_hazards").insert(rows).select("id");
       if (error) fail("위험요인 발급", error);
       return ((data ?? []) as { id: string }[]).map((r) => r.id);
+    },
+    async listTbmCards(scope, cycleId) {
+      const { data, error } = await client.from("ra_artifacts").select("id,edition,issued_at")
+        .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)
+        .eq("cycle_id", cycleId).eq("template_id", "tbm").order("issued_at", { ascending: false });
+      if (error) fail("작업 전 안전회의 카드 조회", error);
+      return (data ?? []) as TbmCard[];
     },
     async insertArtifact(scope, row) {
       const { data, error } = await client.from("ra_artifacts").insert(withScope(scope, row)).select("*").single();
