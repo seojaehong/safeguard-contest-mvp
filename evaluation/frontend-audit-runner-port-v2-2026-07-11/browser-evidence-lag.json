@@ -112,5 +112,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "위험성평가 원장에 대책 단계·회차 판단 기준·교육 실시 기록을 추가했다. 전체 브라우저 매트릭스는 이번 로컬 검증 범위 밖이다.",
     "recordedAt": "2026-11-30"
+  },
+  {
+    "sourceIdentity": "5c3ec564c45353fef067c358deec3cd50b3b05e371063b75cbb7e952eff5fd2f",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger 「처음 만들어요」 질문 흐름(RiskFirstTimeFlow)과 기본 서식 내려받기 추가. 로그인 화면이라 브라우저 행렬은 로컬 스택 필요 — 미실행, 병합 전 재생성.",
+    "recordedAt": "2026-11-30"
   }
 ]
