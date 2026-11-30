@@ -12,6 +12,8 @@ export const PARTICIPATION_METHODS = [
   { key: "other", label: "그 밖의 방법" }
 ] as const;
 
+export const COURSE_LABEL = { regular: "정기교육", hire: "채용 시 교육", change: "작업내용 변경 시 교육" } as const;
+
 export const SHARING_TIMINGS = [
   { key: "before", label: "실시 전(일정)" },
   { key: "after", label: "실시 후(결과)" }
@@ -153,9 +155,21 @@ export function parseSharing(body: Record<string, unknown>): { value: SharingInp
   if (!audience) errors.push({ field: "audience", message: "대상(직무·부서 등, 이름 아님)이 필요하다" });
   const audienceCount = count(body.audienceCount, false);
   if (audienceCount === undefined) errors.push({ field: "audienceCount", message: "대상 인원은 0 이상 정수" });
-  const detail = short(body.methodDetail, 500);
+  let detail = short(body.methodDetail, 500);
+  let note = short(body.note, 2000);
   if (body.method === "other_explicit" && !detail) errors.push({ field: "methodDetail", message: "그 밖의 방법이면 방법을 적는다" });
   const evidence = Array.isArray(body.evidenceRefs) ? body.evidenceRefs.map((v) => String(v ?? "").trim()).filter(Boolean) : [];
+  if (body.course !== undefined || body.instructorRole !== undefined || body.materialId !== undefined) {
+    const course = body.course;
+    if (body.method !== "safety_education" || typeof course !== "string" || !Object.hasOwn(COURSE_LABEL, course)) {
+      errors.push({ field: "course", message: "안전보건교육의 교육 종류를 골라 주세요." });
+    } else detail = COURSE_LABEL[course as keyof typeof COURSE_LABEL];
+    const role = typeof body.instructorRole === "string" ? body.instructorRole.trim() : "";
+    if (!role || role.length > 200) errors.push({ field: "instructorRole", message: "교육자 역할을 200자 이내로 적어 주세요." });
+    note = `교육자 역할 · ${role}`;
+    if (!audienceCount) errors.push({ field: "audienceCount", message: "교육을 받은 인원을 1명 이상 적어 주세요." });
+    if (typeof body.materialId === "string" && body.materialId.trim()) evidence.push(`사용 교안 · ${body.materialId.trim()}`);
+  }
   if (evidence.length > 10 || evidence.some((v) => v.length > 500)) errors.push({ field: "evidenceRefs", message: "증빙은 10개, 각 500자 이내" });
   if (errors.length) return { errors };
   return {
@@ -168,7 +182,7 @@ export function parseSharing(body: Record<string, unknown>): { value: SharingInp
       audience_count: audienceCount as number | null,
       for_new_or_changed_workers: body.forNewOrChangedWorkers === true || body.forNewOrChangedWorkers === "true",
       evidence_refs: evidence,
-      note: short(body.note, 2000)
+      note
     }
   };
 }

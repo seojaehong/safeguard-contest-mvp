@@ -2,8 +2,13 @@
 
 import { useMemo, useState } from "react";
 
-import { computeLevel, computes, gradeFor, withinBoundary, type ScaleView } from "@/lib/risk-v0/scale-spec";
+import { boundaryGrades, type ScaleBoundary, computeLevel, computes, gradeFor, withinBoundary, type ScaleView } from "@/lib/risk-v0/scale-spec";
 
+import { CONTROL_STAGES, CONTROL_STAGE_LABELS } from "@/lib/risk-v0/action-status";
+import { splitHierarchyMeasures, type StagedMeasure } from "@/lib/risk-v0/multi-value";
+
+import { ACCEPTABLE_OPTIONS, acceptableLabel } from "@/lib/risk-v0/result-view";
+import type { RiskV0Acceptable } from "@/lib/risk-v0/row";
 import styles from "./RiskLedgerWorkspace.module.css";
 
 // 위험성 수준 입력 — 척도 고르기(내장·이 조직 등록 척도·새 자체 척도)와 행별 입력칸.
@@ -372,4 +377,90 @@ export function RowRiskEditor(props: { row: RiskRow; scale: ScaleView | null; di
       </div>
     </details>
   );
+}
+
+export function ControlStageInput({ source, value, onStage, onProposal }: {
+  source: string; value: string; onStage: (stage: string) => void; onProposal: (proposal: StagedMeasure) => void;
+}) {
+  return <>
+    <label className={styles.field}><span>대책 단계</span>
+      <select value={value} onChange={(event) => onStage(event.target.value)}>
+        <option value="">고르십시오</option>
+        {CONTROL_STAGES.map((stage) => <option key={stage} value={stage}>{CONTROL_STAGE_LABELS[stage]}</option>)}
+      </select>
+    </label>
+    {splitHierarchyMeasures(source)?.map((proposal, index) => <button key={index} type="button" onClick={() => onProposal(proposal)}>
+      제안 선택 · {CONTROL_STAGE_LABELS[proposal.controlStage]} · {proposal.measure}
+    </button>)}
+  </>;
+}
+
+export function AcceptanceInput({ label, value, condition, readOnly, disabled, onSave }: {
+  label: string; value: RiskV0Acceptable; condition: string; readOnly: boolean; disabled: boolean;
+  onSave: (value: RiskV0Acceptable, condition: string) => void;
+}) {
+  const [editingCondition, setEditingCondition] = useState(value === "conditional");
+  const [draft, setDraft] = useState(condition);
+  if (readOnly) return <>{acceptableLabel(value)}{value === "conditional" && <p>{condition || "조건 미기재"}</p>}</>;
+  return <>
+    <select aria-label={label} value={editingCondition ? "conditional" : value} disabled={disabled}
+      onChange={(event) => {
+        const next = event.target.value as RiskV0Acceptable;
+        setEditingCondition(next === "conditional");
+        if (next !== "conditional") onSave(next, "");
+      }}>
+      {ACCEPTABLE_OPTIONS.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+    </select>
+    {(editingCondition || value === "conditional") && <>
+      <label className={styles.field}><span>허용 조건</span><input value={draft} onChange={(event) => setDraft(event.target.value)} disabled={disabled} /></label>
+      <button type="button" disabled={disabled || !draft.trim()} onClick={() => onSave("conditional", draft.trim())}>조건 저장</button>
+    </>}
+  </>;
+}
+
+export function CycleCriteriaInput({ scale, disabled, readOnly, onSave }: {
+  scale: ScaleView; disabled: boolean; readOnly: boolean; onSave: (boundary: ScaleBoundary) => void;
+}) {
+  const boundary = scale.acceptableBoundary;
+  const grades = boundaryGrades(scale);
+  const [rows, setRows] = useState(() => grades.map((grade) => ({
+    grade, decision: boundary?.acceptableGrades?.includes(grade) ? "acceptable" : boundary?.conditionalGrades?.includes(grade) ? "conditional" : "",
+    deadline: "", work: "", approver: "", ...boundary?.management?.find((item) => item.grade === grade)
+  })));
+  const [maximum, setMaximum] = useState(String(boundary?.maxAcceptableScore ?? ""));
+  const edit = (grade: string, key: "decision" | "deadline" | "work" | "approver", value: string) =>
+    setRows((current) => current.map((row) => row.grade === grade ? { ...row, [key]: value } : row));
+  const hasGradeBoundary = rows.some((row) => row.decision === "acceptable");
+  return <fieldset className={styles.fieldset} disabled={readOnly || disabled}>
+    <legend>회차 판단 기준 · {scale.name}</legend>
+    {grades.length > 0 && <div className={styles.scroll}><table className={styles.table}><caption>등급별 관리기준</caption>
+      <thead><tr>{["등급", "허용 경계", "조치 기한", "작업 가능 여부", "승인 역할"].map((text) => <th key={text}>{text}</th>)}</tr></thead>
+      <tbody>{rows.map((row) => <tr key={row.grade}><th scope="row">{row.grade}</th><td>
+        <select aria-label={row.grade + " 허용 경계"} value={row.decision} onChange={(e) => edit(row.grade, "decision", e.target.value)}>
+          <option value="">지정 안 함</option><option value="acceptable">허용</option><option value="conditional">조건부 허용</option>
+        </select></td>
+        {([["deadline", "조치 기한"], ["work", "작업 가능 여부"], ["approver", "승인 역할"]] as const).map(([key, label]) => <td key={key}>
+          <input aria-label={row.grade + " " + label} value={row[key]} onChange={(e) => edit(row.grade, key, e.target.value)} />
+        </td>)}
+      </tr>)}</tbody></table></div>}
+    {!grades.length && <p>이 척도에는 등급이 없습니다.</p>}
+    {(scale.formula === "product" || scale.formula === "sum") && <label className={styles.field}><span>허용 상한값 (허용 등급을 고르지 않을 때)</span>
+      <input type="number" disabled={hasGradeBoundary} value={maximum} onChange={(e) => setMaximum(e.target.value)} /></label>}
+    {!readOnly && (grades.length > 0 || scale.formula === "sum" || scale.formula === "product") && <button type="button" onClick={() => onSave({
+      acceptableGrades: rows.filter((row) => row.decision === "acceptable").map((row) => row.grade),
+      conditionalGrades: rows.filter((row) => row.decision === "conditional").map((row) => row.grade),
+      ...(!hasGradeBoundary && maximum !== "" ? { maxAcceptableScore: Number(maximum) } : {}),
+      management: rows.filter((row) => row.work || row.approver || row.deadline).map(({ grade, work, approver, deadline }) => ({ grade, work, approver, deadline }))
+    })}>이 척도의 기준 저장</button>}
+  </fieldset>;
+}
+
+export function CycleScalePicker({ options, disabled, onApply, testId }: {
+  options: ScaleOptions | null; disabled: boolean; onApply: (choice: ScaleChoice) => void; testId?: string;
+}) {
+  const [choice, setChoice] = useState<ScaleChoice | null>(null);
+  return <div className={styles.bar}>
+    <ScalePicker label="척도 바꾸기(이 회차 모든 행)" options={options} onChoice={setChoice} testId={testId} />
+    <button type="button" disabled={!choice || disabled} onClick={() => choice && onApply(choice)}>이 회차 모든 행에 척도 적용</button>
+  </div>;
 }

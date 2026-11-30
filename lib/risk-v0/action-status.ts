@@ -48,3 +48,10 @@ export function transitionError(input: TransitionInput): string | null {
   }
   return null;
 }
+
+export const CONTROL_STAGE_LABELS: Readonly<Record<ControlStage, string>> = {
+  elimination: "① 제거·대체",
+  engineering: "② 공학적",
+  administrative: "③ 관리적",
+  ppe: "④ 개인보호구"
+};

@@ -271,3 +271,29 @@ describe("핵심요인 기술법(OPS) 행 입력", () => {
     expect((await ctx.api(USER_A, "PATCH", `assessments/${row.id}`, { ...A, ops: { color: "x" } })).status).toBe(400);
   });
 });
+
+describe("B4 회차 기준과 행별 조건", () => {
+  it("회차 척도의 허용 경계와 등급별 관리기준을 저장하고 다시 읽는다", async () => {
+    const ctx = setup();
+    const { cycleId } = await boundCycle(ctx, { kind: "builtin", id: "kosha_3x3_v1" });
+    const { scales } = await rowsOf(ctx, cycleId);
+    const boundary = { acceptableGrades: ["낮음"], conditionalGrades: ["보통"], management: [
+      { grade: "보통", deadline: "작업 전", work: "점검 후 시작", approver: "현장 담당" }
+    ] };
+    const path = `scales/${scales[0].id}`;
+    const body = { ...A, cycleId, boundary };
+    expect((await ctx.api(USER_A, "PATCH", path, body)).status).toBe(200);
+    expect((await rowsOf(ctx, cycleId)).scales[0]).toMatchObject({ acceptableBoundary: boundary });
+    expect((await ctx.api(USER_B, "PATCH", path, body)).status).toBe(403);
+    expect((await ctx.api(USER_A, "PATCH", path, { ...body, boundary: { acceptableGrades: ["없는 등급"] } })).status).toBe(400);
+  });
+  it("조건부 허용과 조건을 한 번에 저장하고 다른 칸을 고쳐도 보존한다", async () => {
+    const ctx = setup();
+    const { cycleId } = await boundCycle(ctx, { kind: "none" });
+    const { rows } = await rowsOf(ctx, cycleId);
+    const path = `assessments/${rows[0].id}`;
+    expect((await ctx.api(USER_A, "PATCH", path, { ...A, acceptable: "conditional", fields: { acceptanceCondition: "덮개를 확인한 뒤 작업" } })).status).toBe(200);
+    await ctx.api(USER_A, "PATCH", path, { ...A, fields: { owner: "설비 담당" } });
+    expect((await rowsOf(ctx, cycleId)).rows[0]).toMatchObject({ acceptable: "conditional", fields: { acceptanceCondition: "덮개를 확인한 뒤 작업" } });
+  });
+});

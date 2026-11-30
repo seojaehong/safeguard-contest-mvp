@@ -1,7 +1,8 @@
+import { CONTROL_STAGE_LABELS } from "@/lib/risk-v0/action-status";
 // 위험성평가 v0 표준 서식 사양 — k-labor make_xlsx_from_spec_bytes 에 넘길 spec(JSON)만 만든다(사양 §3).
 // 파일은 여기서 만들지 않는다. 원값(raw)은 글자 그대로, 허용 여부는 사람이 정한 값만 싣는다.
 import type { FillValue, MeetingStatus, XlsxSpec, XlsxSpecColumn, XlsxSpecSheet } from "@/lib/risk-v0/office-contract";
-import { anchorText, type RiskV0Acceptable, type RiskV0ControlStage, type RiskV0Row } from "@/lib/risk-v0/row";
+import { anchorText, type RiskV0Acceptable, type RiskV0Row } from "@/lib/risk-v0/row";
 import { SCALE_IDS, getScale, gradeOf, type ScaleId } from "@/lib/risk-v0/scale-registry";
 
 export const V0_SHEET_NAMES = [
@@ -28,13 +29,6 @@ const ACCEPTABLE_LABELS: Readonly<Record<RiskV0Acceptable, string>> = {
   unacceptable: "허용 불가",
   conditional: "조건부 허용",
   unknown: "미정"
-};
-
-const CONTROL_STAGE_LABELS: Readonly<Record<RiskV0ControlStage, string>> = {
-  elimination: "① 제거·대체",
-  engineering: "② 공학적",
-  administrative: "③ 관리적",
-  ppe: "④ 개인보호구"
 };
 
 const RAW_KEY_LABELS: Readonly<Record<string, string>> = {

@@ -2,14 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { ACTION_STATUS_LABELS, type ActionStatus } from "@/lib/risk-v0/action-status";
-import { PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
+import { CONTROL_STAGE_LABELS, type ControlStage, ACTION_STATUS_LABELS, type ActionStatus } from "@/lib/risk-v0/action-status";
+import { COURSE_LABEL, PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
 import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
-import { ACCEPTABLE_OPTIONS, acceptableLabel, ASSESSMENT_TYPE_LABEL, ASSESSMENT_TYPES, buildResultCards, cycleLabelPlaceholder, cycleOptionText, DEFAULT_ASSESSMENT_TYPE, defaultCycleLabel, newCycleRequest, placeOf, readingChecks, remainingOf, resultSummary, TARGET_LABEL, usageWarningCount, type AssessmentType } from "@/lib/risk-v0/result-view";
+import { ASSESSMENT_TYPE_LABEL, ASSESSMENT_TYPES, buildResultCards, cycleLabelPlaceholder, cycleOptionText, DEFAULT_ASSESSMENT_TYPE, defaultCycleLabel, newCycleRequest, placeOf, readingChecks, remainingOf, resultSummary, TARGET_LABEL, usageWarningCount, type AssessmentType } from "@/lib/risk-v0/result-view";
 import { TARGET_KEYS, type TargetKey } from "@/lib/risk-v0/sheet-binding";
 import type { RecordTrace } from "@/lib/risk-v0/trial-records";
 import type { RiskV0Acceptable } from "@/lib/risk-v0/row";
-import { suggestScale, type ScaleView } from "@/lib/risk-v0/scale-spec";
+import { suggestScale, type ScaleBoundary, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import { READ_FAIL_NEXT, readFailReason } from "@/lib/risk-v0/usage-reasons";
 import { funnelClock, usageSessionId, type UsagePayload } from "@/lib/risk-v0/usage-client";
 import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
@@ -20,7 +20,7 @@ import { RiskAfterDownload } from "./RiskAfterDownload";
 import { RiskReadingChecks, RiskResultBoard } from "./RiskFindingList";
 import { RiskHazardSuggestPanel } from "./RiskHazardSuggestPanel";
 import { RiskSampleTrial } from "./RiskSampleTrial";
-import { RowRiskEditor, ScalePicker, type RiskSave, type ScaleChoice, type ScaleOptions } from "./RiskScaleInputs";
+import { AcceptanceInput, CycleCriteriaInput, CycleScalePicker, ControlStageInput, RowRiskEditor, ScalePicker, type RiskSave, type ScaleChoice, type ScaleOptions } from "./RiskScaleInputs";
 import { RiskSheetPreview, type PreviewFocus } from "./RiskSheetPreview";
 import { RiskWorkflowMenu, riskWorkflowSteps, type RiskWorkflowStep } from "./RiskWorkflowMenu";
 
@@ -66,9 +66,9 @@ type BindingView = { sheet: string; columns: Column[]; rowClassification?: {
   outside?: RowRef[]; excluded?: RowRef[]; sourceCriteria?: Proposal["sourceCriteria"]; recordTraces?: RecordTrace[]; recordScanLimited?: boolean;
 } };
 type Quality = { policy: "reason" | "block"; summary: { required: number; warning: number }; findings: Finding[] };
-type ActionItem = { id: string; assessment_id: string; measure: string; owner: string; due_on: string | null; status: ActionStatus; allowedNext: ActionStatus[]; events: unknown[] };
+type ActionItem = { id: string; assessment_id: string; measure: string; control_stage: ControlStage | null; owner: string; due_on: string | null; status: ActionStatus; allowedNext: ActionStatus[]; events: unknown[] };
 type ParticipationItem = { id: string; stage: string; method: string; held_at: string; participant_count: number; participant_roles: string; note?: string };
-type SharingItem = { id: string; timing: string; method: string; shared_at: string; audience: string; audience_count: number | null; evidence_refs?: string[] };
+type SharingItem = { id: string; timing: string; method: string; shared_at: string; audience: string; audience_count: number | null; method_detail?: string; note?: string; for_new_or_changed_workers: boolean; evidence_refs?: string[] };
 
 // 회의 결정(FR-06) — 013 ra_decisions.status 네 값. 허용 여부와는 따로 입력한다(결정에서 허용 여부를 추론하지 않는다).
 const DECISION_STATUSES = [
@@ -81,6 +81,8 @@ const MEETING_KINDS = [
   { key: "pre", label: "사전 회의" },
   { key: "final", label: "최종 회의" }
 ] as const;
+
+const EMPTY_SHARE = { timing: SHARING_TIMINGS[0].key as string, method: SHARING_METHODS[0].key as string, sharedAt: "", audience: "", audienceCount: "", evidence: "", forNewOrChangedWorkers: false, methodDetail: "", course: "", instructorRole: "", materialId: "" };
 
 const labelOf = (list: readonly { key: string; label: string }[], key: string) => list.find((x) => x.key === key)?.label ?? key;
 // 저장된 시각(UTC)을 KST 날짜로 보인다 — 날짜만 넣은 값은 KST 0시로 저장된다
@@ -183,7 +185,6 @@ export function RiskLedgerWorkspace() {
   const [dataStart, setDataStart] = useState(0);
   const [dataEnd, setDataEnd] = useState(0);
   const [columns, setColumns] = useState<Column[]>([]);
-  const [cycleChoice, setCycleChoice] = useState<ScaleChoice | null>(null);
   const [scaleOptions, setScaleOptions] = useState<ScaleOptions | null>(null);
   const [cycleScales, setCycleScales] = useState<ScaleView[]>([]);
   const [saveResult, setSaveResult] = useState<string>("");
@@ -200,12 +201,12 @@ export function RiskLedgerWorkspace() {
   const [quality, setQuality] = useState<Quality | null>(null);
   const [overrideReason, setOverrideReason] = useState("");
   const [actions, setActions] = useState<ActionItem[]>([]);
-  const [actionDraft, setActionDraft] = useState({ assessmentId: "", measure: "", owner: "", dueOn: "" });
+  const [actionDraft, setActionDraft] = useState({ assessmentId: "", measure: "", controlStage: "", owner: "", dueOn: "" });
   const [eventDraft, setEventDraft] = useState({ evidence: "", checkedBy: "", checkedOn: "" });
   const [participation, setParticipation] = useState<ParticipationItem[]>([]);
   const [sharing, setSharing] = useState<SharingItem[]>([]);
   const [partDraft, setPartDraft] = useState({ stage: PARTICIPATION_STAGES[0].key as string, method: PARTICIPATION_METHODS[0].key as string, heldAt: "", participantCount: "", participantRoles: "", workerRepParticipated: "", note: "", workerRepRequested: "", methodDetail: "" });
-  const [shareDraft, setShareDraft] = useState({ timing: SHARING_TIMINGS[0].key as string, method: SHARING_METHODS[0].key as string, sharedAt: "", audience: "", audienceCount: "", evidence: "", forNewOrChangedWorkers: false, methodDetail: "" });
+  const [shareDraft, setShareDraft] = useState(EMPTY_SHARE);
   // 확정 전 기록 칸 — 실시 시기·담당자(시행규칙 제37조의4제1항제1호). 저장은 PATCH cycles(빈 칸 = 지움이라 회차 값을 먼저 채워 둔다)
   const [recordDraft, setRecordDraft] = useState({ conductedFrom: "", conductedTo: "", personInCharge: "" });
   const [decisionList, setDecisionList] = useState<DecisionItem[]>([]);
@@ -334,12 +335,12 @@ export function RiskLedgerWorkspace() {
   }
 
   // 허용 여부는 사람이 행마다 정한다(척도 값·회의 결정에서 추론하지 않는다 — FR-06)
-  async function setAcceptable(row: Assessment, acceptable: Acceptable) {
+  async function setAcceptable(row: Assessment, acceptable: Acceptable, condition: string) {
     if (!scope) return;
     await run("acceptable", async () => {
-      await call("PATCH", `assessments/${row.id}`, { ...scope, acceptable });
+      const { assessment } = await call<{ assessment: Assessment }>("PATCH", `assessments/${row.id}`, { ...scope, acceptable, fields: { acceptanceCondition: condition } });
       setDownload(null);
-      setAssessments((all) => all.map((a) => (a.id === row.id ? { ...a, acceptable } : a)));
+      setAssessments((all) => all.map((a) => (a.id === row.id ? { ...a, ...assessment } : a)));
       await refreshLifecycle();
     });
   }
@@ -357,7 +358,17 @@ export function RiskLedgerWorkspace() {
     });
   }
 
-  async function applyCycleScale() {
+  async function saveCriteria(scale: ScaleView, boundary: ScaleBoundary) {
+    if (!scope || !cycleId || !scale.id) return;
+    await run("criteria", async () => {
+      await call("PATCH", `scales/${scale.id}`, { ...scope, cycleId, boundary });
+      await refreshAssessments();
+      await refreshLifecycle();
+      setMessage({ tone: "ok", text: "회차 판단 기준을 저장했습니다." });
+    });
+  }
+
+  async function applyCycleScale(cycleChoice: ScaleChoice) {
     if (!scope || !cycleId || !cycleChoice) return;
     await run("cycle-scale", async () => {
       const data = await call<{ scale: ScaleView; updated: number }>("POST", "cycle-scale", { ...scope, cycleId, choice: cycleChoice });
@@ -390,12 +401,11 @@ export function RiskLedgerWorkspace() {
     setCompletedOn("");
     setTbmDate("");
     setEduCourse("regular");
-    setActionDraft({ assessmentId: "", measure: "", owner: "", dueOn: "" });
+    setActionDraft({ assessmentId: "", measure: "", controlStage: "", owner: "", dueOn: "" });
     setEventDraft({ evidence: "", checkedBy: "", checkedOn: "" });
     setDecisionDraft({ meetingKind: "final", meetingOn: "", assessmentId: "", status: "adopted", decision: "", confirmedByName: "", basis: "" });
     setPartDraft({ stage: PARTICIPATION_STAGES[0].key, method: PARTICIPATION_METHODS[0].key, heldAt: "", participantCount: "", participantRoles: "", workerRepParticipated: "", note: "", workerRepRequested: "", methodDetail: "" });
-    setShareDraft({ timing: SHARING_TIMINGS[0].key, method: SHARING_METHODS[0].key, sharedAt: "", audience: "", audienceCount: "", evidence: "", forNewOrChangedWorkers: false, methodDetail: "" });
-    setCycleChoice(null);
+    setShareDraft(EMPTY_SHARE);
     setDraftVersion((version) => version + 1);
   }
 
@@ -472,7 +482,7 @@ export function RiskLedgerWorkspace() {
     if (!scope || !cycleId) return;
     await run("action", async () => {
       await call("POST", "actions", { ...scope, ...actionDraft });
-      setActionDraft({ assessmentId: "", measure: "", owner: "", dueOn: "" });
+      setActionDraft({ assessmentId: "", measure: "", controlStage: "", owner: "", dueOn: "" });
       await refreshLifecycle();
     });
   }
@@ -500,7 +510,10 @@ export function RiskLedgerWorkspace() {
   async function addSharing() {
     if (!scope || !cycleId) return;
     await run("sharing", async () => {
-      await call("POST", "sharing", { ...scope, cycleId, ...shareDraft, evidenceRefs: shareDraft.evidence.split(",").map((entry) => entry.trim()).filter(Boolean), audienceCount: shareDraft.audienceCount === "" ? null : Number(shareDraft.audienceCount) });
+      const { course, instructorRole, materialId, ...record } = shareDraft;
+      const education = record.method === "safety_education" ? { course, instructorRole, materialId } : {};
+      await call("POST", "sharing", { ...scope, cycleId, ...record, ...education, evidenceRefs: shareDraft.evidence.split(",").map((entry) => entry.trim()).filter(Boolean), audienceCount: shareDraft.audienceCount === "" ? null : Number(shareDraft.audienceCount) });
+      setShareDraft(EMPTY_SHARE);
       sendUsage(scope, "share", { personCount: shareDraft.audienceCount === "" ? undefined : Number(shareDraft.audienceCount), cycleId });
       await refreshLifecycle();
     });
@@ -905,6 +918,13 @@ export function RiskLedgerWorkspace() {
             {hasRows ? (
               <section className={styles.block}>
                 <h3>평가표({assessments.length}행)</h3>
+                {cycleScales.filter((scale) => assessments.some((row) => row.scaleId === scale.id)).map((scale) =>
+                  <CycleCriteriaInput key={`${scale.id}:${JSON.stringify(scale.acceptableBoundary)}`} scale={scale}
+                    disabled={Boolean(busy)} readOnly={cycle?.status === "confirmed"} onSave={(boundary) => void saveCriteria(scale, boundary)} />)}
+                {!assessments.some((row) => row.scaleId) && <>
+                  <p>이 회차에 적용한 척도가 없습니다.</p>
+                  {cycle?.status === "draft" && <CycleScalePicker key={cycleId} options={scaleOptions} disabled={Boolean(busy)} onApply={applyCycleScale} />}
+                </>}
                 <p>평가 종류 · {ASSESSMENT_TYPE_LABEL[cycle?.assessment_type as AssessmentType] ?? "미확인"}</p>
                 {bindings.map((binding) => <div key={binding.sheet}>
                   <p>{binding.sheet} · 실제 위험 문장 열 {binding.columns.find((column) => column.target === "field:hazard")?.col ?? "미확인"}</p>
@@ -990,13 +1010,10 @@ export function RiskLedgerWorkspace() {
                           <td>{a.fields.hazard}</td>
                           <td>{cellText(a.scale.riskLevel)}</td>
                           <td>
-                            {cycle.status !== "confirmed" ? (
-                              <select aria-label={`${a.anchorRow ?? "추가"}행 허용 여부`} value={a.acceptable} onChange={(e) => void setAcceptable(a, e.target.value as Acceptable)} disabled={Boolean(busy)}>
-                                {ACCEPTABLE_OPTIONS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
-                              </select>
-                            ) : (
-                              acceptableLabel(a.acceptable)
-                            )}
+                            <AcceptanceInput key={JSON.stringify([a.acceptable, a.fields.acceptanceCondition])}
+                              label={`${a.anchorRow ?? "추가"}행 허용 여부`} value={a.acceptable} condition={a.fields.acceptanceCondition ?? ""}
+                              readOnly={cycle.status === "confirmed"} disabled={Boolean(busy)}
+                              onSave={(value, condition) => void setAcceptable(a, value, condition)} />
                           </td>
                           <td>{a.fields.owner}</td>
                           <td className={styles.mono}>{a.hazardId ? a.hazardId.slice(0, 8) : <span className={styles.muted}>확정 때 발급</span>}</td>
@@ -1016,10 +1033,7 @@ export function RiskLedgerWorkspace() {
                       {assessments.some((a) => !a.scaleId) ? ` · 척도 없는 행 ${assessments.filter((a) => !a.scaleId).length}` : ""}
                     </p>
                     {cycle.status !== "confirmed" ? (
-                      <div className={styles.bar}>
-                        <ScalePicker label="척도 바꾸기(이 회차 모든 행)" options={scaleOptions} onChoice={setCycleChoice} testId="cycle-scale" />
-                        <button type="button" onClick={applyCycleScale} disabled={!cycleChoice || Boolean(busy)}>이 회차 모든 행에 척도 적용</button>
-                      </div>
+                      <CycleScalePicker testId="cycle-scale" options={scaleOptions} disabled={Boolean(busy)} onApply={applyCycleScale} />
                     ) : null}
                     {cycle.status !== "confirmed"
                       ? assessments.map((a) => (
@@ -1102,15 +1116,18 @@ export function RiskLedgerWorkspace() {
                   <div className={styles.bar}>
                     <label className={styles.field}>
                       <span>대상 행</span>
-                      <select value={actionDraft.assessmentId} onChange={(e) => setActionDraft({ ...actionDraft, assessmentId: e.target.value })}>
+                      <select value={actionDraft.assessmentId} onChange={(e) => setActionDraft({ ...actionDraft, assessmentId: e.target.value, measure: "", controlStage: "" })}>
                         <option value="">고르십시오</option>
                         {assessments.map((a) => <option key={a.id} value={a.id}>{a.anchorRow ?? "추가"}행 · {cellText(a.fields.hazard)}</option>)}
                       </select>
                     </label>
+                    <ControlStageInput source={assessments.find((row) => row.id === actionDraft.assessmentId)?.fields.controlMeasure ?? ""} value={actionDraft.controlStage}
+                      onStage={(controlStage) => setActionDraft({ ...actionDraft, controlStage })}
+                      onProposal={(proposal) => setActionDraft({ ...actionDraft, ...proposal })} />
                     <label className={styles.field}><span>감소대책</span><input value={actionDraft.measure} onChange={(e) => setActionDraft({ ...actionDraft, measure: e.target.value })} /></label>
                     <label className={styles.field}><span>담당</span><input value={actionDraft.owner} onChange={(e) => setActionDraft({ ...actionDraft, owner: e.target.value })} /></label>
                     <label className={styles.field}><span>완료 예정일</span><input type="date" value={actionDraft.dueOn} onChange={(e) => setActionDraft({ ...actionDraft, dueOn: e.target.value })} /></label>
-                    <button type="button" onClick={addAction} disabled={!actionDraft.assessmentId || !actionDraft.measure.trim() || Boolean(busy)}>조치 추가</button>
+                    <button type="button" onClick={addAction} disabled={!actionDraft.assessmentId || !actionDraft.measure.trim() || !actionDraft.controlStage || Boolean(busy)}>조치 추가</button>
                   </div>
                 ) : null}
                 {actions.length ? (
@@ -1123,7 +1140,7 @@ export function RiskLedgerWorkspace() {
                     <ul className={styles.findings}>
                       {actions.map((a) => (
                         <li key={a.id}>
-                          <strong>{ACTION_STATUS_LABELS[a.status]}</strong> · {a.measure} · {a.owner || "담당 없음"} · {a.due_on ?? "기한 없음"} · 이력 {a.events.length}
+                          <strong>{ACTION_STATUS_LABELS[a.status]}</strong> · {a.measure} · {a.control_stage ? CONTROL_STAGE_LABELS[a.control_stage] : "단계 미기재"} · {a.owner || "담당 없음"} · {a.due_on ?? "기한 없음"} · 이력 {a.events.length}
                           <div className={styles.bar}>
                             {a.allowedNext.map((s) => <button key={s} type="button" onClick={() => void moveAction(a, s)} disabled={Boolean(busy)}>{ACTION_STATUS_LABELS[s]}(으)로</button>)}
                           </div>
@@ -1200,17 +1217,27 @@ export function RiskLedgerWorkspace() {
                       {SHARING_METHODS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                     </select>
                   </label>
-                  <label className={styles.field}><span>일자</span><input type="date" value={shareDraft.sharedAt} onChange={(e) => setShareDraft({ ...shareDraft, sharedAt: e.target.value })} /></label>
+                  {shareDraft.method === "safety_education" && <>
+                    <label className={styles.field}><span>실시한 교육 종류</span>
+                      <select value={shareDraft.course} onChange={(e) => setShareDraft({ ...shareDraft, course: e.target.value })}>
+                        <option value="">고르십시오</option>
+                        {Object.entries(COURSE_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                      </select>
+                    </label>
+                    <label className={styles.field}><span>교육자 역할</span><input maxLength={200} value={shareDraft.instructorRole} onChange={(e) => setShareDraft({ ...shareDraft, instructorRole: e.target.value })} /></label>
+                    <label className={styles.field}><span>사용 교안 파일 ID</span><input maxLength={480} value={shareDraft.materialId} onChange={(e) => setShareDraft({ ...shareDraft, materialId: e.target.value })} /></label>
+                  </>}
+                  <label className={styles.field}><span>{shareDraft.method === "safety_education" ? "교육일" : "공유일"}</span><input type="date" value={shareDraft.sharedAt} onChange={(e) => setShareDraft({ ...shareDraft, sharedAt: e.target.value })} /></label>
                   <label className={styles.field}><span>대상(직무·부서)</span><input value={shareDraft.audience} onChange={(e) => setShareDraft({ ...shareDraft, audience: e.target.value })} /></label>
                   <label className={styles.field}><span>인원</span><input type="number" min={0} value={shareDraft.audienceCount} onChange={(e) => setShareDraft({ ...shareDraft, audienceCount: e.target.value })} /></label>
                   <label className={styles.field}><span>공유 증빙 위치(쉼표로 구분)</span><input value={shareDraft.evidence} onChange={(e) => setShareDraft({ ...shareDraft, evidence: e.target.value })} /></label>
                   {shareDraft.method === "other_explicit" ? <label className={styles.field}><span>공유 방법 설명</span><input value={shareDraft.methodDetail} onChange={(e) => setShareDraft({ ...shareDraft, methodDetail: e.target.value })} /></label> : null}
-                  <label><input type="checkbox" checked={shareDraft.forNewOrChangedWorkers} onChange={(e) => setShareDraft({ ...shareDraft, forNewOrChangedWorkers: e.target.checked })} /> 신규·작업 변경 근로자 대상</label>
-                  <button type="button" onClick={addSharing} disabled={!shareDraft.sharedAt || !shareDraft.audience.trim() || Boolean(busy)}>공유 기록 추가</button>
+                  <label><input type="checkbox" checked={shareDraft.forNewOrChangedWorkers} onChange={(e) => setShareDraft({ ...shareDraft, forNewOrChangedWorkers: e.target.checked })} /> 신규 채용·작업 변경 근로자에게 공유함</label>
+                  <button type="button" onClick={addSharing} disabled={!shareDraft.sharedAt || !shareDraft.audience.trim() || (shareDraft.method === "safety_education" && (!shareDraft.course || !shareDraft.instructorRole.trim() || Number(shareDraft.audienceCount) < 1)) || Boolean(busy)}>{shareDraft.method === "safety_education" ? "교육 실시 기록 추가" : "공유 기록 추가"}</button>
                 </div>
                 <ul className={styles.findings}>
                   {participation.map((p) => <li key={p.id}>참여 · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {kstDate(p.held_at)} · {p.participant_count}명 {p.participant_roles} · {p.note || "증빙 위치 미기재"}</li>)}
-                  {sharing.map((s) => <li key={s.id}>공유 · {labelOf(SHARING_TIMINGS, s.timing)} · {labelOf(SHARING_METHODS, s.method)} · {kstDate(s.shared_at)} · {s.audience} {s.audience_count ?? "-"}명 · {s.evidence_refs?.join(", ") || "증빙 위치 미기재"}</li>)}
+                  {sharing.map((s) => <li key={s.id}>공유 · {labelOf(SHARING_TIMINGS, s.timing)} · {labelOf(SHARING_METHODS, s.method)} · {s.method_detail && <>{s.method_detail} · </>}{kstDate(s.shared_at)} · {s.audience} {s.audience_count ?? "-"}명{s.note && ` · ${s.note}`}{s.for_new_or_changed_workers && " · 신규 채용·작업 변경 근로자 공유"} · {s.evidence_refs?.join(", ") || "증빙 위치 미기재"}</li>)}
                 </ul>
               </section>
             ) : null}
@@ -1266,9 +1293,7 @@ export function RiskLedgerWorkspace() {
                     <label className={styles.field}><span>작업일</span><input type="date" value={tbmDate} onChange={(e) => setTbmDate(e.target.value)} /></label>
                     <button type="button" onClick={() => exportTbm()} disabled={Boolean(busy) || !tbmDate}>TBM 카드 PPT</button>
                     <select value={eduCourse} onChange={(e) => setEduCourse(e.target.value as typeof eduCourse)} aria-label="교육 종류">
-                      <option value="regular">정기교육</option>
-                      <option value="hire">채용 시 교육</option>
-                      <option value="change">작업내용 변경 시 교육</option>
+                      {Object.entries(COURSE_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                     </select>
                     <button type="button" onClick={() => exportEducation()} disabled={Boolean(busy) || !tbmDate} title="교육일은 위 작업일 칸의 날짜를 쓴다">교육 교안 PPT</button>
                     {meetingDownload ? <a href={meetingDownload.url} className={styles.download}>PPT 내려받기</a> : null}

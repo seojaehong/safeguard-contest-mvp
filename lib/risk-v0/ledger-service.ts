@@ -9,7 +9,7 @@
 import { ACTION_TRANSITIONS, CONTROL_STAGES, transitionError } from "@/lib/risk-v0/action-status";
 import { artifactPath, assertStoragePath, sourcePath, type RiskFileStore } from "@/lib/risk-v0/file-store";
 import { matchHazardIds, type IdMatchResult } from "@/lib/risk-v0/id-match";
-import { nameKeysIn, parseParticipation, parseSharing } from "@/lib/risk-v0/legal-records";
+import { COURSE_LABEL, nameKeysIn, parseParticipation, parseSharing } from "@/lib/risk-v0/legal-records";
 import { assertLedgerScope, LedgerScopeError, type LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
 import { LedgerStoreError, type AssessmentRow, type BindingRow, type ActionRow, type CycleRow, type DecisionRow, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
 import type { ExtractXlsxRowsResult, FillHiddenColumns, FillXlsxData, InspectXlsxData, XlsxRaw, XlsxSheetInfo } from "@/lib/risk-v0/office-contract";
@@ -42,7 +42,7 @@ import { buildMeetingSnapshot } from "@/lib/risk-v0/meeting-snapshot";
 import { buildTbmSnapshot } from "@/lib/risk-v0/tbm-snapshot";
 import { RISK_V0_ACCEPTABLE } from "@/lib/risk-v0/row";
 import { SCALE_IDS, isScaleId } from "@/lib/risk-v0/scale-registry";
-import { applyRiskInput, BUILTIN_SPECS, shapeOf, specFromRow, validateCustomScale, viewOf, type CustomScaleInput, type ScaleSpec, type ScaleView } from "@/lib/risk-v0/scale-spec";
+import { boundaryGrades, type GradeManagement, type ScaleBoundary, applyRiskInput, BUILTIN_SPECS, shapeOf, specFromRow, validateCustomScale, viewOf, type CustomScaleInput, type ScaleSpec, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import type { Json } from "@/lib/supabase-admin";
 
 export type RunOfficeJob = <T>(request: OfficeJobRequest) => Promise<OfficeJobSuccess<T>>;
@@ -631,6 +631,41 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     },
 
     /** 회차 척도 정하기 — 이 회차의 모든 행에 건다. 원값은 그대로 두고, 새 척도 범위 밖 원값은 품질 점검(RQ-R05)이 알린다 */
+    async updateScaleBoundary(userId: string, scope: Scope, cycleId: string, id: string, input: unknown) {
+      await guard(userId, scope);
+      await draftCycle(scope, cycleId);
+      const row = (await store.listScales(scope, cycleId)).find((item) => item.id === id) ?? notFound("척도");
+      const spec = specFromRow(row);
+      const validGrades = new Set(boundaryGrades(spec));
+      const invalid = () => new LedgerServiceError(400, "BAD_SCALE", "척도의 등급과 관리기준 입력을 확인해 주세요.");
+      if (!isRecord(input)) throw invalid();
+      const boundary: ScaleBoundary = {};
+      for (const key of ["acceptableGrades", "conditionalGrades"] as const) {
+        const grades = input[key];
+        if (grades === undefined) continue;
+        if (!Array.isArray(grades) || !grades.every((grade) => typeof grade === "string" && validGrades.has(grade))) throw invalid();
+        boundary[key] = [...new Set<string>(grades)];
+      }
+      if (boundary.acceptableGrades?.some((grade) => boundary.conditionalGrades?.includes(grade))) throw invalid();
+      if (input.maxAcceptableScore !== undefined) {
+        if (typeof input.maxAcceptableScore !== "number" || !Number.isFinite(input.maxAcceptableScore) ||
+          (spec.formula !== "sum" && spec.formula !== "product") || boundary.acceptableGrades?.length) throw invalid();
+        boundary.maxAcceptableScore = input.maxAcceptableScore;
+      }
+      if (input.management !== undefined) {
+        if (!Array.isArray(input.management) || input.management.length > validGrades.size) throw invalid();
+        const seen = new Set<string>();
+        boundary.management = input.management.map((entry: unknown): GradeManagement => {
+          if (!isRecord(entry) || typeof entry.grade !== "string" || !validGrades.has(entry.grade) || seen.has(entry.grade)) throw invalid();
+          const { deadline, work, approver } = entry;
+          if (typeof deadline !== "string" || typeof work !== "string" || typeof approver !== "string") throw invalid();
+          seen.add(entry.grade);
+          return { grade: entry.grade, deadline: deadline.trim(), work: work.trim(), approver: approver.trim() };
+        });
+      }
+      return { scale: scaleView(await store.updateScaleBoundary(scope, cycleId, id, boundary).catch((error) => { throw storeErrorToService(error); })) };
+    },
+
     async setCycleScale(userId: string, scope: Scope, input: { cycleId: string; choice: unknown }) {
       await guard(userId, scope);
       await draftCycle(scope, input.cycleId);
@@ -1338,9 +1373,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       await guard(userId, scope);
       const educationDate = String(input.educationDate ?? "").trim();
       if (!ISO_DATE.test(educationDate)) throw new LedgerServiceError(400, "BAD_INPUT", "교육일은 YYYY-MM-DD");
-      const COURSE_LABEL = { regular: "정기교육", hire: "채용 시 교육", change: "작업내용 변경 시 교육" } as const;
       const course = String(input.course ?? "") as keyof typeof COURSE_LABEL;
-      if (!(course in COURSE_LABEL)) throw new LedgerServiceError(400, "BAD_INPUT", "교육 종류는 regular·hire·change");
+      if (!Object.hasOwn(COURSE_LABEL, course)) throw new LedgerServiceError(400, "BAD_INPUT", "교육 종류는 regular·hire·change");
       const cycle = await cycleIn(scope, input.cycleId);
       const prev = cycle.previous_cycle_id ? await cycleIn(scope, cycle.previous_cycle_id) : null;
       const [rows, scales, prevRows, prevScales] = await Promise.all([

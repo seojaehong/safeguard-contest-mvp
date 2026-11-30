@@ -218,6 +218,7 @@ export interface LedgerStore {
     cycleId: string,
     patch: { measures_completed_on: string; confirmed_by: string; confirmed_by_name: string; confirm_quality: Json; confirm_reason: string | null }
   ): Promise<CycleRow>;
+  updateScaleBoundary(scope: Scope, cycleId: string, id: string, boundary: Json): Promise<ScaleRow>;
   insertScaleRow(scope: Scope, row: { cycle_id: string; scale_key: string; name: string; method: string; formula: ScaleRow["formula"]; axes: Json; matrix: Json | null; bands: Json; grade_labels: string[]; acceptable_boundary: Json | null }): Promise<{ id: string }>;
   insertAction(scope: Scope, row: CycleInsert<Pick<ActionRow, "id" | "organization_id" | "site_id" | "created_at" | "cycle_id" | "assessment_id" | "previous_action_id" | "measure" | "control_stage" | "owner" | "due_on" | "note">> & { created_by: string }): Promise<ActionRow>;
   getAction(scope: Scope, id: string): Promise<ActionRow | null>;
@@ -443,6 +444,12 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       const { data, error } = await client.from("ra_artifacts").insert(withScope(scope, row)).select("*").single();
       if (error) fail("발행 파일 기록", error);
       return data as ArtifactRow;
+    },
+    async updateScaleBoundary(scope, cycleId, id, boundary) {
+      const { data, error } = await client.from("ra_scales").update({ acceptable_boundary: boundary })
+        .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId).eq("cycle_id", cycleId).eq("id", id).select("*").single();
+      if (error) fail("판단 기준 저장", error);
+      return data as ScaleRow;
     },
     async insertScaleRow(scope, row) {
       const { data, error } = await client.from("ra_scales").insert(withScope(scope, row)).select("id").single();

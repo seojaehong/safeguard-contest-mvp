@@ -31,6 +31,7 @@ export const LEDGER_FIELDS = [
   "due",
   // 확인주기(매일·작업 전 등) — 기한(due)과 다른 칸. 전용 칸이 없어 raw_values.extra 에 둔다
   "checkCycle",
+  "acceptanceCondition",
   "completedDate",
   "verificationChecker",
   "verificationDate"

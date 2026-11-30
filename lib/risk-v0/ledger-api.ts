@@ -127,6 +127,8 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         return { status: 200, body: { ok: true, ...(await service.listRecords(userId, scopeOf(query), str(query.cycleId))) } };
       case "GET decisions":
         return { status: 200, body: { ok: true, ...(await service.listDecisions(userId, scopeOf(query), str(query.cycleId))) } };
+      case "PATCH scales/:id":
+        return { status: 200, body: { ok: true, ...(await service.updateScaleBoundary(userId, scopeOf(body), str(body.cycleId), id, body.boundary)) } };
       case "GET scales":
         return { status: 200, body: { ok: true, ...(await service.listScaleOptions(userId, scopeOf(query), str(query.cycleId))) } };
       case "POST cycle-scale":

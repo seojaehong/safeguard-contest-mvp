@@ -296,6 +296,12 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
       for (const row of rows) Object.assign(row, { scale_id: scaleId, method });
       return rows.length;
     },
+    async updateScaleBoundary(scope, cycleId, id, boundary) {
+      const row = (await this.listScales(scope, cycleId)).find((scale) => scale.id === id);
+      if (!row) throw new Error("척도 없음");
+      row.acceptable_boundary = boundary;
+      return row;
+    },
     async insertScaleRow(scope, row) {
       if (scales.some((s) => s.cycle_id === row.cycle_id && s.scale_key === row.scale_key)) throw new LedgerStoreError("23505", "중복");
       const scale = { ...row, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId } as ScaleRow & { organization_id: string; site_id: string };

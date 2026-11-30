@@ -461,3 +461,22 @@ describe("법정 기록(FR-13) — 참여·공유, 역할·인원수만", () => 
     expect((await ctx.api(USER_A, "POST", "sharing", { ...body, cycleId: randomUUID() })).status).toBe(404);
   });
 });
+
+describe("B7 교육 실시 기록", () => {
+  it("교육일·종류·대상·인원·교육자·교안을 회차에서 다시 읽고 신규 근로자 공유를 점검한다", async () => {
+    const ctx = setup();
+    const cycleId = await newCycle(ctx, "합성 회차");
+    const query = `${QA}&cycleId=${cycleId}`;
+    const body = { ...A, cycleId, timing: "before", method: "safety_education", sharedAt: "2026-11-25",
+      course: "hire", instructorRole: "교육 담당", materialId: "합성-교안-01", audience: "설비 작업자",
+      audienceCount: 3, forNewOrChangedWorkers: true, evidenceRefs: ["합성 실시 일지"] };
+    expect((await ctx.api(USER_A, "POST", "sharing", { ...body, instructorRole: " " })).status).toBe(400);
+    expect((await ctx.api(USER_A, "POST", "sharing", body)).status).toBe(201);
+    expect((await ctx.api(USER_A, "GET", "records", {}, query)).body.sharing).toMatchObject([{
+      cycle_id: cycleId, method_detail: "채용 시 교육", shared_at: expect.stringContaining("2026-11-25"),
+      audience: "설비 작업자", audience_count: 3, note: "교육자 역할 · 교육 담당", for_new_or_changed_workers: true,
+      evidence_refs: ["합성 실시 일지", "사용 교안 · 합성-교안-01"]
+    }]);
+    expect(ruleIds((await ctx.api(USER_A, "GET", "quality", {}, query)).body).has("RQ-S03")).toBe(false);
+  });
+});

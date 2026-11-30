@@ -12,6 +12,8 @@ export type ScaleFormula = "product" | "sum" | "matrix";
 export type ScaleShape = "frequency_severity" | "level" | "none" | "unregistered";
 export type ScaleValue = string | number;
 export type ScaleAxisSpec = { key: "likelihood" | "severity" | "riskLevel"; label: string; values: ScaleValue[] };
+export type GradeManagement = { grade: string; deadline: string; work: string; approver: string };
+export type ScaleBoundary = { acceptableGrades?: string[]; maxAcceptableScore?: number; conditionalGrades?: string[]; management?: GradeManagement[] };
 export type ScaleBand = { min: number; max: number; grade: string };
 
 /** ra_scales 한 행을 화면·서버가 같이 쓰는 모양으로 */
@@ -27,7 +29,7 @@ export type ScaleSpec = {
   matrix: Record<string, Record<string, string>> | null;
   gradeLabels: string[];
   /** conditionalGrades = 허용 여부가 조건에 달린 등급(경계 표시를 비운다 — 사람이 판단) */
-  acceptableBoundary: { acceptableGrades?: string[]; maxAcceptableScore?: number; conditionalGrades?: string[] } | null;
+  acceptableBoundary: ScaleBoundary | null;
 };
 
 export type ScaleView = ScaleSpec & { shape: ScaleShape; builtin: boolean; note: string };
@@ -559,4 +561,10 @@ export function suggestScale(columns: readonly SuggestColumn[]): ScaleSuggestion
   if (words.every((w) => threeLevelGrade(w) !== null)) return { id: "three_level_v1", reason: `위험성 값 ${[...new Set(words)].join("·")}` };
   if (words.every((w) => CHECKLIST_WORDS.has(w))) return { id: "checklist_v1", reason: `점검 결과 값 ${[...new Set(words)].join("·")}` };
   return null;
+}
+
+export function boundaryGrades(spec: ScaleSpec): string[] {
+  const levels = spec.axes.find((axis) => axis.key === "riskLevel")?.values ?? [];
+  return [...new Set([...spec.gradeLabels, ...spec.bands.map((band) => band.grade), ...levels.map(String),
+    ...Object.values(spec.matrix ?? {}).flatMap((row) => Object.values(row))])];
 }
