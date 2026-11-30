@@ -22,5 +22,131 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "작업 화면 디자인 검수 B(design/workspace-polish, #139·#140·#141 위에 병합) — 공유 수신 화면 상태 문구·여백(작업대 폭 82% 유지), 「공유 단계로 이동」 비활성 표시 오류, 근거·증빙·이력 화면 내부 명칭 문구, 「참고 자료 제안」, 언어 단추 중복. 브라우저 매트릭스 미재생성 — 운영 G5 드라이런으로 확인",
     "recordedAt": "2026-11-25"
+  },
+  {
+    "sourceIdentity": "35c4eacf513bdecd06bef5d4788468cb2d0ed2f0a33caaf60074b53a849e6b21",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "위험성평가 원장 수직 조각 화면 /tools/risk-ledger(RiskLedgerWorkspace) 추가 — 기능 플래그 뒤·standaloneToolRoutes 예외, 기존 라우트 화면 변화 없음. 브라우저 매트릭스 미재생성 — 로컬 Playwright 스크린숏으로 확인, 병합 전 재생성",
+    "recordedAt": "2026-11-23"
+  },
+  {
+    "sourceIdentity": "20d58cef94cfa0fb617b052e281cb9167ff85993aa19f652703ee277661423c8",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger(RiskLedgerWorkspace) 6단계 — 품질 점검 목록·확정 사유·조치 상태·참여/공유 입력 추가(플래그 뒤, 기존 라우트 화면 변화 없음). 브라우저 매트릭스 미재생성 — 로컬 Playwright 390px 가로 넘침 없음 확인, 병합 전 재생성",
+    "recordedAt": "2026-11-23"
+  },
+  {
+    "sourceIdentity": "021c7b84dc70f33a4bbd3e62587a4f89ed2468560a5a759ea6bea282ce10a5af",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger(RiskLedgerWorkspace) 확정 단계 입력칸(실시 시기·담당자·행별 허용 여부·회의 결정)·조치 보류 상태(플래그 뒤, 기존 라우트 화면 변화 없음). 브라우저 매트릭스 미재생성 — 로컬 Playwright 390px 가로 넘침 없음 확인, 병합 전 재생성",
+    "recordedAt": "2026-11-23"
+  },
+  {
+    "sourceIdentity": "fe3f9602129cc8afc0aea781714e7989949e4eb21ef994c78b7e1626bec91cab",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger(RiskLedgerWorkspace·RiskScaleInputs) 척도 고르기·행별 위험성 입력·OPS 입력칸(플래그 뒤, 기존 라우트 화면 변화 없음). 브라우저 매트릭스 미재생성 — 로컬 Playwright 390px 가로 넘침 없음 확인(ui-shot --scenario risk), 병합 전 재생성",
+    "recordedAt": "2026-11-24"
+  },
+  {
+    "sourceIdentity": "7a14de9a5177e91258f1e288a8417bee88e8d2a2247eb7d4795911e410540d74",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger 바인딩 척도 기본값 제안 문구(플래그 뒤, 기존 라우트 화면 변화 없음). 브라우저 매트릭스 미재생성 — 로컬 Playwright 390px 가로 넘침 없음 확인(ui-shot --scenario risk), 병합 전 재생성",
+    "recordedAt": "2026-11-24"
+  },
+  {
+    "sourceIdentity": "0628cc79d39d995e7d5f19a56296e8c8e8b6e13c6feb5a70d271dcfef3a9cc4b",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger 열 바인딩 후보에 원장 칸 「확인주기」(checkCycle) 표시 이름 한 줄 — lib/risk-v0 LEDGER_FIELDS 추가에 따른 타입 맞춤(플래그 뒤, 입력칸 추가 없음, 기존 라우트 화면 변화 없음). 브라우저 매트릭스 미재생성 — 브라우저 확인 안 함, 병합 전 재생성",
+    "recordedAt": "2026-11-24"
+  },
+  {
+    "sourceIdentity": "e79735a39b92048467a97fe343fd6affa0a686120aa45965c444877fec97f65f",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger 참고 위험요인 칸(RiskHazardSuggestPanel — 727bdcb9 추천 응답, 근거 조문 링크·중대성 짧은 말) · 열 바인딩 후보 「점검 결과 체크 열」 한 줄(플래그 뒤, 기존 라우트 화면 변화 없음). 브라우저 매트릭스 미재생성 — 원장 흐름 다듬기 커밋에서 로컬 렌더 확인, 병합 전 재생성",
+    "recordedAt": "2026-11-25"
+  },
+  {
+    "sourceIdentity": "c239e0680ac797845f6d2d9cbf8e05b5052786cf9d1c7714d942efae6f3c5bd6",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger 원장 흐름 다듬기(첫 화면 안내·판독 실패 다음 할 일·200행 표 높이) · 내려받은 뒤 1문항·행동 약속(RiskAfterDownload) · 로그인 전 견본 체험(RiskSampleTrial) — 플래그 뒤, 기존 라우트 화면 변화 없음. 브라우저 매트릭스 미재생성 — 로컬 Playwright 1280·390px 가로 넘침 없음 확인(견본 체험·첫 화면·판독 실패·200행), 병합 전 재생성",
+    "recordedAt": "2026-11-25"
+  },
+  {
+    "sourceIdentity": "6f5ac192458b4f899fb60620fc853a42c7c60e378e8156fe2e8eff598c4c9db6",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger 사용성 TOP5(올리면 회차 자동·결과 머리 줄 N → M·점검 항목 칸 위치와 「이 칸 보기」 서식 미리보기·판독 확인 목록) · 견본 체험 같은 목록·미리보기(RiskSampleTrial·RiskFindingList·RiskSheetPreview) — 플래그 뒤, 기존 라우트 화면 변화 없음. 브라우저 매트릭스 미재생성 — 로컬 브라우저로 견본 체험 끝까지 확인, 병합 전 재생성",
+    "recordedAt": "2026-11-25"
+  },
+  {
+    "sourceIdentity": "49a5b22dcc7a2f5a8b7338f4f41c7299661dcf514bf3df2804f98de5b1658670",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger B1-① 회차 만들기 평가 종류 선택(최초·정기·수시·상시)·회차 고르기 칸 종류 표시·자동 회차 이름 종류 반영(RiskLedgerWorkspace) — 플래그 뒤, 기존 라우트 화면 변화 없음. 브라우저 매트릭스 미재생성, 병합 전 재생성",
+    "recordedAt": "2026-11-28"
+  },
+  {
+    "sourceIdentity": "a39d884c427bb6922c2ea509c2ff076331c27f0468cc907c53920c53b4e2524a",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger 허용 여부 고르기 칸에 「조건부 허용」 추가·확정 회차 표시를 공용 이름표(result-view.acceptableLabel)로(RiskLedgerWorkspace) — 플래그 뒤, 기존 라우트 화면 변화 없음. 브라우저 매트릭스 미재생성, 병합 전 재생성",
+    "recordedAt": "2026-11-28"
+  },
+  {
+    "sourceIdentity": "242e65ea01a4c1d19c338eedd403d559ede18a0865147de734acaf753450ce1c",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger 새 회차 이름 칸 예시 문구가 고른 평가 종류를 따름·회차를 만든 뒤 종류를 정기로 되돌림(RiskLedgerWorkspace) — 플래그 뒤, 기존 라우트 화면 변화 없음. 브라우저 매트릭스 미재생성, 병합 전 재생성",
+    "recordedAt": "2026-11-28"
+  },
+  {
+    "sourceIdentity": "081e8411e0285d0fc2a3907eb53ea9569b574ed0fcb745d1a5da9248a8040083",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger 점검 결과 화면 개편 — 공용 RiskResultBoard(남은 확인 N곳·단계 셋·반복 묶음·격자 단계 색·한 장씩 보기·0곳 상태)로 견본 체험(RiskSampleTrial)과 원장 4절(RiskLedgerWorkspace)을 바꿈, RiskSheetPreview 에 칸 표시(marks) — 플래그 뒤, 기존 라우트 화면 변화 없음. 브라우저 매트릭스 미재생성, 병합 전 재생성",
+    "recordedAt": "2026-11-28"
+  },
+  {
+    "sourceIdentity": "ea7c6816cf08c439034a379f85053d45aff7a517c362dbcfd01f8913a042dcea",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "위험성평가 결과 격자와 카드 목록의 폭 및 스크롤 조정. 원본 격자가 없는 원장은 카드 전체 폭 적용. 해당 화면은 로컬 1440·390에서 확인하고 전체 브라우저 매트릭스는 병합 전 재생성.",
+    "recordedAt": "2026-11-29"
+  },
+  {
+    "sourceIdentity": "86669803b308640169db4011b0febba30d37bb1582936294a42a193e743b50d0",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger 기존 서식 작업을 5단계로 재배치하고 개인정보처리방침의 화면 명칭을 맞춤. 위험성평가 흐름은 로컬 1440·390에서 확인. 전체 브라우저 매트릭스는 병합 전 재생성.",
+    "recordedAt": "2026-11-30"
+  },
+  {
+    "sourceIdentity": "91bfba211abe2dcdcf37e809089b86e2ee30bb45a6cba2f2dede440fc3045fc3",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "위험성평가 단계 상태가 기존 버튼 글자색을 따르게 하고 결과 카드에서 행을 여는 안내를 추가. 로컬 1440·390 흐름 검증, 전체 브라우저 매트릭스는 병합 전 재생성.",
+    "recordedAt": "2026-11-30"
+  },
+  {
+    "sourceIdentity": "d5d625355e3b1ac04d8d586b6735fc0fbeb91542132f52d5930a436ab351d1c1",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "기존 서식의 판독 범위와 원본 칸 수정, 내려받기 전 변경 및 참여·공유 증빙 확인을 연결함. 로컬 Docker 엔진 연결 불가로 브라우저 캡처는 별도 실행 예정.",
+    "recordedAt": "2026-11-30"
+  },
+  {
+    "sourceIdentity": "689ed604c48e853941c5113b6d4c219dbce1ab48d3dc18b057a73fb3f7913aae",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "위험성평가 원장에 대책 단계·회차 판단 기준·교육 실시 기록을 추가했다. 전체 브라우저 매트릭스는 이번 로컬 검증 범위 밖이다.",
+    "recordedAt": "2026-11-30"
+  },
+  {
+    "sourceIdentity": "5c3ec564c45353fef067c358deec3cd50b3b05e371063b75cbb7e952eff5fd2f",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "/tools/risk-ledger 「처음 만들어요」 질문 흐름(RiskFirstTimeFlow)과 기본 서식 내려받기 추가. 로그인 화면이라 브라우저 행렬은 로컬 스택 필요 — 미실행, 병합 전 재생성.",
+    "recordedAt": "2026-11-30"
+  },
+  {
+    "sourceIdentity": "6c59864d2c7ccaffeebe697acf420cc3242b866b4afdc19d73912600b3e676ae",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처음 만들어요 마지막 단계에 정기·수시 선택(이미 평가한 사업장) 추가. 로그인 화면이라 브라우저 행렬 미실행, 병합 전 재생성.",
+    "recordedAt": "2026-11-30"
+  },
+  {
+    "sourceIdentity": "43a2406d5abd998f96cd37249288f8eb4c5a4f341226f778d366350bbdb23858",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "master 디자인 검수 A·B·도구(#138~#140)와 위험성평가 원장(결과 화면·처음 만들어요·B2/B4/B7) 병합. 브라우저 행렬은 병합 뒤 운영에서 재생성.",
+    "recordedAt": "2026-11-30"
   }
 ]

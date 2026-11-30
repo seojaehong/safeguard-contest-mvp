@@ -34,3 +34,6 @@ progress.txt
 
 # verify-safeclaw 증거(로컬 증명, 필요하면 sc-audit pr-evidence 로 복사)
 evaluation/verify-safeclaw/
+
+# 로컬 E2E 증거·로컬 스택 상태(커밋 금지)
+artifacts/

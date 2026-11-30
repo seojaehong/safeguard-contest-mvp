@@ -1,0 +1,476 @@
+{
+  "binding": {
+    "sheet": "위험성평가표",
+    "headerRows": [
+      1
+    ],
+    "dataStartRow": 2,
+    "dataEndRow": 13,
+    "columns": [
+      {
+        "col": "A",
+        "header": "No",
+        "target": "unbound"
+      },
+      {
+        "col": "B",
+        "header": "작업",
+        "target": "field:task"
+      },
+      {
+        "col": "C",
+        "header": "유해·위험요인",
+        "target": "field:hazard"
+      },
+      {
+        "col": "D",
+        "header": "재해형태",
+        "target": "field:accidentType"
+      },
+      {
+        "col": "E",
+        "header": "관련 근거",
+        "target": "field:legalRequirement"
+      },
+      {
+        "col": "F",
+        "header": "현재 안전조치",
+        "target": "field:currentControls"
+      },
+      {
+        "col": "G",
+        "header": "가능성",
+        "target": "scale:likelihood"
+      },
+      {
+        "col": "H",
+        "header": "중대성",
+        "target": "scale:severity"
+      },
+      {
+        "col": "I",
+        "header": "위험성",
+        "target": "scale:riskLevel"
+      },
+      {
+        "col": "J",
+        "header": "감소대책",
+        "target": "field:controlMeasure"
+      },
+      {
+        "col": "K",
+        "header": "개선 후 가능·중대·위험",
+        "target": "scale:residualRiskLevel"
+      },
+      {
+        "col": "L",
+        "header": "담당·기한",
+        "target": "field:due"
+      }
+    ],
+    "idColumn": null,
+    "score": 11
+  },
+  "scaleId": "kras_5x4",
+  "rowCount": 12,
+  "findings": [
+    {
+      "ruleId": "RQ-C01",
+      "level": "required",
+      "target": {
+        "kind": "cycle"
+      },
+      "message": "위험성평가 실시 시기가 비어 있습니다. 확인 필요",
+      "basis": [
+        {
+          "ref": "산업안전보건법 시행규칙 제37조의4제1항",
+          "quote": "실시 시기·담당자 / 참여 근로자·근로자대표 / 제37조의3제2호 사항"
+        }
+      ]
+    },
+    {
+      "ruleId": "RQ-C02",
+      "level": "required",
+      "target": {
+        "kind": "cycle"
+      },
+      "message": "위험성평가 담당자가 비어 있습니다. 확인 필요",
+      "basis": [
+        {
+          "ref": "산업안전보건법 시행규칙 제37조의4제1항",
+          "quote": "실시 시기·담당자 / 참여 근로자·근로자대표 / 제37조의3제2호 사항"
+        }
+      ]
+    },
+    {
+      "ruleId": "RQ-P01",
+      "level": "required",
+      "target": {
+        "kind": "cycle"
+      },
+      "message": "근로자 참여 기록이 없습니다. 확인 필요",
+      "basis": [
+        {
+          "ref": "산업안전보건법 시행규칙 제37조의4제1항",
+          "quote": "실시 시기·담당자 / 참여 근로자·근로자대표 / 제37조의3제2호 사항"
+        },
+        {
+          "ref": "고용노동부고시 제2026-73호 제6조",
+          "quote": "①유해·위험요인 파악 ②위험성 결정 ③개선대책 수립 ④이행 후 허용 수준 확인 — 네 단계에 실제 종사 근로자 참여"
+        }
+      ]
+    },
+    {
+      "ruleId": "RQ-S01",
+      "level": "warning",
+      "target": {
+        "kind": "cycle"
+      },
+      "message": "실시 전 공유(일정) 기록이 없습니다. 확인 필요",
+      "basis": [
+        {
+          "ref": "산업안전보건법 시행규칙 제37조의3",
+          "quote": "실시 전: 일정"
+        },
+        {
+          "ref": "고용노동부고시 제2026-73호 제17조",
+          "quote": "교육·설명회·게시·문서·작업 전 회의·전자적 방법·그 밖에 입증 가능한 방법 중 하나 이상"
+        }
+      ]
+    },
+    {
+      "ruleId": "RQ-S02",
+      "level": "warning",
+      "target": {
+        "kind": "cycle"
+      },
+      "message": "실시 후 공유(결과) 기록이 없습니다. 확인 필요",
+      "basis": [
+        {
+          "ref": "산업안전보건법 시행규칙 제37조의3",
+          "quote": "실시 후: 파악한 요인·위험성 결정·개선대책 수립 내용 및 이행 결과"
+        },
+        {
+          "ref": "고용노동부고시 제2026-73호 제17조",
+          "quote": "교육·설명회·게시·문서·작업 전 회의·전자적 방법·그 밖에 입증 가능한 방법 중 하나 이상"
+        }
+      ]
+    },
+    {
+      "ruleId": "RQ-S03",
+      "level": "warning",
+      "target": {
+        "kind": "cycle"
+      },
+      "message": "신규 채용·작업 변경 근로자에 대한 공유 기록이 없습니다(해당자가 없으면 무시). 확인 필요",
+      "basis": [
+        {
+          "ref": "고용노동부고시 제2026-73호 제17조②",
+          "quote": "② 신규 채용·작업 변경 근로자는 작업 시작 전"
+        }
+      ]
+    },
+    {
+      "ruleId": "RQ-R09",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-2",
+        "anchorRow": 2,
+        "hazardId": null
+      },
+      "message": "2행: 허용 가능 여부가 정해지지 않았습니다. 확인 필요",
+      "basis": []
+    },
+    {
+      "ruleId": "RQ-R10",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-2",
+        "anchorRow": 2,
+        "hazardId": null
+      },
+      "message": "2행: 감소대책 기한 「12. 15.」을(를) 날짜(연·월·일)로 읽을 수 없어 기한 경과를 점검하지 못했습니다. 기한 형식 확인 필요",
+      "basis": [],
+      "field": "due"
+    },
+    {
+      "ruleId": "RQ-R09",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-3",
+        "anchorRow": 3,
+        "hazardId": null
+      },
+      "message": "3행: 허용 가능 여부가 정해지지 않았습니다. 확인 필요",
+      "basis": []
+    },
+    {
+      "ruleId": "RQ-R10",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-3",
+        "anchorRow": 3,
+        "hazardId": null
+      },
+      "message": "3행: 감소대책 기한 「11. 30.」을(를) 날짜(연·월·일)로 읽을 수 없어 기한 경과를 점검하지 못했습니다. 기한 형식 확인 필요",
+      "basis": [],
+      "field": "due"
+    },
+    {
+      "ruleId": "RQ-R09",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-4",
+        "anchorRow": 4,
+        "hazardId": null
+      },
+      "message": "4행: 허용 가능 여부가 정해지지 않았습니다. 확인 필요",
+      "basis": []
+    },
+    {
+      "ruleId": "RQ-R10",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-4",
+        "anchorRow": 4,
+        "hazardId": null
+      },
+      "message": "4행: 감소대책 기한 「12. 15.」을(를) 날짜(연·월·일)로 읽을 수 없어 기한 경과를 점검하지 못했습니다. 기한 형식 확인 필요",
+      "basis": [],
+      "field": "due"
+    },
+    {
+      "ruleId": "RQ-R09",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-5",
+        "anchorRow": 5,
+        "hazardId": null
+      },
+      "message": "5행: 허용 가능 여부가 정해지지 않았습니다. 확인 필요",
+      "basis": []
+    },
+    {
+      "ruleId": "RQ-R10",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-5",
+        "anchorRow": 5,
+        "hazardId": null
+      },
+      "message": "5행: 감소대책 기한 「'27. 1. 31.」을(를) 날짜(연·월·일)로 읽을 수 없어 기한 경과를 점검하지 못했습니다. 기한 형식 확인 필요",
+      "basis": [],
+      "field": "due"
+    },
+    {
+      "ruleId": "RQ-R09",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-6",
+        "anchorRow": 6,
+        "hazardId": null
+      },
+      "message": "6행: 허용 가능 여부가 정해지지 않았습니다. 확인 필요",
+      "basis": []
+    },
+    {
+      "ruleId": "RQ-R10",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-6",
+        "anchorRow": 6,
+        "hazardId": null
+      },
+      "message": "6행: 감소대책 기한 「12. 15.」을(를) 날짜(연·월·일)로 읽을 수 없어 기한 경과를 점검하지 못했습니다. 기한 형식 확인 필요",
+      "basis": [],
+      "field": "due"
+    },
+    {
+      "ruleId": "RQ-R09",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-7",
+        "anchorRow": 7,
+        "hazardId": null
+      },
+      "message": "7행: 허용 가능 여부가 정해지지 않았습니다. 확인 필요",
+      "basis": []
+    },
+    {
+      "ruleId": "RQ-R10",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-7",
+        "anchorRow": 7,
+        "hazardId": null
+      },
+      "message": "7행: 감소대책 기한 「즉시」을(를) 날짜(연·월·일)로 읽을 수 없어 기한 경과를 점검하지 못했습니다. 기한 형식 확인 필요",
+      "basis": [],
+      "field": "due"
+    },
+    {
+      "ruleId": "RQ-R09",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-8",
+        "anchorRow": 8,
+        "hazardId": null
+      },
+      "message": "8행: 허용 가능 여부가 정해지지 않았습니다. 확인 필요",
+      "basis": []
+    },
+    {
+      "ruleId": "RQ-R10",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-8",
+        "anchorRow": 8,
+        "hazardId": null
+      },
+      "message": "8행: 감소대책 기한 「11. 30.」을(를) 날짜(연·월·일)로 읽을 수 없어 기한 경과를 점검하지 못했습니다. 기한 형식 확인 필요",
+      "basis": [],
+      "field": "due"
+    },
+    {
+      "ruleId": "RQ-R09",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-9",
+        "anchorRow": 9,
+        "hazardId": null
+      },
+      "message": "9행: 허용 가능 여부가 정해지지 않았습니다. 확인 필요",
+      "basis": []
+    },
+    {
+      "ruleId": "RQ-R10",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-9",
+        "anchorRow": 9,
+        "hazardId": null
+      },
+      "message": "9행: 감소대책 기한 「12. 15.」을(를) 날짜(연·월·일)로 읽을 수 없어 기한 경과를 점검하지 못했습니다. 기한 형식 확인 필요",
+      "basis": [],
+      "field": "due"
+    },
+    {
+      "ruleId": "RQ-R09",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-10",
+        "anchorRow": 10,
+        "hazardId": null
+      },
+      "message": "10행: 허용 가능 여부가 정해지지 않았습니다. 확인 필요",
+      "basis": []
+    },
+    {
+      "ruleId": "RQ-R10",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-10",
+        "anchorRow": 10,
+        "hazardId": null
+      },
+      "message": "10행: 감소대책 기한 「12. 15.」을(를) 날짜(연·월·일)로 읽을 수 없어 기한 경과를 점검하지 못했습니다. 기한 형식 확인 필요",
+      "basis": [],
+      "field": "due"
+    },
+    {
+      "ruleId": "RQ-R09",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-11",
+        "anchorRow": 11,
+        "hazardId": null
+      },
+      "message": "11행: 허용 가능 여부가 정해지지 않았습니다. 확인 필요",
+      "basis": []
+    },
+    {
+      "ruleId": "RQ-R10",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-11",
+        "anchorRow": 11,
+        "hazardId": null
+      },
+      "message": "11행: 감소대책 기한 「즉시」을(를) 날짜(연·월·일)로 읽을 수 없어 기한 경과를 점검하지 못했습니다. 기한 형식 확인 필요",
+      "basis": [],
+      "field": "due"
+    },
+    {
+      "ruleId": "RQ-R09",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-12",
+        "anchorRow": 12,
+        "hazardId": null
+      },
+      "message": "12행: 허용 가능 여부가 정해지지 않았습니다. 확인 필요",
+      "basis": []
+    },
+    {
+      "ruleId": "RQ-R10",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-12",
+        "anchorRow": 12,
+        "hazardId": null
+      },
+      "message": "12행: 감소대책 기한 「12. 31.」을(를) 날짜(연·월·일)로 읽을 수 없어 기한 경과를 점검하지 못했습니다. 기한 형식 확인 필요",
+      "basis": [],
+      "field": "due"
+    },
+    {
+      "ruleId": "RQ-R09",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-13",
+        "anchorRow": 13,
+        "hazardId": null
+      },
+      "message": "13행: 허용 가능 여부가 정해지지 않았습니다. 확인 필요",
+      "basis": []
+    },
+    {
+      "ruleId": "RQ-R10",
+      "level": "warning",
+      "target": {
+        "kind": "row",
+        "assessmentId": "row-13",
+        "anchorRow": 13,
+        "hazardId": null
+      },
+      "message": "13행: 감소대책 기한 「12. 15.」을(를) 날짜(연·월·일)로 읽을 수 없어 기한 경과를 점검하지 못했습니다. 기한 형식 확인 필요",
+      "basis": [],
+      "field": "due"
+    }
+  ],
+  "missing": 30,
+  "basisCount": 5
+}

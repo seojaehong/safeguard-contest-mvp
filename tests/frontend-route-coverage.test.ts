@@ -11,6 +11,9 @@ import { standaloneToolRoutes, userVisibleRoutes } from "@/lib/frontend-design-c
 
 const root = process.cwd();
 const browserEvidenceLagPath = "evaluation/frontend-audit-runner-port-v2-2026-07-11/browser-evidence-lag.json";
+const { counts: currentFrontendInventory } = JSON.parse(
+  fs.readFileSync(path.join(root, "evaluation/frontend-audit-runner-port-v2-2026-07-11/static-audit.json"), "utf8"),
+) as { counts: { pageFiles: number; componentFiles: number } };
 
 function runBrowserContractProbe(expression: string): unknown {
   const moduleUrl = pathToFileURL(path.join(root, "scripts/frontend_consistency_browser_audit.mjs")).href;
@@ -444,7 +447,7 @@ describe("browser evidence reconciliation", () => {
         sourceSha: "1".repeat(40),
         sourceIdentity: fixtureIdentity.sourceIdentity,
         status: "pass",
-        counts: { pageFiles: 38, componentFiles: 31 },
+        counts: currentFrontendInventory,
         coverageIssues: 0,
         violationCount: 0,
       };
@@ -476,7 +479,7 @@ describe("browser evidence reconciliation", () => {
       sourceSha: source.sourceSha,
       sourceIdentity: source.sourceIdentity,
       status: "pass",
-      counts: { pageFiles: 38, componentFiles: 31 },
+      counts: currentFrontendInventory,
       coverageIssues: 0,
       violationCount: 0,
     };
@@ -490,7 +493,7 @@ describe("browser evidence reconciliation", () => {
       }
     })()`);
     expect(validate(staticAudit.counts)).toBe("accepted");
-    for (const counts of [{ pageFiles: 33, componentFiles: 24 }, { pageFiles: 38, componentFiles: 30 }]) {
+    for (const counts of [{ pageFiles: 33, componentFiles: 24 }, { pageFiles: 38, componentFiles: 30 }, { pageFiles: 38, componentFiles: 31 }]) {
       expect(String(validate(counts))).toContain("Static audit prerequisite failed:");
     }
   }, 30_000);
@@ -508,7 +511,7 @@ describe("browser evidence reconciliation", () => {
       sourceSha: source.sourceSha,
       sourceIdentity: source.sourceIdentity,
       status: "pass",
-      counts: { pageFiles: 38, componentFiles: 31 },
+      counts: currentFrontendInventory,
       coverageIssues: 0,
       violationCount: 0,
     };
@@ -561,7 +564,7 @@ describe("browser evidence reconciliation", () => {
       sourceSha: verifiedSourceSha,
       sourceIdentity,
       status: "pass",
-      counts: { pageFiles: 38, componentFiles: 31 },
+      counts: currentFrontendInventory,
       coverageIssues: 0,
       violationCount: 0,
     };
@@ -603,7 +606,7 @@ describe("browser evidence reconciliation", () => {
       sourceSha: source.sourceSha,
       sourceIdentity: source.sourceIdentity,
       status: "fail",
-      counts: { pageFiles: 38, componentFiles: 31 },
+      counts: currentFrontendInventory,
       coverageIssues: 0,
       violationCount: 1,
     };

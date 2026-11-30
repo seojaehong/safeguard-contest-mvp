@@ -218,6 +218,9 @@ export const standaloneToolRoutes = [
   // 동영상 위험 점검 v0(2026-10-25 TASK-824). 관리자 로그인 전용 시험 화면이라 브라우저 증빙(111행)을
   // 찍기 전까지 명시적 예외로 둔다. 운영 화면 진입점을 붙일 때 userVisibleRoutes 로 옮긴다.
   "/tools/video-check",
+  // 위험성평가 원장 수직 조각(2026-11-23 PRD v1.1 5단계). 기능 플래그(SAFECLAW_RISK_LEDGER_ENABLED) 뒤 시험 화면이라
+  // 꺼져 있으면 notFound. 브라우저 증빙(111행)을 찍기 전까지 명시적 예외로 둔다.
+  "/tools/risk-ledger",
 ] as const;
 
 export const specialSurfaceFiles = [

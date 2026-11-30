@@ -14,6 +14,7 @@
 | `query_safety_knowledge` 가 `registeredTasks`·도구 설명문 예시로 약속한 입력은 도구 진입점(`buildPublishedSafetyKnowledge`)에서 `found:true` 여야 한다. 퍼지 포함 매칭은 열지 않는다(정확 일치만) | `tests/query-safety-knowledge-contract.test.ts`(등록 작업유형 전수·MCP↔클로 설명문 예시 일치·위험요인 정확 일치·부분 문자열 음성) | 261122 원격 MCP 점검 P0 — 등록 10개 중 7개가 이름 그대로 물어도 found:false |
 | 공개(토큰 없음) MCP 스코프에 테넌트 데이터 도구·공급자 fanout 도구를 넣지 않는다. `generate_risk_assessment` 는 공개면 `template` 로 고정한다 | `tests/mcp-public-tier.test.ts`(허용 목록을 도구 전수와 대조) + `tests/mcp-risk-assessment-default-mode.test.ts`(모드 고정 계약) | 261112 — 무인증 공개 전환. 새면 남의 현장이 보이거나 우리 모델 비용이 나간다 |
 | 화면 지문 identity(`canonicalFrontendIdentityFiles()` 가 돌려주는 파일 — app·components 의 모든 TSX 포함)를 바꾸면 `static-audit.json` 을 다시 만들어 같은 PR 에 넣는다. 그리고 브라우저 매트릭스를 다시 만들거나(`node ./scripts/frontend_consistency_browser_audit.mjs`), `evaluation/frontend-audit-runner-port-v2-2026-07-11/browser-evidence-lag.json` 에 새 identity 와 사유 한 줄을 더한다(static-audit 재생성 뒤의 값으로) | `tests/frontend-route-coverage.test.ts`(identity 불일치면 실패, 브라우저 보고서가 뒤처졌는데 목록에 없으면 실패. 판정 = `browserEvidenceLagDecision`) | #121·#123 · 과제 22(07-18 보고서 문자열만 보고 통과하던 탈출구) |
+| `lib/risk-v0/**` 는 xlsx·pptx 를 직접 만들거나 읽지 않는다 — `exceljs`·`pptxgenjs`·`lib/xlsx-builder` import 금지, 문서는 k-labor 원격 오피스 도구(`callOfficeTool`)에 맡긴다 | `tests/risk-v0-no-local-office.test.ts`(lib/risk-v0 아래 .ts·.tsx 본문의 금지 import 검사) | 위험성평가 v0 P1 — 문서 엔진 로컬 재구현 금지(`docs/risk-v0/README.md`) |
 
 ## 고르는 도구(막지는 않는다)
 
