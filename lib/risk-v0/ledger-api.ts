@@ -226,6 +226,7 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         const reader = extras.hazards;
         const out = await service.createFirstTimeCycle(userId, scopeOf(body), {
           answers: parseFirstTimeAnswers(body.answers, { presenceRequired: true }),
+          assessmentType: body.assessmentType,
           suggest: async (procCd) => (await suggestHazards(reader, { procCd }, extras.hazardDefaults)).items
         });
         return { status: 201, body: { ok: true, ...out } };

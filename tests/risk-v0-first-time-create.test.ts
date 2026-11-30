@@ -90,13 +90,24 @@ describe("처음 만들어요 — 답 → 새 최초 회차", () => {
     expect(ctx.procs).toEqual([]);
   });
 
-  it("지난번에 실패해 남은 빈 회차는 다시 쓰고, 행이 있는 같은 이름 회차가 있으면 「(2)」로 새로 만든다", async () => {
+  it("지난번에 실패해 남은 빈 회차는 다시 쓰고, 이미 평가한 회차가 있으면 최초가 아니라 정기(기본)·수시로 만든다", async () => {
     const ctx = setup();
     const empty = await ctx.service.createCycle(USER_A, A, { cycleLabel: "2026 최초 위험성평가", assessmentType: "initial" });
     const first = await ctx.service.createFirstTimeCycle(USER_A, A, { answers, suggest: ctx.suggest });
     expect(first.cycleId).toBe(empty.cycle.id);
+    expect(first.assessmentType).toBe("initial");
+    expect((await ctx.service.previewFirstTime(USER_A, A, { answers, suggest: ctx.suggest })).hasEarlierCycles).toBe(true);
     const second = await ctx.service.createFirstTimeCycle(USER_A, A, { answers, suggest: ctx.suggest });
-    expect(second.cycleLabel).toBe("2026 최초 위험성평가 (2)");
+    expect(second).toMatchObject({ cycleLabel: "2026 정기 위험성평가", assessmentType: "regular" });
+    const third = await ctx.service.createFirstTimeCycle(USER_A, A, { answers, suggest: ctx.suggest, assessmentType: "ad_hoc" });
+    expect(third).toMatchObject({ cycleLabel: "2026 수시 위험성평가", assessmentType: "ad_hoc" });
+    const fourth = await ctx.service.createFirstTimeCycle(USER_A, A, { answers, suggest: ctx.suggest, assessmentType: "initial" });
+    expect(fourth).toMatchObject({ cycleLabel: "2026 정기 위험성평가 (2)", assessmentType: "regular" });
+  });
+
+  it("처음인 사업장의 미리보기는 정기·수시를 묻지 않는다", async () => {
+    const ctx = setup();
+    expect((await ctx.service.previewFirstTime(USER_A, A, { answers, suggest: ctx.suggest })).hasEarlierCycles).toBe(false);
   });
 
   it("모두 「없음」이면 400 NO_ROWS 이고 회차를 만들지 않는다", async () => {

@@ -311,6 +311,13 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     }
   }
 
+  /** 실제로 평가한 회차 = 확정했거나 행이 있는 회차(실패로 남은 빈 초안은 빼고) */
+  async function usedCycles(scope: Scope, cycles: CycleRow[]): Promise<CycleRow[]> {
+    const out: CycleRow[] = [];
+    for (const c of cycles) if (c.status === "confirmed" || (await store.listAssessments(scope, c.id)).length > 0) out.push(c);
+    return out;
+  }
+
   async function draftCycle(scope: Scope, cycleId: string): Promise<CycleRow> {
     const cycle = await cycleIn(scope, cycleId);
     if (cycle.status !== "draft") throw new LedgerServiceError(409, "CONFIRMED", "확정 회차에는 파일·행을 더할 수 없다(새 판으로)");
@@ -513,8 +520,11 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       await guard(userId, scope);
       const draft = await draftFor({ ...input.answers, presence: {} }, input.suggest);
       const jobLabel = new Map(RESTAURANT_QSET.jobs.map((j) => [j.id as string, j.label as string]));
+      const hasEarlier = (await usedCycles(scope, await store.listCycles(scope))).length > 0;
       return {
         qsetVersion: draft.qsetVersion,
+        /** 이미 평가한 회차가 있으면 화면이 정기·수시를 묻는다(최초가 아니다) */
+        hasEarlierCycles: hasEarlier,
         rows: draft.rows.map((r) => ({ key: `${r.jobId}:${r.conceptId}`, job: jobLabel.get(r.jobId) ?? "", hazard: r.fields.hazard ?? "", controlMeasure: r.fields.controlMeasure ?? "" }))
       };
     },
@@ -524,7 +534,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
      * 같은 이름의 빈 초안 회차(지난번 실패)가 있으면 그것을 다시 쓰고, 행이 있으면 「(2)」처럼 이름을 늘린다.
      * 행마다 raw_values.origin 에 답 코드·질문 목록 판·개념·라이브러리 판을 남긴다(재현 기록).
      */
-    async createFirstTimeCycle(userId: string, scope: Scope, input: { answers: FirstTimeAnswers; suggest: FirstTimeSuggest }) {
+    async createFirstTimeCycle(userId: string, scope: Scope, input: { answers: FirstTimeAnswers; suggest: FirstTimeSuggest; assessmentType?: unknown }) {
       await guard(userId, scope);
       const draft = await draftFor(input.answers, input.suggest);
       if (draft.rows.length === 0) {
@@ -534,17 +544,19 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           draft.excluded > 0 ? "모든 위험을 「없음」으로 답해 평가표에 넣을 행이 없어요. 답을 다시 확인해 주세요." : "고른 일에 맞는 위험요인이 없어요. 하는 일을 다시 골라 주세요."
         );
       }
-      const base = `${today().slice(0, 4)} 최초 위험성평가`;
+      // 이미 평가한 회차(행이 있거나 확정)가 있으면 최초가 아니다 — 정기(기본)·수시(사용자 선택)로 만든다
       const cycles = await store.listCycles(scope);
-      let cycle: CycleRow | null = null;
-      for (const c of cycles.filter((c) => c.cycle_label === base && c.status === "draft" && c.assessment_type === "initial")) {
-        if ((await store.listAssessments(scope, c.id)).length === 0) cycle = c;
-      }
+      const used = await usedCycles(scope, cycles);
+      const type: "initial" | "regular" | "ad_hoc" = used.length === 0 ? "initial" : input.assessmentType === "ad_hoc" ? "ad_hoc" : "regular";
+      const base = `${today().slice(0, 4)} ${type === "initial" ? "최초" : type === "regular" ? "정기" : "수시"} 위험성평가`;
+      const previous = used.filter((c) => c.status === "confirmed").sort((a, b) => (b.confirmed_at ?? "").localeCompare(a.confirmed_at ?? ""))[0] ?? null;
+      // 지난번 실패로 남은 같은 이름·종류의 빈 초안 회차는 다시 쓴다
+      let cycle: CycleRow | null = cycles.find((c) => c.cycle_label === base && c.status === "draft" && c.assessment_type === type && !used.includes(c)) ?? null;
       if (!cycle) {
         const taken = new Set(cycles.map((c) => c.cycle_label));
         let label = base;
         for (let n = 2; taken.has(label); n += 1) label = `${base} (${n})`;
-        cycle = await store.insertCycle(scope, { cycle_label: label, assessment_type: "initial", previous_cycle_id: null, created_by: userId }).catch((error) => {
+        cycle = await store.insertCycle(scope, { cycle_label: label, assessment_type: type, previous_cycle_id: previous?.id ?? null, created_by: userId }).catch((error) => {
           throw storeErrorToService(error);
         });
       }
@@ -587,6 +599,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       return {
         cycleId,
         cycleLabel: cycle.cycle_label,
+        assessmentType: cycle.assessment_type,
         rowCount: draft.rows.length,
         needsCheck: draft.rows.filter((r) => r.needsCheck).length,
         excluded: draft.excluded,

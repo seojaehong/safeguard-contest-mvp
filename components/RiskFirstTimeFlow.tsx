@@ -35,6 +35,9 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
   const [jobs, setJobs] = useState<FirstTimeJobId[]>([]);
   const [rows, setRows] = useState<PreviewRow[] | null>(null);
   const [presence, setPresence] = useState<Record<string, Presence>>({});
+  // 이미 평가한 회차가 있으면 최초가 아니다 — 정기(기본)·수시를 고른다
+  const [earlier, setEarlier] = useState(false);
+  const [kind, setKind] = useState<"regular" | "ad_hoc">("regular");
   const [working, setWorking] = useState(false);
   const disabled = busy || working;
 
@@ -69,8 +72,9 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
   const loadPreview = () =>
     guarded(async () => {
       if (!business) return;
-      const res = await api<{ rows: PreviewRow[] }>("POST", "first-time-preview", { ...scope, answers: { business, jobs } });
+      const res = await api<{ rows: PreviewRow[]; hasEarlierCycles?: boolean }>("POST", "first-time-preview", { ...scope, answers: { business, jobs } });
       setRows(res.rows);
+      setEarlier(Boolean(res.hasEarlierCycles));
       setPresence({});
       setStep("presence");
     });
@@ -80,7 +84,8 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
       if (!business) return;
       const res = await api<{ cycleId: string; cycleLabel: string; rowCount: number; needsCheck: number; excluded: number }>("POST", "first-time", {
         ...scope,
-        answers: { business, jobs, presence }
+        answers: { business, jobs, presence },
+        ...(earlier ? { assessmentType: kind } : {})
       });
       const check = res.needsCheck ? ` · 현장에서 확인할 위험 ${res.needsCheck}개` : "";
       await onCreated(res.cycleId, `「${res.cycleLabel}」 초안을 만들었어요 — 위험 ${res.rowCount}개${check}. 위험성 수준과 담당·기한을 채워 주세요.`);
@@ -185,6 +190,15 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
               </ul>
             </div>
           ))}
+          {earlier ? (
+            <div>
+              <p className={styles.muted}>이 사업장은 전에 위험성평가를 한 적이 있어요. 이번 평가의 종류를 골라 주세요.</p>
+              <div className={styles.bar}>
+                <button type="button" aria-pressed={kind === "regular"} onClick={() => setKind("regular")} disabled={disabled}>정기 평가</button>
+                <button type="button" aria-pressed={kind === "ad_hoc"} onClick={() => setKind("ad_hoc")} disabled={disabled}>수시 평가(작업·설비가 바뀌었을 때)</button>
+              </div>
+            </div>
+          ) : null}
           <div className={styles.bar}>
             <button type="button" onClick={() => setStep("jobs")} disabled={disabled}>이전</button>
             <button type="button" onClick={create} disabled={disabled || rows.length === 0} data-testid="first-time-create">평가표 만들기</button>

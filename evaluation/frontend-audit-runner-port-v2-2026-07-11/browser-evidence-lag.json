@@ -118,5 +118,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "/tools/risk-ledger 「처음 만들어요」 질문 흐름(RiskFirstTimeFlow)과 기본 서식 내려받기 추가. 로그인 화면이라 브라우저 행렬은 로컬 스택 필요 — 미실행, 병합 전 재생성.",
     "recordedAt": "2026-11-30"
+  },
+  {
+    "sourceIdentity": "6c59864d2c7ccaffeebe697acf420cc3242b866b4afdc19d73912600b3e676ae",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처음 만들어요 마지막 단계에 정기·수시 선택(이미 평가한 사업장) 추가. 로그인 화면이라 브라우저 행렬 미실행, 병합 전 재생성.",
+    "recordedAt": "2026-11-30"
   }
 ]
