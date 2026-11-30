@@ -125,6 +125,7 @@ const POSITIVE: Record<QualityRuleId, (x: QualityInput) => void> = {
   "RQ-R12": (x) => void (x.rows[1].scale.riskLevel = 4),
   // 척도 경계가 없는 s1 — 서식이 허용으로 표시한 최고 점수(2)보다 개선 후 4 가 높다
   "RQ-R13": (x) => void Object.assign(x.rows[0].scale, { residualLikelihood: 2, residualSeverity: 2, residualRiskLevel: 4 }),
+  "RQ-R14": (x) => void (x.rows[0].needsFieldCheck = true),
   "RQ-Q01": (x) => {
     useContent(x);
     x.rows = x.rows.slice(2);

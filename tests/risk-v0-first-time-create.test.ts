@@ -59,6 +59,15 @@ describe("처음 만들어요 — 답 → 새 최초 회차", () => {
     ]);
   });
 
+  it("「모르겠음」·답하지 않은 행은 품질 점검의 「현장 확인」(RQ-R14)으로 뜨고, 「있음」 행은 뜨지 않는다", async () => {
+    const ctx = setup();
+    const out = await ctx.service.createFirstTimeCycle(USER_A, A, { answers, suggest: ctx.suggest });
+    const rows = await ctx.ledger.store.listAssessments(A, out.cycleId);
+    const q = (await ctx.service.quality(USER_A, A, out.cycleId)) as { findings: { ruleId: string; target: { assessmentId?: string } }[] };
+    const r14 = q.findings.filter((f) => f.ruleId === "RQ-R14");
+    expect(r14.map((f) => f.target.assessmentId)).toEqual([rows[1].id]);
+  });
+
   it("분류표 확인대기 행(「확인 중」)은 초안에 넣지 않는다", async () => {
     const ctx = setup();
     const out = await ctx.service.createFirstTimeCycle(USER_A, A, { answers, suggest: ctx.suggest });

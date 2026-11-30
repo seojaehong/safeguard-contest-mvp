@@ -57,6 +57,8 @@ export type QualityRowInput = {
   acceptable: "acceptable" | "unacceptable" | "conditional" | "unknown";
   fields: Partial<Record<LedgerField, string>>;
   scale: Partial<Record<ScaleAxis, XlsxRaw>>;
+  /** 처음 만들어요 초안 행 중 「모르겠음」·미답(raw_values.origin.presence = unknown) */
+  needsFieldCheck?: boolean;
 };
 export type QualityActionInput = {
   id: string;
@@ -108,6 +110,7 @@ export const QUALITY_RULE_IDS = [
   "RQ-R11", // 계산 척도인데 개선 후 가능성·중대성 없이 개선 후 위험성만 있음(계산하지 못함)
   "RQ-R12", // 서식에 적힌 위험성 점수가 가능성·중대성 계산값(곱·합)과 다름
   "RQ-R13", // 감소대책 뒤 개선 후 위험성이 여전히 허용 기준 밖(척도 허용 경계, 경계 없는 척도는 서식이 허용으로 표시한 최고 점수)
+  "RQ-R14", // 처음 만들어요에서 「있는지 모르겠음」으로 답했거나 답하지 않은 위험 — 현장 확인 필요
   // ── 내용 점검(quality-content.ts) — 전부 warning·근거 없음. content 를 줄 때만 돈다 ──
   "RQ-Q01", // 업종·공정에서 흔한 재해형태가 서식에 없음(누락 후보, 회차 1건)
   "RQ-Q02", // 중대성이 높게 잡히는 재해형태인데 중대성이 척도 아래쪽(과소평가 의심)
@@ -343,6 +346,7 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     const scale = row.scaleId ? scaleById.get(row.scaleId) : undefined;
     const levelless = shapeOfInput(scale) === "none";
     if (!levelless && blank(row.scale.riskLevel)) add("RQ-R01", "required", target, `${where}: 위험성 수준(결정 결과)이 비어 있습니다. 확인 필요`, [B.record37_4, B.share37_3After], "riskLevel");
+    if (row.needsFieldCheck) add("RQ-R14", "warning", target, `${where}: 「${String(row.fields.hazard ?? "").slice(0, 40)}」 위험이 실제로 있는지 아직 모릅니다. 현장에서 확인 필요`, [], "hazard");
     if (row.acceptable === "unknown") add("RQ-R09", "warning", target, `${where}: 허용 가능 여부가 정해지지 않았습니다. 확인 필요`);
     if (row.acceptable !== "acceptable" && !hasMeasure) add("RQ-R02", "required", target, `${where}: 허용 가능으로 표시되지 않았는데 감소대책이 없습니다. 확인 필요`, [B.record37_4, B.share37_3After], "controlMeasure");
     // OPS ②-2 「추가 조치 없음」·「현재 조치 유지」는 결정 기록이다 — 감소대책 담당·기한 누락으로 보지 않는다.
