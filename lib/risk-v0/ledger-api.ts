@@ -1,14 +1,21 @@
 // /api/risk-v0/ledger/[...action] 라우터 — Next 와 분리해 시험한다. 인증(사용자 id)은 route.ts 가 끝낸 뒤 들어온다.
 import { parseHazardSuggestQuery, suggestHazards, type HazardSuggestDefaults, type HazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
 import { LedgerScopeError } from "@/lib/risk-v0/ledger-scope";
-import { LedgerServiceError, toErrorResponse, type LedgerService, type SaveBindingInput } from "@/lib/risk-v0/ledger-service";
+import { kstToday, LedgerServiceError, toErrorResponse, type LedgerService, type SaveBindingInput } from "@/lib/risk-v0/ledger-service";
 import { OfficeJobError } from "@/lib/risk-v0/office-worker-client";
 import { parseUsageEvent, type UsageRecorder } from "@/lib/risk-v0/usage-events";
+import { createFirstTimeCycle, parseFirstTimeAnswers } from "@/lib/risk-v0/first-time/create";
+import { fetchWorkplaces, headcountBand, normalizeBizNo, restaurantHint, type LookupResult } from "@/lib/risk-v0/first-time/workplace-lookup";
 
 export type LedgerApiRequest = { method: string; segments: string[]; query: URLSearchParams; body: unknown };
 export type LedgerApiResponse = { status: number; body: Record<string, unknown> };
-/** 원장 밖 참고 조회(service role 전용 표). 없으면 그 경로는 503 */
-export type LedgerApiExtras = { hazards?: HazardSuggestionReader; hazardDefaults?: HazardSuggestDefaults; usage?: UsageRecorder | null };
+/** 원장 밖 참고 조회(service role 전용 표). 없으면 그 경로는 503. lookupWorkplaces = 공단 사업장 조회(키는 route.ts 가 넣는다) */
+export type LedgerApiExtras = {
+  hazards?: HazardSuggestionReader;
+  hazardDefaults?: HazardSuggestDefaults;
+  usage?: UsageRecorder | null;
+  lookupWorkplaces?: (bizNo: string) => Promise<LookupResult>;
+};
 
 /** 기능 플래그 — 꺼져 있으면 경로 자체가 없는 것처럼(404). 홈·기존 경로 노출은 바꾸지 않는다. */
 export function riskLedgerEnabled(env: Record<string, string | undefined>): boolean {
@@ -178,6 +185,26 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         return { status: 201, body: { ok: true, ...(await service.exportTbm(userId, scopeOf(body), { cycleId: str(body.cycleId), workDate: body.workDate, siteName: str(body.siteName) })) } };
       case "POST education-exports":
         return { status: 201, body: { ok: true, ...(await service.exportEducation(userId, scopeOf(body), { cycleId: str(body.cycleId), educationDate: body.educationDate, course: body.course, siteName: str(body.siteName) })) } };
+      case "GET workplace": {
+        // 처음 만들어요 Q0 — 로그인한 사용자만. 번호는 저장하지 않는다. 조회 실패는 「직접 고르기」로 넘어가게 사유만 돌려준다
+        const bizNo = normalizeBizNo(str(query.bizNo));
+        if (!bizNo) return { status: 400, body: { ok: false, code: "BAD_INPUT", message: "사업자등록번호 10자리를 확인해 주세요" } };
+        const result = await (extras.lookupWorkplaces ?? ((n: string) => fetchWorkplaces(n, "")))(bizNo);
+        if (!result.ok) return { status: 200, body: { ok: false, reason: result.reason } };
+        return {
+          status: 200,
+          body: { ok: true, rows: result.rows.map((r) => ({ ...r, band: headcountBand(r.headcount), restaurant: restaurantHint(r.industry) })) }
+        };
+      }
+      case "POST first-time": {
+        if (!extras.hazards) return { status: 503, body: { ok: false, code: "UNCONFIGURED", message: "위험요인 참고표 연결 전입니다." } };
+        const reader = extras.hazards;
+        const out = await createFirstTimeCycle(service, (q) => suggestHazards(reader, q, extras.hazardDefaults), userId, scopeOf(body), {
+          answers: parseFirstTimeAnswers(body.answers),
+          today: kstToday()
+        });
+        return { status: 201, body: { ok: true, ...out } };
+      }
       default:
         return { status: 404, body: { ok: false, code: "NO_ROUTE", message: `없는 경로: ${route}` } };
     }

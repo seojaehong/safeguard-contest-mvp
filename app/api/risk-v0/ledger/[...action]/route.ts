@@ -7,6 +7,7 @@ import { createSupabaseAdminClient, getWorkspaceUser } from "@/lib/supabase-admi
 import { supabaseRiskFileStore, type StorageBucketApi } from "@/lib/risk-v0/file-store";
 import { hazardSuggestDefaultsFromEnv, supabaseHazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
 import { handleLedgerApi, riskLedgerEnabled } from "@/lib/risk-v0/ledger-api";
+import { fetchWorkplaces } from "@/lib/risk-v0/first-time/workplace-lookup";
 import { supabaseLedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
 import { buildContentReference } from "@/lib/risk-v0/content-reference";
 import { createLedgerService } from "@/lib/risk-v0/ledger-service";
@@ -57,6 +58,8 @@ async function handle(request: NextRequest, context: { params: Promise<{ action:
   const result = await handleLedgerApi(service, user.id, { method: request.method, segments: action, query: request.nextUrl.searchParams, body }, {
     hazards,
     hazardDefaults: hazardSuggestDefaultsFromEnv(process.env),
+    // 공공데이터 키는 서버에서만 쓴다. 없으면 조회는 no-key 로 끝나고 화면은 직접 고르기로 넘어간다
+    lookupWorkplaces: (bizNo) => fetchWorkplaces(bizNo, process.env.DATA_GO_KR_SERVICE_KEY ?? ""),
     usage: usageRecorder(supabaseUsageSink(client as unknown as Parameters<typeof supabaseUsageSink>[0]), process.env.RISK_USAGE_HASH_KEY)
   });
   return NextResponse.json(result.body, { status: result.status, headers: { "cache-control": "no-store" } });
