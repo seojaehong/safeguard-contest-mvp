@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 const implementation = read("app/api/mcp/[transport]/implementation.ts");
 const toolBlock = implementation.slice(implementation.indexOf("\"generate_risk_assessment\","), implementation.indexOf("inputSchema", implementation.indexOf("\"generate_risk_assessment\",")));
-const docsRow = read("docs/mcp-server.md").split("\n").find((line) => line.startsWith("| `generate_risk_assessment`")) ?? "";
+const docsRow = read("docs/mcp-server.md").split("\n").find((line) => line.startsWith("| `generate_risk_assessment`") && line.includes("runAsk")) ?? ""; // 공개 티어 표(#132)에도 같은 이름 행이 있다 — 설명 행을 고른다
 const libSource = read("lib/mcp-risk-assessment.ts");
 
 describe("본표 칸 수 설명", () => {

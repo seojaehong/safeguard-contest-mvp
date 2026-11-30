@@ -16,8 +16,17 @@ describe("migration 015 — 이월 출처·확정 기록(운영 미적용)", () 
     expect(sql).toMatch(/set local statement_timeout/u);
   });
 
-  it("추가형 — 칸·제약·색인·함수·트리거 추가만(지우기·형 바꾸기·기존 제약 손대기 없음)", () => {
-    expect(sql).not.toMatch(/\bdrop\b/iu);
+  it("추가형 — 칸·제약·색인·함수·트리거 추가, 지우기는 상태 check 넓히기 셋뿐(형 바꾸기 없음)", () => {
+    // 「보류」(on_hold) 상태를 넣으려고 상태 check 셋만 지우고 같은 이름으로 다시 만든다. 그 밖의 drop 은 없다
+    const drops = Array.from(sql.matchAll(/^.*\bdrop\b.*$/gimu), (m) => m[0].trim());
+    expect(drops).toEqual([
+      "alter table ra_actions drop constraint ra_actions_status_check;",
+      "alter table ra_action_events drop constraint ra_action_events_from_status_check;",
+      "alter table ra_action_events drop constraint ra_action_events_to_status_check;"
+    ]);
+    for (const name of ["ra_actions_status_check", "ra_action_events_from_status_check", "ra_action_events_to_status_check"]) {
+      expect(sql).toMatch(new RegExp(`add constraint ${name}\\s+check \\([^)]*'on_hold'`, "u"));
+    }
     expect(sql).not.toMatch(/alter\s+column/iu);
     const alters = Array.from(sql.matchAll(/alter table (\w+) (add (?:column|constraint) \w+)/giu), (m) => `${m[1]} ${m[2]}`);
     expect(alters).toEqual([
@@ -25,7 +34,10 @@ describe("migration 015 — 이월 출처·확정 기록(운영 미적용)", () 
       "ra_cycles add column confirm_reason",
       "ra_assessments add constraint ra_assessments_site_scope_uq",
       "ra_assessments add column carried_from_assessment_id",
-      "ra_assessments add constraint ra_assessments_carried_fk"
+      "ra_assessments add constraint ra_assessments_carried_fk",
+      "ra_actions add constraint ra_actions_status_check",
+      "ra_action_events add constraint ra_action_events_from_status_check",
+      "ra_action_events add constraint ra_action_events_to_status_check"
     ]);
   });
 
