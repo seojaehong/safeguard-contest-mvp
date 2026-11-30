@@ -111,7 +111,7 @@ const STAGE_MARK: Record<string, ControlStage> = { "①": "elimination", "②": 
  * 표시 없는 줄은 앞 대책에 이어 붙인다. 표시가 하나도 없거나 첫 줄이 표시 없이 시작하면 null(짐작하지 않는다).
  */
 export function splitHierarchyMeasures(text: unknown): StagedMeasure[] | null {
-  const lines = normalize(text).split("\n").map((l) => l.trim()).filter(Boolean);
+  const lines = normalize(text).split(/\n|\s+(?=[①②③④])/u).map((l) => l.trim()).filter(Boolean);
   const out: StagedMeasure[] = [];
   for (const line of lines) {
     const stage = STAGE_MARK[line[0]];
