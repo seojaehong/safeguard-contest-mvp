@@ -185,6 +185,8 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         return { status: 201, body: { ok: true, ...(await service.exportTbm(userId, scopeOf(body), { cycleId: str(body.cycleId), workDate: body.workDate, siteName: str(body.siteName) })) } };
       case "POST education-exports":
         return { status: 201, body: { ok: true, ...(await service.exportEducation(userId, scopeOf(body), { cycleId: str(body.cycleId), educationDate: body.educationDate, course: body.course, siteName: str(body.siteName) })) } };
+      case "POST standard-exports":
+        return { status: 201, body: { ok: true, ...(await service.exportStandardWorkbook(userId, scopeOf(body), { cycleId: str(body.cycleId), siteName: str(body.siteName) })) } };
       case "GET workplace": {
         // 처음 만들어요 Q0 — 로그인한 사용자만. 번호는 저장하지 않는다. 조회 실패는 「직접 고르기」로 넘어가게 사유만 돌려준다
         const bizNo = normalizeBizNo(str(query.bizNo));

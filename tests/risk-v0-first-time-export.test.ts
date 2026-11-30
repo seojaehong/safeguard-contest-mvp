@@ -1,0 +1,71 @@
+// 원본 서식이 없는 회차(처음 만들어요)의 표준 서식 내려받기 — 원장 → v0 서식 spec → 작업자 xlsx.make → 산출물. 합성 값만.
+import { randomUUID } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
+import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
+import { createLedgerService, type RunOfficeJob } from "@/lib/risk-v0/ledger-service";
+import { OfficeJobError, type OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
+import { fakeWorker, memoryLedger } from "./helpers/risk-ledger-fakes";
+
+const USER_A = "00000000-0000-4000-8000-0000000000aa";
+const ORG_A = "00000000-0000-4000-8000-00000000a001";
+const SITE_A = "00000000-0000-4000-8000-00000000a002";
+const A = { organizationId: ORG_A, siteId: SITE_A };
+
+function setup(fail = false) {
+  const mem = memoryRiskFileStore("http://127.0.0.1:9");
+  const ledger = memoryLedger([{ id: ORG_A, name: "합성 조직 A", owner_id: USER_A }], [{ id: SITE_A, organization_id: ORG_A, name: "합성 사업장 A" }]);
+  const jobs: OfficeJobRequest[] = [];
+  const worker = fakeWorker(mem, jobs);
+  const runJob: RunOfficeJob = fail
+    ? async (job) => {
+        jobs.push(job);
+        throw new OfficeJobError("ENGINE_FAILED", 422, "합성 엔진 오류");
+      }
+    : worker;
+  const service = createLedgerService({ store: ledger.store, files: mem.store, runJob, scopeReader: ledger.reader, newId: randomUUID });
+  const api = (method: string, path: string, body: unknown = {}) => handleLedgerApi(service, USER_A, { method, segments: path.split("/"), query: new URLSearchParams(), body });
+  return { mem, api, jobs };
+}
+
+async function cycleWithRows(ctx: ReturnType<typeof setup>) {
+  const res = await ctx.api("POST", "cycles", { ...A, cycleLabel: "2026 최초 위험성평가", assessmentType: "initial" });
+  const id = (res.body.cycle as { id: string }).id;
+  for (const hazard of ["합성 화상", "합성 미끄러짐"]) {
+    expect((await ctx.api("POST", "assessments", { ...A, cycleId: id, fields: { process: "조리", hazard, controlMeasure: `${hazard} 대책` } })).status).toBe(201);
+  }
+  return id;
+}
+
+describe("표준 서식 내려받기(POST standard-exports)", () => {
+  it("원본 없는 회차 — 입력 파일 없이 작업자 xlsx.make, spec 에 행 문장·사업장 이름, 산출물 서명 URL", async () => {
+    const ctx = setup();
+    const cycleId = await cycleWithRows(ctx);
+    const res = await ctx.api("POST", "standard-exports", { ...A, cycleId, siteName: "합성 식당" });
+    expect(res.status).toBe(201);
+    expect(ctx.jobs.map((j) => [j.op, j.inputUrl])).toEqual([["xlsx.make", undefined]]);
+    const body = res.body as { artifact: { sizeBytes: number; edition: string }; download: { url: string } };
+    const uploaded = new TextDecoder().decode(ctx.mem.get(body.download.url));
+    expect(uploaded).toContain("합성 화상");
+    expect(uploaded).toContain("합성 미끄러짐");
+    expect(uploaded).toContain("합성 식당");
+    expect(body.artifact.sizeBytes).toBe(ctx.mem.get(body.download.url).length);
+    expect(body.artifact.edition).toContain("초안");
+  });
+
+  it("작업자가 실패하면 오류 응답이고 산출물을 남기지 않는다", async () => {
+    const ctx = setup(true);
+    const cycleId = await cycleWithRows(ctx);
+    const res = await ctx.api("POST", "standard-exports", { ...A, cycleId });
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(ctx.mem.objects.size).toBe(0);
+  });
+
+  it("행이 없는 회차는 422 — 작업자를 부르지 않는다", async () => {
+    const ctx = setup();
+    const res = await ctx.api("POST", "cycles", { ...A, cycleLabel: "빈 회차", assessmentType: "initial" });
+    const cycleId = (res.body.cycle as { id: string }).id;
+    expect((await ctx.api("POST", "standard-exports", { ...A, cycleId })).status).toBe(422);
+    expect(ctx.jobs).toEqual([]);
+  });
+});

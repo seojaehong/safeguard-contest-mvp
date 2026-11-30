@@ -12,7 +12,8 @@ import { matchHazardIds, type IdMatchResult } from "@/lib/risk-v0/id-match";
 import { COURSE_LABEL, nameKeysIn, parseParticipation, parseSharing } from "@/lib/risk-v0/legal-records";
 import { assertLedgerScope, LedgerScopeError, type LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
 import { LedgerStoreError, type AssessmentRow, type BindingRow, type ActionRow, type CycleRow, type DecisionRow, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
-import type { ExtractXlsxRowsResult, FillHiddenColumns, FillXlsxData, InspectXlsxData, XlsxRaw, XlsxSheetInfo } from "@/lib/risk-v0/office-contract";
+import type { ExtractXlsxRowsResult, FillHiddenColumns, FillXlsxData, InspectXlsxData, XlsxRaw, XlsxSheetInfo, XlsxSpec } from "@/lib/risk-v0/office-contract";
+import { buildV0WorkbookSpec } from "@/lib/risk-v0/workbook-spec";
 import type { OfficeJobRequest, OfficeJobSuccess } from "@/lib/risk-v0/office-worker-client";
 import {
   LEDGER_FIELDS,
@@ -1235,6 +1236,53 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         hiddenColumns,
         idsIncluded: cycle.status === "confirmed"
       };
+    },
+
+    /**
+     * 표준 서식 내려받기 — 올린 원본이 없는 회차(처음 만들어요)용. 원장 행 → v0 서식 spec → 작업자 xlsx.make(엔진 makeXlsxFromSpec) → 산출물.
+     * 공개 엔진 MCP 는 요청 64KB 상한이라 음식점 초안 54행(약 72KB)도 넘는다 → 요청 2MB 인 작업자 경로(261130 실측).
+     * 원본이 있는 회차는 exportWorkbook(받은 서식 그대로 되쓰기)을 쓴다.
+     */
+    async exportStandardWorkbook(userId: string, scope: Scope, input: { cycleId: string; siteName?: string }) {
+      await guard(userId, scope);
+      const cycle = await cycleIn(scope, input.cycleId);
+      const [rows, scales] = await Promise.all([store.listAssessments(scope, cycle.id), store.listScales(scope, cycle.id)]);
+      if (!rows.length) throw new LedgerServiceError(422, "NO_ROWS", "평가 행이 없는 회차는 내려받지 않는다");
+      const keyOf = new Map(scales.map((s) => [s.id, s.scale_key]));
+      const v0Rows = rows.map((r) => ledgerRowToV0Row(r, fieldsOf(r), r.scale_id ? (keyOf.get(r.scale_id) ?? null) : null));
+      const confirmed = cycle.status === "confirmed";
+      const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
+      const spec = buildV0WorkbookSpec(
+        { siteName: site, cycle: cycle.cycle_label, basisAt: today(), status: confirmed ? { label: "확정", version: cycle.revision_no } : { label: "초안" } },
+        v0Rows
+      );
+      const artifactId = deps.newId();
+      const outPath = artifactPath(scope, cycle.id, artifactId, "xlsx");
+      const outputUrl = await files.signUpload(outPath);
+      const made = await runJob<{ sheets: string[] }>({ op: "xlsx.make", outputUrl: outputUrl.url, args: { spec } });
+      if (!made.output) throw new LedgerServiceError(502, "WORKER_NO_OUTPUT", "작업자가 결과 파일을 올리지 않았다");
+      const { sha256, bytes } = made.output;
+      const engine = made.meta.engine ? `${made.meta.engine.name}@${made.meta.engine.version}+${made.meta.engine.commit.slice(0, 12)}${made.meta.engine.dirty ? "-dirty" : ""}` : null;
+      const edition = `${cycle.cycle_label} r${cycle.revision_no} ${confirmed ? "확정" : "초안"}`;
+      const artifact = await store
+        .insertArtifact(scope, {
+          id: artifactId,
+          cycle_id: cycle.id,
+          kind: "workbook",
+          edition,
+          sha256,
+          storage_path: outPath,
+          size_bytes: bytes,
+          template_id: "safeclaw-v0-standard",
+          template_version: null,
+          engine_version: engine,
+          issued_by: userId
+        } as Parameters<LedgerStore["insertArtifact"]>[1])
+        .catch((error) => {
+          throw storeErrorToService(error);
+        });
+      const download = await files.signDownload(outPath, { downloadName: `${cycle.cycle_label}_SafeClaw_${confirmed ? "확정" : "초안"}.xlsx` });
+      return { artifact: { id: artifact.id, sha256, edition, sizeBytes: bytes }, download, idsIncluded: confirmed };
     },
 
     /**

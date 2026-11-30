@@ -78,6 +78,19 @@ export function fakeWorker(mem: MemoryRiskFileStore, log: OfficeJobRequest[] = [
         meta
       };
     }
+    if (request.op === "xlsx.make") {
+      // 표준 서식 대신 받은 spec 을 그대로 올린다(시험이 내용을 읽을 수 있게)
+      const out = new TextEncoder().encode(JSON.stringify({ spec: request.args?.spec }));
+      mem.put(request.outputUrl!, out);
+      return {
+        ok: true,
+        op: request.op,
+        data: { sheets: [] } as T,
+        warnings: [],
+        output: { sha256: sha(out), bytes: out.length, contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+        meta
+      };
+    }
     if (request.op === "pptx.meeting") {
       // 덱 대신 받은 스냅숏을 그대로 올린다(시험이 내용을 읽을 수 있게)
       const out = new TextEncoder().encode(JSON.stringify({ kind: request.args?.kind, snapshot: request.args?.snapshot }));
