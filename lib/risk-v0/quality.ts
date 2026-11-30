@@ -155,14 +155,19 @@ function isoInstantToKstDate(text: string): string | null {
 
 /**
  * 'YYYY-MM-DD'·'YYYY.MM.DD'·'YYYY/M/D'·엔진 ISO('…T00:00:00.000Z') → 'YYYY-MM-DD'(KST). 그 밖은 null(날짜로 읽지 않는다).
- * 한 칸에 날짜가 공백·줄바꿈·쉼표로 여럿 이어 적혀 있으면(대책마다 기한) 가장 늦은 날짜. 하나라도 날짜가 아니면 null
+ * 한 칸에 날짜가 여럿이면(대책마다 기한) 가장 이른 날짜 — 하나라도 지났으면 기한 경과(R08). 하나라도 날짜가 아니면 null
  */
 export function parseLooseDate(value: unknown): string | null {
-  const parts = String(value ?? "").trim().split(/[\s,，、;]+/u).filter((p) => p !== "");
-  if (parts.length <= 1) return parseOneDate(parts[0] ?? "");
-  const dates = parts.map(parseOneDate);
-  if (dates.some((d) => d === null)) return null;
-  return (dates as string[]).reduce((a, b) => (b > a ? b : a));
+  // 날짜 끝과 다음 연도 사이의 「/」만 구분자로 본다(YYYY/M/D 안의 「/」는 그대로)
+  const separator = /(?<=[\d.Z])\s*\/\s*(?=\d{4}[-./])|[\s,，、;]+/u;
+  const parts = String(value ?? "").trim().split(separator).filter(Boolean);
+  let earliest: string | null = null;
+  for (const part of parts) {
+    const date = parseOneDate(part);
+    if (date === null) return null;
+    if (earliest === null || date < earliest) earliest = date;
+  }
+  return earliest;
 }
 
 function parseOneDate(text: string): string | null {

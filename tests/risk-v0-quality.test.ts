@@ -315,28 +315,33 @@ describe("품질 점검(FR-12) — 결정적 규칙", () => {
   });
 
   // 하인리히형 서식은 대책마다 기한을 한 칸에 이어 적는다(교차시험 261128 「2026-12-12 2026-12-12」)
-  it("parseLooseDate — 한 칸에 날짜가 여럿이면 가장 늦은 날짜", () => {
+  it("parseLooseDate — 한 칸에 날짜가 여럿이면 가장 이른 날짜", () => {
     expect(parseLooseDate("2026-12-12 2026-12-12")).toBe("2026-12-12");
-    expect(parseLooseDate("2026-12-12\n2027-01-05")).toBe("2027-01-05");
-    expect(parseLooseDate("2027.1.5, 2026.12.12")).toBe("2027-01-05");
-    expect(parseLooseDate("2026-12-12T00:00:00.000Z 2026-11-01T00:00:00.000Z")).toBe("2026-12-12");
+    expect(parseLooseDate("2026-12-12\n2027-01-05")).toBe("2026-12-12");
+    expect(parseLooseDate("2027.1.5, 2026.12.12")).toBe("2026-12-12");
+    expect(parseLooseDate("2026-12-12T00:00:00.000Z 2026-11-01T00:00:00.000Z")).toBe("2026-11-01");
     // 하나라도 날짜가 아니면 짐작하지 않는다
     expect(parseLooseDate("2026-12-12 즉시")).toBeNull();
     expect(parseLooseDate("2026-12-12, 2026-02-30")).toBeNull();
     expect(parseLooseDate("즉시 즉시")).toBeNull();
   });
 
-  it("여러 날짜 기한: 모두 지났으면 RQ-R08, 하나라도 남았으면 기한 경고 없음, RQ-R10 아님", () => {
-    const past = clean();
-    past.actions = [];
-    past.rows[0].fields.due = "2020-01-01 2020-02-01";
-    expect(ids(past).has("RQ-R08")).toBe(true);
-    expect(ids(past).has("RQ-R10")).toBe(false);
-    const later = clean();
-    later.actions = [];
-    later.rows[0].fields.due = "2020-01-01\n2099-01-01";
-    expect(ids(later).has("RQ-R08")).toBe(false);
-    expect(ids(later).has("RQ-R10")).toBe(false);
+  it.each([
+    ["2030-04-09 2030-04-08", ["RQ-R08"]],
+    ["2030-04-09\n2030-04-11", ["RQ-R08"]],
+    ["2030-04-11,2030-04-09", ["RQ-R08"]],
+    ["2030/4/11/2030/4/9", ["RQ-R08"]],
+    ["2030/4/11 / 2030/4/10", []],
+    ["2030/4/10", []],
+    ["2030-04-09 / 미정 / 2030-04-11", ["RQ-R10"]],
+    ["2030/4/09/2030/2/30", ["RQ-R10"]]
+  ] as const)("대책별 기한 %s의 경과·형식 지적", (due, expected) => {
+    const input = clean();
+    input.today = "2030-04-10";
+    input.actions = [];
+    input.rows[0].fields.due = due;
+    const findings = evaluateQuality(input).filter((f) => f.ruleId === "RQ-R08" || f.ruleId === "RQ-R10");
+    expect(findings.map((f) => f.ruleId)).toEqual(expected);
   });
 
   it("ISO 기한이 지났으면 RQ-R08, 「즉시」는 계속 RQ-R10", () => {
