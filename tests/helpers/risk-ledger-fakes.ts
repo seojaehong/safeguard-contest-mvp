@@ -192,6 +192,8 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
       return cycles.filter(inScope(scope)).find((c) => c.id === id) ?? null;
     },
     async insertCycle(scope, row) {
+      // 013 ra_cycles_label_uq (site_id, cycle_label, revision_no) — 새 회차는 판 1
+      if (cycles.some((c) => c.site_id === scope.siteId && c.cycle_label === row.cycle_label && c.revision_no === 1)) throw new LedgerStoreError("23505", "ra_cycles_label_uq");
       const cycle: CycleRow = {
         id: randomUUID(),
         organization_id: scope.organizationId,

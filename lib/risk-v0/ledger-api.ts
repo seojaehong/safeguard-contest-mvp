@@ -1,11 +1,12 @@
 // /api/risk-v0/ledger/[...action] 라우터 — Next 와 분리해 시험한다. 인증(사용자 id)은 route.ts 가 끝낸 뒤 들어온다.
 import { parseHazardSuggestQuery, suggestHazards, type HazardSuggestDefaults, type HazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
 import { LedgerScopeError } from "@/lib/risk-v0/ledger-scope";
-import { kstToday, LedgerServiceError, toErrorResponse, type LedgerService, type SaveBindingInput } from "@/lib/risk-v0/ledger-service";
+import { LedgerServiceError, toErrorResponse, type LedgerService, type SaveBindingInput } from "@/lib/risk-v0/ledger-service";
 import { OfficeJobError } from "@/lib/risk-v0/office-worker-client";
 import { parseUsageEvent, type UsageRecorder } from "@/lib/risk-v0/usage-events";
-import { createFirstTimeCycle, parseFirstTimeAnswers } from "@/lib/risk-v0/first-time/create";
-import { fetchWorkplaces, headcountBand, normalizeBizNo, restaurantHint, type LookupResult } from "@/lib/risk-v0/first-time/workplace-lookup";
+import { parseFirstTimeAnswers } from "@/lib/risk-v0/first-time/create";
+import { headcountBand, normalizeBizNo, restaurantHint, type LookupResult } from "@/lib/risk-v0/first-time/workplace-lookup";
+import { createRateLimiter, type RateLimiter } from "@/lib/rate-limit";
 
 export type LedgerApiRequest = { method: string; segments: string[]; query: URLSearchParams; body: unknown };
 export type LedgerApiResponse = { status: number; body: Record<string, unknown> };
@@ -15,7 +16,12 @@ export type LedgerApiExtras = {
   hazardDefaults?: HazardSuggestDefaults;
   usage?: UsageRecorder | null;
   lookupWorkplaces?: (bizNo: string) => Promise<LookupResult>;
+  /** 공단 사업장 조회 요청 제한(사용자별). 없으면 기본값(시간당 20회) */
+  workplaceLimiter?: RateLimiter;
 };
+
+// 공공데이터 키 일일 한도를 지키는 사용자별 상한(인스턴스마다 — 비용·남용 방지용, 분산 한도 아님)
+const defaultWorkplaceLimiter = createRateLimiter({ limit: 20, windowMs: 60 * 60 * 1000 });
 
 /** 기능 플래그 — 꺼져 있으면 경로 자체가 없는 것처럼(404). 홈·기존 경로 노출은 바꾸지 않는다. */
 export function riskLedgerEnabled(env: Record<string, string | undefined>): boolean {
@@ -187,23 +193,40 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         return { status: 201, body: { ok: true, ...(await service.exportEducation(userId, scopeOf(body), { cycleId: str(body.cycleId), educationDate: body.educationDate, course: body.course, siteName: str(body.siteName) })) } };
       case "POST standard-exports":
         return { status: 201, body: { ok: true, ...(await service.exportStandardWorkbook(userId, scopeOf(body), { cycleId: str(body.cycleId), siteName: str(body.siteName) })) } };
-      case "GET workplace": {
-        // 처음 만들어요 Q0 — 로그인한 사용자만. 번호는 저장하지 않는다. 조회 실패는 「직접 고르기」로 넘어가게 사유만 돌려준다
-        const bizNo = normalizeBizNo(str(query.bizNo));
+      case "POST workplace": {
+        // 처음 만들어요 Q0 — 로그인한 사용자만, 사용자별 시간당 상한. 번호는 본문으로 받고 저장·기록하지 않는다.
+        // 조회 실패는 「직접 고르기」로 넘어가게 사유만 돌려준다
+        const bizNo = normalizeBizNo(str(body.bizNo));
         if (!bizNo) return { status: 400, body: { ok: false, code: "BAD_INPUT", message: "사업자등록번호 10자리를 확인해 주세요" } };
-        const result = await (extras.lookupWorkplaces ?? ((n: string) => fetchWorkplaces(n, "")))(bizNo);
-        if (!result.ok) return { status: 200, body: { ok: false, reason: result.reason } };
+        if (!extras.lookupWorkplaces) return { status: 200, body: { ok: false, reason: "no-key" } };
+        const gate = (extras.workplaceLimiter ?? defaultWorkplaceLimiter).check(userId);
+        if (!gate.allowed) return { status: 429, body: { ok: false, code: "RATE_LIMITED", message: "조회가 너무 잦아요. 잠시 뒤에 다시 하거나 직접 골라 주세요.", retryAfterSeconds: gate.retryAfterSeconds ?? null } };
+        const result = await extras.lookupWorkplaces(bizNo);
+        if (!result.ok) {
+          console.warn("risk workplace lookup failed", { reason: result.reason });
+          return { status: 200, body: { ok: false, reason: result.reason } };
+        }
         return {
           status: 200,
           body: { ok: true, rows: result.rows.map((r) => ({ ...r, band: headcountBand(r.headcount), restaurant: restaurantHint(r.industry) })) }
         };
       }
+      case "POST first-time-preview": {
+        if (!extras.hazards) return { status: 503, body: { ok: false, code: "UNCONFIGURED", message: "위험요인 참고표 연결 전입니다." } };
+        const reader = extras.hazards;
+        const answers = parseFirstTimeAnswers(body.answers);
+        const out = await service.previewFirstTime(userId, scopeOf(body), {
+          answers,
+          suggest: async (procCd) => (await suggestHazards(reader, { procCd }, extras.hazardDefaults)).items
+        });
+        return { status: 200, body: { ok: true, ...out } };
+      }
       case "POST first-time": {
         if (!extras.hazards) return { status: 503, body: { ok: false, code: "UNCONFIGURED", message: "위험요인 참고표 연결 전입니다." } };
         const reader = extras.hazards;
-        const out = await createFirstTimeCycle(service, (q) => suggestHazards(reader, q, extras.hazardDefaults), userId, scopeOf(body), {
-          answers: parseFirstTimeAnswers(body.answers),
-          today: kstToday()
+        const out = await service.createFirstTimeCycle(userId, scopeOf(body), {
+          answers: parseFirstTimeAnswers(body.answers, { presenceRequired: true }),
+          suggest: async (procCd) => (await suggestHazards(reader, { procCd }, extras.hazardDefaults)).items
         });
         return { status: 201, body: { ok: true, ...out } };
       }

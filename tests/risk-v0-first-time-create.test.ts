@@ -1,115 +1,179 @@
+// 처음 만들어요 — 답 → 새 최초 회차(실제 원장 서비스 + 메모리 원장). 합성 값만.
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { createFirstTimeCycle, parseFirstTimeAnswers, FIRST_TIME_SCALE } from "@/lib/risk-v0/first-time/create";
-import type { HazardSuggestion, HazardSuggestionReader, HazardSuggestQuery } from "@/lib/risk-v0/hazard-suggest";
+import { parseFirstTimeAnswers } from "@/lib/risk-v0/first-time/create";
+import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
+import type { HazardSuggestion, HazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
-import type { LedgerService } from "@/lib/risk-v0/ledger-service";
+import { createLedgerService, FIRST_TIME_SCALE, LedgerServiceError } from "@/lib/risk-v0/ledger-service";
+import { createRateLimiter } from "@/lib/rate-limit";
+import { fakeWorker, memoryLedger } from "./helpers/risk-ledger-fakes";
 
-function item(id: string, hazard: string): HazardSuggestion {
+const USER_A = "00000000-0000-4000-8000-0000000000aa";
+const USER_B = "00000000-0000-4000-8000-0000000000bb";
+const ORG_A = "00000000-0000-4000-8000-00000000a001";
+const SITE_A = "00000000-0000-4000-8000-00000000a002";
+const A = { organizationId: ORG_A, siteId: SITE_A };
+
+function item(id: string, hazard: string, extra: Partial<HazardSuggestion> = {}): HazardSuggestion {
   return {
     source: "library", id, hazard, measures: [`${hazard} 대책`], harm: null, agent: null, task: null, hazardGroup: null,
-    severity: 2, legalBasis: [], sources: [], status: "overlap_passed", statusLabel: null, restricted: null, weight: 1
+    severity: 2, legalBasis: [], sources: [], status: "overlap_passed", statusLabel: null, restricted: null, weight: 1, libraryVersion: 3, ...extra
   };
 }
 
-function fakes() {
-  const calls: string[] = [];
-  const queries: HazardSuggestQuery[] = [];
-  const service = {
-    async createCycle(_u: string, _s: unknown, input: { cycleLabel: string; assessmentType: string }) {
-      calls.push(`cycle:${input.cycleLabel}:${input.assessmentType}`);
-      return { cycle: { id: "cy-1" } };
-    },
-    async addAssessment(_u: string, _s: unknown, input: { cycleId: string; fields: Record<string, unknown> }) {
-      calls.push(`row:${input.cycleId}:${String(input.fields.process)}:${String(input.fields.hazard)}:${String(input.fields.identificationMethod)}`);
-      return { assessmentId: `a-${calls.length}` };
-    },
-    async setCycleScale(_u: string, _s: unknown, input: { cycleId: string; choice: unknown }) {
-      calls.push(`scale:${input.cycleId}:${JSON.stringify(input.choice)}`);
-      return {};
-    }
+const LIB: Record<string, HazardSuggestion[]> = {
+  T07287: [item("C-C", "화상"), item("P-1", "확인 중 문장", { source: "safeclaw_taxonomy", statusLabel: "확인 중", libraryVersion: null })],
+  T07289: [item("C-E", "미끄러짐")]
+};
+
+function setup() {
+  const mem = memoryRiskFileStore("http://127.0.0.1:9");
+  const ledger = memoryLedger([{ id: ORG_A, name: "합성 조직 A", owner_id: USER_A }], [{ id: SITE_A, organization_id: ORG_A, name: "합성 사업장 A" }]);
+  const service = createLedgerService({ store: ledger.store, files: mem.store, runJob: fakeWorker(mem, []), scopeReader: ledger.reader, newId: randomUUID, today: () => "2026-11-30" });
+  const procs: string[] = [];
+  const suggest = async (procCd: string) => {
+    procs.push(procCd);
+    return LIB[procCd] ?? [];
   };
-  const suggest = async (query: HazardSuggestQuery) => {
-    queries.push(query);
-    const map: Record<string, HazardSuggestion[]> = {
-      T07287: [item("C-C", "화상")],
-      T07289: [item("C-E", "미끄러짐")]
-    };
-    return { items: map[query.procCd ?? ""] ?? [], counts: { library: 0, pending: 0, excludedRestricted: 0 } };
-  };
-  return { calls, queries, service, suggest };
+  return { service, ledger, procs, suggest };
 }
 
-const scope = { organizationId: "o", siteId: "s" };
+const answers = { business: "korean" as const, jobs: ["cooking" as const, "washing" as const], presence: { "cooking:C-C": "yes" as const } };
 
-describe("라우터 — GET workplace · POST first-time", () => {
-  const req = (method: string, action: string, q = "", body: unknown = {}) => ({ method, segments: [action], query: new URLSearchParams(q), body });
-
-  it("번호가 틀리면 400, 조회 실패는 200 + 사유, 성공은 인원 구간·음식점 힌트를 붙인다", async () => {
-    const service = fakes().service as unknown as LedgerService;
-    expect((await handleLedgerApi(service, "u", req("GET", "workplace", "bizNo=123"))).status).toBe(400);
-    const none = await handleLedgerApi(service, "u", req("GET", "workplace", "bizNo=101-81-00001"), { lookupWorkplaces: async () => ({ ok: false, reason: "none" }) });
-    expect(none).toEqual({ status: 200, body: { ok: false, reason: "none" } });
-    const seen: string[] = [];
-    const ok = await handleLedgerApi(service, "u", req("GET", "workplace", "bizNo=101-81-00001"), {
-      lookupWorkplaces: async (n) => {
-        seen.push(n);
-        return { ok: true, rows: [{ bizNo: n, name: "합성식당", address: "가상시", headcount: 7, since: null, industry: "한식 일반 음식점업" }] };
-      }
-    });
-    expect(seen).toEqual(["1018100001"]);
-    expect(ok.body.rows).toEqual([expect.objectContaining({ name: "합성식당", band: "5to49", restaurant: true })]);
+describe("처음 만들어요 — 답 → 새 최초 회차", () => {
+  it("행을 한 번에 넣고 기본 척도를 걸며, 행마다 답 코드·질문 목록 판·개념·라이브러리 판을 남긴다", async () => {
+    const ctx = setup();
+    const out = await ctx.service.createFirstTimeCycle(USER_A, A, { answers, suggest: ctx.suggest });
+    expect(ctx.procs).toEqual(["T07287", "T07289"]);
+    expect(out).toMatchObject({ cycleLabel: "2026 최초 위험성평가", rowCount: 2, needsCheck: 1, excluded: 0, qsetVersion: "qset-restaurant-v0" });
+    const rows = await ctx.ledger.store.listAssessments(A, out.cycleId);
+    expect(rows.map((r) => r.display_order)).toEqual([1, 2]);
+    const scales = await ctx.ledger.store.listScales(A, out.cycleId);
+    expect(scales.map((s) => s.scale_key)).toEqual([FIRST_TIME_SCALE]);
+    expect(rows.every((r) => r.scale_id === scales[0].id)).toBe(true);
+    const origins = rows.map((r) => (r.raw_values as { origin?: Record<string, unknown> }).origin);
+    expect(origins).toEqual([
+      { kind: "first_time", qsetVersion: "qset-restaurant-v0", business: "korean", jobId: "cooking", conceptId: "C-C", libraryVersion: 3, presence: "yes", answered: true },
+      { kind: "first_time", qsetVersion: "qset-restaurant-v0", business: "korean", jobId: "washing", conceptId: "C-E", libraryVersion: 3, presence: "unknown", answered: false }
+    ]);
   });
 
-  it("참고표 연결이 없으면 503, 있으면 회차를 만들고 응답에 공정 코드를 싣지 않는다", async () => {
-    const f = fakes();
-    const service = f.service as unknown as LedgerService;
-    const body = { ...scope, answers: { business: "korean", jobs: ["cooking"], presence: {} } };
-    expect((await handleLedgerApi(service, "u", req("POST", "first-time", "", body))).status).toBe(503);
-    const reader = {
-      libraryLinks: async () => [{ concept_id: "C-C", link_kind: "kras_process", ref: "T07287", ref2: null, weight: 1 }],
-      library: async () => [{ concept_id: "C-C", hazard: "화상", measures: ["대책"], status: "overlap_passed", severity: 2, legal_basis: [], sources: [], restricted: null }],
-      taxonomy: async () => []
-    } as unknown as HazardSuggestionReader;
-    const res = await handleLedgerApi(service, "u", req("POST", "first-time", "", body), { hazards: reader });
-    expect(res.status).toBe(201);
-    expect(res.body).toMatchObject({ ok: true, cycleId: "cy-1", rowCount: 1 });
-    expect(JSON.stringify(res.body)).not.toMatch(/T0\d{4}/u);
+  it("분류표 확인대기 행(「확인 중」)은 초안에 넣지 않는다", async () => {
+    const ctx = setup();
+    const out = await ctx.service.createFirstTimeCycle(USER_A, A, { answers, suggest: ctx.suggest });
+    const rows = await ctx.ledger.store.listAssessments(A, out.cycleId);
+    expect(JSON.stringify(rows)).not.toContain("확인 중 문장");
+  });
+
+  it("행을 고쳐도 재현 기록은 남는다", async () => {
+    const ctx = setup();
+    const out = await ctx.service.createFirstTimeCycle(USER_A, A, { answers, suggest: ctx.suggest });
+    const [row] = await ctx.ledger.store.listAssessments(A, out.cycleId);
+    await ctx.service.updateAssessment(USER_A, A, { assessmentId: row.id, fields: { hazard: "사람이 고친 문장" } });
+    const after = await ctx.ledger.store.getAssessment(A, row.id);
+    expect((after?.raw_values as { origin?: { conceptId: string } }).origin?.conceptId).toBe("C-C");
+  });
+
+  it("남의 조직이면 라이브러리를 조회하기 전에 거부한다", async () => {
+    const ctx = setup();
+    await expect(ctx.service.createFirstTimeCycle(USER_B, A, { answers, suggest: ctx.suggest })).rejects.toMatchObject({ status: 403 });
+    expect(ctx.procs).toEqual([]);
+  });
+
+  it("지난번에 실패해 남은 빈 회차는 다시 쓰고, 행이 있는 같은 이름 회차가 있으면 「(2)」로 새로 만든다", async () => {
+    const ctx = setup();
+    const empty = await ctx.service.createCycle(USER_A, A, { cycleLabel: "2026 최초 위험성평가", assessmentType: "initial" });
+    const first = await ctx.service.createFirstTimeCycle(USER_A, A, { answers, suggest: ctx.suggest });
+    expect(first.cycleId).toBe(empty.cycle.id);
+    const second = await ctx.service.createFirstTimeCycle(USER_A, A, { answers, suggest: ctx.suggest });
+    expect(second.cycleLabel).toBe("2026 최초 위험성평가 (2)");
+  });
+
+  it("모두 「없음」이면 400 NO_ROWS 이고 회차를 만들지 않는다", async () => {
+    const ctx = setup();
+    const err = await ctx.service
+      .createFirstTimeCycle(USER_A, A, { answers: { business: "korean", jobs: ["washing"], presence: { "washing:C-E": "no" } }, suggest: ctx.suggest })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(LedgerServiceError);
+    expect(err).toMatchObject({ status: 400, code: "NO_ROWS" });
+    expect(await ctx.ledger.store.listCycles(A)).toEqual([]);
+  });
+
+  it("보여 주지 않은 행에 대한 답(열쇠 오타)은 400 이다", async () => {
+    const ctx = setup();
+    await expect(
+      ctx.service.createFirstTimeCycle(USER_A, A, { answers: { ...answers, presence: { "cookin:C-C": "no" } }, suggest: ctx.suggest })
+    ).rejects.toMatchObject({ status: 400, code: "BAD_INPUT" });
+  });
+
+  it("미리보기는 물을 행(열쇠·우리 이름·문장)만 돌려주고 공정 코드는 싣지 않는다", async () => {
+    const ctx = setup();
+    const out = await ctx.service.previewFirstTime(USER_A, A, { answers: { business: "korean", jobs: ["cooking"] }, suggest: ctx.suggest });
+    expect(out.rows).toEqual([{ key: "cooking:C-C", job: "조리", hazard: "화상", controlMeasure: "화상 대책" }]);
+    expect(JSON.stringify(out)).not.toMatch(/T0\d{4}/u);
   });
 });
 
-describe("처음 만들어요 — 초안을 새 최초 회차로", () => {
-  it("공정마다 한 번 조회하고, 최초 회차를 만든 뒤 행을 넣고 기본 척도를 건다", async () => {
-    const f = fakes();
-    const out = await createFirstTimeCycle(f.service, f.suggest, "u", scope, {
-      answers: { business: "korean", jobs: ["cooking", "washing"], presence: { "washing:C-E": "unknown" } },
-      today: "2026-11-30"
-    });
-    expect(f.queries.map((q) => q.procCd)).toEqual(["T07287", "T07289"]);
-    expect(f.calls).toEqual([
-      "cycle:2026 최초 위험성평가:initial",
-      "row:cy-1:조리:화상:정해진 질문 목록(있음)",
-      "row:cy-1:설거지·세척:미끄러짐:정해진 질문 목록(있는지 모르겠음 — 현장 확인 필요)",
-      `scale:cy-1:${JSON.stringify({ kind: "builtin", id: FIRST_TIME_SCALE })}`
-    ]);
-    expect(out).toEqual({ cycleId: "cy-1", rowCount: 2, needsCheck: 1, qsetVersion: "qset-restaurant-v0" });
-  });
-
-  it("고른 일에 행이 하나도 없으면 회차를 만들지 않고 거부한다", async () => {
-    const f = fakes();
-    await expect(
-      createFirstTimeCycle(f.service, f.suggest, "u", scope, { answers: { business: "korean", jobs: ["delivery"], presence: {} }, today: "2026-11-30" })
-    ).rejects.toThrow();
-    expect(f.calls).toEqual([]);
-  });
-
-  it("요청 본문의 답은 선택지 코드만 받는다", () => {
-    expect(parseFirstTimeAnswers({ business: "korean", jobs: ["cooking"], presence: { "cooking:C-C": "no" } })).toEqual({
+describe("요청 본문의 답", () => {
+  it("선택지 코드만 받는다", () => {
+    expect(parseFirstTimeAnswers({ business: "korean", jobs: ["cooking", "cooking"], presence: { "cooking:C-C": "no" } })).toEqual({
       business: "korean",
       jobs: ["cooking"],
       presence: { "cooking:C-C": "no" }
     });
-    expect(() => parseFirstTimeAnswers({ business: "korean", jobs: "cooking" })).toThrow();
-    expect(() => parseFirstTimeAnswers({ business: "korean", jobs: [], presence: { "cooking:C-C": "maybe" } })).toThrow();
-    expect(() => parseFirstTimeAnswers({ business: "korean", jobs: [], presence: { [`cooking:${"x".repeat(200)}`]: "no" } })).toThrow();
+    const code = (fn: () => unknown) => {
+      try {
+        fn();
+        return "통과";
+      } catch (e) {
+        return (e as LedgerServiceError).code;
+      }
+    };
+    expect(code(() => parseFirstTimeAnswers({ business: "constructor", jobs: [] }))).toBe("BAD_INPUT");
+    expect(code(() => parseFirstTimeAnswers({ business: "korean", jobs: "cooking" }))).toBe("BAD_INPUT");
+    expect(code(() => parseFirstTimeAnswers({ business: "korean", jobs: [], presence: { "cooking:C-C": "maybe" } }))).toBe("BAD_INPUT");
+    expect(code(() => parseFirstTimeAnswers({ business: "korean", jobs: [], presence: { [`cooking:${"x".repeat(200)}`]: "no" } }))).toBe("BAD_INPUT");
+    expect(code(() => parseFirstTimeAnswers({ business: "korean", jobs: [] }, { presenceRequired: true }))).toBe("BAD_INPUT");
+  });
+});
+
+describe("라우터 — POST workplace · first-time-preview · first-time", () => {
+  const req = (action: string, body: unknown = {}) => ({ method: "POST", segments: [action], query: new URLSearchParams(), body });
+
+  it("번호는 본문으로 받고, 틀리면 400, 키 없으면 no-key, 성공은 인원 구간·음식점 힌트, 사용자별 상한을 넘으면 429", async () => {
+    const { service } = setup();
+    expect((await handleLedgerApi(service, USER_A, req("workplace", { bizNo: "123" }))).status).toBe(400);
+    expect((await handleLedgerApi(service, USER_A, req("workplace", { bizNo: "101-81-00001" }))).body).toEqual({ ok: false, reason: "no-key" });
+    const seen: string[] = [];
+    const extras = {
+      workplaceLimiter: createRateLimiter({ limit: 1, windowMs: 60_000 }),
+      lookupWorkplaces: async (n: string) => {
+        seen.push(n);
+        return { ok: true as const, rows: [{ bizNo: n, name: "합성식당", address: "가상시", headcount: 7, since: null, industry: "한식 일반 음식점업" }] };
+      }
+    };
+    const ok = await handleLedgerApi(service, USER_A, req("workplace", { bizNo: "101-81-00001" }), extras);
+    expect(seen).toEqual(["1018100001"]);
+    expect(ok.body.rows).toEqual([expect.objectContaining({ name: "합성식당", band: "5to49", restaurant: true })]);
+    expect((await handleLedgerApi(service, USER_A, req("workplace", { bizNo: "101-81-00001" }), extras)).status).toBe(429);
+    expect(seen).toHaveLength(1);
+  });
+
+  it("참고표 연결이 없으면 503, 있으면 회차를 만들고 응답에 공정 코드를 싣지 않는다", async () => {
+    const { service } = setup();
+    const body = { ...A, answers: { business: "korean", jobs: ["cooking"], presence: {} } };
+    expect((await handleLedgerApi(service, USER_A, req("first-time", body))).status).toBe(503);
+    const reader = {
+      libraryLinks: async () => [{ concept_id: "C-C", link_kind: "kras_process", ref: "T07287", ref2: null, weight: 1 }],
+      library: async () => [{ concept_id: "C-C", hazard: "화상", measures: ["대책"], status: "overlap_passed", severity: 2, legal_basis: [], sources: [], restricted: null, version: 2 }],
+      taxonomy: async () => []
+    } as unknown as HazardSuggestionReader;
+    const preview = await handleLedgerApi(service, USER_A, req("first-time-preview", body), { hazards: reader });
+    expect(preview.body.rows).toEqual([expect.objectContaining({ key: "cooking:C-C" })]);
+    const res = await handleLedgerApi(service, USER_A, req("first-time", body), { hazards: reader });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ ok: true, rowCount: 1, needsCheck: 1 });
+    expect(JSON.stringify([preview.body, res.body])).not.toMatch(/T0\d{4}/u);
   });
 });

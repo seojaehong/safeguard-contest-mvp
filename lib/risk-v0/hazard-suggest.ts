@@ -49,6 +49,8 @@ export type HazardLibraryRow = {
   status: LibraryStatus;
   overlap_verdict: string | null;
   restricted: "noncommercial" | null;
+  /** 021 행 판(문장이 바뀌면 오른다). 초안 재현 기록용 */
+  version?: number | null;
 };
 export type LibraryLinkKind = "kras_std_factor" | "kras_construction_factor" | "kras_process" | "kras_construction_process" | "taxonomy" | "sif_api" | "foreign";
 export type LibraryLinkRow = { concept_id: string; link_kind: LibraryLinkKind; ref: string; ref2: string; weight: number | null };
@@ -109,6 +111,8 @@ export type HazardSuggestion = {
   restricted: "noncommercial" | null;
   /** 이 입력에 걸린 연결 weight 중 최댓값(없으면 null) */
   weight: number | null;
+  /** 라이브러리 행 판(분류표 확인대기 행은 없음) */
+  libraryVersion?: number | null;
 };
 
 export type HazardSuggestResult = {
@@ -255,7 +259,8 @@ function fromLibrary(row: HazardLibraryRow, weight: number | null): HazardSugges
     status: row.status as HazardSuggestion["status"],
     statusLabel: null,
     restricted: row.restricted ?? null,
-    weight
+    weight,
+    ...(row.version != null ? { libraryVersion: row.version } : {})
   };
 }
 
@@ -384,7 +389,7 @@ export async function suggestHazards(reader: HazardSuggestionReader, query: Haza
 
 const TAXONOMY_COLUMNS = "id,batch,gap_key,target,sector,kras_sclsf_cd,kras_proc_cd,proc,task,hazard,risk_class,measures,legal_basis,sources,sif_refs,status,note";
 const LIBRARY_COLUMNS =
-  "concept_id,origin,harm_code,agent_code,task_code,harm_label,agent_label,task_label,hazard,measures,hazard_group,severity,legal_basis,sources,status,overlap_verdict,restricted";
+  "concept_id,origin,harm_code,agent_code,task_code,harm_label,agent_label,task_label,hazard,measures,hazard_group,severity,legal_basis,sources,status,overlap_verdict,restricted,version";
 const LINK_COLUMNS = "concept_id,link_kind,ref,ref2,weight";
 const IN_CHUNK = 200;
 const PAGE = 1000;

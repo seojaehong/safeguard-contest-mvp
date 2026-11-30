@@ -14,6 +14,20 @@ import { assertLedgerScope, LedgerScopeError, type LedgerScopeReader } from "@/l
 import { LedgerStoreError, type AssessmentRow, type BindingRow, type ActionRow, type CycleRow, type DecisionRow, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
 import type { ExtractXlsxRowsResult, FillHiddenColumns, FillXlsxData, InspectXlsxData, XlsxRaw, XlsxSheetInfo, XlsxSpec } from "@/lib/risk-v0/office-contract";
 import { buildV0WorkbookSpec } from "@/lib/risk-v0/workbook-spec";
+import type { HazardSuggestion } from "@/lib/risk-v0/hazard-suggest";
+import {
+  buildFirstTimeDraft,
+  FirstTimeInputError,
+  procCodesForAnswers,
+  RESTAURANT_QSET,
+  type FirstTimeAnswers,
+  type FirstTimeOrigin
+} from "@/lib/risk-v0/first-time/draft";
+
+/** 처음 하는 소규모 사업장 기본 척도 — 3단계 판단(상·중·하). 결과 화면에서 바꿀 수 있다(연구 문서 6절 3번) */
+export const FIRST_TIME_SCALE = "three_level_v1" as const;
+/** 공정 코드 하나 → 라이브러리 제안(엔진 정렬 그대로). route 가 service role 조회기로 넣는다 */
+export type FirstTimeSuggest = (procCd: string) => Promise<HazardSuggestion[]>;
 import type { OfficeJobRequest, OfficeJobSuccess } from "@/lib/risk-v0/office-worker-client";
 import {
   LEDGER_FIELDS,
@@ -137,7 +151,8 @@ export function storeErrorToService(error: unknown): unknown {
 
 /** ops = 핵심요인 기술법(OPS) 행 입력 중 원장 칸에 없는 것(누가 위험한가·추가 개선 필요 여부) — 원값으로만 둔다 */
 export type OpsRaw = { who?: string; needsImprovement?: "yes" | "no" | null };
-type RawValues = { cells?: Record<string, CellOriginal>; extra?: Partial<Record<LedgerField, string>>; scale?: Partial<Record<ScaleAxis, XlsxRaw>>; ops?: OpsRaw };
+/** origin = 처음 만들어요 초안 행의 재현 기록(답 코드·질문 목록 판·개념·라이브러리 판). 행을 고쳐도 그대로 둔다 */
+type RawValues = { cells?: Record<string, CellOriginal>; extra?: Partial<Record<LedgerField, string>>; scale?: Partial<Record<ScaleAxis, XlsxRaw>>; ops?: OpsRaw; origin?: FirstTimeOrigin };
 
 function rawValuesOf(row: AssessmentRow): RawValues {
   return isRecord(row.raw_values) ? (row.raw_values as RawValues) : {};
@@ -154,7 +169,13 @@ function toWritebackRow(row: AssessmentRow): WritebackRow {
   return { hazardId: row.hazard_id, anchorRow: row.anchor_row, cells: raw.cells ?? {}, fields: fieldsOf(row), scale: raw.scale ?? {}, acceptable: row.acceptable };
 }
 
-function assessmentColumns(fields: Partial<Record<LedgerField, string>>, scale: Partial<Record<ScaleAxis, XlsxRaw>>, cells: Record<string, CellOriginal>, ops?: OpsRaw) {
+function assessmentColumns(
+  fields: Partial<Record<LedgerField, string>>,
+  scale: Partial<Record<ScaleAxis, XlsxRaw>>,
+  cells: Record<string, CellOriginal>,
+  ops?: OpsRaw,
+  origin?: FirstTimeOrigin
+) {
   const extra: Partial<Record<LedgerField, string>> = {};
   const dedicated: Record<string, string> = {};
   for (const field of LEDGER_FIELDS) {
@@ -169,7 +190,7 @@ function assessmentColumns(fields: Partial<Record<LedgerField, string>>, scale: 
   const present = Object.fromEntries(Object.entries(residual).filter(([, v]) => v !== null && v !== undefined));
   return {
     ...dedicated,
-    raw_values: { cells, extra, scale, ...(ops && Object.keys(ops).length ? { ops } : {}) } as unknown as Json,
+    raw_values: { cells, extra, scale, ...(ops && Object.keys(ops).length ? { ops } : {}), ...(origin ? { origin } : {}) } as unknown as Json,
     residual_raw: Object.keys(present).length ? (present as Json) : null
   };
 }
@@ -276,6 +297,18 @@ export function createLedgerService(deps: LedgerServiceDeps) {
 
   async function cycleIn(scope: Scope, cycleId: string): Promise<CycleRow> {
     return (await store.getCycle(scope, cycleId)) ?? notFound("회차");
+  }
+
+  /** 답 → 초안. 공정마다 한 번, 순서 고정(재현). 입력 오류는 400 */
+  async function draftFor(answers: FirstTimeAnswers, suggest: FirstTimeSuggest) {
+    try {
+      const byProc = new Map<string, HazardSuggestion[]>();
+      for (const procCd of procCodesForAnswers(answers)) byProc.set(procCd, await suggest(procCd));
+      return buildFirstTimeDraft(answers, byProc);
+    } catch (error) {
+      if (error instanceof FirstTimeInputError) throw new LedgerServiceError(400, "BAD_INPUT", error.message);
+      throw error;
+    }
   }
 
   async function draftCycle(scope: Scope, cycleId: string): Promise<CycleRow> {
@@ -470,6 +503,95 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         created_by: userId
       });
       return { cycle };
+    },
+
+    /**
+     * 처음 만들어요 Q6 미리보기 — 고른 업종·일로 초안 후보 행을 돌려준다(있음·없음·모르겠음을 물을 행).
+     * 응답에는 우리 이름·021 문장·답 열쇠만 싣고 공정 코드는 싣지 않는다(021 원칙 ②).
+     */
+    async previewFirstTime(userId: string, scope: Scope, input: { answers: Pick<FirstTimeAnswers, "business" | "jobs">; suggest: FirstTimeSuggest }) {
+      await guard(userId, scope);
+      const draft = await draftFor({ ...input.answers, presence: {} }, input.suggest);
+      const jobLabel = new Map(RESTAURANT_QSET.jobs.map((j) => [j.id as string, j.label as string]));
+      return {
+        qsetVersion: draft.qsetVersion,
+        rows: draft.rows.map((r) => ({ key: `${r.jobId}:${r.conceptId}`, job: jobLabel.get(r.jobId) ?? "", hazard: r.fields.hazard ?? "", controlMeasure: r.fields.controlMeasure ?? "" }))
+      };
+    },
+
+    /**
+     * 처음 만들어요 — 답 → 초안 → 새 최초 회차. 범위 확인을 먼저 하고, 행은 한 번에 넣는다(반쪽 회차 방지).
+     * 같은 이름의 빈 초안 회차(지난번 실패)가 있으면 그것을 다시 쓰고, 행이 있으면 「(2)」처럼 이름을 늘린다.
+     * 행마다 raw_values.origin 에 답 코드·질문 목록 판·개념·라이브러리 판을 남긴다(재현 기록).
+     */
+    async createFirstTimeCycle(userId: string, scope: Scope, input: { answers: FirstTimeAnswers; suggest: FirstTimeSuggest }) {
+      await guard(userId, scope);
+      const draft = await draftFor(input.answers, input.suggest);
+      if (draft.rows.length === 0) {
+        throw new LedgerServiceError(
+          400,
+          "NO_ROWS",
+          draft.excluded > 0 ? "모든 위험을 「없음」으로 답해 평가표에 넣을 행이 없어요. 답을 다시 확인해 주세요." : "고른 일에 맞는 위험요인이 없어요. 하는 일을 다시 골라 주세요."
+        );
+      }
+      const base = `${today().slice(0, 4)} 최초 위험성평가`;
+      const cycles = await store.listCycles(scope);
+      let cycle: CycleRow | null = null;
+      for (const c of cycles.filter((c) => c.cycle_label === base && c.status === "draft" && c.assessment_type === "initial")) {
+        if ((await store.listAssessments(scope, c.id)).length === 0) cycle = c;
+      }
+      if (!cycle) {
+        const taken = new Set(cycles.map((c) => c.cycle_label));
+        let label = base;
+        for (let n = 2; taken.has(label); n += 1) label = `${base} (${n})`;
+        cycle = await store.insertCycle(scope, { cycle_label: label, assessment_type: "initial", previous_cycle_id: null, created_by: userId }).catch((error) => {
+          throw storeErrorToService(error);
+        });
+      }
+      const scale = await resolveScale(scope, cycle.id, { kind: "builtin", id: FIRST_TIME_SCALE });
+      const method = scale ? scale.spec.method || scale.spec.name : "";
+      const cycleId = cycle.id;
+      await store
+        .insertAssessments(
+          scope,
+          draft.rows.map(
+            (row, i) =>
+              ({
+                cycle_id: cycleId,
+                hazard_id: null,
+                scale_id: scale?.id ?? null,
+                source_file_id: null,
+                anchor_sha256: null,
+                anchor_sheet: null,
+                anchor_row: null,
+                anchor_cell: null,
+                display_order: i + 1,
+                location: "",
+                process: "",
+                task: "",
+                equipment: "",
+                hazard_category: "",
+                cause: "",
+                accident_type: "",
+                hazard_text: "",
+                current_controls: "",
+                method,
+                acceptable: "unknown",
+                ...assessmentColumns(row.fields, {}, {}, undefined, row.origin)
+              }) as Omit<AssessmentRow, "id" | "organization_id" | "site_id">
+          )
+        )
+        .catch((error) => {
+          throw storeErrorToService(error);
+        });
+      return {
+        cycleId,
+        cycleLabel: cycle.cycle_label,
+        rowCount: draft.rows.length,
+        needsCheck: draft.rows.filter((r) => r.needsCheck).length,
+        excluded: draft.excluded,
+        qsetVersion: draft.qsetVersion
+      };
     },
 
     /** 초안 회차의 기록 칸 — 실시 시기·담당자(시행규칙 제37조의4제1항). 빈 글자 = 지움 */
@@ -943,7 +1065,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       // 허용 여부는 사람이 정한다(척도 값에서 추론하지 않는다 — FR-06)
       if (input.acceptable !== undefined && !ACCEPTABLE.includes(input.acceptable as AssessmentRow["acceptable"])) throw new LedgerServiceError(400, "BAD_INPUT", "허용 여부는 acceptable·unacceptable·conditional·unknown");
       const ops = opsInput(input.ops, rawValuesOf(row).ops);
-      const patch = { ...assessmentColumns(fields, scale, rawValuesOf(row).cells ?? {}, ops), ...(input.acceptable !== undefined ? { acceptable: input.acceptable as AssessmentRow["acceptable"] } : {}) };
+      const patch = { ...assessmentColumns(fields, scale, rawValuesOf(row).cells ?? {}, ops, rawValuesOf(row).origin), ...(input.acceptable !== undefined ? { acceptable: input.acceptable as AssessmentRow["acceptable"] } : {}) };
       const updated = await store.updateAssessment(scope, row.id, patch as Partial<AssessmentRow>).catch((error) => {
         throw storeErrorToService(error);
       });
