@@ -1,8 +1,10 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { pathToFileURL } from "node:url";
+import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
-import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
+import { memoryRiskFileStore, type MemoryRiskFileStore } from "@/lib/risk-v0/file-store";
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
-import { createLedgerService } from "@/lib/risk-v0/ledger-service";
+import { createLedgerService, type RunOfficeJob } from "@/lib/risk-v0/ledger-service";
 import { HAZARD_ID_MARKER } from "@/lib/risk-v0/sheet-binding";
 import type { OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
 import { encodeWorkbook, fakeWorker, memoryLedger, sheetInfo } from "./helpers/risk-ledger-fakes";
@@ -18,7 +20,7 @@ const SITE_B = "00000000-0000-4000-8000-00000000b002";
 const A = { organizationId: ORG_A, siteId: SITE_A };
 const B = { organizationId: ORG_B, siteId: SITE_B };
 
-function setup() {
+function setup(worker?: (mem: MemoryRiskFileStore) => RunOfficeJob) {
   const mem = memoryRiskFileStore("http://127.0.0.1:9");
   const ledger = memoryLedger(
     [
@@ -31,7 +33,7 @@ function setup() {
     ]
   );
   const jobs: OfficeJobRequest[] = [];
-  const service = createLedgerService({ store: ledger.store, files: mem.store, runJob: fakeWorker(mem, jobs), scopeReader: ledger.reader, newId: randomUUID });
+  const service = createLedgerService({ store: ledger.store, files: mem.store, runJob: worker?.(mem) ?? fakeWorker(mem, jobs), scopeReader: ledger.reader, newId: randomUUID });
   const api = (userId: string, method: string, path: string, body: unknown = {}, query = "") =>
     handleLedgerApi(service, userId, { method, segments: path.split("/"), query: new URLSearchParams(query), body });
   return { mem, ledger, service, api, jobs };
@@ -94,6 +96,10 @@ describe("경로 A 수직 조각 — 서비스(가짜 작업자·메모리 원�
     const rows = (list.body.assessments as { id: string; anchorRow: number }[]).sort((a, b) => a.anchorRow - b.anchorRow);
     const patched = await ctx.api(USER_A, "PATCH", `assessments/${rows[0].id}`, { ...A, scale: { severity: "4" }, fields: { owner: "합성 담당 이" } });
     expect(patched.status).toBe(200);
+    const preview = await ctx.api(USER_A, "GET", "export-preview", {}, new URLSearchParams({ ...A, cycleId }).toString());
+    expect(preview.status).toBe(200);
+    expect(preview.body).toMatchObject({ changes: expect.arrayContaining([{ cell: "N6", before: null, after: "합성 담당 이" }]), conflicts: [] });
+    expect(ctx.ledger.tables.artifacts).toHaveLength(0);
     const added = await ctx.api(USER_A, "POST", "assessments", { ...A, cycleId, fields: { hazard: "사람이 더한 위험요인" } });
     expect(added.status).toBe(201);
 
@@ -149,6 +155,66 @@ describe("경로 A 수직 조각 — 서비스(가짜 작업자·메모리 원�
     expect(HAZARD_ID_MARKER).toBe("SAFECLAW_HAZARD_ID");
   });
 });
+
+// Set RISK_TEST_OFFICE_MODULE to the installed worker engine for a real binary round trip.
+it.skipIf(!process.env.RISK_TEST_OFFICE_MODULE)("reopens the exported XLSX with untouched cells, merges and formulas intact", async () => {
+  const engine = await import(/* @vite-ignore */ pathToFileURL(process.env.RISK_TEST_OFFICE_MODULE!).href);
+  const operations = { "xlsx.inspect": engine.inspectXlsx, "xlsx.extract": engine.extractXlsxRows, "xlsx.fill": engine.fillXlsxTemplate };
+  const ctx = setup((mem) => async (job) => {
+    if (!(job.op in operations) || !job.inputUrl) throw new Error(`Unexpected operation ${job.op}`);
+    const bytes = mem.get(job.inputUrl);
+    const result = await operations[job.op as keyof typeof operations](bytes, { limits: engine.DEFAULT_LIMITS, ...job.args });
+    if (!result.ok) throw new Error(result.message);
+    const file = result.files?.[0];
+    if (job.outputUrl && file) mem.put(job.outputUrl, file.bytes);
+    return { ...result, op: job.op, input: { bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") },
+      output: file && { bytes: file.size, sha256: file.sha256, contentType: file.mime } };
+  });
+  const originalBook = new ExcelJS.Workbook();
+  const sheet = originalBook.addWorksheet("합성 평가표");
+  sheet.addRow(["정기평가"]);
+  sheet.mergeCells("A1:E1");
+  sheet.addRow(["작업", "유해위험요인", "현재 위험성", "담당자", "기한"]);
+  sheet.addRow(["운반", "통로에서 넘어짐", { formula: "1+2", result: 3 }, "합성 담당", "2026-12-01"]);
+  const notes = originalBook.addWorksheet("메모");
+  notes.getCell("A1").value = "TBM 기록";
+  notes.getCell("B2").value = { formula: "2*3", result: 6 };
+  const created = await ctx.service.createCycle(USER_A, A, { assessmentType: "regular", cycleLabel: "합성 평가" });
+  const cycleId = created.cycle.id;
+  const reg = await upload(ctx, USER_A, A, cycleId, new Uint8Array(await originalBook.xlsx.writeBuffer()));
+  expect(reg.status).toBe(201);
+  const { proposals, sourceFile, sheetDecisions } = reg.body as unknown as Awaited<ReturnType<typeof ctx.service.registerSource>>;
+  const proposal = proposals.find((item) => item.sheet === sheet.name)!;
+  const saved = await ctx.service.saveBinding(USER_A, A, { ...proposal.binding, sourceFileId: sourceFile.id, sheetDecisions });
+  expect(saved.saved).toBe(1);
+  const ledger = await ctx.service.listAssessments(USER_A, A, cycleId);
+  expect(ledger.bindings[0].rowClassification).toMatchObject({
+    recordTraces: [
+      { kind: "participation", sheet: "메모", text: "TBM 기록" },
+      { kind: "sharing", sheet: "메모", text: "TBM 기록" }
+    ]
+  });
+  const [row] = ledger.assessments;
+  await ctx.service.updateAssessment(USER_A, A, { assessmentId: row.id, fields: { owner: "개선 담당" }, scale: { riskLevel: 4 } });
+  const preview = await ctx.service.previewExport(USER_A, A, cycleId);
+  expect(preview.changes).toEqual([{ cell: "D3", before: "합성 담당", after: "개선 담당" }]);
+  expect(preview.conflicts).toEqual([{ row: 3, col: "C", reason: "수식 칸이라 쓰지 않음" }]);
+  const exported = await ctx.service.exportWorkbook(USER_A, A, { cycleId });
+  expect(exported.review).toEqual(preview);
+  const result = new ExcelJS.Workbook();
+  await result.xlsx.load(Uint8Array.from(ctx.mem.get(exported.download.url)).buffer);
+  expect(result.worksheets.map((item) => item.name)).toEqual(originalBook.worksheets.map((item) => item.name));
+  for (const before of originalBook.worksheets) {
+    const after = result.getWorksheet(before.name)!;
+    expect(after.model.merges).toEqual(before.model.merges);
+    before.eachRow((r) => r.eachCell((cell) => {
+      const expected = before.name === sheet.name && cell.address === "D3" ? "개선 담당" : cell.value;
+      const actual = after.getCell(cell.address);
+      if (cell.formula) expect(actual.formula).toBe(cell.formula);
+      else expect(actual.value).toEqual(expected);
+    }));
+  }
+}, 30000);
 
 describe("교차 조직 — 403/404", () => {
   async function ownCycle(ctx: ReturnType<typeof setup>, userId: string, scope: typeof A) {

@@ -215,7 +215,9 @@
           null
         ]
       },
-      "warnings": []
+      "warnings": [],
+      "sourceCriteria": [],
+      "sourceAssessmentType": null
     },
     {
       "sheet": "Sheet1",
@@ -310,7 +312,9 @@
         "F": [],
         "G": []
       },
-      "warnings": []
+      "warnings": [],
+      "sourceCriteria": [],
+      "sourceAssessmentType": null
     }
   ],
   "sheetDecisions": [

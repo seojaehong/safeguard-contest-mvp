@@ -128,7 +128,7 @@ const RULES: [RegExp, TargetKey][] = [
   [/감소대책|개선대책|개선방안|안전대책|추가조치|개선내용|^대책$/u, "field:controlMeasure"],
   [/가능성|빈도/u, "scale:likelihood"],
   [/중대성|강도|심각성|심각도/u, "scale:severity"],
-  [/^(위험성|위험도|위험성수준|위험수준|위험등급|위험성등급|등급|위험성\(등급\)|위험성결정)$/u, "scale:riskLevel"],
+  [/^(현재위험성|위험성|위험도|위험성수준|위험수준|위험등급|위험성등급|등급|위험성\(등급\)|위험성결정)$/u, "scale:riskLevel"],
   // 「예상위험」 = GS AIR 서식의 위험 문장 열(교차시험 261128)
   [/유해위험요인$|유해·위험요인$|^위험요인$|위험한상황|위험상황|^예상위험$/u, "field:hazard"],
   [/^분류$|요인분류|^4M$|위험분류/u, "field:hazardCategory"],
@@ -570,8 +570,9 @@ function sectionTitleRows(binding: SheetBinding, hazardCol: string | null, merge
 }
 
 /** 1행부터 lastRow 까지 모든 행을 한 분류에 넣는다. extract 에 없는 행 = 엔진이 건너뛴 완전 빈 행. merges = 시트 병합(구획 제목 행 제외에 쓴다) */
-export function classifyRows(extract: ExtractXlsxRowsResult, binding: SheetBinding, lastRow: number, merges: readonly string[] = []): RowClassification {
+export function classifyRows(extract: ExtractXlsxRowsResult, binding: SheetBinding, lastRow: number, merges: readonly string[] = [], excludedRows: readonly number[] = []): RowClassification {
   const grid = gridOf(extract);
+  const excluded = new Set(excludedRows);
   const hazardCol = hazardColumn(binding);
   const titles = sectionTitleRows(binding, hazardCol, merges);
   const firstHeader = binding.headerRows[0];
@@ -583,6 +584,7 @@ export function classifyRows(extract: ExtractXlsxRowsResult, binding: SheetBindi
     else if (row < binding.dataStartRow) out.outside.push({ row, reason: "머리행과 자료 사이" });
     else if (!grid.has(row)) out.excluded.push({ row, reason: "빈 행" });
     else if (row > binding.dataEndRow) out.outside.push({ row, reason: "자료 영역 밖" });
+    else if (excluded.has(row)) out.excluded.push({ row, reason: "직접 제외한 행" });
     else if (titles.has(row)) out.excluded.push({ row, reason: "구획 제목 행" });
     else if (hazardCol === null || isBlank(grid.get(row)?.get(hazardCol)?.raw)) out.unresolved.push({ row, reason: "위험요인 문장 없음" });
     else out.adopted.push(row);

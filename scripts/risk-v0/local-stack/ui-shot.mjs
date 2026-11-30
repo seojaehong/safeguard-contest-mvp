@@ -10,7 +10,8 @@ import { chromium } from "playwright";
 const arg = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
 const SAMPLE = arg("--sample");
 const OUT = arg("--out");
-const FLOW_SHOTS = arg("--flow-shots");
+const RT_SHOTS = arg("--rt-shots");
+const FLOW_SHOTS = RT_SHOTS || arg("--flow-shots");
 const APP = arg("--app", "http://127.0.0.1:3100");
 const GATEWAY = arg("--gateway", "http://127.0.0.1:54331");
 // risk = 위험성 수준 입력(가스공사 표본 행렬표 → 필수 0 → 사유 없이 확정 → 내려받은 칸, 척도 바꾸기 등록·3단계·OPS)
@@ -64,7 +65,7 @@ async function captureStage(stage) {
       return { nav: nav.getBoundingClientRect().toJSON(), panel: panel.getBoundingClientRect().toJSON() };
     });
     assert.ok(width === 1440 ? boxes.nav.right <= boxes.panel.left : boxes.nav.bottom <= boxes.panel.top);
-    const path = join(FLOW_SHOTS, `flow-${stage}-${width}.png`);
+    const path = join(FLOW_SHOTS, `${RT_SHOTS ? "rt" : "flow"}-${stage}-${width}.png`);
     await page.screenshot({ path, fullPage: true });
     shots.push(path);
   }
@@ -176,6 +177,7 @@ async function inputsScenario() {
   await decision.getByLabel("결정 근거").fill("합성 회의록 1쪽");
   await decision.getByRole("button", { name: "결정 기록" }).click();
   await decision.getByText(/결정 · 채택/u).waitFor({ timeout: 30000 });
+  await goStep("확정·내려받기");
   const records = page.getByTestId("risk-records");
   await records.getByLabel("참여 단계").selectOption("risk_determination");
   await records.getByLabel("일자").first().fill("2026-11-05");
@@ -313,12 +315,16 @@ async function roundTripScenario() {
   await page.waitForFunction(() => document.activeElement?.id.startsWith("risk-edit-") && document.activeElement.querySelector("details")?.open);
   const focusedId = await page.evaluate(() => document.activeElement.id);
   const draft = page.locator(`#${focusedId}`).getByLabel(/행 담당자/u);
-  const originalOwner = await draft.inputValue();
   await draft.fill("합성 임시 담당");
   await goStep("점검 결과");
   await finding.click();
   assert.equal(await draft.inputValue(), "합성 임시 담당");
-  await draft.fill(originalOwner);
+  await page.locator(`#${focusedId}`).getByRole("button", { name: /행 저장$/u }).click();
+  await page.getByText(/행 위험성을 저장했습니다/u).waitFor();
+  await page.getByRole("button", { name: "수정 후 다시 점검" }).click();
+  await goStep("확정·내려받기");
+  await page.getByText(/→ 합성 임시 담당/u).waitFor();
+  await goStep("고치기");
   await captureStage("04-fix");
   const actionsBox = page.getByTestId("risk-actions");
   await actionsBox.getByLabel("대상 행").selectOption({ index: 1 });
@@ -329,6 +335,7 @@ async function roundTripScenario() {
   await actionsBox.getByText("합성 감소대책").waitFor({ timeout: 30000 });
   await actionsBox.getByRole("button", { name: "진행(으)로" }).click();
   await actionsBox.getByText(/^진행 · 합성 감소대책.*이력 1/).waitFor({ timeout: 30000 });
+  await goStep("확정·내려받기");
   const records = page.getByTestId("risk-records");
   await records.getByLabel("일자").first().fill("2026-11-20");
   await records.getByLabel("인원").first().fill("4");
@@ -422,6 +429,7 @@ async function riskScenario() {
   await record.getByLabel("평가 담당자").fill("안전관리자");
   await record.getByRole("button", { name: "실시 시기·담당자 저장" }).click();
   await page.getByText("실시 시기·담당자를 저장했습니다.").waitFor({ timeout: 30000 });
+  await goStep("확정·내려받기");
   const records = page.getByTestId("risk-records");
   await records.getByLabel("참여 단계").selectOption("risk_determination");
   await records.getByLabel("일자").first().fill("2026-11-05");
@@ -430,6 +438,7 @@ async function riskScenario() {
   await records.getByRole("button", { name: "참여 기록 추가" }).click();
   await records.getByText(/참여 · /u).waitFor({ timeout: 30000 });
 
+  await goStep("고치기");
   // 행별 입력 — 모든 행: 개선 전·후 가능성·중대성 + 담당자·완료 예정일(한 행 = PATCH 한 번)
   const rows = (await api("GET", "assessments", undefined, { ...SCOPE, cycleId })).body.assessments.sort((a, b) => a.anchorRow - b.anchorRow);
   const expected = {};

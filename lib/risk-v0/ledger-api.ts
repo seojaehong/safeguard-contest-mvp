@@ -61,7 +61,7 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
       case "PATCH cycles/:id":
         return {
           status: 200,
-          body: { ok: true, ...(await service.updateCycle(userId, scopeOf(body), { cycleId: id, conductedFrom: body.conductedFrom, conductedTo: body.conductedTo, personInCharge: body.personInCharge })) }
+          body: { ok: true, ...(await service.updateCycle(userId, scopeOf(body), { cycleId: id, assessmentType: body.assessmentType, conductedFrom: body.conductedFrom, conductedTo: body.conductedTo, personInCharge: body.personInCharge })) }
         };
       case "POST carryover":
         return {
@@ -143,7 +143,12 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
       case "POST preview":
         return {
           status: 200,
-          body: { ok: true, ...(await service.previewSheet(userId, scopeOf(body), { sourceFileId: str(body.sourceFileId), sheet: str(body.sheet), headerRows: Array.isArray(body.headerRows) ? body.headerRows.map(Number) : [] })) }
+          body: { ok: true, ...(await service.previewSheet(userId, scopeOf(body), { sourceFileId: str(body.sourceFileId), sheet: str(body.sheet), headerRows: Array.isArray(body.headerRows) ? body.headerRows.map(Number) : [],
+            review: body.columns === undefined ? undefined : {
+              columns: Array.isArray(body.columns) ? body.columns : [],
+              dataStartRow: Number(body.dataStartRow), dataEndRow: Number(body.dataEndRow),
+              excludedRows: body.excludedRows as number[] | undefined
+            } })) }
         };
       case "POST bindings":
         return { status: 201, body: { ok: true, ...(await service.saveBinding(userId, scopeOf(body), body as unknown as SaveBindingInput)) } };
@@ -161,6 +166,8 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
           status: 200,
           body: { ok: true, ...(await service.confirmCycle(userId, scopeOf(body), { cycleId: str(body.cycleId), measuresCompletedOn: str(body.measuresCompletedOn), confirmedByName: str(body.confirmedByName), overrideReason: str(body.overrideReason) || null })) }
         };
+      case "GET export-preview":
+        return { status: 200, body: { ok: true, ...(await service.previewExport(userId, scopeOf(query), str(query.cycleId))) } };
       case "POST exports":
         return { status: 201, body: { ok: true, ...(await service.exportWorkbook(userId, scopeOf(body), { cycleId: str(body.cycleId), strict: body.strict === true })) } };
       case "POST meeting-exports":

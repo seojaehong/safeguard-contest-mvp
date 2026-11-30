@@ -31,6 +31,17 @@ describe("risk assessment workflow", () => {
 });
 
 describe("workspace step wiring", () => {
+  it("exposes reading, round trip, and existing evidence at their workflow steps", () => {
+    const source = readFileSync("components/RiskLedgerWorkspace.tsx", "utf8");
+    const [review, results, fix, finish] = source.split(/<div id="risk-step-(?:review|results|fix|finish)"/u).slice(1);
+    expect(review).toContain("실제 위험 문장 열");
+    expect(review).toContain("판독 범위 다시 확인");
+    expect(results).toContain("onFocus={openSourceCell}");
+    expect(fix).toContain("수정 후 다시 점검");
+    expect(fix).toContain("RowRiskEditor");
+    expect(finish).toContain("내려받기 전 변경 확인");
+    expect(finish).toContain("근로자 참여·공유 기록");
+  });
   const source = readFileSync("components/RiskLedgerWorkspace.tsx", "utf8");
 
   it("keeps all five input panels mounted when going back", () => {

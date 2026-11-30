@@ -56,7 +56,7 @@ function parseBands(text: string) {
 
 function customPayload(d: CustomDraft): Record<string, unknown> {
   // 곱·합 척도에서 숫자 하나만 적으면 「이 점수 이하 허용」(사업장이 정하는 경계)
-  const score = d.shape === "frequency_severity" && d.formula !== "matrix" && /^d+$/u.test(d.acceptable.trim()) ? Number(d.acceptable.trim()) : null;
+  const score = d.shape === "frequency_severity" && d.formula !== "matrix" && /^\d+$/u.test(d.acceptable.trim()) ? Number(d.acceptable.trim()) : null;
   const acceptableGrades = score === null ? split(d.acceptable) : [];
   if (d.shape === "level") return { name: d.name, shape: "level", axes: [{ label: "위험성 수준", values: split(d.levelValues) }], acceptableGrades };
   return {
@@ -129,7 +129,10 @@ export function ScalePicker(props: { label: string; options: ScaleOptions | null
           <option value="custom">새 자체 척도 등록…</option>
         </select>
       </label>
-      {selected ? <p className={styles.muted}>{selected.method} · {selected.note}</p> : null}
+      {selected ? <p className={styles.muted}>{selected.method} · {selected.note}
+        {selected.bands.map((band) => ` · ${band.min}~${band.max} ${band.grade}`).join("")}
+        {selected.acceptableBoundary?.maxAcceptableScore != null ? ` · ${selected.acceptableBoundary.maxAcceptableScore} 이하 허용` : ""}
+        {selected.acceptableBoundary?.acceptableGrades?.length ? ` · 허용 등급 ${selected.acceptableBoundary.acceptableGrades.join(", ")}` : ""}</p> : null}
       {value === "custom" ? (
         <div className={styles.fieldset} data-testid="custom-scale">
           <div className={styles.bar}>
@@ -234,6 +237,7 @@ export function RowRiskEditor(props: { row: RiskRow; scale: ScaleView | null; di
     return out;
   }, [row.scale]);
   const [draft, setDraft] = useState(initial);
+  const [hazard, setHazard] = useState(row.fields.hazard ?? "");
   const [owner, setOwner] = useState(row.fields.owner ?? "");
   const [due, setDue] = useState(row.fields.due ?? "");
   // 핵심요인 기술법(OPS): ①-2 누가 어떻게 피해를 입는가(원값) · ②-1 현재 시행중인 조치(원장 칸) · ②-2 추가적으로 필요한 조치(원장 감소대책 칸) · 추가 개선 필요 여부(원값)
@@ -253,6 +257,7 @@ export function RowRiskEditor(props: { row: RiskRow; scale: ScaleView | null; di
       changed[k] = value;
     }
     const fields: Record<string, string> = {};
+    if (hazard !== (row.fields.hazard ?? "")) fields.hazard = hazard;
     if (owner !== (row.fields.owner ?? "")) fields.owner = owner;
     if (due !== (row.fields.due ?? "")) fields.due = due;
     if (controls !== (row.fields.currentControls ?? "")) fields.currentControls = controls;
@@ -270,6 +275,7 @@ export function RowRiskEditor(props: { row: RiskRow; scale: ScaleView | null; di
       <summary>
         {label} · {(row.fields.hazard ?? "").slice(0, 40)} · <strong>{summary}</strong>
       </summary>
+      <label className={styles.field}><span>위험요인 문장</span><input aria-label={`${label} 위험요인 문장`} value={hazard} onChange={(e) => setHazard(e.target.value)} disabled={props.disabled} /></label>
       {PHASES.map((p) => {
         const values = { likelihood: draft[p.l], severity: draft[p.s], level: draft[p.r] };
         if (shape === "none")
@@ -355,6 +361,10 @@ export function RowRiskEditor(props: { row: RiskRow; scale: ScaleView | null; di
           </div>
         );
       })}
+      {shape !== "none" ? <div className={styles.bar}>
+        <label className={styles.field}><span>현재 안전조치</span><input aria-label={`${label} 현재 안전조치`} value={controls} onChange={(e) => setControls(e.target.value)} disabled={props.disabled} /></label>
+        <label className={styles.field}><span>위험성 감소대책</span><input aria-label={`${label} 위험성 감소대책`} value={measure} onChange={(e) => setMeasure(e.target.value)} disabled={props.disabled} /></label>
+      </div> : null}
       <div className={styles.bar}>
         <label className={styles.field}><span>담당자</span><input aria-label={`${label} 담당자`} value={owner} maxLength={100} onChange={(e) => setOwner(e.target.value)} disabled={props.disabled} /></label>
         <label className={styles.field}><span>완료 예정일</span><input aria-label={`${label} 완료 예정일`} type="date" value={/^\d{4}-\d{2}-\d{2}$/u.test(due) ? due : ""} onChange={(e) => setDue(e.target.value)} disabled={props.disabled} /></label>

@@ -228,7 +228,7 @@ export interface LedgerStore {
   insertDecision(scope: Scope, row: Omit<DecisionRow, "id" | "decided_at">): Promise<DecisionRow>;
   listDecisions(scope: Scope, cycleId: string): Promise<DecisionRow[]>;
   /** 초안 회차의 기록 칸(실시 시기·담당자). 확정 회차는 DB 가 거부한다(RA001). */
-  updateCycle(scope: Scope, cycleId: string, patch: Partial<Pick<CycleRow, "conducted_from" | "conducted_to" | "person_in_charge">>): Promise<CycleRow>;
+  updateCycle(scope: Scope, cycleId: string, patch: Partial<Pick<CycleRow, "previous_cycle_id" | "assessment_type" | "conducted_from" | "conducted_to" | "person_in_charge">>): Promise<CycleRow>;
   listScales(scope: Scope, cycleId: string): Promise<ScaleRow[]>;
   /** 이 조직의 모든 회차 척도(사업장을 가리지 않는다 — 조직 소유자 확인 뒤에만 부른다) */
   listOrgScales(scope: Scope): Promise<ScaleRow[]>;
