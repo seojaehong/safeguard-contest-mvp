@@ -4,9 +4,10 @@
 // 서버 전용 — 공정 코드(내부 연결용)가 들어 있으므로 화면 번들에서 import 하지 않는다. 화면 선택지는 FIRST_TIME_CHOICES.
 import type { HazardSuggestion } from "@/lib/risk-v0/hazard-suggest";
 import type { LedgerField } from "@/lib/risk-v0/sheet-binding";
+import { FIRST_TIME_BUSINESSES, jobLabel, type FirstTimeBusinessId, type FirstTimeJobId } from "@/lib/risk-v0/first-time/choices";
 
-export type BusinessKind = "korean" | "chinese" | "other";
-export type JobId = "storage" | "prep" | "cooking" | "serving" | "washing" | "waste" | "delivery";
+export type BusinessKind = FirstTimeBusinessId;
+export type JobId = FirstTimeJobId;
 export type Presence = "yes" | "no" | "unknown";
 
 export type FirstTimeAnswers = {
@@ -20,19 +21,15 @@ export type FirstTimeAnswers = {
 /** 공정 코드는 내부 연결용이다. 화면에는 우리 이름(label)만 낸다(021 원칙 ②). 순서 = 질문 목록 순서(고정) */
 export const RESTAURANT_QSET = {
   version: "qset-restaurant-v0",
-  businesses: {
-    korean: { label: "한식 음식점" },
-    chinese: { label: "중식 음식점" },
-    other: { label: "그 밖의 음식점" }
-  },
+  businesses: Object.fromEntries(FIRST_TIME_BUSINESSES.map((b) => [b.id, { label: b.label }])) as Record<BusinessKind, { label: string }>,
   jobs: [
-    { id: "storage", label: "재료 받아 보관", proc: { korean: "T07285", chinese: "T07278" } },
-    { id: "prep", label: "다듬기·썰기", proc: { korean: "T07286", chinese: "T07279" } },
-    { id: "cooking", label: "조리", proc: { korean: "T07287", chinese: "T07280" } },
-    { id: "serving", label: "음식 나르기", proc: { korean: "T07288", chinese: "T07281" } },
-    { id: "washing", label: "설거지·세척", proc: { korean: "T07289", chinese: "T07282" } },
-    { id: "waste", label: "쓰레기 버리기", proc: { korean: "T07290", chinese: "T07283" } },
-    { id: "delivery", label: "배달", proc: { korean: "T07291", chinese: "T07284" } }
+    { id: "storage", label: jobLabel("storage"), proc: { korean: "T07285", chinese: "T07278" } },
+    { id: "prep", label: jobLabel("prep"), proc: { korean: "T07286", chinese: "T07279" } },
+    { id: "cooking", label: jobLabel("cooking"), proc: { korean: "T07287", chinese: "T07280" } },
+    { id: "serving", label: jobLabel("serving"), proc: { korean: "T07288", chinese: "T07281" } },
+    { id: "washing", label: jobLabel("washing"), proc: { korean: "T07289", chinese: "T07282" } },
+    { id: "waste", label: jobLabel("waste"), proc: { korean: "T07290", chinese: "T07283" } },
+    { id: "delivery", label: jobLabel("delivery"), proc: { korean: "T07291", chinese: "T07284" } }
   ]
 } as const satisfies {
   version: string;

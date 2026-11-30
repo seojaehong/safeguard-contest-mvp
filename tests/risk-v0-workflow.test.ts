@@ -63,8 +63,17 @@ describe("workspace step wiring", () => {
     expect(cards[0]).toMatchObject({ editRows: [{ id: "one", label: "추가행" }, { id: "two", label: "추가행" }] });
   });
 
-  it("leaves the new assessment entry as a placeholder and sends the sample to upload", () => {
-    expect(source.includes("처음 만들어요") && source.includes("준비 중")).toBe(true);
+  it("wires 「처음 만들어요」 to the question flow and a standard download, and sends the sample to upload", () => {
+    expect(source).toContain("처음 만들어요");
+    expect(source).not.toContain("준비 중");
+    expect(source).toContain("<RiskFirstTimeFlow");
+    expect(source).toContain('"standard-exports"');
+    const flow = readFileSync("components/RiskFirstTimeFlow.tsx", "utf8");
+    expect(flow).toContain('"first-time-preview"');
+    expect(flow).toContain('"first-time"');
+    // 화면 번들에는 공정 코드를 싣지 않는다(질문 목록 서버 모듈을 import 하지 않는다)
+    expect(flow).not.toContain("first-time/draft");
+    expect(flow).not.toMatch(/T0\d{4}/u);
     const trial = readFileSync("components/RiskSampleTrial.tsx", "utf8");
     expect(trial).toContain("내 서식으로 같은 점검 하기");
     expect(trial).toContain("onOwnUpload");

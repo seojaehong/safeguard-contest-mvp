@@ -17,6 +17,7 @@ import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-clie
 import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
 
 import { RiskAfterDownload } from "./RiskAfterDownload";
+import { RiskFirstTimeFlow } from "./RiskFirstTimeFlow";
 import { RiskReadingChecks, RiskResultBoard } from "./RiskFindingList";
 import { RiskHazardSuggestPanel } from "./RiskHazardSuggestPanel";
 import { RiskSampleTrial } from "./RiskSampleTrial";
@@ -681,6 +682,27 @@ export function RiskLedgerWorkspace() {
     });
   }
 
+  /** 처음 만들어요로 만든 회차 — 목록을 다시 읽고 그 회차를 연 뒤 점검 결과로 간다 */
+  async function openFirstTimeCycle(id: string, summary: string) {
+    if (!scope) return;
+    setCycles((await call<{ cycles: Cycle[] }>("GET", "cycles", undefined, scope)).cycles);
+    await chooseCycle(id);
+    setEntryChoice("upload");
+    setActiveStep("results");
+    setMessage({ tone: "ok", text: summary });
+  }
+
+  /** 올린 서식이 없는 회차(처음 만들어요) — 기본 서식(xlsx)으로 내려받는다 */
+  async function exportStandard() {
+    if (!scope || !cycleId) return;
+    await run("export", async () => {
+      const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
+      const data = await call<{ download: { url: string }; artifact: { edition: string } }>("POST", "standard-exports", { ...scope, cycleId, siteName });
+      sendUsage(scope, "export", { rowCount: assessments.length, cycleId });
+      setDownload({ url: data.download.url, summary: `기본 서식 · 위험 ${assessments.length}개 · ${data.artifact.edition}` });
+    });
+  }
+
   async function exportWorkbook() {
     if (!scope || !cycleId || !exportReview) return;
     await run("export", async () => {
@@ -740,7 +762,11 @@ export function RiskLedgerWorkspace() {
             <a className={styles.download} href={loginHref}>쓰던 서식이 있어요</a>
             <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")}>처음 만들어요</button>
           </div>
-          {entryChoice === "new" ? <p className={styles.notice} role="status">준비 중</p> : null}
+          {entryChoice === "new" ? (
+            <p className={styles.notice} role="status">
+              로그인하면 몇 가지 질문에 답해 바로 평가표 초안을 만들 수 있어요(지금은 음식점). <a href={loginHref}>로그인</a>
+            </p>
+          ) : null}
           <RiskSampleTrial loginHref={loginHref} />
         </div>
       </div>
@@ -790,7 +816,7 @@ export function RiskLedgerWorkspace() {
                 <button type="button" aria-pressed={entryChoice === "upload"} onClick={openOwnUpload} disabled={Boolean(busy)}>쓰던 서식이 있어요</button>
                 <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")} disabled={Boolean(busy)}>처음 만들어요</button>
               </div>
-              {entryChoice === "new" ? <p className={styles.notice} role="status">준비 중</p> : null}
+              {entryChoice === "new" ? <RiskFirstTimeFlow scope={scope} api={(method, path, body) => call(method, path, body)} busy={Boolean(busy)} onCreated={openFirstTimeCycle} /> : null}
               <details className={styles.examples}>
                 <summary>저장한 평가표 열기</summary>
                 <div className={styles.bar}>
@@ -1276,7 +1302,11 @@ export function RiskLedgerWorkspace() {
                 ) : null}
                 {assessments.length > 0 ? (
                   <div className={styles.bar}>
-                    <button type="button" onClick={exportWorkbook} disabled={Boolean(busy) || !exportReview}>같은 서식으로 내려받기</button>
+                    {bindings.length === 0 ? (
+                      <button type="button" onClick={exportStandard} disabled={Boolean(busy)} data-testid="standard-export">기본 서식으로 내려받기</button>
+                    ) : (
+                      <button type="button" onClick={exportWorkbook} disabled={Boolean(busy) || !exportReview}>같은 서식으로 내려받기</button>
+                    )}
                     {download ? <a href={download.url} className={styles.download}>내려받기</a> : null}
                     {download ? <span className={styles.muted}>{download.summary}</span> : null}
                   </div>
