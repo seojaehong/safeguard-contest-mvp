@@ -11,13 +11,15 @@ export interface Workplace {
   bizNo: string;
   name: string;
   address: string;
-  headcount: number;
+  /** 공단 상시인원. 칸이 없거나 숫자가 아니면 null(모름) — 0명과 구분한다 */
+  headcount: number | null;
   since: string | null; // YYYY-MM-DD
   industry: string | null;
 }
 
 export type LookupFail = 'no-key' | 'upstream' | 'none' | 'mismatch';
-export type LookupResult = { ok: true; rows: Workplace[] } | { ok: false; reason: LookupFail };
+/** truncated = 공단 전체 건수가 받은 줄보다 많다(한 번에 받는 상한을 넘는 사업자) */
+export type LookupResult = { ok: true; rows: Workplace[]; truncated?: boolean } | { ok: false; reason: LookupFail };
 
 const WEIGHTS = [1, 3, 7, 1, 3, 7, 1, 3, 5];
 
@@ -48,19 +50,25 @@ export interface InsuranceRow extends Workplace {
   employmentIndustry: string | null;
 }
 
-export function parseWorkplaceXml(xml: string): { ok: true; rows: InsuranceRow[] } | { ok: false; reason: 'upstream' } {
+function countOf(raw: string | null): number | null {
+  if (raw === null || !/^\d+$/.test(raw)) return null;
+  return Number(raw);
+}
+
+export function parseWorkplaceXml(xml: string): { ok: true; rows: InsuranceRow[]; totalCount: number | null } | { ok: false; reason: 'upstream' } {
   if (tag(xml, 'resultCode') !== '00') return { ok: false, reason: 'upstream' };
   const items = xml.match(/<item>[\s\S]*?<\/item>/g) ?? [];
   const rows = items.map(it => ({
     bizNo: tag(it, 'saeopjaDrno') ?? '',
     name: tag(it, 'saeopjangNm') ?? '',
     address: tag(it, 'addr') ?? '',
-    headcount: Number(tag(it, 'sangsiInwonCnt') ?? 0) || 0,
+    headcount: countOf(tag(it, 'sangsiInwonCnt')),
     since: isoDate(tag(it, 'seongripDt')),
-    industry: tag(it, 'gyEopjongNm') ?? tag(it, 'sjEopjongNm'),
-    employmentIndustry: tag(it, 'gyEopjongNm'),
+    // 빈 칸(<gyEopjongNm></gyEopjongNm>)이면 산재 업종으로 넘어간다
+    industry: tag(it, 'gyEopjongNm') || tag(it, 'sjEopjongNm') || null,
+    employmentIndustry: tag(it, 'gyEopjongNm') || null,
   }));
-  return { ok: true, rows };
+  return { ok: true, rows, totalCount: countOf(tag(xml, 'totalCount')) };
 }
 
 /** 이름·주소가 같은 줄을 한 사업장으로 — 인원은 큰 쪽, 성립일은 이른 쪽, 업종은 고용 쪽 */
@@ -74,7 +82,7 @@ function mergeRows(rows: InsuranceRow[]): Workplace[] {
     bizNo: rs[0].bizNo,
     name: rs[0].name,
     address: rs[0].address,
-    headcount: Math.max(...rs.map(r => r.headcount)),
+    headcount: rs.some(r => r.headcount !== null) ? Math.max(...rs.map(r => r.headcount ?? 0)) : null,
     since: rs.map(r => r.since).filter((d): d is string => !!d).sort()[0] ?? null,
     industry: rs.find(r => r.employmentIndustry)?.employmentIndustry ?? rs[0].industry,
   }));
@@ -83,6 +91,8 @@ function mergeRows(rows: InsuranceRow[]): Workplace[] {
 // 공단 쪽이 응답 없이 붙잡고 있으면(261128 504 SERVICETIMEOUT) 화면이 31초를 기다렸다.
 // 이 시간에서 끊고 upstream 으로 돌려 화면이 바로 「직접 적어 주세요」로 넘어가게 한다.
 export const UPSTREAM_TIMEOUT_MS = 8_000;
+/** 한 번에 받는 줄 수. 사업장 하나가 보험 두 줄이라 50곳까지 */
+export const PAGE_ROWS = 100;
 
 export async function fetchWorkplaces(
   bizNo: string,
@@ -91,7 +101,7 @@ export async function fetchWorkplaces(
   timeoutMs: number = UPSTREAM_TIMEOUT_MS,
 ): Promise<LookupResult> {
   if (!key) return { ok: false, reason: 'no-key' };
-  const url = `${API_URL}?serviceKey=${encodeURIComponent(key)}&pageNo=1&numOfRows=50&v_saeopjaDrno=${bizNo}`;
+  const url = `${API_URL}?serviceKey=${encodeURIComponent(key)}&pageNo=1&numOfRows=${PAGE_ROWS}&v_saeopjaDrno=${bizNo}`;
   const ctrl = new AbortController();
   const timedOut = new Promise<never>((_, reject) => {
     ctrl.signal.addEventListener('abort', () => reject(new Error('timeout')));
@@ -117,20 +127,27 @@ export async function fetchWorkplaces(
   if (!parsed.ok) return parsed;
   if (parsed.rows.length === 0) return { ok: false, reason: 'none' };
   if (parsed.rows.some(r => r.bizNo !== bizNo)) return { ok: false, reason: 'mismatch' };
-  return { ok: true, rows: mergeRows(parsed.rows) };
+  const truncated = parsed.totalCount !== null && parsed.totalCount > parsed.rows.length;
+  return { ok: true, rows: mergeRows(parsed.rows), ...(truncated ? { truncated: true } : {}) };
 }
 
 // ── 여기부터 SafeClaw 전용(원본의 tierFor·/duties 구간 대신) ──
 
-export type HeadcountBand = 'under5' | '5to49' | '50plus';
+export type HeadcountBand = 'under5' | '5to49' | '50plus' | 'unknown';
 
 /** 처음 만들어요 Q4 구간. 공단 보험 기준 인원이라 근로기준법 상시근로자 수 산정과 다를 수 있다(화면에 밝힌다) */
-export function headcountBand(headcount: number): HeadcountBand {
+export function headcountBand(headcount: number | null): HeadcountBand {
+  if (headcount === null || !Number.isFinite(headcount)) return 'unknown';
   const n = Math.max(0, Math.floor(headcount));
   return n >= 50 ? '50plus' : n >= 5 ? '5to49' : 'under5';
 }
 
-/** 공단 업종 이름이 음식점이면 Q1 을 음식점으로 미리 고른다. 한식·중식 구분은 사람이 한다 */
+/**
+ * 공단 업종 이름이 음식점이면 Q1 을 음식점으로 미리 고른다(미리 고르기일 뿐, 사람이 확인한다). 한식·중식 구분은 사람이 한다.
+ * 음식료품 제조·도소매는 음식점이 아니다. 산재 대분류 「음식 및 숙박업」은 음식점일 수 있어 미리 고른다.
+ */
 export function restaurantHint(industry: string | null): boolean {
-  return !!industry && /음식/.test(industry);
+  if (!industry) return false;
+  if (/제조|음식료품|도매|소매/.test(industry)) return false;
+  return /음식|구내식당|제과점|분식|김밥|치킨|피자|햄버거/.test(industry);
 }

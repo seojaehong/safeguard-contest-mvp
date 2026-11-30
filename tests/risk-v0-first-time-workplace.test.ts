@@ -132,3 +132,32 @@ describe('restaurantHint — 공단 업종 이름으로 음식점 여부만 미�
     expect(restaurantHint(null)).toBe(false);
   });
 });
+
+describe('검수 반영(261130) — 모름은 모름으로, 음식료품 제조는 음식점 아님, 잘림 표시', () => {
+  const item = (inner: string) => `<item><saeopjaDrno>1018100001</saeopjaDrno><saeopjangNm>합성식당</saeopjangNm><addr>가상시</addr>${inner}</item>`;
+  const wrap = (items: string, total = '') => `<response><header><resultCode>00</resultCode></header><body><items>${items}</items>${total}</body></response>`;
+
+  it('인원 칸이 없거나 숫자가 아니면 null 이고 구간은 unknown', () => {
+    const parsed = parseWorkplaceXml(wrap(item('<sangsiInwonCnt>-</sangsiInwonCnt>') + item('')));
+    expect(parsed.ok && parsed.rows.map((r) => r.headcount)).toEqual([null, null]);
+    expect(headcountBand(null)).toBe('unknown');
+  });
+
+  it('고용 업종 칸이 비면 산재 업종을 쓴다', () => {
+    const parsed = parseWorkplaceXml(wrap(item('<gyEopjongNm></gyEopjongNm><sjEopjongNm>음식 및 숙박업</sjEopjongNm>')));
+    expect(parsed.ok && parsed.rows[0].industry).toBe('음식 및 숙박업');
+  });
+
+  it('음식료품 제조·도소매는 음식점이 아니고, 제과점·김밥 등 간이 음식점은 음식점이다', () => {
+    expect(restaurantHint('음식료품 및 담배 제조업')).toBe(false);
+    expect(restaurantHint('도소매·음식·숙박업')).toBe(false);
+    expect(restaurantHint('제과점업')).toBe(true);
+    expect(restaurantHint('김밥 및 기타 간이 음식점업')).toBe(true);
+  });
+
+  it('공단 전체 건수가 받은 줄보다 많으면 truncated', async () => {
+    const xml = wrap(item('<sangsiInwonCnt>3</sangsiInwonCnt>'), '<totalCount>250</totalCount>');
+    const out = await fetchWorkplaces('1018100001', 'k', async () => new Response(xml));
+    expect(out).toMatchObject({ ok: true, truncated: true });
+  });
+});
