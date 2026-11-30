@@ -1,0 +1,33 @@
+
+ RUN  v4.1.10 C:/Users/iceam/dev/_wt/safeclaw-ralph-edge
+
+ ❯ tests/risk-v0-tbm-export.test.ts (8 tests | 1 failed | 7 skipped) 25ms
+     × 실제 공유를 확인한 한 건만 같은 회차에 고정하고 결과 공유 점검에 반영한다 23ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/risk-v0-tbm-export.test.ts > 작업 전 안전회의 일지 > 실제 공유를 확인한 한 건만 같은 회차에 고정하고 결과 공유 점검에 반영한다
+AssertionError: expected 404 to be 201 // Object.is equality
+
+- Expected
++ Received
+
+- 201
++ 404
+
+ ❯ tests/risk-v0-tbm-export.test.ts:165:26
+    163|     expect(await findings()).toContain("RQ-S02");
+    164|     const saved = await api(USER_A, "POST", "tbm-logs", entry);
+    165|     expect(saved.status).toBe(201);
+       |                          ^
+    166|     for (const patch of [{ confirmed: false }, { workDate: "2026-02-30…
+    167|       { principalCount: 0, contractorCount: 0 }, { facilitator: " " },…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 skipped (8)
+   Start at  23:06:49
+   Duration  1.59s (transform 964ms, setup 0ms, import 1.16s, tests 25ms, environment 0ms)
+

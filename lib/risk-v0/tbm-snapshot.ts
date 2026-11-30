@@ -39,6 +39,10 @@ function num(v: unknown): number | undefined {
   return undefined;
 }
 
+export function tbmTaskLabel(...parts: string[]): string {
+  return parts.map(t).filter(Boolean).join(" · ");
+}
+
 export function buildTbmSnapshot(input: TbmSnapshotInput): TbmSnapshot {
   const kindByKey = input.prevRows.length ? new Map(compareRevisions(input.prevRows, input.rows).map((item) => [item.key, item.kind])) : null;
   const groups = new Map<string, TbmTaskInput>();
@@ -46,7 +50,7 @@ export function buildTbmSnapshot(input: TbmSnapshotInput): TbmSnapshot {
     const situation = t(row.hazard);
     if (!situation) continue;
     const place = t(row.location);
-    const label = [t(row.process), t(row.task)].filter(Boolean).join(" · ");
+    const label = tbmTaskLabel(row.process, row.task);
     const key = `${place}\u0000${label}`;
     let task = groups.get(key);
     if (!task) {

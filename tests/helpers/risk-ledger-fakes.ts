@@ -155,7 +155,7 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
   const bindings: BindingRow[] = [];
   const assessments: AssessmentRow[] = [];
   const hazards: { id: string; organization_id: string; site_id: string }[] = [];
-  const artifacts: ArtifactRow[] = [];
+  const artifacts: (ArtifactRow & { template_id: string | null })[] = [];
   const scales: ScaleRow[] = [];
   const actions: ActionRow[] = [];
   const participation: ParticipationRow[] = [];
@@ -297,8 +297,12 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
       hazards.push(...ids.map((id) => ({ id, organization_id: scope.organizationId, site_id: scope.siteId })));
       return ids;
     },
+    async listTbmCards(scope, cycleId) {
+      return artifacts.filter(inScope(scope)).filter((a) => a.cycle_id === cycleId && a.template_id === "tbm")
+        .map(({ id, edition, issued_at }) => ({ id, edition, issued_at }));
+    },
     async insertArtifact(scope, row) {
-      const artifact = { ...row, organization_id: scope.organizationId, site_id: scope.siteId, issued_at: now() } as unknown as ArtifactRow;
+      const artifact = { ...row, organization_id: scope.organizationId, site_id: scope.siteId, issued_at: now() } as unknown as ArtifactRow & { template_id: string | null };
       artifacts.push(artifact);
       return artifact;
     },

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { memoryRiskFileStore, type MemoryRiskFileStore } from "@/lib/risk-v0/file-store";
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import { createLedgerService, type RunOfficeJob } from "@/lib/risk-v0/ledger-service";
-import { HAZARD_ID_MARKER } from "@/lib/risk-v0/sheet-binding";
+import { HAZARD_ID_MARKER, suggestTarget } from "@/lib/risk-v0/sheet-binding";
 import type { OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
 import { encodeWorkbook, fakeWorker, memoryLedger, sheetInfo } from "./helpers/risk-ledger-fakes";
 import { TWO_TIER_SHEET, twoTierExtract } from "./fixtures/risk-v0/two-tier-extract";
@@ -100,7 +100,7 @@ describe("경로 A 수직 조각 — 서비스(가짜 작업자·메모리 원�
     expect(preview.status).toBe(200);
     expect(preview.body).toMatchObject({ changes: expect.arrayContaining([{ cell: "N6", before: null, after: "합성 담당 이" }]), conflicts: [] });
     expect(ctx.ledger.tables.artifacts).toHaveLength(0);
-    const added = await ctx.api(USER_A, "POST", "assessments", { ...A, cycleId, fields: { hazard: "사람이 더한 위험요인" } });
+    const added = await ctx.api(USER_A, "POST", "assessments", { ...A, cycleId, fields: { hazard: "사람이 더한 위험요인", taskDetail: "합성 세부작업" } });
     expect(added.status).toBe(201);
 
     const confirmed = await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자", overrideReason: "합성: 참여·공유 기록은 다음 조각에서 입력" });
@@ -377,5 +377,32 @@ describe("이월 + 재업로드 병합", () => {
   it("허용 여부를 되쓴 내려받은 파일을 다시 올리면 사람이 정한 값이 그대로다(검수 fable 4)", async () => {
     // 1회차부터 M 열을 허용 여부로 묶고 사람이 「허용 가능」으로 정한다 → 내려받은 파일 M 칸에 「허용」이 적힌다
     expect(await carriedThenReupload("M", "M")).toEqual(Array(4).fill("acceptable"));
+  });
+});
+
+describe("공종 분류와 비정형 작업", () => {
+  it("공종·작업 구분은 새 칸으로, 「세부작업」 한 칸은 종전대로 작업(task)으로 읽는다(실서식 대부분이 이 한 칸뿐)", () => {
+    expect(["공종", "단위작업", "세부작업", "작업 구분"].map(suggestTarget))
+      .toEqual(["field:process", "field:task", "field:task", "field:taskType"]);
+  });
+
+  it("기존 행의 빈 분류와 비정형 행 누락을 알리고 저장·재조회한 값으로 다시 점검한다", async () => {
+    const { service, ledger } = setup();
+    const { cycle } = await service.createCycle(USER_A, A, { cycleLabel: "합성 회차", assessmentType: "regular" });
+    const { assessmentId } = await service.addAssessment(USER_A, A, { cycleId: cycle.id, fields: { hazard: "합성 위험", process: "운반" } });
+    const findings = async () => (await service.quality(USER_A, A, cycle.id)).findings;
+    expect(await findings()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ ruleId: "RQ-R15", field: "task", target: expect.objectContaining({ assessmentId }) }),
+      expect.objectContaining({ ruleId: "RQ-C04", level: "warning" })
+    ]));
+    const fields = { task: "반송", taskDetail: "고장 난 운반대 회수", taskType: "일상 작업" };
+    await service.updateAssessment(USER_A, A, { assessmentId, fields });
+    expect(await findings()).not.toContainEqual(expect.objectContaining({ ruleId: "RQ-R15" }));
+    expect(await findings()).toContainEqual(expect.objectContaining({ ruleId: "RQ-C04" }));
+    await service.updateAssessment(USER_A, A, { assessmentId, fields: { taskType: "비정형 작업" } });
+    const rows = await service.listAssessments(USER_A, A, cycle.id);
+    expect(rows.assessments[0].fields).toMatchObject({ ...fields, process: "운반", taskType: "비정형 작업" });
+    expect(ledger.tables.assessments[0].raw_values).toMatchObject({ extra: { taskDetail: fields.taskDetail, taskType: "비정형 작업" } });
+    expect(await findings()).not.toContainEqual(expect.objectContaining({ ruleId: "RQ-C04" }));
   });
 });

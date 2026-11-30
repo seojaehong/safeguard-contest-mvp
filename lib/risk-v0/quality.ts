@@ -9,7 +9,7 @@ import { splitHierarchyMeasures, writtenScore } from "@/lib/risk-v0/multi-value"
 import { evaluateContentQuality, type ContentQualityInput } from "@/lib/risk-v0/quality-content";
 import { BUILTIN_SPECS, computeLevel, shapeOf, withinBoundary, type ScaleShape, type ScaleSpec } from "@/lib/risk-v0/scale-spec";
 import { isScaleId } from "@/lib/risk-v0/scale-registry";
-import type { LedgerField, ScaleAxis } from "@/lib/risk-v0/sheet-binding";
+import { isNonRoutineTask, TASK_CLASS_FIELDS, TASK_CLASSIFICATION, type LedgerField, type ScaleAxis } from "@/lib/risk-v0/sheet-binding";
 
 export type QualityBasis = { ref: string; quote: string };
 
@@ -74,6 +74,7 @@ export type QualitySharingInput = { timing: string; forNewOrChangedWorkers: bool
 
 export type QualityInput = {
   cycle: QualityCycleInput;
+  checkTaskClassification?: boolean;
   scales: QualityScaleInput[];
   rows: QualityRowInput[];
   actions: QualityActionInput[];
@@ -90,6 +91,7 @@ export const QUALITY_RULE_IDS = [
   "RQ-C01", // 실시 시기 미기재
   "RQ-C02", // 담당자 미기재
   "RQ-C03", // 척도 미등록
+  "RQ-C04", // 회차에 비정형 작업으로 표시한 행이 없음(청소·수리 등 확인)
   "RQ-P01", // 근로자 참여 기록 없음
   "RQ-P02", // 단계별 참여 기록 없음
   "RQ-P03", // 순회 점검 기록·예외 사유 없음
@@ -111,6 +113,7 @@ export const QUALITY_RULE_IDS = [
   "RQ-R12", // 서식에 적힌 위험성 점수가 가능성·중대성 계산값(곱·합)과 다름
   "RQ-R13", // 감소대책 뒤 개선 후 위험성이 여전히 허용 기준 밖(척도 허용 경계, 경계 없는 척도는 서식이 허용으로 표시한 최고 점수)
   "RQ-R14", // 처음 만들어요에서 「있는지 모르겠음」으로 답했거나 답하지 않은 위험 — 현장 확인 필요
+  "RQ-R15", // 공종 또는 작업 칸 빈칸(분류 확인)
   // ── 내용 점검(quality-content.ts) — 전부 warning·근거 없음. content 를 줄 때만 돈다 ──
   "RQ-Q01", // 업종·공정에서 흔한 재해형태가 서식에 없음(누락 후보, 회차 1건)
   "RQ-Q02", // 중대성이 높게 잡히는 재해형태인데 중대성이 척도 아래쪽(과소평가 의심)
@@ -313,6 +316,10 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
   const unregistered = input.rows.filter((r) => !r.scaleId || shapeOfInput(scaleById.get(r.scaleId)) === "unregistered").length;
   if (unregistered > 0) add("RQ-C03", "warning", cycle, `척도(산식)가 등록되지 않은 행이 ${unregistered}개 있습니다 — 원값만 보존하고 회차 비교는 하지 않습니다. 확인 필요`);
 
+  if (input.checkTaskClassification && input.rows.length && !input.rows.some((r) => isNonRoutineTask(r.fields.taskType))) {
+    add("RQ-C04", "warning", cycle, "비정형 작업으로 표시한 행이 없습니다. 청소·수리처럼 평소와 다른 작업이 있는지 확인 필요");
+  }
+
   // ── 참여 ──
   if (input.participation.length === 0) {
     add("RQ-P01", "required", cycle, "근로자 참여 기록이 없습니다. 확인 필요", [B.record37_4, B.participation6]);
@@ -346,6 +353,11 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     const scale = row.scaleId ? scaleById.get(row.scaleId) : undefined;
     const levelless = shapeOfInput(scale) === "none";
     if (!levelless && blank(row.scale.riskLevel)) add("RQ-R01", "required", target, `${where}: 위험성 수준(결정 결과)이 비어 있습니다. 확인 필요`, [B.record37_4, B.share37_3After], "riskLevel");
+    if (input.checkTaskClassification) {
+      // 세부작업은 나눠 적을 때만 쓰는 칸이라 빈칸을 경고하지 않는다(공종·작업만)
+      const missing = TASK_CLASS_FIELDS.filter((key) => key !== "taskDetail" && blank(row.fields[key]));
+      if (missing.length) add("RQ-R15", "warning", target, `${where}의 ${missing.map((key) => TASK_CLASSIFICATION[key]).join("·")} 칸이 비어 있습니다. 분류 확인 필요`, [], missing[0]);
+    }
     if (row.needsFieldCheck) add("RQ-R14", "warning", target, `${where}: 「${String(row.fields.hazard ?? "").slice(0, 40)}」 위험이 실제로 있는지 아직 모릅니다. 현장에서 확인 필요`, [], "hazard");
     if (row.acceptable === "unknown") add("RQ-R09", "warning", target, `${where}: 허용 가능 여부가 정해지지 않았습니다. 확인 필요`);
     if (row.acceptable !== "acceptable" && !hasMeasure) add("RQ-R02", "required", target, `${where}: 허용 가능으로 표시되지 않았는데 감소대책이 없습니다. 확인 필요`, [B.record37_4, B.share37_3After], "controlMeasure");

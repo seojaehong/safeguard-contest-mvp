@@ -6,8 +6,9 @@ import { CONTROL_STAGE_LABELS, type ControlStage, ACTION_STATUS_LABELS, type Act
 import { COURSE_LABEL, PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
 import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
 import { ASSESSMENT_TYPE_LABEL, ASSESSMENT_TYPES, buildResultCards, cycleLabelPlaceholder, cycleOptionText, DEFAULT_ASSESSMENT_TYPE, defaultCycleLabel, newCycleRequest, placeOf, readingChecks, remainingOf, resultSummary, TARGET_LABEL, usageWarningCount, type AssessmentType } from "@/lib/risk-v0/result-view";
-import { TARGET_KEYS, type TargetKey } from "@/lib/risk-v0/sheet-binding";
+import { isNonRoutineTask, TARGET_KEYS, type TargetKey } from "@/lib/risk-v0/sheet-binding";
 import type { RecordTrace } from "@/lib/risk-v0/trial-records";
+import type { ArtifactRow } from "@/lib/risk-v0/ledger-store";
 import type { RiskV0Acceptable } from "@/lib/risk-v0/row";
 import { suggestScale, type ScaleBoundary, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import { READ_FAIL_NEXT, readFailReason } from "@/lib/risk-v0/usage-reasons";
@@ -16,6 +17,7 @@ import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-clie
 
 import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
 
+import { RiskTbmJournal } from "./RiskTbmJournal";
 import { RiskAfterDownload } from "./RiskAfterDownload";
 import { RiskFirstTimeFlow } from "./RiskFirstTimeFlow";
 import { RiskReadingChecks, RiskResultBoard } from "./RiskFindingList";
@@ -69,6 +71,7 @@ type BindingView = { sheet: string; columns: Column[]; rowClassification?: {
 type Quality = { policy: "reason" | "block"; summary: { required: number; warning: number }; findings: Finding[] };
 type ActionItem = { id: string; assessment_id: string; measure: string; control_stage: ControlStage | null; owner: string; due_on: string | null; status: ActionStatus; allowedNext: ActionStatus[]; events: unknown[] };
 type ParticipationItem = { id: string; stage: string; method: string; held_at: string; participant_count: number; participant_roles: string; note?: string };
+type TbmCard = Pick<ArtifactRow, "id" | "issued_at" | "edition">;
 type SharingItem = { id: string; timing: string; method: string; shared_at: string; audience: string; audience_count: number | null; method_detail?: string; note?: string; for_new_or_changed_workers: boolean; evidence_refs?: string[] };
 
 // 회의 결정(FR-06) — 013 ra_decisions.status 네 값. 허용 여부와는 따로 입력한다(결정에서 허용 여부를 추론하지 않는다).
@@ -205,6 +208,7 @@ export function RiskLedgerWorkspace() {
   const [actionDraft, setActionDraft] = useState({ assessmentId: "", measure: "", controlStage: "", owner: "", dueOn: "" });
   const [eventDraft, setEventDraft] = useState({ evidence: "", checkedBy: "", checkedOn: "" });
   const [participation, setParticipation] = useState<ParticipationItem[]>([]);
+  const [tbmCards, setTbmCards] = useState<TbmCard[]>([]);
   const [sharing, setSharing] = useState<SharingItem[]>([]);
   const [partDraft, setPartDraft] = useState({ stage: PARTICIPATION_STAGES[0].key as string, method: PARTICIPATION_METHODS[0].key as string, heldAt: "", participantCount: "", participantRoles: "", workerRepParticipated: "", note: "", workerRepRequested: "", methodDetail: "" });
   const [shareDraft, setShareDraft] = useState(EMPTY_SHARE);
@@ -429,6 +433,7 @@ export function RiskLedgerWorkspace() {
     setDecisionList([]);
     setParticipation([]);
     setSharing([]);
+    setTbmCards([]);
     setCycleScales([]);
     setScaleOptions(null);
     setRecordDraft({ conductedFrom: "", conductedTo: "", personInCharge: "" });
@@ -468,7 +473,7 @@ export function RiskLedgerWorkspace() {
     const [qual, act, rec, dec] = await Promise.all([
       call<Quality>("GET", "quality", undefined, q),
       call<{ actions: ActionItem[] }>("GET", "actions", undefined, q),
-      call<{ participation: ParticipationItem[]; sharing: SharingItem[] }>("GET", "records", undefined, q),
+      call<{ participation: ParticipationItem[]; sharing: SharingItem[]; tbmCards: TbmCard[] }>("GET", "records", undefined, q),
       call<{ decisions: DecisionItem[] }>("GET", "decisions", undefined, q)
     ]);
     acceptQuality(id, qual);
@@ -476,6 +481,7 @@ export function RiskLedgerWorkspace() {
     setDecisionList(dec.decisions);
     setParticipation(rec.participation);
     setSharing(rec.sharing);
+    setTbmCards(rec.tbmCards);
     return qual;
   }
 
@@ -733,8 +739,9 @@ export function RiskLedgerWorkspace() {
     if (!scope || !cycleId || !/^\d{4}-\d{2}-\d{2}$/.test(tbmDate)) return;
     await run("tbm", async () => {
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
-      const data = await call<{ download: { url: string }; slides: unknown[]; overflowEstimates: unknown[] }>("POST", "tbm-exports", { ...scope, cycleId, workDate: tbmDate, siteName });
+      const data = await call<{ artifact: TbmCard; download: { url: string }; slides: unknown[]; overflowEstimates: unknown[] }>("POST", "tbm-exports", { ...scope, cycleId, workDate: tbmDate, siteName });
       const over = data.overflowEstimates.length;
+      setTbmCards((cards) => [data.artifact, ...cards]);
       setMeetingDownload({ url: data.download.url, summary: `TBM 카드 ${data.slides.length}장(작업별)${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}` });
     });
   }
@@ -1032,7 +1039,8 @@ export function RiskLedgerWorkspace() {
                       {assessments.map((a) => (
                         <tr key={a.id} id={cycle.status === "confirmed" ? `risk-edit-${a.id}` : undefined} tabIndex={cycle.status === "confirmed" ? -1 : undefined}>
                           <td>{a.anchorRow ?? "추가"}</td>
-                          <td>{a.fields.task}</td>
+                          <td>{[a.fields.process, a.fields.task, a.fields.taskDetail].filter(Boolean).join(" · ")}
+                            {isNonRoutineTask(a.fields.taskType) && <strong> · 비정형 작업</strong>}</td>
                           <td>{a.fields.hazard}</td>
                           <td>{cellText(a.scale.riskLevel)}</td>
                           <td>
@@ -1186,6 +1194,18 @@ export function RiskLedgerWorkspace() {
             {cycle ? (
               <section className={styles.block} data-testid="risk-records">
                 <h2>근로자 참여·공유 기록</h2>
+                <RiskTbmJournal key={cycle.id} rows={assessments} cards={tbmCards} records={sharing} today={kstToday()} busy={Boolean(busy)}
+                  onSave={async (entry) => {
+                    if (!scope) return false;
+                    const saved = await run("tbm-log", async () => {
+                      await call("POST", "tbm-logs", { ...scope, cycleId, ...entry });
+                      return true;
+                    });
+                    if (saved) {
+                      await run("records", () => refreshLifecycle());
+                    }
+                    return Boolean(saved);
+                  }} />
                 {bindings.map((binding) => {
                   const scan = binding.rowClassification;
                   if (!scan?.recordTraces) return <p key={binding.sheet}>이전에 저장한 평가표입니다. 원본에서 참여·공유 기록 위치를 확인해 주세요.</p>;

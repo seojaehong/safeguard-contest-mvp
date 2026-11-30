@@ -1,0 +1,89 @@
+import { useState, type FormEvent } from "react";
+import { TBM_LOG_LABEL } from "@/lib/risk-v0/legal-records";
+import { tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
+import styles from "./RiskLedgerWorkspace.module.css";
+
+type RecordItem = { id: string; method: string; method_detail?: string; shared_at: string; audience: string; audience_count: number | null; note?: string };
+type Assessment = { id: string; fields: Record<string, string> };
+type Card = { id: string; edition: string; issued_at: string };
+type Entry = { artifactId?: string; assessmentId: string; workDate: string; taskLabel: string; hazard: string; facilitator: string; principalCount: number; contractorCount: number; confirmed: boolean };
+const kstDay = (date: string) => new Date(date).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+
+export function TbmCalendar({ month, records }: { month: string; records: RecordItem[] }) {
+  if (!month) return null;
+  const first = new Date(month + "-01T00:00:00Z");
+  const days = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  const byDate = new Map<string, RecordItem[]>();
+  for (const record of records) {
+    if (record.method !== "periodic_meeting" || record.method_detail !== TBM_LOG_LABEL) continue;
+    const day = kstDay(record.shared_at);
+    if (day.slice(0, 7) === month) byDate.set(day, [...(byDate.get(day) ?? []), record]);
+  }
+  const weeks = Math.ceil((first.getUTCDay() + days) / 7);
+  return <>
+    <table className={styles.table}>
+      <caption>{month} 작업 전 안전회의 달력</caption>
+      <thead><tr>{Array.from("일월화수목금토", (day) => <th key={day} scope="col">{day}</th>)}</tr></thead>
+      <tbody>{Array.from({ length: weeks }, (_, week) => <tr key={week}>{Array.from({ length: 7 }, (_, weekday) => {
+        const day = week * 7 + weekday - first.getUTCDay() + 1;
+        const date = `${month}-${String(day).padStart(2, "0")}`;
+        const count = byDate.get(date)?.length;
+        return <td key={weekday}>{day >= 1 && day <= days && <><time dateTime={date}>{day}</time>{count && <strong> {count}건</strong>}</>}</td>;
+      })}</tr>)}</tbody>
+    </table>
+    {byDate.size ? <ul>{[...byDate.keys()].sort().map((day) => <li key={day}>{day}
+      <ul>{byDate.get(day)?.map((r) => <li key={r.id}>{r.note} · {r.audience} · 총 {r.audience_count}명</li>)}</ul>
+    </li>)}</ul> : <p>이달에 기록한 일지가 없습니다.</p>}
+  </>;
+}
+
+export function RiskTbmJournal({ rows, records, cards, today, busy, onSave }: {
+  rows: Assessment[]; records: RecordItem[]; cards: Card[]; today: string; busy: boolean; onSave: (entry: Entry) => Promise<boolean>;
+}) {
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [date, setDate] = useState(today);
+  const [selected, setSelected] = useState("");
+  const [cardId, setCardId] = useState("");
+  const [role, setRole] = useState("");
+  const [principal, setPrincipal] = useState("");
+  const [contractor, setContractor] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const choices = rows.map((row) => ({ id: row.id, task: tbmTaskLabel(row.fields.process ?? "", row.fields.task ?? "", row.fields.taskDetail ?? ""), hazard: row.fields.hazard?.trim() }))
+    .filter((row) => row.task && row.hazard);
+  const row = choices.find((r) => r.id === selected);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!row?.hazard || !confirmed) return;
+    if (await onSave({ ...(cardId ? { artifactId: cardId } : {}), workDate: date, assessmentId: row.id, taskLabel: row.task, hazard: row.hazard, facilitator: role,
+      principalCount: Number(principal), contractorCount: Number(contractor), confirmed })) {
+      setMonth(date.slice(0, 7));
+      setConfirmed(false);
+      setSelected("");
+    }
+  }
+  return <details className={styles.block}>
+    <summary>작업 전 안전회의 일지와 달력</summary>
+    <form onSubmit={save} onChange={() => setConfirmed(false)}>
+      <fieldset disabled={busy}><legend>작업 전에 공유한 평가 결과</legend>
+        <label className={styles.field}>작업일<input type="date" value={date} required onChange={(e) => { setDate(e.target.value); setCardId(""); }} /></label>
+        <label className={styles.field}>공유한 작업과 위험<select value={selected} required onChange={(e) => setSelected(e.target.value)}>
+          <option value="">평가표에서 선택</option>{choices.map((r) => <option key={r.id} value={r.id}>{r.task} — {r.hazard}</option>)}
+        </select></label>
+        <label className={styles.field}>사용한 카드<select value={cardId} onChange={(e) => setCardId(e.target.value)}>
+          <option value="">카드 연결 안 함</option>
+          {cards.filter((card) => card.edition.endsWith(` TBM 카드 ${date}`)).map((card) => <option key={card.id} value={card.id}>
+            {card.edition} · {new Date(card.issued_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} 발행
+          </option>)}
+        </select></label>
+        <label className={styles.field}>진행 역할<input value={role} required maxLength={100} placeholder="예: 현장 반장" onChange={(e) => setRole(e.target.value)} /></label>
+        <label className={styles.field}>도급인 참석 인원<input type="number" min={0} required value={principal} onChange={(e) => setPrincipal(e.target.value)} /></label>
+        <label className={styles.field}>수급인 참석 인원<input type="number" min={0} required value={contractor} onChange={(e) => setContractor(e.target.value)} /></label>
+        <label><input type="checkbox" required checked={confirmed} onChange={(e) => { e.stopPropagation(); setConfirmed(e.target.checked); }} /> 표시한 위험을 참석자에게 공유했습니다</label>
+        <button type="submit" disabled={!confirmed || !row || !role.trim() || Number(principal) + Number(contractor) < 1}>일지 저장</button>
+      </fieldset>
+    </form>
+    <label className={styles.field}>달력에서 볼 달<input type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></label>
+    <TbmCalendar month={month} records={records} />
+  </details>;
+}

@@ -1,0 +1,9 @@
+
+ RUN  v4.1.10 C:/Users/iceam/dev/_wt/safeclaw-ralph-edge
+
+
+ Test Files  4 passed (4)
+      Tests  191 passed | 1 skipped | 10 todo (202)
+   Start at  23:19:39
+   Duration  4.73s (transform 3.59s, setup 0ms, import 6.91s, tests 1.47s, environment 1ms)
+

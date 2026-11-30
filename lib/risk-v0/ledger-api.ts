@@ -134,6 +134,8 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         };
       case "POST participation":
         return { status: 201, body: { ok: true, ...(await service.addParticipation(userId, scopeOf(body), str(body.cycleId), body)) } };
+      case "POST tbm-logs":
+        return { status: 201, body: { ok: true, ...(await service.addSharing(userId, scopeOf(body), str(body.cycleId), body, "tbm")) } };
       case "POST sharing":
         return { status: 201, body: { ok: true, ...(await service.addSharing(userId, scopeOf(body), str(body.cycleId), body)) } };
       case "GET records":

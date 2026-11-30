@@ -757,7 +757,7 @@ describe("과제10 — 교수님 서식(4×4 예시) · FITI 3×3 · 체크리�
     expect(got["작업 장소"]).toBe("field:location");
     expect(got["재해 형태"]).toBe("field:accidentType");
     expect(got["이행 확인 / 확인자 서명"]).toBe("clear");
-    expect([got["이행 확인 / 확인 일자"], got["중점관리대상"], got["공종"]]).toEqual(["unbound", "unbound", "unbound"]);
+    expect([got["이행 확인 / 확인 일자"], got["중점관리대상"], got["공종"]]).toEqual(["unbound", "unbound", "field:process"]);
   });
   // 「확인 일자」→ verificationDate 규칙이 사전에 없다. 「중점관리대상(★)」은 원장 칸 자체가 없다(고시 서식 작성 유의 「중점관리대상 명시」).
   it.todo("「확인 일자」를 verificationDate 로, 「중점관리대상(★)」을 원장 칸으로 받는다");

@@ -3,6 +3,7 @@
 import type { AssessmentRow, CycleRow } from "@/lib/risk-v0/ledger-store";
 import type { MeetingSnapshotInput } from "@/lib/risk-v0/meeting-snapshot";
 import type { RiskV0Row } from "@/lib/risk-v0/row";
+import { tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
 import type { ScaleId } from "@/lib/risk-v0/scale-registry";
 import type { LedgerField } from "@/lib/risk-v0/sheet-binding";
 
@@ -25,7 +26,7 @@ export function ledgerRowToV0Row(row: AssessmentRow, fields: Partial<Record<Ledg
   const out: RiskV0Row = {
     location: f("location"),
     process: f("process"),
-    task: f("task"),
+    task: tbmTaskLabel(f("task"), f("taskDetail")),
     equipment: f("equipment"),
     hazardCategory: f("hazardCategory"),
     cause: f("cause"),

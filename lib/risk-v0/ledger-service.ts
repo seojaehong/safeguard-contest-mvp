@@ -9,7 +9,7 @@
 import { ACTION_TRANSITIONS, CONTROL_STAGES, transitionError } from "@/lib/risk-v0/action-status";
 import { artifactPath, assertStoragePath, sourcePath, type RiskFileStore } from "@/lib/risk-v0/file-store";
 import { matchHazardIds, type IdMatchResult } from "@/lib/risk-v0/id-match";
-import { COURSE_LABEL, nameKeysIn, parseParticipation, parseSharing } from "@/lib/risk-v0/legal-records";
+import { COURSE_LABEL, nameKeysIn, parseParticipation, parseSharing, parseTbmLog, TBM_LOG_LABEL } from "@/lib/risk-v0/legal-records";
 import { assertLedgerScope, LedgerScopeError, type LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
 import { LedgerStoreError, type AssessmentRow, type BindingRow, type ActionRow, type CycleRow, type DecisionRow, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
 import type { ExtractXlsxRowsResult, FillHiddenColumns, FillXlsxData, InspectXlsxData, XlsxRaw, XlsxSheetInfo, XlsxSpec } from "@/lib/risk-v0/office-contract";
@@ -54,7 +54,7 @@ import { decideSheets, proposeFromExtract, type SheetDecision, type SheetProposa
 import { planWriteback, writebackIntendedCells, type WritebackRow } from "@/lib/risk-v0/writeback";
 import { ledgerRowToV0Row, meetingHead } from "@/lib/risk-v0/meeting-export";
 import { buildMeetingSnapshot } from "@/lib/risk-v0/meeting-snapshot";
-import { buildTbmSnapshot } from "@/lib/risk-v0/tbm-snapshot";
+import { buildTbmSnapshot, tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
 import { RISK_V0_ACCEPTABLE } from "@/lib/risk-v0/row";
 import { SCALE_IDS, isScaleId } from "@/lib/risk-v0/scale-registry";
 import { boundaryGrades, type GradeManagement, type ScaleBoundary, applyRiskInput, BUILTIN_SPECS, shapeOf, specFromRow, validateCustomScale, viewOf, type CustomScaleInput, type ScaleSpec, type ScaleView } from "@/lib/risk-v0/scale-spec";
@@ -280,6 +280,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     ]);
     const previousRows = new Map<string, ContentPreviousRow>(previous.filter((r) => r.hazard_id).map((r) => [r.hazard_id!, { fields: fieldsOf(r), scale: rawValuesOf(r).scale ?? {} }]));
     return evaluateQuality({
+      checkTaskClassification: true,
       cycle: { conductedFrom: cycle.conducted_from, personInCharge: cycle.person_in_charge },
       scales: scales.map((s) => ({ id: s.id, formula: s.formula, axes: s.axes, scaleKey: s.scale_key, spec: specFromRow(s) })),
       rows: rows.map((r) => ({ id: r.id, hazardId: r.hazard_id, anchorRow: r.anchor_row, scaleId: r.scale_id, acceptable: r.acceptable, fields: fieldsOf(r), scale: rawValuesOf(r).scale ?? {}, needsFieldCheck: rawValuesOf(r).origin?.presence === "unknown" })),
@@ -1292,12 +1293,27 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     },
 
     /** 근로자 공유 기록(FR-13, 시행규칙 제37조의3·고시 제17조). 대상은 직무·부서 글(이름 아님). 확정 뒤에도 추가만. */
-    async addSharing(userId: string, scope: Scope, cycleId: string, body: Record<string, unknown>) {
+    async addSharing(userId: string, scope: Scope, cycleId: string, body: Record<string, unknown>, kind: "sharing" | "tbm" = "sharing") {
       await guard(userId, scope);
       await cycleIn(scope, cycleId);
       refuseNames(body);
-      const parsed = parseSharing(body);
+      let parsed: ReturnType<typeof parseSharing>;
+      if (kind === "tbm") {
+        const row = await store.getAssessment(scope, String(body.assessmentId ?? ""));
+        if (!row || row.cycle_id !== cycleId) return notFound("평가 행");
+        parsed = parseTbmLog(body, tbmTaskLabel(row.process, row.task, fieldsOf(row).taskDetail ?? ""), row.hazard_text.trim());
+      } else {
+        parsed = parseSharing(body);
+        if ("value" in parsed && parsed.value.method_detail === TBM_LOG_LABEL)
+          throw new LedgerServiceError(400, "BAD_INPUT", "작업 전 안전회의 일지에서 실제 공유한 위험을 골라 주세요.");
+      }
       if ("errors" in parsed) throw new LedgerServiceError(400, "BAD_INPUT", parsed.errors.map((e) => e.message).join(" · "), { errors: parsed.errors });
+      if (kind === "tbm" && body.artifactId !== undefined) {
+        const cards = await store.listTbmCards(scope, cycleId);
+        const card = cards.find((item) => item.id === body.artifactId && item.edition.endsWith(` TBM 카드 ${body.workDate}`));
+        if (!card) throw new LedgerServiceError(400, "BAD_INPUT", "같은 회차와 작업일에 발행한 카드를 골라 주세요.");
+        parsed.value.evidence_refs.push(`사용 카드 ${card.id}`);
+      }
       const sharing = await store
         .insertSharing(scope, { ...parsed.value, evidence_refs: parsed.value.evidence_refs as unknown as Json, cycle_id: cycleId, created_by: userId } as Parameters<LedgerStore["insertSharing"]>[1])
         .catch((error) => {
@@ -1309,8 +1325,10 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     async listRecords(userId: string, scope: Scope, cycleId: string) {
       await guard(userId, scope);
       await cycleIn(scope, cycleId);
-      const [participation, sharing] = await Promise.all([store.listParticipation(scope, cycleId), store.listSharing(scope, cycleId)]);
-      return { participation: participation.map(withoutRoster), sharing };
+      const [participation, sharing, tbmCards] = await Promise.all([
+        store.listParticipation(scope, cycleId), store.listSharing(scope, cycleId), store.listTbmCards(scope, cycleId)
+      ]);
+      return { participation: participation.map(withoutRoster), sharing, tbmCards };
     },
 
     async listDecisions(userId: string, scope: Scope, cycleId: string) {
@@ -1538,7 +1556,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         });
       const download = await files.signDownload(outPath, { downloadName: `${cycle.cycle_label}_TBM카드_${workDate}_SafeClaw.pptx` });
       return {
-        artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes },
+        artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes, issued_at: artifact.issued_at },
         download,
         slides: made.data.slides,
         picks: made.data.picks,
