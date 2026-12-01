@@ -143,10 +143,25 @@ function legalText(item: HazardSuggestion): string {
  * 위험 자체는 빼지 않는다(261201 interrogate 3인 — 배달의 교통사고, 다듬기의 끼임 등이 통째로 사라졌다).
  * 문장·대책·법령만 싣지 않고 「일 중 위험 이름 — 현장 확인」 행으로 묻는다.
  */
-const RESTAURANT_UNFIT: ReadonlySet<string> = new Set(restaurantFit.pairs.filter((p) => !p.fit).map((p) => `${p.job}:${p.concept}`));
+/** 라이브러리 원문 대신 싣는 음식점 문장(261201 재홍님 B안 — 운영 DB 변경 없이 코드 표로) */
+type RestaurantSentence = { hazard: string; measures: string[]; severity: number; legalBasis: HazardSuggestion["legalBasis"] };
+const RESTAURANT_SENTENCE: ReadonlyMap<string, RestaurantSentence> = new Map(
+  (restaurantFit.pairs as Array<{ job: string; concept: string; fit: boolean; sentence?: RestaurantSentence }>)
+    .filter((p) => p.sentence)
+    .map((p) => [`${p.job}:${p.concept}`, p.sentence!])
+);
+const RESTAURANT_UNFIT: ReadonlySet<string> = new Set(
+  restaurantFit.pairs.filter((p) => !p.fit && !RESTAURANT_SENTENCE.has(`${p.job}:${p.concept}`)).map((p) => `${p.job}:${p.concept}`)
+);
 
 export function isRestaurantUnfit(jobId: JobId, conceptId: string): boolean {
   return RESTAURANT_UNFIT.has(`${jobId}:${conceptId}`);
+}
+
+/** 라이브러리 항목에 음식점 문장이 있으면 그 문장으로 바꾼 항목을 돌려준다 */
+function withRestaurantSentence(jobId: JobId, item: HazardSuggestion): HazardSuggestion {
+  const s = RESTAURANT_SENTENCE.get(`${jobId}:${item.id}`);
+  return s ? { ...item, hazard: s.hazard, measures: s.measures, severity: s.severity, legalBasis: s.legalBasis } : item;
 }
 
 export function buildFirstTimeDraft(answers: FirstTimeAnswers, suggestionsByProc: ReadonlyMap<string, HazardSuggestion[]>): FirstTimeDraft {
@@ -169,7 +184,8 @@ export function buildFirstTimeDraft(answers: FirstTimeAnswers, suggestionsByProc
     const seenGeneric = new Set<string>([...fitHarms, "기타", "그 밖의"]);
     let offeredInJob = 0;
     for (const proc of procCodesFor(answers.business, jobId)) {
-      for (const item of suggestionsByProc.get(proc) ?? []) {
+      for (const raw of suggestionsByProc.get(proc) ?? []) {
+        const item = withRestaurantSentence(jobId, raw);
         // 초안 문장은 021 라이브러리 원문만 — 분류표 확인대기 행(「확인 중」)은 넣지 않는다
         if (item.source !== "library" || seen.has(item.id)) continue;
         seen.add(item.id);
