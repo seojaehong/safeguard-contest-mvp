@@ -9977,6 +9977,12 @@ body:has(.safeclaw-landing) :is(
   color: #191600;
 }
 
+.safeclaw-login-social button.google {
+  border-color: #dadce0;
+  background: #ffffff;
+  color: #1f1f1f;
+}
+
 .safeclaw-login-actions {
   display: flex;
   flex-wrap: wrap;
