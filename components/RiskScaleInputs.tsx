@@ -11,6 +11,7 @@ import { splitHierarchyMeasures, type StagedMeasure } from "@/lib/risk-v0/multi-
 
 import { ACCEPTABLE_OPTIONS, acceptableLabel } from "@/lib/risk-v0/result-view";
 import type { RiskV0Acceptable } from "@/lib/risk-v0/row";
+import { rowLabel } from "@/lib/risk-v0/row-label";
 import styles from "./RiskLedgerWorkspace.module.css";
 
 // 위험성 수준 입력 — 척도 고르기(내장·이 조직 등록 척도·새 자체 척도)와 행별 입력칸.
@@ -235,9 +236,9 @@ const PHASES = [
 ] as const;
 
 /** 한 행의 위험성(개선 전·후)·담당자·완료 예정일 입력. 척도 모양에 맞춰 칸이 바뀐다 */
-export function RowRiskEditor(props: { row: RiskRow; scale: ScaleView | null; disabled: boolean; onSave: (save: RiskSave) => Promise<void> }) {
+export function RowRiskEditor(props: { row: RiskRow; order: number; scale: ScaleView | null; disabled: boolean; onSave: (save: RiskSave) => Promise<void> }) {
   const { row, scale } = props;
-  const label = `${row.anchorRow ?? "추가"}행`;
+  const label = rowLabel(row.anchorRow, props.order);
   const initial = useMemo(() => {
     const out: Record<string, string> = {};
     for (const p of PHASES) for (const k of [p.l, p.s, p.r]) out[k] = txt(row.scale[k]);

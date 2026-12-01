@@ -164,7 +164,7 @@ async function inputsScenario() {
   await record.getByLabel("평가 담당자").fill("안전관리자");
   await record.getByRole("button", { name: "실시 시기·담당자 저장" }).click();
   await page.getByText("실시 시기·담당자를 저장했습니다.").waitFor({ timeout: 30000 });
-  const acceptables = page.getByLabel("추가행 허용 여부");
+  const acceptables = page.getByLabel(/^\d+번 허용 여부$/u);
   await acceptables.nth(0).selectOption("unacceptable");
   await page.getByText("처리 중입니다…").waitFor({ state: "detached", timeout: 30000 });
   await acceptables.nth(1).selectOption("acceptable");
@@ -552,11 +552,11 @@ async function scaleSwitchScenario() {
   // ① 이 조직에 등록된 자체 척도(앞 시나리오에서 등록한 행렬표)
   await apply(SCALE_NAME);
   await first().locator("summary").click();
-  await first().getByLabel("추가행 개선 전 가능성").selectOption("5");
-  await first().getByLabel("추가행 개선 전 중대성").selectOption("3");
+  await first().getByLabel(/^\d+번 개선 전 가능성$/u).selectOption("5");
+  await first().getByLabel(/^\d+번 개선 전 중대성$/u).selectOption("3");
   out.registeredPreview = await first().getByTestId("risk-computed").first().innerText();
-  await first().getByRole("button", { name: "추가행 저장" }).click();
-  await page.getByText("추가행 위험성을 저장했습니다.").waitFor({ timeout: 30000 });
+  await first().getByRole("button", { name: /^\d+번 저장$/u }).click();
+  await page.getByText(/^\d+번 위험성을 저장했습니다\.$/u).waitFor({ timeout: 30000 });
   await waitIdle();
   out.registeredStored = (await api("GET", "assessments", undefined, { ...SCOPE, cycleId })).body.assessments.map((a) => a.scale.riskLevel ?? null);
 
@@ -565,11 +565,11 @@ async function scaleSwitchScenario() {
   for (const i of [0, 1]) {
     const editor = page.getByTestId("risk-row-editor").nth(i);
     await editor.locator("summary").click();
-    await editor.getByLabel("추가행 개선 전 위험성").selectOption(i === 0 ? "상" : "초록");
-    await editor.getByLabel("추가행 개선 후 위험성").selectOption("하");
+    await editor.getByLabel(/^\d+번 개선 전 위험성$/u).selectOption(i === 0 ? "상" : "초록");
+    await editor.getByLabel(/^\d+번 개선 후 위험성$/u).selectOption("하");
     if (i === 0) await shoot(page, "16-three-level");
-    await editor.getByRole("button", { name: "추가행 저장" }).click();
-    await page.getByText("추가행 위험성을 저장했습니다.").waitFor({ timeout: 30000 });
+    await editor.getByRole("button", { name: /^\d+번 저장$/u }).click();
+    await page.getByText(/^\d+번 위험성을 저장했습니다\.$/u).waitFor({ timeout: 30000 });
     await waitIdle();
   }
   const threeRows = (await api("GET", "assessments", undefined, { ...SCOPE, cycleId })).body.assessments;
@@ -583,12 +583,12 @@ async function scaleSwitchScenario() {
   out.opsText = await first().innerText();
   out.opsHasLevelSelect = await first().getByLabel(/개선 전 위험성|개선 전 가능성/u).count();
   // OPS 행 입력(KOSHA OPS 양식): ①-2 누가 어떻게 피해를 입는가 · ②-1 현재 시행중인 조치 · ②-2 추가적으로 필요한 조치 · 추가 개선 필요
-  await first().getByLabel("추가행 누가 어떻게 피해를 입는가").fill("합성: 지게차 운전원·보행자");
-  await first().getByLabel("추가행 현재 시행중인 조치").fill("합성: 후방 경보기");
-  await first().getByLabel("추가행 추가 개선 필요").selectOption("yes");
+  await first().getByLabel(/^\d+번 누가 어떻게 피해를 입는가$/u).fill("합성: 지게차 운전원·보행자");
+  await first().getByLabel(/^\d+번 현재 시행중인 조치$/u).fill("합성: 후방 경보기");
+  await first().getByLabel(/^\d+번 추가 개선 필요$/u).selectOption("yes");
   await shoot(page, "185-ops-inputs");
-  await first().getByRole("button", { name: "추가행 저장" }).click();
-  await page.getByText("추가행 위험성을 저장했습니다.").waitFor({ timeout: 30000 });
+  await first().getByRole("button", { name: /^\d+번 저장$/u }).click();
+  await page.getByText(/^\d+번 위험성을 저장했습니다\.$/u).waitFor({ timeout: 30000 });
   await waitIdle();
   const opsRows = (await api("GET", "assessments", undefined, { ...SCOPE, cycleId })).body.assessments;
   out.opsStored = opsRows.map((a) => ({ ops: a.ops, currentControls: a.fields.currentControls })).filter((x) => x.ops?.who);
@@ -596,12 +596,12 @@ async function scaleSwitchScenario() {
   // 둘째 행: 「추가 조치 없음」 + 담당·기한 비움 → 감소대책·담당·기한 누락(RQ-R02~R04)으로 잡히지 않아야 한다
   const second = page.getByTestId("risk-row-editor").nth(1);
   await second.locator("summary").click();
-  await second.getByLabel("추가행 추가적으로 필요한 조치").fill("추가 조치 없음");
-  await second.getByLabel("추가행 추가 개선 필요").selectOption("no");
-  await second.getByLabel("추가행 담당자").fill("");
-  await second.getByLabel("추가행 완료 예정일").fill("");
-  await second.getByRole("button", { name: "추가행 저장" }).click();
-  await page.getByText("추가행 위험성을 저장했습니다.").waitFor({ timeout: 30000 });
+  await second.getByLabel(/^\d+번 추가적으로 필요한 조치$/u).fill("추가 조치 없음");
+  await second.getByLabel(/^\d+번 추가 개선 필요$/u).selectOption("no");
+  await second.getByLabel(/^\d+번 담당자$/u).fill("");
+  await second.getByLabel(/^\d+번 완료 예정일$/u).fill("");
+  await second.getByRole("button", { name: /^\d+번 저장$/u }).click();
+  await page.getByText(/^\d+번 위험성을 저장했습니다\.$/u).waitFor({ timeout: 30000 });
   await waitIdle();
   const secondRow = (await api("GET", "assessments", undefined, { ...SCOPE, cycleId })).body.assessments.find((a) => a.fields.controlMeasure === "추가 조치 없음");
   const findings = (await api("GET", "quality", undefined, { ...SCOPE, cycleId })).body.findings;

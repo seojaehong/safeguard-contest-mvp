@@ -10,6 +10,7 @@ import { isNonRoutineTask, TARGET_KEYS, type TargetKey } from "@/lib/risk-v0/she
 import type { RecordTrace } from "@/lib/risk-v0/trial-records";
 import type { ArtifactRow } from "@/lib/risk-v0/ledger-store";
 import type { RiskV0Acceptable } from "@/lib/risk-v0/row";
+import { rowLabel } from "@/lib/risk-v0/row-label";
 import { suggestScale, type ScaleBoundary, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import { READ_FAIL_NEXT, readFailReason } from "@/lib/risk-v0/usage-reasons";
 import { funnelClock, usageSessionId, type UsagePayload } from "@/lib/risk-v0/usage-client";
@@ -56,6 +57,9 @@ type Proposal = {
 };
 type SheetDecision = { name: string; status: "adopted" | "excluded" | "unknown"; reason?: string };
 type Registered = { sourceFile: { id: string; file_name: string; sha256: string }; sheetDecisions: SheetDecision[]; proposals: Proposal[]; reusedPreviousBinding: boolean };
+/** 서식 없이 만든 회차(처음 만들어요)의 척도 안내 — 서식에서 읽을 것이 없으므로 시작 기준과 바꾸는 법을 알린다 */
+const FIRST_TIME_SCALE_NOTE = "처음 만든 평가표는 「위험성 수준 3단계(상·중·하)」로 시작해요. 회사에서 쓰는 다른 기준(3×3·5×4 등)이 있으면 아래에서 바꿀 수 있어요.";
+
 type Assessment = { id: string; hazardId: string | null; anchorRow: number | null; anchorSheet?: string | null; cells?: Record<string, unknown>; scaleId: string | null; ops?: { who?: string; needsImprovement?: "yes" | "no" | null }; acceptable: Acceptable; fields: Record<string, string>; scale: Record<string, unknown> };
 type ExportReview = {
   sheet: string;
@@ -193,6 +197,11 @@ export function RiskLedgerWorkspace() {
   const [cycleScales, setCycleScales] = useState<ScaleView[]>([]);
   const [saveResult, setSaveResult] = useState<string>("");
   const [assessments, setAssessments] = useState<Assessment[]>([]);
+  /** 원본 행이 없는 행(처음 만들어요·직접 추가)의 이름에 쓰는 표 순서 */
+  const orderOf = (id: string) => {
+    const i = assessments.findIndex((a) => a.id === id);
+    return i < 0 ? null : i + 1;
+  };
   const [confirmName, setConfirmName] = useState("");
   const [completedOn, setCompletedOn] = useState("");
   const [exportReview, setExportReview] = useState<ExportReview | null>(null);
@@ -251,6 +260,9 @@ export function RiskLedgerWorkspace() {
   }
 
   const cycle = cycles.find((c) => c.id === cycleId) ?? null;
+  const confirmed = cycle?.status === "confirmed";
+  /** 올린 서식에서 온 행이 하나라도 있나 — 없으면 처음 만들어요·직접 만든 회차 */
+  const fromForm = assessments.some((a) => a.anchorRow !== null);
   useEffect(() => {
     setExportReview(null);
     setPreviewError("");
@@ -359,7 +371,7 @@ export function RiskLedgerWorkspace() {
       setAssessments((all) => all.map((a) => (a.id === row.id ? { ...a, ...data.assessment } : a)));
       const qual = await call<Quality>("GET", "quality", undefined, { ...scope, cycleId });
       acceptQuality(cycleId, qual);
-      setMessage({ tone: "ok", text: `${row.anchorRow ?? "추가"}행 위험성을 저장했습니다.` });
+      setMessage({ tone: "ok", text: `${rowLabel(row.anchorRow, orderOf(row.id))} 위험성을 저장했습니다.` });
     });
   }
 
@@ -797,7 +809,7 @@ export function RiskLedgerWorkspace() {
     const anchorSheet = f.target.kind === "row" ? (assessments.find((a) => a.id === (f.target as { assessmentId: string }).assessmentId)?.anchorSheet ?? null) : null;
     return placeOf(f as Parameters<typeof placeOf>[0], bindings, anchorSheet);
   };
-  const cards = quality ? buildResultCards({ findings: quality.findings, placeFor: (f) => findingPlace(f as Finding) }) : [];
+  const cards = quality ? buildResultCards({ findings: quality.findings, placeFor: (f) => findingPlace(f as Finding), orderOf }) : [];
   const pendingSource = Boolean(registered && !saveResult);
   const hasRows = !pendingSource && assessments.length > 0;
   const hasResult = hasRows && quality !== null;
@@ -1032,25 +1044,31 @@ export function RiskLedgerWorkspace() {
             {cycle ? (
               <section className={styles.block}>
                 <h3>평가표({assessments.length}행)</h3>
+                {!confirmed ? (
+                  <p className={styles.notice} data-testid="fix-guide">
+                    할 일: 줄마다 위험성(상·중·하)·담당자·완료 예정일을 정하고, 허용할 수 있는지 고르세요. 아래 「행별 담당·기한·개선 후 위험성」에서 한 줄씩 저장합니다.
+                  </p>
+                ) : null}
                 <div className={`${styles.scroll} ${styles.tall}`}>
                   <table className={styles.table}>
-                    <thead><tr><th>행</th><th>작업</th><th>유해·위험요인</th><th>위험성</th><th>허용 여부</th><th>담당자</th><th>위험요인 ID</th></tr></thead>
+                    <thead><tr><th>행</th><th>작업</th><th>유해·위험요인</th><th>감소대책</th><th>위험성</th><th>허용 여부</th><th>담당자</th>{confirmed ? <th>위험요인 ID</th> : null}</tr></thead>
                     <tbody>
-                      {assessments.map((a) => (
+                      {assessments.map((a, i) => (
                         <tr key={a.id} id={cycle.status === "confirmed" ? `risk-edit-${a.id}` : undefined} tabIndex={cycle.status === "confirmed" ? -1 : undefined}>
-                          <td>{a.anchorRow ?? "추가"}</td>
+                          <td>{rowLabel(a.anchorRow, i + 1)}</td>
                           <td>{[a.fields.process, a.fields.task, a.fields.taskDetail].filter(Boolean).join(" · ")}
                             {isNonRoutineTask(a.fields.taskType) && <strong> · 비정형 작업</strong>}</td>
                           <td>{a.fields.hazard}</td>
+                          <td className={styles.preLine}>{a.fields.controlMeasure}</td>
                           <td>{cellText(a.scale.riskLevel)}</td>
                           <td>
                             <AcceptanceInput key={JSON.stringify([a.acceptable, a.fields.acceptanceCondition])}
-                              label={`${a.anchorRow ?? "추가"}행 허용 여부`} value={a.acceptable} condition={a.fields.acceptanceCondition ?? ""}
+                              label={`${rowLabel(a.anchorRow, i + 1)} 허용 여부`} value={a.acceptable} condition={a.fields.acceptanceCondition ?? ""}
                               readOnly={cycle.status === "confirmed"} disabled={Boolean(busy)}
                               onSave={(value, condition) => void setAcceptable(a, value, condition)} />
                           </td>
                           <td>{a.fields.owner}</td>
-                          <td className={styles.mono}>{a.hazardId ? a.hazardId.slice(0, 8) : <span className={styles.muted}>확정 때 발급</span>}</td>
+                          {confirmed ? <td className={styles.mono}>{a.hazardId ? a.hazardId.slice(0, 8) : ""}</td> : null}
                         </tr>
                       ))}
                     </tbody>
@@ -1060,7 +1078,7 @@ export function RiskLedgerWorkspace() {
                   <section className={styles.fieldset} data-testid="risk-level-input">
                     <h3>행별 담당·기한·개선 후 위험성</h3>
                 <p className={styles.muted} data-testid="scale-suggestion">
-                  {suggestion ? `서식에서 읽은 제안: ${scaleOptions?.builtins.find((s) => s.key === suggestion.id)?.name ?? suggestion.id} (${suggestion.reason})` : "서식에서 척도를 읽지 못했습니다(위험성 칸이 비었거나 표기가 내장 척도와 다름)"}
+                  {fromForm ? (suggestion ? `서식에서 읽은 제안: ${scaleOptions?.builtins.find((s) => s.key === suggestion.id)?.name ?? suggestion.id} (${suggestion.reason})` : "서식에서 척도를 읽지 못했습니다(위험성 칸이 비었거나 표기가 내장 척도와 다름)") : FIRST_TIME_SCALE_NOTE}
                 </p>
                     <p className={styles.notice}>
                       이 회차 척도: {cycleScales.length ? cycleScales.map((s) => `${s.name}(${assessments.filter((a) => a.scaleId === s.id).length}행)`).join(", ") : "없음"}
@@ -1070,11 +1088,12 @@ export function RiskLedgerWorkspace() {
                       <CycleScalePicker testId="cycle-scale" options={scaleOptions} disabled={Boolean(busy)} onApply={applyCycleScale} />
                     ) : null}
                     {cycle.status !== "confirmed"
-                      ? assessments.map((a) => (
+                      ? assessments.map((a, i) => (
                           <div key={a.id} id={`risk-edit-${a.id}`} tabIndex={-1}>
                           <RowRiskEditor
                             key={`${a.scaleId}:${JSON.stringify(a.scale)}:${JSON.stringify(a.ops ?? {})}:${JSON.stringify(a.fields)}`}
                             row={a}
+                            order={i + 1}
                             scale={cycleScales.find((s) => s.id === a.scaleId) ?? null}
                             disabled={Boolean(busy)}
                             onSave={(save) => saveRisk(a, save)}
@@ -1110,7 +1129,7 @@ export function RiskLedgerWorkspace() {
                         <span>결정 대상</span>
                         <select value={decisionDraft.assessmentId} onChange={(e) => setDecisionDraft({ ...decisionDraft, assessmentId: e.target.value })}>
                           <option value="">회차 전체</option>
-                          {assessments.map((a) => <option key={a.id} value={a.id}>{a.anchorRow ?? "추가"}행 · {cellText(a.fields.hazard)}</option>)}
+                          {assessments.map((a, i) => <option key={a.id} value={a.id}>{rowLabel(a.anchorRow, i + 1)} · {cellText(a.fields.hazard)}</option>)}
                         </select>
                       </label>
                       <label className={styles.field}>
@@ -1128,7 +1147,7 @@ export function RiskLedgerWorkspace() {
                       <ul className={styles.findings}>
                         {decisionList.map((d) => (
                           <li key={d.id}>
-                            결정 · {labelOf(DECISION_STATUSES, d.status)} · {d.meeting_kind ? labelOf(MEETING_KINDS, d.meeting_kind) : "회의 미기재"} {d.meeting_on ?? ""} · {d.assessment_id ? `${assessments.find((a) => a.id === d.assessment_id)?.anchorRow ?? "추가"}행` : "회차 전체"} · {d.decision} · 확인 {d.confirmed_by_name} · 근거 {d.basis}
+                            결정 · {labelOf(DECISION_STATUSES, d.status)} · {d.meeting_kind ? labelOf(MEETING_KINDS, d.meeting_kind) : "회의 미기재"} {d.meeting_on ?? ""} · {d.assessment_id ? `${rowLabel(assessments.find((a) => a.id === d.assessment_id)?.anchorRow, orderOf(d.assessment_id))}` : "회차 전체"} · {d.decision} · 확인 {d.confirmed_by_name} · 근거 {d.basis}
                           </li>
                         ))}
                       </ul>
@@ -1152,7 +1171,7 @@ export function RiskLedgerWorkspace() {
                       <span>대상 행</span>
                       <select value={actionDraft.assessmentId} onChange={(e) => setActionDraft({ ...actionDraft, assessmentId: e.target.value, measure: "", controlStage: "" })}>
                         <option value="">고르십시오</option>
-                        {assessments.map((a) => <option key={a.id} value={a.id}>{a.anchorRow ?? "추가"}행 · {cellText(a.fields.hazard)}</option>)}
+                        {assessments.map((a, i) => <option key={a.id} value={a.id}>{rowLabel(a.anchorRow, i + 1)} · {cellText(a.fields.hazard)}</option>)}
                       </select>
                     </label>
                     <ControlStageInput source={assessments.find((row) => row.id === actionDraft.assessmentId)?.fields.controlMeasure ?? ""} value={actionDraft.controlStage}
