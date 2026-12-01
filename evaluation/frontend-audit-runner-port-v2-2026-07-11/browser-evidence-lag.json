@@ -232,5 +232,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "비로그인 시작 카드·로그인 안내 쉬운 말·단계 「아직」 숨김 — 로컬 캡처로 확인",
     "recordedAt": "2026-12-01"
+  },
+  {
+    "sourceIdentity": "41adad032948b136a06bc1b696088e90b6a3ad5371c811c57c9a5cf6dfa15a92",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "고치기 화면 휴대폰 카드(640px 이하 표 대신 줄 카드, 정할 것 먼저) — 로그인 필요 화면이라 운영 G5 는 재홍님 휴대폰 확인",
+    "recordedAt": "2026-12-01"
   }
 ]
