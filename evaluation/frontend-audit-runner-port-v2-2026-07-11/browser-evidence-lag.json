@@ -208,5 +208,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "처음 만든 평가표 추천값(위험성 상·중·하·허용 여부)과 고치기 화면의 추천 이유 한 줄 + 런칭 메뉴(로그인 뒤 화면). 전체 화면 브라우저 매트릭스는 이전 화면을 기준으로 한다.",
     "recordedAt": "2026-12-01"
+  },
+  {
+    "sourceIdentity": "724bf00c98aa4c3e3fd6e7fe4598f1bf85acc14fa0e872964e81ab70a144a8fe",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "로그인 화면에 구글 로그인 버튼 추가(로그인 화면). 전체 화면 브라우저 매트릭스는 이전 화면을 기준으로 한다.",
+    "recordedAt": "2026-12-01"
   }
 ]
