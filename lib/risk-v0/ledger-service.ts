@@ -285,7 +285,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       scales: scales.map((s) => ({ id: s.id, formula: s.formula, axes: s.axes, scaleKey: s.scale_key, spec: specFromRow(s) })),
       rows: rows.map((r) => ({ id: r.id, hazardId: r.hazard_id, anchorRow: r.anchor_row, scaleId: r.scale_id, acceptable: r.acceptable, fields: fieldsOf(r), scale: rawValuesOf(r).scale ?? {}, needsFieldCheck: rawValuesOf(r).origin?.presence === "unknown" })),
       actions: actions.map((a) => ({ id: a.id, assessmentId: a.assessment_id, measure: a.measure, controlStage: a.control_stage, owner: a.owner, dueOn: a.due_on, status: a.status })),
-      participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested })),
+      participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested, participantCount: p.participant_count })),
       sharing: sharing.map((s) => ({ timing: s.timing, forNewOrChangedWorkers: s.for_new_or_changed_workers })),
       today: today(),
       content: { reference, previousRows }
@@ -526,7 +526,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         qsetVersion: draft.qsetVersion,
         /** 이미 평가한 회차가 있으면 화면이 정기·수시를 묻는다(최초가 아니다) */
         hasEarlierCycles: hasEarlier,
-        rows: draft.rows.map((r) => ({ key: `${r.jobId}:${r.conceptId}`, job: jobLabel.get(r.jobId) ?? "", hazard: r.fields.hazard ?? "", controlMeasure: r.fields.controlMeasure ?? "" }))
+        rows: draft.rows.filter((r) => !r.placeholder).map((r) => ({ key: `${r.jobId}:${r.conceptId}`, job: jobLabel.get(r.jobId) ?? "", hazard: r.fields.hazard ?? "", controlMeasure: r.fields.controlMeasure ?? "" }))
       };
     },
 

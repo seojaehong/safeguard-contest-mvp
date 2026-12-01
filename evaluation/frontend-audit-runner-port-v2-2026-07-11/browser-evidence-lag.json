@@ -166,5 +166,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "처음 만들어요 고르는 버튼(aria-pressed)에 선택 표시(채움·✓)만 더했다. 전체 화면 브라우저 매트릭스는 이전 화면을 기준으로 한다.",
     "recordedAt": "2026-12-01"
+  },
+  {
+    "sourceIdentity": "a06790b2472e891685a19af5939796988f9575202381d20eae114ce9461e019b",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처음 만들어요 질문 흐름을 사업장마다 새로 시작하도록 key 만 더했다. 화면 모양은 그대로다.",
+    "recordedAt": "2026-12-01"
   }
 ]

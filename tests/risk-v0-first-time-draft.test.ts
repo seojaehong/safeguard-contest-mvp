@@ -109,13 +109,53 @@ describe("처음 만들어요 — 답 → 초안", () => {
   });
 });
 
-describe("처음 만들어요 — 음식점에 맞지 않는 문장 거름(261201 운영 드라이런)", () => {
-  it("곤돌라·원목·지게차처럼 제조·건설 대표 문장을 가진 개념은 질문·초안에 내지 않는다", () => {
-    const mixed = new Map<string, HazardSuggestion[]>([
-      ["T07285", [item("C-FALL_HEIGHT-LIFT-GENERAL", "곤돌라·리프트 운반구에 타거나"), item("C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING", "화물차에서 원목 묶음을"), item("C-A", "냉장고 문에 손 끼임")]]
-    ]);
+describe("처음 만들어요 — 음식점에 맞지 않는 문장은 바꾸되 위험은 남긴다(261201 interrogate 3인)", () => {
+  const mixed = new Map<string, HazardSuggestion[]>([
+    ["T07291", [item("C-TRAFFIC-NONE-GENERAL", "지게차 후진 중 보행자 충돌", { harm: { code: "TRAFFIC", label: "교통사고" } })]],
+    ["T07285", [
+      item("C-FALL_HEIGHT-LIFT-GENERAL", "곤돌라·리프트 운반구에 타거나", { harm: { code: "FALL_HEIGHT", label: "떨어짐" } }),
+      item("C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING", "화물차에서 원목 묶음을", { harm: { code: "STRUCK_FALLING", label: "물체에 맞음" } }),
+      item("C-STRUCK_FALLING-HEAVY_LOAD-GENERAL", "크레인 인양물 낙하", { harm: { code: "STRUCK_FALLING", label: "물체에 맞음" } }),
+      item("C-A", "냉장고 문에 손 끼임")
+    ]]
+  ]);
+
+  it("맞지 않는 문장 대신 「일 — 위험 이름, 현장 확인」 행을 남기고 그 문장의 대책·법령은 싣지 않는다", () => {
+    const draft = buildFirstTimeDraft({ business: "korean", jobs: ["delivery"], presence: {} }, mixed);
+    expect(draft.rows).toHaveLength(1);
+    const [row] = draft.rows;
+    expect(row.fields.hazard).toBe("배달 중 교통사고 위험 — 어떤 상황인지 현장에서 확인해 적어 주세요");
+    expect(row.fields.hazard).not.toContain("지게차");
+    expect(row.fields.controlMeasure).toBeUndefined();
+    expect(row.fields.legalRequirement).toBeUndefined();
+    expect(row.fields.accidentType).toBe("교통사고");
+    expect(row.needsCheck).toBe(true);
+    expect(row.origin.libraryVersion).toBeNull();
+  });
+
+  it("한 일 안에서 같은 위험 이름은 한 행으로 묻고, 「없어요」로 답할 수 있다", () => {
     const draft = buildFirstTimeDraft({ business: "korean", jobs: ["storage"], presence: {} }, mixed);
-    const hazards = draft.rows.map((r) => r.fields.hazard);
-    expect(hazards).toEqual(["냉장고 문에 손 끼임"]);
+    expect(draft.rows.map((r) => r.fields.hazard)).toEqual([
+      "재료 받아 보관 중 떨어짐 위험 — 어떤 상황인지 현장에서 확인해 적어 주세요",
+      "재료 받아 보관 중 물체에 맞음 위험 — 어떤 상황인지 현장에서 확인해 적어 주세요",
+      "냉장고 문에 손 끼임"
+    ]);
+    const no = buildFirstTimeDraft({ business: "korean", jobs: ["storage"], presence: { "storage:C-FALL_HEIGHT-LIFT-GENERAL": "no" } }, mixed);
+    expect(no.rows).toHaveLength(2);
+    expect(no.excluded).toBe(1);
+  });
+
+  it("고른 일에 준비된 질문이 하나도 없으면 그 일은 「현장 확인 필요」 한 행으로 남는다(질문으로는 묻지 않는다)", () => {
+    const draft = buildFirstTimeDraft({ business: "korean", jobs: ["waste", "delivery"], presence: {} }, mixed);
+    const waste = draft.rows.filter((r) => r.jobId === "waste");
+    expect(waste).toHaveLength(1);
+    expect(waste[0].fields.hazard).toBe("쓰레기 버리기 — 준비된 질문이 없어요. 이 일의 위험을 현장에서 확인해 적어 주세요");
+    expect(waste[0].needsCheck).toBe(true);
+    expect(waste[0].placeholder).toBe(true);
+    expect(() => buildFirstTimeDraft({ business: "korean", jobs: ["waste"], presence: { ["waste:" + waste[0].conceptId]: "no" } }, mixed)).toThrow(FirstTimeInputError);
+  });
+
+  it("질문 목록 판을 올렸다(PR #144 이후 질문이 바뀌었다)", () => {
+    expect(RESTAURANT_QSET.version).toBe("qset-restaurant-v1");
   });
 });
