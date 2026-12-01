@@ -5,6 +5,7 @@
 import type { HazardSuggestion } from "@/lib/risk-v0/hazard-suggest";
 import type { LedgerField } from "@/lib/risk-v0/sheet-binding";
 import { FIRST_TIME_BUSINESSES, jobLabel, type FirstTimeBusinessId, type FirstTimeJobId } from "@/lib/risk-v0/first-time/choices";
+import restaurantFit from "@/lib/risk-v0/first-time/restaurant-fit.json";
 
 export type BusinessKind = FirstTimeBusinessId;
 export type JobId = FirstTimeJobId;
@@ -20,7 +21,7 @@ export type FirstTimeAnswers = {
 
 /** 공정 코드는 내부 연결용이다. 화면에는 우리 이름(label)만 낸다(021 원칙 ②). 순서 = 질문 목록 순서(고정) */
 export const RESTAURANT_QSET = {
-  version: "qset-restaurant-v1",
+  version: "qset-restaurant-v2",
   businesses: Object.fromEntries(FIRST_TIME_BUSINESSES.map((b) => [b.id, { label: b.label }])) as Record<BusinessKind, { label: string }>,
   jobs: [
     { id: "storage", label: jobLabel("storage"), proc: { korean: "T07285", chinese: "T07278" } },
@@ -112,35 +113,19 @@ function legalText(item: HazardSuggestion): string {
 }
 
 /**
- * 음식점에 맞지 않는 대표 문장을 가진 개념 — 공정 연결은 맞지만(일반 개념) 021 대표 문장이 제조·건설·돌봄 현장이라
- * 음식점 사장님이 「있어요/없어요」를 답할 수 없다(261201 운영 드라이런: 재료 보관에 곤돌라·원목·지게차가 나옴).
- * 음식점용 문장이 라이브러리에 생기면 이 목록에서 뺀다.
+ * 음식점 일 × 개념 적합표(restaurant-fit.json) — 공정 연결은 맞지만 021 대표 문장이 제조·건설·돌봄 현장이거나
+ * 다른 일의 문장이라(예: 「식자재 창고 입구」는 보관에는 맞고 다듬기에는 안 맞음) 사장님이 답할 수 없는 쌍.
+ * 같은 개념도 일에 따라 갈리므로 일 × 개념으로 본다(261201 운영 고치기 화면: 원료 포대·히터 단자함·장비 연료 주입).
+ * 음식점용 문장이 라이브러리에 생기면 그 쌍을 fit 으로 바꾼다.
  *
  * 위험 자체는 빼지 않는다(261201 interrogate 3인 — 배달의 교통사고, 다듬기의 끼임 등이 통째로 사라졌다).
  * 문장·대책·법령만 싣지 않고 「일 중 위험 이름 — 현장 확인」 행으로 묻는다.
  */
-export const RESTAURANT_UNFIT_CONCEPTS: ReadonlySet<string> = new Set([
-  "C-BURN-HOT_SURFACE-CHEM_HANDLING", // 주조 용탕
-  "C-BURN-NONE-GENERAL", // 알루미늄 용탕
-  "C-BURN-NONE-MATERIAL_HANDLING", // 산·알칼리 시약
-  "C-CAUGHT_IN-NONE-GENERAL", // 윈치 드럼
-  "C-COLLISION-STRUCTURE-GENERAL", // 파일 더미·지게차
-  "C-COLLISION-VEHICLE-GENERAL", // 덤프트럭
-  "C-CUT-HAND_TOOL-CHEM_HANDLING", // 세척 탱크 찌꺼기·드라이버
-  "C-CUT-HAND_TOOL-GENERAL", // 가죽 다듬기
-  "C-CUT-NONE-GENERAL", // 원자재 철제 밴드
-  "C-ELECTRIC-NONE-GENERAL", // 배수 펌프
-  "C-FALL_HEIGHT-LIFT-GENERAL", // 곤돌라·리프트
-  "C-MSD-NONE-CHEM_HANDLING", // 염료·약품 통
-  "C-MSD-NONE-GENERAL", // 부품 상자
-  "C-OTHER-NONE-CHEM_HANDLING", // 그라우팅 약액
-  "C-OTHER-NONE-GENERAL", // 가정 방문 돌봄
-  "C-PSYCHOSOCIAL-PERSON-CUSTOMER_SERVICE", // 상담 창구 민원인
-  "C-SLIP_TRIP-HEAVY_LOAD-MATERIAL_HANDLING", // 가설 통로
-  "C-STRUCK_FALLING-HEAVY_LOAD-GENERAL", // 천장크레인
-  "C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING", // 원목 묶음
-  "C-TRAFFIC-NONE-GENERAL" // 택배 집하장
-]);
+const RESTAURANT_UNFIT: ReadonlySet<string> = new Set(restaurantFit.pairs.filter((p) => !p.fit).map((p) => `${p.job}:${p.concept}`));
+
+export function isRestaurantUnfit(jobId: JobId, conceptId: string): boolean {
+  return RESTAURANT_UNFIT.has(`${jobId}:${conceptId}`);
+}
 
 export function buildFirstTimeDraft(answers: FirstTimeAnswers, suggestionsByProc: ReadonlyMap<string, HazardSuggestion[]>): FirstTimeDraft {
   if (!isBusiness(answers.business)) throw new FirstTimeInputError("모르는 업종 선택지");
@@ -151,14 +136,22 @@ export function buildFirstTimeDraft(answers: FirstTimeAnswers, suggestionsByProc
   for (const jobId of jobs) {
     const job = jobOf(jobId);
     const seen = new Set<string>();
-    const seenGeneric = new Set<string>();
+    // 이 일에 맞는 문장이 이미 있는 위험 이름은 「현장 확인」 행을 따로 만들지 않는다
+    const fitHarms = new Set(
+      procCodesFor(answers.business, jobId)
+        .flatMap((proc) => suggestionsByProc.get(proc) ?? [])
+        .filter((it) => it.source === "library" && !isRestaurantUnfit(jobId, it.id))
+        .map((it) => it.harm?.label ?? "그 밖의")
+    );
+    // 「기타」는 질문으로 뜻이 없다(261201 재홍님) — 이름 없는 위험은 묻지 않는다
+    const seenGeneric = new Set<string>([...fitHarms, "기타", "그 밖의"]);
     let offeredInJob = 0;
     for (const proc of procCodesFor(answers.business, jobId)) {
       for (const item of suggestionsByProc.get(proc) ?? []) {
         // 초안 문장은 021 라이브러리 원문만 — 분류표 확인대기 행(「확인 중」)은 넣지 않는다
         if (item.source !== "library" || seen.has(item.id)) continue;
         seen.add(item.id);
-        const unfit = RESTAURANT_UNFIT_CONCEPTS.has(item.id);
+        const unfit = isRestaurantUnfit(jobId, item.id);
         const harmLabel = item.harm?.label ?? "그 밖의";
         if (unfit) {
           if (seenGeneric.has(harmLabel)) continue;

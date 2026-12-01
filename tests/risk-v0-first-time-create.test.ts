@@ -46,7 +46,7 @@ describe("처음 만들어요 — 답 → 새 최초 회차", () => {
     const ctx = setup();
     const out = await ctx.service.createFirstTimeCycle(USER_A, A, { answers, suggest: ctx.suggest });
     expect(ctx.procs).toEqual(["T07287", "T07289"]);
-    expect(out).toMatchObject({ cycleLabel: "2026 최초 위험성평가", rowCount: 2, needsCheck: 1, excluded: 0, qsetVersion: "qset-restaurant-v1" });
+    expect(out).toMatchObject({ cycleLabel: "2026 최초 위험성평가", rowCount: 2, needsCheck: 1, excluded: 0, qsetVersion: "qset-restaurant-v2" });
     const rows = await ctx.ledger.store.listAssessments(A, out.cycleId);
     expect(rows.map((r) => r.display_order)).toEqual([1, 2]);
     const scales = await ctx.ledger.store.listScales(A, out.cycleId);
@@ -54,8 +54,8 @@ describe("처음 만들어요 — 답 → 새 최초 회차", () => {
     expect(rows.every((r) => r.scale_id === scales[0].id)).toBe(true);
     const origins = rows.map((r) => (r.raw_values as { origin?: Record<string, unknown> }).origin);
     expect(origins).toEqual([
-      { kind: "first_time", qsetVersion: "qset-restaurant-v1", business: "korean", jobId: "cooking", conceptId: "C-C", libraryVersion: 3, presence: "yes", answered: true },
-      { kind: "first_time", qsetVersion: "qset-restaurant-v1", business: "korean", jobId: "washing", conceptId: "C-E", libraryVersion: 3, presence: "unknown", answered: false }
+      { kind: "first_time", qsetVersion: "qset-restaurant-v2", business: "korean", jobId: "cooking", conceptId: "C-C", libraryVersion: 3, presence: "yes", answered: true },
+      { kind: "first_time", qsetVersion: "qset-restaurant-v2", business: "korean", jobId: "washing", conceptId: "C-E", libraryVersion: 3, presence: "unknown", answered: false }
     ]);
   });
 
