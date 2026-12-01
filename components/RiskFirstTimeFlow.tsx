@@ -146,7 +146,7 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
           <h3>가게에서 하는 일을 모두 골라 주세요</h3>
           <div className={styles.bar}>
             {FIRST_TIME_JOBS.map((j) => (
-              <label key={j.id} className={styles.field}>
+              <label key={j.id} className={styles.check}>
                 <input
                   type="checkbox"
                   checked={jobs.includes(j.id)}
