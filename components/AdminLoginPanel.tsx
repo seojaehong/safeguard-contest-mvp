@@ -190,6 +190,14 @@ export function AdminLoginPanel() {
             >
               {isSocialStarting ? "연결 중" : "카카오로 계속하기"}
             </button>
+            <button
+              type="button"
+              className="google"
+              onClick={() => void signInWithProvider("google")}
+              disabled={isSocialStarting}
+            >
+              {isSocialStarting ? "연결 중" : "구글로 계속하기"}
+            </button>
           </div>
           <p>{message}</p>
           <div className="safeclaw-login-actions">
