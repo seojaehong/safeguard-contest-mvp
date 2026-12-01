@@ -689,12 +689,12 @@ export function RiskLedgerWorkspace() {
   }
 
   /** 처음 만들어요로 만든 회차 — 목록을 다시 읽고 그 회차를 연 뒤 점검 결과로 간다 */
-  async function openFirstTimeCycle(id: string, summary: string) {
+  async function openFirstTimeCycle(id: string, summary: string, next: "fix" | "results" | "finish" = "results") {
     if (!scope) return;
     setCycles((await call<{ cycles: Cycle[] }>("GET", "cycles", undefined, scope)).cycles);
     await chooseCycle(id);
     setEntryChoice("upload");
-    setActiveStep("results");
+    setActiveStep(next);
     setMessage({ tone: "ok", text: summary });
   }
 

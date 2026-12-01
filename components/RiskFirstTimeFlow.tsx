@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { FIRST_TIME_BUSINESSES, FIRST_TIME_JOBS, type FirstTimeBusinessId, type FirstTimeJobId } from "@/lib/risk-v0/first-time/choices";
 import { groupQuestions, presenceFromGroupAnswers, type GroupAnswer, type Presence } from "@/lib/risk-v0/first-time/questions";
 import styles from "./RiskLedgerWorkspace.module.css";
+import f from "./RiskFirstTimeFlow.module.css";
 
 type Scope = { organizationId: string; siteId: string };
 type Api = <T>(method: string, path: string, body?: unknown) => Promise<T>;
@@ -27,7 +28,7 @@ const LOOKUP_FAIL: Record<string, string> = {
   mismatch: "조회 결과가 번호와 맞지 않아요. 직접 골라 주세요."
 };
 
-export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scope; api: Api; busy: boolean; onCreated: (cycleId: string, summary: string) => Promise<void> }) {
+export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scope; api: Api; busy: boolean; onCreated: (cycleId: string, summary: string, next: "fix" | "results" | "finish") => Promise<void> }) {
   const [step, setStep] = useState<Step>("biz");
   const [bizNo, setBizNo] = useState("");
   const [found, setFound] = useState<Workplace[] | null>(null);
@@ -39,6 +40,7 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
   const [qIndex, setQIndex] = useState(0);
   // 「있어요」를 누른 뒤 「어느 일에서요?」를 고르는 중인 묶음
   const [picking, setPicking] = useState<string[] | null>(null);
+  const [done, setDone] = useState<{ cycleId: string; summary: string; rowCount: number; needsCheck: number; excluded: number } | null>(null);
   // 이미 평가한 회차가 있으면 최초가 아니다 — 정기(기본)·수시를 고른다
   const [earlier, setEarlier] = useState(false);
   const [kind, setKind] = useState<"regular" | "ad_hoc">("regular");
@@ -94,8 +96,20 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
         ...(earlier ? { assessmentType: kind } : {})
       });
       const check = res.needsCheck ? ` · 현장에서 확인할 위험 ${res.needsCheck}개` : "";
-      await onCreated(res.cycleId, `「${res.cycleLabel}」 초안을 만들었어요 — 위험 ${res.rowCount}개${check}. 위험성 수준과 담당·기한을 채워 주세요.`);
+      setDone({ ...res, summary: `「${res.cycleLabel}」 초안을 만들었어요 — 위험 ${res.rowCount}개${check}.` });
     });
+
+  /** 완성 체크리스트에서 고른 다음 할 일로 원장 화면을 연다 */
+  const finish = (next: "fix" | "results" | "finish") =>
+    guarded(async () => {
+      if (done) await onCreated(done.cycleId, done.summary, next);
+    });
+
+  const goBack = () => {
+    if (picking) setPicking(null);
+    else if (qIndex > 0) setQIndex((i) => Math.min(i, questions.length) - 1);
+    else setStep("jobs");
+  };
 
   const questions = useMemo(() => groupQuestions(rows ?? []), [rows]);
   const current = qIndex < questions.length ? questions[qIndex] : null;
@@ -188,73 +202,124 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
         </div>
       ) : null}
 
-      {step === "presence" && rows ? (
-        <div>
-          <p className={styles.muted} data-testid="first-time-progress">
-            질문 {Math.min(qIndex + 1, questions.length)} / {questions.length} · {answered}개 답함
-          </p>
+      {step === "presence" && rows && !done ? (
+        <div className={f.flow}>
+          <div className={f.top}>
+            <button type="button" className={f.back} aria-label="이전" onClick={goBack} disabled={disabled}>‹</button>
+            <div className={f.meter} role="progressbar" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={answered} aria-label="답한 질문">
+              <span style={{ width: `${questions.length ? Math.round((answered / questions.length) * 100) : 100}%` }} />
+            </div>
+            <span className={f.count} data-testid="first-time-progress">
+              {current ? `${qIndex + 1} / ${questions.length}` : `${answered} / ${questions.length}`}
+            </span>
+          </div>
+
           {current && !picking ? (
             <div>
-              <h3>우리 가게에 이런 위험이 있나요?</h3>
-              <p>{current.text}</p>
-              <p className={styles.muted}>이 위험이 나오는 일: {current.items.map((i) => i.job).join(" · ")}</p>
-              <div className={styles.bar} role="group" aria-label={current.text}>
+              <p className={f.question}>{current.text}</p>
+              <p className={f.sub}>{current.items.map((i) => i.job).join(" · ")}에서 나올 수 있어요. 우리 가게에도 있나요?</p>
+              <div className={f.rows} role="group" aria-label={current.text}>
                 {(Object.keys(PRESENCE_TEXT) as Presence[]).map((p) => (
-                  <button key={p} type="button" aria-pressed={answers[current.group]?.presence === p} onClick={() => answer(p)} disabled={disabled}>
-                    {PRESENCE_TEXT[p]}
+                  <button key={p} type="button" className={f.row} aria-pressed={answers[current.group]?.presence === p} onClick={() => answer(p)} disabled={disabled}>
+                    <span>
+                      {PRESENCE_TEXT[p]}
+                      {p === "unknown" ? <small>평가표에 넣고 가게에서 확인할 곳으로 알려 드려요</small> : null}
+                    </span>
                   </button>
                 ))}
               </div>
+              <button type="button" className={f.skip} onClick={() => setQIndex(questions.length)} disabled={disabled}>
+                남은 {questions.length - qIndex}개는 「모르겠어요」로 두고 넘어가기
+              </button>
             </div>
           ) : null}
+
           {current && picking ? (
             <div>
-              <h3>어느 일에서요?</h3>
-              <p>{current.text}</p>
-              <div className={styles.bar}>
+              <p className={f.question}>어느 일에서요?</p>
+              <p className={f.sub}>{current.text} — 고르지 않은 일은 「없음」으로 넣어요. 하나도 안 고르면 모두에 넣어요.</p>
+              <div className={f.rows} role="group" aria-label="이 위험이 있는 일">
                 {current.items.map((i) => (
-                  <label key={i.key} className={styles.check}>
-                    <input
-                      type="checkbox"
-                      checked={picking.includes(i.key)}
-                      onChange={(e) => setPicking((all) => (all ? (e.target.checked ? [...all, i.key] : all.filter((k) => k !== i.key)) : all))}
-                      disabled={disabled}
-                    />
-                    <span>{i.job}</span>
-                  </label>
+                  <button
+                    key={i.key}
+                    type="button"
+                    className={f.row}
+                    aria-pressed={picking.includes(i.key)}
+                    onClick={() => setPicking((all) => (all ? (all.includes(i.key) ? all.filter((k) => k !== i.key) : [...all, i.key]) : all))}
+                    disabled={disabled}
+                  >
+                    {i.job}
+                  </button>
                 ))}
               </div>
-              <p className={styles.muted}>하나도 고르지 않으면 모든 일에 있다고 넣어요.</p>
-              <div className={styles.bar}>
-                <button type="button" onClick={() => setPicking(null)} disabled={disabled}>취소</button>
-                <button type="button" onClick={confirmPick} disabled={disabled}>다음</button>
-              </div>
+              <button type="button" className={f.primary} onClick={confirmPick} disabled={disabled}>다음 질문</button>
             </div>
           ) : null}
+
           {!current ? (
             <div>
-              <h3>질문을 다 봤어요</h3>
-              <p className={styles.muted}>답하지 않은 위험은 「모르겠어요」로 넣고, 점검에서 현장 확인할 곳으로 다시 알려 드려요.</p>
-            </div>
-          ) : null}
-          {earlier && !current ? (
-            <div>
-              <p className={styles.muted}>이 사업장은 전에 위험성평가를 한 적이 있어요. 이번 평가의 종류를 골라 주세요.</p>
-              <div className={styles.bar}>
-                <button type="button" aria-pressed={kind === "regular"} onClick={() => setKind("regular")} disabled={disabled}>정기 평가</button>
-                <button type="button" aria-pressed={kind === "ad_hoc"} onClick={() => setKind("ad_hoc")} disabled={disabled}>수시 평가(작업·설비가 바뀌었을 때)</button>
+              <p className={f.question}>답을 한눈에 볼까요?</p>
+              <p className={f.sub}>줄을 누르면 그 질문으로 가서 고칠 수 있어요. 답하지 않은 위험은 「모르겠어요」로 넣고, 가게에서 확인할 곳으로 알려 드려요.</p>
+              <div className={f.rows} data-testid="first-time-review">
+                {questions.map((q, i) => {
+                  const a = answers[q.group];
+                  const label = !a ? "답 안 함" : a.presence === "yes" && a.keys && a.keys.length < q.items.length && a.keys.length > 0
+                    ? `있어요 · ${q.items.filter((it) => a.keys?.includes(it.key)).map((it) => it.job).join(", ")}`
+                    : PRESENCE_TEXT[a.presence];
+                  return (
+                    <button key={q.group} type="button" className={f.row} aria-pressed={false} onClick={() => setQIndex(i)} disabled={disabled}>
+                      <span>
+                        {q.text}
+                        <small>{label}</small>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
+              {earlier ? (
+                <div>
+                  <p className={f.sub}>이 사업장은 전에 위험성평가를 한 적이 있어요. 이번 평가의 종류를 골라 주세요.</p>
+                  <div className={styles.bar}>
+                    <button type="button" aria-pressed={kind === "regular"} onClick={() => setKind("regular")} disabled={disabled}>정기 평가</button>
+                    <button type="button" aria-pressed={kind === "ad_hoc"} onClick={() => setKind("ad_hoc")} disabled={disabled}>수시 평가(작업·설비가 바뀌었을 때)</button>
+                  </div>
+                </div>
+              ) : null}
+              <button type="button" className={f.primary} onClick={create} disabled={disabled || rows.length === 0} data-testid="first-time-create">평가표 만들기</button>
             </div>
           ) : null}
-          <div className={styles.bar}>
-            <button type="button" onClick={() => (picking ? setPicking(null) : qIndex > 0 ? setQIndex((i) => i - 1) : setStep("jobs"))} disabled={disabled}>이전</button>
-            {current ? (
-              <button type="button" onClick={() => (earlier ? setQIndex(questions.length) : create())} disabled={disabled || rows.length === 0}>
-                남은 질문은 「모르겠어요」로 두고 바로 만들기
+        </div>
+      ) : null}
+
+      {done ? (
+        <div className={f.flow} data-testid="first-time-done">
+          <p className={f.doneTitle}>평가표 초안이 생겼어요</p>
+          <p className={f.sub}>
+            위험 {done.rowCount}개{done.needsCheck ? ` · 가게에서 확인할 것 ${done.needsCheck}개` : ""}{done.excluded ? ` · 없다고 답한 것 ${done.excluded}개` : ""}
+          </p>
+          <div className={f.checklist}>
+            <h3>평가 마무리하기</h3>
+            <p className={f.count}>4개 중 1개 끝남</p>
+            <div className={f.progress}><span style={{ width: "25%" }} /></div>
+            <div className={f.item} data-state="done"><span className={f.dot} /><span>초안 만들기</span></div>
+            <div className={f.item} data-state="next">
+              <span className={f.dot} />
+              <button type="button" className={f.go} onClick={() => finish("fix")} disabled={disabled}>
+                위험 정도·담당·기한 정하기<small>위험마다 가능성·중대성을 고르고 누가 언제까지 할지 적어요</small>
               </button>
-            ) : (
-              <button type="button" onClick={create} disabled={disabled || rows.length === 0} data-testid="first-time-create">평가표 만들기</button>
-            )}
+            </div>
+            <div className={f.item}>
+              <span className={f.dot} />
+              <button type="button" className={f.go} onClick={() => finish("results")} disabled={disabled}>
+                가게에서 확인할 것 {done.needsCheck}개 보기<small>「모르겠어요」로 둔 위험과 현장에서 적어야 할 줄</small>
+              </button>
+            </div>
+            <div className={f.item}>
+              <span className={f.dot} />
+              <button type="button" className={f.go} onClick={() => finish("finish")} disabled={disabled}>
+                직원과 함께 보고 엑셀로 받기<small>근로자 참여·공유를 남기고 보관용으로 내려받아요</small>
+              </button>
+            </div>
           </div>
         </div>
       ) : null}
