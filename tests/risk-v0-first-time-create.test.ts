@@ -53,10 +53,26 @@ describe("처음 만들어요 — 답 → 새 최초 회차", () => {
     expect(scales.map((s) => s.scale_key)).toEqual([FIRST_TIME_SCALE]);
     expect(rows.every((r) => r.scale_id === scales[0].id)).toBe(true);
     const origins = rows.map((r) => (r.raw_values as { origin?: Record<string, unknown> }).origin);
+    // 261201 — 중대성 2 → 추천 하·허용(origin.recommended 에 남겨 「추천값 그대로」를 가린다)
+    const recommended = { riskLevel: "하", acceptable: "acceptable", severity: 2 };
     expect(origins).toEqual([
-      { kind: "first_time", qsetVersion: "qset-restaurant-v2", business: "korean", jobId: "cooking", conceptId: "C-C", libraryVersion: 3, presence: "yes", answered: true },
-      { kind: "first_time", qsetVersion: "qset-restaurant-v2", business: "korean", jobId: "washing", conceptId: "C-E", libraryVersion: 3, presence: "unknown", answered: false }
+      { kind: "first_time", qsetVersion: "qset-restaurant-v2", business: "korean", jobId: "cooking", conceptId: "C-C", libraryVersion: 3, presence: "yes", answered: true, recommended },
+      { kind: "first_time", qsetVersion: "qset-restaurant-v2", business: "korean", jobId: "washing", conceptId: "C-E", libraryVersion: 3, presence: "unknown", answered: false, recommended }
     ]);
+  });
+
+  it("추천값은 위험성 칸(riskLevel)과 허용 여부에 그대로 들어가고, 같은 답이면 같은 값이다(261201)", async () => {
+    const ctx = setup();
+    const lib = { T07287: [item("C-HOT", "화상", { severity: 3 }), item("C-CAR", "차량", { severity: 4 })], T07289: [item("C-E", "미끄러짐")] };
+    const suggest = async (procCd: string) => (lib as Record<string, HazardSuggestion[]>)[procCd] ?? [];
+    const read = async () => {
+      const out = await ctx.service.createFirstTimeCycle(USER_A, A, { answers: { business: "korean", jobs: ["cooking", "washing"], presence: {} }, suggest });
+      const rows = await ctx.ledger.store.listAssessments(A, out.cycleId);
+      return rows.map((r) => [(r.raw_values as { scale?: { riskLevel?: string } }).scale?.riskLevel, r.acceptable]);
+    };
+    const first = await read();
+    expect(first).toEqual([["중", "unacceptable"], ["상", "unacceptable"], ["하", "acceptable"]]);
+    expect(await read()).toEqual(first);
   });
 
   it("「모르겠음」·답하지 않은 행은 품질 점검의 「현장 확인」(RQ-R14)으로 뜨고, 「있음」 행은 뜨지 않는다", async () => {

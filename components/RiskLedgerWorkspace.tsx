@@ -60,7 +60,7 @@ type Registered = { sourceFile: { id: string; file_name: string; sha256: string 
 /** 서식 없이 만든 회차(처음 만들어요)의 척도 안내 — 서식에서 읽을 것이 없으므로 시작 기준과 바꾸는 법을 알린다 */
 const FIRST_TIME_SCALE_NOTE = "처음 만든 평가표는 「위험성 수준 3단계(상·중·하)」로 시작해요. 회사에서 쓰는 다른 기준(3×3·5×4 등)이 있으면 아래에서 바꿀 수 있어요.";
 
-type Assessment = { id: string; hazardId: string | null; anchorRow: number | null; anchorSheet?: string | null; cells?: Record<string, unknown>; scaleId: string | null; ops?: { who?: string; needsImprovement?: "yes" | "no" | null }; acceptable: Acceptable; fields: Record<string, string>; scale: Record<string, unknown> };
+type Assessment = { id: string; hazardId: string | null; anchorRow: number | null; anchorSheet?: string | null; cells?: Record<string, unknown>; scaleId: string | null; ops?: { who?: string; needsImprovement?: "yes" | "no" | null }; acceptable: Acceptable; fields: Record<string, string>; scale: Record<string, unknown>; recommended?: { riskLevel: string; severity: number } | null };
 type ExportReview = {
   sheet: string;
   changes: { cell: string; before: unknown; after: unknown }[];

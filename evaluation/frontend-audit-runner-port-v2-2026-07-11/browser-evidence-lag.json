@@ -196,5 +196,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "고치기 화면 정리(행 이름 「N번」·감소대책 칸·첫 할 일 안내·척도 안내·초안에서 위험요인 ID 칸 숨김, 로그인 뒤 화면). 전체 화면 브라우저 매트릭스는 이전 화면을 기준으로 한다.",
     "recordedAt": "2026-12-01"
+  },
+  {
+    "sourceIdentity": "49e7b6c113f7581f1b85edf94a6f967c4e3e8e8911cfbe426060d1ad49684e52",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처음 만든 평가표 추천값(위험성 상·중·하·허용 여부)과 고치기 화면의 추천 이유 한 줄(로그인 뒤 화면). 전체 화면 브라우저 매트릭스는 이전 화면을 기준으로 한다.",
+    "recordedAt": "2026-12-01"
   }
 ]

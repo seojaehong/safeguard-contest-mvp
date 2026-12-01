@@ -6,6 +6,7 @@ import type { HazardSuggestion } from "@/lib/risk-v0/hazard-suggest";
 import type { LedgerField } from "@/lib/risk-v0/sheet-binding";
 import { FIRST_TIME_BUSINESSES, jobLabel, type FirstTimeBusinessId, type FirstTimeJobId } from "@/lib/risk-v0/first-time/choices";
 import restaurantFit from "@/lib/risk-v0/first-time/restaurant-fit.json";
+import { recommendedReason } from "@/lib/risk-v0/recommended-reason";
 
 export type BusinessKind = FirstTimeBusinessId;
 export type JobId = FirstTimeJobId;
@@ -48,11 +49,32 @@ export type FirstTimeOrigin = {
   libraryVersion: number | null;
   presence: Presence;
   answered: boolean;
+  /** 초안에 넣은 추천값(261201) — 지금 값과 같으면 「추천값 그대로(사람 확인 전)」 */
+  recommended?: Pick<RecommendedRisk, "riskLevel" | "acceptable" | "severity">;
 };
+
+/** 처음 만든 평가표의 위험성·허용 여부 추천값(261201 재홍님 결정). 안내일 뿐 — 사용자가 바꿀 수 있다 */
+export type RecommendedRisk = {
+  riskLevel: "상" | "중" | "하";
+  acceptable: "acceptable" | "unacceptable";
+  severity: number;
+  reason: string;
+};
+
+/** 라이브러리 중대성(1~4) → 상·중·하. 4 = 상, 3 = 중, 1~2 = 하. 상·중 = 허용 안 됨, 하 = 허용 */
+export function recommendFromSeverity(severity: number | null | undefined): RecommendedRisk | null {
+  if (typeof severity !== "number" || !Number.isInteger(severity) || severity < 1 || severity > 4) return null;
+  const riskLevel = severity === 4 ? "상" : severity === 3 ? "중" : "하";
+  const acceptable = riskLevel === "하" ? "acceptable" : "unacceptable";
+  const reason = recommendedReason(riskLevel, severity);
+  return { riskLevel, acceptable, severity, reason };
+}
 
 export type DraftRow = {
   jobId: JobId;
   conceptId: string;
+  /** 위험성·허용 여부 추천값 — 맞는 라이브러리 문장에 중대성이 있을 때만 */
+  recommended?: RecommendedRisk;
   /** 「모르겠음」이거나 답하지 않은 행 — 점검의 확인할 곳 */
   needsCheck: boolean;
   /** 고른 일에 준비된 질문이 없어 넣은 「현장 확인 필요」 행 — 질문으로 묻지 않는다 */
@@ -173,9 +195,11 @@ export function buildFirstTimeDraft(answers: FirstTimeAnswers, suggestionsByProc
         if (item.harm?.label) fields.accidentType = item.harm.label;
         const legal = unfit ? "" : legalText(item);
         if (legal) fields.legalRequirement = legal;
+        const recommended = unfit ? null : recommendFromSeverity(item.severity);
         rows.push({
           jobId,
           conceptId: item.id,
+          ...(recommended ? { recommended } : {}),
           // 바꾼 문장 행은 「있어요」여도 위험요인 칸이 아직 「현장에서 확인해 적어 주세요」라 확인할 곳으로 남긴다
           needsCheck: unfit || presence === "unknown",
           question: unfit ? { group: `harm:${harmLabel}`, text: `${harmLabel} 위험` } : { group: item.id, text: item.hazard },
