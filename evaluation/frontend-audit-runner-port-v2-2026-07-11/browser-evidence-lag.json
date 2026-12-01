@@ -178,5 +178,17 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "처음 만들어요 질문 흐름을 사업장마다 새로 시작하도록 key 만 더했다. 화면 모양은 그대로다.",
     "recordedAt": "2026-12-01"
+  },
+  {
+    "sourceIdentity": "0faaae9804cd34ca51ec8667494547095066b6d4c5498dfaf66ed6bb51b161d1",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처음 만들어요 질문 화면을 위험마다 한 화면으로 바꿨다(로그인 뒤 화면). 전체 화면 브라우저 매트릭스는 이전 화면을 기준으로 한다.",
+    "recordedAt": "2026-12-01"
+  },
+  {
+    "sourceIdentity": "6092265a11760292b4368bd8b7955b2eba6bab9f89a7c1d9851f75f9a56b932b",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처음 만들어요 질문(막대·답 한눈에 보기)·완성 체크리스트 화면을 새로 그렸다(로그인 뒤 화면). 전체 화면 브라우저 매트릭스는 이전 화면을 기준으로 한다.",
+    "recordedAt": "2026-12-01"
   }
 ]

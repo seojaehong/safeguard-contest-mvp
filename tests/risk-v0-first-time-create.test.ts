@@ -127,10 +127,10 @@ describe("처음 만들어요 — 답 → 새 최초 회차", () => {
     ).rejects.toMatchObject({ status: 400, code: "BAD_INPUT" });
   });
 
-  it("미리보기는 물을 행(열쇠·우리 이름·문장)만 돌려주고 공정 코드는 싣지 않는다", async () => {
+  it("미리보기는 물을 행(열쇠·우리 이름·질문 묶음·문장)만 돌려주고 공정 코드는 싣지 않는다", async () => {
     const ctx = setup();
     const out = await ctx.service.previewFirstTime(USER_A, A, { answers: { business: "korean", jobs: ["cooking"] }, suggest: ctx.suggest });
-    expect(out.rows).toEqual([{ key: "cooking:C-C", job: "조리", hazard: "화상", controlMeasure: "화상 대책" }]);
+    expect(out.rows).toEqual([{ key: "cooking:C-C", job: "조리", group: "C-C", question: "화상", hazard: "화상", controlMeasure: "화상 대책" }]);
     expect(JSON.stringify(out)).not.toMatch(/T0\d{4}/u);
   });
 });

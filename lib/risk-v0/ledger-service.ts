@@ -526,7 +526,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         qsetVersion: draft.qsetVersion,
         /** 이미 평가한 회차가 있으면 화면이 정기·수시를 묻는다(최초가 아니다) */
         hasEarlierCycles: hasEarlier,
-        rows: draft.rows.filter((r) => !r.placeholder).map((r) => ({ key: `${r.jobId}:${r.conceptId}`, job: jobLabel.get(r.jobId) ?? "", hazard: r.fields.hazard ?? "", controlMeasure: r.fields.controlMeasure ?? "" }))
+        rows: draft.rows.filter((r) => !r.placeholder).map((r) => ({ key: `${r.jobId}:${r.conceptId}`, job: jobLabel.get(r.jobId) ?? "", group: r.question.group, question: r.question.text, hazard: r.fields.hazard ?? "", controlMeasure: r.fields.controlMeasure ?? "" }))
       };
     },
 

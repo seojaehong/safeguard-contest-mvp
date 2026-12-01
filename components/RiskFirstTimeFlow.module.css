@@ -1,0 +1,221 @@
+/* 「처음 만들어요」 질문·완성 화면 — 261201 시안 1안(막대 하나·누르면 넘어감) + 2안(완성 = 시작 체크리스트) */
+.flow {
+  max-width: 560px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.flow .back {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.6rem;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+}
+
+.meter {
+  flex: 1;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--rule-soft);
+  overflow: hidden;
+}
+
+.meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--sign-blue);
+  transition: width 0.25s ease;
+}
+
+.count {
+  font-size: 0.8rem;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.question {
+  margin: 0 0 var(--space-2);
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  word-break: keep-all;
+}
+
+.sub {
+  margin: 0 0 var(--space-4);
+  color: var(--ink-3);
+  font-size: 0.95rem;
+}
+
+.rows {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* 선택 줄 — .block button[aria-pressed] 보다 구체적으로(0,3,0) 덮는다 */
+.flow .row[aria-pressed] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-3) var(--space-4);
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  background: var(--desk-2);
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-align: left;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.flow .row[aria-pressed="true"] {
+  background: var(--sign-blue-soft);
+  border-color: var(--sign-blue);
+  color: var(--sign-blue);
+}
+
+.flow .row[aria-pressed]::before {
+  content: none;
+}
+
+.flow .row small {
+  display: block;
+  font-weight: 400;
+  font-size: 0.82rem;
+  color: var(--ink-3);
+}
+
+.flow .skip {
+  display: block;
+  margin: var(--space-5) auto 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 0.9rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.flow .primary {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  margin-top: var(--space-4);
+  border: 0;
+  border-radius: 14px;
+  background: var(--sign-blue);
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.flow .primary:disabled {
+  opacity: 0.5;
+}
+
+/* 완성 — 시작 체크리스트 */
+.doneTitle {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.checklist {
+  margin-top: var(--space-4);
+  border: 1px solid var(--rule-soft);
+  border-radius: 16px;
+  padding: var(--space-4);
+  background: var(--paper);
+}
+
+.checklist h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.progress {
+  height: 6px;
+  border-radius: 6px;
+  background: var(--rule-soft);
+  overflow: hidden;
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.progress > span {
+  display: block;
+  height: 100%;
+  background: var(--sign-green);
+}
+
+.item {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.dot {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink-3);
+  flex: none;
+}
+
+.item[data-state="done"] {
+  color: var(--ink-3);
+}
+
+.item[data-state="done"] .dot {
+  background: var(--sign-green);
+  border-color: var(--sign-green);
+}
+
+.item[data-state="next"] .dot {
+  border-color: var(--sign-blue);
+  box-shadow: 0 0 0 3px var(--sign-blue-soft);
+}
+
+.flow .go {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.item[data-state="next"] .go {
+  font-weight: 700;
+}
+
+.flow .go small {
+  display: block;
+  font-weight: 400;
+  color: var(--ink-3);
+  font-size: 0.82rem;
+}
