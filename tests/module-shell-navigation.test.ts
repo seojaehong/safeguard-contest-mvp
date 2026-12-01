@@ -27,7 +27,9 @@ describe("module shell navigation", () => {
   it("maps AI connect into the settings section instead of exposing it as a primary item", () => {
     const model = getModuleNavModel("/settings/ai-connect");
 
-    expect(model.primaryItems.filter((item) => item.isActive).map((item) => item.label)).toEqual(["설정"]);
+    // 261201 — 왼쪽 메뉴는 위험성평가 하나. 예전 화면은 「관련」 하위 메뉴만 그 구역 것을 보인다
+    expect(model.activeSection.label).toBe("설정");
+    expect(model.primaryItems.filter((item) => item.isActive)).toEqual([]);
     expect(model.secondaryItems).toContainEqual({
       href: "/settings/ai-connect",
       label: "내 AI 연결",
@@ -39,7 +41,7 @@ describe("module shell navigation", () => {
   it("keeps evidence knowledge surfaces under the evidence primary item", () => {
     const model = getModuleNavModel("/ontology");
 
-    expect(model.primaryItems.filter((item) => item.isActive).map((item) => item.label)).toEqual(["근거"]);
+    expect(model.activeSection.label).toBe("근거");
     expect(model.secondaryItems.map((item) => item.href)).toEqual(["/knowledge", "/ontology", "/ops/api"]);
   });
 

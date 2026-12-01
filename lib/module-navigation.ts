@@ -1,3 +1,5 @@
+import { LAUNCH_HOME } from "./launch-home";
+
 export type ModuleNavChild = {
   href: string;
   label: string;
@@ -83,11 +85,27 @@ function isActiveModuleRoute(item: ModulePrimaryNavItem, activeHref?: string) {
     || item.children.some((child) => child.href === activeHref);
 }
 
+// 런칭 메뉴(261201) — 왼쪽 메뉴에는 위험성평가 하나만 보인다. 위 여섯 항목은 예전 화면을 주소로 열었을 때의
+// 「관련」 하위 메뉴·주 명령을 정하는 데만 쓴다.
+export const launchPrimaryNav = [
+  {
+    href: LAUNCH_HOME,
+    code: "01",
+    label: "위험성평가",
+    hint: "만들기 · 점검",
+    command: { href: LAUNCH_HOME, label: "평가표 열기" },
+    children: []
+  }
+] satisfies ModulePrimaryNavItem[];
+
 export function getModuleNavModel(activeHref?: string) {
-  const activeSection = modulePrimaryNav.find((item) => isActiveModuleRoute(item, activeHref)) ?? modulePrimaryNav[0];
+  const launchSection = launchPrimaryNav.find((item) => isActiveModuleRoute(item, activeHref));
+  const activeSection = launchSection
+    ?? modulePrimaryNav.find((item) => isActiveModuleRoute(item, activeHref))
+    ?? modulePrimaryNav[0];
 
   return {
-    primaryItems: modulePrimaryNav.map((item) => ({
+    primaryItems: launchPrimaryNav.map((item) => ({
       ...item,
       isActive: isActiveModuleRoute(item, activeHref)
     })),
