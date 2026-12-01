@@ -2,14 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import sitemap from "@/app/sitemap";
 
+// 261201 런칭 — 위험성평가표만 남기고 예전 공개 화면은 사이트맵에서 뺐다(주소는 살아 있음)
 const REQUIRED_PATHS = [
   "/",
-  "/workspace",
-  "/why",
-  "/trust",
   "/privacy",
-  "/roadmap",
-  "/ask",
+  "/login",
 ] as const;
 
 describe("app/sitemap", () => {
