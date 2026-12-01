@@ -220,5 +220,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "런칭 틀(LaunchShell): 위험성평가표·로그인·로그인 처리 화면을 확정 시안 토큰의 새 틀로 옮기고 로그인 문구에서 내부 말 제거 — 브라우저 증거는 운영 G5 캡처로 대신",
     "recordedAt": "2026-12-01"
+  },
+  {
+    "sourceIdentity": "367ecc00f503bc4ca9407f24aa970cbee753a747108432de325dfb63436fa52d",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "위험성평가 시작 화면: 가로 단계 표시(✓·번호·회색)·시작 카드 두 장(기본 선택 없음)·끌어다 놓기 칸 — 브라우저 증거는 운영 G5 캡처로 대신",
+    "recordedAt": "2026-12-01"
   }
 ]

@@ -42,16 +42,18 @@ export function RiskWorkflowMenu({ current, steps, onStep, busy = false }: {
   return (
     <nav aria-label="위험성평가 진행 단계" className={styles.workflowMenu}>
       <ol>
-        {steps.map(({ id, label, status, reason }) => (
-          <li key={id}>
+        {steps.map(({ id, label, status, reason }, index) => (
+          <li key={id} className={status === "끝남" ? styles.stepDone : current === id ? styles.stepNow : undefined}>
             <button type="button" className={current === id ? undefined : styles.quiet} aria-label={`${label} ${status}`} aria-current={current === id ? "step" : undefined} aria-controls={onStep || id === current ? `risk-step-${id}` : undefined} aria-describedby={reason ? `risk-step-reason-${reasons.indexOf(reason)}` : undefined} disabled={Boolean(reason) || busy} onClick={() => onStep?.(id)}>
+              <span className={styles.stepDot} aria-hidden="true">{status === "끝남" ? "✓" : index + 1}</span>
               <span>{id === "finish" ? <>확정·<wbr />내려받기</> : label}</span>
               <small>{status}</small>
             </button>
           </li>
         ))}
       </ol>
-      {reasons.map((reason, index) => <small key={reason} id={`risk-step-reason-${index}`} className={styles.muted}>{reason}</small>)}
+      {/* 막힌 이유는 화면에 하나(가장 앞 것)만 보이고, 나머지는 화면 낭독기에만 읽힌다(261201 — 두 줄이 겹쳐 보였다) */}
+      {reasons.map((reason, index) => <small key={reason} id={`risk-step-reason-${index}`} className={index === 0 ? styles.stepHint : styles.srOnly}>{reason}</small>)}
     </nav>
   );
 }

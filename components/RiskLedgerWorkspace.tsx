@@ -236,7 +236,7 @@ export function RiskLedgerWorkspace() {
   const uploadInput = useRef<HTMLInputElement>(null);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const sampleDisclosure = useRef<HTMLDetailsElement>(null);
-  const [entryChoice, setEntryChoice] = useState<"upload" | "new">("upload");
+  const [entryChoice, setEntryChoice] = useState<"upload" | "new" | null>(null);
   const jumpRow = useRef<string | null>(null);
   const [draftVersion, setDraftVersion] = useState(0);
   useEffect(() => {
@@ -776,7 +776,7 @@ export function RiskLedgerWorkspace() {
       <div className={`${styles.wrap} ${styles.workflow}`}>
         <RiskWorkflowMenu current="start" steps={steps} />
         <div id="risk-step-start">
-          <h2>시작하기</h2>
+          <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
           <div className={styles.bar}>
             <a className={styles.download} href={loginHref}>쓰던 서식이 있어요</a>
             <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")}>처음 만들어요</button>
@@ -830,10 +830,16 @@ export function RiskLedgerWorkspace() {
         <div>
           <div id="risk-step-start" hidden={activeStep !== "start"}>
             <section className={styles.block} data-testid="risk-start">
-              <h2>시작하기</h2>
-              <div className={styles.bar}>
-                <button type="button" aria-pressed={entryChoice === "upload"} onClick={openOwnUpload} disabled={Boolean(busy)}>쓰던 서식이 있어요</button>
-                <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")} disabled={Boolean(busy)}>처음 만들어요</button>
+              <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
+              <div className={styles.choiceCards}>
+                <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")} disabled={Boolean(busy)}>
+                  <strong>처음 만들어요</strong>
+                  <small>몇 가지 질문에 답하면 평가표 초안을 만들어 드려요</small>
+                </button>
+                <button type="button" aria-pressed={entryChoice === "upload"} onClick={openOwnUpload} disabled={Boolean(busy)}>
+                  <strong>쓰던 서식이 있어요</strong>
+                  <small>엑셀을 올리면 고칠 칸을 짚어 드려요</small>
+                </button>
               </div>
               {entryChoice === "new" ? <RiskFirstTimeFlow key={scope ? `${scope.organizationId}:${scope.siteId}` : "none"} scope={scope} api={(method, path, body) => call(method, path, body)} busy={Boolean(busy)} onCreated={openFirstTimeCycle} /> : null}
               <details className={styles.examples}>
@@ -868,9 +874,10 @@ export function RiskLedgerWorkspace() {
                   <div data-testid="risk-upload">
                     <p className={styles.lead}>쓰던 위험성평가 엑셀을 올리면 확인할 칸을 짚어 드리고, 같은 서식으로 돌려드립니다.</p>
                     {bindings.length > 0 ? <p className={styles.notice}>다른 원본을 올리면 새 회차에서 확인합니다.</p> : null}
-                    <label className={styles.field}>
-                      <span>내 서식 올리기(xlsx, 50MB 이하)</span>
-                      <input ref={uploadInput} type="file" accept=".xlsx" onChange={(e) => void upload(e.target.files?.[0])} disabled={Boolean(busy)} data-testid="start-upload" />
+                    <label className={styles.dropzone} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!busy) void upload(e.dataTransfer.files?.[0]); }}>
+                      <strong>엑셀 파일을 여기로 끌어다 놓거나, 눌러서 고르세요</strong>
+                      <small>xlsx · 50MB 이하</small>
+                      <input ref={uploadInput} type="file" accept=".xlsx" className={styles.srOnly} onChange={(e) => void upload(e.target.files?.[0])} disabled={Boolean(busy)} data-testid="start-upload" />
                     </label>
                     <div role="log" aria-label="판독 진행">
                       {uploadProgress.map((line) => <div key={line}>{line}</div>)}
