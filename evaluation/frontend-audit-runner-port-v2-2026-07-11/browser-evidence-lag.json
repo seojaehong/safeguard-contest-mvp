@@ -214,5 +214,23 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "로그인 화면에 구글 로그인 버튼 추가(로그인 화면). 전체 화면 브라우저 매트릭스는 이전 화면을 기준으로 한다.",
     "recordedAt": "2026-12-01"
+  },
+  {
+    "sourceIdentity": "ce4ecfdacf921671955a66ab0ed194d9f0c7692f73b5e30669972c5fee245d3b",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "런칭 틀(LaunchShell): 위험성평가표·로그인·로그인 처리 화면을 확정 시안 토큰의 새 틀로 옮기고 로그인 문구에서 내부 말 제거 — 브라우저 증거는 운영 G5 캡처로 대신",
+    "recordedAt": "2026-12-01"
+  },
+  {
+    "sourceIdentity": "367ecc00f503bc4ca9407f24aa970cbee753a747108432de325dfb63436fa52d",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "위험성평가 시작 화면: 가로 단계 표시(✓·번호·회색)·시작 카드 두 장(기본 선택 없음)·끌어다 놓기 칸 — 브라우저 증거는 운영 G5 캡처로 대신",
+    "recordedAt": "2026-12-01"
+  },
+  {
+    "sourceIdentity": "cb98a673a77b63d81a04f142e4d70737a2c91127145b73213335d3c9d64a2217",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "비로그인 시작 카드·로그인 안내 쉬운 말·단계 「아직」 숨김 — 로컬 캡처로 확인",
+    "recordedAt": "2026-12-01"
   }
 ]

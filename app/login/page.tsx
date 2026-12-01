@@ -1,25 +1,16 @@
 import type { Metadata } from "next";
 import { AdminLoginPanel } from "@/components/AdminLoginPanel";
+import { LaunchShell } from "@/components/LaunchShell";
 
 export const metadata: Metadata = {
-  title: "관리자 로그인 | SafeClaw",
-  description: "SafeClaw 관리자 콘솔 로그인 페이지입니다."
+  title: "로그인 | SafeClaw",
+  description: "SafeClaw 위험성평가에 로그인합니다."
 };
 
 export default function LoginPage() {
   return (
-    <main className="safeclaw-login-page" aria-label="SafeClaw 관리자 로그인">
-      <header className="safeclaw-login-topbar">
-        <a href="/" className="safeclaw-os-brand" aria-label="SafeClaw 홈">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/ClawMark.svg" alt="" className="safeclaw-os-mark" width={28} height={28} />
-          <strong>safeclaw/<em>os</em></strong>
-        </a>
-        <nav aria-label="로그인 보조 메뉴">
-          <a href="/tools/risk-ledger">위험성평가</a>
-        </nav>
-      </header>
+    <LaunchShell width="narrow">
       <AdminLoginPanel />
-    </main>
+    </LaunchShell>
   );
 }
