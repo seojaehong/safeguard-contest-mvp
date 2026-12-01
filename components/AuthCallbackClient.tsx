@@ -93,7 +93,6 @@ export function AuthCallbackClient() {
 
   return (
     <section className="safeclaw-login-panel" aria-label="로그인 처리">
-      <span className="safeclaw-os-tag">관리자 계정</span>
       <h1>로그인 처리 중입니다.</h1>
       <p>{message}</p>
       <div className="safeclaw-login-actions">

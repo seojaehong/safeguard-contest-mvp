@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>처음 만들어요 — 진행·완성 화면 5개 안</title>
+<style>
+  :root{--ink:#191f28;--sub:#6b7684;--faint:#b0b8c1;--line:#e5e8eb;--bg:#f2f4f6;--card:#fff;--acc:#3182f6;--acc-soft:#e8f3ff;--ok:#00a661;--ok-soft:#e5f7ee;--warn:#e17b00;--warn-soft:#fff4e5}
+  @media (prefers-color-scheme:dark){:root{--ink:#f2f4f6;--sub:#9aa4b1;--faint:#4e5968;--line:#2c3139;--bg:#101317;--card:#1b1f25;--acc:#4f95ff;--acc-soft:#1a2a44;--ok:#3ddc97;--ok-soft:#133126;--warn:#ffa940;--warn-soft:#3a2810}}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+  .wrap{max-width:1200px;margin:0 auto;padding:28px 24px 60px}
+  h1{font-size:22px;margin:0 0 6px;letter-spacing:-.02em}
+  .lead{margin:0 0 8px;color:var(--sub);font-size:14px}
+  .rule{font-size:13px;color:var(--sub);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:14px 0 30px}
+  .rule b{color:var(--ink)}
+  section.opt{margin:0 0 44px}
+  .opt-h{display:flex;align-items:baseline;gap:10px;margin:0 0 4px}
+  .opt-h h2{font-size:18px;margin:0;letter-spacing:-.01em}
+  .opt-h .ref{font-size:12px;color:var(--sub)}
+  .why{font-size:13.5px;color:var(--sub);margin:0 0 14px;max-width:820px}
+  .pair{display:flex;flex-wrap:wrap;gap:22px}
+  .ph{width:340px;min-height:620px;background:var(--card);border:1px solid var(--line);border-radius:30px;padding:18px;position:relative;overflow:hidden}
+  .cap{font-size:12px;color:var(--sub);margin:0 0 6px 4px}
+  .btn{display:block;width:100%;border:0;border-radius:16px;padding:16px;font-size:16px;font-weight:700;font-family:inherit;background:var(--acc);color:#fff;text-align:center}
+  .btn.sec{background:var(--bg);color:var(--ink)}
+  .link{display:block;text-align:center;font-size:14px;color:var(--sub);margin-top:12px}
+  .bottom{position:absolute;left:18px;right:18px;bottom:18px}
+  .q{font-size:23px;font-weight:800;letter-spacing:-.03em;line-height:1.35;margin:0 0 8px}
+  .qs{font-size:14px;color:var(--sub);margin:0 0 22px}
+  /* 1 토스형 */
+  .t-top{display:flex;align-items:center;gap:12px;margin:0 0 26px}
+  .t-back{font-size:22px;color:var(--ink)}
+  .t-bar{flex:1;height:4px;border-radius:4px;background:var(--line);overflow:hidden}
+  .t-bar i{display:block;height:100%;width:62%;background:var(--acc);border-radius:4px}
+  .t-list{display:grid;gap:8px}
+  .t-row{padding:17px 16px;border-radius:14px;background:var(--bg);font-size:16px;font-weight:600}
+  .t-row.on{background:var(--acc-soft);color:var(--acc)}
+  .t-done{text-align:center;padding-top:96px}
+  .t-check{width:72px;height:72px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:36px;margin:0 auto 22px}
+  .t-done h3{font-size:24px;margin:0 0 8px;letter-spacing:-.02em}
+  .t-done p{color:var(--sub);margin:0;font-size:15px}
+  .t-sum{margin:28px 6px 0;text-align:left;font-size:14px}
+  .t-sum div{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+  .t-sum b.w{color:var(--warn)}
+  /* 2 구간 막대 + 시작 체크리스트 */
+  .s-seg{display:grid;grid-template-columns:1fr 2fr 1fr;gap:5px;margin:6px 0 8px}
+  .s-seg i{height:5px;border-radius:5px;background:var(--line);position:relative;overflow:hidden}
+  .s-seg i.full{background:var(--ink)}
+  .s-seg i.half::after{content:"";position:absolute;inset:0;width:39%;background:var(--ink);border-radius:5px}
+  .s-lab{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin:0 0 30px}
+  .s-lab b{color:var(--ink)}
+  .s-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .s-tile{border:1.5px solid var(--line);border-radius:16px;padding:18px 6px;text-align:center;font-weight:700;font-size:15px}
+  .s-tile span{display:block;font-size:24px;margin-bottom:4px}
+  .s-tile.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+  .s-nav{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:14px}
+  .s-nav a{font-weight:700;text-decoration:underline;font-size:15px}
+  .s-nav .btn{width:auto;padding:13px 26px;background:var(--ink);color:var(--card)}
+  .s-check{border:1px solid var(--line);border-radius:18px;padding:16px}
+  .s-check h4{margin:0 0 2px;font-size:16px}
+  .s-check .p{font-size:12.5px;color:var(--sub);margin:0 0 12px}
+  .s-pg{height:6px;border-radius:6px;background:var(--line);margin:0 0 12px;overflow:hidden}.s-pg i{display:block;width:25%;height:100%;background:var(--ok)}
+  .s-item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);font-size:14.5px}
+  .s-item .b{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--faint);flex:0 0 auto;margin-top:1px}
+  .s-item.ok .b{background:var(--ok);border-color:var(--ok)}
+  .s-item.ok{color:var(--sub);text-decoration:line-through}
+  .s-item small{display:block;color:var(--sub);text-decoration:none;font-size:12.5px}
+  .s-item.next{font-weight:700}
+  .s-item.next .b{border-color:var(--acc)}
+  /* 3 대화형 */
+  .c-head{display:flex;justify-content:space-between;font-size:13px;color:var(--sub);margin:0 0 14px}
+  .c-head b{color:var(--ink)}
+  .bub{max-width:82%;padding:11px 14px;border-radius:18px;font-size:15px;margin:0 0 8px;background:var(--bg)}
+  .bub.me{margin-left:auto;background:var(--acc);color:#fff;border-bottom-right-radius:6px}
+  .bub.bot{border-bottom-left-radius:6px}
+  .bub.faded{opacity:.45}
+  .c-chips{position:absolute;left:18px;right:18px;bottom:18px;display:flex;flex-wrap:wrap;gap:8px}
+  .c-chip{border:1.5px solid var(--acc);color:var(--acc);border-radius:999px;padding:10px 16px;font-weight:700;font-size:15px;background:var(--card)}
+  .c-chip.mute{border-color:var(--line);color:var(--sub);font-weight:600}
+  .c-card{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:4px 0 10px;font-size:14px}
+  .c-card div{display:flex;justify-content:space-between;padding:4px 0}
+  /* 4 카드 넘기기 */
+  .k-top{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--sub);margin:0 0 18px}
+  .k-dots{display:flex;gap:4px}.k-dots i{width:6px;height:6px;border-radius:50%;background:var(--line)}.k-dots i.on{background:var(--ink);width:18px;border-radius:6px}
+  .k-stack{position:relative;height:330px;margin:0 6px}
+  .k-card{position:absolute;inset:0;border-radius:24px;background:var(--card);border:1px solid var(--line);box-shadow:0 12px 30px rgba(0,0,0,.08);padding:22px}
+  .k-card.b1{transform:translateY(14px) scale(.95);opacity:.6}.k-card.b2{transform:translateY(26px) scale(.9);opacity:.3}
+  .k-tag{display:inline-block;font-size:12px;font-weight:700;color:var(--warn);background:var(--warn-soft);border-radius:8px;padding:3px 8px;margin:0 0 14px}
+  .k-jobs{position:absolute;left:22px;right:22px;bottom:20px;font-size:13px;color:var(--sub)}
+  .k-act{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:40px}
+  .k-act .btn{padding:15px}
+  .k-rec{border:1px dashed var(--faint);border-radius:18px;padding:18px;margin:8px 4px 0;font-size:14px;background:var(--bg)}
+  .k-rec h4{margin:0 0 10px;font-size:15px}
+  .k-rec div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)}
+  .k-rec div:last-child{border:0}
+  /* 5 세로 줄 */
+  .v-line{position:relative;padding-left:26px}
+  .v-line::before{content:"";position:absolute;left:8px;top:6px;bottom:6px;width:2px;background:var(--line)}
+  .v-it{position:relative;margin:0 0 16px;font-size:14px;color:var(--sub)}
+  .v-it::before{content:"";position:absolute;left:-23px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--card);border:2px solid var(--faint)}
+  .v-it.ok{color:var(--ink)}.v-it.ok::before{background:var(--ok);border-color:var(--ok)}
+  .v-it.now{color:var(--ink);font-weight:700}.v-it.now::before{border-color:var(--acc);box-shadow:0 0 0 4px var(--acc-soft)}
+  .v-it small{display:block;font-weight:400;color:var(--sub)}
+  .v-box{border:1.5px solid var(--acc);border-radius:16px;padding:14px;margin:6px 0 6px;color:var(--ink);font-weight:400}
+  .v-box p{margin:0 0 10px;font-weight:700;font-size:15px}
+  .v-opts{display:flex;gap:6px}.v-opts span{flex:1;text-align:center;border:1px solid var(--line);border-radius:12px;padding:10px 0;font-weight:600}
+  .v-opts span.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+  .v-it.fut{color:var(--faint)}
+  .v-it.go::before{border-color:var(--acc)}
+  .v-it.go{color:var(--ink)}
+  .v-it.go a{color:var(--acc);font-weight:700;font-size:13px}
+  .pick{font-size:13px;margin:6px 0 0;color:var(--sub)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>처음 만들어요 — 진행 표시·완성 화면 5개 안</h1>
+  <p class="lead">특정 서비스를 옮기지 않고, 요즘 서비스들이 쓰는 진행 방식 다섯 갈래를 원리만 가져와 우리 흐름에 맞췄습니다. 안마다 레이아웃·진행 표시·완성 화면이 서로 다릅니다.</p>
+  <div class="rule"><b>모든 안 공통 기준(토스 같은 편안함)</b> — 한 화면에 한 가지 일 · 손가락 한 번으로 답 · 쉬운 말 · 누르면 바로 반응(자동으로 다음) · 언제든 「모르겠어요」로 빠져나갈 길 · 완성 화면은 <b>지금 할 일 하나</b>를 크게, 나머지는 작게.</div>
+
+  <section class="opt">
+    <div class="opt-h"><h2>1안 · 막대 하나</h2><span class="ref">원리: 금융 앱 송금 흐름 — 단계 이름 없이 진행 막대만</span></div>
+    <p class="why">단계 이름·숫자를 모두 지우고 위에 얇은 막대 하나만 둡니다. 답을 누르면 바로 다음 질문으로 넘어가서 「다음」 버튼도 없습니다. 완성 화면은 큰 체크와 버튼 하나뿐이고, 숫자는 그 아래 조용히 둡니다. 가장 가볍습니다.</p>
+    <div class="pair">
+      <div><p class="cap">질문</p><div class="ph">
+        <div class="t-top"><span class="t-back">‹</span><div class="t-bar"><i></i></div></div>
+        <p class="q">뜨거운 국물이나 기름에<br>델 수 있나요?</p>
+        <p class="qs">조리 · 음식 나르기 · 설거지에서 나와요</p>
+        <div class="t-list">
+          <div class="t-row on">네, 있어요</div><div class="t-row">아니요, 없어요</div><div class="t-row">잘 모르겠어요</div>
+        </div>
+        <div class="bottom"><span class="link">남은 건 모르겠어요로 두고 만들기</span></div>
+      </div></div>
+      <div><p class="cap">완성</p><div class="ph">
+        <div class="t-done"><div class="t-check">✓</div><h3>평가표 초안을 만들었어요</h3><p>이제 위험마다 정도만 정하면 돼요</p></div>
+        <div class="t-sum"><div><span>들어간 위험</span><b>23개</b></div><div><span>가게에서 확인할 것</span><b class="w">5개</b></div><div><span>없다고 답한 것</span><b>4개</b></div></div>
+        <div class="bottom"><button class="btn">위험 정도 정하러 가기</button><span class="link">나중에 할게요</span></div>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="opt">
+    <div class="opt-h"><h2>2안 · 구간 막대 + 시작 체크리스트</h2><span class="ref">원리: 숙박 호스트 등록·결제 가입 흐름 — 큰 구간 셋, 끝나면 할 일 목록</span></div>
+    <p class="why">막대를 「가게 정보 · 위험 질문 · 마무리」 세 구간으로 나눠 지금 어디쯤인지 한눈에 보입니다. 답은 큰 타일로 고르고 아래 「다음」으로 넘깁니다. 완성 화면은 「시작 체크리스트 1/4」 — 할 일을 지워 나가는 재미가 있고, 다음 할 일이 굵게 보입니다.</p>
+    <div class="pair">
+      <div><p class="cap">질문</p><div class="ph">
+        <div class="s-seg"><i class="full"></i><i class="half"></i><i></i></div>
+        <div class="s-lab"><span>가게 정보</span><b>위험 질문 7/18</b><span>마무리</span></div>
+        <p class="q">뜨거운 국물·기름 화상</p>
+        <p class="qs">조리 · 음식 나르기 · 설거지에서 나올 수 있어요. 우리 가게에도 있나요?</p>
+        <div class="s-grid"><div class="s-tile on"><span>🙋</span>있어요</div><div class="s-tile"><span>🙅</span>없어요</div><div class="s-tile"><span>🤔</span>모르겠어요</div></div>
+        <div class="bottom s-nav"><a>뒤로</a><button class="btn">다음</button></div>
+      </div></div>
+      <div><p class="cap">완성</p><div class="ph">
+        <p class="q" style="margin-top:24px">초안이 생겼어요 🎉</p>
+        <p class="qs">위험 23개 · 가게에서 확인할 것 5개</p>
+        <div class="s-check"><h4>평가 마무리하기</h4><p class="p">4개 중 1개 끝남</p><div class="s-pg"><i></i></div>
+          <div class="s-item ok"><span class="b"></span><span>초안 만들기</span></div>
+          <div class="s-item next"><span class="b"></span><span>위험 정도·담당·기한 정하기<small>10분쯤 걸려요</small></span></div>
+          <div class="s-item"><span class="b"></span><span>가게에서 확인할 것 5개 보기</span></div>
+          <div class="s-item"><span class="b"></span><span>직원과 함께 보고 엑셀로 받기</span></div>
+        </div>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="opt">
+    <div class="opt-h"><h2>3안 · 대화로 묻기</h2><span class="ref">원리: 메신저형 상담·설문 — 질문은 말풍선, 답은 아래 단추</span></div>
+    <p class="why">사장님에게 가장 익숙한 카톡 모양입니다. 앞 질문과 답이 위로 흐려지며 쌓여서 「얼마나 했나」가 자연스럽게 보입니다. 진행은 위에 「7 / 18」만. 완성도 말풍선 안 요약 카드와 다음 할 일 단추로 이어집니다. 다만 위험 문장이 길면 말풍선이 무거워질 수 있습니다.</p>
+    <div class="pair">
+      <div><p class="cap">질문</p><div class="ph">
+        <div class="c-head"><span>‹ 위험 질문</span><b>7 / 18</b></div>
+        <div class="bub bot faded">미끄러운 바닥에서 넘어질 수 있나요?</div>
+        <div class="bub me faded">있어요 · 설거지</div>
+        <div class="bub bot">뜨거운 국물이나 기름에 델 수 있나요? 조리·음식 나르기·설거지에서 나와요.</div>
+        <div class="c-chips"><span class="c-chip">있어요</span><span class="c-chip">없어요</span><span class="c-chip mute">모르겠어요</span><span class="c-chip mute">남은 건 모르겠어요로</span></div>
+      </div></div>
+      <div><p class="cap">완성</p><div class="ph">
+        <div class="c-head"><span>‹ 위험 질문</span><b>끝</b></div>
+        <div class="bub me faded">없어요</div>
+        <div class="bub bot">다 됐어요! 평가표 초안을 만들었어요.</div>
+        <div class="c-card"><div><span>들어간 위험</span><b>23</b></div><div><span>가게에서 확인할 것</span><b style="color:var(--warn)">5</b></div><div><span>없다고 답한 것</span><b>4</b></div></div>
+        <div class="bub bot">이제 위험마다 정도를 정해 볼까요?</div>
+        <div class="c-chips"><span class="c-chip">네, 정할게요</span><span class="c-chip mute">확인할 것 먼저 볼래요</span><span class="c-chip mute">나중에</span></div>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="opt">
+    <div class="opt-h"><h2>4안 · 카드 넘기기</h2><span class="ref">원리: 학습 카드·사진 고르기 앱 — 남은 카드 더미가 진행 표시</span></div>
+    <p class="why">질문 한 장이 카드 한 장이고, 뒤에 남은 카드가 겹쳐 보여서 「얼마나 남았나」가 손에 잡힙니다. 위험 종류 표시(화상)를 카드 머리에 붙입니다. 완성 화면은 영수증 같은 요약 한 장 + 큰 버튼. 놀이처럼 가볍지만, 진지한 법정 서류 느낌과는 거리가 있습니다.</p>
+    <div class="pair">
+      <div><p class="cap">질문</p><div class="ph">
+        <div class="k-top"><span>남은 카드 11장</span><div class="k-dots"><i></i><i></i><i class="on"></i><i></i><i></i></div></div>
+        <div class="k-stack"><div class="k-card b2"></div><div class="k-card b1"></div>
+          <div class="k-card"><span class="k-tag">화상</span><p class="q">뜨거운 국물이나 기름에 델 수 있나요?</p><div class="k-jobs">조리 · 음식 나르기 · 설거지</div></div></div>
+        <div class="k-act"><button class="btn sec">없어요</button><button class="btn">있어요</button></div>
+        <span class="link">모르겠어요 · 남은 건 모르겠어요로</span>
+      </div></div>
+      <div><p class="cap">완성</p><div class="ph">
+        <p class="q" style="margin-top:20px">18장 다 넘겼어요</p>
+        <div class="k-rec"><h4>우리 가게 평가표 초안</h4><div><span>한식 · 하는 일</span><b>5가지</b></div><div><span>들어간 위험</span><b>23</b></div><div><span>가게에서 확인할 것</span><b style="color:var(--warn)">5</b></div><div><span>없다고 답한 것</span><b>4</b></div></div>
+        <div class="bottom"><button class="btn">위험 정도 정하기</button><span class="link">확인할 것 5개 먼저 보기</span></div>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="opt">
+    <div class="opt-h"><h2>5안 · 한 줄로 이어지는 길</h2><span class="ref">원리: 배송 조회·업무 도구 진행 줄 — 지나온 길과 앞으로 할 일이 한 줄</span></div>
+    <p class="why">세로 줄 하나에 지나온 단계(초록 점)와 지금 단계(파란 테두리)가 이어지고, 지금 질문은 그 줄 안에서 펼쳐집니다. 완성되면 같은 줄이 그대로 「다음에 할 일」로 이어져서, 만들기와 마무리가 하나의 길로 보입니다. PC에서는 왼쪽에 이 줄, 오른쪽에 큰 질문으로 나눌 수 있습니다.</p>
+    <div class="pair">
+      <div><p class="cap">질문</p><div class="ph">
+        <div class="v-line">
+          <div class="v-it ok">사업장<small>공단 정보로 채움</small></div>
+          <div class="v-it ok">한식 · 하는 일 5가지</div>
+          <div class="v-it now">위험 질문 7 / 18
+            <div class="v-box"><p>뜨거운 국물이나 기름에 델 수 있나요?</p><div class="v-opts"><span class="on">있어요</span><span>없어요</span><span>모름</span></div><p class="pick">조리 · 음식 나르기 · 설거지</p></div>
+          </div>
+          <div class="v-it fut">평가표 만들기</div>
+        </div>
+        <div class="bottom"><span class="link">남은 건 모르겠어요로 두고 만들기</span></div>
+      </div></div>
+      <div><p class="cap">완성</p><div class="ph">
+        <div class="v-line">
+          <div class="v-it ok">사업장 · 한식 · 하는 일 5가지</div>
+          <div class="v-it ok">위험 질문 18개 답함</div>
+          <div class="v-it ok">평가표 초안 — 위험 23개<small>가게에서 확인할 것 5 · 없다고 답한 것 4</small></div>
+          <div class="v-it now">위험 정도·담당·기한 정하기<small>지금 할 차례예요</small></div>
+          <div class="v-it go">가게에서 확인할 것 5개 <a>보기 ›</a></div>
+          <div class="v-it go">직원과 함께 보기 <a>보내기 ›</a></div>
+          <div class="v-it fut">엑셀로 내려받기</div>
+        </div>
+        <div class="bottom"><button class="btn">위험 정도 정하기</button></div>
+      </div></div>
+    </div>
+  </section>
+
+  <p class="rule"><b>제 추천: 1안 질문 화면 + 2안 완성 화면.</b> 질문은 막대 하나에 누르면 바로 넘어가는 1안이 가장 편하고, 완성은 「4개 중 1개 끝남」 체크리스트가 남은 법정 절차(위험 정도·근로자 참여·보관)를 빠뜨리지 않게 잡아 줍니다. 대화형(3안)은 사장님 친숙도가 높지만 문장이 길면 무거워서 다음 후보로 둡니다.</p>
+</div>
+</body>
+</html>

@@ -29,7 +29,7 @@ export function AdminLoginPanel() {
   const client = getBrowserSupabaseClient();
   const [email, setEmail] = useState("");
   const [session, setSession] = useState<Session | null>(null);
-  const [message, setMessage] = useState("관리자 로그인 후 문서팩, 작업자, 교육, 전파 이력을 저장합니다.");
+  const [message, setMessage] = useState("로그인하면 만든 평가표가 계정에 저장됩니다.");
   const [isSending, setIsSending] = useState(false);
   const [isSocialStarting, setIsSocialStarting] = useState(false);
   const [nextPath, setNextPath] = useState(LAUNCH_HOME);
@@ -73,7 +73,7 @@ export function AdminLoginPanel() {
         }
       });
       if (error) throw error;
-      setMessage("등록된 관리자 이메일이면 로그인 링크를 보냈습니다. 메일함에서 확인해 주세요. 계정이 없으면 운영자에게 초대를 요청해 주세요.");
+      setMessage("등록된 이메일이면 로그인 링크를 보냈습니다. 메일함에서 확인해 주세요. 계정이 없으면 운영자에게 초대를 요청해 주세요.");
     } catch (error) {
       window.localStorage.removeItem(AUTH_TRANSACTION_STORAGE_KEY);
       console.error("admin otp send failed", error);
@@ -129,7 +129,7 @@ export function AdminLoginPanel() {
 
   if (!client) {
     return (
-      <section className="safeclaw-login-panel" aria-label="관리자 로그인 설정 상태">
+      <section className="safeclaw-login-panel" aria-label="로그인 설정 상태">
         <h1>로그인 설정이 필요합니다.</h1>
         <p>NEXT_PUBLIC_SUPABASE_URL과 NEXT_PUBLIC_SUPABASE_ANON_KEY가 없으면 브라우저 로그인 UI를 열 수 없습니다.</p>
         <div className="safeclaw-login-actions">
@@ -140,11 +140,10 @@ export function AdminLoginPanel() {
   }
 
   return (
-    <section className="safeclaw-login-panel" aria-label="관리자 로그인">
-      <h1>이력을 남기는 작업공간으로 들어갑니다.</h1>
+    <section className="safeclaw-login-panel" aria-label="로그인">
+      <h1>로그인하고 평가표를 저장하세요.</h1>
       <p>
-        비회원은 브라우저 임시 저장으로 기본 문서(템플릿)만 만듭니다. 관리자 계정은 초대·승인제이며,
-        로그인 후에는 문서팩, 작업자, 교육 확인 기록을 Supabase 이력으로 저장합니다.{" "}
+        카카오·구글·이메일 중 편한 것으로 들어오세요. 로그인하지 않아도 먼저 써 볼 수 있습니다.{" "}
         <Link href="/privacy">개인정보 처리방침</Link>
       </p>
 
@@ -152,12 +151,8 @@ export function AdminLoginPanel() {
         <div className="safeclaw-login-session">
           <dl>
             <div>
-              <dt>현재 계정</dt>
+              <dt>지금 계정</dt>
               <dd>{session.user.email || "이메일 확인 필요"}</dd>
-            </div>
-            <div>
-              <dt>저장 모드</dt>
-              <dd>관리자 이력 저장</dd>
             </div>
           </dl>
           <p>{message}</p>
@@ -168,19 +163,6 @@ export function AdminLoginPanel() {
         </div>
       ) : (
         <div className="safeclaw-login-form">
-          <label htmlFor="admin-email">관리자 이메일</label>
-          <input
-            id="admin-email"
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="admin@safeclaw.kr"
-            autoComplete="email"
-          />
-          <button type="button" onClick={sendLoginLink} disabled={isSending || !email.trim()}>
-            {isSending ? "로그인 링크 보내는 중" : "이메일로 로그인"}
-          </button>
-          <div className="safeclaw-login-divider" role="presentation"><span>또는</span></div>
           <div className="safeclaw-login-social">
             <button
               type="button"
@@ -199,6 +181,19 @@ export function AdminLoginPanel() {
               {isSocialStarting ? "연결 중" : "구글로 계속하기"}
             </button>
           </div>
+          <div className="safeclaw-login-divider" role="presentation"><span>또는 이메일로</span></div>
+          <label htmlFor="admin-email">이메일</label>
+          <input
+            id="admin-email"
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="name@example.com"
+            autoComplete="email"
+          />
+          <button type="button" onClick={sendLoginLink} disabled={isSending || !email.trim()}>
+            {isSending ? "로그인 링크 보내는 중" : "이메일로 로그인 링크 받기"}
+          </button>
           <p>{message}</p>
           <div className="safeclaw-login-actions">
             <Link href={LAUNCH_HOME}>비회원으로 먼저 사용</Link>
