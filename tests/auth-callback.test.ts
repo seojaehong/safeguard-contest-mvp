@@ -52,10 +52,11 @@ describe("resolveSafeNextPath", () => {
   });
 
   it("rejects external or malformed next values", () => {
-    expect(resolveSafeNextPath("https://evil.example")).toBe("/workspace");
-    expect(resolveSafeNextPath("//evil.example")).toBe("/workspace");
-    expect(resolveSafeNextPath("/workspace\r\nSet-Cookie: bad")).toBe("/workspace");
-    expect(resolveSafeNextPath(undefined)).toBe("/workspace");
+    // 261201 — 기본 이동 = 런칭 첫 화면(위험성평가표)
+    expect(resolveSafeNextPath("https://evil.example")).toBe("/tools/risk-ledger");
+    expect(resolveSafeNextPath("//evil.example")).toBe("/tools/risk-ledger");
+    expect(resolveSafeNextPath("/workspace\r\nSet-Cookie: bad")).toBe("/tools/risk-ledger");
+    expect(resolveSafeNextPath(undefined)).toBe("/tools/risk-ledger");
   });
 });
 
@@ -72,9 +73,9 @@ describe("buildAuthCallbackUrl", () => {
     );
   });
 
-  it("falls back to workspace for unsafe next values", () => {
+  it("falls back to the launch home for unsafe next values", () => {
     expect(buildAuthCallbackUrl("https://www.safeclaw.kr", "https://evil.example")).toBe(
-      "https://www.safeclaw.kr/auth/callback?next=%2Fworkspace"
+      "https://www.safeclaw.kr/auth/callback?next=%2Ftools%2Frisk-ledger"
     );
   });
 });

@@ -283,7 +283,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       checkTaskClassification: true,
       cycle: { conductedFrom: cycle.conducted_from, personInCharge: cycle.person_in_charge },
       scales: scales.map((s) => ({ id: s.id, formula: s.formula, axes: s.axes, scaleKey: s.scale_key, spec: specFromRow(s) })),
-      rows: rows.map((r) => ({ id: r.id, hazardId: r.hazard_id, anchorRow: r.anchor_row, scaleId: r.scale_id, acceptable: r.acceptable, fields: fieldsOf(r), scale: rawValuesOf(r).scale ?? {}, needsFieldCheck: rawValuesOf(r).origin?.presence === "unknown" })),
+      rows: rows.map((r) => ({ id: r.id, hazardId: r.hazard_id, anchorRow: r.anchor_row, scaleId: r.scale_id, acceptable: r.acceptable, fields: fieldsOf(r), scale: rawValuesOf(r).scale ?? {}, needsFieldCheck: rawValuesOf(r).origin?.presence === "unknown", recommended: rawValuesOf(r).origin?.recommended ?? null })),
       actions: actions.map((a) => ({ id: a.id, assessmentId: a.assessment_id, measure: a.measure, controlStage: a.control_stage, owner: a.owner, dueOn: a.due_on, status: a.status })),
       participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested, participantCount: p.participant_count })),
       sharing: sharing.map((s) => ({ timing: s.timing, forNewOrChangedWorkers: s.for_new_or_changed_workers })),
@@ -589,8 +589,17 @@ export function createLedgerService(deps: LedgerServiceDeps) {
                 hazard_text: "",
                 current_controls: "",
                 method,
-                acceptable: "unknown",
-                ...assessmentColumns(row.fields, {}, {}, undefined, row.origin)
+                // 261201 — 처음 만든 평가표는 라이브러리 중대성에서 추천 위험성·허용 여부를 넣는다(안내값, 바꿀 수 있음)
+                acceptable: row.recommended?.acceptable ?? "unknown",
+                ...assessmentColumns(
+                  row.fields,
+                  row.recommended ? { riskLevel: row.recommended.riskLevel } : {},
+                  {},
+                  undefined,
+                  row.recommended
+                    ? { ...row.origin, recommended: { riskLevel: row.recommended.riskLevel, acceptable: row.recommended.acceptable, severity: row.recommended.severity } }
+                    : row.origin
+                )
               }) as Omit<AssessmentRow, "id" | "organization_id" | "site_id">
           )
         )
@@ -1055,6 +1064,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           fields: fieldsOf(row),
           scale: rawValuesOf(row).scale ?? {},
           ops: rawValuesOf(row).ops ?? {},
+          /** 처음 만든 평가표의 추천값(261201) — 고치기 화면이 값이 같을 때 이유 한 줄을 보인다 */
+          recommended: rawValuesOf(row).origin?.recommended ?? null,
           /** 원본 칸 값(열 문자 → 원값) — 「이 칸 보기」 서식 미리보기용. 원값 그대로(바꾸지 않는다) */
           cells: Object.fromEntries(Object.entries(rawValuesOf(row).cells ?? {}).map(([col, cell]) => [col, (cell as { raw?: unknown })?.raw ?? null]))
         }))

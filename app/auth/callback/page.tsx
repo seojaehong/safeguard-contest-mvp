@@ -15,9 +15,7 @@ export default function AuthCallbackPage() {
           <strong>safeclaw/<em>os</em></strong>
         </a>
         <nav aria-label="로그인 보조 메뉴">
-          <a href="/workspace">작업공간</a>
-          <a href="/settings/ai-connect">내 AI 연결</a>
-          <a href="/ops/api">API 상태</a>
+          <a href="/tools/risk-ledger">위험성평가</a>
         </nav>
       </header>
       <AuthCallbackClient />

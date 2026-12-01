@@ -10,6 +10,7 @@ import {
   resolveSafeNextPath
 } from "@/lib/auth-callback";
 import { clearStoredSafeClawUserContent } from "@/lib/current-workpack";
+import { LAUNCH_HOME } from "@/lib/launch-home";
 import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
 
 let browserClient: SupabaseClient | null = null;
@@ -31,7 +32,7 @@ export function AdminLoginPanel() {
   const [message, setMessage] = useState("관리자 로그인 후 문서팩, 작업자, 교육, 전파 이력을 저장합니다.");
   const [isSending, setIsSending] = useState(false);
   const [isSocialStarting, setIsSocialStarting] = useState(false);
-  const [nextPath, setNextPath] = useState("/workspace");
+  const [nextPath, setNextPath] = useState(LAUNCH_HOME);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -132,8 +133,7 @@ export function AdminLoginPanel() {
         <h1>로그인 설정이 필요합니다.</h1>
         <p>NEXT_PUBLIC_SUPABASE_URL과 NEXT_PUBLIC_SUPABASE_ANON_KEY가 없으면 브라우저 로그인 UI를 열 수 없습니다.</p>
         <div className="safeclaw-login-actions">
-          <Link href="/workspace" className="primary">비회원으로 작업공간 열기</Link>
-          <Link href="/ops/api">API 상태 확인</Link>
+          <Link href={LAUNCH_HOME} className="primary">비회원으로 위험성평가표 열기</Link>
         </div>
       </section>
     );
@@ -162,8 +162,7 @@ export function AdminLoginPanel() {
           </dl>
           <p>{message}</p>
           <div className="safeclaw-login-actions">
-            <Link href="/workspace" className="primary">작업공간 열기</Link>
-            <Link href="/archive">이력 보기</Link>
+            <Link href={LAUNCH_HOME} className="primary">위험성평가표 열기</Link>
             <button type="button" onClick={signOut}>로그아웃</button>
           </div>
         </div>
@@ -202,8 +201,7 @@ export function AdminLoginPanel() {
           </div>
           <p>{message}</p>
           <div className="safeclaw-login-actions">
-            <Link href="/workspace">비회원으로 먼저 사용</Link>
-            <Link href="/archive">저장 이력 확인</Link>
+            <Link href={LAUNCH_HOME}>비회원으로 먼저 사용</Link>
           </div>
         </div>
       )}
