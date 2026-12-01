@@ -56,6 +56,8 @@ export type DraftRow = {
   needsCheck: boolean;
   /** 고른 일에 준비된 질문이 없어 넣은 「현장 확인 필요」 행 — 질문으로 묻지 않는다 */
   placeholder?: boolean;
+  /** 화면 질문 묶음 — 여러 일에 같은 위험이면 한 번만 묻는다. 맞는 문장은 개념 ID, 바꾼 문장은 `harm:<위험 이름>`. 자리 행은 "" */
+  question: { group: string; text: string };
   fields: Partial<Record<LedgerField, string>>;
   origin: FirstTimeOrigin;
 };
@@ -181,7 +183,9 @@ export function buildFirstTimeDraft(answers: FirstTimeAnswers, suggestionsByProc
         rows.push({
           jobId,
           conceptId: item.id,
-          needsCheck: presence === "unknown",
+          // 바꾼 문장 행은 「있어요」여도 위험요인 칸이 아직 「현장에서 확인해 적어 주세요」라 확인할 곳으로 남긴다
+          needsCheck: unfit || presence === "unknown",
+          question: unfit ? { group: `harm:${harmLabel}`, text: `${harmLabel} 위험` } : { group: item.id, text: item.hazard },
           fields,
           origin: {
             kind: "first_time",
@@ -203,6 +207,7 @@ export function buildFirstTimeDraft(answers: FirstTimeAnswers, suggestionsByProc
         conceptId: NO_QUESTION_CONCEPT,
         needsCheck: true,
         placeholder: true,
+        question: { group: "", text: "" },
         fields: {
           process: job.label,
           hazard: `${job.label} — 준비된 질문이 없어요. 이 일의 위험을 현장에서 확인해 적어 주세요`

@@ -1,15 +1,16 @@
 "use client";
 // 「처음 만들어요」 — 쓰던 서식이 없는 사업장이 정해진 질문에 답해 평가표 초안을 만든다(음식점부터).
-// 한 화면에 한 질문. 답은 선택지 코드만 서버로 간다. 위험요인·대책 문장은 라이브러리 원문, 위험성 수준은 사람이 정한다.
-import { useState } from "react";
+// 위험마다 한 화면에 한 번 묻고, 여러 일에 걸친 위험은 「어느 일에서요?」로 고른다(261201 재홍님 결정).
+// 답은 선택지 코드만 서버로 간다. 위험요인·대책 문장은 라이브러리 원문, 위험성 수준은 사람이 정한다.
+import { useMemo, useState } from "react";
 import { FIRST_TIME_BUSINESSES, FIRST_TIME_JOBS, type FirstTimeBusinessId, type FirstTimeJobId } from "@/lib/risk-v0/first-time/choices";
+import { groupQuestions, presenceFromGroupAnswers, type GroupAnswer, type Presence } from "@/lib/risk-v0/first-time/questions";
 import styles from "./RiskLedgerWorkspace.module.css";
 
 type Scope = { organizationId: string; siteId: string };
 type Api = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 type Workplace = { name: string; address: string; headcount: number | null; band: "under5" | "5to49" | "50plus" | "unknown"; restaurant: boolean };
-type PreviewRow = { key: string; job: string; hazard: string; controlMeasure: string };
-type Presence = "yes" | "no" | "unknown";
+type PreviewRow = { key: string; job: string; group: string; question: string; hazard: string; controlMeasure: string };
 type Step = "biz" | "business" | "jobs" | "presence";
 
 const BAND_TEXT: Record<Workplace["band"], string> = {
@@ -34,7 +35,10 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
   const [business, setBusiness] = useState<FirstTimeBusinessId | null>(null);
   const [jobs, setJobs] = useState<FirstTimeJobId[]>([]);
   const [rows, setRows] = useState<PreviewRow[] | null>(null);
-  const [presence, setPresence] = useState<Record<string, Presence>>({});
+  const [answers, setAnswers] = useState<Record<string, GroupAnswer>>({});
+  const [qIndex, setQIndex] = useState(0);
+  // 「있어요」를 누른 뒤 「어느 일에서요?」를 고르는 중인 묶음
+  const [picking, setPicking] = useState<string[] | null>(null);
   // 이미 평가한 회차가 있으면 최초가 아니다 — 정기(기본)·수시를 고른다
   const [earlier, setEarlier] = useState(false);
   const [kind, setKind] = useState<"regular" | "ad_hoc">("regular");
@@ -75,7 +79,9 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
       const res = await api<{ rows: PreviewRow[]; hasEarlierCycles?: boolean }>("POST", "first-time-preview", { ...scope, answers: { business, jobs } });
       setRows(res.rows);
       setEarlier(Boolean(res.hasEarlierCycles));
-      setPresence({});
+      setAnswers({});
+      setQIndex(0);
+      setPicking(null);
       setStep("presence");
     });
 
@@ -84,15 +90,32 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
       if (!business) return;
       const res = await api<{ cycleId: string; cycleLabel: string; rowCount: number; needsCheck: number; excluded: number }>("POST", "first-time", {
         ...scope,
-        answers: { business, jobs, presence },
+        answers: { business, jobs, presence: presenceFromGroupAnswers(questions, answers) },
         ...(earlier ? { assessmentType: kind } : {})
       });
       const check = res.needsCheck ? ` · 현장에서 확인할 위험 ${res.needsCheck}개` : "";
       await onCreated(res.cycleId, `「${res.cycleLabel}」 초안을 만들었어요 — 위험 ${res.rowCount}개${check}. 위험성 수준과 담당·기한을 채워 주세요.`);
     });
 
-  const answered = rows ? rows.filter((r) => presence[r.key]).length : 0;
-  const byJob = rows ? [...new Set(rows.map((r) => r.job))].map((job) => ({ job, items: rows.filter((r) => r.job === job) })) : [];
+  const questions = useMemo(() => groupQuestions(rows ?? []), [rows]);
+  const current = qIndex < questions.length ? questions[qIndex] : null;
+  const answered = questions.filter((q) => answers[q.group]).length;
+
+  const answer = (p: Presence) => {
+    if (!current) return;
+    if (p === "yes" && current.items.length > 1) {
+      setPicking(answers[current.group]?.keys ?? current.items.map((i) => i.key));
+      return;
+    }
+    setAnswers((all) => ({ ...all, [current.group]: { presence: p } }));
+    setQIndex((i) => i + 1);
+  };
+  const confirmPick = () => {
+    if (!current || !picking) return;
+    setAnswers((all) => ({ ...all, [current.group]: { presence: "yes", keys: picking } }));
+    setPicking(null);
+    setQIndex((i) => i + 1);
+  };
 
   return (
     <section className={styles.block} data-testid="risk-first-time">
@@ -167,30 +190,54 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
 
       {step === "presence" && rows ? (
         <div>
-          <h3>우리 가게에 이런 위험이 있나요?</h3>
-          <p className={styles.muted}>
-            {rows.length}개 중 {answered}개 답함. 답하지 않은 위험은 「모르겠어요」로 넣고, 점검에서 현장 확인할 곳으로 다시 알려 드려요.
+          <p className={styles.muted} data-testid="first-time-progress">
+            질문 {Math.min(qIndex + 1, questions.length)} / {questions.length} · {answered}개 답함
           </p>
-          {byJob.map(({ job, items }) => (
-            <div key={job}>
-              <h4>{job}</h4>
-              <ul>
-                {items.map((r) => (
-                  <li key={r.key}>
-                    <span>{r.hazard}</span>
-                    <span className={styles.bar} role="group" aria-label={r.hazard}>
-                      {(Object.keys(PRESENCE_TEXT) as Presence[]).map((p) => (
-                        <button key={p} type="button" aria-pressed={presence[r.key] === p} onClick={() => setPresence((all) => ({ ...all, [r.key]: p }))} disabled={disabled}>
-                          {PRESENCE_TEXT[p]}
-                        </button>
-                      ))}
-                    </span>
-                  </li>
+          {current && !picking ? (
+            <div>
+              <h3>우리 가게에 이런 위험이 있나요?</h3>
+              <p>{current.text}</p>
+              <p className={styles.muted}>이 위험이 나오는 일: {current.items.map((i) => i.job).join(" · ")}</p>
+              <div className={styles.bar} role="group" aria-label={current.text}>
+                {(Object.keys(PRESENCE_TEXT) as Presence[]).map((p) => (
+                  <button key={p} type="button" aria-pressed={answers[current.group]?.presence === p} onClick={() => answer(p)} disabled={disabled}>
+                    {PRESENCE_TEXT[p]}
+                  </button>
                 ))}
-              </ul>
+              </div>
             </div>
-          ))}
-          {earlier ? (
+          ) : null}
+          {current && picking ? (
+            <div>
+              <h3>어느 일에서요?</h3>
+              <p>{current.text}</p>
+              <div className={styles.bar}>
+                {current.items.map((i) => (
+                  <label key={i.key} className={styles.check}>
+                    <input
+                      type="checkbox"
+                      checked={picking.includes(i.key)}
+                      onChange={(e) => setPicking((all) => (all ? (e.target.checked ? [...all, i.key] : all.filter((k) => k !== i.key)) : all))}
+                      disabled={disabled}
+                    />
+                    <span>{i.job}</span>
+                  </label>
+                ))}
+              </div>
+              <p className={styles.muted}>하나도 고르지 않으면 모든 일에 있다고 넣어요.</p>
+              <div className={styles.bar}>
+                <button type="button" onClick={() => setPicking(null)} disabled={disabled}>취소</button>
+                <button type="button" onClick={confirmPick} disabled={disabled}>다음</button>
+              </div>
+            </div>
+          ) : null}
+          {!current ? (
+            <div>
+              <h3>질문을 다 봤어요</h3>
+              <p className={styles.muted}>답하지 않은 위험은 「모르겠어요」로 넣고, 점검에서 현장 확인할 곳으로 다시 알려 드려요.</p>
+            </div>
+          ) : null}
+          {earlier && !current ? (
             <div>
               <p className={styles.muted}>이 사업장은 전에 위험성평가를 한 적이 있어요. 이번 평가의 종류를 골라 주세요.</p>
               <div className={styles.bar}>
@@ -200,8 +247,14 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
             </div>
           ) : null}
           <div className={styles.bar}>
-            <button type="button" onClick={() => setStep("jobs")} disabled={disabled}>이전</button>
-            <button type="button" onClick={create} disabled={disabled || rows.length === 0} data-testid="first-time-create">평가표 만들기</button>
+            <button type="button" onClick={() => (picking ? setPicking(null) : qIndex > 0 ? setQIndex((i) => i - 1) : setStep("jobs"))} disabled={disabled}>이전</button>
+            {current ? (
+              <button type="button" onClick={() => (earlier ? setQIndex(questions.length) : create())} disabled={disabled || rows.length === 0}>
+                남은 질문은 「모르겠어요」로 두고 바로 만들기
+              </button>
+            ) : (
+              <button type="button" onClick={create} disabled={disabled || rows.length === 0} data-testid="first-time-create">평가표 만들기</button>
+            )}
           </div>
         </div>
       ) : null}

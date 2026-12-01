@@ -155,7 +155,38 @@ describe("처음 만들어요 — 음식점에 맞지 않는 문장은 바꾸되
     expect(() => buildFirstTimeDraft({ business: "korean", jobs: ["waste"], presence: { ["waste:" + waste[0].conceptId]: "no" } }, mixed)).toThrow(FirstTimeInputError);
   });
 
+  it("맞지 않는 문장 대신 넣은 행은 「있어요」라고 답해도 현장 확인할 곳으로 남는다(위험요인 칸이 아직 빈 문장이다)", () => {
+    const draft = buildFirstTimeDraft({ business: "korean", jobs: ["delivery"], presence: { "delivery:C-TRAFFIC-NONE-GENERAL": "yes" } }, mixed);
+    expect(draft.rows[0].needsCheck).toBe(true);
+    expect(draft.rows[0].origin.presence).toBe("yes");
+  });
+
   it("질문 목록 판을 올렸다(PR #144 이후 질문이 바뀌었다)", () => {
     expect(RESTAURANT_QSET.version).toBe("qset-restaurant-v1");
+  });
+});
+
+describe("처음 만들어요 — 위험마다 한 번 묻기(261201 재홍님 결정)", () => {
+  const multi = new Map<string, HazardSuggestion[]>([
+    ["T07285", [item("C-A", "냉장고 문에 손 끼임"), item("C-MSD-NONE-GENERAL", "부품 상자 들기", { harm: { code: "MSD", label: "근골격계" } })]],
+    ["T07287", [item("C-A", "냉장고 문에 손 끼임"), item("C-C", "뜨거운 국물에 화상")]],
+    ["T07288", [item("C-MSD-NONE-GENERAL", "부품 상자 들기", { harm: { code: "MSD", label: "근골격계" } })]]
+  ]);
+
+  it("여러 일에 같은 위험이 있으면 같은 질문 묶음으로 묶는다 — 맞는 문장은 개념, 바꾼 문장은 위험 이름 기준", () => {
+    const draft = buildFirstTimeDraft({ business: "korean", jobs: ["storage", "cooking", "serving"], presence: {} }, multi);
+    const q = draft.rows.map((r) => [r.jobId, r.question.group, r.question.text]);
+    expect(q).toEqual([
+      ["storage", "C-A", "냉장고 문에 손 끼임"],
+      ["storage", "harm:근골격계", "근골격계 위험"],
+      ["cooking", "C-A", "냉장고 문에 손 끼임"],
+      ["cooking", "C-C", "뜨거운 국물에 화상"],
+      ["serving", "harm:근골격계", "근골격계 위험"]
+    ]);
+  });
+
+  it("자리 행은 질문 묶음이 없다", () => {
+    const draft = buildFirstTimeDraft({ business: "korean", jobs: ["waste"], presence: {} }, multi);
+    expect(draft.rows[0].question.group).toBe("");
   });
 });
