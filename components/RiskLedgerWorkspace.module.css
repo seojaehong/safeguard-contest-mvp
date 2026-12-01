@@ -1078,3 +1078,74 @@
     font-size: 12px;
   }
 }
+
+/* ── 261202 고치기 화면 휴대폰 카드 — PC 는 표, 휴대폰은 줄마다 카드 한 장 ── */
+.fixCards {
+  display: none;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wrap .rowCard {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  width: 100%;
+  min-height: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--radius-md, 12px);
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+}
+
+.wrap .rowCard:hover {
+  border-color: var(--sign-blue);
+}
+
+.rowCard strong {
+  font-size: 15px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.rowCardMeta {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.rowCardTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rowCardTags > span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--desk);
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.rowCardTags > .rowCardTodo {
+  background: var(--sign-yellow-soft);
+  color: var(--sign-yellow);
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .fixTable {
+    display: none;
+  }
+
+  .fixCards {
+    display: grid;
+  }
+}

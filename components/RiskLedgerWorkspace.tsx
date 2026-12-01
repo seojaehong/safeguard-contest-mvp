@@ -239,6 +239,14 @@ export function RiskLedgerWorkspace() {
   const [entryChoice, setEntryChoice] = useState<"upload" | "new" | null>(null);
   const jumpRow = useRef<string | null>(null);
   const [draftVersion, setDraftVersion] = useState(0);
+  /** 고치기 화면에서 그 줄 편집기를 열고 그리로 간다(휴대폰 카드·결과 카드 공용) */
+  function openRowEditor(id: string) {
+    const row = document.getElementById(`risk-edit-${id}`);
+    const editor = row?.querySelector("details");
+    if (editor) editor.open = true;
+    row?.scrollIntoView({ block: "start", behavior: "smooth" });
+    row?.focus({ preventScroll: true });
+  }
   useEffect(() => {
     if (activeStep === "fix" && jumpRow.current) {
       const row = document.getElementById(`risk-edit-${jumpRow.current}`);
@@ -1062,7 +1070,23 @@ export function RiskLedgerWorkspace() {
                     할 일: 줄마다 위험성(상·중·하)·담당자·완료 예정일을 정하고, 허용할 수 있는지 고르세요. 아래 「행별 담당·기한·개선 후 위험성」에서 한 줄씩 저장합니다.
                   </p>
                 ) : null}
-                <div className={`${styles.scroll} ${styles.tall}`}>
+                {/* 휴대폰: 표 대신 줄마다 카드 한 장 — 안 정한 줄을 먼저, 누르면 그 줄 편집기(261202 재홍님 「옆으로 넘친다」) */}
+                <ul className={styles.fixCards} data-testid="fix-cards">
+                  {[...assessments.entries()].sort(([, x], [, y]) => Number(!needsDecision(x)) - Number(!needsDecision(y))).map(([i, a]) => (
+                    <li key={a.id}>
+                      <button type="button" className={styles.rowCard} onClick={() => openRowEditor(a.id)} disabled={Boolean(busy)}>
+                        <span className={styles.rowCardMeta}>{rowLabel(a.anchorRow, i + 1)} · {[a.fields.process, a.fields.task].filter(Boolean).join(" · ") || "작업 미기재"}</span>
+                        <strong>{a.fields.hazard || "위험요인 미기재"}</strong>
+                        <span className={styles.rowCardTags}>
+                          <span>위험성 {cellText(a.scale.riskLevel) || "—"}</span>
+                          <span>담당 {a.fields.owner || "—"}</span>
+                          {needsDecision(a) && !confirmed ? <span className={styles.rowCardTodo}>정할 것</span> : null}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <div className={`${styles.scroll} ${styles.tall} ${styles.fixTable}`}>
                   <table className={styles.table}>
                     <thead><tr><th>행</th><th>작업</th><th>유해·위험요인</th><th>감소대책</th><th>위험성</th><th>허용 여부</th><th>담당자</th>{confirmed ? <th>위험요인 ID</th> : null}</tr></thead>
                     <tbody>
@@ -1418,4 +1442,10 @@ function FormExamples() {
       <p className={styles.muted}>한글·파워포인트에 만든 표는 엑셀에 붙여 넣어 xlsx 로 저장한 뒤 올려 주십시오.</p>
     </details>
   );
+}
+
+/** 고치기 카드 — 위험성·허용 여부·담당 중 하나라도 비었으면 「정할 것」 */
+function needsDecision(a: { scale: { riskLevel?: unknown }; acceptable?: string | null; fields: { owner?: string | null } }): boolean {
+  const level = a.scale.riskLevel;
+  return level === undefined || level === null || level === "" || !a.acceptable || a.acceptable === "unknown" || !a.fields.owner;
 }
