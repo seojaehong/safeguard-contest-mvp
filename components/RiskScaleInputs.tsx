@@ -11,6 +11,7 @@ import { splitHierarchyMeasures, type StagedMeasure } from "@/lib/risk-v0/multi-
 
 import { ACCEPTABLE_OPTIONS, acceptableLabel } from "@/lib/risk-v0/result-view";
 import type { RiskV0Acceptable } from "@/lib/risk-v0/row";
+import { recommendedReason } from "@/lib/risk-v0/recommended-reason";
 import { rowLabel } from "@/lib/risk-v0/row-label";
 import styles from "./RiskLedgerWorkspace.module.css";
 
@@ -226,7 +227,11 @@ export function ScalePicker(props: { label: string; options: ScaleOptions | null
 // ── 행별 입력칸 ─────────────────────────────────────────────
 
 export type OpsValues = { who?: string; needsImprovement?: "yes" | "no" | null };
-export type RiskRow = { id: string; anchorRow: number | null; scaleId: string | null; fields: Record<string, string>; scale: Record<string, unknown>; ops?: OpsValues };
+export type RiskRow = {
+  id: string; anchorRow: number | null; scaleId: string | null; fields: Record<string, string>; scale: Record<string, unknown>; ops?: OpsValues;
+  /** 처음 만든 평가표의 추천값(261201) — 지금 값과 같으면 이유 한 줄을 보인다 */
+  recommended?: { riskLevel: string; severity: number } | null;
+};
 export type RiskSave = { scale: Record<string, unknown>; fields: Record<string, string>; ops?: OpsValues };
 
 const txt = (v: unknown) => (v === null || v === undefined ? "" : String(v));
@@ -337,6 +342,9 @@ export function RowRiskEditor(props: { row: RiskRow; order: number; scale: Scale
                 </select>
               </label>
               {grade && grade !== draft[p.r] ? <span className={styles.muted}>등급 {grade}</span> : null}
+              {p.key === "before" && row.recommended && draft[p.r] === row.recommended.riskLevel ? (
+                <span className={styles.muted} data-testid="recommended-reason">{recommendedReason(row.recommended.riskLevel, row.recommended.severity)}</span>
+              ) : null}
               {scale && withinBoundary(scale, values) !== null ? <span className={styles.muted}>{withinBoundary(scale, values) ? "허용 경계 안(참고)" : "허용 경계 밖(참고)"}</span> : null}
             </div>
           );

@@ -202,5 +202,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "런칭 화면만 남기기(첫 화면·로그인 뒤 이동 = 위험성평가표, 왼쪽 메뉴 = 위험성평가 하나, 예전 화면은 주소만 유지). 전체 화면 브라우저 매트릭스는 이전 메뉴를 기준으로 한다.",
     "recordedAt": "2026-12-01"
+  },
+  {
+    "sourceIdentity": "f7ef4dbd3022659af905f515fd965e86689c0a7506566d91047ac15f0523d129",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처음 만든 평가표 추천값(위험성 상·중·하·허용 여부)과 고치기 화면의 추천 이유 한 줄 + 런칭 메뉴(로그인 뒤 화면). 전체 화면 브라우저 매트릭스는 이전 화면을 기준으로 한다.",
+    "recordedAt": "2026-12-01"
   }
 ]

@@ -59,6 +59,8 @@ export type QualityRowInput = {
   scale: Partial<Record<ScaleAxis, XlsxRaw>>;
   /** 처음 만들어요 초안 행 중 「모르겠음」·미답(raw_values.origin.presence = unknown) */
   needsFieldCheck?: boolean;
+  /** 처음 만든 평가표에 넣은 추천값(raw_values.origin.recommended) — 지금 값과 같으면 사람 확인 전 */
+  recommended?: { riskLevel: XlsxRaw; acceptable: "acceptable" | "unacceptable" } | null;
 };
 export type QualityActionInput = {
   id: string;
@@ -115,6 +117,7 @@ export const QUALITY_RULE_IDS = [
   "RQ-R13", // 감소대책 뒤 개선 후 위험성이 여전히 허용 기준 밖(척도 허용 경계, 경계 없는 척도는 서식이 허용으로 표시한 최고 점수)
   "RQ-R14", // 처음 만들어요에서 「있는지 모르겠음」으로 답했거나 답하지 않은 위험 — 현장 확인 필요
   "RQ-R15", // 공종 또는 작업 칸 빈칸(분류 확인)
+  "RQ-R16", // 처음 만든 평가표의 추천 위험성·허용 여부를 아직 확인하지 않음(값이 추천값 그대로, 261201)
   // ── 내용 점검(quality-content.ts) — 전부 warning·근거 없음. content 를 줄 때만 돈다 ──
   "RQ-Q01", // 업종·공정에서 흔한 재해형태가 서식에 없음(누락 후보, 회차 1건)
   "RQ-Q02", // 중대성이 높게 잡히는 재해형태인데 중대성이 척도 아래쪽(과소평가 의심)
@@ -359,6 +362,9 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
       // 세부작업은 나눠 적을 때만 쓰는 칸이라 빈칸을 경고하지 않는다(공종·작업만)
       const missing = TASK_CLASS_FIELDS.filter((key) => key !== "taskDetail" && blank(row.fields[key]));
       if (missing.length) add("RQ-R15", "warning", target, `${where}의 ${missing.map((key) => TASK_CLASSIFICATION[key]).join("·")} 칸이 비어 있습니다. 분류 확인 필요`, [], missing[0]);
+    }
+    if (row.recommended && String(row.scale.riskLevel ?? "") === String(row.recommended.riskLevel) && row.acceptable === row.recommended.acceptable) {
+      add("RQ-R16", "warning", target, `${where}: 위험성 「${String(row.recommended.riskLevel)}」·허용 여부가 추천값 그대로입니다. 현장 사정에 맞는지 확인 필요`, [], "riskLevel");
     }
     if (row.needsFieldCheck) add("RQ-R14", "warning", target, `${where}: 「${String(row.fields.hazard ?? "").slice(0, 40)}」 위험이 실제로 있는지 아직 모릅니다. 현장에서 확인 필요`, [], "hazard");
     if (row.acceptable === "unknown") add("RQ-R09", "warning", target, `${where}: 허용 가능 여부가 정해지지 않았습니다. 확인 필요`);
