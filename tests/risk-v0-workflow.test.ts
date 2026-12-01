@@ -60,7 +60,7 @@ describe("workspace step wiring", () => {
       ruleId: "RQ-X", level: "warning", message: "담당자를 확인해 주세요.", basis: [],
       target: { kind: "row", assessmentId, anchorRow: null, hazardId: null },
     })) });
-    expect(cards[0]).toMatchObject({ editRows: [{ id: "one", label: "추가행" }, { id: "two", label: "추가행" }] });
+    expect(cards[0]).toMatchObject({ editRows: [{ id: "one", label: "새 행" }, { id: "two", label: "새 행" }] });
   });
 
   it("wires 「처음 만들어요」 to the question flow and a standard download, and sends the sample to upload", () => {

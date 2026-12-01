@@ -4,6 +4,7 @@
 import { AXIS_LABEL, isContentFinding, type QualityFinding } from "@/lib/risk-v0/quality";
 import type { CycleRow } from "@/lib/risk-v0/ledger-store";
 import type { RiskV0Acceptable } from "@/lib/risk-v0/row";
+import { rowLabel } from "@/lib/risk-v0/row-label";
 import { columnReading, LEDGER_FIELDS, SCALE_AXES, type LedgerField, type ScaleAxis, type TargetKey } from "@/lib/risk-v0/sheet-binding";
 
 const FIELD_LABEL: Record<LedgerField, string> = {
@@ -273,8 +274,15 @@ export type ResultCard = {
  * 점검 결과 → 카드. 행 결과는 규칙·단계·칸·문장이 같으면 카드 하나로 묶는다(AIR 서식의 R09·R02 행마다 반복).
  * 순서는 단계(꼭 고칠 것 → 확인해 볼 것 → 참고), 같은 단계 안은 들어온 순서.
  */
-export function buildResultCards(input: { findings: readonly CardFinding[]; notes?: readonly CardNote[]; placeFor?: (finding: CardFinding) => FindingPlace | null }): ResultCard[] {
+export function buildResultCards(input: {
+  findings: readonly CardFinding[];
+  notes?: readonly CardNote[];
+  placeFor?: (finding: CardFinding) => FindingPlace | null;
+  /** 원본 행이 없는 행(처음 만들어요·직접 추가)의 표 순서 — 「N번」 이름에 쓴다 */
+  orderOf?: (assessmentId: string) => number | null;
+}): ResultCard[] {
   const placeFor = input.placeFor ?? (() => null);
+  const orderOf = input.orderOf ?? (() => null);
   const cards: (ResultCard & { order: number })[] = [];
   const groups = new Map<string, ResultCard>();
   input.findings.forEach((f, order) => {
@@ -282,7 +290,7 @@ export function buildResultCards(input: { findings: readonly CardFinding[]; note
     const place = placeFor(f);
     const base = { tier: resultTier(f), text, basis: f.basis.map((b) => b.ref), content: isContentFinding(f), fromFile: f.evidence === "file" };
     const editRows = f.target.kind !== "cycle" && f.target.assessmentId
-      ? [{ id: f.target.assessmentId, label: place?.label ?? (f.target.kind === "row" && f.target.anchorRow !== null ? `${f.target.anchorRow}행` : f.target.kind === "row" ? "추가행" : "대상 행") }]
+      ? [{ id: f.target.assessmentId, label: place?.label ?? (f.target.kind === "row" ? rowLabel(f.target.anchorRow, orderOf(f.target.assessmentId)) : "대상 행") }]
       : [];
     if (f.target.kind === "row") {
       const groupKey = [f.ruleId, f.level, f.field ?? "", text].join("|");

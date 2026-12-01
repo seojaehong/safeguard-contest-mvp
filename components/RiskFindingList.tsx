@@ -79,9 +79,9 @@ function ResultCardItem({ card, onShow, onEdit }: { card: ResultCard } & CardAct
       {onEdit && editRows.length > 1 ? (
         <details className={styles.groupRows}>
           <summary>고칠 행 선택</summary>
-          <ul>{editRows.map(({ id, label }, index) => (
+          <ul>{editRows.map(({ id, label }) => (
             <li key={id}><button type="button" className={styles.quiet} onClick={() => onEdit(id)}>
-              {label === "추가행" ? `추가행 ${index + 1}` : label} 고치기
+              {label} 고치기
             </button></li>
           ))}</ul>
         </details>
