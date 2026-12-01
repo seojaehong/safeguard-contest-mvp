@@ -875,7 +875,7 @@ export function RiskLedgerWorkspace() {
             </section>
           </div>
           <div id="risk-step-review" hidden={activeStep !== "review"}>
-            <h2 tabIndex={-1} ref={activeStep === "review" ? stepHeading : undefined}>평가표 확인</h2>
+            <h2 className={styles.stepTitle} tabIndex={-1} ref={activeStep === "review" ? stepHeading : undefined}>평가표 확인</h2>
             {pendingSource && registered && proposal && rows ? (
               <section className={styles.block}>
                 <h3>시트·영역·열 확인</h3>
@@ -970,7 +970,7 @@ export function RiskLedgerWorkspace() {
             ) : null}
           </div>
           <div id="risk-step-results" hidden={activeStep !== "results"}>
-            <h2 tabIndex={-1} ref={activeStep === "results" ? stepHeading : undefined}>점검 결과</h2>
+            <h2 className={styles.stepTitle} tabIndex={-1} ref={activeStep === "results" ? stepHeading : undefined}>점검 결과</h2>
             {cycle && quality ? (
               <section className={styles.block} data-testid="risk-quality">
                 <p className={styles.muted}>
@@ -1010,7 +1010,7 @@ export function RiskLedgerWorkspace() {
             </div>
           </div>
           <div id="risk-step-fix" hidden={activeStep !== "fix"} key={draftVersion}>
-            <h2 tabIndex={-1} ref={activeStep === "fix" ? stepHeading : undefined}>고치기</h2>
+            <h2 className={styles.stepTitle} tabIndex={-1} ref={activeStep === "fix" ? stepHeading : undefined}>고치기</h2>
             {hasResult ? (
               <details className={styles.examples}>
                 <summary>회차 설정</summary>
@@ -1190,7 +1190,7 @@ export function RiskLedgerWorkspace() {
             <button type="button" onClick={() => setActiveStep("finish")} disabled={Boolean(busy)}>확정·내려받기로</button>
           </div>
           <div id="risk-step-finish" hidden={activeStep !== "finish"}>
-            <h2 tabIndex={-1} ref={activeStep === "finish" ? stepHeading : undefined}>확정·내려받기</h2>
+            <h2 className={styles.stepTitle} tabIndex={-1} ref={activeStep === "finish" ? stepHeading : undefined}>확정·내려받기</h2>
             {cycle ? (
               <section className={styles.block} data-testid="risk-records">
                 <h2>근로자 참여·공유 기록</h2>

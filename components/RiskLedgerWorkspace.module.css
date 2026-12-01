@@ -325,6 +325,15 @@
   overflow-y: auto;
 }
 
+/* 261201 눈검수: 행 번호 칸이 「추가」를 한 글자씩 꺾고 「담당자」가 「담당/자」로 갈렸다 */
+.table th {
+  white-space: nowrap;
+}
+
+.table td:first-child {
+  white-space: nowrap;
+}
+
 .tall thead th {
   position: sticky;
   top: 0;
@@ -839,4 +848,14 @@
 
 .block button[aria-pressed="true"]::before {
   content: "✓ ";
+}
+
+/* 단계 제목은 화면 낭독기 이동용으로만 포커스를 받는다 — 마우스 사용자에게 테두리를 늘 그리지 않는다(261201 눈검수) */
+.stepTitle:focus {
+  outline: none;
+}
+
+.stepTitle:focus-visible {
+  outline: 2px solid var(--sign-blue);
+  outline-offset: 4px;
 }

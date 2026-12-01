@@ -19,10 +19,10 @@ export default function RiskLedgerPage() {
   return (
     <SafeClawModuleShell
       eyebrow="위험성평가"
-      title="회사에서 쓰던 위험성평가표를 점검합니다."
-      description="쓰던 위험성평가 서식(xlsx)을 그대로 올리면 확인할 칸을 점검하고, 확정 뒤 같은 서식으로 다시 내려받습니다."
+      title="위험성평가표를 처음 만들거나, 쓰던 표를 점검합니다."
+      description="질문에 답해 새로 만들거나, 쓰던 서식(xlsx)을 올려 고칠 칸을 점검받습니다. 확정하면 같은 서식으로 내려받습니다."
       status="partial"
-      mappedTo="서식 올리기 · 연결 확인 · 평가표 저장 · 같은 서식 내려받기 · 재업로드 ID 매칭"
+      mappedTo="새로 만들기 · 서식 올리기 · 점검 · 고치기 · 내려받기"
       activeHref="/tools/risk-ledger"
     >
       <section className="safeclaw-module-panel">
