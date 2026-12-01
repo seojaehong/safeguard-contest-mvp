@@ -108,3 +108,14 @@ describe("처음 만들어요 — 답 → 초안", () => {
     expect(() => buildFirstTimeDraft({ ...base, jobs: ["mining" as never] }, byProc)).toThrow();
   });
 });
+
+describe("처음 만들어요 — 음식점에 맞지 않는 문장 거름(261201 운영 드라이런)", () => {
+  it("곤돌라·원목·지게차처럼 제조·건설 대표 문장을 가진 개념은 질문·초안에 내지 않는다", () => {
+    const mixed = new Map<string, HazardSuggestion[]>([
+      ["T07285", [item("C-FALL_HEIGHT-LIFT-GENERAL", "곤돌라·리프트 운반구에 타거나"), item("C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING", "화물차에서 원목 묶음을"), item("C-A", "냉장고 문에 손 끼임")]]
+    ]);
+    const draft = buildFirstTimeDraft({ business: "korean", jobs: ["storage"], presence: {} }, mixed);
+    const hazards = draft.rows.map((r) => r.fields.hazard);
+    expect(hazards).toEqual(["냉장고 문에 손 끼임"]);
+  });
+});

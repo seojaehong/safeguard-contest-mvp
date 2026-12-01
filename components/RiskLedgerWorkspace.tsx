@@ -974,7 +974,7 @@ export function RiskLedgerWorkspace() {
             {cycle && quality ? (
               <section className={styles.block} data-testid="risk-quality">
                 <p className={styles.muted}>
-                  규칙으로만 점검합니다. 꼭 고칠 것(필수 점검 {quality.summary.required}건)이 남으면 {quality.policy === "block" ? "확정할 수 없습니다" : "사유를 적어야 확정됩니다"}.
+                  규칙으로만 점검합니다. 꼭 고칠 것이 남으면 {quality.policy === "block" ? "확정할 수 없습니다" : "사유를 적어야 확정됩니다"}.
                   행을 짚은 카드의 문장을 누르면 해당 행을 엽니다. 「이 칸 보기」로 원본 서식의 칸을 볼 수 있습니다.
                 </p>
                 <button type="button" onClick={() => void run("quality", async () => {
@@ -1304,7 +1304,7 @@ export function RiskLedgerWorkspace() {
                     <label className={styles.field}><span>확정자</span><input value={confirmName} onChange={(e) => setConfirmName(e.target.value)} /></label>
                     {quality && quality.summary.required > 0 && quality.policy === "reason" ? (
                       <label className={styles.field}>
-                        <span>필수 점검 {quality.summary.required}건을 남긴 채 확정하는 사유</span>
+                        <span>꼭 고칠 칸 {quality.summary.required}곳을 남긴 채 확정하는 사유</span>
                         <textarea className={styles.textarea} value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} rows={2} />
                       </label>
                     ) : null}
@@ -1316,7 +1316,7 @@ export function RiskLedgerWorkspace() {
                       회차 확정(ID 발급)
                     </button>
                     {quality && quality.summary.required > 0 && quality.policy === "block" ? (
-                      <p className={styles.error}>필수 점검 {quality.summary.required}건이 남아 확정할 수 없습니다. 점검 결과의 칸을 채워 주십시오.</p>
+                      <p className={styles.error}>꼭 고칠 칸 {quality.summary.required}곳이 남아 확정할 수 없습니다. 점검 결과의 칸을 채워 주십시오.</p>
                     ) : null}
                   </div>
                 ) : null}

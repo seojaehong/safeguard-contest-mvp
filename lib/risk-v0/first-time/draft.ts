@@ -104,6 +104,34 @@ function legalText(item: HazardSuggestion): string {
   return refs.length > 0 ? `(참고) ${refs.join(" · ")}` : "";
 }
 
+/**
+ * 음식점에 맞지 않는 대표 문장을 가진 개념 — 공정 연결은 맞지만(일반 개념) 021 대표 문장이 제조·건설·돌봄 현장이라
+ * 음식점 사장님이 「있어요/없어요」를 답할 수 없다(261201 운영 드라이런: 재료 보관에 곤돌라·원목·지게차가 나옴).
+ * 음식점용 문장이 라이브러리에 생기면 이 목록에서 뺀다.
+ */
+export const RESTAURANT_UNFIT_CONCEPTS: ReadonlySet<string> = new Set([
+  "C-BURN-HOT_SURFACE-CHEM_HANDLING", // 주조 용탕
+  "C-BURN-NONE-GENERAL", // 알루미늄 용탕
+  "C-BURN-NONE-MATERIAL_HANDLING", // 산·알칼리 시약
+  "C-CAUGHT_IN-NONE-GENERAL", // 윈치 드럼
+  "C-COLLISION-STRUCTURE-GENERAL", // 파일 더미·지게차
+  "C-COLLISION-VEHICLE-GENERAL", // 덤프트럭
+  "C-CUT-HAND_TOOL-CHEM_HANDLING", // 세척 탱크 찌꺼기·드라이버
+  "C-CUT-HAND_TOOL-GENERAL", // 가죽 다듬기
+  "C-CUT-NONE-GENERAL", // 원자재 철제 밴드
+  "C-ELECTRIC-NONE-GENERAL", // 배수 펌프
+  "C-FALL_HEIGHT-LIFT-GENERAL", // 곤돌라·리프트
+  "C-MSD-NONE-CHEM_HANDLING", // 염료·약품 통
+  "C-MSD-NONE-GENERAL", // 부품 상자
+  "C-OTHER-NONE-CHEM_HANDLING", // 그라우팅 약액
+  "C-OTHER-NONE-GENERAL", // 가정 방문 돌봄
+  "C-PSYCHOSOCIAL-PERSON-CUSTOMER_SERVICE", // 상담 창구 민원인
+  "C-SLIP_TRIP-HEAVY_LOAD-MATERIAL_HANDLING", // 가설 통로
+  "C-STRUCK_FALLING-HEAVY_LOAD-GENERAL", // 천장크레인
+  "C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING", // 원목 묶음
+  "C-TRAFFIC-NONE-GENERAL" // 택배 집하장
+]);
+
 export function buildFirstTimeDraft(answers: FirstTimeAnswers, suggestionsByProc: ReadonlyMap<string, HazardSuggestion[]>): FirstTimeDraft {
   if (!isBusiness(answers.business)) throw new FirstTimeInputError("모르는 업종 선택지");
   const jobs = normalizeJobs(answers.jobs);
@@ -116,7 +144,7 @@ export function buildFirstTimeDraft(answers: FirstTimeAnswers, suggestionsByProc
     for (const proc of procCodesFor(answers.business, jobId)) {
       for (const item of suggestionsByProc.get(proc) ?? []) {
         // 초안 문장은 021 라이브러리 원문만 — 분류표 확인대기 행(「확인 중」)은 넣지 않는다
-        if (item.source !== "library" || seen.has(item.id)) continue;
+        if (item.source !== "library" || seen.has(item.id) || RESTAURANT_UNFIT_CONCEPTS.has(item.id)) continue;
         seen.add(item.id);
         const key = `${jobId}:${item.id}`;
         offered.add(key);
