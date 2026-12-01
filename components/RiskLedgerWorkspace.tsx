@@ -777,9 +777,15 @@ export function RiskLedgerWorkspace() {
         <RiskWorkflowMenu current="start" steps={steps} />
         <div id="risk-step-start">
           <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
-          <div className={styles.bar}>
-            <a className={styles.download} href={loginHref}>쓰던 서식이 있어요</a>
-            <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")}>처음 만들어요</button>
+          <div className={styles.choiceCards}>
+            <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")}>
+              <strong>처음 만들어요</strong>
+              <small>몇 가지 질문에 답하면 평가표 초안을 만들어 드려요</small>
+            </button>
+            <a href={loginHref}>
+              <strong>쓰던 서식이 있어요</strong>
+              <small>로그인하고 엑셀을 올리면 고칠 칸을 짚어 드려요</small>
+            </a>
           </div>
           {entryChoice === "new" ? (
             <p className={styles.notice} role="status">

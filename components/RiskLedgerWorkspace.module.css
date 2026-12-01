@@ -992,6 +992,7 @@
 }
 
 .wrap .choiceCards button,
+.wrap .choiceCards > a,
 .wrap .choiceCards button[aria-pressed="false"],
 .wrap .choiceCards button[aria-pressed="true"] {
   display: grid;
@@ -1008,7 +1009,12 @@
   box-shadow: none;
 }
 
-.wrap .choiceCards button:hover {
+.wrap .choiceCards > a {
+  text-decoration: none;
+}
+
+.wrap .choiceCards button:hover,
+.wrap .choiceCards > a:hover {
   border-color: var(--sign-blue);
 }
 

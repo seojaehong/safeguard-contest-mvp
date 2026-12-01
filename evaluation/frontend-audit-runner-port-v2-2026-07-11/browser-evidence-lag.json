@@ -226,5 +226,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "위험성평가 시작 화면: 가로 단계 표시(✓·번호·회색)·시작 카드 두 장(기본 선택 없음)·끌어다 놓기 칸 — 브라우저 증거는 운영 G5 캡처로 대신",
     "recordedAt": "2026-12-01"
+  },
+  {
+    "sourceIdentity": "cb98a673a77b63d81a04f142e4d70737a2c91127145b73213335d3c9d64a2217",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "비로그인 시작 카드·로그인 안내 쉬운 말·단계 「아직」 숨김 — 로컬 캡처로 확인",
+    "recordedAt": "2026-12-01"
   }
 ]

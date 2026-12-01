@@ -47,7 +47,7 @@ export function RiskWorkflowMenu({ current, steps, onStep, busy = false }: {
             <button type="button" className={current === id ? undefined : styles.quiet} aria-label={`${label} ${status}`} aria-current={current === id ? "step" : undefined} aria-controls={onStep || id === current ? `risk-step-${id}` : undefined} aria-describedby={reason ? `risk-step-reason-${reasons.indexOf(reason)}` : undefined} disabled={Boolean(reason) || busy} onClick={() => onStep?.(id)}>
               <span className={styles.stepDot} aria-hidden="true">{status === "끝남" ? "✓" : index + 1}</span>
               <span>{id === "finish" ? <>확정·<wbr />내려받기</> : label}</span>
-              <small>{status}</small>
+              {status === "아직" ? null : <small>{status}</small>}
             </button>
           </li>
         ))}

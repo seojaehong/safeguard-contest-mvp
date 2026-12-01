@@ -130,8 +130,8 @@ export function AdminLoginPanel() {
   if (!client) {
     return (
       <section className="safeclaw-login-panel" aria-label="로그인 설정 상태">
-        <h1>로그인 설정이 필요합니다.</h1>
-        <p>NEXT_PUBLIC_SUPABASE_URL과 NEXT_PUBLIC_SUPABASE_ANON_KEY가 없으면 브라우저 로그인 UI를 열 수 없습니다.</p>
+        <h1>지금은 로그인을 쓸 수 없습니다.</h1>
+        <p>잠시 뒤 다시 시도해 주세요. 로그인하지 않아도 위험성평가표는 먼저 써 볼 수 있습니다.</p>
         <div className="safeclaw-login-actions">
           <Link href={LAUNCH_HOME} className="primary">비회원으로 위험성평가표 열기</Link>
         </div>
