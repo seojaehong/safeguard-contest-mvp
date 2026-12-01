@@ -246,6 +246,14 @@ describe("품질 점검(FR-12) — 결정적 규칙", () => {
     for (const id of ["RQ-C03", "RQ-P02", "RQ-S01", "RQ-R05", "RQ-R06", "RQ-R07", "RQ-R08", "RQ-R09"] as const) expect(level.get(id)).toBe("warning");
   });
 
+  it("참여 인원 0명 기록은 근로자 참여로 세지 않는다(261201 interrogate — 0명 한 건으로 RQ-P01 이 꺼졌다)", () => {
+    const input = clean();
+    input.participation = input.participation.map((p) => ({ ...p, participantCount: 0 }));
+    expect(ids(input).has("RQ-P01")).toBe(true);
+    input.participation[0].participantCount = 2;
+    expect(ids(input).has("RQ-P01")).toBe(false);
+  });
+
   it("조치 행이 없으면 원장 칸 기한(점 표기 포함)·완료일로 기한 경과를 본다", () => {
     const input = clean();
     input.actions = [];

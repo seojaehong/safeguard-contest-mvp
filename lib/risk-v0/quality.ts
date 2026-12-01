@@ -69,7 +69,8 @@ export type QualityActionInput = {
   dueOn: string | null;
   status: string;
 };
-export type QualityParticipationInput = { stage: string; method: string; walkthroughExceptionReason: string | null; workerRepRequested: boolean | null };
+/** participantCount 0 인 기록은 참여로 세지 않는다(없으면 옛 호출 — 센다) */
+export type QualityParticipationInput = { stage: string; method: string; walkthroughExceptionReason: string | null; workerRepRequested: boolean | null; participantCount?: number };
 export type QualitySharingInput = { timing: string; forNewOrChangedWorkers: boolean };
 
 export type QualityInput = {
@@ -320,17 +321,18 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     add("RQ-C04", "warning", cycle, "비정형 작업으로 표시한 행이 없습니다. 청소·수리처럼 평소와 다른 작업이 있는지 확인 필요");
   }
 
-  // ── 참여 ──
-  if (input.participation.length === 0) {
+  // ── 참여 ── 참여 인원 0명 기록은 참여가 아니다
+  const participation = input.participation.filter((p) => p.participantCount === undefined || p.participantCount > 0);
+  if (participation.length === 0) {
     add("RQ-P01", "required", cycle, "근로자 참여 기록이 없습니다. 확인 필요", [B.record37_4, B.participation6]);
   } else {
     for (const stage of PARTICIPATION_STAGES) {
-      if (!input.participation.some((p) => p.stage === stage.key)) add("RQ-P02", "warning", cycle, `「${stage.label}」 단계의 근로자 참여 기록이 없습니다. 확인 필요`, [B.participation6]);
+      if (!participation.some((p) => p.stage === stage.key)) add("RQ-P02", "warning", cycle, `「${stage.label}」 단계의 근로자 참여 기록이 없습니다. 확인 필요`, [B.participation6]);
     }
-    const walk = input.participation.some((p) => p.method === "site_walkthrough");
-    const excused = input.participation.some((p) => !blank(p.walkthroughExceptionReason));
+    const walk = participation.some((p) => p.method === "site_walkthrough");
+    const excused = participation.some((p) => !blank(p.walkthroughExceptionReason));
     if (!walk && !excused) add("RQ-P03", "warning", cycle, "사업장 순회 점검 참여 기록도, 순회 점검을 못 한 사정도 없습니다. 확인 필요", [B.walkthrough37_2]);
-    if (input.participation.every((p) => p.workerRepRequested === null)) add("RQ-P04", "warning", cycle, "근로자대표의 참여 요구 여부가 기록되지 않았습니다. 확인 필요", [B.workerRep36_3, B.record37_4]);
+    if (participation.every((p) => p.workerRepRequested === null)) add("RQ-P04", "warning", cycle, "근로자대표의 참여 요구 여부가 기록되지 않았습니다. 확인 필요", [B.workerRep36_3, B.record37_4]);
   }
 
   // ── 공유 ──

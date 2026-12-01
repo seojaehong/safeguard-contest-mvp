@@ -20,7 +20,7 @@ export type FirstTimeAnswers = {
 
 /** 공정 코드는 내부 연결용이다. 화면에는 우리 이름(label)만 낸다(021 원칙 ②). 순서 = 질문 목록 순서(고정) */
 export const RESTAURANT_QSET = {
-  version: "qset-restaurant-v0",
+  version: "qset-restaurant-v1",
   businesses: Object.fromEntries(FIRST_TIME_BUSINESSES.map((b) => [b.id, { label: b.label }])) as Record<BusinessKind, { label: string }>,
   jobs: [
     { id: "storage", label: jobLabel("storage"), proc: { korean: "T07285", chinese: "T07278" } },
@@ -54,6 +54,8 @@ export type DraftRow = {
   conceptId: string;
   /** 「모르겠음」이거나 답하지 않은 행 — 점검의 확인할 곳 */
   needsCheck: boolean;
+  /** 고른 일에 준비된 질문이 없어 넣은 「현장 확인 필요」 행 — 질문으로 묻지 않는다 */
+  placeholder?: boolean;
   fields: Partial<Record<LedgerField, string>>;
   origin: FirstTimeOrigin;
 };
@@ -61,6 +63,9 @@ export type DraftRow = {
 export type FirstTimeDraft = { qsetVersion: string; business: BusinessKind; jobs: JobId[]; rows: DraftRow[]; excluded: number };
 
 export class FirstTimeInputError extends Error {}
+
+/** 준비된 질문이 없는 일의 자리 행 개념 ID(라이브러리에 없는 값) */
+export const NO_QUESTION_CONCEPT = "C-NO-QUESTION";
 
 function isBusiness(value: unknown): value is BusinessKind {
   return typeof value === "string" && Object.hasOwn(RESTAURANT_QSET.businesses, value);
@@ -108,6 +113,9 @@ function legalText(item: HazardSuggestion): string {
  * 음식점에 맞지 않는 대표 문장을 가진 개념 — 공정 연결은 맞지만(일반 개념) 021 대표 문장이 제조·건설·돌봄 현장이라
  * 음식점 사장님이 「있어요/없어요」를 답할 수 없다(261201 운영 드라이런: 재료 보관에 곤돌라·원목·지게차가 나옴).
  * 음식점용 문장이 라이브러리에 생기면 이 목록에서 뺀다.
+ *
+ * 위험 자체는 빼지 않는다(261201 interrogate 3인 — 배달의 교통사고, 다듬기의 끼임 등이 통째로 사라졌다).
+ * 문장·대책·법령만 싣지 않고 「일 중 위험 이름 — 현장 확인」 행으로 묻는다.
  */
 export const RESTAURANT_UNFIT_CONCEPTS: ReadonlySet<string> = new Set([
   "C-BURN-HOT_SURFACE-CHEM_HANDLING", // 주조 용탕
@@ -141,11 +149,20 @@ export function buildFirstTimeDraft(answers: FirstTimeAnswers, suggestionsByProc
   for (const jobId of jobs) {
     const job = jobOf(jobId);
     const seen = new Set<string>();
+    const seenGeneric = new Set<string>();
+    let offeredInJob = 0;
     for (const proc of procCodesFor(answers.business, jobId)) {
       for (const item of suggestionsByProc.get(proc) ?? []) {
         // 초안 문장은 021 라이브러리 원문만 — 분류표 확인대기 행(「확인 중」)은 넣지 않는다
-        if (item.source !== "library" || seen.has(item.id) || RESTAURANT_UNFIT_CONCEPTS.has(item.id)) continue;
+        if (item.source !== "library" || seen.has(item.id)) continue;
         seen.add(item.id);
+        const unfit = RESTAURANT_UNFIT_CONCEPTS.has(item.id);
+        const harmLabel = item.harm?.label ?? "그 밖의";
+        if (unfit) {
+          if (seenGeneric.has(harmLabel)) continue;
+          seenGeneric.add(harmLabel);
+        }
+        offeredInJob += 1;
         const key = `${jobId}:${item.id}`;
         offered.add(key);
         const given = answers.presence[key];
@@ -154,14 +171,12 @@ export function buildFirstTimeDraft(answers: FirstTimeAnswers, suggestionsByProc
           excluded += 1;
           continue;
         }
-        const fields: Partial<Record<LedgerField, string>> = {
-          process: job.label,
-          hazard: item.hazard,
-          controlMeasure: item.measures.join("\n"),
-          identificationMethod: "체크리스트(정해진 질문)"
-        };
+        // 맞지 않는 문장의 대책·법령은 다른 현장의 것이라 싣지 않는다
+        const fields: Partial<Record<LedgerField, string>> = unfit
+          ? { process: job.label, hazard: `${job.label} 중 ${harmLabel} 위험 — 어떤 상황인지 현장에서 확인해 적어 주세요`, identificationMethod: "체크리스트(정해진 질문)" }
+          : { process: job.label, hazard: item.hazard, controlMeasure: item.measures.join("\n"), identificationMethod: "체크리스트(정해진 질문)" };
         if (item.harm?.label) fields.accidentType = item.harm.label;
-        const legal = legalText(item);
+        const legal = unfit ? "" : legalText(item);
         if (legal) fields.legalRequirement = legal;
         rows.push({
           jobId,
@@ -174,12 +189,35 @@ export function buildFirstTimeDraft(answers: FirstTimeAnswers, suggestionsByProc
             business: answers.business,
             jobId,
             conceptId: item.id,
-            libraryVersion: item.libraryVersion ?? null,
+            libraryVersion: unfit ? null : item.libraryVersion ?? null,
             presence,
             answered: given !== undefined
           }
         });
       }
+    }
+    // 고른 일이 조용히 사라지지 않게 — 준비된 질문이 없으면 「현장 확인 필요」 한 행을 남긴다(묻지 않으므로 offered 에 넣지 않는다)
+    if (offeredInJob === 0) {
+      rows.push({
+        jobId,
+        conceptId: NO_QUESTION_CONCEPT,
+        needsCheck: true,
+        placeholder: true,
+        fields: {
+          process: job.label,
+          hazard: `${job.label} — 준비된 질문이 없어요. 이 일의 위험을 현장에서 확인해 적어 주세요`
+        },
+        origin: {
+          kind: "first_time",
+          qsetVersion: RESTAURANT_QSET.version,
+          business: answers.business,
+          jobId,
+          conceptId: NO_QUESTION_CONCEPT,
+          libraryVersion: null,
+          presence: "unknown",
+          answered: false
+        }
+      });
     }
   }
   // 보여 주지 않은 행에 대한 답은 받지 않는다(열쇠 오타로 「없음」이 사라지는 것을 막는다)

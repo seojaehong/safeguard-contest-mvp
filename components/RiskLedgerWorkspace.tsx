@@ -823,7 +823,7 @@ export function RiskLedgerWorkspace() {
                 <button type="button" aria-pressed={entryChoice === "upload"} onClick={openOwnUpload} disabled={Boolean(busy)}>쓰던 서식이 있어요</button>
                 <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")} disabled={Boolean(busy)}>처음 만들어요</button>
               </div>
-              {entryChoice === "new" ? <RiskFirstTimeFlow scope={scope} api={(method, path, body) => call(method, path, body)} busy={Boolean(busy)} onCreated={openFirstTimeCycle} /> : null}
+              {entryChoice === "new" ? <RiskFirstTimeFlow key={scope ? `${scope.organizationId}:${scope.siteId}` : "none"} scope={scope} api={(method, path, body) => call(method, path, body)} busy={Boolean(busy)} onCreated={openFirstTimeCycle} /> : null}
               <details className={styles.examples}>
                 <summary>저장한 평가표 열기</summary>
                 <div className={styles.bar}>

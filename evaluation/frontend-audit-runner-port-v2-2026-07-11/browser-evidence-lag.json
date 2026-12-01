@@ -172,5 +172,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "위험성평가 머리 제목·설명 문구, 표 머리칸 줄바꿈 금지, 단계 제목 포커스 테두리(키보드일 때만)를 고쳤다. 전체 화면 브라우저 매트릭스는 이전 화면을 기준으로 한다.",
     "recordedAt": "2026-12-01"
+  },
+  {
+    "sourceIdentity": "391a5be87deb833ca41b9ac0856277b7ac3f748831b7024c861514246908d90a",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처음 만들어요 질문 흐름을 사업장마다 새로 시작하도록 key 만 더했다. 화면 모양은 그대로다.",
+    "recordedAt": "2026-12-01"
   }
 ]
