@@ -169,7 +169,8 @@ async function readModuleMetrics(
     const content = document.querySelector(".safeclaw-module-content > *");
     const principal = document.querySelector(".safeclaw-module-principal-command a");
     const activeNav = document.querySelector(".safeclaw-module-rail a.active");
-    if (!shell || !rail || !nav || !hero || !h1 || !content || !principal || !activeNav) {
+    // 261201 런칭 메뉴 — 숨긴 예전 화면은 왼쪽 메뉴에 활성 항목이 없다(활성 강조는 하위 메뉴가 활성인 「내 AI 연결」에서 본다 — 위험성평가표는 CI 에서 networkidle 이 오지 않는다)
+    if (!shell || !rail || !nav || !hero || !h1 || !content || !principal) {
       return {
         route: currentRoute,
         theme: currentTheme,
@@ -244,7 +245,7 @@ async function readModuleMetrics(
       principalBackground: principalStyle.backgroundColor,
       principalBorderColor: principalStyle.borderColor,
       focusOutlineColor: principalStyle.outlineColor,
-      activeNavBoxShadow: getComputedStyle(activeNav).boxShadow,
+      activeNavBoxShadow: activeNav ? getComputedStyle(activeNav).boxShadow : "",
       menuRowGap: primaryNavStyle ? Number.parseFloat(primaryNavStyle.rowGap) : null,
       menuColumnGap: primaryNavStyle ? Number.parseFloat(primaryNavStyle.columnGap) : null,
       controlHeights,
@@ -302,8 +303,8 @@ describe("module shell design regression", () => {
     const [workspaceDay, workspaceNight, moduleDay, moduleNight] = await Promise.all([
       readWorkspaceMetrics("day", viewport),
       readWorkspaceMetrics("night", viewport),
-      readModuleMetrics("/documents", viewport, { theme: "day" }),
-      readModuleMetrics("/documents", viewport, { theme: "night" })
+      readModuleMetrics("/settings/ai-connect", viewport, { theme: "day" }),
+      readModuleMetrics("/settings/ai-connect", viewport, { theme: "night" })
     ]);
     auditMetrics("workspace-desktop", [workspaceDay, workspaceNight]);
     auditMetrics("module-desktop-theme", [moduleDay, moduleNight]);

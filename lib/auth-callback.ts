@@ -1,3 +1,5 @@
+import { LAUNCH_HOME } from "./launch-home";
+
 export type AuthHashSession = {
   accessToken: string;
   refreshToken: string;
@@ -56,7 +58,7 @@ export function parseAuthHashSession(hash: string): AuthHashSession | null {
   return { accessToken, refreshToken };
 }
 
-export function resolveSafeNextPath(nextPath: string | null | undefined, fallback = "/workspace"): string {
+export function resolveSafeNextPath(nextPath: string | null | undefined, fallback = LAUNCH_HOME): string {
   if (!nextPath) return fallback;
   if (!nextPath.startsWith("/")) return fallback;
   if (nextPath.startsWith("//")) return fallback;

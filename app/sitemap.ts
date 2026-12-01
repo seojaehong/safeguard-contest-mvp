@@ -4,18 +4,10 @@ const BASE_URL = "https://www.safeclaw.kr";
 
 // 공개 페이지만 포함한다. robots.txt에서 차단한 /ops, /dryrun 및
 // 내부 운영·데모 페이지는 제외.
+// 261201 — 런칭 화면만 남긴다(예전 화면은 주소만 살아 있고 메뉴·사이트맵에서 뺀다).
 const PUBLIC_PATHS = [
   "/",
-  "/workspace",
-  "/why",
-  "/trust",
   "/privacy",
-  "/roadmap",
-  "/ask",
-  "/knowledge",
-  "/tools/leave",
-  "/tools/leave/settlement",
-  "/tools/leave/advanced",
   "/login",
 ] as const;
 
