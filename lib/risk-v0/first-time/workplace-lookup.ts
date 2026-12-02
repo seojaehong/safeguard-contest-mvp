@@ -101,7 +101,7 @@ export async function fetchWorkplaces(
   timeoutMs: number = UPSTREAM_TIMEOUT_MS,
 ): Promise<LookupResult> {
   if (!key) return { ok: false, reason: 'no-key' };
-  const url = `${API_URL}?serviceKey=${encodeURIComponent(key)}&pageNo=1&numOfRows=${PAGE_ROWS}&v_saeopjaDrno=${bizNo}`;
+  const url = `${API_URL}?serviceKey=${encodeURIComponent(rawServiceKey(key))}&pageNo=1&numOfRows=${PAGE_ROWS}&v_saeopjaDrno=${bizNo}`;
   const ctrl = new AbortController();
   const timedOut = new Promise<never>((_, reject) => {
     ctrl.signal.addEventListener('abort', () => reject(new Error('timeout')));
@@ -150,4 +150,16 @@ export function restaurantHint(industry: string | null): boolean {
   if (!industry) return false;
   if (/제조|음식료품|도매|소매/.test(industry)) return false;
   return /음식|구내식당|제과점|분식|김밥|치킨|피자|햄버거/.test(industry);
+}
+
+/** 공공데이터포털 키는 원문(Decoding)·인코딩(Encoding) 두 모양으로 발급된다. 인코딩 모양이면 원문으로 되돌려
+ *  주소에 한 번만 인코딩되게 한다(261202 운영 — 인코딩 키가 두 번 감싸져 공단이 전부 거절). */
+export function rawServiceKey(key: string): string {
+  const trimmed = key.trim();
+  if (!/%[0-9A-Fa-f]{2}/u.test(trimmed)) return trimmed;
+  try {
+    return decodeURIComponent(trimmed);
+  } catch {
+    return trimmed;
+  }
 }
