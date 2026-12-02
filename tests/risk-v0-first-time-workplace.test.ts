@@ -161,3 +161,18 @@ describe('검수 반영(261130) — 모름은 모름으로, 음식료품 제조�
     expect(out).toMatchObject({ ok: true, truncated: true });
   });
 });
+
+// 261202 운영 실측 — 공공데이터포털은 키를 원문(Decoding)·인코딩(Encoding) 두 모양으로 준다.
+// 운영 env 에 인코딩 키가 들어가 있으면 encodeURIComponent 가 한 번 더 감싸 「%2B」→「%252B」가 되고 공단이 거절했다(전부 upstream).
+describe("서비스 키 — 원문·인코딩 어느 모양이든 같은 주소", () => {
+  const raw = "abc+def/ghi==";
+  const seen: string[] = [];
+  const fake = async (url: string) => { seen.push(url); return new Response("<response><header><resultCode>00</resultCode></header><body><items></items><totalCount>0</totalCount></body></response>"); };
+  it("인코딩된 키를 넣어도 두 번 인코딩하지 않는다", async () => {
+    await fetchWorkplaces("7951601016", raw, fake);
+    await fetchWorkplaces("7951601016", encodeURIComponent(raw), fake);
+    expect(seen[0]).toContain("serviceKey=abc%2Bdef%2Fghi%3D%3D");
+    expect(seen[1]).toBe(seen[0]);
+    expect(seen[1]).not.toContain("%25");
+  });
+});
