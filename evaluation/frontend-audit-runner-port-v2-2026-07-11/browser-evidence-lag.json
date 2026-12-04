@@ -238,5 +238,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "고치기 화면 휴대폰 카드(640px 이하 표 대신 줄 카드, 정할 것 먼저) — 로그인 필요 화면이라 운영 G5 는 재홍님 휴대폰 확인",
     "recordedAt": "2026-12-01"
+  },
+  {
+    "sourceIdentity": "f85d1cc7140f89c0aadba20a0c5dae1cb5cdb653c4f3f1ba23b4d33c5663b498",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "사진 후보 제외 수와 빈 상태 문구를 변경했다. 화면 상태는 단위시험으로 확인했고 브라우저 매트릭스는 재생성하지 않았다.",
+    "recordedAt": "2026-12-04"
   }
 ]

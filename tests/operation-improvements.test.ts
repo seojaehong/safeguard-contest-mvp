@@ -8,6 +8,7 @@ import {
   buildHazardPhotoCandidates,
   buildPhotoAnalysisCandidate,
   canAcceptHazardPhotoCandidate,
+  getHazardPhotoCandidatePresentation,
   parseHazardPhotoWorkspaceResponse
 } from "@/lib/operation-improvements";
 
@@ -510,6 +511,22 @@ describe("hazard photo candidates", () => {
         text: "확정 통제",
         evidenceSourceIds: ["confirmed-reference"]
       }]
+    });
+  });
+});
+
+describe("G4 photo workspace", () => {
+  it("suppresses local cards only for exclusions and totals counts across photos", () => {
+    const parsed = parseHazardPhotoWorkspaceResponse({ ok: false, analysis: {
+      status: "failed", candidates: [], images: [{ excludedCandidateCount: 2 }, { excludedCandidateCount: 1 }, {}]
+    } }, true);
+    expect(getHazardPhotoCandidatePresentation(parsed.analysis)).toEqual({
+      useLocalCandidates: false, heading: "사진에서 확정할 후보 없음", exclusionNotice: "3개 후보는 근거 표현 문제로 제외"
+    });
+    const previous = parseHazardPhotoWorkspaceResponse({ analysis: { status: "failed", images: [{}] } }, true);
+    expect(getHazardPhotoCandidatePresentation(previous.analysis)).toMatchObject({ useLocalCandidates: true, exclusionNotice: "" });
+    expect(getHazardPhotoCandidatePresentation({ ...parsed.analysis, candidates: [{ label: "바닥 단차", detail: "통로에 턱이 보입니다." }] })).toMatchObject({
+      useLocalCandidates: false, heading: "사진 위험요인 후보", exclusionNotice: "3개 후보는 근거 표현 문제로 제외"
     });
   });
 });

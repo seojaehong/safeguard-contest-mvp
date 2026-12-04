@@ -2,13 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   analyzeHazardPhotos,
   getPhotoVisionReadiness,
-  type HazardPhotoAnalysisError,
   type HazardPhotoVisionAnalysis,
-  type HazardPhotoVisionCandidate,
   MAX_HAZARD_PHOTO_FILES,
   MAX_HAZARD_PHOTO_REQUEST_BYTES,
   MAX_HAZARD_PHOTO_TOTAL_BYTES
 } from "@/lib/photo-vision-analysis";
+import { partialAnalysisMessage, publicPhotoAnalysis } from "@/lib/photo-vision-public";
 import { withPublicPhotoAnalysisAdmission } from "@/lib/public-distributed-rate-limit";
 import { enforcePublicMultipartRequestBodyBudget } from "@/lib/public-work-budget";
 import { createSupabaseAdminClient, getWorkspaceUser } from "@/lib/supabase-admin";
@@ -29,82 +28,6 @@ function readQuestion(form: FormData) {
 
 function readPhotos(form: FormData) {
   return form.getAll("photos").filter(isFileValue);
-}
-
-function partialAnalysisMessage(counts: {
-  analyzed: number;
-  rejected: number;
-  failed: number;
-  unconfigured: number;
-}) {
-  return [
-    `분석 ${counts.analyzed}장`,
-    `거부 ${counts.rejected}장`,
-    `실패 ${counts.failed}장`,
-    `미설정 ${counts.unconfigured}장`
-  ].join(" · ");
-}
-
-function publicPhotoError(error: HazardPhotoAnalysisError | null): HazardPhotoAnalysisError | null {
-  if (!error) return null;
-  if (
-    error.code === "empty_file"
-    || error.code === "unsupported_mime"
-    || error.code === "file_too_large"
-  ) {
-    return error;
-  }
-  if (error.code === "invalid_signature") {
-    return {
-      code: "invalid_signature",
-      message: "사진 파일 시그니처를 확인하지 못했습니다.",
-      retryable: false,
-    };
-  }
-  if (error.code === "provider_unconfigured") {
-    return { ...error, message: "사진 분석 제공자 설정을 확인해야 합니다." };
-  }
-  if (error.code === "invalid_model_output") {
-    return { ...error, message: "사진 분석 결과 형식을 확인하지 못했습니다." };
-  }
-  return { ...error, message: "사진 분석 제공자 응답을 확인하지 못했습니다." };
-}
-
-function publicCandidate(candidate: HazardPhotoVisionCandidate): HazardPhotoVisionCandidate {
-  return {
-    ...candidate,
-    harness: {
-      ...candidate.harness,
-      errorMessage: candidate.harness.errorMessage
-        ? "근거 하네스가 위험 후보를 확정하지 못했습니다."
-        : null,
-    },
-  };
-}
-
-function publicPhotoAnalysis(analysis: HazardPhotoVisionAnalysis): HazardPhotoVisionAnalysis {
-  return {
-    ...analysis,
-    images: analysis.images.map((image) => ({
-      ...image,
-      candidates: image.candidates.map(publicCandidate),
-      error: publicPhotoError(image.error),
-    })),
-    candidates: analysis.candidates.map(publicCandidate),
-    ...(analysis.harness ? {
-      harness: {
-        ...analysis.harness,
-        errorMessage: analysis.harness.errorMessage
-          ? "근거 하네스가 위험 후보를 확정하지 못했습니다."
-          : null,
-      },
-    } : {}),
-    errorMessage: analysis.status === "unconfigured"
-      ? "사진 분석 제공자 설정을 확인해야 합니다."
-      : analysis.status === "failed"
-        ? "현장 사진 분석을 완료하지 못했습니다."
-        : undefined,
-  };
 }
 
 export async function GET(request: NextRequest) {
@@ -231,7 +154,7 @@ async function handlePost(request: NextRequest) {
       ? "현장 사진에서 위험요인 후보를 도출했습니다."
       : analysis.status === "partial"
         ? `현장 사진 일부 처리: ${partialAnalysisMessage(analysis.counts)}.`
-        : "현장 사진 분석을 완료하지 못했습니다."
+        : publicAnalysis.errorMessage || "현장 사진 분석을 완료하지 못했습니다."
   });
 }
 

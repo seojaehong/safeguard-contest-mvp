@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { HAZARD_PHOTO_MODEL_OUTPUT_SCHEMA } from "@/lib/photo-vision-analysis-policy";
+import { publicPhotoAnalysis } from "@/lib/photo-vision-public";
 import {
   analyzeHazardPhotos,
   analyzeImprovementPhotos,
@@ -284,7 +285,7 @@ describe("사진 위험요인 후보 제외 경계 (261204 리뷰)", () => {
 
   it("label 에 통제 표현이 든 후보도 그 후보만 뺀다", () => {
     const parsed = parseHazardPhotoVisionOutput(mixedCandidatesOutput({
-      second: { label: "호스 연결부 보호덮개 설치 필요" }
+      second: { label: "호스 연결부 보호덮개 설치 필요", inference: "연결부에 틈이 보입니다." }
     }), { model: "gpt-4.1-mini", photoNames: ["device.jpg"] });
 
     expect(parsed.status).toBe("analyzed");
@@ -322,5 +323,110 @@ describe("사진 위험요인 후보 제외 경계 (261204 리뷰)", () => {
     expect(analysis.images[0]).toMatchObject({ excludedCandidateCount: 1 });
     expect(serialized).not.toContain("호스 연결부 화학물질 누출 위험 가능성");
     expect(serialized).not.toContain("현장 점검 필요");
+  });
+});
+
+describe("G4 photo output", () => {
+  const candidate = { label: "바닥 단차", observation: "바닥에 턱이 보입니다.", inference: "넘어질 가능성" };
+  const fixture = {
+    summary: "바닥에 턱이 보입니다.", observations: [{ kind: "visual", text: "단차" }],
+    candidates: [candidate], ocrText: "", siteSignals: ["통로"]
+  };
+  const parse = (fields: Record<string, unknown>) => parseHazardPhotoVisionOutput(
+    JSON.stringify({ ...fixture, ...fields }), { model: "fixture", photoNames: ["floor.jpg"] });
+
+  it("distinguishes all exclusions from malformed output in public results and logs", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const analysis = await analyzeHazardPhotos({ question: "", photos: [jpeg("floor.jpg"), jpeg("invalid.jpg")] }, {
+        harness: null, provider: { name: "fixture", model: "fixture", mode: "mock", analyze: async ({ photo }) =>
+          photo.name === "invalid.jpg" ? "{}" : JSON.stringify({ ...fixture, candidates: [
+            { ...candidate, label: "난간 설치 필요" }, { ...candidate, inference: "법적 근거" }
+          ] }) }
+      });
+      expect(publicPhotoAnalysis(analysis).images).toMatchObject([
+        { status: "failed", excludedCandidateCount: 2, error: { code: "all_candidates_excluded", message: "사진에서 확정할 후보 없음" } },
+        { status: "failed", excludedCandidateCount: 0, error: { code: "invalid_model_output" } }
+      ]);
+      const lines = warn.mock.calls.flat().join("\n");
+      expect(lines).toMatch(/all_candidates_excluded.*candidates\[0\]\.label.*candidates\[1\]\.inference/);
+      expect(lines).toContain("parse failed: invalid.jpg");
+      expect(lines).not.toContain("parse failed: floor.jpg");
+    } finally { warn.mockRestore(); }
+  });
+
+  it("masks policy-sensitive OCR in both output fields and preserves neutral signs", () => {
+    const fields = { ocrText: "보호구 착용\n필요", observations: [
+      { kind: "ocr", text: "보호구 착용\n필요" }, { kind: "ocr", text: "통로 A" }
+    ] };
+    const parsed = parse(fields);
+    expect(parsed.status).toBe("analyzed");
+    expect(parsed.ocrText).not.toContain("착용");
+    expect(parsed.observations[0].text).not.toContain("착용");
+    expect(parsed.observations[1].text).toBe("통로 A");
+    expect(parse({ ocrText: "통로 A" }).ocrText).toBe("통로 A");
+  });
+
+  it.each([
+    { summary: "제４２조" }, { summary: "설 치 필 요" },
+    { observations: [{ kind: "visual", text: "설\u200b치\n필요" }] },
+    { siteSignals: "난간 설치\r\n필요" }, { siteSignals: ["난간 설치 즉시 필요"] },
+    { candidates: [{ ...candidate, label: "ｍｕｓｔ" }] }
+  ])("checks normalized evidence and split items %#", (fields) => {
+    expect(parse(fields).status).toBe("failed");
+  });
+
+  const visual = (text: string) => ({ kind: "visual", text });
+  const ocr = { kind: "ocr", text: "표지 A" };
+  it.each([
+    { name: "original signal pair", fields: { siteSignals: ["난간 설치", "필요"] }, kept: { siteSignals: [] }, removed: 2 },
+    { name: "original visual pair", fields: { observations: [visual("난간 설치"), visual("필요")] },
+      kept: { observations: [] }, removed: 2 },
+    { name: "ordinary signals", fields: { siteSignals: ["안전난간 설치됨", "추가 확인 필요", "압력계"] },
+      kept: { siteSignals: ["압력계"] }, removed: 2 },
+    { name: "ordinary visual observations", fields: { observations: [ocr, visual("안전난간 설치됨"), visual("추가 확인 필요"), visual("압력계")] },
+      kept: { observations: [ocr, visual("압력계")] }, removed: 2 },
+    { name: "split control claim", fields: { siteSignals: ["난간 설치", "즉시 필요"] }, kept: { siteSignals: [] }, removed: 2 },
+    { name: "three-item span", fields: { siteSignals: ["통로", "난간 설치", "현장", "필요", "압력계"] },
+      kept: { siteSignals: ["통로", "압력계"] }, removed: 3 },
+    { name: "overlapping pairs across both fields", fields: {
+      siteSignals: ["난간 설치", "필요, 점검", "필요"], observations: [visual("난간 설치"), ocr, visual("필요")]
+    }, kept: { siteSignals: [], observations: [ocr] }, removed: 5 },
+    { name: "newly adjacent fragments", fields: { siteSignals: ["법", "난간 설치", "즉시 필요", "령", "압력계"] },
+      kept: { siteSignals: ["압력계"] }, removed: 4 }
+  ])("drops only cross-item evidence and warns once: $name", ({ fields, kept, removed }) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const parsed = parse(fields);
+      expect(parsed.status).toBe("analyzed");
+      expect(parsed.candidates).toHaveLength(1);
+      if (kept.siteSignals) expect(parsed.siteSignals).toEqual(kept.siteSignals);
+      if (kept.observations) expect(parsed.observations).toEqual(kept.observations);
+      expect(warn.mock.calls).toEqual([[`[photo-vision] Dropped split evidence {"removed":${removed}}`]]);
+    } finally { warn.mockRestore(); }
+  });
+
+  it("rejects a control claim in the complete comma-delimited string", () => {
+    const signals = Array.from({ length: 12 }, (_, index) => `표지 ${index}`);
+    for (const prefix of ["", signals.join(", ") + ", "]) {
+      const parsed = parse({ siteSignals: prefix + "난간 설치, 즉시 필요" });
+      expect(parsed.status).toBe("failed");
+      expect(parsed.errorMessage).toContain("candidate-only");
+    }
+  });
+
+  it("keeps twelve site signals and warns once for overflow", async () => {
+    const signals = Array.from({ length: 13 }, (_, i) => `표지 ${i + 1}`);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const analysis = await analyzeHazardPhotos({ question: "", photos: [jpeg("floor.jpg")] }, {
+        harness: null, provider: { name: "fixture", model: "fixture", mode: "mock",
+          analyze: async () => JSON.stringify({ ...fixture, siteSignals: signals }) }
+      });
+      expect(analysis.status).toBe("analyzed");
+      expect(analysis.siteSignals).toEqual(signals.slice(0, 12));
+      expect(warn.mock.calls.flat().filter(line => /siteSignals/.test(String(line)))).toHaveLength(1);
+      expect(parse({ siteSignals: signals.slice(0, 12) }).siteSignals).toHaveLength(12);
+    } finally { warn.mockRestore(); }
   });
 });

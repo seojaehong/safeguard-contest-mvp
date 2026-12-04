@@ -111,6 +111,7 @@ export type HazardPhotoWorkspaceAnalysis = {
   siteSignals: string[];
   candidates: HazardPhotoGenerationCandidate[];
   counts: {
+    excludedCandidateCount: number;
     submitted: number;
     analyzed: number;
     rejected: number;
@@ -149,6 +150,7 @@ export type InputHazardPhotoAnalysisState<TCandidate extends HazardPhotoGenerati
 };
 
 export const EMPTY_HAZARD_PHOTO_COUNTS: HazardPhotoWorkspaceAnalysis["counts"] = {
+  excludedCandidateCount: 0,
   submitted: 0,
   analyzed: 0,
   rejected: 0,
@@ -414,7 +416,10 @@ export function parseHazardPhotoWorkspaceResponse(
       description: readString(rawFileValidation.description)
     }
     : null;
-  const failures = Array.isArray(analysis.images) ? analysis.images.flatMap((item) => {
+  const images = Array.isArray(analysis.images) ? analysis.images : [];
+  const excludedCandidateCount = images.reduce<number>((sum, image: unknown) =>
+    sum + (isRecord(image) ? readCount(image, "excludedCandidateCount") : 0), 0);
+  const failures = images.flatMap((item) => {
     if (!isRecord(item) || (item.status !== "rejected" && item.status !== "failed" && item.status !== "unconfigured")) {
       return [];
     }
@@ -428,7 +433,7 @@ export function parseHazardPhotoWorkspaceResponse(
       status,
       message: readString(error.message) || "사진별 분석을 완료하지 못했습니다."
     }];
-  }) : [];
+  });
   return {
     ok: responseOk && value.ok === true,
     message: readString(value.message) || "현장 사진 분석 결과를 확인했습니다.",
@@ -449,6 +454,7 @@ export function parseHazardPhotoWorkspaceResponse(
         })
         : [],
       counts: {
+        excludedCandidateCount,
         submitted: readCount(counts, "submitted"),
         analyzed: readCount(counts, "analyzed"),
         rejected: readCount(counts, "rejected"),
@@ -591,6 +597,14 @@ export function buildPhotoAnalysisCandidate(input: PhotoAnalysisCandidateInput):
     : "위험성평가와 TBM";
 
   return `Before/After 사진 비교 후보: ${workSummary}에서 ${topRisk} 관련 개선 조치가 확인되어 ${reflectedDocuments} 재확인 항목으로 반영합니다.`;
+}
+
+export function getHazardPhotoCandidatePresentation(analysis: Pick<HazardPhotoWorkspaceAnalysis, "counts" | "candidates">) {
+  const excluded = analysis.counts.excludedCandidateCount;
+  const useLocalCandidates = !analysis.candidates.length && !excluded;
+  const heading = analysis.candidates.length ? "사진 위험요인 후보"
+    : excluded ? "사진에서 확정할 후보 없음" : "입력 내용 기반 대체 후보";
+  return { useLocalCandidates, heading, exclusionNotice: excluded ? `${excluded}개 후보는 근거 표현 문제로 제외` : "" };
 }
 
 export function buildHazardPhotoCandidates(question: string, photoName?: string | null): HazardPhotoCandidate[] {

@@ -3,6 +3,7 @@ import { buildDbHarnessPacket } from "@/lib/db-harness";
 import { createLogger } from "@/lib/logger";
 import { MAX_INPUT_HAZARD_PHOTO_FILES } from "@/lib/operation-improvements";
 import {
+  AllPhotoCandidatesExcluded,
   HAZARD_PHOTO_SIGNATURE_MIME_TYPES,
   HAZARD_PHOTO_MODEL_LIMITS,
   HAZARD_PHOTO_MODEL_OUTPUT_SCHEMA,
@@ -224,7 +225,8 @@ export type HazardPhotoAnalysisErrorCode =
   | "file_too_large"
   | "provider_unconfigured"
   | "provider_error"
-  | "invalid_model_output";
+  | "invalid_model_output"
+  | "all_candidates_excluded";
 
 export type HazardPhotoAnalysisError = {
   code: HazardPhotoAnalysisErrorCode;
@@ -248,7 +250,7 @@ export type HazardPhotoImageAnalysis = {
   candidates: HazardPhotoVisionCandidate[];
   ocrText: string;
   siteSignals: string[];
-  // 통제·법적 근거 표현에 걸려 화면 후보에서 뺀 모델 후보 수(사진은 분석 완료로 남는다).
+  // Includes candidates excluded from images with no surviving candidate.
   excludedCandidateCount: number;
   error: HazardPhotoAnalysisError | null;
 };
@@ -518,6 +520,7 @@ export function parseHazardPhotoVisionOutput(value: string, fallback: {
       excludedCandidates: modelPayload.excludedCandidates
     };
   } catch (error) {
+    const excludedCandidates = error instanceof AllPhotoCandidatesExcluded ? error.reasons : [];
     return {
       status: "failed",
       provider: fallback.provider || "openai",
@@ -528,8 +531,8 @@ export function parseHazardPhotoVisionOutput(value: string, fallback: {
       ocrText: "",
       siteSignals: [],
       photoCount: fallback.photoNames.length,
-      excludedCandidateCount: 0,
-      excludedCandidates: [],
+      excludedCandidateCount: excludedCandidates.length,
+      excludedCandidates,
       errorMessage: error instanceof Error ? error.message : "Hazard photo vision output parse failed"
     };
   }
@@ -1158,23 +1161,23 @@ export async function analyzeHazardPhotos(input: {
         provider: provider.name,
         photoNames: [photo.name]
       });
+      if (parsed.excludedCandidateCount > 0) {
+        const reason = parsed.status === "failed" ? "all_candidates_excluded" : "some_candidates_excluded";
+        log.warn(reason, { count: parsed.excludedCandidateCount, reasons: parsed.excludedCandidates });
+      }
       if (parsed.status === "failed") {
-        log.warn(`Hazard photo vision output parse failed: ${photo.name}`, parsed.errorMessage);
+        const allExcluded = parsed.excludedCandidateCount > 0;
+        if (!allExcluded) log.warn(`Hazard photo vision output parse failed: ${photo.name}`, parsed.errorMessage);
         return {
           ...base,
           status: "failed",
+          excludedCandidateCount: parsed.excludedCandidateCount,
           error: {
-            code: "invalid_model_output",
+            code: allExcluded ? "all_candidates_excluded" : "invalid_model_output",
             message: parsed.errorMessage || "Hazard photo vision output parse failed",
             retryable: false
           }
         };
-      }
-      if (parsed.excludedCandidateCount > 0) {
-        log.warn(
-          `Hazard photo candidates excluded for control or legal claims: ${photo.name} (${parsed.excludedCandidateCount})`,
-          parsed.excludedCandidates
-        );
       }
 
       const candidates = parsed.candidates.map((candidate, candidateIndex) => ({
