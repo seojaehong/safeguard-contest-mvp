@@ -38,9 +38,11 @@ export type HazardPhotoModelPayload = {
   excludedCandidates: string[];
 };
 
-// 모델 응답 형식(OpenAI Responses `text.format` json_schema strict, Claude 구조화 출력 공용).
+// 모델 응답 형식(OpenAI Responses `text.format` json_schema strict). 운영 코드에서 쓰는 곳은 OpenAI 위험요인 요청 하나다.
+// 같은 스키마를 Claude 구조화 출력(output_config.format)에 넣어 비교 측정했다(eval_photo_v2, 261204).
 // strict 규칙: 모든 객체에 additionalProperties:false, 모든 속성을 required 로 둔다.
-// 길이·개수 상한(HAZARD_PHOTO_MODEL_LIMITS)은 제공자마다 지원 키워드가 달라 스키마에 넣지 않고 파서가 검사한다.
+// 문자열 길이(maxLength)는 OpenAI strict 가 지원하지 않고, 배열 개수(maxItems)는 Claude 쪽 지원 범위를 이 변경에서
+// 확인하지 않아 넣지 않았다. 길이·개수 상한(HAZARD_PHOTO_MODEL_LIMITS)은 파서가 검사한다.
 export const HAZARD_PHOTO_MODEL_OUTPUT_SCHEMA: Record<string, unknown> = {
   type: "object",
   properties: {
@@ -140,6 +142,9 @@ function readSiteSignalList(
   maximumLength: number
 ): string[] {
   if (value === undefined) return [];
+  // 나누기 전에 문자열 전체를 한 번 검사한다. 「난간 설치, 즉시 필요」처럼 쉼표에 걸친 통제 문구가
+  // 항목으로 쪼개져 검사를 피하지 않게 한다(261204 리뷰).
+  if (typeof value === "string") assertCandidateOnlyNarrative(value, path);
   const items = typeof value === "string"
     ? value.split(/[,，、;\n]/u).map((item) => item.trim()).filter(Boolean)
     : value;

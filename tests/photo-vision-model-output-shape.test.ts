@@ -269,3 +269,58 @@ describe("사진 위험요인 모델 출력 형식 (261204 1차 측정 결함)",
     expect(prompt).toContain("「점검 필요」");
   });
 });
+
+// 261204 코드 리뷰 지적: 쉼표에 걸친 통제 문구, label·observation 위반, 뺀 후보 문구의 유출.
+describe("사진 위험요인 후보 제외 경계 (261204 리뷰)", () => {
+  it("쉼표에 걸친 통제 문구는 나누기 전에 문자열 전체로 거부한다", () => {
+    const parsed = parseHazardPhotoVisionOutput(
+      STRING_SITE_SIGNALS_OUTPUT.replace("세포배양실, 실험실, 금속 용기, 호스", "실험실, 난간 설치, 즉시 필요"),
+      { model: "gpt-4.1-mini", photoNames: ["lab.jpg"] }
+    );
+
+    expect(parsed.status).toBe("failed");
+    expect(parsed.errorMessage).toContain("candidate-only");
+  });
+
+  it("label 에 통제 표현이 든 후보도 그 후보만 뺀다", () => {
+    const parsed = parseHazardPhotoVisionOutput(mixedCandidatesOutput({
+      second: { label: "호스 연결부 보호덮개 설치 필요" }
+    }), { model: "gpt-4.1-mini", photoNames: ["device.jpg"] });
+
+    expect(parsed.status).toBe("analyzed");
+    expect(parsed.excludedCandidateCount).toBe(1);
+    expect(parsed.candidates.map((candidate) => candidate.label)).not.toContain("호스 연결부 보호덮개 설치 필요");
+  });
+
+  it("observation 에 법적 근거 주장이 든 후보도 그 후보만 뺀다", () => {
+    const parsed = parseHazardPhotoVisionOutput(mixedCandidatesOutput({
+      second: {
+        observation: "산업안전보건법상 표시 대상인 용기 두 개가 호스로 이어져 있습니다.",
+        inference: "연결 부위 누출 가능성이 있어 현장 확인 필요."
+      }
+    }), { model: "gpt-4.1-mini", photoNames: ["device.jpg"] });
+
+    expect(parsed.status).toBe("analyzed");
+    expect(parsed.excludedCandidateCount).toBe(1);
+    expect(parsed.candidates).toHaveLength(2);
+  });
+
+  it("뺀 후보의 라벨·추론 문구는 분석 결과 어디에도 남지 않는다", async () => {
+    const provider = {
+      name: "contract-stub",
+      model: "vision-contract-v1",
+      mode: "mock" as const,
+      analyze: vi.fn(async () => mixedCandidatesOutput())
+    };
+
+    const analysis = await analyzeHazardPhotos({
+      question: "기기실 압력 기기 작업",
+      photos: [jpeg("device.jpg")]
+    }, { provider, harness: null });
+    const serialized = JSON.stringify(analysis);
+
+    expect(analysis.images[0]).toMatchObject({ excludedCandidateCount: 1 });
+    expect(serialized).not.toContain("호스 연결부 화학물질 누출 위험 가능성");
+    expect(serialized).not.toContain("현장 점검 필요");
+  });
+});
