@@ -5,9 +5,9 @@ const log = createLogger("anthropic");
 
 let cachedClient: Anthropic | null = null;
 
-function getClient(): Anthropic {
-  if (!cachedClient) {
-    cachedClient = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+function getClient(apiKey = process.env.ANTHROPIC_API_KEY): Anthropic {
+  if (!cachedClient || cachedClient.apiKey !== apiKey) {
+    cachedClient = new Anthropic({ apiKey });
   }
   return cachedClient;
 }
@@ -36,39 +36,48 @@ function logUsage(model: string, label: string | undefined, usage: Anthropic.Mes
   }
 }
 
-/**
- * Generates text (JSON-demanding prompts included) via the Anthropic Messages API.
- * Mirrors generateWithVertex's contract: resolves with the text, throws on
- * timeout/refusal/empty so the caller's fallback chain can take over.
- */
-export async function generateWithAnthropic(
+type AnthropicGenerationOptions = {
+  maxOutputTokens: number;
+  timeoutMs: number;
+  signal?: AbortSignal;
+  logLabel?: string;
+};
+
+export async function createAnthropicMessage(
   model: string,
-  prompt: string,
-  options: { maxOutputTokens: number; timeoutMs: number; signal?: AbortSignal; logLabel?: string }
-): Promise<string> {
+  content: Anthropic.Messages.MessageParam["content"],
+  options: AnthropicGenerationOptions,
+  apiKey?: string
+) {
   options.signal?.throwIfAborted();
-  const client = getClient();
+  const client = getClient(apiKey);
   const response = await client.messages.create(
     {
       model,
       max_tokens: options.maxOutputTokens,
-      messages: [{ role: "user", content: prompt }],
+      messages: [{ role: "user", content }],
     },
     { timeout: options.timeoutMs, maxRetries: 0, signal: options.signal }
   );
   logUsage(model, options.logLabel, response.usage);
-
-  if (response.stop_reason === "refusal") {
-    throw new Error(`Anthropic refusal (model=${model})`);
-  }
   const text = response.content
     .map((block) => (block.type === "text" ? block.text : ""))
     .join("");
-  if (!text.trim()) {
-    throw new Error(`Anthropic empty response (model=${model}, stop_reason=${response.stop_reason})`);
-  }
   if (response.stop_reason === "max_tokens") {
     log.warn("Anthropic output truncated at max_tokens", { model, maxOutputTokens: options.maxOutputTokens });
   }
-  return text;
+  return { id: response.id, model: response.model, text, stopReason: response.stop_reason };
+}
+
+export async function generateWithAnthropic(
+  model: string, prompt: string, options: AnthropicGenerationOptions
+): Promise<string> {
+  const response = await createAnthropicMessage(model, prompt, options);
+  if (response.stopReason === "refusal") {
+    throw new Error(`Anthropic refusal (model=${model})`);
+  }
+  if (!response.text.trim()) {
+    throw new Error(`Anthropic empty response (model=${model}, stop_reason=${response.stopReason})`);
+  }
+  return response.text;
 }
