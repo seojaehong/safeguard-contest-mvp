@@ -28,6 +28,7 @@ import {
   buildAcceptedHazardPhotoHarnessImprovements,
   buildHazardPhotoCandidateKey,
   buildHazardPhotoCandidates,
+  getHazardPhotoCandidatePresentation,
   buildPhotoAnalysisCandidate as buildPhotoAnalysisCandidateText,
   canAcceptHazardPhotoCandidate,
   createEmptyInputHazardPhotoAnalysis,
@@ -1240,8 +1241,10 @@ export function SafeGuardCommandCenter({
     if (nextPhotos.length) void analyzeInputHazardPhotos(nextPhotos);
   }
 
+  const photoPresentation = getHazardPhotoCandidatePresentation(inputHazardPhotoAnalysis);
+
   function inputPhotoHazardCandidates(): InputHazardCandidate[] {
-    if (inputHazardPhotoAnalysis.candidates.length) return inputHazardPhotoAnalysis.candidates;
+    if (!photoPresentation.useLocalCandidates) return inputHazardPhotoAnalysis.candidates;
     const photoNameHints = inputHazardPhotos.map((photo) => photo.name).join(" ");
     return buildHazardPhotoCandidates(question, photoNameHints).map((candidate) => ({
       ...candidate,
@@ -2083,9 +2086,10 @@ export function SafeGuardCommandCenter({
               ) : null}
               <div className="input-photo-candidates">
                 <div className="input-photo-candidates-head">
-                  <span>사진 위험요인 후보</span>
+                  <span>{photoPresentation.heading}</span>
                   <strong>{acceptedInputPhotoCandidateCount}개 반영</strong>
                 </div>
+                {photoPresentation.exclusionNotice ? <small>{photoPresentation.exclusionNotice}</small> : null}
                 {visibleInputPhotoCandidates.length ? (
                   visibleInputPhotoCandidates.map((candidate) => {
                     const candidateKey = buildHazardPhotoCandidateKey(candidate);
