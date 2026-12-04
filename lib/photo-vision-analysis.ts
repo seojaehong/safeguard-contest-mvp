@@ -5,6 +5,7 @@ import { MAX_INPUT_HAZARD_PHOTO_FILES } from "@/lib/operation-improvements";
 import {
   HAZARD_PHOTO_SIGNATURE_MIME_TYPES,
   HAZARD_PHOTO_MODEL_LIMITS,
+  HAZARD_PHOTO_MODEL_OUTPUT_SCHEMA,
   buildHazardCandidateReferenceQuery,
   createPendingHazardPhotoUserDecision,
   filterPositivelyRelevantHazardReferences,
@@ -211,6 +212,8 @@ type ParsedHazardPhotoVisionOutput = {
   ocrText: string;
   siteSignals: string[];
   photoCount: number;
+  excludedCandidateCount: number;
+  excludedCandidates: string[];
   errorMessage?: string;
 };
 
@@ -245,6 +248,8 @@ export type HazardPhotoImageAnalysis = {
   candidates: HazardPhotoVisionCandidate[];
   ocrText: string;
   siteSignals: string[];
+  // 통제·법적 근거 표현에 걸려 화면 후보에서 뺀 모델 후보 수(사진은 분석 완료로 남는다).
+  excludedCandidateCount: number;
   error: HazardPhotoAnalysisError | null;
 };
 
@@ -508,7 +513,9 @@ export function parseHazardPhotoVisionOutput(value: string, fallback: {
       candidates,
       ocrText: modelPayload.ocrText,
       siteSignals: modelPayload.siteSignals,
-      photoCount: fallback.photoNames.length
+      photoCount: fallback.photoNames.length,
+      excludedCandidateCount: modelPayload.excludedCandidates.length,
+      excludedCandidates: modelPayload.excludedCandidates
     };
   } catch (error) {
     return {
@@ -521,6 +528,8 @@ export function parseHazardPhotoVisionOutput(value: string, fallback: {
       ocrText: "",
       siteSignals: [],
       photoCount: fallback.photoNames.length,
+      excludedCandidateCount: 0,
+      excludedCandidates: [],
       errorMessage: error instanceof Error ? error.message : "Hazard photo vision output parse failed"
     };
   }
@@ -551,7 +560,8 @@ export function buildHazardPhotoVisionPrompt(input: {
     "당신은 건설·시설관리 현장 사진 위험요인 검토 보조자입니다.",
     "각 호출은 사진 1장을 사진별로 독립 분석하며, 다른 사진의 성공이나 실패를 전제로 삼지 않습니다.",
     "observation에는 사진에서 직접 보이는 사실 또는 OCR 문구만 적습니다.",
-    "inference에는 observation에서 추론한 위험 가능성만 적고 현장 확인 필요를 명시합니다.",
+    "inference에는 observation에서 추론한 위험 가능성만 적고 문장 끝을 「현장 확인 필요」로 맺습니다.",
+    "「점검 필요」·「착용 필요」·「교육 필요」·「설치 필요」처럼 조치를 요구하는 표현은 어느 필드에도 쓰지 않습니다. 이런 표현이 든 후보는 화면에서 빠집니다.",
     "모델은 위험 후보만 제시합니다. 근거 확정과 조치 확정은 SafeClaw DB/MCP 하네스의 책임입니다.",
     "법적 판단, 안전 보장, 확정 위험도, 근거 ID, 법령 인용, 개선 조치, 사용자 채택 여부를 출력하지 않습니다.",
     "summary와 siteSignals에는 관찰 요약과 현장 명사만 적고 통제·법적 근거 주장을 넣지 않습니다.",
@@ -561,9 +571,18 @@ export function buildHazardPhotoVisionPrompt(input: {
     `후보는 최대 ${HAZARD_PHOTO_MODEL_LIMITS.candidates}개로 제한하고 observations와 candidates를 각각 1개 이상 반환합니다.`,
     `문자열 제한: summary ${HAZARD_PHOTO_MODEL_LIMITS.summary}자, observation/inference ${HAZARD_PHOTO_MODEL_LIMITS.observation}자, label ${HAZARD_PHOTO_MODEL_LIMITS.candidateLabel}자, ocrText ${HAZARD_PHOTO_MODEL_LIMITS.ocrText}자, siteSignal ${HAZARD_PHOTO_MODEL_LIMITS.siteSignal}자.`,
     "허용 필드 외 추가 필드는 출력하지 않습니다.",
-    "허용 필드: summary, observations[{kind: visual|ocr, text}], candidates[{label, observation, inference}], ocrText, siteSignals"
+    "허용 필드와 형식: summary 문자열, observations 객체 배열[{kind: \"visual\" 또는 \"ocr\", text: 문자열}], candidates 객체 배열[{label, observation, inference: 모두 문자열}], ocrText 문자열(글자가 없으면 빈 문자열), siteSignals 문자열 배열.",
+    "siteSignals는 문자열 배열입니다. 현장 명사를 항목 하나에 하나씩 넣습니다(예: [\"분전반\", \"시약장\"]). 쉼표로 이은 문자열 하나로 보내지 않습니다."
   ].join("\n");
 }
+
+// 위험요인 사진 경로 전용 응답 형식. 전후 개선 사진(postOpenAiVision)은 다른 필드를 쓰므로 걸지 않는다.
+const HAZARD_PHOTO_RESPONSE_FORMAT = {
+  type: "json_schema",
+  name: "hazard_photo_candidates",
+  strict: true,
+  schema: HAZARD_PHOTO_MODEL_OUTPUT_SCHEMA
+} as const;
 
 function resolveAnalysisMode(input: {
   visionStatus: ImprovementVisionAnalysis["status"];
@@ -637,6 +656,7 @@ async function postOpenAiVisionImages(input: {
   prompt: string;
   photos: File[];
   signal?: AbortSignal;
+  textFormat?: typeof HAZARD_PHOTO_RESPONSE_FORMAT;
 }) {
   const controller = new AbortController();
   const abortFromCaller = () => controller.abort(input.signal?.reason);
@@ -662,7 +682,8 @@ async function postOpenAiVisionImages(input: {
       body: JSON.stringify({
         model: input.model,
         input: [{ role: "user", content }],
-        temperature: 0.1
+        temperature: 0.1,
+        ...(input.textFormat ? { text: { format: input.textFormat } } : {})
       }),
       signal: controller.signal
     });
@@ -728,7 +749,8 @@ export function createOpenAiHazardPhotoVisionProvider(
       model,
       prompt,
       photos: [photo],
-      signal
+      signal,
+      textFormat: HAZARD_PHOTO_RESPONSE_FORMAT
     })
   };
 }
@@ -1086,7 +1108,8 @@ export async function analyzeHazardPhotos(input: {
       observations: [],
       candidates: [],
       ocrText: "",
-      siteSignals: []
+      siteSignals: [],
+      excludedCandidateCount: 0
     } satisfies Omit<HazardPhotoImageAnalysis, "status" | "error">;
     const validationError = await validateHazardPhotoFile(photo);
     if (validationError) {
@@ -1147,6 +1170,12 @@ export async function analyzeHazardPhotos(input: {
           }
         };
       }
+      if (parsed.excludedCandidateCount > 0) {
+        log.warn(
+          `Hazard photo candidates excluded for control or legal claims: ${photo.name} (${parsed.excludedCandidateCount})`,
+          parsed.excludedCandidates
+        );
+      }
 
       const candidates = parsed.candidates.map((candidate, candidateIndex) => ({
         ...candidate,
@@ -1167,6 +1196,7 @@ export async function analyzeHazardPhotos(input: {
         candidates,
         ocrText: parsed.ocrText,
         siteSignals: parsed.siteSignals,
+        excludedCandidateCount: parsed.excludedCandidateCount,
         error: null
       };
     } catch (error) {

@@ -34,6 +34,47 @@ export type HazardPhotoModelPayload = {
   candidates: HazardPhotoModelCandidate[];
   ocrText: string;
   siteSignals: string[];
+  // 통제·법적 근거 표현에 걸려 뺀 후보. 사진 전체를 버리지 않고 그 후보만 뺀 사유를 남긴다.
+  excludedCandidates: string[];
+};
+
+// 모델 응답 형식(OpenAI Responses `text.format` json_schema strict, Claude 구조화 출력 공용).
+// strict 규칙: 모든 객체에 additionalProperties:false, 모든 속성을 required 로 둔다.
+// 길이·개수 상한(HAZARD_PHOTO_MODEL_LIMITS)은 제공자마다 지원 키워드가 달라 스키마에 넣지 않고 파서가 검사한다.
+export const HAZARD_PHOTO_MODEL_OUTPUT_SCHEMA: Record<string, unknown> = {
+  type: "object",
+  properties: {
+    summary: { type: "string" },
+    observations: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          kind: { type: "string", enum: ["visual", "ocr"] },
+          text: { type: "string" }
+        },
+        required: ["kind", "text"],
+        additionalProperties: false
+      }
+    },
+    candidates: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          label: { type: "string" },
+          observation: { type: "string" },
+          inference: { type: "string" }
+        },
+        required: ["label", "observation", "inference"],
+        additionalProperties: false
+      }
+    },
+    ocrText: { type: "string" },
+    siteSignals: { type: "array", items: { type: "string" } }
+  },
+  required: ["summary", "observations", "candidates", "ocrText", "siteSignals"],
+  additionalProperties: false
 };
 
 export type HazardPhotoHarnessStatus = "pending" | "confirmed" | "insufficient";
@@ -90,16 +131,21 @@ function readOptionalString(value: unknown, path: string, maximum: number): stri
   return assertWithinLimit(value.trim(), path, maximum);
 }
 
-function readOptionalStringArray(
+// 현장 명사 목록. 배열이 정형이지만, 응답 형식 강제가 없던 시절 gpt-4.1-mini 는 50장 모두
+// 「분전반, 시약장, 실험실」처럼 쉼표로 이은 문자열 하나를 보냈다(261204 측정). 그 모양은 항목으로 나눠 받는다.
+function readSiteSignalList(
   value: unknown,
   path: string,
   maximumItems: number,
   maximumLength: number
 ): string[] {
   if (value === undefined) return [];
-  if (!Array.isArray(value)) throw new Error(`${path} must be an array`);
-  if (value.length > maximumItems) throw new Error(`${path} exceeds maximum item count ${maximumItems}`);
-  return value.map((item, index) => readRequiredString(item, `${path}[${index}]`, maximumLength));
+  const items = typeof value === "string"
+    ? value.split(/[,，、;\n]/u).map((item) => item.trim()).filter(Boolean)
+    : value;
+  if (!Array.isArray(items)) throw new Error(`${path} must be an array`);
+  if (items.length > maximumItems) throw new Error(`${path} exceeds maximum item count ${maximumItems}`);
+  return items.map((item, index) => readRequiredString(item, `${path}[${index}]`, maximumLength));
 }
 
 function assertAllowedKeys(value: Record<string, unknown>, allowed: readonly string[], path: string): void {
@@ -111,10 +157,16 @@ function assertAllowedKeys(value: Record<string, unknown>, allowed: readonly str
 const LEGAL_OR_EVIDENCE_CLAIM = /(?:산업안전보건법|산안법|법령|법률|법적|법규|근거|제\s*\d+\s*조|\bKOSHA\b|\bSIF\b|\bevidence\b|\blegal\b|\bstatute\b|\bregulation\b|\bcompliance\b)/iu;
 const CONTROL_CLAIM = /(?:(?:설치|착용|제거|통제|확보|배치|교체|보강|중지|금지|사용|점검|교육|조치).{0,12}(?:필요|해야|하여야|권고|요구|의무|즉시)|\b(?:must|should|required|recommended|install|remove|control|mitigation)\b)/iu;
 
-function assertCandidateOnlyNarrative(value: string, path: string): void {
+function candidateOnlyNarrativeViolation(value: string, path: string): string | null {
   if (LEGAL_OR_EVIDENCE_CLAIM.test(value) || CONTROL_CLAIM.test(value)) {
-    throw new Error(`${path} contains a control, evidence, or legal-authority claim outside candidate-only scope`);
+    return `${path} contains a control, evidence, or legal-authority claim outside candidate-only scope`;
   }
+  return null;
+}
+
+function assertCandidateOnlyNarrative(value: string, path: string): void {
+  const violation = candidateOnlyNarrativeViolation(value, path);
+  if (violation) throw new Error(violation);
 }
 
 export function createPendingHazardPhotoUserDecision(
@@ -341,7 +393,9 @@ export function parseHazardPhotoModelPayload(value: unknown): HazardPhotoModelPa
   if (value.candidates.length > HAZARD_PHOTO_MODEL_LIMITS.candidates) {
     throw new Error(`candidates must contain at most ${HAZARD_PHOTO_MODEL_LIMITS.candidates} items`);
   }
-  const candidates = value.candidates.map((item, index): HazardPhotoModelCandidate => {
+  const candidates: HazardPhotoModelCandidate[] = [];
+  const excludedCandidates: string[] = [];
+  value.candidates.forEach((item, index) => {
     if (!isRecord(item)) throw new Error(`candidates[${index}] must be an object`);
     assertAllowedKeys(item, ["label", "observation", "inference"], `candidates[${index}]`);
     const candidate = {
@@ -361,14 +415,22 @@ export function parseHazardPhotoModelPayload(value: unknown): HazardPhotoModelPa
         HAZARD_PHOTO_MODEL_LIMITS.inference
       )
     };
-    assertCandidateOnlyNarrative(candidate.label, `candidates[${index}].label`);
-    assertCandidateOnlyNarrative(candidate.observation, `candidates[${index}].observation`);
-    assertCandidateOnlyNarrative(candidate.inference, `candidates[${index}].inference`);
-    return candidate;
+    // 통제·법적 근거 표현이 든 후보는 그 후보만 뺀다. 한 후보 때문에 같은 사진의 다른 후보까지 버리지 않는다.
+    const violation = (["label", "observation", "inference"] as const)
+      .map((field) => candidateOnlyNarrativeViolation(candidate[field], `candidates[${index}].${field}`))
+      .find((message) => message !== null);
+    if (violation) {
+      excludedCandidates.push(violation);
+      return;
+    }
+    candidates.push(candidate);
   });
+  if (!candidates.length) {
+    throw new Error(excludedCandidates[0] || "candidates must contain at least one valid candidate");
+  }
 
   const summary = readOptionalString(value.summary, "summary", HAZARD_PHOTO_MODEL_LIMITS.summary);
-  const siteSignals = readOptionalStringArray(
+  const siteSignals = readSiteSignalList(
     value.siteSignals,
     "siteSignals",
     HAZARD_PHOTO_MODEL_LIMITS.siteSignals,
@@ -382,7 +444,8 @@ export function parseHazardPhotoModelPayload(value: unknown): HazardPhotoModelPa
     observations,
     candidates,
     ocrText: readOptionalString(value.ocrText, "ocrText", HAZARD_PHOTO_MODEL_LIMITS.ocrText),
-    siteSignals
+    siteSignals,
+    excludedCandidates
   };
 }
 
