@@ -23,6 +23,7 @@ import { RiskAfterDownload } from "./RiskAfterDownload";
 import { RiskFirstTimeFlow } from "./RiskFirstTimeFlow";
 import { RiskReadingChecks, RiskResultBoard } from "./RiskFindingList";
 import { RiskHazardSuggestPanel } from "./RiskHazardSuggestPanel";
+import { RiskPhotoHazardPanel } from "./RiskPhotoHazardPanel";
 import { RiskSampleTrial } from "./RiskSampleTrial";
 import { AcceptanceInput, CycleCriteriaInput, CycleScalePicker, ControlStageInput, RowRiskEditor, ScalePicker, type RiskSave, type ScaleChoice, type ScaleOptions } from "./RiskScaleInputs";
 import { RiskSheetPreview, type PreviewFocus } from "./RiskSheetPreview";
@@ -31,7 +32,7 @@ import { RiskWorkflowMenu, riskWorkflowSteps, type RiskWorkflowStep } from "./Ri
 import styles from "./RiskLedgerWorkspace.module.css";
 
 // 위험성평가 원장 수직 조각 화면. 파일은 브라우저가 서명 URL 로 저장소에 바로 올리고, 서버는 파일을 열지 않는다
-// (읽기·채우기는 변환 작업자). 열 바인딩 후보는 머리글 사전에서 나오고 사람이 확정한다. 이 화면은 AI 를 부르지 않는다.
+// (읽기·채우기는 변환 작업자). 열 바인딩 후보는 머리글 사전에서 나오고 사람이 확정한다.
 
 // 원장 칸 이름은 lib(result-view.TARGET_LABEL) 한 곳 — 판독 확인 목록과 같은 이름
 const TARGET_OPTIONS: { value: TargetKey; label: string }[] = (["unbound", ...TARGET_KEYS.filter((k) => k !== "unbound")] as TargetKey[]).map((value) => ({ value, label: TARGET_LABEL[value] }));
@@ -1198,6 +1199,25 @@ export function RiskLedgerWorkspace() {
               sendUsage(scope, "suggest_view", { rowCount: result.items.length });
               return result;
             }} disabled={Boolean(busy)} /> : null}
+            <RiskPhotoHazardPanel key={`${cycleId}:${confirmed}`} disabled={!cycle || confirmed || Boolean(busy)}
+              readAccessToken={readAccessToken}
+              onView={(rowCount) => sendUsage(scope, "photo_suggest_view", { cycleId, rowCount })}
+              onAdd={async (hazard) => {
+                if (!cycle || confirmed || busy) return false;
+                const saved = await run("photo-add", async () => {
+                  await call("POST", "assessments", { ...scope, cycleId, fields: { hazard, identificationMethod: "사진 분석 후보" } });
+                  sendUsage(scope, "photo_suggest_add", { cycleId, rowCount: 1 });
+                  return true;
+                });
+                if (saved) {
+                  await run("photo-refresh", async () => {
+                    await refreshAssessments();
+                    await refreshLifecycle();
+                  });
+                }
+                return saved === true;
+              }}
+            />
 
             {cycle && assessments.length > 0 ? (
               <section className={styles.block} data-testid="risk-actions">
