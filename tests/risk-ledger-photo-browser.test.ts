@@ -1,20 +1,48 @@
+import path from "node:path";
 import { chromium } from "playwright";
 import { expect, it } from "vitest";
+import { build } from "vite";
 
 const port = process.env.RISK_PHOTO_BROWSER_PORT;
-it.skipIf(!port)("adds a streamed photo candidate to a draft ledger only once", async () => {
-  const baseUrl = new URL(`http://127.0.0.1:${Number(port)}`).origin;
+const offline = process.env.RISK_PHOTO_BROWSER_OFFLINE === "1";
+
+async function buildOfflinePage() {
+  const entry = path.resolve("tests/helpers/risk-photo-workspace.ts");
+  const result = await build({
+    configFile: false, envDir: false, publicDir: false, logLevel: "error",
+    oxc: { jsx: { runtime: "automatic", development: false } },
+    resolve: { alias: { "@": path.resolve(".") } },
+    define: {
+      "process.env.NEXT_PUBLIC_SUPABASE_URL": JSON.stringify("http://127.0.0.1"),
+      "process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY": JSON.stringify("fixture"),
+      "process.env.NODE_ENV": JSON.stringify("production")
+    },
+    build: { write: false, lib: { entry, name: "RiskPhotoWorkspace", formats: ["iife"] } }
+  });
+  const bundle = Array.isArray(result) ? result[0] : result;
+  if (!("output" in bundle)) throw new Error("Expected a one-shot workspace build");
+  const chunk = bundle.output.find(file => file.type === "chunk");
+  if (!chunk) throw new Error("Offline workspace bundle is missing");
+  return `<!doctype html><meta charset="utf-8"><div id="root"></div><script>${chunk.code.replace(/<\/script/gi, "<\\/script")}</script>`;
+}
+
+it.skipIf(!port && !offline).each(["fresh", "scales unavailable"])("adds a streamed photo candidate to a draft ledger only once (%s)", async refresh => {
+  const baseUrl = new URL(`http://127.0.0.1:${Number(port || 80)}`).origin;
+  const html = offline ? await buildOfflinePage() : null;
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
+    page.on("pageerror", error => console.error(error));
     const cycles = ["draft", "confirmed"].map(status => ({ id: status, status, cycle_label: status, assessment_type: "regular" }));
     const seedRow = { id: "first", fields: { hazard: "기존 행" }, scale: {}, anchorRow: null, scaleId: null, acceptable: "unknown" };
-    const rows = [seedRow];
+    const rows = Array.from({ length: 16 }, (_, i) => ({ ...seedRow, id: `existing-${i + 1}` }));
     const writes: unknown[] = [];
     const events: string[] = [];
     await page.route("**/*", async route => {
       const url = new URL(route.request().url());
       if (url.origin !== baseUrl) return route.abort();
+      if (html && url.pathname === "/tools/risk-ledger") return route.fulfill({ contentType: "text/html", body: html });
+      if (html && !url.pathname.startsWith("/api/risk-v0/ledger/")) return route.abort();
       if (!url.pathname.startsWith("/api/risk-v0/ledger/")) return route.continue();
       const key = url.pathname.split("/").pop();
       const cycle = cycles.find(c => c.id === url.searchParams.get("cycleId"));
@@ -23,7 +51,10 @@ it.skipIf(!port)("adds a streamed photo candidate to a draft ledger only once", 
         const body = route.request().postDataJSON();
         writes.push(body);
         rows.push({ ...seedRow, id: "added", fields: body.fields });
-        return route.fulfill({ json: { assessmentId: "added" } });
+        return route.fulfill({ status: 201, json: { assessmentId: "added", assessment: rows.at(-1) } });
+      }
+      if (key === "scales" && cycle?.id === "draft" && writes.length && refresh === "scales unavailable") {
+        return route.fulfill({ status: 503, json: { message: "척도 조회 실패" } });
       }
       const data: Record<string, unknown> = {
         context: { organizations: [{ id: "org", name: "조직", sites: [{ id: "site", name: "현장" }] }] },
@@ -83,12 +114,22 @@ it.skipIf(!port)("adds a streamed photo candidate to a draft ledger only once", 
     await page.evaluate(() => window.dispatchEvent(new Event("release-evidence")));
     await panel.getByText("근거 확정").waitFor();
     await panel.getByText(/난간을 확인합니다/u).waitFor();
+    const heading = page.locator("#risk-step-fix h3").filter({ hasText: "평가표(" });
+    const target = page.getByTestId("risk-actions").getByRole("combobox", { name: "대상 행" });
+    const options = target.locator("option");
+    expect(await heading.textContent()).toBe("평가표(16행)");
+    expect(await options.last().textContent()).toContain("16번");
     await add.click();
     await panel.getByRole("button", { name: "평가표에 넣었어요" }).waitFor();
     expect(writes).toEqual([{ organizationId: "org", siteId: "site", cycleId: "draft",
       fields: { hazard: "추락 · 발판 가장자리가 열려 있습니다.", identificationMethod: "사진 분석 후보" } }]);
     expect(events.filter(e => e.startsWith("photo_"))).toEqual(["photo_suggest_view", "photo_suggest_add"]);
+    expect.soft(await heading.textContent()).toBe("평가표(17행)");
+    expect.soft(await options.last().textContent()).toBe("17번 · 추락 · 발판 가장자리가 열려 있습니다.");
+    expect.soft(await options.last().getAttribute("value")).toBe("added");
     expect(await page.locator("#risk-step-fix td").filter({ hasText: "추락 · 발판 가장자리가 열려 있습니다." }).count()).toBe(1);
+    await target.selectOption("added");
+    expect(await target.inputValue()).toBe("added");
     await menu.getByRole("button", { name: /^시작하기 /u }).click();
     await page.getByTestId("cycle-select").selectOption("confirmed");
     await menu.getByRole("button", { name: /^고치기 /u }).click();
