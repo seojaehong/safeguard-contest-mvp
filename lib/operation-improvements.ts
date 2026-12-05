@@ -201,6 +201,25 @@ export type InputHazardPhotoAnalysisPhoto = {
   file: File;
 };
 
+// Leave 100 kB below the platform limit for the question and multipart headers.
+const PHOTO_ATTACHMENT_BUDGET_BYTES = 4_400_000;
+const photoSizeMessage = "사진 용량 초과로 분석할 수 없습니다. 사진 크기를 줄이거나 나누어 첨부해 주세요.";
+
+function fitPhotoAttachments(photos: readonly InputHazardPhotoAnalysisPhoto[]) {
+  let remaining = PHOTO_ATTACHMENT_BUDGET_BYTES;
+  const accepted: InputHazardPhotoAnalysisPhoto[] = [];
+  const skipped: HazardPhotoWorkspaceAnalysis["failures"] = [];
+  for (const photo of photos) {
+    if (photo.file.size <= remaining) {
+      accepted.push(photo);
+      remaining -= photo.file.size;
+    } else {
+      skipped.push({ name: photo.name, status: "rejected", message: "사진 합계 용량을 초과해 제외했습니다." });
+    }
+  }
+  return { accepted, skipped };
+}
+
 export function buildInputHazardPhotoForm(question: string, photos: readonly InputHazardPhotoAnalysisPhoto[]) {
   const form = new FormData();
   form.set("question", question);
@@ -611,15 +630,36 @@ export async function runInputHazardPhotoAnalysis<TCandidate extends HazardPhoto
     return;
   }
 
-  const formData = buildInputHazardPhotoForm(question, photos);
+  const { accepted, skipped } = fitPhotoAttachments(photos);
+  const partialNotice = skipped.length ? `사진 용량 초과로 일부만 분석합니다. 제외 ${skipped.length}장.` : "";
+
+  function withAttachmentFailures(analysis: HazardPhotoWorkspaceAnalysis): HazardPhotoWorkspaceAnalysis {
+    if (!skipped.length) return analysis;
+    return {
+      ...analysis,
+      status: analysis.status === "analyzed" ? "partial" : analysis.status,
+      counts: { ...analysis.counts, submitted: photos.length, rejected: analysis.counts.rejected + skipped.length },
+      failures: [...analysis.failures, ...skipped]
+    };
+  }
 
   let showingCandidates = false;
   try {
-    const response = await fetchAnalysis({
+    const response = accepted.length ? await fetchAnalysis({
       accessToken,
-      formData,
+      formData: buildInputHazardPhotoForm(question, accepted),
       signal: request.signal
-    });
+    }) : null;
+    if (!requestGate.isCurrent(request.requestId)) return;
+    if (!response || response.status === 413) {
+      setAnalysis({
+        ...createEmptyInputHazardPhotoAnalysis<TCandidate>(), status: "failed", message: photoSizeMessage,
+        counts: { ...EMPTY_HAZARD_PHOTO_COUNTS, submitted: photos.length, rejected: photos.length },
+        failures: skipped
+      });
+      setMessage(photoSizeMessage);
+      return;
+    }
     let parsed: unknown;
     let failedIds: string[] = [];
     if (response.ok && response.body && response.headers?.get("content-type")?.includes("text/event-stream")) {
@@ -627,8 +667,8 @@ export async function runInputHazardPhotoAnalysis<TCandidate extends HazardPhoto
         if (!requestGate.isCurrent(request.requestId)) return;
         const { analysis } = parseHazardPhotoWorkspaceResponse(payload, true);
         showingCandidates = true;
-        const message = "사진 후보의 DB/MCP 근거를 확인 중입니다.";
-        setAnalysis({ ...analysis, message, candidates: analysis.candidates.map(candidate =>
+        const message = [partialNotice, "사진 후보의 DB/MCP 근거를 확인 중입니다."].filter(Boolean).join(" ");
+        setAnalysis({ ...withAttachmentFailures(analysis), message, candidates: analysis.candidates.map(candidate =>
           mapCandidate({ ...candidate, evidenceCheck: "pending" })) });
         setMessage(message);
       });
@@ -647,17 +687,18 @@ export async function runInputHazardPhotoAnalysis<TCandidate extends HazardPhoto
     }
 
     const workspaceResponse = parseHazardPhotoWorkspaceResponse(parsed, response.ok);
-    const analysis = workspaceResponse.analysis;
+    const analysis = withAttachmentFailures(workspaceResponse.analysis);
+    const message = [partialNotice, failedIds.length ? evidenceFailureMessage : workspaceResponse.message].filter(Boolean).join(" ");
     const candidates = analysis.candidates.map(candidate => mapCandidate(candidate.id && failedIds.includes(candidate.id)
       ? { ...candidate, evidenceCheck: "failed" } : candidate));
     setAnalysis({
       ...analysis,
       candidates,
-      message: failedIds.length ? evidenceFailureMessage : workspaceResponse.message
+      message
     });
     setMessage(
-      failedIds.length ? evidenceFailureMessage : analysis.status === "partial"
-        ? workspaceResponse.message
+      failedIds.length || skipped.length || analysis.status === "partial"
+        ? message
         : candidates.length
           ? "현장 사진에서 위험요인 후보를 도출했습니다. 필요한 후보를 입력에 반영하세요."
           : workspaceResponse.message || "사진 분석 결과 후보가 부족합니다. 현장 확인 후 직접 입력해 주세요."

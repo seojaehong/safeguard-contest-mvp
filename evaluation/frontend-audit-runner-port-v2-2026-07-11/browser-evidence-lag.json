@@ -250,5 +250,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "사진 후보의 근거 대기·실패·취소 표시를 변경했다. 합성 사진으로 라우트와 화면 상태를 시험했고 브라우저 매트릭스는 재생성하지 않았다.",
     "recordedAt": "2026-12-05"
+  },
+  {
+    "sourceIdentity": "bad662053119eb8f2df6fb76eb8bb98d3129c5b24fd00d2819c3a95ec4bd1995",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "현장 사진 첨부 시 브라우저 축소와 용량 초과 안내를 추가했다. 사진 흐름은 개별 검증했고 전체 화면 매트릭스는 재생성하지 않았다.",
+    "recordedAt": "2026-12-05"
   }
 ]
