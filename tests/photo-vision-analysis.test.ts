@@ -652,13 +652,13 @@ describe("photo vision analysis contract", () => {
         });
       })
     };
-    const photos = Array.from({ length: 5 }, (_, index) => (
+    const photos = Array.from({ length: 6 }, (_, index) => (
       createPhoto(`scaffold-${index + 1}.jpg`, "image/jpeg")
     ));
 
     const analysis = await analyzeHazardPhotos({ question: "비계 점검", photos }, { provider, harness: null });
 
-    expect(maximumActive).toBeLessThanOrEqual(2);
+    expect(maximumActive).toBe(5);
     expect(analysis.images.map((image) => image.name)).toEqual(photos.map((photo) => photo.name));
   });
 

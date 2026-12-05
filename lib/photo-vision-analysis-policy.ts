@@ -1,3 +1,4 @@
+import { APIConnectionError, APIError } from "@anthropic-ai/sdk/core/error";
 import { createLogger } from "@/lib/logger";
 import {
   isSafetyReferenceCompatibleWithQuery,
@@ -6,6 +7,13 @@ import {
 } from "@/lib/safety-reference-catalog";
 
 const log = createLogger("photo-vision");
+
+export function canFallbackFromClaudePhotoError(error: unknown): boolean {
+  return error instanceof APIConnectionError || (
+    error instanceof APIError && error.status !== undefined &&
+    (error.status === 408 || error.status === 429 || (error.status >= 500 && error.status < 600))
+  );
+}
 
 export class AllPhotoCandidatesExcluded extends Error {
   constructor(readonly reasons: string[]) {

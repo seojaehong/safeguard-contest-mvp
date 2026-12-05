@@ -1,0 +1,145 @@
+import { APIConnectionError, APIConnectionTimeoutError, APIError } from "@anthropic-ai/sdk/core/error";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { analyzeHazardPhotos, buildHazardPhotoVisionPrompt, getPhotoVisionReadiness } from "@/lib/photo-vision-analysis";
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock("@anthropic-ai/sdk", () => ({
+  default: class { messages = { create }; }
+}));
+
+const bytes = Uint8Array.from([255, 216, 255, 224, 0, 1]);
+const photo = new File([bytes], "sample.jpg", { type: "image/jpeg" });
+const input = { question: "바닥 상태", photos: [photo] };
+const payload = {
+  summary: "통로에 전선이 보입니다.",
+  observations: [{ kind: "visual", text: "통로에 전선이 보입니다." }],
+  candidates: [{
+    label: "걸림 위험 후보", observation: "통로에 전선이 보입니다.", inference: "걸려 넘어질 가능성이 있어 현장 확인 필요."
+  }],
+  ocrText: "", siteSignals: ["전선"]
+};
+const message = (text = JSON.stringify(payload)) => ({
+  id: "msg_photo", model: "claude-photo-actual", stop_reason: "end_turn", content: [{ type: "text", text }]
+});
+const openAi = vi.fn(async () => Response.json({
+  id: "resp_photo", model: "openai-photo-actual", output_text: JSON.stringify(payload)
+}));
+const analyze = () => analyzeHazardPhotos(input, { harness: null });
+const httpError = (status: number) => APIError.generate(status, {}, undefined, new Headers());
+
+beforeEach(() => {
+  create.mockReset().mockResolvedValue(message());
+  openAi.mockClear();
+  vi.stubGlobal("fetch", openAi);
+  vi.stubEnv("ANTHROPIC_API_KEY", crypto.randomUUID());
+  vi.stubEnv("OPENAI_API_KEY", crypto.randomUUID());
+  vi.stubEnv("ANTHROPIC_VISION_MODEL", "");
+});
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+
+describe("Claude hazard photo routing", () => {
+  it("sends the existing prompt and base64 image through Messages and parses the result", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "");
+    expect(getPhotoVisionReadiness()).toMatchObject({ ok: true, provider: "claude", model: "claude-sonnet-5-5" });
+    const result = await analyze();
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      model: "claude-sonnet-5-5",
+      messages: [{ role: "user", content: [
+        { type: "text", text: buildHazardPhotoVisionPrompt({ question: input.question, photoNames: [photo.name] }) },
+        { type: "image", source: { type: "base64", media_type: photo.type, data: Buffer.from(bytes).toString("base64") } }
+      ] }]
+    }), expect.objectContaining({ maxRetries: 0, timeout: expect.any(Number) }));
+    expect(result).toMatchObject({ status: "analyzed", provider: "claude", model: "claude-photo-actual", fallbackUsed: false });
+    expect(result.images[0]).toMatchObject({
+      provider: "claude", fallbackUsed: false, providerResponse: { responseId: "msg_photo" },
+      candidates: [{ id: "photo-1-candidate-1", label: payload.candidates[0].label, modelRole: "hazard_candidate" }]
+    });
+    expect(openAi).not.toHaveBeenCalled();
+  });
+
+  it("honors the photo-specific model override with both providers configured", async () => {
+    vi.stubEnv("ANTHROPIC_VISION_MODEL", "claude-override");
+    expect(getPhotoVisionReadiness().model).toBe("claude-override");
+    expect((await analyze()).provider).toBe("claude");
+    expect(create.mock.calls[0][0].model).toBe("claude-override");
+    expect(openAi).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["rate limit", httpError(429)], ["server failure", httpError(503)],
+    ["timeout", new APIConnectionTimeoutError()], ["network failure", new APIConnectionError({})]
+  ])("falls back once on %s", async (_label, error) => {
+    create.mockRejectedValue(error);
+    const result = await analyze();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(openAi).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ status: "analyzed", provider: "openai", model: "openai-photo-actual", fallbackUsed: true });
+    expect(result.images[0]).toMatchObject({ provider: "openai", model: "openai-photo-actual", fallbackUsed: true });
+  });
+
+  it.each([
+    ["bad JSON", message("{"), "invalid_model_output"],
+    ["empty output", message(""), "invalid_model_output"],
+    ["refusal", { ...message(), stop_reason: "refusal" }, "invalid_model_output"],
+    ["excluded candidate", message(JSON.stringify(payload).replace(payload.candidates[0].inference, "보호구 착용 필요.")), "all_candidates_excluded"]
+  ] as const)("keeps %s on Claude", async (_label, response, code) => {
+    create.mockResolvedValue(response);
+    const result = await analyze();
+    expect(result.images[0]).toMatchObject({ status: "failed", provider: "claude", fallbackUsed: false, error: { code, retryable: false } });
+    expect(openAi).not.toHaveBeenCalled();
+  });
+
+  it("does not fall back on an invalid request", async () => {
+    create.mockRejectedValue(httpError(400));
+    expect((await analyze()).images[0]).toMatchObject({ status: "failed", provider: "claude", fallbackUsed: false });
+    expect(openAi).not.toHaveBeenCalled();
+  });
+
+  it("propagates caller cancellation without sending the photo again", async () => {
+    const controller = new AbortController();
+    const reason = new DOMException("cancelled", "AbortError");
+    create.mockImplementationOnce(() => {
+      controller.abort(reason);
+      throw new APIConnectionError({});
+    });
+    await expect(analyzeHazardPhotos(input, { signal: controller.signal, harness: null })).rejects.toBe(reason);
+    expect(openAi).not.toHaveBeenCalled();
+  });
+
+  it("keeps fallback provenance on failure of the second provider", async () => {
+    create.mockRejectedValue(httpError(503));
+    openAi.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    expect((await analyze()).images[0]).toMatchObject({ status: "failed", provider: "openai", fallbackUsed: true });
+    expect(openAi).toHaveBeenCalledTimes(1);
+  });
+
+  it("identifies both providers in a mixed batch", async () => {
+    create.mockRejectedValueOnce(httpError(429));
+    const result = await analyzeHazardPhotos({ ...input, photos: [photo, photo] }, { harness: null });
+    expect(result).toMatchObject({ status: "analyzed", provider: "mixed", fallbackUsed: true });
+    expect(result.images.map(image => image.provider).sort()).toEqual(["claude", "openai"]);
+  });
+
+  it("uses OpenAI directly when only its key is configured", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", " ");
+    expect(getPhotoVisionReadiness()).toMatchObject({ ok: true, provider: "openai" });
+    expect(await analyze()).toMatchObject({ status: "analyzed", provider: "openai", fallbackUsed: true });
+    expect(create).not.toHaveBeenCalled();
+    expect(openAi).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports both missing keys without calling a provider", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.stubEnv("OPENAI_API_KEY", "");
+    const readiness = getPhotoVisionReadiness();
+    expect(readiness.status).toBe("unconfigured");
+    const result = await analyze();
+    expect(result.status).toBe("unconfigured");
+    for (const hint of [readiness.message, result.images[0].error?.message]) {
+      expect(hint).toContain("ANTHROPIC_API_KEY");
+      expect(hint).toContain("OPENAI_API_KEY");
+    }
+    expect(create).not.toHaveBeenCalled();
+    expect(openAi).not.toHaveBeenCalled();
+  });
+});

@@ -1,4 +1,6 @@
 import { resolvePositiveIntEnv } from "@/lib/ai-deliverables-policy";
+import { DEFAULT_ANTHROPIC_MODEL } from "@/lib/ai-provider-policy";
+import { createAnthropicMessage } from "@/lib/anthropic-client";
 import { buildDbHarnessPacket } from "@/lib/db-harness";
 import { createLogger } from "@/lib/logger";
 import { MAX_INPUT_HAZARD_PHOTO_FILES } from "@/lib/operation-improvements";
@@ -8,6 +10,7 @@ import {
   HAZARD_PHOTO_MODEL_LIMITS,
   HAZARD_PHOTO_MODEL_OUTPUT_SCHEMA,
   buildHazardCandidateReferenceQuery,
+  canFallbackFromClaudePhotoError,
   createPendingHazardPhotoUserDecision,
   filterPositivelyRelevantHazardReferences,
   hasMatchingHazardPhotoSignature,
@@ -97,7 +100,7 @@ export const MAX_HAZARD_PHOTO_FILES = MAX_INPUT_HAZARD_PHOTO_FILES;
 export const MAX_HAZARD_PHOTO_BYTES = 10 * 1024 * 1024;
 export const MAX_HAZARD_PHOTO_TOTAL_BYTES = 40 * 1024 * 1024;
 export const MAX_HAZARD_PHOTO_REQUEST_BYTES = MAX_HAZARD_PHOTO_TOTAL_BYTES + 1024 * 1024;
-export const HAZARD_PHOTO_PROVIDER_CONCURRENCY = 2;
+export const HAZARD_PHOTO_PROVIDER_CONCURRENCY = 5;
 export const HAZARD_PHOTO_HARNESS_CONCURRENCY = 2;
 export const HAZARD_PHOTO_MIME_TYPES = HAZARD_PHOTO_SIGNATURE_MIME_TYPES;
 
@@ -242,6 +245,7 @@ export type HazardPhotoImageAnalysis = {
   sizeBytes: number;
   status: "analyzed" | "rejected" | "failed" | "unconfigured";
   provider: string;
+  fallbackUsed?: boolean;
   providerMode: "live" | "mock" | "unconfigured";
   model: string;
   providerResponse: HazardPhotoProviderResponse | null;
@@ -277,6 +281,7 @@ export type HazardPhotoHarnessResolver = {
 export type HazardPhotoVisionAnalysis = {
   status: "analyzed" | "partial" | "unconfigured" | "failed";
   provider: string;
+  fallbackUsed?: boolean;
   providerMode: "live" | "mock" | "unconfigured";
   model: string;
   providerResponses: Array<HazardPhotoProviderResponse & { photoId: string }>;
@@ -312,7 +317,7 @@ export type HazardPhotoVisionAnalysis = {
 export type PhotoVisionReadiness = {
   ok: boolean;
   status: "ready" | "unconfigured";
-  provider: "openai";
+  provider: "claude" | "openai";
   model: string;
   apiKeyPresent: boolean;
   timeoutMs: number;
@@ -345,16 +350,22 @@ function configuredModel(env: Record<string, string | undefined> = process.env) 
   return env.OPENAI_VISION_MODEL?.trim() || env.OPENAI_MODEL?.trim() || DEFAULT_MODEL;
 }
 
+function claudeVisionModel(env: Record<string, string | undefined>) {
+  return env.ANTHROPIC_VISION_MODEL?.trim() || DEFAULT_ANTHROPIC_MODEL;
+}
+
 export function getPhotoVisionReadiness(
   env: Record<string, string | undefined> = process.env
 ): PhotoVisionReadiness {
-  const apiKeyPresent = Boolean(configuredApiKey(env));
-  const model = configuredModel(env);
+  const hasClaude = Boolean(env.ANTHROPIC_API_KEY?.trim());
+  const hasOpenAi = Boolean(configuredApiKey(env));
+  const apiKeyPresent = hasClaude || hasOpenAi;
+  const provider = hasClaude || !hasOpenAi ? "claude" : "openai";
   return {
     ok: apiKeyPresent,
     status: apiKeyPresent ? "ready" : "unconfigured",
-    provider: "openai",
-    model,
+    provider,
+    model: provider === "claude" ? claudeVisionModel(env) : configuredModel(env),
     apiKeyPresent,
     timeoutMs: VISION_TIMEOUT_MS,
     maxInputPhotos: MAX_HAZARD_PHOTO_FILES,
@@ -379,7 +390,7 @@ export function getPhotoVisionReadiness(
       {
         step: "analyze",
         label: "Vision/OCR 후보 도출",
-        detail: "OpenAI Responses API가 observation과 inference를 분리한 위험 후보만 구조화합니다."
+        detail: "Claude 또는 OpenAI가 사진에서 관찰한 사실과 추론을 구분해 위험 후보를 도출합니다."
       },
       {
         step: "ground",
@@ -399,7 +410,7 @@ export function getPhotoVisionReadiness(
     ],
     message: apiKeyPresent
       ? "Vision/OCR 사진 분석 실행 환경이 준비되어 있습니다."
-      : "OPENAI_API_KEY가 없어 사진은 첨부/저장되지만 Vision/OCR 분석은 보류됩니다."
+      : "ANTHROPIC_API_KEY와 OPENAI_API_KEY가 모두 없어 사진은 첨부/저장되지만 Vision/OCR 분석은 보류됩니다."
   };
 }
 
@@ -758,6 +769,33 @@ export function createOpenAiHazardPhotoVisionProvider(
   };
 }
 
+function createClaudeHazardPhotoVisionProvider(
+  env: Record<string, string | undefined>
+): HazardPhotoVisionProvider | null {
+  const apiKey = env.ANTHROPIC_API_KEY?.trim();
+  if (!apiKey) return null;
+  const model = claudeVisionModel(env);
+  return {
+    name: "claude",
+    model,
+    mode: "live",
+    analyze: async ({ prompt, photo, signal }) => {
+      const mediaType = photo.type.toLowerCase() as HazardPhotoSignatureMimeType; // validated before dispatch
+      const data = Buffer.from(await photo.arrayBuffer()).toString("base64");
+      const message = await createAnthropicMessage(model, [
+        { type: "text", text: prompt },
+        { type: "image", source: { type: "base64", media_type: mediaType, data } }
+      ], { maxOutputTokens: 4096, timeoutMs: VISION_TIMEOUT_MS, signal, logLabel: "hazard-photo" }, apiKey);
+      return {
+        outputText: message.stopReason === "refusal" ? "" : message.text,
+        responseId: message.id,
+        model: message.model || model,
+        createdAt: null
+      };
+    }
+  };
+}
+
 function uniqueSafetyReferences(items: SafetyReferenceItem[]): SafetyReferenceItem[] {
   const seen = new Set<string>();
   return items.filter((item) => {
@@ -1010,22 +1048,23 @@ export async function analyzeHazardPhotos(input: {
   options.signal?.throwIfAborted();
   const env = options.env || process.env;
   const hasInjectedProvider = Object.prototype.hasOwnProperty.call(options, "provider");
-  const provider = hasInjectedProvider
-    ? options.provider || null
-    : createOpenAiHazardPhotoVisionProvider(env);
+  const claude = hasInjectedProvider ? null : createClaudeHazardPhotoVisionProvider(env);
+  const openAi = hasInjectedProvider ? null : createOpenAiHazardPhotoVisionProvider(env);
+  const provider = hasInjectedProvider ? options.provider || null : claude || openAi;
   const hasInjectedHarness = Object.prototype.hasOwnProperty.call(options, "harness");
   const harnessResolver = hasInjectedHarness
     ? options.harness || null
     : createSafeClawDbMcpHazardResolver();
-  const providerName = provider?.name || "openai";
+  const providerName = provider?.name || "claude";
   const providerMode = provider?.mode || "unconfigured";
-  const model = provider?.model || configuredModel(env);
+  const model = provider?.model || claudeVisionModel(env);
   const submitted = input.photos.length;
 
   if (!submitted) {
     return {
       status: "failed",
       provider: providerName,
+      fallbackUsed: false,
       providerMode,
       model,
       summary: "",
@@ -1047,6 +1086,7 @@ export async function analyzeHazardPhotos(input: {
     return {
       status: "failed",
       provider: providerName,
+      fallbackUsed: false,
       providerMode,
       model,
       summary: "",
@@ -1072,6 +1112,7 @@ export async function analyzeHazardPhotos(input: {
     return {
       status: "failed",
       provider: providerName,
+      fallbackUsed: false,
       providerMode,
       model,
       summary: "",
@@ -1104,6 +1145,7 @@ export async function analyzeHazardPhotos(input: {
       mimeType: photo.type.trim().toLowerCase(),
       sizeBytes: photo.size,
       provider: providerName,
+      fallbackUsed: false,
       providerMode,
       model,
       providerResponse: null,
@@ -1129,7 +1171,7 @@ export async function analyzeHazardPhotos(input: {
         status: "unconfigured",
         error: {
           code: "provider_unconfigured",
-          message: "OPENAI_API_KEY가 없어 현장 사진 vision 분석을 건너뜁니다.",
+          message: "ANTHROPIC_API_KEY와 OPENAI_API_KEY가 모두 없어 현장 사진 vision 분석을 건너뜁니다.",
           retryable: true
         }
       };
@@ -1140,25 +1182,32 @@ export async function analyzeHazardPhotos(input: {
       photoNames: [photo.name]
     });
 
+    const request = { question: input.question, prompt, photo, photoIndex: index, signal: options.signal };
+    let activeProvider = provider;
+    let fallbackUsed = provider === openAi;
     try {
-      const providerOutput = await provider.analyze({
-        question: input.question,
-        prompt,
-        photo,
-        photoIndex: index,
-        signal: options.signal
-      });
+      let providerOutput: string | HazardPhotoProviderOutput;
+      try {
+        providerOutput = await provider.analyze(request);
+      } catch (error) {
+        options.signal?.throwIfAborted();
+        if (provider !== claude || !openAi || !canFallbackFromClaudePhotoError(error)) throw error;
+        log.warn("Claude photo provider unavailable; using OpenAI", { model: provider.model });
+        activeProvider = openAi;
+        fallbackUsed = true;
+        providerOutput = await openAi.analyze(request);
+      }
       const output = typeof providerOutput === "string"
         ? {
           outputText: providerOutput,
           responseId: null,
-          model: provider.model,
+          model: activeProvider.model,
           createdAt: null
         }
         : providerOutput;
       const parsed = parseHazardPhotoVisionOutput(output.outputText, {
         model: output.model,
-        provider: provider.name,
+        provider: activeProvider.name,
         photoNames: [photo.name]
       });
       if (parsed.excludedCandidateCount > 0) {
@@ -1171,6 +1220,9 @@ export async function analyzeHazardPhotos(input: {
         return {
           ...base,
           status: "failed",
+          provider: activeProvider.name,
+          model: output.model,
+          fallbackUsed,
           excludedCandidateCount: parsed.excludedCandidateCount,
           error: {
             code: allExcluded ? "all_candidates_excluded" : "invalid_model_output",
@@ -1188,6 +1240,8 @@ export async function analyzeHazardPhotos(input: {
       return {
         ...base,
         status: "analyzed",
+        provider: activeProvider.name,
+        fallbackUsed,
         model: output.model,
         providerResponse: output.responseId ? {
           responseId: output.responseId,
@@ -1204,13 +1258,18 @@ export async function analyzeHazardPhotos(input: {
       };
     } catch (error) {
       options.signal?.throwIfAborted();
-      log.error(`Hazard photo vision analysis failed: ${photo.name}`, error);
+      const message = activeProvider !== claude && error instanceof Error
+        ? error.message : "Hazard photo vision provider request failed";
+      log.error("Hazard photo vision analysis failed", { provider: activeProvider.name, model: activeProvider.model, message });
       return {
         ...base,
+        provider: activeProvider.name,
+        model: activeProvider.model,
+        fallbackUsed,
         status: "failed",
         error: {
           code: "provider_error",
-          message: error instanceof Error ? error.message : "Hazard photo vision analysis failed",
+          message,
           retryable: true
         }
       };
@@ -1314,7 +1373,9 @@ export async function analyzeHazardPhotos(input: {
   const providerResponses = images.flatMap((image) => image.providerResponse
     ? [{ photoId: image.id, ...image.providerResponse }]
     : []);
-  const actualModel = providerResponses[0]?.model || images.find((image) => image.status === "analyzed")?.model || model;
+  const attempted = images.filter(image => image.status === "analyzed" || image.status === "failed");
+  const providers = new Set(attempted.map(image => image.provider));
+  const models = new Set(attempted.map(image => image.model));
   const harnessStatus: HazardPhotoVisionAnalysis["harness"]["status"] = !candidates.length || !harnessResolver
     ? "pending"
     : counts.harnessInsufficient > 0
@@ -1329,9 +1390,10 @@ export async function analyzeHazardPhotos(input: {
 
   return {
     status,
-    provider: providerName,
+    provider: providers.size > 1 ? "mixed" : attempted[0]?.provider || providerName,
+    fallbackUsed: attempted.some(image => image.fallbackUsed),
     providerMode,
-    model: actualModel,
+    model: models.size > 1 ? "mixed" : attempted[0]?.model || model,
     summary: summaries.join("\n"),
     observations: images.flatMap((image) => image.observations),
     candidates,
