@@ -15,9 +15,26 @@ export function canFallbackFromClaudePhotoError(error: unknown): boolean {
   );
 }
 
+export type PhotoOutputDiagnostic = {
+  stage: "provider" | "json" | "schema" | "policy" | "parser";
+  rule: "refusal" | "empty_text" | "invalid_json" | "expected_object" | "unexpected_key"
+    | "expected_array" | "empty_array" | "too_many_items" | "invalid_kind" | "expected_string"
+    | "empty_string" | "string_too_long" | "legal_or_evidence_claim" | "control_claim" | "unexpected_error";
+  path: string;
+};
+
+export class PhotoOutputError extends Error {
+  readonly diagnostic: PhotoOutputDiagnostic;
+
+  constructor(stage: PhotoOutputDiagnostic["stage"], rule: PhotoOutputDiagnostic["rule"], path: string, message: string) {
+    super(message);
+    this.diagnostic = { stage, rule, path };
+  }
+}
+
 export class AllPhotoCandidatesExcluded extends Error {
-  constructor(readonly reasons: string[]) {
-    super(reasons[0]);
+  constructor(readonly exclusions: PhotoOutputError[]) {
+    super(exclusions[0].message);
   }
 }
 
@@ -133,20 +150,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function assertWithinLimit(value: string, path: string, maximum: number): string {
-  if (value.length > maximum) throw new Error(`${path} exceeds maximum length ${maximum}`);
+  if (value.length > maximum) {
+    throw new PhotoOutputError("schema", "string_too_long", path, `${path} exceeds maximum length ${maximum}`);
+  }
   return value;
 }
 
 function readRequiredString(value: unknown, path: string, maximum: number): string {
   if (typeof value !== "string" || !value.trim()) {
-    throw new Error(`${path} must be a non-empty string`);
+    const rule = typeof value === "string" ? "empty_string" : "expected_string";
+    throw new PhotoOutputError("schema", rule, path, `${path} must be a non-empty string`);
   }
   return assertWithinLimit(value.trim(), path, maximum);
 }
 
 function readOptionalString(value: unknown, path: string, maximum: number): string {
   if (value === undefined) return "";
-  if (typeof value !== "string") throw new Error(`${path} must be a string`);
+  if (typeof value !== "string") throw new PhotoOutputError("schema", "expected_string", path, `${path} must be a string`);
   return assertWithinLimit(value.trim(), path, maximum);
 }
 
@@ -163,7 +183,7 @@ function readSiteSignalList(
   const items = typeof value === "string"
     ? value.split(/[,，、;\n]/u).map((item) => item.trim()).filter(Boolean)
     : value;
-  if (!Array.isArray(items)) throw new Error(`${path} must be an array`);
+  if (!Array.isArray(items)) throw new PhotoOutputError("schema", "expected_array", path, `${path} must be an array`);
   const retained = items.slice(0, maximumItems).map((item, index) =>
     readRequiredString(item, `${path}[${index}]`, maximumLength));
   retained.forEach((item, index) => assertCandidateOnlyNarrative(item, `${path}[${index}]`));
@@ -176,7 +196,11 @@ function readSiteSignalList(
 function assertAllowedKeys(value: Record<string, unknown>, allowed: readonly string[], path: string): void {
   const allowedKeys = new Set(allowed);
   const unexpected = Object.keys(value).find((key) => !allowedKeys.has(key));
-  if (unexpected) throw new Error(`${path}.${unexpected} is not allowed in candidate-only model output`);
+  // The key itself may be OCR text. Only the parent and wildcard are safe to log.
+  if (unexpected) {
+    throw new PhotoOutputError("schema", "unexpected_key", `${path}.*`,
+      `${path}.${unexpected} is not allowed in candidate-only model output`);
+  }
 }
 
 // Whitespace may split a policy term, including at an array boundary.
@@ -189,22 +213,29 @@ const LEGAL_OR_EVIDENCE_CLAIM = new RegExp(
 const CONTROL_CLAIM = new RegExp(
   `${policyTerms("설치|착용|제거|통제|확보|배치|교체|보강|중지|금지|사용|점검|교육|조치")}.{0,12}${policyTerms("필요|해야|하여야|권고|요구|의무|즉시")}|\\b${policyTerms("must|should|required|recommended|install|remove|control|mitigation")}\\b`, "iu");
 
-function candidateOnlyNarrativeViolation(value: string, path: string): string | null {
+function candidateOnlyNarrativeViolation(value: string): "legal_or_evidence_claim" | "control_claim" | null {
   const normalized = value.replace(/\p{Cf}/gu, "").normalize("NFKC").replace(/\s+/gu, " ").trim();
-  if (LEGAL_OR_EVIDENCE_CLAIM.test(normalized)) return `${path} contains an evidence or legal-authority claim outside candidate-only scope`;
-  if (CONTROL_CLAIM.test(normalized)) return `${path} contains a control claim outside candidate-only scope`;
+  if (LEGAL_OR_EVIDENCE_CLAIM.test(normalized)) return "legal_or_evidence_claim";
+  if (CONTROL_CLAIM.test(normalized)) return "control_claim";
   return null;
+}
+
+function narrativeError(value: string, path: string): PhotoOutputError | null {
+  const rule = candidateOnlyNarrativeViolation(value);
+  if (!rule) return null;
+  const claim = rule === "control_claim" ? "a control claim" : "an evidence or legal-authority claim";
+  return new PhotoOutputError("policy", rule, path, `${path} contains ${claim} outside candidate-only scope`);
 }
 
 const MASKED_OCR = "[OCR 문구 가림]";
 
 function maskOcrClaim(text: string): string {
-  return candidateOnlyNarrativeViolation(text, "ocr") ? MASKED_OCR : text;
+  return candidateOnlyNarrativeViolation(text) ? MASKED_OCR : text;
 }
 
 function assertCandidateOnlyNarrative(value: string, path: string): void {
-  const violation = candidateOnlyNarrativeViolation(value, path);
-  if (violation) throw new Error(violation);
+  const error = narrativeError(value, path);
+  if (error) throw error;
 }
 
 // Single items are already validated. Start at each adjacent pair and extend
@@ -213,14 +244,14 @@ function keepUnflaggedItems<T>(items: T[], textOf: (item: T) => string): T[] {
   let kept = items;
   while (kept.length > 1) {
     const texts = kept.map(textOf);
-    if (!candidateOnlyNarrativeViolation(texts.join(" "), "evidence")) break;
+    if (!candidateOnlyNarrativeViolation(texts.join(" "))) break;
     const dropped = new Set<number>();
     let earliestStart = 0;
     for (let end = 1; end < texts.length; end++) {
       let window = texts[end];
       for (let start = end - 1; start >= earliestStart; start--) {
         window = texts[start] + " " + window;
-        if (candidateOnlyNarrativeViolation(window, "evidence")) {
+        if (candidateOnlyNarrativeViolation(window)) {
           for (let i = start; i <= end; i++) dropped.add(i);
           // Larger windows containing this match would flag innocent neighbors.
           earliestStart = start + 1;
@@ -427,19 +458,23 @@ export function filterPositivelyRelevantHazardReferences(
 }
 
 export function parseHazardPhotoModelPayload(value: unknown): HazardPhotoModelPayload {
-  if (!isRecord(value)) throw new Error("Hazard photo output must be an object");
+  if (!isRecord(value)) throw new PhotoOutputError("schema", "expected_object", "output", "Hazard photo output must be an object");
   assertAllowedKeys(value, ["summary", "observations", "candidates", "ocrText", "siteSignals"], "output");
   if (!Array.isArray(value.observations) || value.observations.length === 0) {
-    throw new Error("observations must contain at least one valid observation");
+    const rule = Array.isArray(value.observations) ? "empty_array" : "expected_array";
+    throw new PhotoOutputError("schema", rule, "observations", "observations must contain at least one valid observation");
   }
   if (value.observations.length > HAZARD_PHOTO_MODEL_LIMITS.observations) {
-    throw new Error(`observations exceeds maximum item count ${HAZARD_PHOTO_MODEL_LIMITS.observations}`);
+    throw new PhotoOutputError("schema", "too_many_items", "observations",
+      `observations exceeds maximum item count ${HAZARD_PHOTO_MODEL_LIMITS.observations}`);
   }
   const inputObservations = value.observations.map((item, index): HazardPhotoModelObservation => {
-    if (!isRecord(item)) throw new Error(`observations[${index}] must be an object`);
+    if (!isRecord(item)) {
+      throw new PhotoOutputError("schema", "expected_object", `observations[${index}]`, `observations[${index}] must be an object`);
+    }
     assertAllowedKeys(item, ["kind", "text"], `observations[${index}]`);
     if (item.kind !== "visual" && item.kind !== "ocr") {
-      throw new Error(`observations[${index}].kind must be visual or ocr`);
+      throw new PhotoOutputError("schema", "invalid_kind", `observations[${index}].kind`, `observations[${index}].kind must be visual or ocr`);
     }
     const text = readRequiredString(
       item.text,
@@ -455,22 +490,26 @@ export function parseHazardPhotoModelPayload(value: unknown): HazardPhotoModelPa
   const keptVisuals = new Set(keepUnflaggedItems(visuals, item => item.text));
   const observations = inputObservations.filter(item => item.kind === "ocr" || keptVisuals.has(item));
   const observationText = observations.map(item => item.text).join(" ");
-  if (candidateOnlyNarrativeViolation(observationText, "observations")) {
+  if (candidateOnlyNarrativeViolation(observationText)) {
     for (const item of observations) {
       if (item.kind === "ocr") item.text = MASKED_OCR;
     }
   }
 
   if (!Array.isArray(value.candidates) || value.candidates.length === 0) {
-    throw new Error("candidates must contain at least one valid candidate");
+    const rule = Array.isArray(value.candidates) ? "empty_array" : "expected_array";
+    throw new PhotoOutputError("schema", rule, "candidates", "candidates must contain at least one valid candidate");
   }
   if (value.candidates.length > HAZARD_PHOTO_MODEL_LIMITS.candidates) {
-    throw new Error(`candidates must contain at most ${HAZARD_PHOTO_MODEL_LIMITS.candidates} items`);
+    throw new PhotoOutputError("schema", "too_many_items", "candidates",
+      `candidates must contain at most ${HAZARD_PHOTO_MODEL_LIMITS.candidates} items`);
   }
   const candidates: HazardPhotoModelCandidate[] = [];
-  const excludedCandidates: string[] = [];
+  const exclusions: PhotoOutputError[] = [];
   value.candidates.forEach((item, index) => {
-    if (!isRecord(item)) throw new Error(`candidates[${index}] must be an object`);
+    if (!isRecord(item)) {
+      throw new PhotoOutputError("schema", "expected_object", `candidates[${index}]`, `candidates[${index}] must be an object`);
+    }
     assertAllowedKeys(item, ["label", "observation", "inference"], `candidates[${index}]`);
     const candidate = {
       label: readRequiredString(
@@ -491,16 +530,16 @@ export function parseHazardPhotoModelPayload(value: unknown): HazardPhotoModelPa
     };
     // 통제·법적 근거 표현이 든 후보는 그 후보만 뺀다. 한 후보 때문에 같은 사진의 다른 후보까지 버리지 않는다.
     const violation = (["label", "observation", "inference"] as const)
-      .map((field) => candidateOnlyNarrativeViolation(candidate[field], `candidates[${index}].${field}`))
-      .find((message) => message !== null);
+      .map((field) => narrativeError(candidate[field], `candidates[${index}].${field}`))
+      .find((error) => error !== null);
     if (violation) {
-      excludedCandidates.push(violation);
+      exclusions.push(violation);
       return;
     }
     candidates.push(candidate);
   });
   if (!candidates.length) {
-    throw new AllPhotoCandidatesExcluded(excludedCandidates);
+    throw new AllPhotoCandidatesExcluded(exclusions);
   }
 
   const summary = readOptionalString(value.summary, "summary", HAZARD_PHOTO_MODEL_LIMITS.summary);
@@ -521,7 +560,7 @@ export function parseHazardPhotoModelPayload(value: unknown): HazardPhotoModelPa
     candidates,
     ocrText: maskOcrClaim(readOptionalString(value.ocrText, "ocrText", HAZARD_PHOTO_MODEL_LIMITS.ocrText)),
     siteSignals,
-    excludedCandidates
+    excludedCandidates: exclusions.map(error => error.message)
   };
 }
 

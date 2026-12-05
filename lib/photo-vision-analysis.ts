@@ -6,6 +6,8 @@ import { createLogger } from "@/lib/logger";
 import { MAX_INPUT_HAZARD_PHOTO_FILES } from "@/lib/operation-improvements";
 import {
   AllPhotoCandidatesExcluded,
+  PhotoOutputError,
+  type PhotoOutputDiagnostic,
   HAZARD_PHOTO_SIGNATURE_MIME_TYPES,
   HAZARD_PHOTO_MODEL_LIMITS,
   HAZARD_PHOTO_MODEL_OUTPUT_SCHEMA,
@@ -140,6 +142,7 @@ export type HazardPhotoVisionProvider = {
 
 export type HazardPhotoProviderOutput = {
   outputText: string;
+  stopReason?: string | null;
   responseId: string | null;
   model: string;
   createdAt: number | null;
@@ -207,7 +210,6 @@ export type HazardPhotoVisionCandidate = {
 };
 
 type ParsedHazardPhotoVisionOutput = {
-  status: "analyzed" | "failed";
   provider: string;
   model: string;
   summary: string;
@@ -219,7 +221,13 @@ type ParsedHazardPhotoVisionOutput = {
   excludedCandidateCount: number;
   excludedCandidates: string[];
   errorMessage?: string;
-};
+} & (
+  | { status: "analyzed"; failure?: never }
+  | { status: "failed"; failure: {
+    code: "all_candidates_excluded" | "invalid_model_output";
+    diagnostic: PhotoOutputDiagnostic;
+  } }
+);
 
 export type HazardPhotoAnalysisErrorCode =
   | "empty_file"
@@ -500,8 +508,15 @@ export function parseHazardPhotoVisionOutput(value: string, fallback: {
   model: string;
   provider?: string;
   photoNames: string[];
+  stopReason?: string | null;
 }): ParsedHazardPhotoVisionOutput {
   try {
+    if (fallback.stopReason === "refusal") {
+      throw new PhotoOutputError("provider", "refusal", "stop_reason", "Photo provider declined the request");
+    }
+    if (!value.trim()) {
+      throw new PhotoOutputError("provider", "empty_text", "output", "Photo provider returned no text");
+    }
     const parsed = JSON.parse(normalizeJsonPayload(value)) as unknown;
     const modelPayload = parseHazardPhotoModelPayload(parsed);
     const candidates = modelPayload.candidates.map((item, index): HazardPhotoVisionCandidate => ({
@@ -531,9 +546,14 @@ export function parseHazardPhotoVisionOutput(value: string, fallback: {
       excludedCandidates: modelPayload.excludedCandidates
     };
   } catch (error) {
-    const excludedCandidates = error instanceof AllPhotoCandidatesExcluded ? error.reasons : [];
+    const exclusions = error instanceof AllPhotoCandidatesExcluded ? error.exclusions : [];
+    const rejection = exclusions[0] ?? error;
+    const diagnostic: PhotoOutputDiagnostic = rejection instanceof PhotoOutputError ? rejection.diagnostic
+      : error instanceof SyntaxError ? { stage: "json", rule: "invalid_json", path: "output" }
+      : { stage: "parser", rule: "unexpected_error", path: "output" };
     return {
       status: "failed",
+      failure: { code: exclusions.length ? "all_candidates_excluded" : "invalid_model_output", diagnostic },
       provider: fallback.provider || "openai",
       model: fallback.model,
       summary: "",
@@ -542,9 +562,9 @@ export function parseHazardPhotoVisionOutput(value: string, fallback: {
       ocrText: "",
       siteSignals: [],
       photoCount: fallback.photoNames.length,
-      excludedCandidateCount: excludedCandidates.length,
-      excludedCandidates,
-      errorMessage: error instanceof Error ? error.message : "Hazard photo vision output parse failed"
+      excludedCandidateCount: exclusions.length,
+      excludedCandidates: exclusions.map(item => item.message),
+      errorMessage: rejection instanceof PhotoOutputError ? rejection.message : "Hazard photo vision output parse failed"
     };
   }
 }
@@ -769,9 +789,9 @@ export function createOpenAiHazardPhotoVisionProvider(
   };
 }
 
-function createClaudeHazardPhotoVisionProvider(
+export function createClaudeHazardPhotoVisionProvider(
   env: Record<string, string | undefined>
-): HazardPhotoVisionProvider | null {
+) {
   const apiKey = env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) return null;
   const model = claudeVisionModel(env);
@@ -787,13 +807,15 @@ function createClaudeHazardPhotoVisionProvider(
         { type: "image", source: { type: "base64", media_type: mediaType, data } }
       ], { maxOutputTokens: 4096, timeoutMs: VISION_TIMEOUT_MS, signal, logLabel: "hazard-photo" }, apiKey);
       return {
-        outputText: message.stopReason === "refusal" ? "" : message.text,
+        outputText: message.text,
+        stopReason: message.stopReason,
+        usage: message.usage,
         responseId: message.id,
         model: message.model || model,
         createdAt: null
       };
     }
-  };
+  } satisfies HazardPhotoVisionProvider;
 }
 
 function uniqueSafetyReferences(items: SafetyReferenceItem[]): SafetyReferenceItem[] {
@@ -1208,6 +1230,7 @@ export async function analyzeHazardPhotos(input: {
       const parsed = parseHazardPhotoVisionOutput(output.outputText, {
         model: output.model,
         provider: activeProvider.name,
+        stopReason: output.stopReason,
         photoNames: [photo.name]
       });
       if (parsed.excludedCandidateCount > 0) {
@@ -1215,8 +1238,9 @@ export async function analyzeHazardPhotos(input: {
         log.warn(reason, { count: parsed.excludedCandidateCount, reasons: parsed.excludedCandidates });
       }
       if (parsed.status === "failed") {
-        const allExcluded = parsed.excludedCandidateCount > 0;
-        if (!allExcluded) log.warn(`Hazard photo vision output parse failed: ${photo.name}`, parsed.errorMessage);
+        if (parsed.failure.code === "invalid_model_output") {
+          log.warn("invalid_model_output", parsed.failure.diagnostic);
+        }
         return {
           ...base,
           status: "failed",
@@ -1225,7 +1249,7 @@ export async function analyzeHazardPhotos(input: {
           fallbackUsed,
           excludedCandidateCount: parsed.excludedCandidateCount,
           error: {
-            code: allExcluded ? "all_candidates_excluded" : "invalid_model_output",
+            code: parsed.failure.code,
             message: parsed.errorMessage || "Hazard photo vision output parse failed",
             retryable: false
           }
