@@ -14,6 +14,7 @@ export { READ_FAIL_REASONS, readFailReason, type ReadFailReason } from "@/lib/ri
 
 export const USAGE_EVENTS = [
   "upload_start", "read_ok", "read_fail", "quality_run", "suggest_view", "save", "export", "revisit",
+  "photo_suggest_view", "photo_suggest_add",
   "participation", "share", "intent_paid_alert", "intent_share_peer", "time_survey",
   "landing_view", "step_enter", "step_leave", "first_result"
 ] as const;

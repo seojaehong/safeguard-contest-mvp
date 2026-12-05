@@ -1271,12 +1271,6 @@ export function SafeGuardCommandCenter({
       setAnalysis: setInputHazardPhotoAnalysis,
       setMessage,
       readAccessToken: readWorkspaceAccessToken,
-      fetchAnalysis: async ({ accessToken, formData, signal }) => fetch("/api/input-photos/hazard-analysis", {
-        method: "POST",
-        headers: { authorization: `Bearer ${accessToken}`, accept: "text/event-stream" },
-        body: formData,
-        signal
-      }),
       mapCandidate: (candidate) => ({
         ...candidate,
         source: "vision"

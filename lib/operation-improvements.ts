@@ -203,7 +203,7 @@ export type InputHazardPhotoAnalysisPhoto = {
 
 // Leave 100 kB below the platform limit for the question and multipart headers.
 const PHOTO_ATTACHMENT_BUDGET_BYTES = 4_400_000;
-const photoSizeMessage = "사진 용량 초과로 분석할 수 없습니다. 사진 크기를 줄이거나 나누어 첨부해 주세요.";
+export const photoSizeMessage = "사진 용량 초과로 분석할 수 없습니다. 사진 크기를 줄이거나 나누어 첨부해 주세요.";
 
 function fitPhotoAttachments(photos: readonly InputHazardPhotoAnalysisPhoto[]) {
   let remaining = PHOTO_ATTACHMENT_BUDGET_BYTES;
@@ -583,7 +583,7 @@ export async function runInputHazardPhotoAnalysis<TCandidate extends HazardPhoto
   setAnalysis: InputHazardPhotoAnalysisSetter<TCandidate>;
   setMessage: (message: string) => void;
   readAccessToken: () => Promise<string | null>;
-  fetchAnalysis: (request: {
+  fetchAnalysis?: (request: {
     accessToken: string;
     formData: FormData;
     signal: AbortSignal;
@@ -598,7 +598,12 @@ export async function runInputHazardPhotoAnalysis<TCandidate extends HazardPhoto
     setAnalysis,
     setMessage,
     readAccessToken,
-    fetchAnalysis,
+    fetchAnalysis = ({ accessToken, formData, signal }) => fetch("/api/input-photos/hazard-analysis", {
+      method: "POST",
+      headers: { authorization: `Bearer ${accessToken}`, accept: "text/event-stream" },
+      body: formData,
+      signal
+    }),
     mapCandidate
   } = input;
 

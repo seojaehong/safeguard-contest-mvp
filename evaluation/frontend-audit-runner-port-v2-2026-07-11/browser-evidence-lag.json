@@ -256,5 +256,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "현장 사진 첨부 시 브라우저 축소와 용량 초과 안내를 추가했다. 사진 흐름은 개별 검증했고 전체 화면 매트릭스는 재생성하지 않았다.",
     "recordedAt": "2026-12-05"
+  },
+  {
+    "sourceIdentity": "e8610ec77fd1a206071c5609e92defdd5268c8a7c41eaa4e38b31a52d7b761db",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "위험성평가 고치기 화면에 사진 위험요인 후보와 행 추가를 연결했다. 전체 화면 브라우저 매트릭스는 이전 실행 결과다.",
+    "recordedAt": "2026-12-05"
   }
 ]
