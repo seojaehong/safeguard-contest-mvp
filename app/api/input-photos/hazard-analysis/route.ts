@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   analyzeHazardPhotos,
   getPhotoVisionReadiness,
+  createSafeClawDbMcpHazardResolver,
+  resolveHazardPhotoEvidence,
   type HazardPhotoVisionAnalysis,
   MAX_HAZARD_PHOTO_FILES,
   MAX_HAZARD_PHOTO_REQUEST_BYTES,
@@ -39,6 +41,7 @@ export async function GET(request: NextRequest) {
 }
 
 async function handlePost(request: NextRequest) {
+  const deadline = Date.now() + maxDuration * 1000;
   const client = createSupabaseAdminClient();
   if (!client) {
     return NextResponse.json({
@@ -113,9 +116,13 @@ async function handlePost(request: NextRequest) {
     }, { status: 413 });
   }
 
+  const progressive = request.headers.get("accept") === "text/event-stream";
   let analysis: HazardPhotoVisionAnalysis;
   try {
-    analysis = await analyzeHazardPhotos({ question, photos }, { signal: request.signal });
+    analysis = await analyzeHazardPhotos({ question, photos }, {
+      signal: request.signal,
+      ...(progressive ? { harness: null } : {})
+    });
   } catch (error) {
     if (request.signal.aborted) throw error;
     const failure = projectPublicFailure({
@@ -130,9 +137,16 @@ async function handlePost(request: NextRequest) {
       ...failure,
     }, { status: 502 });
   }
+  if (progressive && analysis.candidates.length) {
+    return streamEvidence(analysis, question, request.signal, deadline);
+  }
+  return NextResponse.json(photoPayload(analysis));
+}
+
+function photoPayload(analysis: HazardPhotoVisionAnalysis) {
   const publicAnalysis = publicPhotoAnalysis(analysis);
   const hasAnalysis = analysis.status === "analyzed" || analysis.status === "partial";
-  return NextResponse.json({
+  return {
     ok: hasAnalysis,
     configured: analysis.providerMode !== "unconfigured",
     ...(!hasAnalysis ? { code: "PHOTO_ANALYSIS_FAILED" } : {}),
@@ -142,7 +156,52 @@ async function handlePost(request: NextRequest) {
       : analysis.status === "partial"
         ? `현장 사진 일부 처리: ${partialAnalysisMessage(analysis.counts)}.`
         : publicAnalysis.errorMessage || "현장 사진 분석을 완료하지 못했습니다."
+  };
+}
+
+function streamEvidence(analysis: HazardPhotoVisionAnalysis, question: string, requestSignal: AbortSignal, deadline: number) {
+  const consumer = new AbortController();
+  // Leave time to flush a terminal event before the function deadline.
+  const timeout = AbortSignal.timeout(Math.max(0, deadline - Date.now() - 1000));
+  const signal = AbortSignal.any([requestSignal, consumer.signal, timeout]);
+  const encoder = new TextEncoder();
+  let completed!: Promise<void>;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const send = (event: object) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+      const stop = () => {
+        if (consumer.signal.aborted) return; // The reader has already closed the stream.
+        if (timeout.aborted && !requestSignal.aborted) send({ kind: "error" });
+        controller.close();
+      };
+      completed = (async () => {
+        if (signal.aborted) { stop(); return; }
+        signal.addEventListener("abort", stop, { once: true });
+        try {
+          send({ kind: "candidates", payload: photoPayload(analysis) });
+          const failedIds: string[] = [];
+          const final = await resolveHazardPhotoEvidence(analysis, question, createSafeClawDbMcpHazardResolver(),
+            signal, id => failedIds.push(id));
+          if (!signal.aborted) send({ kind: "final", payload: photoPayload(final), failedIds });
+        } catch (error) {
+          if (!signal.aborted) {
+            console.error("[photo-analysis] evidence stream failed", error);
+            send({ kind: "error" });
+          }
+        } finally {
+          signal.removeEventListener("abort", stop);
+          if (!signal.aborted) controller.close();
+        }
+      })();
+    },
+    cancel(reason) { consumer.abort(reason); }
   });
+  return {
+    response: new Response(stream, { headers: {
+      "Content-Type": "text/event-stream", "Cache-Control": "no-store, no-transform", "Vary": "Accept"
+    } }),
+    completed
+  };
 }
 
 export async function POST(request: NextRequest) {

@@ -601,7 +601,7 @@ function photoAnalysisConcurrencyResponse(decision: PublicRateLimitDecision): Re
 
 export async function withPublicPhotoAnalysisAdmission(
   request: Request,
-  work: () => Promise<Response>,
+  work: () => Promise<Response | { response: Response; completed: Promise<void> }>,
 ): Promise<Response> {
   const decision = await checkPublicRateLimit({
     request,
@@ -631,13 +631,21 @@ export async function withPublicPhotoAnalysisAdmission(
   }
   if (!release) return photoAnalysisConcurrencyResponse(decision);
 
+  let streaming = false;
   try {
-    const response = await work();
+    const result = await work();
+    const response = result instanceof Response ? result : result.response;
+    if (!(result instanceof Response)) {
+      streaming = true;
+      void result.completed.finally(release).catch(error => {
+        console.error("[public-rate-limit] photo stream cleanup failed", error);
+      });
+    }
     applyPublicRateLimitHeader(response, decision);
     response.headers.set("X-SafeClaw-Work-Unit", PUBLIC_PHOTO_ANALYSIS_ADMISSION_POLICY.workUnit);
     return response;
   } finally {
-    await release();
+    if (!streaming) await release();
   }
 }
 
