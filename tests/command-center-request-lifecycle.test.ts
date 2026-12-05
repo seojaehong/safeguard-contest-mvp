@@ -8,6 +8,53 @@ import {
 import { createLatestOnlyRequestGate } from "@/lib/request-version-guard";
 
 describe("command center request lifecycle", () => {
+  it("shows photo size guidance for a plain-text platform 413", async () => {
+    const store = createHarnessStore();
+    await runInputHazardPhotoAnalysis({
+      ...store, question: "", photos: [createPhoto("site.jpg")],
+      readAccessToken: async () => "token",
+      fetchAnalysis: async () => new Response("FUNCTION_PAYLOAD_TOO_LARGE", { status: 413 }),
+      mapCandidate: candidate => ({ ...candidate, source: "vision" as const })
+    });
+    expect(store.state.status).toBe("failed");
+    expect(store.state.message).toContain("사진 용량 초과");
+    expect(store.uiMessage).toBe(store.state.message);
+  });
+
+  it("sends only photos that fit and names each skipped photo in the partial result", async () => {
+    const store = createHarnessStore();
+    const photos = [3_000_000, 1_500_000, 200_000].map((size, i) => ({
+      name: `현장-${i}.jpg`, file: new File([new Uint8Array(size)], `현장-${i}.jpg`, { type: "image/jpeg" })
+    }));
+    const sent: string[] = [];
+    await runInputHazardPhotoAnalysis({
+      ...store, question: "현장", photos, readAccessToken: async () => "token",
+      fetchAnalysis: async ({ formData }) => {
+        sent.push(...formData.getAll("photos").map(value => (value as File).name));
+        expect((await new Response(formData).arrayBuffer()).byteLength).toBeLessThan(4_500_000);
+        return createJsonResponse(buildWorkspaceAnalysisPayload({ message: "완료", photoNames: sent, candidateLabel: "발판" }));
+      },
+      mapCandidate: candidate => ({ ...candidate, source: "vision" as const })
+    });
+    expect(sent).toEqual(["현장-0.jpg", "현장-2.jpg"]);
+    expect(store.state.status).toBe("partial");
+    expect(store.state.failures.map(f => f.name)).toEqual(["현장-1.jpg"]);
+    expect(store.state.counts).toMatchObject({ submitted: 3, rejected: 1, analyzed: 2 });
+    expect(store.uiMessage).toContain("일부");
+  });
+
+  it("does not post a multipart request when no fallback original fits", async () => {
+    const store = createHarnessStore();
+    const file = new File([new Uint8Array(4_500_000)], "site.heic");
+    const fetchAnalysis = vi.fn();
+    await runInputHazardPhotoAnalysis({
+      ...store, question: "", photos: [{ name: file.name, file }], fetchAnalysis,
+      readAccessToken: async () => "token", mapCandidate: c => ({ ...c, source: "vision" as const })
+    });
+    expect(fetchAnalysis).not.toHaveBeenCalled();
+    expect(store.uiMessage).toContain("사진 용량 초과");
+  });
+
   it("aborts the previous photo-analysis request when a newer 1-10 photo set starts", () => {
     const gate = createLatestOnlyRequestGate();
 

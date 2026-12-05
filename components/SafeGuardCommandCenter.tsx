@@ -40,6 +40,7 @@ import {
   type InputHazardPhotoAnalysisState
 } from "@/lib/operation-improvements";
 import { createLatestOnlyRequestGate } from "@/lib/request-version-guard";
+import { resizeHazardPhoto } from "@/lib/photo-client-resize";
 import {
   OPERATION_IMPROVEMENTS_STORAGE_KEY,
   operationImprovementsToHarnessImprovements,
@@ -961,6 +962,7 @@ export function SafeGuardCommandCenter({
   const [beforePhoto, setBeforePhoto] = useState<LocalPhoto | null>(null);
   const [afterPhoto, setAfterPhoto] = useState<LocalPhoto | null>(null);
   const [inputHazardPhotos, setInputHazardPhotos] = useState<LocalPhoto[]>([]);
+  const [preparingPhotos, setPreparingPhotos] = useState(false);
   const [inputHazardPhotoAnalysis, setInputHazardPhotoAnalysis] = useState<InputHazardPhotoAnalysis>(() => createEmptyInputHazardPhotoAnalysis<InputHazardCandidate>());
   const [acceptedInputHazardCandidateKeys, setAcceptedInputHazardCandidateKeys] = useState<string[]>([]);
   const [dismissedInputHazardCandidateKeys, setDismissedInputHazardCandidateKeys] = useState<string[]>([]);
@@ -1036,10 +1038,6 @@ export function SafeGuardCommandCenter({
   useEffect(() => () => {
     if (afterPhoto) URL.revokeObjectURL(afterPhoto.url);
   }, [afterPhoto]);
-
-  useEffect(() => {
-    inputHazardPhotosRef.current = inputHazardPhotos;
-  }, [inputHazardPhotos]);
 
   useEffect(() => () => {
     inputHazardPhotoRequestGateRef.current.abortCurrent();
@@ -1208,26 +1206,30 @@ export function SafeGuardCommandCenter({
     setDismissedInputHazardCandidateKeys([]);
   }
 
-  function attachInputHazardPhotos(fileList: FileList | null) {
+  async function attachInputHazardPhotos(fileList: FileList | null) {
     const incoming = Array.from(fileList || []);
     if (!incoming.length) return;
     const currentPhotos = inputHazardPhotosRef.current;
     const remaining = Math.max(0, MAX_INPUT_HAZARD_PHOTO_FILES - currentPhotos.length);
-    const nextPhotos = incoming.slice(0, MAX_INPUT_HAZARD_PHOTO_FILES).map((file) => ({
-      name: file.name,
-      url: URL.createObjectURL(file),
-      file
-    }));
-    const accepted = nextPhotos.slice(0, remaining);
-    nextPhotos.slice(remaining).forEach((photo) => URL.revokeObjectURL(photo.url));
-    if (!accepted.length) {
+    if (!remaining) {
       setMessage(`현장 사진은 최대 ${MAX_INPUT_HAZARD_PHOTO_FILES}장까지 첨부할 수 있습니다.`);
       return;
     }
-    const nextAllPhotos = [...currentPhotos, ...accepted];
+    resetInputHazardAnalysis("첨부할 사진을 준비하고 있습니다.");
+    const preparation = inputHazardPhotoRequestGateRef.current.begin();
+    setPreparingPhotos(true);
+    const prepared: File[] = [];
+    for (const original of incoming.slice(0, remaining)) {
+      const file = await resizeHazardPhoto(original);
+      if (preparation.signal.aborted) return;
+      prepared.push(file);
+    }
+    const nextAllPhotos = [...currentPhotos, ...prepared.map(file => ({
+      file, name: file.name, url: URL.createObjectURL(file)
+    }))];
     inputHazardPhotosRef.current = nextAllPhotos;
     setInputHazardPhotos(nextAllPhotos);
-    resetInputHazardAnalysis("사진을 첨부했습니다. 위험요인 후보를 자동 분석합니다.");
+    setPreparingPhotos(false);
     setMessage(`현장 사진 ${nextAllPhotos.length}장을 첨부했습니다. 위험요인을 자동 분석합니다.`);
     void analyzeInputHazardPhotos(nextAllPhotos);
   }
@@ -1990,10 +1992,10 @@ export function SafeGuardCommandCenter({
                   accept="image/*"
                   multiple
                   onChange={(event) => {
-                    attachInputHazardPhotos(event.currentTarget.files);
+                    void attachInputHazardPhotos(event.currentTarget.files);
                     event.currentTarget.value = "";
                   }}
-                  disabled={busy}
+                  disabled={busy || preparingPhotos}
                 />
                 <span aria-hidden="true">+</span>
                 <b>사진</b>
@@ -2011,7 +2013,7 @@ export function SafeGuardCommandCenter({
                   type="button"
                   className="composer-reanalyze-button"
                   onClick={() => void analyzeInputHazardPhotos()}
-                  disabled={busy || inputHazardPhotoAnalysis.status === "analyzing"}
+                  disabled={busy || preparingPhotos || inputHazardPhotoAnalysis.status === "analyzing"}
                 >
                   다시 분석
                 </button>
@@ -2067,7 +2069,7 @@ export function SafeGuardCommandCenter({
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={photo.url} alt="" />
                       <span>{photo.name}</span>
-                      <button type="button" onClick={() => removeInputHazardPhoto(index)} disabled={busy || inputHazardPhotoAnalysis.status === "analyzing"}>
+                      <button type="button" onClick={() => removeInputHazardPhoto(index)} disabled={busy || preparingPhotos || inputHazardPhotoAnalysis.status === "analyzing"}>
                         제거
                       </button>
                     </article>
