@@ -350,8 +350,10 @@ describe("G4 photo output", () => {
       ]);
       const lines = warn.mock.calls.flat().join("\n");
       expect(lines).toMatch(/all_candidates_excluded.*candidates\[0\]\.label.*candidates\[1\]\.inference/);
-      expect(lines).toContain("parse failed: invalid.jpg");
-      expect(lines).not.toContain("parse failed: floor.jpg");
+      expect(warn.mock.calls.filter(([line]) => String(line).includes("invalid_model_output"))).toEqual([
+        ['[photo-vision] invalid_model_output {"stage":"schema","rule":"expected_array","path":"observations"}']
+      ]);
+      expect(lines).not.toMatch(/invalid\.jpg|floor\.jpg/);
     } finally { warn.mockRestore(); }
   });
 

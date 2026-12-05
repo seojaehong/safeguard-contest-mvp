@@ -66,7 +66,7 @@ export async function createAnthropicMessage(
   if (response.stop_reason === "max_tokens") {
     log.warn("Anthropic output truncated at max_tokens", { model, maxOutputTokens: options.maxOutputTokens });
   }
-  return { id: response.id, model: response.model, text, stopReason: response.stop_reason };
+  return { id: response.id, model: response.model, text, stopReason: response.stop_reason, usage: response.usage };
 }
 
 export async function generateWithAnthropic(
