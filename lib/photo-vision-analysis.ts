@@ -260,6 +260,7 @@ export type HazardPhotoImageAnalysis = {
 };
 
 export type HazardPhotoHarnessResolution = {
+  lookupFailed?: true;
   candidateId: string;
   status: "confirmed" | "insufficient";
   evidence: HazardPhotoHarnessEvidence[];
@@ -941,13 +942,18 @@ export function createSafeClawDbMcpHazardResolver(): HazardPhotoHarnessResolver 
             ...supporting.items
           ]);
           const references = filterPositivelyRelevantHazardReferences(candidate, referencePool);
-          return resolveCandidateFromReferences({ query, candidate, references, provenanceByReference });
+          const resolution = resolveCandidateFromReferences({ query, candidate, references, provenanceByReference });
+          if (resolution.status === "insufficient" && (!direct.ok || !sif.ok || !supporting.ok)) {
+            resolution.lookupFailed = true;
+          }
+          return resolution;
         } catch (error) {
           signal?.throwIfAborted();
           const message = error instanceof Error ? error.message : "Candidate DB/MCP search failed";
           log.error(`Hazard candidate DB/MCP search failed: ${candidate.id}`, error);
           return {
             candidateId: candidate.id,
+            lookupFailed: true,
             status: "insufficient" as const,
             evidence: [],
             confirmedControls: [],
@@ -1277,87 +1283,16 @@ export async function analyzeHazardPhotos(input: {
     }
   );
 
-  const modelCandidates = rawImages.flatMap((image) => image.candidates);
-  let resolvedCandidates = modelCandidates;
-  if (modelCandidates.length && harnessResolver) {
-    try {
-      const resolutions = await harnessResolver.resolve({
-        question: input.question,
-        candidates: modelCandidates,
-        images: rawImages,
-        signal: options.signal
-      });
-      const resolutionByCandidate = new Map(resolutions.map((resolution) => [resolution.candidateId, resolution]));
-      resolvedCandidates = modelCandidates.map((candidate) => {
-        const resolution = resolutionByCandidate.get(candidate.id);
-        if (!resolution) {
-          return {
-            ...candidate,
-            harness: {
-              authority: "safeclaw-db-mcp" as const,
-              status: "insufficient" as const,
-              evidence: [],
-              confirmedControls: [],
-              confirmedAt: null,
-              errorMessage: "DB/MCP 하네스가 후보에 대한 확정 결과를 반환하지 않았습니다."
-            },
-            userDecision: createPendingHazardPhotoUserDecision("insufficient")
-          };
-        }
-        const confirmed = resolution.status === "confirmed" &&
-          resolution.evidence.length > 0 &&
-          resolution.confirmedControls.length > 0 &&
-          Boolean(resolution.confirmedAt);
-        const harnessStatus = confirmed ? "confirmed" as const : "insufficient" as const;
-        return {
-          ...candidate,
-          harness: {
-            authority: "safeclaw-db-mcp" as const,
-            status: harnessStatus,
-            evidence: confirmed ? resolution.evidence : [],
-            confirmedControls: confirmed ? resolution.confirmedControls : [],
-            confirmedAt: confirmed ? resolution.confirmedAt : null,
-            errorMessage: confirmed
-              ? null
-              : resolution.errorMessage || "DB/MCP 하네스가 직접 근거와 통제를 확정하지 못했습니다."
-          },
-          userDecision: createPendingHazardPhotoUserDecision(harnessStatus)
-        };
-      });
-    } catch (error) {
-      options.signal?.throwIfAborted();
-      const message = error instanceof Error ? error.message : "DB/MCP harness resolution failed";
-      log.error(`Hazard photo DB/MCP harness failed: ${harnessResolver.name}`, error);
-      resolvedCandidates = modelCandidates.map((candidate) => ({
-        ...candidate,
-        harness: {
-          authority: "safeclaw-db-mcp" as const,
-          status: "insufficient" as const,
-          evidence: [],
-          confirmedControls: [],
-          confirmedAt: null,
-          errorMessage: message
-        },
-        userDecision: createPendingHazardPhotoUserDecision("insufficient")
-      }));
-    }
-  }
-
-  const candidateById = new Map(resolvedCandidates.map((candidate) => [candidate.id, candidate]));
-  const images = rawImages.map((image) => ({
-    ...image,
-    candidates: image.candidates.map((candidate) => candidateById.get(candidate.id) || candidate)
-  }));
-  const candidates = images.flatMap((image) => image.candidates);
+  const candidates = rawImages.flatMap(image => image.candidates);
   const counts: HazardPhotoVisionAnalysis["counts"] = {
     submitted,
-    analyzed: images.filter((image) => image.status === "analyzed").length,
-    rejected: images.filter((image) => image.status === "rejected").length,
-    failed: images.filter((image) => image.status === "failed").length,
-    unconfigured: images.filter((image) => image.status === "unconfigured").length,
+    analyzed: rawImages.filter((image) => image.status === "analyzed").length,
+    rejected: rawImages.filter((image) => image.status === "rejected").length,
+    failed: rawImages.filter((image) => image.status === "failed").length,
+    unconfigured: rawImages.filter((image) => image.status === "unconfigured").length,
     candidates: candidates.length,
-    harnessConfirmed: candidates.filter((candidate) => candidate.harness.status === "confirmed").length,
-    harnessInsufficient: candidates.filter((candidate) => candidate.harness.status === "insufficient").length
+    harnessConfirmed: 0,
+    harnessInsufficient: 0
   };
   const status: HazardPhotoVisionAnalysis["status"] = counts.analyzed === submitted
     ? "analyzed"
@@ -1366,50 +1301,135 @@ export async function analyzeHazardPhotos(input: {
       : counts.unconfigured > 0
         ? "unconfigured"
         : "failed";
-  const summaries = images.map((image) => image.summary).filter(Boolean);
-  const ocrTexts = images.map((image) => image.ocrText).filter(Boolean);
-  const siteSignals = [...new Set(images.flatMap((image) => image.siteSignals))];
-  const firstError = images.find((image) => image.error)?.error;
-  const providerResponses = images.flatMap((image) => image.providerResponse
+  const summaries = rawImages.map((image) => image.summary).filter(Boolean);
+  const ocrTexts = rawImages.map((image) => image.ocrText).filter(Boolean);
+  const siteSignals = [...new Set(rawImages.flatMap((image) => image.siteSignals))];
+  const firstError = rawImages.find((image) => image.error)?.error;
+  const providerResponses = rawImages.flatMap((image) => image.providerResponse
     ? [{ photoId: image.id, ...image.providerResponse }]
     : []);
-  const attempted = images.filter(image => image.status === "analyzed" || image.status === "failed");
+  const attempted = rawImages.filter(image => image.status === "analyzed" || image.status === "failed");
   const providers = new Set(attempted.map(image => image.provider));
   const models = new Set(attempted.map(image => image.model));
-  const harnessStatus: HazardPhotoVisionAnalysis["harness"]["status"] = !candidates.length || !harnessResolver
-    ? "pending"
-    : counts.harnessInsufficient > 0
-      ? "insufficient"
-      : counts.harnessConfirmed === candidates.length
-        ? "confirmed"
-        : "pending";
-  const harnessConfirmedAt = harnessStatus === "confirmed"
-    ? candidates.find((candidate) => candidate.harness.confirmedAt)?.harness.confirmedAt || null
-    : null;
-  const harnessErrorMessage = candidates.find((candidate) => candidate.harness.errorMessage)?.harness.errorMessage || null;
-
-  return {
+  const analysis: HazardPhotoVisionAnalysis = {
     status,
     provider: providers.size > 1 ? "mixed" : attempted[0]?.provider || providerName,
     fallbackUsed: attempted.some(image => image.fallbackUsed),
     providerMode,
     model: models.size > 1 ? "mixed" : attempted[0]?.model || model,
     summary: summaries.join("\n"),
-    observations: images.flatMap((image) => image.observations),
+    observations: rawImages.flatMap((image) => image.observations),
     candidates,
     ocrText: ocrTexts.join("\n"),
     siteSignals,
     photoCount: submitted,
-    images,
+    images: rawImages,
     providerResponses,
     fileValidation: HAZARD_PHOTO_FILE_VALIDATION,
     counts,
-    harness: harnessContract({
-      status: harnessStatus,
-      confirmedAt: harnessConfirmedAt,
-      errorMessage: harnessErrorMessage
-    }),
+    harness: harnessContract(),
     errorMessage: status === "analyzed" || status === "partial" ? undefined : firstError?.message
+  };
+  return harnessResolver
+    ? resolveHazardPhotoEvidence(analysis, input.question, harnessResolver, options.signal)
+    : analysis;
+}
+
+export async function resolveHazardPhotoEvidence(
+  analysis: HazardPhotoVisionAnalysis,
+  question: string,
+  harnessResolver: HazardPhotoHarnessResolver,
+  signal?: AbortSignal,
+  onLookupFailure?: (candidateId: string) => void
+): Promise<HazardPhotoVisionAnalysis> {
+  const modelCandidates = analysis.candidates;
+  if (!modelCandidates.length) return analysis;
+  let resolvedCandidates: HazardPhotoVisionCandidate[];
+  try {
+    const resolutions = await harnessResolver.resolve({
+      question,
+      candidates: modelCandidates,
+      images: analysis.images,
+      signal
+    });
+    const resolutionByCandidate = new Map(resolutions.map((resolution) => [resolution.candidateId, resolution]));
+    resolvedCandidates = modelCandidates.map((candidate) => {
+      const resolution = resolutionByCandidate.get(candidate.id);
+      if (!resolution || resolution.lookupFailed) onLookupFailure?.(candidate.id);
+      if (!resolution) {
+        return {
+          ...candidate,
+          harness: {
+            authority: "safeclaw-db-mcp" as const,
+            status: "insufficient" as const,
+            evidence: [],
+            confirmedControls: [],
+            confirmedAt: null,
+            errorMessage: "DB/MCP 하네스가 후보에 대한 확정 결과를 반환하지 않았습니다."
+          },
+          userDecision: createPendingHazardPhotoUserDecision("insufficient")
+        };
+      }
+      const confirmed = resolution.status === "confirmed" &&
+        resolution.evidence.length > 0 &&
+        resolution.confirmedControls.length > 0 &&
+        Boolean(resolution.confirmedAt);
+      const harnessStatus = confirmed ? "confirmed" as const : "insufficient" as const;
+      return {
+        ...candidate,
+        harness: {
+          authority: "safeclaw-db-mcp" as const,
+          status: harnessStatus,
+          evidence: confirmed ? resolution.evidence : [],
+          confirmedControls: confirmed ? resolution.confirmedControls : [],
+          confirmedAt: confirmed ? resolution.confirmedAt : null,
+          errorMessage: confirmed
+            ? null
+            : resolution.errorMessage || "DB/MCP 하네스가 직접 근거와 통제를 확정하지 못했습니다."
+        },
+        userDecision: createPendingHazardPhotoUserDecision(harnessStatus)
+      };
+    });
+  } catch (error) {
+    signal?.throwIfAborted();
+    modelCandidates.forEach(candidate => onLookupFailure?.(candidate.id));
+    const message = error instanceof Error ? error.message : "DB/MCP harness resolution failed";
+    log.error(`Hazard photo DB/MCP harness failed: ${harnessResolver.name}`, error);
+    resolvedCandidates = modelCandidates.map((candidate) => ({
+      ...candidate,
+      harness: {
+        authority: "safeclaw-db-mcp" as const,
+        status: "insufficient" as const,
+        evidence: [],
+        confirmedControls: [],
+        confirmedAt: null,
+        errorMessage: message
+      },
+      userDecision: createPendingHazardPhotoUserDecision("insufficient")
+    }));
+  }
+  const candidateById = new Map(resolvedCandidates.map((candidate) => [candidate.id, candidate]));
+  const images = analysis.images.map((image) => ({
+    ...image,
+    candidates: image.candidates.map((candidate) => candidateById.get(candidate.id) || candidate)
+  }));
+  const candidates = images.flatMap((image) => image.candidates);
+  const counts = {
+    ...analysis.counts,
+    harnessConfirmed: candidates.filter(candidate => candidate.harness.status === "confirmed").length,
+    harnessInsufficient: candidates.filter(candidate => candidate.harness.status === "insufficient").length
+  };
+  const harnessStatus: HazardPhotoVisionAnalysis["harness"]["status"] = counts.harnessInsufficient > 0
+    ? "insufficient"
+    : "confirmed";
+  const harnessConfirmedAt = harnessStatus === "confirmed"
+    ? candidates.find((candidate) => candidate.harness.confirmedAt)?.harness.confirmedAt || null
+    : null;
+  const harnessErrorMessage = candidates.find((candidate) => candidate.harness.errorMessage)?.harness.errorMessage || null;
+
+  return {
+    ...analysis, candidates, images, counts,
+    harness: harnessContract({ status: harnessStatus, confirmedAt: harnessConfirmedAt, errorMessage: harnessErrorMessage })
   };
 }
 
