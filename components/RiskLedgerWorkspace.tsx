@@ -1205,15 +1205,15 @@ export function RiskLedgerWorkspace() {
               onAdd={async (hazard) => {
                 if (!cycle || confirmed || busy) return false;
                 const saved = await run("photo-add", async () => {
-                  await call("POST", "assessments", { ...scope, cycleId, fields: { hazard, identificationMethod: "사진 분석 후보" } });
+                  const { assessment } = await call<{ assessment: Assessment }>("POST", "assessments", { ...scope, cycleId, fields: { hazard, identificationMethod: "사진 분석 후보" } });
+                  setAssessments((all) => [...all, assessment]);
+                  rowCount.current += 1;
+                  setDownload(null);
                   sendUsage(scope, "photo_suggest_add", { cycleId, rowCount: 1 });
                   return true;
                 });
                 if (saved) {
-                  await run("photo-refresh", async () => {
-                    await refreshAssessments();
-                    await refreshLifecycle();
-                  });
+                  await run("photo-refresh", () => refreshLifecycle());
                 }
                 return saved === true;
               }}

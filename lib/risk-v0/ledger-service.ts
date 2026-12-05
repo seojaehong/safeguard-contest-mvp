@@ -164,6 +164,24 @@ export function fieldsOf(row: AssessmentRow): Partial<Record<LedgerField, string
   return out;
 }
 
+function assessmentView(row: AssessmentRow) {
+  const raw = rawValuesOf(row);
+  return {
+    id: row.id,
+    hazardId: row.hazard_id,
+    anchorRow: row.anchor_row,
+    anchorSheet: row.anchor_sheet,
+    scaleId: row.scale_id,
+    acceptable: row.acceptable,
+    carriedFrom: row.carried_from_assessment_id ?? null,
+    fields: fieldsOf(row),
+    scale: raw.scale ?? {},
+    ops: raw.ops ?? {},
+    recommended: raw.origin?.recommended ?? null,
+    cells: Object.fromEntries(Object.entries(raw.cells ?? {}).map(([col, cell]) => [col, cell?.raw ?? null]))
+  };
+}
+
 function toWritebackRow(row: AssessmentRow): WritebackRow {
   const raw = rawValuesOf(row);
   return { hazardId: row.hazard_id, anchorRow: row.anchor_row, cells: raw.cells ?? {}, fields: fieldsOf(row), scale: raw.scale ?? {}, acceptable: row.acceptable };
@@ -1053,22 +1071,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         bindings: (await store.listBindings(scope, cycleId)).map((b) => ({ id: b.id, sheet: b.sheet_name, headerRows: b.header_rows, columns: b.columns, rowClassification: b.row_classification })),
         /** 이 회차 척도(행별 입력칸 모양을 정한다) */
         scales: scales.map(scaleView),
-        assessments: rows.map((row) => ({
-          id: row.id,
-          hazardId: row.hazard_id,
-          anchorRow: row.anchor_row,
-          anchorSheet: row.anchor_sheet,
-          scaleId: row.scale_id,
-          acceptable: row.acceptable,
-          carriedFrom: row.carried_from_assessment_id ?? null,
-          fields: fieldsOf(row),
-          scale: rawValuesOf(row).scale ?? {},
-          ops: rawValuesOf(row).ops ?? {},
-          /** 처음 만든 평가표의 추천값(261201) — 고치기 화면이 값이 같을 때 이유 한 줄을 보인다 */
-          recommended: rawValuesOf(row).origin?.recommended ?? null,
-          /** 원본 칸 값(열 문자 → 원값) — 「이 칸 보기」 서식 미리보기용. 원값 그대로(바꾸지 않는다) */
-          cells: Object.fromEntries(Object.entries(rawValuesOf(row).cells ?? {}).map(([col, cell]) => [col, (cell as { raw?: unknown })?.raw ?? null]))
-        }))
+        assessments: rows.map(assessmentView)
       };
     },
 
@@ -1140,7 +1143,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         .catch((error) => {
           throw storeErrorToService(error);
         });
-      return { assessmentId: row.id };
+      return { assessmentId: row.id, assessment: assessmentView(row) };
     },
 
     /** 확정 — ID 없는 행에 위험요인 uuid 발급(재시도 가능: 빈 행만 발급) 후 회차 잠금 */

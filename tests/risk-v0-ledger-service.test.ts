@@ -389,7 +389,10 @@ describe("공종 분류와 비정형 작업", () => {
   it("기존 행의 빈 분류와 비정형 행 누락을 알리고 저장·재조회한 값으로 다시 점검한다", async () => {
     const { service, ledger } = setup();
     const { cycle } = await service.createCycle(USER_A, A, { cycleLabel: "합성 회차", assessmentType: "regular" });
-    const { assessmentId } = await service.addAssessment(USER_A, A, { cycleId: cycle.id, fields: { hazard: "합성 위험", process: "운반" } });
+    const saved = await service.addAssessment(USER_A, A, { cycleId: cycle.id, fields: { hazard: "합성 위험", process: "운반" } });
+    const { assessmentId } = saved;
+    const listed = await service.listAssessments(USER_A, A, cycle.id);
+    expect(saved).toMatchObject({ assessment: listed.assessments.find(row => row.id === assessmentId) });
     const findings = async () => (await service.quality(USER_A, A, cycle.id)).findings;
     expect(await findings()).toEqual(expect.arrayContaining([
       expect.objectContaining({ ruleId: "RQ-R15", field: "task", target: expect.objectContaining({ assessmentId }) }),
