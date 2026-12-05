@@ -3,7 +3,9 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { analyzeHazardPhotos } from "@/lib/photo-vision-analysis";
+import { analyzeHazardPhotos, buildHazardPhotoVisionPrompt } from "@/lib/photo-vision-analysis";
+import { parseHazardPhotoWorkspaceResponse } from "@/lib/operation-improvements";
+import { publicPhotoAnalysis, publicPhotoError } from "@/lib/photo-vision-public";
 
 const valid = {
   observations: [{ kind: "visual", text: "바닥 호스" }],
@@ -37,10 +39,49 @@ describe("photo output diagnostics", () => {
       });
       expect(analysis.images[0].error?.code).toBe("invalid_model_output");
       expect(warn.mock.calls).toEqual([[`[photo-vision] invalid_model_output ${JSON.stringify({ stage, rule, path })}`]]);
+      const published = publicPhotoAnalysis(analysis);
+      const error = published.images[0].error;
+      expect(error).toEqual({
+        code: "invalid_model_output", message: "사진 분석 결과 형식을 확인하지 못했습니다.",
+        retryable: false, diagnostic: { stage, rule, path }
+      });
+      expect(JSON.stringify(error)).not.toContain("PRIVATE-");
+      const workspace = parseHazardPhotoWorkspaceResponse({ analysis: published }, true);
+      expect(workspace.analysis.failures[0].message).toContain(`${stage} / ${rule} / ${path}`);
     } finally {
       warn.mockRestore();
     }
   });
+
+  it("publishes only known diagnostic values and never copies arbitrary error properties", () => {
+    const diagnostic = { stage: "schema", rule: "unexpected_key", path: "output.*" } as const;
+    const error = {
+      code: "invalid_model_output", message: "PRIVATE-OCR", retryable: false, raw: "PRIVATE-TEXT",
+      diagnostic: { ...diagnostic, raw: "PRIVATE-OCR" }
+    } as const;
+    expect(publicPhotoError(error)).toEqual({
+      code: error.code, message: "사진 분석 결과 형식을 확인하지 못했습니다.", retryable: false, diagnostic
+    });
+    for (const field of ["stage", "rule", "path"] as const) {
+      expect(publicPhotoError({ ...error, diagnostic: { ...diagnostic, [field]: "PRIVATE-TEXT" } }))
+        .not.toHaveProperty("diagnostic");
+    }
+    expect(publicPhotoError({ ...error, code: "provider_error" })).not.toHaveProperty("diagnostic");
+  });
+
+  it("uses the untouched workspace form and reports the assembled text length without token estimates", () => {
+    const out = mkdtempSync(join(tmpdir(), "photo-workspace-test-"));
+    try {
+      const stdout = execFileSync(process.execPath, [
+        "scripts/photo-output-repro.mjs", "--as-workspace", "--dry-run", "--runs", "1", "--out", out
+      ], { encoding: "utf8" });
+      const prompt = buildHazardPhotoVisionPrompt({ question: "", photoNames: ["hazard-photo-smoke.png"] });
+      expect(stdout).toContain("formFields=question,photos questionChars=0 photos=1");
+      expect(stdout).toContain(`promptChars=${[...prompt].length} promptBytes=${Buffer.byteLength(prompt)}`);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  }, 30_000);
 
   it("runs the CLI with offline Messages responses and preserves refused and malformed text", () => {
     const out = mkdtempSync(join(tmpdir(), "photo-output-test-"));

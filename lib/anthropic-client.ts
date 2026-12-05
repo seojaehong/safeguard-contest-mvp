@@ -41,6 +41,7 @@ type AnthropicGenerationOptions = {
   timeoutMs: number;
   signal?: AbortSignal;
   logLabel?: string;
+  outputFormat?: Anthropic.Messages.JSONOutputFormat;
 };
 
 export async function createAnthropicMessage(
@@ -56,6 +57,7 @@ export async function createAnthropicMessage(
       model,
       max_tokens: options.maxOutputTokens,
       messages: [{ role: "user", content }],
+      ...(options.outputFormat && { output_config: { format: options.outputFormat } }),
     },
     { timeout: options.timeoutMs, maxRetries: 0, signal: options.signal }
   );

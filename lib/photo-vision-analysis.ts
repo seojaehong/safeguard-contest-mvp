@@ -243,6 +243,7 @@ export type HazardPhotoAnalysisError = {
   code: HazardPhotoAnalysisErrorCode;
   message: string;
   retryable: boolean;
+  diagnostic?: PhotoOutputDiagnostic;
 };
 
 export type HazardPhotoImageAnalysis = {
@@ -604,7 +605,7 @@ export function buildHazardPhotoVisionPrompt(input: {
     `사진 파일명(${input.photoNames.length}장): ${input.photoNames.join(", ")}`,
     `후보는 최대 ${HAZARD_PHOTO_MODEL_LIMITS.candidates}개로 제한하고 observations와 candidates를 각각 1개 이상 반환합니다.`,
     `문자열 제한: summary ${HAZARD_PHOTO_MODEL_LIMITS.summary}자, observation/inference ${HAZARD_PHOTO_MODEL_LIMITS.observation}자, label ${HAZARD_PHOTO_MODEL_LIMITS.candidateLabel}자, ocrText ${HAZARD_PHOTO_MODEL_LIMITS.ocrText}자, siteSignal ${HAZARD_PHOTO_MODEL_LIMITS.siteSignal}자.`,
-    "허용 필드 외 추가 필드는 출력하지 않습니다.",
+    "허용 필드 외 추가 필드는 출력하지 않습니다. kind는 observations의 각 객체에서만 씁니다.",
     "허용 필드와 형식: summary 문자열, observations 객체 배열[{kind: \"visual\" 또는 \"ocr\", text: 문자열}], candidates 객체 배열[{label, observation, inference: 모두 문자열}], ocrText 문자열(글자가 없으면 빈 문자열), siteSignals 문자열 배열.",
     "siteSignals는 문자열 배열입니다. 현장 명사를 항목 하나에 하나씩 넣습니다(예: [\"분전반\", \"시약장\"]). 쉼표로 이은 문자열 하나로 보내지 않습니다."
   ].join("\n");
@@ -805,7 +806,10 @@ export function createClaudeHazardPhotoVisionProvider(
       const message = await createAnthropicMessage(model, [
         { type: "text", text: prompt },
         { type: "image", source: { type: "base64", media_type: mediaType, data } }
-      ], { maxOutputTokens: 4096, timeoutMs: VISION_TIMEOUT_MS, signal, logLabel: "hazard-photo" }, apiKey);
+      ], {
+        maxOutputTokens: 4096, timeoutMs: VISION_TIMEOUT_MS, signal, logLabel: "hazard-photo",
+        outputFormat: { type: "json_schema", schema: HAZARD_PHOTO_MODEL_OUTPUT_SCHEMA }
+      }, apiKey);
       return {
         outputText: message.text,
         stopReason: message.stopReason,
@@ -1251,6 +1255,7 @@ export async function analyzeHazardPhotos(input: {
           error: {
             code: parsed.failure.code,
             message: parsed.errorMessage || "Hazard photo vision output parse failed",
+            diagnostic: parsed.failure.diagnostic,
             retryable: false
           }
         };

@@ -230,6 +230,9 @@ describe("사진 위험요인 모델 출력 형식 (261204 1차 측정 결함)",
     expect(Object.keys(root.properties ?? {}).sort()).toEqual(
       ["candidates", "observations", "ocrText", "siteSignals", "summary"]
     );
+    expect(Object.keys(root.properties?.candidates?.items?.properties ?? {}).sort()).toEqual(
+      ["inference", "label", "observation"]
+    );
     expect(root.properties?.siteSignals).toEqual({ type: "array", items: { type: "string" } });
   });
 
@@ -266,6 +269,7 @@ describe("사진 위험요인 모델 출력 형식 (261204 1차 측정 결함)",
     const prompt = buildHazardPhotoVisionPrompt({ question: "실험실 작업", photoNames: ["lab.jpg"] });
 
     expect(prompt).toContain("siteSignals는 문자열 배열");
+    expect(prompt).toContain("kind는 observations의 각 객체에서만");
     expect(prompt).toContain("「현장 확인 필요」");
     expect(prompt).toContain("「점검 필요」");
   });

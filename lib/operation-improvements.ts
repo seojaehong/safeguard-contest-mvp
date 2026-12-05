@@ -6,6 +6,7 @@ import type {
   HarnessPhotoHazardProviderResponse
 } from "@/lib/db-harness";
 import type { LatestOnlyRequestGate } from "@/lib/request-version-guard";
+import { publicPhotoOutputDiagnostic } from "@/lib/photo-output-diagnostic";
 
 export const MAX_INPUT_HAZARD_PHOTO_FILES = 10;
 
@@ -194,6 +195,21 @@ export type InputHazardPhotoAnalysisPhoto = {
   name: string;
   file: File;
 };
+
+export function buildInputHazardPhotoForm(question: string, photos: readonly InputHazardPhotoAnalysisPhoto[]) {
+  const form = new FormData();
+  form.set("question", question);
+  photos.forEach(photo => form.append("photos", photo.file, photo.name));
+  return form;
+}
+
+export function readInputHazardPhotoForm(form: FormData) {
+  const value = form.get("question");
+  return {
+    question: typeof value === "string" ? value.trim().slice(0, 1200) : "",
+    photos: form.getAll("photos").filter((item): item is File => typeof File !== "undefined" && item instanceof File)
+  };
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -428,10 +444,12 @@ export function parseHazardPhotoWorkspaceResponse(
       ? item.status
       : null;
     if (!status) return [];
+    const diagnostic = status === "failed" ? publicPhotoOutputDiagnostic(error.diagnostic) : undefined;
+    const message = readString(error.message) || "사진별 분석을 완료하지 못했습니다.";
     return [{
       name: readString(item.name) || "이름 없는 사진",
       status,
-      message: readString(error.message) || "사진별 분석을 완료하지 못했습니다."
+      message: diagnostic ? `${message} (${diagnostic.stage} / ${diagnostic.rule} / ${diagnostic.path})` : message
     }];
   });
   return {
@@ -536,9 +554,7 @@ export async function runInputHazardPhotoAnalysis<TCandidate extends HazardPhoto
     return;
   }
 
-  const formData = new FormData();
-  formData.set("question", question);
-  photos.forEach((photo) => formData.append("photos", photo.file, photo.name));
+  const formData = buildInputHazardPhotoForm(question, photos);
 
   try {
     const response = await fetchAnalysis({

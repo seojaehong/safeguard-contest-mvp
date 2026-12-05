@@ -1,3 +1,4 @@
+import { publicPhotoOutputDiagnostic } from "@/lib/photo-output-diagnostic";
 import type {
   HazardPhotoAnalysisError,
   HazardPhotoVisionAnalysis,
@@ -20,12 +21,13 @@ export function partialAnalysisMessage(counts: {
 
 export function publicPhotoError(error: HazardPhotoAnalysisError | null): HazardPhotoAnalysisError | null {
   if (!error) return null;
+  const { code, retryable } = error;
   if (
     error.code === "empty_file"
     || error.code === "unsupported_mime"
     || error.code === "file_too_large"
   ) {
-    return error;
+    return { code, retryable, message: error.message };
   }
   if (error.code === "invalid_signature") {
     return {
@@ -35,15 +37,16 @@ export function publicPhotoError(error: HazardPhotoAnalysisError | null): Hazard
     };
   }
   if (error.code === "provider_unconfigured") {
-    return { ...error, message: "사진 분석 제공자 설정을 확인해야 합니다." };
+    return { code, retryable, message: "사진 분석 제공자 설정을 확인해야 합니다." };
   }
-  if (error.code === "all_candidates_excluded") {
-    return { ...error, message: "사진에서 확정할 후보 없음" };
+  if (code === "all_candidates_excluded" || code === "invalid_model_output") {
+    const diagnostic = publicPhotoOutputDiagnostic(error.diagnostic);
+    return {
+      code, retryable, ...(diagnostic && { diagnostic }),
+      message: code === "all_candidates_excluded" ? "사진에서 확정할 후보 없음" : "사진 분석 결과 형식을 확인하지 못했습니다."
+    };
   }
-  if (error.code === "invalid_model_output") {
-    return { ...error, message: "사진 분석 결과 형식을 확인하지 못했습니다." };
-  }
-  return { ...error, message: "사진 분석 제공자 응답을 확인하지 못했습니다." };
+  return { code, retryable, message: "사진 분석 제공자 응답을 확인하지 못했습니다." };
 }
 
 export function publicCandidate(candidate: HazardPhotoVisionCandidate): HazardPhotoVisionCandidate {

@@ -1,5 +1,7 @@
 import { APIConnectionError, APIError } from "@anthropic-ai/sdk/core/error";
 import { createLogger } from "@/lib/logger";
+import { HAZARD_PHOTO_MODEL_LIMITS, type PhotoOutputDiagnostic } from "@/lib/photo-output-diagnostic";
+export { HAZARD_PHOTO_MODEL_LIMITS, type PhotoOutputDiagnostic } from "@/lib/photo-output-diagnostic";
 import {
   isSafetyReferenceCompatibleWithQuery,
   scoreSafetyReferenceQueryMatch,
@@ -14,14 +16,6 @@ export function canFallbackFromClaudePhotoError(error: unknown): boolean {
     (error.status === 408 || error.status === 429 || (error.status >= 500 && error.status < 600))
   );
 }
-
-export type PhotoOutputDiagnostic = {
-  stage: "provider" | "json" | "schema" | "policy" | "parser";
-  rule: "refusal" | "empty_text" | "invalid_json" | "expected_object" | "unexpected_key"
-    | "expected_array" | "empty_array" | "too_many_items" | "invalid_kind" | "expected_string"
-    | "empty_string" | "string_too_long" | "legal_or_evidence_claim" | "control_claim" | "unexpected_error";
-  path: string;
-};
 
 export class PhotoOutputError extends Error {
   readonly diagnostic: PhotoOutputDiagnostic;
@@ -72,11 +66,8 @@ export type HazardPhotoModelPayload = {
   excludedCandidates: string[];
 };
 
-// 모델 응답 형식(OpenAI Responses `text.format` json_schema strict). 운영 코드에서 쓰는 곳은 OpenAI 위험요인 요청 하나다.
-// 같은 스키마를 Claude 구조화 출력(output_config.format)에 넣어 비교 측정했다(eval_photo_v2, 261204).
-// strict 규칙: 모든 객체에 additionalProperties:false, 모든 속성을 required 로 둔다.
-// 문자열 길이(maxLength)는 OpenAI strict 가 지원하지 않고, 배열 개수(maxItems)는 Claude 쪽 지원 범위를 이 변경에서
-// 확인하지 않아 넣지 않았다. 길이·개수 상한(HAZARD_PHOTO_MODEL_LIMITS)은 파서가 검사한다.
+// Shared by Claude Messages output_config.format and OpenAI Responses text.format.
+// The parser enforces the string and array limits for both providers.
 export const HAZARD_PHOTO_MODEL_OUTPUT_SCHEMA: Record<string, unknown> = {
   type: "object",
   properties: {
@@ -133,18 +124,6 @@ export type HazardPhotoDecisionTransitionResult =
     decision: HazardPhotoUserDecision;
   };
 
-export const HAZARD_PHOTO_MODEL_LIMITS = {
-  summary: 500,
-  observation: 500,
-  candidateLabel: 160,
-  inference: 500,
-  ocrText: 2_000,
-  siteSignal: 120,
-  observations: 20,
-  siteSignals: 12,
-  candidates: 4
-} as const;
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -197,7 +176,7 @@ function assertAllowedKeys(value: Record<string, unknown>, allowed: readonly str
   const allowedKeys = new Set(allowed);
   const unexpected = Object.keys(value).find((key) => !allowedKeys.has(key));
   // The key itself may be OCR text. Only the parent and wildcard are safe to log.
-  if (unexpected) {
+  if (unexpected !== undefined) {
     throw new PhotoOutputError("schema", "unexpected_key", `${path}.*`,
       `${path}.${unexpected} is not allowed in candidate-only model output`);
   }
@@ -510,7 +489,8 @@ export function parseHazardPhotoModelPayload(value: unknown): HazardPhotoModelPa
     if (!isRecord(item)) {
       throw new PhotoOutputError("schema", "expected_object", `candidates[${index}]`, `candidates[${index}] must be an object`);
     }
-    assertAllowedKeys(item, ["label", "observation", "inference"], `candidates[${index}]`);
+    assertAllowedKeys(item, ["label", "observation", "inference", "kind"], `candidates[${index}]`);
+    if (Object.hasOwn(item, "kind")) log.warn("Ignored candidate kind", { index });
     const candidate = {
       label: readRequiredString(
         item.label,
