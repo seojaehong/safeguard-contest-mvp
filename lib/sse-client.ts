@@ -7,8 +7,8 @@
 
 import type { AskProgressEvent } from "@/lib/ask-progress";
 
-export type ParseSseChunkResult<T = AskProgressEvent> = {
-  events: T[];
+export type ParseSseChunkResult = {
+  events: AskProgressEvent[];
   rest: string;
 };
 
@@ -19,7 +19,7 @@ export type ParseSseChunkResult<T = AskProgressEvent> = {
  * next call). Malformed frames (complete but not valid JSON) are skipped
  * rather than thrown — one bad frame must not break the rest of the stream.
  */
-export function parseSseChunk<T = AskProgressEvent>(buffer: string, chunk: string): ParseSseChunkResult<T> {
+export function parseSseChunk(buffer: string, chunk: string): ParseSseChunkResult {
   const combined = buffer + chunk;
   const frames = combined.split("\n\n");
   // The final element is either "" (combined ended exactly on a frame
@@ -27,7 +27,7 @@ export function parseSseChunk<T = AskProgressEvent>(buffer: string, chunk: strin
   // complete, so it becomes the next buffer rather than being parsed now.
   const rest = frames.pop() ?? "";
 
-  const events: T[] = [];
+  const events: AskProgressEvent[] = [];
   for (const frame of frames) {
     const line = frame.trim();
     if (!line) continue;
@@ -35,7 +35,7 @@ export function parseSseChunk<T = AskProgressEvent>(buffer: string, chunk: strin
     const json = line.slice("data:".length).trim();
     if (!json) continue;
     try {
-      events.push(JSON.parse(json) as T);
+      events.push(JSON.parse(json) as AskProgressEvent);
     } catch {
       // Incomplete/malformed JSON in an otherwise-complete frame — drop it
       // rather than crashing the stream reader.

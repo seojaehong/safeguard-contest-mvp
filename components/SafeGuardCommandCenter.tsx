@@ -34,8 +34,6 @@ import {
   createEmptyInputHazardPhotoAnalysis,
   MAX_INPUT_HAZARD_PHOTO_FILES,
   runInputHazardPhotoAnalysis,
-  markPhotoEvidenceFailed,
-  photoEvidenceLabel,
   type HazardPhotoGenerationCandidate,
   type InputHazardPhotoAnalysisState
 } from "@/lib/operation-improvements";
@@ -1271,7 +1269,7 @@ export function SafeGuardCommandCenter({
       readAccessToken: readWorkspaceAccessToken,
       fetchAnalysis: async ({ accessToken, formData, signal }) => fetch("/api/input-photos/hazard-analysis", {
         method: "POST",
-        headers: { authorization: `Bearer ${accessToken}`, accept: "text/event-stream" },
+        headers: { authorization: `Bearer ${accessToken}` },
         body: formData,
         signal
       }),
@@ -2016,13 +2014,6 @@ export function SafeGuardCommandCenter({
                   다시 분석
                 </button>
               ) : null}
-              {inputHazardPhotoAnalysis.candidates.some(candidate => candidate.evidenceCheck === "pending") ? (
-                <button type="button" className="composer-reanalyze-button" onClick={() => {
-                  inputHazardPhotoRequestGateRef.current.abortCurrent();
-                  setInputHazardPhotoAnalysis(markPhotoEvidenceFailed);
-                  setMessage("사진 후보의 근거 확인을 취소했습니다.");
-                }}>근거 확인 취소</button>
-              ) : null}
               <span className="composer-mode-label" aria-label="현재 문서 생성 방식">
                 {aiMode === "template" ? "빠른 생성" : aiMode === "enhanced" ? "강화 모드" : "전체 문서 AI"}
               </span>
@@ -2109,7 +2100,7 @@ export function SafeGuardCommandCenter({
                           <strong>{candidate.label}{candidate.severity ? ` · ${candidate.severity}` : ""}</strong>
                           <span>{candidate.detail}</span>
                           {candidate.evidence ? <small>{candidate.evidence}</small> : null}
-                          <small>DB/MCP: {photoEvidenceLabel(candidate)}</small>
+                          <small>DB/MCP: {canAcceptHazardPhotoCandidate(candidate) ? "근거 확정" : "근거 부족"}</small>
                         </div>
                         <div className="input-photo-candidate-actions">
                           <button
@@ -2117,7 +2108,7 @@ export function SafeGuardCommandCenter({
                             onClick={() => acceptInputPhotoCandidate(candidate)}
                             disabled={!canAcceptHazardPhotoCandidate(candidate)}
                           >
-                            {accepted ? "추가됨" : canAcceptHazardPhotoCandidate(candidate) ? "추가" : photoEvidenceLabel(candidate)}
+                            {accepted ? "추가됨" : canAcceptHazardPhotoCandidate(candidate) ? "추가" : "근거 부족"}
                           </button>
                           <button type="button" onClick={() => dismissInputPhotoCandidate(candidate)}>
                             무시

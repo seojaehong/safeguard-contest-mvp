@@ -244,11 +244,5 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "사진 후보 제외 수와 빈 상태 문구를 변경했다. 화면 상태는 단위시험으로 확인했고 브라우저 매트릭스는 재생성하지 않았다.",
     "recordedAt": "2026-12-04"
-  },
-  {
-    "sourceIdentity": "8a7a497dca1235234e64054553bcd2ba2c4f36ab4bcde1e14ad880a4fc5f3124",
-    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "사진 후보의 근거 대기·실패·취소 표시를 변경했다. 합성 사진으로 라우트와 화면 상태를 시험했고 브라우저 매트릭스는 재생성하지 않았다.",
-    "recordedAt": "2026-12-05"
   }
 ]
