@@ -435,7 +435,7 @@ const CORE_SELECT_FIELDS = [
 // (source_url 은 스키마 가변 칸으로 분류돼 핵심 SELECT 에 넣지 않는다 — tests/kosha-grounding-fail-closed)
 // 011 이 없는 DB(미리보기·미적용 사본)에서는 fetchReferenceItemsCompat 가 핵심 칸으로 재조회한다.
 const PROVENANCE_SELECT_FIELDS = ["country", "language", "review_status", "legal_basis_scope", "task_ids"];
-const SELECT_FIELDS = [CORE_SELECT_FIELDS, ...PROVENANCE_SELECT_FIELDS].join(",");
+export const SELECT_FIELDS = [CORE_SELECT_FIELDS, ...PROVENANCE_SELECT_FIELDS].join(",");
 
 export const OVERSEAS_REFERENCE_NOTICE = "국내 법령 근거 아님(참고 사례)";
 
@@ -891,7 +891,7 @@ async function buildRemoteKoshaGroundingDecision(item: SafetyReferenceItem): Pro
   return verifiedKoshaDecision("remote-payload", metadata);
 }
 
-async function normalizeRemoteReferenceItem(value: unknown): Promise<SafetyReferenceItem | null> {
+export async function normalizeRemoteReferenceItem(value: unknown): Promise<SafetyReferenceItem | null> {
   if (!isReferenceItem(value)) return null;
   const raw = value as SafetyReferenceItem;
   const item: SafetyReferenceItem = {
@@ -2340,7 +2340,7 @@ function buildOperationSignalLabel(itemType: string, controls: string[]): string
   return `문서와 TBM에 ${control} 반영`;
 }
 
-function safeIlikeTerm(value: string): string {
+export function safeIlikeTerm(value: string): string {
   return value.replaceAll("*", "").replaceAll(",", " ").replace(/[()]/g, " ").trim();
 }
 
@@ -2365,7 +2365,7 @@ const PRIORITY_QUERY_TERMS = [
   "폭발"
 ];
 
-function extractFallbackTerms(value: string): string[] {
+export function extractFallbackTerms(value: string): string[] {
   const stopwords = new Set([
     "부산",
     "해운대",
@@ -2392,6 +2392,18 @@ function extractFallbackTerms(value: string): string[] {
     .map((term) => term.trim())
     .filter((term) => term.length >= 2 && !stopwords.has(term));
   return Array.from(new Set([...priorityTerms, ...ordinaryTerms])).slice(0, 12);
+}
+
+// Keep the same capped candidates and their priority within each length group.
+export function orderedIlikeFallbackTerms(value: string): string[] {
+  const terms = extractFallbackTerms(value);
+  const long: string[] = [];
+  const short: string[] = [];
+  for (const term of terms) {
+    if ([...term].length >= 3) long.push(term);
+    else short.push(term);
+  }
+  return [...long, ...short];
 }
 
 const QUERY_TERM_ALIASES: Record<string, string[]> = {
@@ -2969,8 +2981,7 @@ async function fetchReferenceItemsCompat(config: SupabaseConfig, params: URLSear
 }
 
 /**
- * inventory 11-3 의 12번: `search_safety_references_ranked` 는 저장소(supabase/migrations·docs·scripts)에
- * 정의가 없고 운영 DB 에도 없어 full 1회(동시 4버킷)마다 404(PGRST202) 4건이 났다.
+ * Deployments without migration 025 return 404 (PGRST202) on the ranked probe.
  * 한 프로세스에서 「함수 없음」이 확정되면(404) 그 Supabase URL 로는 다시 치지 않고 조용히 ilike 폴백으로
  * 간다. 동시 호출은 첫 호출의 결과를 기다려 같은 판정을 공유한다. 네트워크 실패·5xx·중단은 기억하지
  * 않는다(일시 오류). 함수를 나중에 만들면 인스턴스 재기동 뒤 코드 변경 없이 다시 쓰인다.
@@ -2983,9 +2994,7 @@ export function resetSafetyReferenceRankedRpcStateForTests(): void {
 }
 
 /**
- * Track E-3: ranked search via Postgres RPC. Uses tsvector + pg_trgm
- * with weighted scoring (KOSHA 기술지원규정 100 / 기술지침 80 / others
- * 10–30) + ts_rank_cd × 50 + title-similarity × 20.
+ * Migration 025 ranks matching tsvector lexemes with ts_rank.
  *
  * Returns null when the RPC isn't reachable (caller falls back to ilike).
  */
@@ -3222,7 +3231,7 @@ export function selectSafetyReferenceVectorBuckets(
 }
 
 /** 근거 등급을 지정한 호출은 등급 후처리로 버려지는 몫만큼 더 뽑는다. 키워드 조회 limit 과 벡터 묶음 k 에 같은 배수를 쓴다. */
-const SAFETY_REFERENCE_ROLE_OVERSAMPLE = 3;
+export const SAFETY_REFERENCE_ROLE_OVERSAMPLE = 3;
 
 /**
  * data.go.kr 공개 자료(datagokr-2026-11) kind. kind·출처를 지정하지 않은 키워드(REST) 조회에서는 뺀다.
@@ -3652,7 +3661,7 @@ async function fetchRestKeywordReferences(
   );
   if (items.length === 0 && !taskIds.length && searchTerm.includes(" ")) {
     const byId = new Map<string, SafetyReferenceItem>();
-    const fallbackTerms = extractFallbackTerms(searchTerm);
+    const fallbackTerms = orderedIlikeFallbackTerms(searchTerm);
     const minimumSignalPasses = Math.min(4, fallbackTerms.length);
     for (const [index, term] of fallbackTerms.entries()) {
       options.signal?.throwIfAborted();
@@ -3748,7 +3757,7 @@ async function enrichProvenanceColumns(
   }
 }
 
-function filterByEvidenceRole(
+export function filterByEvidenceRole(
   items: SafetyReferenceItem[],
   evidenceRole: "direct" | "supporting" | undefined
 ): SafetyReferenceItem[] {
