@@ -8,6 +8,8 @@ import type {
 import type { LatestOnlyRequestGate } from "@/lib/request-version-guard";
 import { publicPhotoOutputDiagnostic } from "@/lib/photo-output-diagnostic";
 
+import { parseSseChunk } from "@/lib/sse-client";
+
 export const MAX_INPUT_HAZARD_PHOTO_FILES = 10;
 
 export type ImprovementPhoto = {
@@ -33,6 +35,7 @@ export type HazardPhotoCandidate = {
 
 export type HazardPhotoGenerationCandidate = HazardPhotoCandidate & {
   id?: string;
+  evidenceCheck?: "pending" | "failed";
   source?: "vision" | "local";
   harness?: HazardPhotoWorkspaceHarness;
   userDecision?: HazardPhotoWorkspaceUserDecision;
@@ -188,6 +191,8 @@ export type InputHazardPhotoAnalysisSetter<TCandidate extends HazardPhotoGenerat
 export type HazardPhotoAnalysisFetchResponse = {
   ok: boolean;
   status: number;
+  headers?: Headers;
+  body?: ReadableStream<Uint8Array> | null;
   json: () => Promise<unknown>;
 };
 
@@ -383,6 +388,7 @@ function parseWorkspaceCandidate(value: unknown): HazardPhotoGenerationCandidate
 
 export function canAcceptHazardPhotoCandidate(candidate: HazardPhotoGenerationCandidate | undefined): boolean {
   return candidate?.harness?.status === "confirmed"
+    && !candidate.evidenceCheck
     && candidate.harness.evidence.length > 0
     && candidate.harness.confirmedControls.length > 0
     && Boolean(candidate.harness.confirmedAt)
@@ -499,6 +505,57 @@ function isAbortLikeError(error: unknown): boolean {
     : error instanceof Error && error.name === "AbortError";
 }
 
+const evidenceFailureMessage = "근거 확인 실패 · 다시 분석할 수 있습니다.";
+
+export function photoEvidenceLabel(candidate: HazardPhotoGenerationCandidate) {
+  if (candidate.evidenceCheck === "pending") return "근거 확인 중";
+  if (candidate.evidenceCheck === "failed") return "근거 확인 실패";
+  return canAcceptHazardPhotoCandidate(candidate) ? "근거 확정" : "근거 부족";
+}
+
+export function markPhotoEvidenceFailed<T extends HazardPhotoGenerationCandidate>(state: InputHazardPhotoAnalysisState<T>) {
+  return {
+    ...state, message: evidenceFailureMessage,
+    candidates: state.candidates.map(candidate => candidate.evidenceCheck === "pending"
+      ? { ...candidate, evidenceCheck: "failed" as const } : candidate)
+  };
+}
+
+async function readPhotoEvidenceStream(
+  body: ReadableStream<Uint8Array>, signal: AbortSignal, onCandidates: (payload: unknown) => void
+): Promise<{ payload: unknown; failedIds: string[] }> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  const cancel = () => { void reader.cancel().catch(() => undefined); };
+  signal.addEventListener("abort", cancel, { once: true });
+  let buffer = "";
+  let evidenceTimer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    while (!signal.aborted) {
+      const { done, value } = await reader.read();
+      if (done || signal.aborted) break;
+      const frames = parseSseChunk<unknown>(buffer, decoder.decode(value, { stream: true }));
+      buffer = frames.rest;
+      for (const event of frames.events) {
+        if (!isRecord(event)) continue;
+        if (event.kind === "candidates") {
+          onCandidates(event.payload);
+          // Also close a stalled downstream connection if the server timeout frame never arrives.
+          evidenceTimer ??= setTimeout(cancel, 60_000);
+        }
+        if (event.kind === "final") return { payload: event.payload, failedIds: readStringList(event.failedIds) };
+        if (event.kind === "error") throw new Error(evidenceFailureMessage);
+      }
+    }
+    throw new Error("사진 분석 스트림이 완료되기 전에 끝났습니다.");
+  } finally {
+    clearTimeout(evidenceTimer);
+    signal.removeEventListener("abort", cancel);
+    cancel();
+    reader.releaseLock();
+  }
+}
+
 export async function runInputHazardPhotoAnalysis<TCandidate extends HazardPhotoGenerationCandidate = HazardPhotoGenerationCandidate>(input: {
   question: string;
   photos: readonly InputHazardPhotoAnalysisPhoto[];
@@ -533,11 +590,11 @@ export async function runInputHazardPhotoAnalysis<TCandidate extends HazardPhoto
 
   const request = requestGate.begin();
   clearCandidateDecisions();
-  setAnalysis((current) => ({
-    ...current,
+  setAnalysis({
+    ...createEmptyInputHazardPhotoAnalysis<TCandidate>(),
     status: "analyzing",
     message: "현장 사진을 vision API로 분석 중입니다."
-  }));
+  });
 
   const accessToken = await readAccessToken();
   if (request.signal.aborted || !requestGate.isCurrent(request.requestId)) return;
@@ -556,13 +613,30 @@ export async function runInputHazardPhotoAnalysis<TCandidate extends HazardPhoto
 
   const formData = buildInputHazardPhotoForm(question, photos);
 
+  let showingCandidates = false;
   try {
     const response = await fetchAnalysis({
       accessToken,
       formData,
       signal: request.signal
     });
-    const parsed = await response.json().catch((): unknown => ({}));
+    let parsed: unknown;
+    let failedIds: string[] = [];
+    if (response.ok && response.body && response.headers?.get("content-type")?.includes("text/event-stream")) {
+      const final = await readPhotoEvidenceStream(response.body, request.signal, payload => {
+        if (!requestGate.isCurrent(request.requestId)) return;
+        const { analysis } = parseHazardPhotoWorkspaceResponse(payload, true);
+        showingCandidates = true;
+        const message = "사진 후보의 DB/MCP 근거를 확인 중입니다.";
+        setAnalysis({ ...analysis, message, candidates: analysis.candidates.map(candidate =>
+          mapCandidate({ ...candidate, evidenceCheck: "pending" })) });
+        setMessage(message);
+      });
+      parsed = final.payload;
+      failedIds = final.failedIds;
+    } else {
+      parsed = await response.json().catch((): unknown => ({}));
+    }
     if (request.signal.aborted || !requestGate.isCurrent(request.requestId)) return;
 
     if (!isRecord(parsed)) {
@@ -574,24 +648,30 @@ export async function runInputHazardPhotoAnalysis<TCandidate extends HazardPhoto
 
     const workspaceResponse = parseHazardPhotoWorkspaceResponse(parsed, response.ok);
     const analysis = workspaceResponse.analysis;
-    const candidates = analysis.candidates.map(mapCandidate);
+    const candidates = analysis.candidates.map(candidate => mapCandidate(candidate.id && failedIds.includes(candidate.id)
+      ? { ...candidate, evidenceCheck: "failed" } : candidate));
     setAnalysis({
       ...analysis,
       candidates,
-      message: workspaceResponse.message
+      message: failedIds.length ? evidenceFailureMessage : workspaceResponse.message
     });
     setMessage(
-      analysis.status === "partial"
+      failedIds.length ? evidenceFailureMessage : analysis.status === "partial"
         ? workspaceResponse.message
         : candidates.length
           ? "현장 사진에서 위험요인 후보를 도출했습니다. 필요한 후보를 입력에 반영하세요."
           : workspaceResponse.message || "사진 분석 결과 후보가 부족합니다. 현장 확인 후 직접 입력해 주세요."
     );
   } catch (error) {
-    if (request.signal.aborted || !requestGate.isCurrent(request.requestId) || isAbortLikeError(error)) {
+    if (request.signal.aborted || !requestGate.isCurrent(request.requestId) || (!showingCandidates && isAbortLikeError(error))) {
       return;
     }
     console.error("input hazard photo analysis failed", error);
+    if (showingCandidates) {
+      setAnalysis(markPhotoEvidenceFailed);
+      setMessage(evidenceFailureMessage);
+      return;
+    }
     setAnalysis({
       ...createEmptyInputHazardPhotoAnalysis<TCandidate>(),
       status: "failed",
