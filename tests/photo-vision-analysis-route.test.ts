@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GET, POST } from "@/app/api/input-photos/hazard-analysis/route";
+import { buildInputHazardPhotoForm } from "@/lib/operation-improvements";
 import {
   analyzeHazardPhotos,
   HAZARD_PHOTO_FILE_VALIDATION,
@@ -398,6 +399,42 @@ describe("photo vision hazard analysis route", () => {
     expect(serialized).not.toContain(harnessMarker);
     expect(serialized).toContain("사진 분석 제공자 응답을 확인하지 못했습니다.");
     expect(serialized).toContain("근거 하네스가 위험 후보를 확정하지 못했습니다.");
+  });
+
+  it("reports only the parser coordinates for each failed photo in an authenticated workspace upload", async () => {
+    const actual = await vi.importActual<typeof import("@/lib/photo-vision-analysis")>("@/lib/photo-vision-analysis");
+    vi.mocked(analyzeHazardPhotos).mockImplementation((input) => actual.analyzeHazardPhotos(input, {
+      harness: null, provider: {
+        name: "fixture", model: "fixture", mode: "mock", analyze: async ({ photoIndex }) =>
+          JSON.stringify(photoIndex === 0 ? { "PRIVATE-OCR": true } : {
+            observations: [{ kind: "visual", text: "PRIVATE-OBSERVATION" }],
+            candidates: [{ label: "난간 설치 필요", observation: "PRIVATE-DETAIL", inference: "현장 확인 필요" }]
+          })
+      }
+    }));
+    const files = ["현장 사진.jpg", "b.jpg"].map(name => new File([Uint8Array.of(255, 216, 255)], name, { type: "image/jpeg" }));
+    const form = buildInputHazardPhotoForm("", files.map(file => ({ name: file.name, file })));
+    expect([...form.keys()]).toEqual(["question", "photos", "photos"]);
+    const encoded = new Response(form);
+    const bytes = await encoded.arrayBuffer();
+    const response = await POST(new NextRequest("http://localhost/api/input-photos/hazard-analysis", {
+      method: "POST", body: bytes, headers: {
+        authorization: "Bearer route-test-token", "content-type": encoded.headers.get("content-type")!,
+        "content-length": String(bytes.byteLength), "x-forwarded-for": "route-test-workspace"
+      }
+    }));
+    const body: unknown = await response.json();
+    expect(vi.mocked(analyzeHazardPhotos).mock.calls[0]?.[0]).toMatchObject({
+      question: "", photos: files.map(file => ({ name: file.name, type: file.type, size: file.size }))
+    });
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ ok: false, analysis: { images: [
+      { status: "failed", error: { code: "invalid_model_output",
+        diagnostic: { stage: "schema", rule: "unexpected_key", path: "output.*" } } },
+      { status: "failed", error: { code: "all_candidates_excluded",
+        diagnostic: { stage: "policy", rule: "control_claim", path: "candidates[0].label" } } }
+    ] } });
+    expect(JSON.stringify(body)).not.toContain("PRIVATE-");
   });
 
   it("rebuilds invalid signature errors without file I/O details", async () => {

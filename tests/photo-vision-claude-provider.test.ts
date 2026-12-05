@@ -1,6 +1,8 @@
 import { APIConnectionError, APIConnectionTimeoutError, APIError } from "@anthropic-ai/sdk/core/error";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { analyzeHazardPhotos, buildHazardPhotoVisionPrompt, getPhotoVisionReadiness } from "@/lib/photo-vision-analysis";
+import { HAZARD_PHOTO_MODEL_OUTPUT_SCHEMA } from "@/lib/photo-vision-analysis-policy";
+import { publicPhotoAnalysis } from "@/lib/photo-vision-public";
 
 const create = vi.hoisted(() => vi.fn());
 vi.mock("@anthropic-ai/sdk", () => ({
@@ -21,6 +23,12 @@ const payload = {
 const message = (text = JSON.stringify(payload)) => ({
   id: "msg_photo", model: "claude-photo-actual", stop_reason: "end_turn", content: [{ type: "text", text }]
 });
+function fourCandidateMessage(extra: Record<string, unknown>) {
+  const candidates = ["전선", "호스", "배관", "단차"].map((label, index) => ({
+    ...payload.candidates[0], label, ...(index === 2 ? extra : {})
+  }));
+  return message(JSON.stringify({ ...payload, candidates }));
+}
 const openAi = vi.fn(async () => Response.json({
   id: "resp_photo", model: "openai-photo-actual", output_text: JSON.stringify(payload)
 }));
@@ -44,6 +52,7 @@ describe("Claude hazard photo routing", () => {
     const result = await analyze();
     expect(create).toHaveBeenCalledWith(expect.objectContaining({
       model: "claude-sonnet-5-5",
+      output_config: { format: { type: "json_schema", schema: HAZARD_PHOTO_MODEL_OUTPUT_SCHEMA } },
       messages: [{ role: "user", content: [
         { type: "text", text: buildHazardPhotoVisionPrompt({ question: input.question, photoNames: [photo.name] }) },
         { type: "image", source: { type: "base64", media_type: photo.type, data: Buffer.from(bytes).toString("base64") } }
@@ -55,6 +64,29 @@ describe("Claude hazard photo routing", () => {
       candidates: [{ id: "photo-1-candidate-1", label: payload.candidates[0].label, modelRole: "hazard_candidate" }]
     });
     expect(openAi).not.toHaveBeenCalled();
+  });
+
+  it.each(["visual", "UNEXPECTED-KIND"])("discards a stray third candidate kind (%s)", async (kind) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      create.mockResolvedValue(fourCandidateMessage({ kind }));
+      const analysis = publicPhotoAnalysis(await analyze());
+      const image = analysis.images[0];
+      expect({ status: image.status, error: image.error?.code }).toEqual({ status: "analyzed", error: undefined });
+      for (const candidates of [image.candidates, analysis.candidates]) {
+        expect(candidates.map(candidate => candidate.label)).toEqual(["전선", "호스", "배관", "단차"]);
+        for (const candidate of candidates) expect(candidate).not.toHaveProperty("kind");
+      }
+      expect(image.observations).toMatchObject([{ kind: "visual" }]);
+      expect(warn.mock.calls).toEqual([['[photo-vision] Ignored candidate kind {"index":2}']]);
+    } finally { warn.mockRestore(); }
+  });
+
+  it.each(["extra", ""])("rejects other candidate keys (%j) even alongside kind", async (key) => {
+    create.mockResolvedValue(fourCandidateMessage({ kind: "visual", [key]: true }));
+    const image = publicPhotoAnalysis(await analyze()).images[0];
+    expect(image).toMatchObject({ status: "failed", candidates: [], error: { code: "invalid_model_output",
+      diagnostic: { stage: "schema", rule: "unexpected_key", path: "candidates[2].*" } } });
   });
 
   it("honors the photo-specific model override with both providers configured", async () => {

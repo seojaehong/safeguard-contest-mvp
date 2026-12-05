@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 import { createServer } from "vite";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const help = "node scripts/photo-output-repro.mjs --photo <image> --out <directory> [--question <text>] [--runs 5] [--dry-run]";
+const help = "node scripts/photo-output-repro.mjs --photo <image> --out <directory> [--as-workspace | --question <text>] [--runs 5] [--dry-run]";
 
 function offlineFetch() {
   const candidate = { label: "걸림", observation: "바닥에 호스가 보임", inference: "걸림 가능성, 현장 확인 필요" };
@@ -35,10 +35,12 @@ async function writeJson(file, data) {
 async function main() {
   const { values } = parseArgs({ options: {
     photo: { type: "string" }, out: { type: "string" }, runs: { type: "string", default: "5" },
-    question: { type: "string", default: "" }, "dry-run": { type: "boolean" }, help: { type: "boolean" }
+    question: { type: "string" }, "as-workspace": { type: "boolean" }, "dry-run": { type: "boolean" }, help: { type: "boolean" }
   } });
   if (values.help) return console.log(help);
   const dry = values["dry-run"] === true;
+  const workspace = values["as-workspace"] === true;
+  if (workspace && values.question !== undefined) throw new Error("--as-workspace uses the untouched question; omit --question");
   const runs = Number(values.runs);
   if (!values.out || (!dry && !values.photo)) throw new Error(help);
   if (!Number.isSafeInteger(runs) || runs < 1) throw new Error("--runs must be a positive integer");
@@ -52,7 +54,7 @@ async function main() {
   const mime = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
   const type = mime[extname(file).toLowerCase()];
   if (!type) throw new Error("--photo must be a JPEG, PNG or WebP image");
-  const photo = new File([await readFile(file)], basename(file), { type });
+  const inputFile = new File([await readFile(file)], basename(file), { type });
   const server = await createServer({
     root, configFile: false, envFile: false, envDir: false, appType: "custom", logLevel: "silent",
     resolve: { alias: { "@": root, "server-only": join(root, "tests/stubs/server-only.ts") } },
@@ -62,14 +64,23 @@ async function main() {
   try {
     const { createClaudeHazardPhotoVisionProvider, buildHazardPhotoVisionPrompt,
       parseHazardPhotoVisionOutput, validateHazardPhotoFile } = await server.ssrLoadModule("/lib/photo-vision-analysis.ts");
+    const { buildInputHazardPhotoForm, readInputHazardPhotoForm } = await server.ssrLoadModule("/lib/operation-improvements.ts");
+    const form = buildInputHazardPhotoForm(values.question ?? "", [{ file: inputFile, name: inputFile.name }]);
+    // Round-trip the multipart body locally, including the browser filename used in the prompt.
+    const received = workspace ? await new Response(form).formData() : form;
+    const { question, photos } = readInputHazardPhotoForm(received);
+    const [photo] = photos;
+    if (photos.length !== 1) throw new Error("Expected one photo in the assembled request");
     const invalid = await validateHazardPhotoFile(photo);
     if (invalid) throw new Error(`Invalid input photo (${invalid.code})`);
     const provider = createClaudeHazardPhotoVisionProvider({
       ANTHROPIC_API_KEY: key, ANTHROPIC_VISION_MODEL: process.env.ANTHROPIC_VISION_MODEL
     });
-    const question = values.question.trim().slice(0, 1200);
     const photoNames = [photo.name];
     const prompt = buildHazardPhotoVisionPrompt({ question, photoNames });
+    console.log(`mode=${workspace ? "workspace" : "direct"} usage=${dry ? "offline-fixture" : "provider"} ` +
+      `formFields=${[...received.keys()].join(",")} questionChars=${[...question].length} photos=${photos.length} ` +
+      `promptChars=${[...prompt].length} promptBytes=${Buffer.byteLength(prompt)}`);
     const out = resolve(values.out);
     await mkdir(out, { recursive: true });
     const batch = await mkdtemp(join(out, dry ? "dry-" : "claude-"));
@@ -96,7 +107,7 @@ async function main() {
         model: output.model, provider: provider.name, photoNames, stopReason: output.stopReason
       });
       rows.push({ run, status: parsed.failure?.code ?? parsed.status, ...parsed.failure?.diagnostic,
-        stop_reason: output.stopReason, excluded: parsed.excludedCandidateCount });
+        stop_reason: output.stopReason, input_tokens: output.usage?.input_tokens, excluded: parsed.excludedCandidateCount });
     }
     await writeJson(join(batch, "summary.json"), rows);
     console.table(rows);

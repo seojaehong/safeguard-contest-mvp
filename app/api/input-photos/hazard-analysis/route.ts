@@ -8,6 +8,7 @@ import {
   MAX_HAZARD_PHOTO_TOTAL_BYTES
 } from "@/lib/photo-vision-analysis";
 import { partialAnalysisMessage, publicPhotoAnalysis } from "@/lib/photo-vision-public";
+import { readInputHazardPhotoForm } from "@/lib/operation-improvements";
 import { withPublicPhotoAnalysisAdmission } from "@/lib/public-distributed-rate-limit";
 import { enforcePublicMultipartRequestBodyBudget } from "@/lib/public-work-budget";
 import { createSupabaseAdminClient, getWorkspaceUser } from "@/lib/supabase-admin";
@@ -16,19 +17,6 @@ import { projectPublicFailure } from "@/lib/server/public-error";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 60;
-
-function isFileValue(value: FormDataEntryValue): value is File {
-  return typeof File !== "undefined" && value instanceof File;
-}
-
-function readQuestion(form: FormData) {
-  const value = form.get("question");
-  return typeof value === "string" ? value.trim().slice(0, 1200) : "";
-}
-
-function readPhotos(form: FormData) {
-  return form.getAll("photos").filter(isFileValue);
-}
 
 export async function GET(request: NextRequest) {
   void request;
@@ -103,8 +91,7 @@ async function handlePost(request: NextRequest) {
     ? request
     : new NextRequest(bodyBudget.request);
   const form = await boundedRequest.formData();
-  const question = readQuestion(form);
-  const photos = readPhotos(form);
+  const { question, photos } = readInputHazardPhotoForm(form);
   if (!photos.length) {
     return NextResponse.json({
       ok: false,
