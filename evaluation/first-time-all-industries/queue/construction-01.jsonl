@@ -1,0 +1,1247 @@
+{"industry":"C00001","industryName":"기초파일작업","process":"T01186","processName":"기초파일 자재, 장비반입, 운반, 보관","concept":"C-COLLAPSE-EXCAVATION-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01186","processName":"기초파일 자재, 장비반입, 운반, 보관","concept":"C-COLLAPSE-FORKLIFT-LIFTING","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01186","processName":"기초파일 자재, 장비반입, 운반, 보관","concept":"C-COLLAPSE-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01186","processName":"기초파일 자재, 장비반입, 운반, 보관","concept":"C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01186","processName":"기초파일 자재, 장비반입, 운반, 보관","concept":"C-COLLISION-FORKLIFT-DRIVING","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01186","processName":"기초파일 자재, 장비반입, 운반, 보관","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01186","processName":"기초파일 자재, 장비반입, 운반, 보관","concept":"C-COLLISION-FORKLIFT-OPERATION","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01186","processName":"기초파일 자재, 장비반입, 운반, 보관","concept":"C-COLLISION-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01187","processName":"기초파일 천공","concept":"C-CAUGHT_IN-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01187","processName":"기초파일 천공","concept":"C-CAUGHT_IN-STRUCTURE-OPERATION","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01187","processName":"기초파일 천공","concept":"C-COLLAPSE-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01187","processName":"기초파일 천공","concept":"C-COLLISION-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01187","processName":"기초파일 천공","concept":"C-COLLISION-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01187","processName":"기초파일 천공","concept":"C-COLLISION-VEHICLE-DRIVING","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01187","processName":"기초파일 천공","concept":"C-FALL_HEIGHT-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01187","processName":"기초파일 천공","concept":"C-OVERTURN-VEHICLE-OPERATION","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01187","processName":"기초파일 천공","concept":"C-SLIP_TRIP-EXCAVATION-GENERAL","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01187","processName":"기초파일 천공","concept":"C-STRUCK_FALLING-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01187","processName":"기초파일 천공","concept":"C-STRUCK_FALLING-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01187","processName":"기초파일 천공","concept":"C-STRUCK_FALLING-WELDING-HOT_WORK","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01188","processName":"기초파일 항타","concept":"C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01188","processName":"기초파일 항타","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01188","processName":"기초파일 항타","concept":"C-COLLISION-EXCAVATION-DRIVING","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01188","processName":"기초파일 항타","concept":"C-COLLISION-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01188","processName":"기초파일 항타","concept":"C-FALL_HEIGHT-EXCAVATION-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01188","processName":"기초파일 항타","concept":"C-FALL_HEIGHT-HAND_TOOL-MAINTENANCE","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01188","processName":"기초파일 항타","concept":"C-OTHER-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01188","processName":"기초파일 항타","concept":"C-OVERTURN-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01188","processName":"기초파일 항타","concept":"C-STRUCK_FALLING-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01189","processName":"기초파일 두부정리","concept":"C-CAUGHT_IN-SAW_GRINDER-GENERAL","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01189","processName":"기초파일 두부정리","concept":"C-COLLISION-SAW_GRINDER-DRIVING","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01189","processName":"기초파일 두부정리","concept":"C-COLLISION-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01189","processName":"기초파일 두부정리","concept":"C-COLLISION-STRUCTURE-OPERATION","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01189","processName":"기초파일 두부정리","concept":"C-FALL_HEIGHT-OPENING_ROOF-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01189","processName":"기초파일 두부정리","concept":"C-OTHER-SAW_GRINDER-GENERAL","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01189","processName":"기초파일 두부정리","concept":"C-OVERTURN-EXCAVATION-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01189","processName":"기초파일 두부정리","concept":"C-OVERTURN-STRUCTURE-CUTTING","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01189","processName":"기초파일 두부정리","concept":"C-SLIP_TRIP-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00001","industryName":"기초파일작업","process":"T01189","processName":"기초파일 두부정리","concept":"C-STRUCK_FALLING-SAW_GRINDER-GENERAL","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01190","processName":"굴착 장비반입","concept":"C-COLLAPSE-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01190","processName":"굴착 장비반입","concept":"C-COLLISION-VEHICLE-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01190","processName":"굴착 장비반입","concept":"C-COLLISION-VEHICLE-OPERATION","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01190","processName":"굴착 장비반입","concept":"C-OVERTURN-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01190","processName":"굴착 장비반입","concept":"C-OVERTURN-EXCAVATION-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01190","processName":"굴착 장비반입","concept":"C-OVERTURN-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01190","processName":"굴착 장비반입","concept":"C-STRUCK_FALLING-MACHINE-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01191","processName":"굴착","concept":"C-COLLAPSE-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01191","processName":"굴착","concept":"C-COLLAPSE-EXCAVATION-MAINTENANCE","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01191","processName":"굴착","concept":"C-COLLISION-VEHICLE-DRIVING","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01191","processName":"굴착","concept":"C-COLLISION-VEHICLE-OPERATION","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01191","processName":"굴착","concept":"C-FALL_HEIGHT-OPENING_ROOF-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01191","processName":"굴착","concept":"C-STRUCK_FALLING-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01191","processName":"굴착","concept":"C-STRUCK_FALLING-VEHICLE-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01191","processName":"굴착","concept":"C-STRUCK_FALLING-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01192","processName":"굴착 토사반출","concept":"C-COLLAPSE-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01192","processName":"굴착 토사반출","concept":"C-COLLISION-VEHICLE-DRIVING","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01192","processName":"굴착 토사반출","concept":"C-COLLISION-VEHICLE-OPERATION","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01192","processName":"굴착 토사반출","concept":"C-ELECTRIC-EXCAVATION-OPERATION","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01192","processName":"굴착 토사반출","concept":"C-FALL_HEIGHT-OPENING_ROOF-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01192","processName":"굴착 토사반출","concept":"C-FALL_HEIGHT-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01192","processName":"굴착 토사반출","concept":"C-STRUCK_FALLING-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01192","processName":"굴착 토사반출","concept":"C-STRUCK_FALLING-VEHICLE-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01192","processName":"굴착 토사반출","concept":"C-STRUCK_FALLING-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00002","industryName":"굴착작업","process":"T01192","processName":"굴착 토사반출","concept":"C-STRUCK_FALLING-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01193","processName":"발파 천공","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01193","processName":"발파 천공","concept":"C-COLLAPSE-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01193","processName":"발파 천공","concept":"C-COLLAPSE-EXCAVATION-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01193","processName":"발파 천공","concept":"C-COLLAPSE-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01193","processName":"발파 천공","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01193","processName":"발파 천공","concept":"C-FALL_HEIGHT-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01193","processName":"발파 천공","concept":"C-OVERTURN-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01193","processName":"발파 천공","concept":"C-STRUCK_FALLING-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01193","processName":"발파 천공","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01194","processName":"발파 장약","concept":"C-ELECTRIC-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01194","processName":"발파 장약","concept":"C-FALL_HEIGHT-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01194","processName":"발파 장약","concept":"C-FIRE_EXPLOSION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01194","processName":"발파 장약","concept":"C-FIRE_EXPLOSION-SCAFFOLD-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01194","processName":"발파 장약","concept":"C-OTHER-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01194","processName":"발파 장약","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01195","processName":"발파","concept":"C-FALL_HEIGHT-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01195","processName":"발파","concept":"C-FIRE_EXPLOSION-ELECTRICAL-INSPECTION","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01195","processName":"발파","concept":"C-FIRE_EXPLOSION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01195","processName":"발파","concept":"C-FIRE_EXPLOSION-NONE-HOT_WORK","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01195","processName":"발파","concept":"C-OTHER-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01195","processName":"발파","concept":"C-STRUCK_FALLING-EXCAVATION-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01195","processName":"발파","concept":"C-STRUCK_FALLING-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01195","processName":"발파","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01196","processName":"발파 암처리","concept":"C-COLLAPSE-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01196","processName":"발파 암처리","concept":"C-COLLISION-ENVIRONMENT-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01196","processName":"발파 암처리","concept":"C-COLLISION-VEHICLE-DRIVING","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01196","processName":"발파 암처리","concept":"C-COLLISION-VEHICLE-OPERATION","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01196","processName":"발파 암처리","concept":"C-ELECTRIC-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01196","processName":"발파 암처리","concept":"C-FALL_HEIGHT-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01196","processName":"발파 암처리","concept":"C-OVERTURN-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01196","processName":"발파 암처리","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01196","processName":"발파 암처리","concept":"C-TRAFFIC-VEHICLE-DRIVING","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01197","processName":"발파 화약고 관리","concept":"C-FIRE_EXPLOSION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01197","processName":"발파 화약고 관리","concept":"C-FIRE_EXPLOSION-NONE-HOT_WORK","libraryVersion":1}
+{"industry":"C00003","industryName":"발파작업","process":"T01197","processName":"발파 화약고 관리","concept":"C-OTHER-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01198","processName":"자재반입","concept":"C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01198","processName":"자재반입","concept":"C-COLLISION-CRANE-GENERAL","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01198","processName":"자재반입","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01198","processName":"자재반입","concept":"C-COLLISION-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01198","processName":"자재반입","concept":"C-FALL_HEIGHT-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01198","processName":"자재반입","concept":"C-OVERTURN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01198","processName":"자재반입","concept":"C-OVERTURN-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01198","processName":"자재반입","concept":"C-STRUCK_FALLING-CRANE-GENERAL","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01198","processName":"자재반입","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01199","processName":"흙막이 지보공 설치","concept":"C-COLLAPSE-CRANE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01199","processName":"흙막이 지보공 설치","concept":"C-COLLAPSE-EXCAVATION-ASSEMBLY","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01199","processName":"흙막이 지보공 설치","concept":"C-COLLISION-EXCAVATION-ASSEMBLY","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01199","processName":"흙막이 지보공 설치","concept":"C-ELECTRIC-WELDING-HOT_WORK","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01199","processName":"흙막이 지보공 설치","concept":"C-FALL_HEIGHT-EXCAVATION-ASSEMBLY","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01199","processName":"흙막이 지보공 설치","concept":"C-FALL_HEIGHT-WELDING-HOT_WORK","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01199","processName":"흙막이 지보공 설치","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01199","processName":"흙막이 지보공 설치","concept":"C-STRUCK_FALLING-EXCAVATION-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01200","processName":"흙막이 지보공 해체","concept":"C-COLLAPSE-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01200","processName":"흙막이 지보공 해체","concept":"C-COLLAPSE-EXCAVATION-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01200","processName":"흙막이 지보공 해체","concept":"C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01200","processName":"흙막이 지보공 해체","concept":"C-COLLISION-CRANE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01200","processName":"흙막이 지보공 해체","concept":"C-COLLISION-EXCAVATION-ASSEMBLY","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01200","processName":"흙막이 지보공 해체","concept":"C-FALL_HEIGHT-EXCAVATION-ASSEMBLY","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01200","processName":"흙막이 지보공 해체","concept":"C-FALL_HEIGHT-OPENING_ROOF-ASSEMBLY","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01200","processName":"흙막이 지보공 해체","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01201","processName":"자재반출","concept":"C-COLLISION-CRANE-GENERAL","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01201","processName":"자재반출","concept":"C-COLLISION-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01201","processName":"자재반출","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00004","industryName":"흙막이지보공작업","process":"T01201","processName":"자재반출","concept":"C-STRUCK_FALLING-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01202","processName":"토사반입 및 되메움 실시","concept":"C-COLLAPSE-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01202","processName":"토사반입 및 되메움 실시","concept":"C-COLLAPSE-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01202","processName":"토사반입 및 되메움 실시","concept":"C-COLLISION-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01202","processName":"토사반입 및 되메움 실시","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01202","processName":"토사반입 및 되메움 실시","concept":"C-FALL_HEIGHT-OPENING_ROOF-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01202","processName":"토사반입 및 되메움 실시","concept":"C-FALL_HEIGHT-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01202","processName":"토사반입 및 되메움 실시","concept":"C-OVERTURN-EXCAVATION-GENERAL","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01202","processName":"토사반입 및 되메움 실시","concept":"C-STRUCK_FALLING-EXCAVATION-GENERAL","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01202","processName":"토사반입 및 되메움 실시","concept":"C-STRUCK_FALLING-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01202","processName":"토사반입 및 되메움 실시","concept":"C-STRUCK_FALLING-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01203","processName":"토사 다짐","concept":"C-CAUGHT_IN-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01203","processName":"토사 다짐","concept":"C-CAUGHT_IN-VEHICLE-MAINTENANCE","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01203","processName":"토사 다짐","concept":"C-COLLAPSE-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01203","processName":"토사 다짐","concept":"C-COLLISION-EXCAVATION-GENERAL","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01203","processName":"토사 다짐","concept":"C-COLLISION-MACHINE-DRIVING","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01203","processName":"토사 다짐","concept":"C-COLLISION-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01203","processName":"토사 다짐","concept":"C-FALL_HEIGHT-OPENING_ROOF-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01203","processName":"토사 다짐","concept":"C-ORGANIZATIONAL-EXCAVATION-GENERAL","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01203","processName":"토사 다짐","concept":"C-OTHER-EXCAVATION-GENERAL","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01203","processName":"토사 다짐","concept":"C-OTHER-STAIR_FLOOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01203","processName":"토사 다짐","concept":"C-OVERTURN-EXCAVATION-GENERAL","libraryVersion":1}
+{"industry":"C00005","industryName":"되메움작업","process":"T01203","processName":"토사 다짐","concept":"C-OVERTURN-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01204","processName":"자재반입, 가공·운반","concept":"C-COLLAPSE-SCAFFOLD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01204","processName":"자재반입, 가공·운반","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01204","processName":"자재반입, 가공·운반","concept":"C-CUT-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01204","processName":"자재반입, 가공·운반","concept":"C-ELECTRIC-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01204","processName":"자재반입, 가공·운반","concept":"C-FALL_HEIGHT-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01204","processName":"자재반입, 가공·운반","concept":"C-OVERTURN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01204","processName":"자재반입, 가공·운반","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01205","processName":"거푸집 동바리 조립","concept":"C-COLLAPSE-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01205","processName":"거푸집 동바리 조립","concept":"C-COLLISION-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01205","processName":"거푸집 동바리 조립","concept":"C-CUT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01205","processName":"거푸집 동바리 조립","concept":"C-FALL_HEIGHT-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01205","processName":"거푸집 동바리 조립","concept":"C-FALL_HEIGHT-MACHINE-LIFTING","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01205","processName":"거푸집 동바리 조립","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01205","processName":"거푸집 동바리 조립","concept":"C-FALL_HEIGHT-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01205","processName":"거푸집 동바리 조립","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01205","processName":"거푸집 동바리 조립","concept":"C-STRUCK_FALLING-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01206","processName":"거푸집 동바리 해체","concept":"C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01206","processName":"거푸집 동바리 해체","concept":"C-COLLISION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01206","processName":"거푸집 동바리 해체","concept":"C-COLLISION-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01206","processName":"거푸집 동바리 해체","concept":"C-FALL_HEIGHT-OPENING_ROOF-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01206","processName":"거푸집 동바리 해체","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01206","processName":"거푸집 동바리 해체","concept":"C-OVERTURN-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01206","processName":"거푸집 동바리 해체","concept":"C-SLIP_TRIP-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01206","processName":"거푸집 동바리 해체","concept":"C-STRUCK_FALLING-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01207","processName":"거푸집 동바리 인양","concept":"C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01207","processName":"거푸집 동바리 인양","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01207","processName":"거푸집 동바리 인양","concept":"C-CUT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01207","processName":"거푸집 동바리 인양","concept":"C-CUT-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01207","processName":"거푸집 동바리 인양","concept":"C-FALL_HEIGHT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01207","processName":"거푸집 동바리 인양","concept":"C-FALL_HEIGHT-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01207","processName":"거푸집 동바리 인양","concept":"C-OVERTURN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01207","processName":"거푸집 동바리 인양","concept":"C-SLIP_TRIP-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00006","industryName":"거푸집작업","process":"T01207","processName":"거푸집 동바리 인양","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01208","processName":"자재반입","concept":"C-COLLAPSE-EXCAVATION-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01208","processName":"자재반입","concept":"C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01208","processName":"자재반입","concept":"C-COLLISION-FORKLIFT-GENERAL","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01208","processName":"자재반입","concept":"C-COLLISION-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01208","processName":"자재반입","concept":"C-COLLISION-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01208","processName":"자재반입","concept":"C-FALL_HEIGHT-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01208","processName":"자재반입","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01208","processName":"자재반입","concept":"C-STRUCK_FALLING-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01208","processName":"자재반입","concept":"C-STRUCK_FALLING-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01209","processName":"조립","concept":"C-COLLAPSE-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01209","processName":"조립","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01209","processName":"조립","concept":"C-COLLISION-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01209","processName":"조립","concept":"C-COLLISION-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01209","processName":"조립","concept":"C-FALL_HEIGHT-LADDER-ASSEMBLY","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01209","processName":"조립","concept":"C-FALL_HEIGHT-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01209","processName":"조립","concept":"C-FALL_HEIGHT-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01209","processName":"조립","concept":"C-OVERTURN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01209","processName":"조립","concept":"C-OVERTURN-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01209","processName":"조립","concept":"C-SLIP_TRIP-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01209","processName":"조립","concept":"C-SLIP_TRIP-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01210","processName":"인양, 설치","concept":"C-FALL_HEIGHT-CRANE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01210","processName":"인양, 설치","concept":"C-FALL_HEIGHT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01210","processName":"인양, 설치","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01210","processName":"인양, 설치","concept":"C-FALL_HEIGHT-STRUCTURE-LIFTING","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01210","processName":"인양, 설치","concept":"C-OVERTURN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01210","processName":"인양, 설치","concept":"C-STRUCK_FALLING-CRANE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01210","processName":"인양, 설치","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01210","processName":"인양, 설치","concept":"C-STRUCK_FALLING-SCAFFOLD-LIFTING","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01211","processName":"해체, 반출","concept":"C-FALL_HEIGHT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01211","processName":"해체, 반출","concept":"C-FALL_HEIGHT-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01211","processName":"해체, 반출","concept":"C-FALL_HEIGHT-MACHINE-LIFTING","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01211","processName":"해체, 반출","concept":"C-FALL_HEIGHT-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01211","processName":"해체, 반출","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01211","processName":"해체, 반출","concept":"C-OVERTURN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01211","processName":"해체, 반출","concept":"C-OVERTURN-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01211","processName":"해체, 반출","concept":"C-STRUCK_FALLING-CRANE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01211","processName":"해체, 반출","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00007","industryName":"갱폼작업","process":"T01211","processName":"해체, 반출","concept":"C-STRUCK_FALLING-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01212","processName":"라이닝 거푸집 자재 반입, 하역","concept":"C-CAUGHT_IN-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01212","processName":"라이닝 거푸집 자재 반입, 하역","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01212","processName":"라이닝 거푸집 자재 반입, 하역","concept":"C-COLLISION-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01212","processName":"라이닝 거푸집 자재 반입, 하역","concept":"C-COLLISION-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01212","processName":"라이닝 거푸집 자재 반입, 하역","concept":"C-COLLISION-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01212","processName":"라이닝 거푸집 자재 반입, 하역","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01212","processName":"라이닝 거푸집 자재 반입, 하역","concept":"C-OVERTURN-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01212","processName":"라이닝 거푸집 자재 반입, 하역","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01213","processName":"라이닝 거푸집 설치","concept":"C-CAUGHT_IN-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01213","processName":"라이닝 거푸집 설치","concept":"C-CAUGHT_IN-SCAFFOLD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01213","processName":"라이닝 거푸집 설치","concept":"C-COLLISION-SCAFFOLD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01213","processName":"라이닝 거푸집 설치","concept":"C-CUT-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01213","processName":"라이닝 거푸집 설치","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01213","processName":"라이닝 거푸집 설치","concept":"C-STRUCK_FALLING-SCAFFOLD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01214","processName":"라이닝 거푸집 해체","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01214","processName":"라이닝 거푸집 해체","concept":"C-COLLISION-SCAFFOLD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01214","processName":"라이닝 거푸집 해체","concept":"C-FALL_HEIGHT-LADDER-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01214","processName":"라이닝 거푸집 해체","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01214","processName":"라이닝 거푸집 해체","concept":"C-OVERTURN-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01214","processName":"라이닝 거푸집 해체","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00008","industryName":"라이닝거푸집작업","process":"T01214","processName":"라이닝 거푸집 해체","concept":"C-STRUCK_FALLING-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00009","industryName":"철근작업","process":"T01215","processName":"철근반입","concept":"C-COLLAPSE-EXCAVATION-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00009","industryName":"철근작업","process":"T01215","processName":"철근반입","concept":"C-COLLAPSE-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00009","industryName":"철근작업","process":"T01215","processName":"철근반입","concept":"C-COLLISION-FORKLIFT-GENERAL","libraryVersion":1}
+{"industry":"C00009","industryName":"철근작업","process":"T01215","processName":"철근반입","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00009","industryName":"철근작업","process":"T01215","processName":"철근반입","concept":"C-COLLISION-FORKLIFT-OPERATION","libraryVersion":1}
+{"industry":"C00009","industryName":"철근작업","process":"T01215","processName":"철근반입","concept":"C-COLLISION-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00009","industryName":"철근작업","process":"T01215","processName":"철근반입","concept":"C-COLLISION-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00009","industryName":"철근작업","process":"T01215","processName":"철근반입","concept":"C-COLLISION-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00009","industryName":"철근작업","process":"T01215","processName":"철근반입","concept":"C-STRUCK_FALLING-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00009","industryName":"철근작업","process":"T01216","processName":"철근 가공 및 운반","concept":"C-COLLAPSE-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00009","industryName":"철근작업","process":"T01216","processName":"철근 가공 및 운반","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00009","industryName":"철근작업","process":"T01216","processName":"철근 가공 및 운반","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00009","industryName":"철근작업","process":"T01216","processName":"철근 가공 및 운반","concept":"C-COLLISION-NONE-CUTTING","libraryVersion":1}
+{"industry":"C00009","industryName":"철근작업","process":"T01216","processName":"철근 가공 및 운반","concept":"C-COLLISION-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00009","industryName":"철근작업","process":"T01216","processName":"철근 가공 및 운반","concept":"C-ELECTRIC-PRESS-CUTTING","libraryVersion":1}
+{"industry":"C00009","industryName":"철근작업","process":"T01216","processName":"철근 가공 및 운반","concept":"C-OVERTURN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00009","industryName":"철근작업","process":"T01217","processName":"철근 조립","concept":"C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00009","industryName":"철근작업","process":"T01217","processName":"철근 조립","concept":"C-FALL_HEIGHT-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00009","industryName":"철근작업","process":"T01217","processName":"철근 조립","concept":"C-OVERTURN-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00010","industryName":"콘크리트작업","process":"T01218","processName":"콘크리트 반입, 운반","concept":"C-COLLISION-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00010","industryName":"콘크리트작업","process":"T01218","processName":"콘크리트 반입, 운반","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00010","industryName":"콘크리트작업","process":"T01218","processName":"콘크리트 반입, 운반","concept":"C-ELECTRIC-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00010","industryName":"콘크리트작업","process":"T01218","processName":"콘크리트 반입, 운반","concept":"C-FALL_HEIGHT-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00010","industryName":"콘크리트작업","process":"T01218","processName":"콘크리트 반입, 운반","concept":"C-OTHER-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"C00010","industryName":"콘크리트작업","process":"T01218","processName":"콘크리트 반입, 운반","concept":"C-STRUCK_FALLING-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"C00010","industryName":"콘크리트작업","process":"T01219","processName":"콘크리트 타설 및 다짐","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00010","industryName":"콘크리트작업","process":"T01219","processName":"콘크리트 타설 및 다짐","concept":"C-CHEMICAL-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00010","industryName":"콘크리트작업","process":"T01219","processName":"콘크리트 타설 및 다짐","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00010","industryName":"콘크리트작업","process":"T01219","processName":"콘크리트 타설 및 다짐","concept":"C-COLLISION-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00010","industryName":"콘크리트작업","process":"T01219","processName":"콘크리트 타설 및 다짐","concept":"C-COLLISION-PRESSURE_VESSEL-ASSEMBLY","libraryVersion":1}
+{"industry":"C00010","industryName":"콘크리트작업","process":"T01219","processName":"콘크리트 타설 및 다짐","concept":"C-ELECTRIC-ELECTRICAL-ASSEMBLY","libraryVersion":1}
+{"industry":"C00010","industryName":"콘크리트작업","process":"T01219","processName":"콘크리트 타설 및 다짐","concept":"C-FALL_HEIGHT-OPENING_ROOF-ASSEMBLY","libraryVersion":1}
+{"industry":"C00010","industryName":"콘크리트작업","process":"T01219","processName":"콘크리트 타설 및 다짐","concept":"C-FALL_HEIGHT-STAIR_FLOOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00010","industryName":"콘크리트작업","process":"T01220","processName":"콘크리트 양생","concept":"C-ASPHYXIA-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"C00010","industryName":"콘크리트작업","process":"T01220","processName":"콘크리트 양생","concept":"C-ASPHYXIA-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00010","industryName":"콘크리트작업","process":"T01220","processName":"콘크리트 양생","concept":"C-ELECTRIC-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00010","industryName":"콘크리트작업","process":"T01220","processName":"콘크리트 양생","concept":"C-FALL_HEIGHT-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00010","industryName":"콘크리트작업","process":"T01220","processName":"콘크리트 양생","concept":"C-FIRE_EXPLOSION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01221","processName":"부재반입 및 운반","concept":"C-COLLAPSE-EXCAVATION-ASSEMBLY","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01221","processName":"부재반입 및 운반","concept":"C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01221","processName":"부재반입 및 운반","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01221","processName":"부재반입 및 운반","concept":"C-COLLISION-ENVIRONMENT-GENERAL","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01221","processName":"부재반입 및 운반","concept":"C-COLLISION-ENVIRONMENT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01221","processName":"부재반입 및 운반","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01221","processName":"부재반입 및 운반","concept":"C-COLLISION-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01221","processName":"부재반입 및 운반","concept":"C-COLLISION-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01221","processName":"부재반입 및 운반","concept":"C-COLLISION-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01221","processName":"부재반입 및 운반","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01221","processName":"부재반입 및 운반","concept":"C-FALL_HEIGHT-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01221","processName":"부재반입 및 운반","concept":"C-OVERTURN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01221","processName":"부재반입 및 운반","concept":"C-OVERTURN-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01221","processName":"부재반입 및 운반","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01222","processName":"인양, 조립","concept":"C-COLLAPSE-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01222","processName":"인양, 조립","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01222","processName":"인양, 조립","concept":"C-ELECTRIC-CRANE-GENERAL","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01222","processName":"인양, 조립","concept":"C-ELECTRIC-STRUCTURE-HOT_WORK","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01222","processName":"인양, 조립","concept":"C-FALL_HEIGHT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01222","processName":"인양, 조립","concept":"C-FALL_HEIGHT-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01222","processName":"인양, 조립","concept":"C-FALL_HEIGHT-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01222","processName":"인양, 조립","concept":"C-FALL_HEIGHT-MACHINE-LIFTING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01222","processName":"인양, 조립","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01222","processName":"인양, 조립","concept":"C-FALL_HEIGHT-STAIR_FLOOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01222","processName":"인양, 조립","concept":"C-FALL_HEIGHT-STRUCTURE-LIFTING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01222","processName":"인양, 조립","concept":"C-SLIP_TRIP-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01222","processName":"인양, 조립","concept":"C-SLIP_TRIP-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01222","processName":"인양, 조립","concept":"C-STRUCK_FALLING-CRANE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01222","processName":"인양, 조립","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01223","processName":"데크플레이트 설치","concept":"C-COLLAPSE-SCAFFOLD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01223","processName":"데크플레이트 설치","concept":"C-ELECTRIC-SCAFFOLD-HOT_WORK","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01223","processName":"데크플레이트 설치","concept":"C-FALL_HEIGHT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01223","processName":"데크플레이트 설치","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01223","processName":"데크플레이트 설치","concept":"C-FALL_HEIGHT-SCAFFOLD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01223","processName":"데크플레이트 설치","concept":"C-FIRE_EXPLOSION-SCAFFOLD-HOT_WORK","libraryVersion":1}
+{"industry":"C00011","industryName":"철골작업","process":"T01223","processName":"데크플레이트 설치","concept":"C-OVERTURN-SCAFFOLD-HOT_WORK","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01224","processName":"자재반입 및 운반","concept":"C-COLLAPSE-FORKLIFT-LIFTING","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01224","processName":"자재반입 및 운반","concept":"C-COLLAPSE-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01224","processName":"자재반입 및 운반","concept":"C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01224","processName":"자재반입 및 운반","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01224","processName":"자재반입 및 운반","concept":"C-FALL_HEIGHT-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01224","processName":"자재반입 및 운반","concept":"C-FALL_HEIGHT-LIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01224","processName":"자재반입 및 운반","concept":"C-FALL_HEIGHT-OPENING_ROOF-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01224","processName":"자재반입 및 운반","concept":"C-ORGANIZATIONAL-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01224","processName":"자재반입 및 운반","concept":"C-OTHER-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01224","processName":"자재반입 및 운반","concept":"C-OVERTURN-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01224","processName":"자재반입 및 운반","concept":"C-OVERTURN-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01224","processName":"자재반입 및 운반","concept":"C-SLIP_TRIP-OPENING_ROOF-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01224","processName":"자재반입 및 운반","concept":"C-SLIP_TRIP-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01224","processName":"자재반입 및 운반","concept":"C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01225","processName":"조적 시공","concept":"C-COLLAPSE-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01225","processName":"조적 시공","concept":"C-COLLAPSE-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01225","processName":"조적 시공","concept":"C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01225","processName":"조적 시공","concept":"C-COLLISION-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01225","processName":"조적 시공","concept":"C-COLLISION-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01225","processName":"조적 시공","concept":"C-ELECTRIC-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01225","processName":"조적 시공","concept":"C-FALL_HEIGHT-LADDER-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01225","processName":"조적 시공","concept":"C-FALL_HEIGHT-OPENING_ROOF-ASSEMBLY","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01225","processName":"조적 시공","concept":"C-FALL_HEIGHT-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01225","processName":"조적 시공","concept":"C-SLIP_TRIP-LADDER-ASSEMBLY","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01225","processName":"조적 시공","concept":"C-SLIP_TRIP-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01226","processName":"미장 및 견출시공","concept":"C-COLLAPSE-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01226","processName":"미장 및 견출시공","concept":"C-DUST-DUST_SRC-ASSEMBLY","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01226","processName":"미장 및 견출시공","concept":"C-ELECTRIC-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01226","processName":"미장 및 견출시공","concept":"C-ELECTRIC-SAW_GRINDER-ASSEMBLY","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01226","processName":"미장 및 견출시공","concept":"C-FALL_HEIGHT-LADDER-ASSEMBLY","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01226","processName":"미장 및 견출시공","concept":"C-FALL_HEIGHT-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01226","processName":"미장 및 견출시공","concept":"C-FALL_HEIGHT-OPENING_ROOF-ASSEMBLY","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01226","processName":"미장 및 견출시공","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00012","industryName":"조적,미장및견출작업","process":"T01226","processName":"미장 및 견출시공","concept":"C-FALL_HEIGHT-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00013","industryName":"방수작업","process":"T01227","processName":"방수면처리, 방수 및 보호몰탈 등 시공","concept":"C-ASPHYXIA-CHEM_SUBST-ASSEMBLY","libraryVersion":1}
+{"industry":"C00013","industryName":"방수작업","process":"T01227","processName":"방수면처리, 방수 및 보호몰탈 등 시공","concept":"C-BURN-NONE-HOT_WORK","libraryVersion":1}
+{"industry":"C00013","industryName":"방수작업","process":"T01227","processName":"방수면처리, 방수 및 보호몰탈 등 시공","concept":"C-COLLAPSE-LADDER-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00013","industryName":"방수작업","process":"T01227","processName":"방수면처리, 방수 및 보호몰탈 등 시공","concept":"C-COLLISION-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00013","industryName":"방수작업","process":"T01227","processName":"방수면처리, 방수 및 보호몰탈 등 시공","concept":"C-COLLISION-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00013","industryName":"방수작업","process":"T01227","processName":"방수면처리, 방수 및 보호몰탈 등 시공","concept":"C-FALL_HEIGHT-LADDER-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00013","industryName":"방수작업","process":"T01227","processName":"방수면처리, 방수 및 보호몰탈 등 시공","concept":"C-FALL_HEIGHT-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00013","industryName":"방수작업","process":"T01227","processName":"방수면처리, 방수 및 보호몰탈 등 시공","concept":"C-FALL_HEIGHT-OPENING_ROOF-ASSEMBLY","libraryVersion":1}
+{"industry":"C00013","industryName":"방수작업","process":"T01227","processName":"방수면처리, 방수 및 보호몰탈 등 시공","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00013","industryName":"방수작업","process":"T01227","processName":"방수면처리, 방수 및 보호몰탈 등 시공","concept":"C-FIRE_EXPLOSION-STRUCTURE-HOT_WORK","libraryVersion":1}
+{"industry":"C00013","industryName":"방수작업","process":"T01227","processName":"방수면처리, 방수 및 보호몰탈 등 시공","concept":"C-ORGANIZATIONAL-HAND_TOOL-ASSEMBLY","libraryVersion":1}
+{"industry":"C00013","industryName":"방수작업","process":"T01227","processName":"방수면처리, 방수 및 보호몰탈 등 시공","concept":"C-OTHER-HAND_TOOL-ASSEMBLY","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01228","processName":"자재반입, 운반","concept":"C-CAUGHT_IN-HEAVY_LOAD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01228","processName":"자재반입, 운반","concept":"C-COLLAPSE-SCAFFOLD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01228","processName":"자재반입, 운반","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01228","processName":"자재반입, 운반","concept":"C-COLLISION-HEAVY_LOAD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01228","processName":"자재반입, 운반","concept":"C-COLLISION-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01228","processName":"자재반입, 운반","concept":"C-FALL_HEIGHT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01228","processName":"자재반입, 운반","concept":"C-FALL_HEIGHT-LIFT-MAINTENANCE","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01228","processName":"자재반입, 운반","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01228","processName":"자재반입, 운반","concept":"C-FALL_HEIGHT-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01228","processName":"자재반입, 운반","concept":"C-MSD-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01228","processName":"자재반입, 운반","concept":"C-OVERTURN-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01228","processName":"자재반입, 운반","concept":"C-OVERTURN-SCAFFOLD-GENERAL","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01228","processName":"자재반입, 운반","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01228","processName":"자재반입, 운반","concept":"C-STRUCK_FALLING-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01229","processName":"석재 및 타일붙임","concept":"C-ELECTRIC-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01229","processName":"석재 및 타일붙임","concept":"C-FALL_HEIGHT-LIFT-GENERAL","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01229","processName":"석재 및 타일붙임","concept":"C-FALL_HEIGHT-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01229","processName":"석재 및 타일붙임","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01229","processName":"석재 및 타일붙임","concept":"C-FALL_HEIGHT-SCAFFOLD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01229","processName":"석재 및 타일붙임","concept":"C-FALL_HEIGHT-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01229","processName":"석재 및 타일붙임","concept":"C-STRUCK_FALLING-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01230","processName":"타일줄눈, 코킹시공","concept":"C-FALL_HEIGHT-LADDER-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01230","processName":"타일줄눈, 코킹시공","concept":"C-FALL_HEIGHT-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01230","processName":"타일줄눈, 코킹시공","concept":"C-FALL_HEIGHT-SCAFFOLD-MAINTENANCE","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01230","processName":"타일줄눈, 코킹시공","concept":"C-FALL_HEIGHT-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01230","processName":"타일줄눈, 코킹시공","concept":"C-STRUCK_FALLING-HAND_TOOL-ASSEMBLY","libraryVersion":1}
+{"industry":"C00014","industryName":"석재및타일작업","process":"T01230","processName":"타일줄눈, 코킹시공","concept":"C-STRUCK_FALLING-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00015","industryName":"도장작업","process":"T01231","processName":"면처리","concept":"C-CHEMICAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00015","industryName":"도장작업","process":"T01231","processName":"면처리","concept":"C-FALL_HEIGHT-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00015","industryName":"도장작업","process":"T01231","processName":"면처리","concept":"C-FALL_HEIGHT-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00015","industryName":"도장작업","process":"T01231","processName":"면처리","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00015","industryName":"도장작업","process":"T01231","processName":"면처리","concept":"C-FALL_HEIGHT-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00015","industryName":"도장작업","process":"T01231","processName":"면처리","concept":"C-OTHER-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00015","industryName":"도장작업","process":"T01231","processName":"면처리","concept":"C-OTHER-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00015","industryName":"도장작업","process":"T01231","processName":"면처리","concept":"C-SLIP_TRIP-OPENING_ROOF-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00015","industryName":"도장작업","process":"T01231","processName":"면처리","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00015","industryName":"도장작업","process":"T01232","processName":"실내 도장","concept":"C-ASPHYXIA-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00015","industryName":"도장작업","process":"T01232","processName":"실내 도장","concept":"C-ASPHYXIA-ENVIRONMENT-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00015","industryName":"도장작업","process":"T01232","processName":"실내 도장","concept":"C-CAUGHT_IN-MACHINE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00015","industryName":"도장작업","process":"T01232","processName":"실내 도장","concept":"C-ELECTRIC-MIXER_CRUSHER-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00015","industryName":"도장작업","process":"T01232","processName":"실내 도장","concept":"C-FALL_HEIGHT-LADDER-ASSEMBLY","libraryVersion":1}
+{"industry":"C00015","industryName":"도장작업","process":"T01232","processName":"실내 도장","concept":"C-FIRE_EXPLOSION-WELDING-HOT_WORK","libraryVersion":1}
+{"industry":"C00015","industryName":"도장작업","process":"T01232","processName":"실내 도장","concept":"C-SLIP_TRIP-ENVIRONMENT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00015","industryName":"도장작업","process":"T01233","processName":"실외 도장","concept":"C-FALL_HEIGHT-OPENING_ROOF-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00015","industryName":"도장작업","process":"T01233","processName":"실외 도장","concept":"C-FALL_HEIGHT-SCAFFOLD-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00015","industryName":"도장작업","process":"T01233","processName":"실외 도장","concept":"C-FALL_HEIGHT-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00016","industryName":"금속및잡철물작업","process":"T01234","processName":"자재반입, 가공, 운반","concept":"C-CAUGHT_IN-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00016","industryName":"금속및잡철물작업","process":"T01234","processName":"자재반입, 가공, 운반","concept":"C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00016","industryName":"금속및잡철물작업","process":"T01234","processName":"자재반입, 가공, 운반","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00016","industryName":"금속및잡철물작업","process":"T01234","processName":"자재반입, 가공, 운반","concept":"C-CUT-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00016","industryName":"금속및잡철물작업","process":"T01234","processName":"자재반입, 가공, 운반","concept":"C-CUT-STRUCTURE-CUTTING","libraryVersion":1}
+{"industry":"C00016","industryName":"금속및잡철물작업","process":"T01234","processName":"자재반입, 가공, 운반","concept":"C-FALL_HEIGHT-LIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00016","industryName":"금속및잡철물작업","process":"T01234","processName":"자재반입, 가공, 운반","concept":"C-FALL_HEIGHT-OPENING_ROOF-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00016","industryName":"금속및잡철물작업","process":"T01234","processName":"자재반입, 가공, 운반","concept":"C-FIRE_EXPLOSION-CHEM_SUBST-HOT_WORK","libraryVersion":1}
+{"industry":"C00016","industryName":"금속및잡철물작업","process":"T01234","processName":"자재반입, 가공, 운반","concept":"C-FIRE_EXPLOSION-STRUCTURE-CUTTING","libraryVersion":1}
+{"industry":"C00016","industryName":"금속및잡철물작업","process":"T01234","processName":"자재반입, 가공, 운반","concept":"C-MSD-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00016","industryName":"금속및잡철물작업","process":"T01234","processName":"자재반입, 가공, 운반","concept":"C-STRUCK_FALLING-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00016","industryName":"금속및잡철물작업","process":"T01235","processName":"금속 및 잡철물 시공","concept":"C-DUST-SAW_GRINDER-GENERAL","libraryVersion":1}
+{"industry":"C00016","industryName":"금속및잡철물작업","process":"T01235","processName":"금속 및 잡철물 시공","concept":"C-ELECTRIC-SAW_GRINDER-ASSEMBLY","libraryVersion":1}
+{"industry":"C00016","industryName":"금속및잡철물작업","process":"T01235","processName":"금속 및 잡철물 시공","concept":"C-ELECTRIC-WELDING-HOT_WORK","libraryVersion":1}
+{"industry":"C00016","industryName":"금속및잡철물작업","process":"T01235","processName":"금속 및 잡철물 시공","concept":"C-FALL_HEIGHT-LADDER-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00016","industryName":"금속및잡철물작업","process":"T01235","processName":"금속 및 잡철물 시공","concept":"C-FALL_HEIGHT-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00016","industryName":"금속및잡철물작업","process":"T01235","processName":"금속 및 잡철물 시공","concept":"C-FIRE_EXPLOSION-SAW_GRINDER-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00016","industryName":"금속및잡철물작업","process":"T01235","processName":"금속 및 잡철물 시공","concept":"C-OTHER-SAW_GRINDER-ASSEMBLY","libraryVersion":1}
+{"industry":"C00017","industryName":"창호및유리작업","process":"T01236","processName":"자재반입, 가공, 운반","concept":"C-CAUGHT_IN-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00017","industryName":"창호및유리작업","process":"T01236","processName":"자재반입, 가공, 운반","concept":"C-COLLAPSE-EXCAVATION-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00017","industryName":"창호및유리작업","process":"T01236","processName":"자재반입, 가공, 운반","concept":"C-COLLAPSE-FORKLIFT-LIFTING","libraryVersion":1}
+{"industry":"C00017","industryName":"창호및유리작업","process":"T01236","processName":"자재반입, 가공, 운반","concept":"C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00017","industryName":"창호및유리작업","process":"T01236","processName":"자재반입, 가공, 운반","concept":"C-COLLISION-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00017","industryName":"창호및유리작업","process":"T01236","processName":"자재반입, 가공, 운반","concept":"C-FALL_HEIGHT-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00017","industryName":"창호및유리작업","process":"T01236","processName":"자재반입, 가공, 운반","concept":"C-FALL_HEIGHT-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00017","industryName":"창호및유리작업","process":"T01236","processName":"자재반입, 가공, 운반","concept":"C-FALL_HEIGHT-OPENING_ROOF-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00017","industryName":"창호및유리작업","process":"T01236","processName":"자재반입, 가공, 운반","concept":"C-FALL_HEIGHT-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00017","industryName":"창호및유리작업","process":"T01236","processName":"자재반입, 가공, 운반","concept":"C-OVERTURN-AERIAL_PLATFORM-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00017","industryName":"창호및유리작업","process":"T01236","processName":"자재반입, 가공, 운반","concept":"C-OVERTURN-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00017","industryName":"창호및유리작업","process":"T01236","processName":"자재반입, 가공, 운반","concept":"C-OVERTURN-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00017","industryName":"창호및유리작업","process":"T01236","processName":"자재반입, 가공, 운반","concept":"C-STRUCK_FALLING-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00017","industryName":"창호및유리작업","process":"T01237","processName":"창호 및 유리 설치","concept":"C-CUT-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00017","industryName":"창호및유리작업","process":"T01237","processName":"창호 및 유리 설치","concept":"C-FALL_HEIGHT-LIFT-OPERATION","libraryVersion":1}
+{"industry":"C00017","industryName":"창호및유리작업","process":"T01237","processName":"창호 및 유리 설치","concept":"C-FALL_HEIGHT-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00017","industryName":"창호및유리작업","process":"T01237","processName":"창호 및 유리 설치","concept":"C-FALL_HEIGHT-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00017","industryName":"창호및유리작업","process":"T01237","processName":"창호 및 유리 설치","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00018","industryName":"수장작업","process":"T01238","processName":"수장 자재반입, 운반","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00018","industryName":"수장작업","process":"T01238","processName":"수장 자재반입, 운반","concept":"C-FALL_HEIGHT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00018","industryName":"수장작업","process":"T01238","processName":"수장 자재반입, 운반","concept":"C-FALL_HEIGHT-LIFT-GENERAL","libraryVersion":1}
+{"industry":"C00018","industryName":"수장작업","process":"T01238","processName":"수장 자재반입, 운반","concept":"C-FALL_HEIGHT-LIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00018","industryName":"수장작업","process":"T01238","processName":"수장 자재반입, 운반","concept":"C-FALL_HEIGHT-OPENING_ROOF-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00018","industryName":"수장작업","process":"T01238","processName":"수장 자재반입, 운반","concept":"C-FALL_HEIGHT-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00018","industryName":"수장작업","process":"T01238","processName":"수장 자재반입, 운반","concept":"C-MSD-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00018","industryName":"수장작업","process":"T01238","processName":"수장 자재반입, 운반","concept":"C-ORGANIZATIONAL-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00018","industryName":"수장작업","process":"T01238","processName":"수장 자재반입, 운반","concept":"C-OTHER-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00018","industryName":"수장작업","process":"T01239","processName":"수장 시공(석고보드, 도배 등)","concept":"C-CAUGHT_IN-MACHINE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00018","industryName":"수장작업","process":"T01239","processName":"수장 시공(석고보드, 도배 등)","concept":"C-CAUGHT_IN-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00018","industryName":"수장작업","process":"T01239","processName":"수장 시공(석고보드, 도배 등)","concept":"C-CUT-HAND_TOOL-ASSEMBLY","libraryVersion":1}
+{"industry":"C00018","industryName":"수장작업","process":"T01239","processName":"수장 시공(석고보드, 도배 등)","concept":"C-ELECTRIC-ELECTRICAL-ASSEMBLY","libraryVersion":1}
+{"industry":"C00018","industryName":"수장작업","process":"T01239","processName":"수장 시공(석고보드, 도배 등)","concept":"C-FALL_HEIGHT-LADDER-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00018","industryName":"수장작업","process":"T01239","processName":"수장 시공(석고보드, 도배 등)","concept":"C-FIRE_EXPLOSION-WELDING-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00018","industryName":"수장작업","process":"T01239","processName":"수장 시공(석고보드, 도배 등)","concept":"C-ORGANIZATIONAL-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"C00018","industryName":"수장작업","process":"T01239","processName":"수장 시공(석고보드, 도배 등)","concept":"C-OTHER-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"C00019","industryName":"판넬등외부마감작업","process":"T01240","processName":"판넬 등 외부마감 자재반입","concept":"C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00019","industryName":"판넬등외부마감작업","process":"T01240","processName":"판넬 등 외부마감 자재반입","concept":"C-COLLISION-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00019","industryName":"판넬등외부마감작업","process":"T01240","processName":"판넬 등 외부마감 자재반입","concept":"C-COLLISION-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00019","industryName":"판넬등외부마감작업","process":"T01240","processName":"판넬 등 외부마감 자재반입","concept":"C-ELECTRIC-CRANE-GENERAL","libraryVersion":1}
+{"industry":"C00019","industryName":"판넬등외부마감작업","process":"T01240","processName":"판넬 등 외부마감 자재반입","concept":"C-FALL_HEIGHT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00019","industryName":"판넬등외부마감작업","process":"T01240","processName":"판넬 등 외부마감 자재반입","concept":"C-FALL_HEIGHT-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00019","industryName":"판넬등외부마감작업","process":"T01240","processName":"판넬 등 외부마감 자재반입","concept":"C-FALL_HEIGHT-OPENING_ROOF-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00019","industryName":"판넬등외부마감작업","process":"T01240","processName":"판넬 등 외부마감 자재반입","concept":"C-FALL_HEIGHT-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00019","industryName":"판넬등외부마감작업","process":"T01240","processName":"판넬 등 외부마감 자재반입","concept":"C-OVERTURN-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00019","industryName":"판넬등외부마감작업","process":"T01240","processName":"판넬 등 외부마감 자재반입","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00019","industryName":"판넬등외부마감작업","process":"T01240","processName":"판넬 등 외부마감 자재반입","concept":"C-STRUCK_FALLING-WELDING-HOT_WORK","libraryVersion":1}
+{"industry":"C00019","industryName":"판넬등외부마감작업","process":"T01241","processName":"판넬 등 외부마감 시공","concept":"C-FALL_HEIGHT-LIFT-ASSEMBLY","libraryVersion":1}
+{"industry":"C00019","industryName":"판넬등외부마감작업","process":"T01241","processName":"판넬 등 외부마감 시공","concept":"C-FALL_HEIGHT-LIFT-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00019","industryName":"판넬등외부마감작업","process":"T01241","processName":"판넬 등 외부마감 시공","concept":"C-FALL_HEIGHT-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01242","processName":"전기설비 자재반입, 가공, 운반","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01242","processName":"전기설비 자재반입, 가공, 운반","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01242","processName":"전기설비 자재반입, 가공, 운반","concept":"C-CUT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01242","processName":"전기설비 자재반입, 가공, 운반","concept":"C-CUT-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01242","processName":"전기설비 자재반입, 가공, 운반","concept":"C-FALL_HEIGHT-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01242","processName":"전기설비 자재반입, 가공, 운반","concept":"C-FALL_HEIGHT-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01242","processName":"전기설비 자재반입, 가공, 운반","concept":"C-MSD-ELECTRICAL-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01242","processName":"전기설비 자재반입, 가공, 운반","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01243","processName":"전기설비 배선","concept":"C-COLLAPSE-LADDER-ASSEMBLY","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01243","processName":"전기설비 배선","concept":"C-COLLISION-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01243","processName":"전기설비 배선","concept":"C-COLLISION-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01243","processName":"전기설비 배선","concept":"C-FALL_HEIGHT-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01243","processName":"전기설비 배선","concept":"C-FALL_HEIGHT-LADDER-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01243","processName":"전기설비 배선","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01243","processName":"전기설비 배선","concept":"C-FALL_HEIGHT-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01244","processName":"전기설비 설치","concept":"C-CAUGHT_IN-ELECTRICAL-ASSEMBLY","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01244","processName":"전기설비 설치","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01244","processName":"전기설비 설치","concept":"C-ELECTRIC-ELECTRICAL-ASSEMBLY","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01244","processName":"전기설비 설치","concept":"C-ELECTRIC-ELECTRICAL-MAINTENANCE","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01244","processName":"전기설비 설치","concept":"C-FALL_HEIGHT-LADDER-ASSEMBLY","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01244","processName":"전기설비 설치","concept":"C-FIRE_EXPLOSION-ELECTRICAL-ASSEMBLY","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01245","processName":"전기 특고압 선로, 활선 및 전주시공","concept":"C-ELECTRIC-CRANE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01245","processName":"전기 특고압 선로, 활선 및 전주시공","concept":"C-ELECTRIC-ELECTRICAL-ASSEMBLY","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01245","processName":"전기 특고압 선로, 활선 및 전주시공","concept":"C-ELECTRIC-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00020","industryName":"전기설비작업","process":"T01245","processName":"전기 특고압 선로, 활선 및 전주시공","concept":"C-ELECTRIC-VEHICLE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00021","industryName":"기계설비작업","process":"T01246","processName":"기계설비 자재반입, 가공, 운반","concept":"C-COLLAPSE-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00021","industryName":"기계설비작업","process":"T01246","processName":"기계설비 자재반입, 가공, 운반","concept":"C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00021","industryName":"기계설비작업","process":"T01246","processName":"기계설비 자재반입, 가공, 운반","concept":"C-COLLISION-FORKLIFT-DRIVING","libraryVersion":1}
+{"industry":"C00021","industryName":"기계설비작업","process":"T01246","processName":"기계설비 자재반입, 가공, 운반","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00021","industryName":"기계설비작업","process":"T01246","processName":"기계설비 자재반입, 가공, 운반","concept":"C-COLLISION-FORKLIFT-OPERATION","libraryVersion":1}
+{"industry":"C00021","industryName":"기계설비작업","process":"T01246","processName":"기계설비 자재반입, 가공, 운반","concept":"C-ORGANIZATIONAL-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00021","industryName":"기계설비작업","process":"T01246","processName":"기계설비 자재반입, 가공, 운반","concept":"C-OTHER-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00021","industryName":"기계설비작업","process":"T01246","processName":"기계설비 자재반입, 가공, 운반","concept":"C-OVERTURN-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00021","industryName":"기계설비작업","process":"T01246","processName":"기계설비 자재반입, 가공, 운반","concept":"C-OVERTURN-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00021","industryName":"기계설비작업","process":"T01246","processName":"기계설비 자재반입, 가공, 운반","concept":"C-SLIP_TRIP-STAIR_FLOOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00021","industryName":"기계설비작업","process":"T01247","processName":"기계설비 설치","concept":"C-COLLISION-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00021","industryName":"기계설비작업","process":"T01247","processName":"기계설비 설치","concept":"C-FALL_HEIGHT-LADDER-ASSEMBLY","libraryVersion":1}
+{"industry":"C00021","industryName":"기계설비작업","process":"T01247","processName":"기계설비 설치","concept":"C-FALL_HEIGHT-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00021","industryName":"기계설비작업","process":"T01247","processName":"기계설비 설치","concept":"C-FALL_HEIGHT-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00021","industryName":"기계설비작업","process":"T01247","processName":"기계설비 설치","concept":"C-FALL_HEIGHT-MACHINE-LIFTING","libraryVersion":1}
+{"industry":"C00021","industryName":"기계설비작업","process":"T01247","processName":"기계설비 설치","concept":"C-FIRE_EXPLOSION-WELDING-HOT_WORK","libraryVersion":1}
+{"industry":"C00021","industryName":"기계설비작업","process":"T01247","processName":"기계설비 설치","concept":"C-OVERTURN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00021","industryName":"기계설비작업","process":"T01247","processName":"기계설비 설치","concept":"C-SLIP_TRIP-STAIR_FLOOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00021","industryName":"기계설비작업","process":"T01247","processName":"기계설비 설치","concept":"C-STRUCK_FALLING-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00022","industryName":"엘리베이터설치작업","process":"T01248","processName":"엘리베이터 기계설치","concept":"C-CAUGHT_IN-LIFT-ASSEMBLY","libraryVersion":1}
+{"industry":"C00022","industryName":"엘리베이터설치작업","process":"T01248","processName":"엘리베이터 기계설치","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00022","industryName":"엘리베이터설치작업","process":"T01248","processName":"엘리베이터 기계설치","concept":"C-COLLISION-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00022","industryName":"엘리베이터설치작업","process":"T01248","processName":"엘리베이터 기계설치","concept":"C-FALL_HEIGHT-LIFT-ASSEMBLY","libraryVersion":1}
+{"industry":"C00022","industryName":"엘리베이터설치작업","process":"T01248","processName":"엘리베이터 기계설치","concept":"C-OVERTURN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00022","industryName":"엘리베이터설치작업","process":"T01248","processName":"엘리베이터 기계설치","concept":"C-SLIP_TRIP-LIFT-ASSEMBLY","libraryVersion":1}
+{"industry":"C00022","industryName":"엘리베이터설치작업","process":"T01249","processName":"엘리베이터 승강구 조립","concept":"C-CAUGHT_IN-LIFT-ASSEMBLY","libraryVersion":1}
+{"industry":"C00022","industryName":"엘리베이터설치작업","process":"T01249","processName":"엘리베이터 승강구 조립","concept":"C-CUT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00022","industryName":"엘리베이터설치작업","process":"T01249","processName":"엘리베이터 승강구 조립","concept":"C-CUT-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00022","industryName":"엘리베이터설치작업","process":"T01249","processName":"엘리베이터 승강구 조립","concept":"C-FALL_HEIGHT-LIFT-ASSEMBLY","libraryVersion":1}
+{"industry":"C00022","industryName":"엘리베이터설치작업","process":"T01249","processName":"엘리베이터 승강구 조립","concept":"C-SLIP_TRIP-LIFT-ASSEMBLY","libraryVersion":1}
+{"industry":"C00022","industryName":"엘리베이터설치작업","process":"T01249","processName":"엘리베이터 승강구 조립","concept":"C-STRUCK_FALLING-LIFT-ASSEMBLY","libraryVersion":1}
+{"industry":"C00022","industryName":"엘리베이터설치작업","process":"T01250","processName":"엘리베이터 가이드레일 설치","concept":"C-CAUGHT_IN-LIFT-ASSEMBLY","libraryVersion":1}
+{"industry":"C00022","industryName":"엘리베이터설치작업","process":"T01250","processName":"엘리베이터 가이드레일 설치","concept":"C-FALL_HEIGHT-LIFT-ASSEMBLY","libraryVersion":1}
+{"industry":"C00022","industryName":"엘리베이터설치작업","process":"T01250","processName":"엘리베이터 가이드레일 설치","concept":"C-FALL_HEIGHT-LIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00022","industryName":"엘리베이터설치작업","process":"T01250","processName":"엘리베이터 가이드레일 설치","concept":"C-FALL_HEIGHT-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00022","industryName":"엘리베이터설치작업","process":"T01250","processName":"엘리베이터 가이드레일 설치","concept":"C-SLIP_TRIP-LIFT-ASSEMBLY","libraryVersion":1}
+{"industry":"C00022","industryName":"엘리베이터설치작업","process":"T01250","processName":"엘리베이터 가이드레일 설치","concept":"C-STRUCK_FALLING-HAND_TOOL-ASSEMBLY","libraryVersion":1}
+{"industry":"C00022","industryName":"엘리베이터설치작업","process":"T01250","processName":"엘리베이터 가이드레일 설치","concept":"C-STRUCK_FALLING-LIFT-ASSEMBLY","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01251","processName":"맨홀 및 관 부설 굴착","concept":"C-COLLAPSE-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01251","processName":"맨홀 및 관 부설 굴착","concept":"C-COLLAPSE-EXCAVATION-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01251","processName":"맨홀 및 관 부설 굴착","concept":"C-COLLISION-VEHICLE-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01251","processName":"맨홀 및 관 부설 굴착","concept":"C-FALL_HEIGHT-OPENING_ROOF-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01251","processName":"맨홀 및 관 부설 굴착","concept":"C-ORGANIZATIONAL-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01251","processName":"맨홀 및 관 부설 굴착","concept":"C-OTHER-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01251","processName":"맨홀 및 관 부설 굴착","concept":"C-OVERTURN-VEHICLE-OPERATION","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01251","processName":"맨홀 및 관 부설 굴착","concept":"C-SLIP_TRIP-STAIR_FLOOR-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01251","processName":"맨홀 및 관 부설 굴착","concept":"C-STRUCK_FALLING-VEHICLE-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01251","processName":"맨홀 및 관 부설 굴착","concept":"C-STRUCK_FALLING-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01252","processName":"맨홀 및 관 부설","concept":"C-CAUGHT_IN-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01252","processName":"맨홀 및 관 부설","concept":"C-COLLAPSE-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01252","processName":"맨홀 및 관 부설","concept":"C-COLLAPSE-EXCAVATION-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01252","processName":"맨홀 및 관 부설","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01252","processName":"맨홀 및 관 부설","concept":"C-COLLISION-VEHICLE-DRIVING","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01252","processName":"맨홀 및 관 부설","concept":"C-COLLISION-VEHICLE-OPERATION","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01252","processName":"맨홀 및 관 부설","concept":"C-ORGANIZATIONAL-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01252","processName":"맨홀 및 관 부설","concept":"C-OTHER-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01252","processName":"맨홀 및 관 부설","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01252","processName":"맨홀 및 관 부설","concept":"C-STRUCK_FALLING-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01252","processName":"맨홀 및 관 부설","concept":"C-STRUCK_FALLING-VEHICLE-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00023","industryName":"맨홀및관부설작업","process":"T01252","processName":"맨홀 및 관 부설","concept":"C-STRUCK_FALLING-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00024","industryName":"조경작업","process":"T01253","processName":"조경부지정리","concept":"C-COLLAPSE-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00024","industryName":"조경작업","process":"T01253","processName":"조경부지정리","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00024","industryName":"조경작업","process":"T01253","processName":"조경부지정리","concept":"C-COLLISION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00024","industryName":"조경작업","process":"T01253","processName":"조경부지정리","concept":"C-COLLISION-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00024","industryName":"조경작업","process":"T01253","processName":"조경부지정리","concept":"C-FALL_HEIGHT-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00024","industryName":"조경작업","process":"T01253","processName":"조경부지정리","concept":"C-FALL_HEIGHT-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00024","industryName":"조경작업","process":"T01253","processName":"조경부지정리","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00024","industryName":"조경작업","process":"T01253","processName":"조경부지정리","concept":"C-STRUCK_FALLING-EXCAVATION-GENERAL","libraryVersion":1}
+{"industry":"C00024","industryName":"조경작업","process":"T01253","processName":"조경부지정리","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00024","industryName":"조경작업","process":"T01254","processName":"조경시공 및 설치","concept":"C-COLLISION-FORKLIFT-GENERAL","libraryVersion":1}
+{"industry":"C00024","industryName":"조경작업","process":"T01254","processName":"조경시공 및 설치","concept":"C-COLLISION-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"C00024","industryName":"조경작업","process":"T01254","processName":"조경시공 및 설치","concept":"C-COLLISION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00024","industryName":"조경작업","process":"T01254","processName":"조경시공 및 설치","concept":"C-COLLISION-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00024","industryName":"조경작업","process":"T01254","processName":"조경시공 및 설치","concept":"C-OVERTURN-MACHINE-DRIVING","libraryVersion":1}
+{"industry":"C00024","industryName":"조경작업","process":"T01254","processName":"조경시공 및 설치","concept":"C-SLIP_TRIP-STAIR_FLOOR-ASSEMBLY","libraryVersion":1}
+{"industry":"C00025","industryName":"부대토목작업","process":"T01255","processName":"부대토목 옹벽시공","concept":"C-COLLAPSE-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00025","industryName":"부대토목작업","process":"T01255","processName":"부대토목 옹벽시공","concept":"C-COLLAPSE-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00025","industryName":"부대토목작업","process":"T01255","processName":"부대토목 옹벽시공","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00025","industryName":"부대토목작업","process":"T01255","processName":"부대토목 옹벽시공","concept":"C-COLLISION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00025","industryName":"부대토목작업","process":"T01255","processName":"부대토목 옹벽시공","concept":"C-COLLISION-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00025","industryName":"부대토목작업","process":"T01255","processName":"부대토목 옹벽시공","concept":"C-FALL_HEIGHT-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00025","industryName":"부대토목작업","process":"T01255","processName":"부대토목 옹벽시공","concept":"C-FALL_HEIGHT-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00025","industryName":"부대토목작업","process":"T01255","processName":"부대토목 옹벽시공","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00025","industryName":"부대토목작업","process":"T01255","processName":"부대토목 옹벽시공","concept":"C-STRUCK_FALLING-EXCAVATION-GENERAL","libraryVersion":1}
+{"industry":"C00025","industryName":"부대토목작업","process":"T01255","processName":"부대토목 옹벽시공","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00025","industryName":"부대토목작업","process":"T01256","processName":"부대토목 구내 포장","concept":"C-COLLISION-FORKLIFT-GENERAL","libraryVersion":1}
+{"industry":"C00025","industryName":"부대토목작업","process":"T01256","processName":"부대토목 구내 포장","concept":"C-COLLISION-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"C00025","industryName":"부대토목작업","process":"T01256","processName":"부대토목 구내 포장","concept":"C-COLLISION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00025","industryName":"부대토목작업","process":"T01256","processName":"부대토목 구내 포장","concept":"C-COLLISION-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00025","industryName":"부대토목작업","process":"T01256","processName":"부대토목 구내 포장","concept":"C-OVERTURN-MACHINE-DRIVING","libraryVersion":1}
+{"industry":"C00025","industryName":"부대토목작업","process":"T01256","processName":"부대토목 구내 포장","concept":"C-SLIP_TRIP-STAIR_FLOOR-ASSEMBLY","libraryVersion":1}
+{"industry":"C00026","industryName":"가설도로작업","process":"T01257","processName":"벌목 및 표토제거","concept":"C-COLLAPSE-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00026","industryName":"가설도로작업","process":"T01257","processName":"벌목 및 표토제거","concept":"C-COLLISION-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00026","industryName":"가설도로작업","process":"T01257","processName":"벌목 및 표토제거","concept":"C-COLLISION-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"C00026","industryName":"가설도로작업","process":"T01257","processName":"벌목 및 표토제거","concept":"C-CUT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00026","industryName":"가설도로작업","process":"T01257","processName":"벌목 및 표토제거","concept":"C-CUT-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00026","industryName":"가설도로작업","process":"T01257","processName":"벌목 및 표토제거","concept":"C-CUT-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00026","industryName":"가설도로작업","process":"T01257","processName":"벌목 및 표토제거","concept":"C-OVERTURN-MACHINE-DRIVING","libraryVersion":1}
+{"industry":"C00026","industryName":"가설도로작업","process":"T01257","processName":"벌목 및 표토제거","concept":"C-OVERTURN-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00026","industryName":"가설도로작업","process":"T01257","processName":"벌목 및 표토제거","concept":"C-STRUCK_FALLING-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00026","industryName":"가설도로작업","process":"T01258","processName":"가설도로 시공","concept":"C-COLLAPSE-SCAFFOLD-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00026","industryName":"가설도로작업","process":"T01258","processName":"가설도로 시공","concept":"C-COLLISION-VEHICLE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00026","industryName":"가설도로작업","process":"T01258","processName":"가설도로 시공","concept":"C-COLLISION-VEHICLE-OPERATION","libraryVersion":1}
+{"industry":"C00026","industryName":"가설도로작업","process":"T01258","processName":"가설도로 시공","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00026","industryName":"가설도로작업","process":"T01258","processName":"가설도로 시공","concept":"C-OVERTURN-VEHICLE-OPERATION","libraryVersion":1}
+{"industry":"C00026","industryName":"가설도로작업","process":"T01258","processName":"가설도로 시공","concept":"C-SLIP_TRIP-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00026","industryName":"가설도로작업","process":"T01258","processName":"가설도로 시공","concept":"C-STRUCK_FALLING-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01259","processName":"지장물 조사 굴착","concept":"C-COLLAPSE-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01259","processName":"지장물 조사 굴착","concept":"C-COLLISION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01259","processName":"지장물 조사 굴착","concept":"C-COLLISION-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01259","processName":"지장물 조사 굴착","concept":"C-COLLISION-VEHICLE-OPERATION","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01259","processName":"지장물 조사 굴착","concept":"C-FALL_HEIGHT-OPENING_ROOF-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01259","processName":"지장물 조사 굴착","concept":"C-SLIP_TRIP-STAIR_FLOOR-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01259","processName":"지장물 조사 굴착","concept":"C-STRUCK_FALLING-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01259","processName":"지장물 조사 굴착","concept":"C-STRUCK_FALLING-VEHICLE-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01259","processName":"지장물 조사 굴착","concept":"C-STRUCK_FALLING-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01260","processName":"지장물 보호, 보강","concept":"C-COLLAPSE-EXCAVATION-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01260","processName":"지장물 보호, 보강","concept":"C-COLLAPSE-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01260","processName":"지장물 보호, 보강","concept":"C-COLLISION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01260","processName":"지장물 보호, 보강","concept":"C-COLLISION-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01260","processName":"지장물 보호, 보강","concept":"C-FALL_HEIGHT-OPENING_ROOF-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01260","processName":"지장물 보호, 보강","concept":"C-FALL_HEIGHT-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01260","processName":"지장물 보호, 보강","concept":"C-OVERTURN-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01260","processName":"지장물 보호, 보강","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01261","processName":"지장물 이설","concept":"C-COLLAPSE-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01261","processName":"지장물 이설","concept":"C-COLLISION-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01261","processName":"지장물 이설","concept":"C-CUT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01261","processName":"지장물 이설","concept":"C-CUT-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01261","processName":"지장물 이설","concept":"C-FALL_HEIGHT-OPENING_ROOF-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01261","processName":"지장물 이설","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01261","processName":"지장물 이설","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01262","processName":"지장물 되메움","concept":"C-COLLAPSE-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01262","processName":"지장물 되메움","concept":"C-COLLAPSE-EXCAVATION-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01262","processName":"지장물 되메움","concept":"C-COLLISION-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01262","processName":"지장물 되메움","concept":"C-COLLISION-FORKLIFT-GENERAL","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01262","processName":"지장물 되메움","concept":"C-COLLISION-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01262","processName":"지장물 되메움","concept":"C-COLLISION-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01262","processName":"지장물 되메움","concept":"C-COLLISION-VEHICLE-OPERATION","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01262","processName":"지장물 되메움","concept":"C-FALL_HEIGHT-OPENING_ROOF-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01262","processName":"지장물 되메움","concept":"C-FIRE_EXPLOSION-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01262","processName":"지장물 되메움","concept":"C-OTHER-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01262","processName":"지장물 되메움","concept":"C-SLIP_TRIP-STAIR_FLOOR-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01262","processName":"지장물 되메움","concept":"C-STRUCK_FALLING-VEHICLE-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00027","industryName":"지장물조사및이설작업","process":"T01262","processName":"지장물 되메움","concept":"C-STRUCK_FALLING-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00028","industryName":"제작장설치작업","process":"T01263","processName":"제작장 부지 조성","concept":"C-COLLAPSE-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00028","industryName":"제작장설치작업","process":"T01263","processName":"제작장 부지 조성","concept":"C-COLLISION-VEHICLE-DRIVING","libraryVersion":1}
+{"industry":"C00028","industryName":"제작장설치작업","process":"T01263","processName":"제작장 부지 조성","concept":"C-COLLISION-VEHICLE-OPERATION","libraryVersion":1}
+{"industry":"C00028","industryName":"제작장설치작업","process":"T01263","processName":"제작장 부지 조성","concept":"C-STRUCK_FALLING-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00028","industryName":"제작장설치작업","process":"T01263","processName":"제작장 부지 조성","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00028","industryName":"제작장설치작업","process":"T01263","processName":"제작장 부지 조성","concept":"C-STRUCK_FALLING-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00028","industryName":"제작장설치작업","process":"T01264","processName":"제작장 설치","concept":"C-ASPHYXIA-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00028","industryName":"제작장설치작업","process":"T01264","processName":"제작장 설치","concept":"C-BURN-HOT_SURFACE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00028","industryName":"제작장설치작업","process":"T01264","processName":"제작장 설치","concept":"C-CAUGHT_IN-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00028","industryName":"제작장설치작업","process":"T01264","processName":"제작장 설치","concept":"C-COLLISION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00028","industryName":"제작장설치작업","process":"T01264","processName":"제작장 설치","concept":"C-COLLISION-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00028","industryName":"제작장설치작업","process":"T01264","processName":"제작장 설치","concept":"C-ELECTRIC-WELDING-HOT_WORK","libraryVersion":1}
+{"industry":"C00028","industryName":"제작장설치작업","process":"T01264","processName":"제작장 설치","concept":"C-FALL_HEIGHT-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00028","industryName":"제작장설치작업","process":"T01264","processName":"제작장 설치","concept":"C-FALL_HEIGHT-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00028","industryName":"제작장설치작업","process":"T01264","processName":"제작장 설치","concept":"C-FALL_HEIGHT-OPENING_ROOF-ASSEMBLY","libraryVersion":1}
+{"industry":"C00028","industryName":"제작장설치작업","process":"T01264","processName":"제작장 설치","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00028","industryName":"제작장설치작업","process":"T01264","processName":"제작장 설치","concept":"C-FIRE_EXPLOSION-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01265","processName":"슬립폼 제작","concept":"C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01265","processName":"슬립폼 제작","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01265","processName":"슬립폼 제작","concept":"C-COLLISION-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01265","processName":"슬립폼 제작","concept":"C-COLLISION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01265","processName":"슬립폼 제작","concept":"C-COLLISION-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01265","processName":"슬립폼 제작","concept":"C-FALL_HEIGHT-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01265","processName":"슬립폼 제작","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01266","processName":"슬립폼 인양","concept":"C-CAUGHT_IN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01266","processName":"슬립폼 인양","concept":"C-COLLAPSE-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01266","processName":"슬립폼 인양","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01266","processName":"슬립폼 인양","concept":"C-COLLISION-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01266","processName":"슬립폼 인양","concept":"C-FALL_HEIGHT-LIFT-MAINTENANCE","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01266","processName":"슬립폼 인양","concept":"C-FALL_HEIGHT-LIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01266","processName":"슬립폼 인양","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01266","processName":"슬립폼 인양","concept":"C-FALL_HEIGHT-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01266","processName":"슬립폼 인양","concept":"C-FIRE_EXPLOSION-CRANE-HOT_WORK","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01266","processName":"슬립폼 인양","concept":"C-SLIP_TRIP-ENVIRONMENT-LIFTING","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01266","processName":"슬립폼 인양","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01266","processName":"슬립폼 인양","concept":"C-STRUCK_FALLING-STRUCTURE-LIFTING","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01267","processName":"슬립폼 해체","concept":"C-COLLAPSE-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01267","processName":"슬립폼 해체","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01267","processName":"슬립폼 해체","concept":"C-COLLISION-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01267","processName":"슬립폼 해체","concept":"C-FALL_HEIGHT-OPENING_ROOF-ASSEMBLY","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01267","processName":"슬립폼 해체","concept":"C-OVERTURN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01267","processName":"슬립폼 해체","concept":"C-OVERTURN-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01267","processName":"슬립폼 해체","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00029","industryName":"슬립폼(슬라이딩폼)작업","process":"T01267","processName":"슬립폼 해체","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01268","processName":"케이슨 제작","concept":"C-COLLISION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01268","processName":"케이슨 제작","concept":"C-COLLISION-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01268","processName":"케이슨 제작","concept":"C-FALL_HEIGHT-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01268","processName":"케이슨 제작","concept":"C-FALL_HEIGHT-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01268","processName":"케이슨 제작","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01268","processName":"케이슨 제작","concept":"C-FALL_HEIGHT-SCAFFOLD-GENERAL","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01268","processName":"케이슨 제작","concept":"C-SLIP_TRIP-STAIR_FLOOR-ASSEMBLY","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01268","processName":"케이슨 제작","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01269","processName":"케이슨 운반 및 거치","concept":"C-ASPHYXIA-NONE-OPERATION","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01269","processName":"케이슨 운반 및 거치","concept":"C-ASPHYXIA-PRESSURE_VESSEL-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01269","processName":"케이슨 운반 및 거치","concept":"C-ASPHYXIA-PRESSURE_VESSEL-OPERATION","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01269","processName":"케이슨 운반 및 거치","concept":"C-CAUGHT_IN-MACHINE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01269","processName":"케이슨 운반 및 거치","concept":"C-COLLAPSE-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01269","processName":"케이슨 운반 및 거치","concept":"C-COLLAPSE-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01269","processName":"케이슨 운반 및 거치","concept":"C-FALL_HEIGHT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01269","processName":"케이슨 운반 및 거치","concept":"C-FALL_HEIGHT-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01269","processName":"케이슨 운반 및 거치","concept":"C-OTHER-MACHINE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01269","processName":"케이슨 운반 및 거치","concept":"C-OTHER-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01270","processName":"케이슨 내 속채움","concept":"C-COLLISION-NONE-OPERATION","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01270","processName":"케이슨 내 속채움","concept":"C-COLLISION-VEHICLE-OPERATION","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01270","processName":"케이슨 내 속채움","concept":"C-FALL_HEIGHT-OPENING_ROOF-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01270","processName":"케이슨 내 속채움","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00030","industryName":"케이슨작업","process":"T01270","processName":"케이슨 내 속채움","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01271","processName":"부재반입","concept":"C-CAUGHT_IN-CRANE-GENERAL","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01271","processName":"부재반입","concept":"C-COLLAPSE-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01271","processName":"부재반입","concept":"C-COLLAPSE-HEAVY_LOAD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01271","processName":"부재반입","concept":"C-COLLAPSE-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01271","processName":"부재반입","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01271","processName":"부재반입","concept":"C-COLLISION-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01271","processName":"부재반입","concept":"C-COLLISION-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01271","processName":"부재반입","concept":"C-FALL_HEIGHT-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01271","processName":"부재반입","concept":"C-OVERTURN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01271","processName":"부재반입","concept":"C-OVERTURN-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01271","processName":"부재반입","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01272","processName":"운반, 인양","concept":"C-COLLAPSE-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01272","processName":"운반, 인양","concept":"C-COLLAPSE-EXCAVATION-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01272","processName":"운반, 인양","concept":"C-COLLAPSE-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01272","processName":"운반, 인양","concept":"C-COLLISION-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01272","processName":"운반, 인양","concept":"C-OVERTURN-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01272","processName":"운반, 인양","concept":"C-OVERTURN-CRANE-OPERATION","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01272","processName":"운반, 인양","concept":"C-OVERTURN-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01272","processName":"운반, 인양","concept":"C-SLIP_TRIP-LADDER-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01272","processName":"운반, 인양","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01272","processName":"운반, 인양","concept":"C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01273","processName":"조립","concept":"C-ASPHYXIA-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01273","processName":"조립","concept":"C-CAUGHT_IN-CRANE-MAINTENANCE","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01273","processName":"조립","concept":"C-COLLAPSE-SCAFFOLD-HOT_WORK","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01273","processName":"조립","concept":"C-COLLISION-CRANE-MAINTENANCE","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01273","processName":"조립","concept":"C-FALL_HEIGHT-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01273","processName":"조립","concept":"C-FALL_HEIGHT-OPENING_ROOF-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01273","processName":"조립","concept":"C-FALL_HEIGHT-OPENING_ROOF-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01273","processName":"조립","concept":"C-FALL_HEIGHT-SCAFFOLD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01273","processName":"조립","concept":"C-SLIP_TRIP-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01274","processName":"슬라브 시공","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01274","processName":"슬라브 시공","concept":"C-COLLISION-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01274","processName":"슬라브 시공","concept":"C-FALL_HEIGHT-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01274","processName":"슬라브 시공","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01274","processName":"슬라브 시공","concept":"C-FALL_HEIGHT-SCAFFOLD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01274","processName":"슬라브 시공","concept":"C-OVERTURN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01274","processName":"슬라브 시공","concept":"C-SLIP_TRIP-STAIR_FLOOR-ASSEMBLY","libraryVersion":1}
+{"industry":"C00031","industryName":"강교설치작업","process":"T01274","processName":"슬라브 시공","concept":"C-STRUCK_FALLING-VEHICLE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01275","processName":"PSC거더 제작","concept":"C-CAUGHT_IN-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01275","processName":"PSC거더 제작","concept":"C-COLLAPSE-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01275","processName":"PSC거더 제작","concept":"C-COLLISION-CRANE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01275","processName":"PSC거더 제작","concept":"C-ELECTRIC-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01275","processName":"PSC거더 제작","concept":"C-FALL_HEIGHT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01275","processName":"PSC거더 제작","concept":"C-FALL_HEIGHT-LADDER-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01275","processName":"PSC거더 제작","concept":"C-FALL_HEIGHT-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01275","processName":"PSC거더 제작","concept":"C-FALL_HEIGHT-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01275","processName":"PSC거더 제작","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01275","processName":"PSC거더 제작","concept":"C-SLIP_TRIP-HEAVY_LOAD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01276","processName":"거더 인양 및 상차","concept":"C-COLLAPSE-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01276","processName":"거더 인양 및 상차","concept":"C-COLLISION-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01276","processName":"거더 인양 및 상차","concept":"C-FALL_HEIGHT-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01276","processName":"거더 인양 및 상차","concept":"C-OVERTURN-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01276","processName":"거더 인양 및 상차","concept":"C-OVERTURN-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01276","processName":"거더 인양 및 상차","concept":"C-OVERTURN-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01276","processName":"거더 인양 및 상차","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01277","processName":"거더 운반","concept":"C-COLLAPSE-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01277","processName":"거더 운반","concept":"C-COLLISION-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01277","processName":"거더 운반","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01277","processName":"거더 운반","concept":"C-OTHER-VEHICLE-DRIVING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01277","processName":"거더 운반","concept":"C-OVERTURN-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01277","processName":"거더 운반","concept":"C-OVERTURN-NONE-OPERATION","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01277","processName":"거더 운반","concept":"C-OVERTURN-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01277","processName":"거더 운반","concept":"C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01278","processName":"거더 인양 및 거치","concept":"C-COLLAPSE-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01278","processName":"거더 인양 및 거치","concept":"C-COLLISION-CRANE-MAINTENANCE","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01278","processName":"거더 인양 및 거치","concept":"C-COLLISION-MACHINE-LIFTING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01278","processName":"거더 인양 및 거치","concept":"C-FALL_HEIGHT-CRANE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01278","processName":"거더 인양 및 거치","concept":"C-FALL_HEIGHT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01278","processName":"거더 인양 및 거치","concept":"C-FALL_HEIGHT-CRANE-MAINTENANCE","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01278","processName":"거더 인양 및 거치","concept":"C-FALL_HEIGHT-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01278","processName":"거더 인양 및 거치","concept":"C-FALL_HEIGHT-MACHINE-LIFTING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01278","processName":"거더 인양 및 거치","concept":"C-OVERTURN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01278","processName":"거더 인양 및 거치","concept":"C-OVERTURN-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01278","processName":"거더 인양 및 거치","concept":"C-STRUCK_FALLING-STRUCTURE-LIFTING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01279","processName":"CrossBeam 설치","concept":"C-FALL_HEIGHT-LADDER-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01279","processName":"CrossBeam 설치","concept":"C-FALL_HEIGHT-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01279","processName":"CrossBeam 설치","concept":"C-FALL_HEIGHT-MACHINE-LIFTING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01279","processName":"CrossBeam 설치","concept":"C-FALL_HEIGHT-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01279","processName":"CrossBeam 설치","concept":"C-FALL_HEIGHT-OPENING_ROOF-CUTTING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01279","processName":"CrossBeam 설치","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01279","processName":"CrossBeam 설치","concept":"C-FALL_HEIGHT-STAIR_FLOOR-ASSEMBLY","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01279","processName":"CrossBeam 설치","concept":"C-FALL_HEIGHT-STAIR_FLOOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01279","processName":"CrossBeam 설치","concept":"C-STRUCK_FALLING-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01279","processName":"CrossBeam 설치","concept":"C-STRUCK_FALLING-VEHICLE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01280","processName":"슬라브 시공","concept":"C-COLLAPSE-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01280","processName":"슬라브 시공","concept":"C-COLLAPSE-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01280","processName":"슬라브 시공","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01280","processName":"슬라브 시공","concept":"C-FALL_HEIGHT-OPENING_ROOF-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01280","processName":"슬라브 시공","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01280","processName":"슬라브 시공","concept":"C-FALL_HEIGHT-SCAFFOLD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01280","processName":"슬라브 시공","concept":"C-SLIP_TRIP-STAIR_FLOOR-ASSEMBLY","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01280","processName":"슬라브 시공","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01280","processName":"슬라브 시공","concept":"C-STRUCK_FALLING-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01280","processName":"슬라브 시공","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00032","industryName":"PSC교량작업","process":"T01280","processName":"슬라브 시공","concept":"C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00033","industryName":"포장작업","process":"T01281","processName":"포장 장비 반입","concept":"C-COLLISION-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00033","industryName":"포장작업","process":"T01281","processName":"포장 장비 반입","concept":"C-COLLISION-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00033","industryName":"포장작업","process":"T01281","processName":"포장 장비 반입","concept":"C-COLLISION-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00033","industryName":"포장작업","process":"T01281","processName":"포장 장비 반입","concept":"C-OVERTURN-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00033","industryName":"포장작업","process":"T01281","processName":"포장 장비 반입","concept":"C-OVERTURN-ROLLER-GENERAL","libraryVersion":1}
+{"industry":"C00033","industryName":"포장작업","process":"T01281","processName":"포장 장비 반입","concept":"C-OVERTURN-ROLLER-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00033","industryName":"포장작업","process":"T01281","processName":"포장 장비 반입","concept":"C-STRUCK_FALLING-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00033","industryName":"포장작업","process":"T01282","processName":"포장 시공","concept":"C-BURN-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00033","industryName":"포장작업","process":"T01282","processName":"포장 시공","concept":"C-CAUGHT_IN-ROLLER-ASSEMBLY","libraryVersion":1}
+{"industry":"C00033","industryName":"포장작업","process":"T01282","processName":"포장 시공","concept":"C-COLLISION-ROLLER-DRIVING","libraryVersion":1}
+{"industry":"C00033","industryName":"포장작업","process":"T01282","processName":"포장 시공","concept":"C-COLLISION-VEHICLE-DRIVING","libraryVersion":1}
+{"industry":"C00033","industryName":"포장작업","process":"T01282","processName":"포장 시공","concept":"C-STRUCK_FALLING-VEHICLE-DRIVING","libraryVersion":1}
+{"industry":"C00034","industryName":"포설및다짐작업","process":"T01283","processName":"포설 및 다짐","concept":"C-COLLISION-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00034","industryName":"포설및다짐작업","process":"T01283","processName":"포설 및 다짐","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00034","industryName":"포설및다짐작업","process":"T01283","processName":"포설 및 다짐","concept":"C-ELECTRIC-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00034","industryName":"포설및다짐작업","process":"T01283","processName":"포설 및 다짐","concept":"C-OVERTURN-OPENING_ROOF-OPERATION","libraryVersion":1}
+{"industry":"C00034","industryName":"포설및다짐작업","process":"T01283","processName":"포설 및 다짐","concept":"C-OVERTURN-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00034","industryName":"포설및다짐작업","process":"T01283","processName":"포설 및 다짐","concept":"C-STRUCK_FALLING-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01284","processName":"특수교량(FCM공법)","concept":"C-CAUGHT_IN-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01284","processName":"특수교량(FCM공법)","concept":"C-COLLAPSE-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01284","processName":"특수교량(FCM공법)","concept":"C-COLLAPSE-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01284","processName":"특수교량(FCM공법)","concept":"C-COLLISION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01284","processName":"특수교량(FCM공법)","concept":"C-FALL_HEIGHT-LADDER-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01284","processName":"특수교량(FCM공법)","concept":"C-FALL_HEIGHT-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01284","processName":"특수교량(FCM공법)","concept":"C-FALL_HEIGHT-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01284","processName":"특수교량(FCM공법)","concept":"C-FALL_HEIGHT-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01284","processName":"특수교량(FCM공법)","concept":"C-OVERTURN-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01284","processName":"특수교량(FCM공법)","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01284","processName":"특수교량(FCM공법)","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01285","processName":"특수교량(MSS공법)","concept":"C-CAUGHT_IN-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01285","processName":"특수교량(MSS공법)","concept":"C-COLLISION-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01285","processName":"특수교량(MSS공법)","concept":"C-ELECTRIC-WELDING-HOT_WORK","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01285","processName":"특수교량(MSS공법)","concept":"C-FALL_HEIGHT-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01285","processName":"특수교량(MSS공법)","concept":"C-FALL_HEIGHT-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01285","processName":"특수교량(MSS공법)","concept":"C-FALL_HEIGHT-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01285","processName":"특수교량(MSS공법)","concept":"C-FALL_HEIGHT-OPENING_ROOF-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01285","processName":"특수교량(MSS공법)","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01285","processName":"특수교량(MSS공법)","concept":"C-FALL_HEIGHT-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01285","processName":"특수교량(MSS공법)","concept":"C-FALL_HEIGHT-STAIR_FLOOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01285","processName":"특수교량(MSS공법)","concept":"C-OVERTURN-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01285","processName":"특수교량(MSS공법)","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01286","processName":"특수교량(ILM공법)","concept":"C-CAUGHT_IN-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01286","processName":"특수교량(ILM공법)","concept":"C-FALL_HEIGHT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01286","processName":"특수교량(ILM공법)","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01286","processName":"특수교량(ILM공법)","concept":"C-FALL_HEIGHT-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01286","processName":"특수교량(ILM공법)","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01287","processName":"특수교량(사장교)","concept":"C-COLLAPSE-SCAFFOLD-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01287","processName":"특수교량(사장교)","concept":"C-COLLAPSE-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01287","processName":"특수교량(사장교)","concept":"C-COLLISION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01287","processName":"특수교량(사장교)","concept":"C-FALL_HEIGHT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01287","processName":"특수교량(사장교)","concept":"C-FALL_HEIGHT-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01287","processName":"특수교량(사장교)","concept":"C-FALL_HEIGHT-OPENING_ROOF-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01287","processName":"특수교량(사장교)","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01287","processName":"특수교량(사장교)","concept":"C-FALL_HEIGHT-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01287","processName":"특수교량(사장교)","concept":"C-OVERTURN-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01287","processName":"특수교량(사장교)","concept":"C-OVERTURN-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01288","processName":"특수교량(현수교)","concept":"C-COLLAPSE-SCAFFOLD-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01288","processName":"특수교량(현수교)","concept":"C-COLLAPSE-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01288","processName":"특수교량(현수교)","concept":"C-COLLISION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01288","processName":"특수교량(현수교)","concept":"C-FALL_HEIGHT-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01288","processName":"특수교량(현수교)","concept":"C-FALL_HEIGHT-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00035","industryName":"특수교량작업","process":"T01288","processName":"특수교량(현수교)","concept":"C-FALL_HEIGHT-OPENING_ROOF-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01289","processName":"수직구 보강","concept":"C-CAUGHT_IN-MACHINE_TOOL-GENERAL","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01289","processName":"수직구 보강","concept":"C-CHEMICAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01289","processName":"수직구 보강","concept":"C-COLLISION-PRESSURE_VESSEL-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01289","processName":"수직구 보강","concept":"C-ELECTRIC-MIXER_CRUSHER-MAINTENANCE","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01289","processName":"수직구 보강","concept":"C-ORGANIZATIONAL-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01289","processName":"수직구 보강","concept":"C-OTHER-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01289","processName":"수직구 보강","concept":"C-OVERTURN-MACHINE_TOOL-GENERAL","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01290","processName":"수직구 굴착","concept":"C-COLLAPSE-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01290","processName":"수직구 굴착","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01290","processName":"수직구 굴착","concept":"C-COLLISION-MACHINE-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01290","processName":"수직구 굴착","concept":"C-COLLISION-STAIR_FLOOR-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01290","processName":"수직구 굴착","concept":"C-COLLISION-VEHICLE-DRIVING","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01290","processName":"수직구 굴착","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01290","processName":"수직구 굴착","concept":"C-SLIP_TRIP-STAIR_FLOOR-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01290","processName":"수직구 굴착","concept":"C-STRUCK_FALLING-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01291","processName":"수직구 토사반출","concept":"C-CAUGHT_IN-LIFT-INSPECTION","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01291","processName":"수직구 토사반출","concept":"C-COLLISION-LIFT-OPERATION","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01291","processName":"수직구 토사반출","concept":"C-COLLISION-VEHICLE-DRIVING","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01291","processName":"수직구 토사반출","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01291","processName":"수직구 토사반출","concept":"C-FALL_HEIGHT-SCAFFOLD-GENERAL","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01291","processName":"수직구 토사반출","concept":"C-FALL_HEIGHT-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01291","processName":"수직구 토사반출","concept":"C-ORGANIZATIONAL-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01291","processName":"수직구 토사반출","concept":"C-OTHER-LIFT-INSPECTION","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01291","processName":"수직구 토사반출","concept":"C-OTHER-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01291","processName":"수직구 토사반출","concept":"C-OVERTURN-EXCAVATION-GENERAL","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01291","processName":"수직구 토사반출","concept":"C-STRUCK_FALLING-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01292","processName":"수직구 흙막이 지보공 시공","concept":"C-COLLAPSE-EXCAVATION-ASSEMBLY","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01292","processName":"수직구 흙막이 지보공 시공","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01292","processName":"수직구 흙막이 지보공 시공","concept":"C-COLLISION-CRANE-MAINTENANCE","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01292","processName":"수직구 흙막이 지보공 시공","concept":"C-COLLISION-EXCAVATION-ASSEMBLY","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01292","processName":"수직구 흙막이 지보공 시공","concept":"C-FALL_HEIGHT-LADDER-ASSEMBLY","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01292","processName":"수직구 흙막이 지보공 시공","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01292","processName":"수직구 흙막이 지보공 시공","concept":"C-FALL_HEIGHT-STAIR_FLOOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01292","processName":"수직구 흙막이 지보공 시공","concept":"C-ORGANIZATIONAL-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01292","processName":"수직구 흙막이 지보공 시공","concept":"C-OTHER-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01292","processName":"수직구 흙막이 지보공 시공","concept":"C-OVERTURN-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01292","processName":"수직구 흙막이 지보공 시공","concept":"C-SLIP_TRIP-STAIR_FLOOR-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00036","industryName":"수직구작업","process":"T01292","processName":"수직구 흙막이 지보공 시공","concept":"C-STRUCK_FALLING-EXCAVATION-ASSEMBLY","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01293","processName":"벌목 및 표토제거","concept":"C-CAUGHT_IN-SAW_GRINDER-GENERAL","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01293","processName":"벌목 및 표토제거","concept":"C-COLLISION-VEHICLE-DRIVING","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01293","processName":"벌목 및 표토제거","concept":"C-CUT-SAW_GRINDER-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01293","processName":"벌목 및 표토제거","concept":"C-FALL_HEIGHT-SAW_GRINDER-GENERAL","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01293","processName":"벌목 및 표토제거","concept":"C-ORGANIZATIONAL-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01293","processName":"벌목 및 표토제거","concept":"C-OTHER-SAW_GRINDER-GENERAL","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01293","processName":"벌목 및 표토제거","concept":"C-OTHER-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01293","processName":"벌목 및 표토제거","concept":"C-OVERTURN-NONE-CUTTING","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01293","processName":"벌목 및 표토제거","concept":"C-OVERTURN-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01293","processName":"벌목 및 표토제거","concept":"C-OVERTURN-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01293","processName":"벌목 및 표토제거","concept":"C-SLIP_TRIP-STAIR_FLOOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01293","processName":"벌목 및 표토제거","concept":"C-STRUCK_FALLING-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01294","processName":"갱구부 보강","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01294","processName":"갱구부 보강","concept":"C-CHEMICAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01294","processName":"갱구부 보강","concept":"C-COLLISION-PRESSURE_VESSEL-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01294","processName":"갱구부 보강","concept":"C-FALL_HEIGHT-LADDER-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01294","processName":"갱구부 보강","concept":"C-FALL_HEIGHT-MACHINE_TOOL-ASSEMBLY","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01294","processName":"갱구부 보강","concept":"C-FALL_HEIGHT-MIXER_CRUSHER-OPERATION","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01294","processName":"갱구부 보강","concept":"C-FALL_HEIGHT-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01294","processName":"갱구부 보강","concept":"C-ORGANIZATIONAL-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01294","processName":"갱구부 보강","concept":"C-OTHER-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01294","processName":"갱구부 보강","concept":"C-OVERTURN-EXCAVATION-GENERAL","libraryVersion":1}
+{"industry":"C00037","industryName":"갱구부작업","process":"T01294","processName":"갱구부 보강","concept":"C-SLIP_TRIP-EXCAVATION-GENERAL","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01295","processName":"천공","concept":"C-COLLISION-ENVIRONMENT-GENERAL","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01295","processName":"천공","concept":"C-COLLISION-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01295","processName":"천공","concept":"C-COLLISION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01295","processName":"천공","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01295","processName":"천공","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01295","processName":"천공","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01295","processName":"천공","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01296","processName":"장약","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01296","processName":"장약","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01296","processName":"장약","concept":"C-FALL_HEIGHT-SCAFFOLD-GENERAL","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01296","processName":"장약","concept":"C-FALL_HEIGHT-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01296","processName":"장약","concept":"C-FIRE_EXPLOSION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01296","processName":"장약","concept":"C-FIRE_EXPLOSION-NONE-HOT_WORK","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01296","processName":"장약","concept":"C-FIRE_EXPLOSION-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01296","processName":"장약","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01297","processName":"발파","concept":"C-ELECTRIC-SCAFFOLD-GENERAL","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01297","processName":"발파","concept":"C-FIRE_EXPLOSION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01297","processName":"발파","concept":"C-FIRE_EXPLOSION-NONE-OPERATION","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01297","processName":"발파","concept":"C-OTHER-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01298","processName":"버럭처리","concept":"C-COLLISION-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01298","processName":"버럭처리","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01298","processName":"버럭처리","concept":"C-OVERTURN-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01298","processName":"버럭처리","concept":"C-STRUCK_FALLING-EXCAVATION-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00038","industryName":"터널굴착작업","process":"T01298","processName":"버럭처리","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01299","processName":"강지보","concept":"C-CAUGHT_IN-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01299","processName":"강지보","concept":"C-CAUGHT_IN-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01299","processName":"강지보","concept":"C-COLLAPSE-EXCAVATION-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01299","processName":"강지보","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01299","processName":"강지보","concept":"C-COLLISION-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01299","processName":"강지보","concept":"C-COLLISION-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01299","processName":"강지보","concept":"C-FALL_HEIGHT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01299","processName":"강지보","concept":"C-FALL_HEIGHT-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01299","processName":"강지보","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01299","processName":"강지보","concept":"C-STRUCK_FALLING-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01299","processName":"강지보","concept":"C-STRUCK_FALLING-STAIR_FLOOR-ASSEMBLY","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01300","processName":"숏크리트","concept":"C-COLLISION-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01300","processName":"숏크리트","concept":"C-COLLISION-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01300","processName":"숏크리트","concept":"C-COLLISION-PRESSURE_VESSEL-GENERAL","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01300","processName":"숏크리트","concept":"C-COLLISION-VEHICLE-DRIVING","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01300","processName":"숏크리트","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01300","processName":"숏크리트","concept":"C-OVERTURN-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01300","processName":"숏크리트","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01300","processName":"숏크리트","concept":"C-STRUCK_FALLING-PRESSURE_VESSEL-MAINTENANCE","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01301","processName":"락볼트","concept":"C-COLLAPSE-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01301","processName":"락볼트","concept":"C-COLLISION-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01301","processName":"락볼트","concept":"C-COLLISION-MACHINE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01301","processName":"락볼트","concept":"C-COLLISION-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01301","processName":"락볼트","concept":"C-COLLISION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01301","processName":"락볼트","concept":"C-COLLISION-NONE-OPERATION","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01301","processName":"락볼트","concept":"C-COLLISION-OPENING_ROOF-ASSEMBLY","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01301","processName":"락볼트","concept":"C-COLLISION-PRESSURE_VESSEL-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01301","processName":"락볼트","concept":"C-COLLISION-PRESSURE_VESSEL-GENERAL","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01301","processName":"락볼트","concept":"C-STRUCK_FALLING-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01301","processName":"락볼트","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01302","processName":"특수보강","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01302","processName":"특수보강","concept":"C-COLLISION-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01302","processName":"특수보강","concept":"C-COLLISION-PRESSURE_VESSEL-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01302","processName":"특수보강","concept":"C-CUT-MIXER_CRUSHER-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01302","processName":"특수보강","concept":"C-ELECTRIC-MIXER_CRUSHER-OPERATION","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01302","processName":"특수보강","concept":"C-FALL_HEIGHT-MIXER_CRUSHER-OPERATION","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01302","processName":"특수보강","concept":"C-FALL_HEIGHT-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01302","processName":"특수보강","concept":"C-OTHER-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01302","processName":"특수보강","concept":"C-SLIP_TRIP-EXCAVATION-GENERAL","libraryVersion":1}
+{"industry":"C00039","industryName":"터널보강작업","process":"T01302","processName":"특수보강","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00040","industryName":"터널방수작업","process":"T01303","processName":"터널방수작업","concept":"C-COLLISION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00040","industryName":"터널방수작업","process":"T01303","processName":"터널방수작업","concept":"C-COLLISION-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00040","industryName":"터널방수작업","process":"T01303","processName":"터널방수작업","concept":"C-COLLISION-STAIR_FLOOR-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00040","industryName":"터널방수작업","process":"T01303","processName":"터널방수작업","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00040","industryName":"터널방수작업","process":"T01303","processName":"터널방수작업","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"C00040","industryName":"터널방수작업","process":"T01303","processName":"터널방수작업","concept":"C-FALL_HEIGHT-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00040","industryName":"터널방수작업","process":"T01303","processName":"터널방수작업","concept":"C-FALL_HEIGHT-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00040","industryName":"터널방수작업","process":"T01303","processName":"터널방수작업","concept":"C-FIRE_EXPLOSION-ENVIRONMENT-GENERAL","libraryVersion":1}
+{"industry":"C00040","industryName":"터널방수작업","process":"T01303","processName":"터널방수작업","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00040","industryName":"터널방수작업","process":"T01303","processName":"터널방수작업","concept":"C-OTHER-WELDING-HOT_WORK","libraryVersion":1}
+{"industry":"C00040","industryName":"터널방수작업","process":"T01303","processName":"터널방수작업","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"C00041","industryName":"터널배수작업","process":"T01304","processName":"터널 배수 작업","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00041","industryName":"터널배수작업","process":"T01304","processName":"터널 배수 작업","concept":"C-COLLISION-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00041","industryName":"터널배수작업","process":"T01304","processName":"터널 배수 작업","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"C00041","industryName":"터널배수작업","process":"T01304","processName":"터널 배수 작업","concept":"C-FALL_HEIGHT-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00041","industryName":"터널배수작업","process":"T01304","processName":"터널 배수 작업","concept":"C-FALL_HEIGHT-SCAFFOLD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00041","industryName":"터널배수작업","process":"T01304","processName":"터널 배수 작업","concept":"C-OTHER-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00041","industryName":"터널배수작업","process":"T01304","processName":"터널 배수 작업","concept":"C-SLIP_TRIP-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00041","industryName":"터널배수작업","process":"T01304","processName":"터널 배수 작업","concept":"C-SLIP_TRIP-STAIR_FLOOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01305","processName":"특수터널(TBM)공법","concept":"C-ASPHYXIA-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01305","processName":"특수터널(TBM)공법","concept":"C-COLLAPSE-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01305","processName":"특수터널(TBM)공법","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01305","processName":"특수터널(TBM)공법","concept":"C-COLLISION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01305","processName":"특수터널(TBM)공법","concept":"C-COLLISION-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01305","processName":"특수터널(TBM)공법","concept":"C-COLLISION-VEHICLE-DRIVING","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01305","processName":"특수터널(TBM)공법","concept":"C-DUST-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01305","processName":"특수터널(TBM)공법","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01305","processName":"특수터널(TBM)공법","concept":"C-FALL_HEIGHT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01305","processName":"특수터널(TBM)공법","concept":"C-FIRE_EXPLOSION-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01305","processName":"특수터널(TBM)공법","concept":"C-OTHER-ENVIRONMENT-GENERAL","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01305","processName":"특수터널(TBM)공법","concept":"C-OVERTURN-CRANE-GENERAL","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01305","processName":"특수터널(TBM)공법","concept":"C-OVERTURN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01305","processName":"특수터널(TBM)공법","concept":"C-SLIP_TRIP-STAIR_FLOOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01306","processName":"특수터널(SHIELD) 공법","concept":"C-ASPHYXIA-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01306","processName":"특수터널(SHIELD) 공법","concept":"C-CAUGHT_IN-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01306","processName":"특수터널(SHIELD) 공법","concept":"C-COLLAPSE-EXCAVATION-ASSEMBLY","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01306","processName":"특수터널(SHIELD) 공법","concept":"C-COLLAPSE-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01306","processName":"특수터널(SHIELD) 공법","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01306","processName":"특수터널(SHIELD) 공법","concept":"C-COLLISION-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01306","processName":"특수터널(SHIELD) 공법","concept":"C-COLLISION-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01306","processName":"특수터널(SHIELD) 공법","concept":"C-DUST-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01306","processName":"특수터널(SHIELD) 공법","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01306","processName":"특수터널(SHIELD) 공법","concept":"C-FIRE_EXPLOSION-EXCAVATION-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01306","processName":"특수터널(SHIELD) 공법","concept":"C-OVERTURN-CRANE-GENERAL","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01306","processName":"특수터널(SHIELD) 공법","concept":"C-OVERTURN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00042","industryName":"특수터널작업","process":"T01306","processName":"특수터널(SHIELD) 공법","concept":"C-SLIP_TRIP-STAIR_FLOOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00043","industryName":"가제철(물막이)작업","process":"T01307","processName":"가제철(물막이) 장비반입","concept":"C-COLLAPSE-STAIR_FLOOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00043","industryName":"가제철(물막이)작업","process":"T01307","processName":"가제철(물막이) 장비반입","concept":"C-COLLISION-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00043","industryName":"가제철(물막이)작업","process":"T01307","processName":"가제철(물막이) 장비반입","concept":"C-OVERTURN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00043","industryName":"가제철(물막이)작업","process":"T01307","processName":"가제철(물막이) 장비반입","concept":"C-OVERTURN-STAIR_FLOOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00043","industryName":"가제철(물막이)작업","process":"T01307","processName":"가제철(물막이) 장비반입","concept":"C-OVERTURN-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00043","industryName":"가제철(물막이)작업","process":"T01307","processName":"가제철(물막이) 장비반입","concept":"C-SLIP_TRIP-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00043","industryName":"가제철(물막이)작업","process":"T01308","processName":"가체철(물막이) 흙막이 시공","concept":"C-COLLAPSE-EXCAVATION-ASSEMBLY","libraryVersion":1}
+{"industry":"C00043","industryName":"가제철(물막이)작업","process":"T01308","processName":"가체철(물막이) 흙막이 시공","concept":"C-COLLISION-EXCAVATION-ASSEMBLY","libraryVersion":1}
+{"industry":"C00043","industryName":"가제철(물막이)작업","process":"T01308","processName":"가체철(물막이) 흙막이 시공","concept":"C-COLLISION-EXCAVATION-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00043","industryName":"가제철(물막이)작업","process":"T01308","processName":"가체철(물막이) 흙막이 시공","concept":"C-COLLISION-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00043","industryName":"가제철(물막이)작업","process":"T01308","processName":"가체철(물막이) 흙막이 시공","concept":"C-COLLISION-MACHINE-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"C00043","industryName":"가제철(물막이)작업","process":"T01308","processName":"가체철(물막이) 흙막이 시공","concept":"C-COLLISION-VEHICLE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00043","industryName":"가제철(물막이)작업","process":"T01308","processName":"가체철(물막이) 흙막이 시공","concept":"C-OTHER-EXCAVATION-ASSEMBLY","libraryVersion":1}
+{"industry":"C00043","industryName":"가제철(물막이)작업","process":"T01308","processName":"가체철(물막이) 흙막이 시공","concept":"C-OVERTURN-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00044","industryName":"그라우팅작업","process":"T01309","processName":"그라우팅 장비 및 자재반입","concept":"C-CAUGHT_IN-CRANE-GENERAL","libraryVersion":1}
+{"industry":"C00044","industryName":"그라우팅작업","process":"T01309","processName":"그라우팅 장비 및 자재반입","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00044","industryName":"그라우팅작업","process":"T01309","processName":"그라우팅 장비 및 자재반입","concept":"C-COLLISION-CRANE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00044","industryName":"그라우팅작업","process":"T01309","processName":"그라우팅 장비 및 자재반입","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00044","industryName":"그라우팅작업","process":"T01309","processName":"그라우팅 장비 및 자재반입","concept":"C-OVERTURN-STAIR_FLOOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00044","industryName":"그라우팅작업","process":"T01309","processName":"그라우팅 장비 및 자재반입","concept":"C-OVERTURN-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00044","industryName":"그라우팅작업","process":"T01310","processName":"그라우팅 천공 및 시공","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00044","industryName":"그라우팅작업","process":"T01310","processName":"그라우팅 천공 및 시공","concept":"C-CAUGHT_IN-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00044","industryName":"그라우팅작업","process":"T01310","processName":"그라우팅 천공 및 시공","concept":"C-CHEMICAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00044","industryName":"그라우팅작업","process":"T01310","processName":"그라우팅 천공 및 시공","concept":"C-COLLAPSE-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00044","industryName":"그라우팅작업","process":"T01310","processName":"그라우팅 천공 및 시공","concept":"C-COLLISION-PRESSURE_VESSEL-ASSEMBLY","libraryVersion":1}
+{"industry":"C00044","industryName":"그라우팅작업","process":"T01310","processName":"그라우팅 천공 및 시공","concept":"C-CUT-MIXER_CRUSHER-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00044","industryName":"그라우팅작업","process":"T01310","processName":"그라우팅 천공 및 시공","concept":"C-OTHER-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00044","industryName":"그라우팅작업","process":"T01310","processName":"그라우팅 천공 및 시공","concept":"C-SLIP_TRIP-EXCAVATION-GENERAL","libraryVersion":1}
+{"industry":"C00044","industryName":"그라우팅작업","process":"T01310","processName":"그라우팅 천공 및 시공","concept":"C-STRUCK_FALLING-EXCAVATION-ASSEMBLY","libraryVersion":1}
+{"industry":"C00044","industryName":"그라우팅작업","process":"T01310","processName":"그라우팅 천공 및 시공","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00045","industryName":"특수댐작업","process":"T01311","processName":"양수발전용 댐","concept":"C-COLLAPSE-EXCAVATION-GENERAL","libraryVersion":1}
+{"industry":"C00045","industryName":"특수댐작업","process":"T01311","processName":"양수발전용 댐","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"C00045","industryName":"특수댐작업","process":"T01311","processName":"양수발전용 댐","concept":"C-FALL_HEIGHT-EXCAVATION-GENERAL","libraryVersion":1}
+{"industry":"C00045","industryName":"특수댐작업","process":"T01311","processName":"양수발전용 댐","concept":"C-FALL_HEIGHT-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00045","industryName":"특수댐작업","process":"T01311","processName":"양수발전용 댐","concept":"C-FALL_HEIGHT-OPENING_ROOF-ASSEMBLY","libraryVersion":1}
+{"industry":"C00045","industryName":"특수댐작업","process":"T01311","processName":"양수발전용 댐","concept":"C-FALL_HEIGHT-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00045","industryName":"특수댐작업","process":"T01311","processName":"양수발전용 댐","concept":"C-FIRE_EXPLOSION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00045","industryName":"특수댐작업","process":"T01311","processName":"양수발전용 댐","concept":"C-OVERTURN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00045","industryName":"특수댐작업","process":"T01311","processName":"양수발전용 댐","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01312","processName":"콘크리트 Batch Plant","concept":"C-CAUGHT_IN-CONVEYOR-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01312","processName":"콘크리트 Batch Plant","concept":"C-CAUGHT_IN-CONVEYOR-MAINTENANCE","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01312","processName":"콘크리트 Batch Plant","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01312","processName":"콘크리트 Batch Plant","concept":"C-FALL_HEIGHT-MIXER_CRUSHER-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01312","processName":"콘크리트 Batch Plant","concept":"C-FALL_HEIGHT-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01312","processName":"콘크리트 Batch Plant","concept":"C-OVERTURN-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01312","processName":"콘크리트 Batch Plant","concept":"C-STRUCK_FALLING-CONVEYOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01312","processName":"콘크리트 Batch Plant","concept":"C-STRUCK_FALLING-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01313","processName":"숏크리트 Plant","concept":"C-CAUGHT_IN-CONVEYOR-MAINTENANCE","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01313","processName":"숏크리트 Plant","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01313","processName":"숏크리트 Plant","concept":"C-FALL_HEIGHT-MIXER_CRUSHER-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01313","processName":"숏크리트 Plant","concept":"C-FALL_HEIGHT-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01313","processName":"숏크리트 Plant","concept":"C-STRUCK_FALLING-CONVEYOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01314","processName":"크라샤 Plant","concept":"C-CAUGHT_IN-CONVEYOR-CHEM_HANDLING","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01314","processName":"크라샤 Plant","concept":"C-CAUGHT_IN-CONVEYOR-MAINTENANCE","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01314","processName":"크라샤 Plant","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01314","processName":"크라샤 Plant","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01314","processName":"크라샤 Plant","concept":"C-FALL_HEIGHT-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01314","processName":"크라샤 Plant","concept":"C-STRUCK_FALLING-CONVEYOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00046","industryName":"가설플랜트작업","process":"T01314","processName":"크라샤 Plant","concept":"C-STRUCK_FALLING-NONE-OPERATION","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01315","processName":"조명","concept":"C-COLLISION-ENVIRONMENT-ASSEMBLY","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01315","processName":"조명","concept":"C-ELECTRIC-ENVIRONMENT-GENERAL","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01315","processName":"조명","concept":"C-FALL_HEIGHT-OPENING_ROOF-ASSEMBLY","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01315","processName":"조명","concept":"C-SLIP_TRIP-ENVIRONMENT-GENERAL","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01315","processName":"조명","concept":"C-SLIP_TRIP-ENVIRONMENT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01315","processName":"조명","concept":"C-SLIP_TRIP-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01315","processName":"조명","concept":"C-STRUCK_FALLING-ENVIRONMENT-GENERAL","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01315","processName":"조명","concept":"C-VISUAL-ENVIRONMENT-GENERAL","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01316","processName":"환기","concept":"C-ASPHYXIA-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01316","processName":"환기","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01316","processName":"환기","concept":"C-DUST-PRESSURE_VESSEL-GENERAL","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01316","processName":"환기","concept":"C-ELECTRIC-ENVIRONMENT-GENERAL","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01316","processName":"환기","concept":"C-OTHER-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01316","processName":"환기","concept":"C-STRUCK_FALLING-ENVIRONMENT-ASSEMBLY","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01317","processName":"분진","concept":"C-COLLISION-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01317","processName":"분진","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01317","processName":"분진","concept":"C-SLIP_TRIP-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01318","processName":"배수","concept":"C-ASPHYXIA-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01318","processName":"배수","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01318","processName":"배수","concept":"C-ELECTRIC-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01318","processName":"배수","concept":"C-FALL_HEIGHT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01318","processName":"배수","concept":"C-FALL_HEIGHT-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01318","processName":"배수","concept":"C-FALL_HEIGHT-SCAFFOLD-GENERAL","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01318","processName":"배수","concept":"C-OTHER-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"C00047","industryName":"작업환경","process":"T01318","processName":"배수","concept":"C-SLIP_TRIP-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00048","industryName":"안전가시설작업","process":"T01319","processName":"개구부","concept":"C-COLLISION-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00048","industryName":"안전가시설작업","process":"T01319","processName":"개구부","concept":"C-FALL_HEIGHT-OPENING_ROOF-ASSEMBLY","libraryVersion":1}
+{"industry":"C00048","industryName":"안전가시설작업","process":"T01319","processName":"개구부","concept":"C-FALL_HEIGHT-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00048","industryName":"안전가시설작업","process":"T01319","processName":"개구부","concept":"C-FALL_HEIGHT-SCAFFOLD-GENERAL","libraryVersion":1}
+{"industry":"C00048","industryName":"안전가시설작업","process":"T01320","processName":"작업발판","concept":"C-FALL_HEIGHT-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00048","industryName":"안전가시설작업","process":"T01321","processName":"비계","concept":"C-COLLAPSE-SCAFFOLD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00048","industryName":"안전가시설작업","process":"T01321","processName":"비계","concept":"C-COLLAPSE-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00048","industryName":"안전가시설작업","process":"T01321","processName":"비계","concept":"C-ELECTRIC-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00048","industryName":"안전가시설작업","process":"T01321","processName":"비계","concept":"C-FALL_HEIGHT-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00048","industryName":"안전가시설작업","process":"T01321","processName":"비계","concept":"C-STRUCK_FALLING-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00048","industryName":"안전가시설작업","process":"T01322","processName":"가설통로 또는 가설계단","concept":"C-COLLAPSE-SCAFFOLD-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00048","industryName":"안전가시설작업","process":"T01322","processName":"가설통로 또는 가설계단","concept":"C-FALL_HEIGHT-SCAFFOLD-GENERAL","libraryVersion":1}
+{"industry":"C00048","industryName":"안전가시설작업","process":"T01322","processName":"가설통로 또는 가설계단","concept":"C-FALL_HEIGHT-SCAFFOLD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00048","industryName":"안전가시설작업","process":"T01322","processName":"가설통로 또는 가설계단","concept":"C-OVERTURN-SCAFFOLD-GENERAL","libraryVersion":1}
+{"industry":"C00048","industryName":"안전가시설작업","process":"T01322","processName":"가설통로 또는 가설계단","concept":"C-SLIP_TRIP-SCAFFOLD-GENERAL","libraryVersion":1}
+{"industry":"C00048","industryName":"안전가시설작업","process":"T01322","processName":"가설통로 또는 가설계단","concept":"C-SLIP_TRIP-SCAFFOLD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00048","industryName":"안전가시설작업","process":"T01322","processName":"가설통로 또는 가설계단","concept":"C-STRUCK_FALLING-SCAFFOLD-GENERAL","libraryVersion":1}
+{"industry":"C00049","industryName":"가설전기작업","process":"T01323","processName":"분전반","concept":"C-CUT-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00049","industryName":"가설전기작업","process":"T01323","processName":"분전반","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"C00049","industryName":"가설전기작업","process":"T01323","processName":"분전반","concept":"C-ELECTRIC-ELECTRICAL-MAINTENANCE","libraryVersion":1}
+{"industry":"C00049","industryName":"가설전기작업","process":"T01323","processName":"분전반","concept":"C-ELECTRIC-ELECTRICAL-OPERATION","libraryVersion":1}
+{"industry":"C00049","industryName":"가설전기작업","process":"T01323","processName":"분전반","concept":"C-OTHER-ELECTRICAL-OPERATION","libraryVersion":1}
+{"industry":"C00049","industryName":"가설전기작업","process":"T01324","processName":"충전부","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"C00049","industryName":"가설전기작업","process":"T01324","processName":"충전부","concept":"C-ELECTRIC-SCAFFOLD-HOT_WORK","libraryVersion":1}
+{"industry":"C00049","industryName":"가설전기작업","process":"T01325","processName":"이동식전기기계기구","concept":"C-CUT-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"C00049","industryName":"가설전기작업","process":"T01325","processName":"이동식전기기계기구","concept":"C-CUT-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00049","industryName":"가설전기작업","process":"T01325","processName":"이동식전기기계기구","concept":"C-CUT-SAW_GRINDER-GENERAL","libraryVersion":1}
+{"industry":"C00049","industryName":"가설전기작업","process":"T01325","processName":"이동식전기기계기구","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"C00049","industryName":"가설전기작업","process":"T01325","processName":"이동식전기기계기구","concept":"C-ELECTRIC-ELECTRICAL-MAINTENANCE","libraryVersion":1}
+{"industry":"C00049","industryName":"가설전기작업","process":"T01325","processName":"이동식전기기계기구","concept":"C-ELECTRIC-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00049","industryName":"가설전기작업","process":"T01325","processName":"이동식전기기계기구","concept":"C-OTHER-ELECTRICAL-OPERATION","libraryVersion":1}
+{"industry":"C00049","industryName":"가설전기작업","process":"T01325","processName":"이동식전기기계기구","concept":"C-SLIP_TRIP-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"C00049","industryName":"가설전기작업","process":"T01326","processName":"접지","concept":"C-ELECTRIC-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"C00049","industryName":"가설전기작업","process":"T01326","processName":"접지","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"C00049","industryName":"가설전기작업","process":"T01326","processName":"접지","concept":"C-ELECTRIC-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00049","industryName":"가설전기작업","process":"T01326","processName":"접지","concept":"C-ELECTRIC-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"C00050","industryName":"양중기작업","process":"T01327","processName":"타워크레인","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00050","industryName":"양중기작업","process":"T01327","processName":"타워크레인","concept":"C-ELECTRIC-CRANE-GENERAL","libraryVersion":1}
+{"industry":"C00050","industryName":"양중기작업","process":"T01327","processName":"타워크레인","concept":"C-FALL_HEIGHT-CRANE-GENERAL","libraryVersion":1}
+{"industry":"C00050","industryName":"양중기작업","process":"T01327","processName":"타워크레인","concept":"C-OVERTURN-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00050","industryName":"양중기작업","process":"T01327","processName":"타워크레인","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00050","industryName":"양중기작업","process":"T01328","processName":"리프트","concept":"C-COLLISION-LIFT-GENERAL","libraryVersion":1}
+{"industry":"C00050","industryName":"양중기작업","process":"T01328","processName":"리프트","concept":"C-COLLISION-LIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00050","industryName":"양중기작업","process":"T01328","processName":"리프트","concept":"C-FALL_HEIGHT-LIFT-GENERAL","libraryVersion":1}
+{"industry":"C00050","industryName":"양중기작업","process":"T01328","processName":"리프트","concept":"C-FALL_HEIGHT-LIFT-OPERATION","libraryVersion":1}
+{"industry":"C00050","industryName":"양중기작업","process":"T01329","processName":"곤도라","concept":"C-FALL_HEIGHT-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00050","industryName":"양중기작업","process":"T01329","processName":"곤도라","concept":"C-FALL_HEIGHT-LIFT-GENERAL","libraryVersion":1}
+{"industry":"C00050","industryName":"양중기작업","process":"T01329","processName":"곤도라","concept":"C-FALL_HEIGHT-LIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C00050","industryName":"양중기작업","process":"T01329","processName":"곤도라","concept":"C-FALL_HEIGHT-LIFT-WORK_AT_HEIGHT","libraryVersion":1}
+{"industry":"C00050","industryName":"양중기작업","process":"T01329","processName":"곤도라","concept":"C-STRUCK_FALLING-LIFT-GENERAL","libraryVersion":1}
+{"industry":"C00050","industryName":"양중기작업","process":"T01330","processName":"윈치","concept":"C-CAUGHT_IN-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00050","industryName":"양중기작업","process":"T01330","processName":"윈치","concept":"C-CAUGHT_IN-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"C00050","industryName":"양중기작업","process":"T01330","processName":"윈치","concept":"C-COLLISION-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00050","industryName":"양중기작업","process":"T01330","processName":"윈치","concept":"C-STRUCK_FALLING-CRANE-LIFTING","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01331","processName":"목재가공용둥근톱","concept":"C-COLLISION-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01331","processName":"목재가공용둥근톱","concept":"C-CUT-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01331","processName":"목재가공용둥근톱","concept":"C-DUST-DUST_SRC-CUTTING","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01331","processName":"목재가공용둥근톱","concept":"C-ELECTRIC-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01331","processName":"목재가공용둥근톱","concept":"C-SLIP_TRIP-STRUCTURE-CUTTING","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01332","processName":"연삭기","concept":"C-CUT-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01332","processName":"연삭기","concept":"C-CUT-SAW_GRINDER-MAINTENANCE","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01332","processName":"연삭기","concept":"C-DUST-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01332","processName":"연삭기","concept":"C-ELECTRIC-ELECTRICAL-CUTTING","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01332","processName":"연삭기","concept":"C-ELECTRIC-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01332","processName":"연삭기","concept":"C-ORGANIZATIONAL-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01332","processName":"연삭기","concept":"C-OTHER-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01333","processName":"공기압축기","concept":"C-CAUGHT_IN-CONVEYOR-MAINTENANCE","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01333","processName":"공기압축기","concept":"C-COLLISION-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01333","processName":"공기압축기","concept":"C-FIRE_EXPLOSION-PRESSURE_VESSEL-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01333","processName":"공기압축기","concept":"C-OTHER-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01334","processName":"철근절단기 및 절곡기","concept":"C-COLLISION-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01334","processName":"철근절단기 및 절곡기","concept":"C-COLLISION-PRESS-CUTTING","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01334","processName":"철근절단기 및 절곡기","concept":"C-COLLISION-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01334","processName":"철근절단기 및 절곡기","concept":"C-CUT-PRESS-CUTTING","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01334","processName":"철근절단기 및 절곡기","concept":"C-ELECTRIC-ELECTRICAL-CUTTING","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01334","processName":"철근절단기 및 절곡기","concept":"C-ELECTRIC-PRESS-CUTTING","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01334","processName":"철근절단기 및 절곡기","concept":"C-STRUCK_FALLING-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01335","processName":"이동식 발전기","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01335","processName":"이동식 발전기","concept":"C-ELECTRIC-ELECTRICAL-OPERATION","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01335","processName":"이동식 발전기","concept":"C-ELECTRIC-SCAFFOLD-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01335","processName":"이동식 발전기","concept":"C-OVERTURN-EXCAVATION-ASSEMBLY","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01336","processName":"그라우팅장비","concept":"C-CAUGHT_IN-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01336","processName":"그라우팅장비","concept":"C-COLLAPSE-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01336","processName":"그라우팅장비","concept":"C-COLLISION-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01336","processName":"그라우팅장비","concept":"C-COLLISION-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01336","processName":"그라우팅장비","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01336","processName":"그라우팅장비","concept":"C-SLIP_TRIP-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01336","processName":"그라우팅장비","concept":"C-STRUCK_FALLING-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01337","processName":"몰탈 믹서기","concept":"C-COLLISION-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01337","processName":"몰탈 믹서기","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01337","processName":"몰탈 믹서기","concept":"C-ELECTRIC-MIXER_CRUSHER-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01337","processName":"몰탈 믹서기","concept":"C-FALL_HEIGHT-SCAFFOLD-ASSEMBLY","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01337","processName":"몰탈 믹서기","concept":"C-MSD-PRESSURE_VESSEL-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01337","processName":"몰탈 믹서기","concept":"C-SLIP_TRIP-MIXER_CRUSHER-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01338","processName":"열풍기","concept":"C-ASPHYXIA-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01338","processName":"열풍기","concept":"C-BURN-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01338","processName":"열풍기","concept":"C-COLLISION-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01338","processName":"열풍기","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01338","processName":"열풍기","concept":"C-ELECTRIC-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01338","processName":"열풍기","concept":"C-FIRE_EXPLOSION-NONE-GENERAL","libraryVersion":1}
+{"industry":"C00051","industryName":"위험기계기구작업","process":"T01338","processName":"열풍기","concept":"C-FIRE_EXPLOSION-NONE-HOT_WORK","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01339","processName":"입고 및 보관","concept":"C-COLLAPSE-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01339","processName":"입고 및 보관","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01339","processName":"입고 및 보관","concept":"C-OVERTURN-HEAVY_LOAD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01339","processName":"입고 및 보관","concept":"C-OVERTURN-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01339","processName":"입고 및 보관","concept":"C-OVERTURN-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01339","processName":"입고 및 보관","concept":"C-SLIP_TRIP-STAIR_FLOOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01339","processName":"입고 및 보관","concept":"C-STRUCK_FALLING-VEHICLE-GENERAL","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01340","processName":"유지/보수","concept":"C-CAUGHT_IN-VEHICLE-MAINTENANCE","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01340","processName":"유지/보수","concept":"C-DUST-DUST_SRC-MAINTENANCE","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01340","processName":"유지/보수","concept":"C-ELECTRIC-VEHICLE-MAINTENANCE","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01340","processName":"유지/보수","concept":"C-MSD-HEAVY_LOAD-MAINTENANCE","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01340","processName":"유지/보수","concept":"C-OVERTURN-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01340","processName":"유지/보수","concept":"C-OVERTURN-VEHICLE-MAINTENANCE","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01340","processName":"유지/보수","concept":"C-OVERTURN-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01340","processName":"유지/보수","concept":"C-SLIP_TRIP-STAIR_FLOOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01340","processName":"유지/보수","concept":"C-SLIP_TRIP-VEHICLE-MAINTENANCE","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01340","processName":"유지/보수","concept":"C-STRUCK_FALLING-VEHICLE-MAINTENANCE","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01341","processName":"대여","concept":"C-FALL_HEIGHT-HEAVY_LOAD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01341","processName":"대여","concept":"C-FALL_HEIGHT-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01341","processName":"대여","concept":"C-OTHER-HEAVY_LOAD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01341","processName":"대여","concept":"C-OVERTURN-HEAVY_LOAD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01341","processName":"대여","concept":"C-OVERTURN-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"C40010","industryName":"건설기계관리사업","process":"T01341","processName":"대여","concept":"C-STRUCK_FALLING-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}

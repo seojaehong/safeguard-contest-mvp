@@ -1,0 +1,10 @@
+{
+  "order": ["manufacturing", "construction", "others", "agri_mining"],
+  "batches": [
+    {"id":"service","classes":["금융및보험업","운수·창고 및 통신업","기타의사업"],"industries":57,"pairs":1716,"inherited":101},
+    {"id":"manufacturing","classes":["제조업"],"industries":135,"pairs":14319,"inherited":0},
+    {"id":"construction","classes":["건설업"],"industries":52,"pairs":1247,"inherited":0},
+    {"id":"others","classes":["전기·가스·증기및수도사업"],"industries":3,"pairs":69,"inherited":0},
+    {"id":"agri_mining","classes":["농  업","임  업","어  업","광  업"],"industries":35,"pairs":1006,"inherited":0}
+  ]
+}
