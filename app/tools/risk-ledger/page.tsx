@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { LaunchShell } from "@/components/LaunchShell";
+import industryOptions from "@/lib/risk-v0/first-time/industry-options.json";
 import { RiskLedgerWorkspace } from "@/components/RiskLedgerWorkspace";
 import { riskLedgerEnabled } from "@/lib/risk-v0/ledger-api";
 
@@ -21,7 +22,7 @@ export default function RiskLedgerPage() {
       title="위험성평가표를 처음 만들거나, 쓰던 표를 점검합니다."
       description="질문에 답해 새로 만들거나, 쓰던 서식(xlsx)을 올려 고칠 칸을 점검받습니다."
     >
-      <RiskLedgerWorkspace />
+      <RiskLedgerWorkspace industries={process.env.SAFECLAW_FIRST_TIME_ALL_INDUSTRIES === "true" ? industryOptions : undefined} />
     </LaunchShell>
   );
 }

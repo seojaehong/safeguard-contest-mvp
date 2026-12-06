@@ -1,0 +1,36 @@
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-ftui
+
+stderr | tests/risk-v0-first-time-create.test.ts > 서비스업 요청의 기능 플래그와 권한 > 직접 입력만 고르면 선택한 후보만 현장 확인 행으로 저장한다
+risk ledger api failed { route: 'POST first-time', name: 'Error', message: 'unselected work' }
+
+ ❯ tests/risk-v0-first-time-create.test.ts (19 tests | 1 failed | 18 skipped) 22ms
+     × 직접 입력만 고르면 선택한 후보만 현장 확인 행으로 저장한다 20ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/risk-v0-first-time-create.test.ts > 서비스업 요청의 기능 플래그와 권한 > 직접 입력만 고르면 선택한 후보만 현장 확인 행으로 저장한다
+AssertionError: expected 500 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 500
+
+ ❯ tests/risk-v0-first-time-create.test.ts:251:44
+    249|       body: { ...A, answers: { business: "korean", jobs: [], customOnl…
+    250|     }, { hazards: reader, allIndustries: enabled });
+    251|     expect((await send("C-OTHER")).status).toBe(400);
+       |                                            ^
+    252|     expect((await send("C-WASH", false)).status).toBe(400);
+    253|     for (const concept of [undefined, "C-WASH"]) {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 18 skipped (19)
+   Start at  11:32:47
+   Duration  1.86s (transform 1.18s, setup 0ms, import 1.45s, tests 22ms, environment 0ms)
+

@@ -14,6 +14,8 @@ export type FirstTimeAnswers = {
   /** 고른 일. 비었으면 해당 업종의 일 전부(「잘 모르겠어요」) */
   jobs: JobId[];
   customJob?: string;
+  customOnly?: true;
+  customConcept?: string;
   /** `${jobId}:${conceptId}` → 있음·없음·모르겠음. 답하지 않은 행은 「모르겠음」(현장 확인할 곳)으로 본다 */
   presence: Record<string, Presence>;
 };
@@ -91,7 +93,8 @@ export function procCodesFor(business: BusinessKind, jobId: JobId, def?: Industr
   return [...job.procCodes];
 }
 
-export function procCodesForAnswers(answers: Pick<FirstTimeAnswers, "business" | "jobs">, def?: IndustryDefinition): string[] {
+export function procCodesForAnswers(answers: Pick<FirstTimeAnswers, "business" | "jobs" | "customOnly">, def?: IndustryDefinition): string[] {
+  if (answers.customOnly) return [];
   const jobs = selectedJobs(answers.jobs, definitionFor(answers.business, def));
   return [...new Set(jobs.flatMap((job) => job.procCodes))];
 }
@@ -123,7 +126,7 @@ export function buildFirstTimeDraft(
   definition?: IndustryDefinition
 ): FirstTimeDraft {
   const def = definitionFor(answers.business, definition);
-  const jobs = selectedJobs(answers.jobs, def);
+  const jobs = answers.customOnly ? [] : selectedJobs(answers.jobs, def);
   const customJob = parseCustomJob(answers.customJob);
   const rows: DraftRow[] = [];
   const offered = new Set<string>();

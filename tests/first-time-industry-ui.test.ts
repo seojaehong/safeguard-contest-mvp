@@ -1,0 +1,189 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { mkdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { build } from "vite";
+import type { Page } from "playwright";
+import { connectLocalNextBrowserHarness } from "./helpers/isolated-next-browser-harness";
+
+const nextOrigin = process.env.FIRST_TIME_UI_NEXT_ORIGIN;
+const path = "evaluation/first-time-industry-ui";
+type Process = { code: string; name: string };
+const snapshot: { reports: { business: string; processes: Process[] }[] } = JSON.parse(readFileSync("evaluation/first-time-all-industries/repro-all.json", "utf8"));
+const jobs = snapshot.reports.find(row => row.business === "90101")!.processes.map(p => ({ id: p.code, label: p.name }));
+const candidates = Array.from({ length: 5 }, (_, i) => ({ concept: "C-" + i, hazard: "세척 중 미끄러짐 " + (i + 1) }));
+
+describe("처음 만들어요 업종 선택 화면", () => {
+  let harness: Awaited<ReturnType<typeof connectLocalNextBrowserHarness>>;
+  let html: string;
+  beforeAll(async () => {
+    const result = await build({ envDir: false, configFile: false, publicDir: false, logLevel: "error",
+      resolve: { alias: { "@": resolve(".") } }, oxc: { jsx: { runtime: "automatic", development: false } },
+      define: { "process.env.NODE_ENV": JSON.stringify("production") },
+      build: { write: false, lib: { entry: resolve("tests/helpers/first-time-industry-page.ts"), name: "Flow", formats: ["iife"] } } });
+    const bundle = Array.isArray(result) ? result[0] : result;
+    if (!("output" in bundle)) throw new Error("Missing test bundle");
+    const js = bundle.output.find(o => o.type === "chunk");
+    const css = bundle.output.find(o => o.type === "asset" && o.fileName.endsWith(".css"));
+    if (!js || css?.type !== "asset") throw new Error("Missing component or stylesheet");
+    html = `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css.source}</style><div id="root"></div><script>window.process={env:{},browser:true};</script><script>${js.code.replace(/<\/script/gi, "<\\/script")}</script></html>`;
+    harness = await connectLocalNextBrowserHarness(nextOrigin ?? "http://127.0.0.1");
+  }, 60000);
+  afterAll(async () => { await harness?.stop(); });
+  async function open(page: Page, enabled: boolean, requests: Record<string, unknown>[]) {
+    page.on("pageerror", error => console.error(error.message));
+    page.setDefaultTimeout(nextOrigin ? 12000 : 3500);
+    page.setDefaultNavigationTimeout(35000);
+    const livePage = Boolean(nextOrigin) && enabled;
+    if (livePage) await page.addInitScript(() => {
+      localStorage.setItem("sb-127-auth-token", JSON.stringify({ access_token: "fixture-token", refresh_token: "fixture", expires_at: 4102444800,
+        user: { id: "worker", aud: "authenticated", user_metadata: {}, app_metadata: {} } }));
+    });
+    await page.route("**/*", async route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== harness.baseUrl) return route.abort();
+      if (livePage && !url.pathname.startsWith("/api/risk-v0/ledger/")) return route.continue();
+      const pathname = url.pathname.replace(/^\/api\/risk-v0\/ledger/u, "");
+      if (livePage) {
+        const cycle = { id: "cycle", cycle_label: "최초 평가", assessment_type: "initial", status: "draft" };
+        const workspace: Record<string, unknown> = {
+          "/context": { organizations: [{ id: "org", name: "합성 조직", sites: [{ id: "site", name: "합성 현장" }] }] },
+          "/cycles": { cycles: requests.length ? [cycle] : [] }, "/assessments": { cycle, assessments: [], bindings: [], scales: [] },
+          "/scales": { builtins: [], registered: [] }, "/actions": { actions: [] }, "/decisions": { decisions: [] },
+          "/records": { participation: [], sharing: [], tbmCards: [] },
+          "/quality": { policy: "reason", summary: { required: 0, warning: 0 }, findings: [] }, "/usage": {}
+        };
+        if (pathname in workspace) return route.fulfill({ json: workspace[pathname] });
+      }
+      if (pathname === "/") return route.fulfill({ contentType: "text/html", body: html });
+      if (pathname === "/brand/ClawMark.svg") return route.fulfill({ path: "public/brand/ClawMark.svg" });
+      if (pathname === "/workplace") return route.fulfill({ json: { ok: true, rows: [{ name: "우리 사업장", address: "합성 주소", headcount: 7, band: "5to49", industry: "건물등의종합관리사업", restaurant: false }] } });
+      if (pathname === "/first-time-jobs") return route.fulfill({ json: { jobs } });
+      if (pathname === "/first-time-preview") return route.fulfill({ json: { customJobCandidates: candidates, rows: [{ key: jobs[0].id + ":C-X", job: jobs[0].label, group: "C-X", question: "넘어짐 위험" }] } });
+      if (pathname === "/first-time") {
+        requests.push(route.request().postDataJSON());
+        return route.fulfill({ json: { cycleId: "cycle", cycleLabel: "최초 평가", rowCount: 2, needsCheck: 2, unreviewedCount: 2, excluded: 0 } });
+      }
+      return route.abort();
+    });
+    await page.goto(harness.baseUrl + (livePage ? "/tools/risk-ledger" : enabled ? "/" : "/#off"));
+    if (livePage) {
+      await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
+      await page.getByRole("button", { name: /^처음 만들어요/ }).click();
+    }
+  }
+  it("꺼지면 기존 음식점 세 가지와 일곱 가지 일을 그대로 표시한다", async () => {
+    const page = await harness.browser.newPage();
+    try {
+      await open(page, false, []);
+      await page.getByText("건너뛰기", { exact: true }).click();
+      expect(await page.getByRole("heading").allTextContents()).toContain("어떤 음식점인가요?");
+      expect(await page.locator("button[aria-pressed]").allTextContents()).toEqual(["한식 음식점", "중식 음식점", "그 밖의 음식점"]);
+      expect(await page.getByRole("searchbox").count()).toBe(0);
+      await page.getByText("한식 음식점", { exact: true }).click();
+      await page.getByText("다음", { exact: true }).click();
+      expect(await page.getByRole("checkbox").count()).toBe(7);
+      expect(await page.getByText(/일곱 가지 전부로/).isVisible()).toBe(true);
+      expect(await page.getByText("목록에 없는 일이 있어요").count()).toBe(0);
+    } finally { await page.close(); }
+  });
+  it("질문과 직접 입력 후보가 없어도 고른 일만 생성한다", async () => {
+    const page = await harness.browser.newPage();
+    const requests: Record<string, unknown>[] = [];
+    try {
+      await open(page, true, requests);
+      await page.route("**/first-time-preview", route => route.fulfill({ json: { rows: [], customJobCandidates: [] } }));
+      await page.getByRole("button", { name: "건너뛰기" }).click();
+      await page.getByRole("button", { name: "한식 음식점" }).click();
+      await page.getByRole("button", { name: "목록에 없는 일이 있어요" }).click();
+      await page.getByRole("textbox", { name: "일 이름", exact: true }).fill("기타 세척");
+      await page.getByRole("button", { name: "다음", exact: true }).click();
+      await page.getByText("비슷한 위험을 찾지 못했어요.", { exact: false }).waitFor();
+      await page.getByRole("button", { name: "다음", exact: true }).click();
+      await page.getByRole("button", { name: "평가표 만들기" }).click();
+      await page.getByTestId("first-time-done").waitFor();
+      expect(requests).toEqual([{ organizationId: "org", siteId: "site",
+        answers: { business: "korean", jobs: [], customOnly: true, customJob: "기타 세척", presence: {} } }]);
+    } finally { await page.close(); }
+  }, 45000);
+  it("여러 일의 같은 위험은 한 번 묻고 이전 회차가 있으면 평가 종류를 보존한다", async () => {
+    const page = await harness.browser.newPage();
+    const requests: Record<string, unknown>[] = [];
+    try {
+      await open(page, true, requests);
+      await page.route("**/first-time-preview", route => route.fulfill({ json: {
+        hasEarlierCycles: true, rows: [
+          { key: jobs[0].id + ":C-X", job: jobs[0].label, group: "C-X", question: "넘어짐 위험" },
+          { key: jobs[1].id + ":C-X", job: jobs[1].label, group: "C-X", question: "넘어짐 위험" },
+          { key: jobs[0].id + ":C-Y", job: jobs[0].label, group: "C-Y", question: "부딪힘 위험" }
+        ] } }));
+      await page.getByRole("button", { name: "건너뛰기" }).click();
+      await page.getByRole("button", { name: /건물 관리/ }).click();
+      await page.getByRole("checkbox", { name: jobs[0].label, exact: true }).check();
+      await page.getByRole("checkbox", { name: jobs[1].label, exact: true }).check();
+      await page.getByRole("button", { name: "다음", exact: true }).click();
+      await page.getByRole("button", { name: "있어요", exact: true }).click();
+      await page.getByText("어느 일에서요?", { exact: true }).waitFor();
+      await page.getByRole("button", { name: jobs[1].label, exact: true }).click();
+      await page.getByRole("button", { name: "다음 질문" }).click();
+      await page.getByRole("button", { name: /모르겠어요로 두고 바로 만들기/ }).click();
+      await page.getByRole("button", { name: /수시 평가/ }).click();
+      await page.getByRole("button", { name: "평가표 만들기", exact: true }).click();
+      await page.getByTestId("first-time-done").waitFor();
+      expect(requests).toEqual([{ organizationId: "org", siteId: "site", assessmentType: "ad_hoc",
+        answers: { business: "90101", jobs: [jobs[0].id, jobs[1].id],
+          presence: { [jobs[0].id + ":C-X"]: "yes", [jobs[1].id + ":C-X"]: "no" } } }]);
+    } finally { await page.close(); }
+  }, 45000);
+  it.each([390, 1366])("%ipx 조회·검색·다 해요·직접 입력·생성·고치기", async width => {
+    const page = await harness.browser.newPage({ viewport: { width, height: width === 390 ? 844 : 900 } });
+    const requests: Record<string, unknown>[] = [];
+    async function capture(name: string) {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (process.env.FIRST_TIME_UI_CAPTURE !== "1") return;
+      mkdirSync(path, { recursive: true });
+      if (nextOrigin) await page.getByTestId("risk-first-time").evaluate(el => window.scrollTo({ top: scrollY + el.getBoundingClientRect().top - 64, behavior: "instant" }));
+      await page.screenshot({ path: resolve(path, name + "-" + width + ".png"), animations: "disabled" });
+    }
+    try {
+      await open(page, true, requests);
+      await page.getByLabel("사업자등록번호", { exact: true }).fill("1234567890");
+      await page.getByRole("button", { name: "조회", exact: true }).click();
+      await page.getByRole("button", { name: /우리 사업장/ }).click();
+      expect(await page.getByRole("navigation", { name: "위험성평가 진행 단계" }).count()).toBe(0);
+      const suggested = page.getByRole("group", { name: "조회한 업종과 가까워요" });
+      await suggested.getByRole("button", { name: /건물/ }).waitFor();
+      await capture("industry");
+      const query = page.getByRole("searchbox", { name: "업종 검색" });
+      await query.fill("창고");
+      expect(await page.getByRole("button", { name: "창고 창고업", exact: true }).count()).toBe(1);
+      await query.fill("");
+      await suggested.getByRole("button", { name: /건물/ }).click();
+      await page.getByText("하는 일만 고르면 질문이 줄어요", { exact: true }).waitFor();
+      expect(await page.locator("input:checked").count()).toBe(0);
+      const processSearch = page.getByRole("searchbox", { name: "하는 일 검색" });
+      await processSearch.fill(jobs[0].label);
+      await page.getByRole("button", { name: "다 해요" }).click();
+      await processSearch.fill("");
+      expect(await page.locator("input:checked").count()).toBe(jobs.length);
+      await capture("jobs");
+      await processSearch.fill("경비");
+      await page.getByRole("button", { name: "목록에 없는 일이 있어요" }).click();
+      await page.getByRole("textbox", { name: "일 이름", exact: true }).fill("후드 세척");
+      expect(await page.getByText(/사람 이름/).isVisible()).toBe(true);
+      await page.getByRole("button", { name: "다음", exact: true }).click();
+      await page.getByRole("heading", { name: "비슷한 위험이 있나요?" }).waitFor();
+      expect(await page.getByRole("button", { name: /세척 중 미끄러짐/ }).count()).toBe(5);
+      await page.getByRole("button", { name: candidates[0].hazard }).click();
+      await page.getByRole("button", { name: "다음", exact: true }).click();
+      await page.getByText("넘어짐 위험", { exact: true }).waitFor();
+      await capture("question");
+      await page.getByRole("button", { name: /모르겠어요로 두고 바로 만들기/ }).click();
+      await page.getByText("현장 확인 필요 2행", { exact: true }).waitFor();
+      await capture("done");
+      expect(requests).toEqual([{ organizationId: "org", siteId: "site", answers: { business: "90101", jobs: jobs.map(j => j.id), customJob: "후드 세척", customConcept: "C-0", presence: {} } }]);
+      await page.getByRole("button", { name: /^평가표 고치기/ }).click();
+      if (nextOrigin) await page.locator("#risk-step-fix").waitFor({ state: "visible" });
+      else await page.locator('body[data-opened="cycle/fix"]').waitFor();
+    } finally { await page.close(); }
+  }, 30000);
+});

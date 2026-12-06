@@ -274,5 +274,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "작업공간 TBM의 로그인·회차·사진 선택과 390px·1366px 화면을 별도로 검증했다. 전체 경로 매트릭스는 이전 실행 기준이다.",
     "recordedAt": "2026-12-06"
+  },
+  {
+    "sourceIdentity": "7ae97b5a224ec2acdb9d3421bc2faf4f3c46ffd97ffd7a0c90eedfc1f4efa53f",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처음 만들어요의 업종·공정·질문·완성 화면은 390px·1366px로 별도 검사했다. 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-06"
   }
 ]

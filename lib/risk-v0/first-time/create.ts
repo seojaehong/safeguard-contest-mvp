@@ -36,5 +36,9 @@ export function parseFirstTimeAnswers(raw: unknown, opts: { presenceRequired?: b
     presence[key] = value as Presence;
   }
   const customJob = parseCustomJob(body.customJob);
-  return { business, jobs: [...new Set(jobs)], presence, ...(customJob ? { customJob } : {}) };
+  const { customOnly, customConcept } = body;
+  if (customOnly !== undefined && (!opts.allIndustries || customOnly !== true || !customJob || jobs.length)) bad("직접 적은 일만 선택했는지 확인해 주세요.");
+  if (customConcept !== undefined && (!opts.allIndustries || !customJob || typeof customConcept !== "string" || !/^[\w.:-]{1,120}$/u.test(customConcept))) bad("비슷한 위험을 다시 골라 주세요.");
+  return { business, jobs: [...new Set(jobs)], presence, ...(customJob ? { customJob } : {}),
+    ...(customOnly === true ? { customOnly } : {}), ...(typeof customConcept === "string" ? { customConcept } : {}) };
 }

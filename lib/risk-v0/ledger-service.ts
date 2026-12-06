@@ -538,12 +538,19 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       return { cycle };
     },
 
+    async firstTimeJobs(userId: string, scope: Scope, code: string, readIndustry?: ReadFirstTimeIndustry) {
+      await guard(userId, scope);
+      const definition = restaurantDefinition(code) ?? (/^C?\d{5}$/u.test(code) ? await readIndustry?.(code) : undefined);
+      if (!definition || definition.id !== code) throw new LedgerServiceError(400, "BAD_INPUT", "업종을 다시 골라 주세요.");
+      return definition.jobs.map(({ id, label, displayLabel }) => ({ id, label, displayLabel }));
+    },
+
     /**
      * 처음 만들어요 Q6 미리보기 — 고른 업종·일로 초안 후보 행을 돌려준다(있음·없음·모르겠음을 물을 행).
      * 응답에는 우리 이름·021 문장·답 열쇠만 싣고 공정 코드는 싣지 않는다(021 원칙 ②).
      */
     async previewFirstTime(userId: string, scope: Scope, input: {
-      answers: Pick<FirstTimeAnswers, "business" | "jobs" | "customJob">;
+      answers: Pick<FirstTimeAnswers, "business" | "jobs" | "customJob" | "customOnly">;
       suggest: FirstTimeSuggest;
       readIndustry?: ReadFirstTimeIndustry;
       searchLibrary?: (term: string) => Promise<Array<{ concept: string; hazard: string }>>;
@@ -568,9 +575,21 @@ export function createLedgerService(deps: LedgerServiceDeps) {
      * 같은 이름의 빈 초안 회차(지난번 실패)가 있으면 그것을 다시 쓰고, 행이 있으면 「(2)」처럼 이름을 늘린다.
      * 행마다 raw_values.origin 에 답 코드·질문 목록 판·개념·라이브러리 판을 남긴다(재현 기록).
      */
-    async createFirstTimeCycle(userId: string, scope: Scope, input: { answers: FirstTimeAnswers; suggest: FirstTimeSuggest; readIndustry?: ReadFirstTimeIndustry; assessmentType?: unknown }) {
+    async createFirstTimeCycle(userId: string, scope: Scope, input: {
+      answers: FirstTimeAnswers; suggest: FirstTimeSuggest; readIndustry?: ReadFirstTimeIndustry; assessmentType?: unknown;
+      searchLibrary?: (term: string) => Promise<Array<{ concept: string; hazard: string }>>;
+    }) {
       await guard(userId, scope);
       const { draft } = await draftFor(input.answers, input.suggest, input.readIndustry);
+      if (input.answers.customConcept) {
+        const candidates = input.answers.customJob && await input.searchLibrary?.(input.answers.customJob);
+        const chosen = candidates && candidates.slice(0, 5).find(item => item.concept === input.answers.customConcept);
+        const row = draft.rows.find(item => item.jobId === "custom");
+        if (!row || !chosen) throw new LedgerServiceError(400, "BAD_INPUT", "비슷한 위험이 바뀌었어요. 일을 다시 확인해 주세요.");
+        row.conceptId = chosen.concept;
+        row.origin.conceptId = chosen.concept;
+        row.fields.hazard = chosen.hazard;
+      }
       if (draft.rows.length === 0) {
         throw new LedgerServiceError(
           400,
@@ -645,6 +664,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         assessmentType: cycle.assessment_type,
         rowCount: draft.rows.length,
         needsCheck: draft.rows.filter((r) => r.needsCheck).length,
+        unreviewedCount: draft.rows.filter(r => r.origin.fieldCheck).length,
         excluded: draft.excluded,
         qsetVersion: draft.qsetVersion
       };

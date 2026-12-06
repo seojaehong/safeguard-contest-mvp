@@ -214,6 +214,11 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
           body: { ok: true, rows: result.rows.map((r) => ({ ...r, band: headcountBand(r.headcount), restaurant: restaurantHint(r.industry) })) }
         };
       }
+      case "POST first-time-jobs": {
+        if (!extras.allIndustries) return { status: 404, body: { ok: false, code: "NO_ROUTE" } };
+        const jobs = await service.firstTimeJobs(userId, scopeOf(body), str(body.business), extras.hazards?.firstTimeIndustry);
+        return { status: 200, body: { ok: true, jobs } };
+      }
       case "POST first-time-preview": {
         if (!extras.hazards) return { status: 503, body: { ok: false, code: "UNCONFIGURED", message: "위험요인 참고표 연결 전입니다." } };
         const reader = extras.hazards;
@@ -232,6 +237,7 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         const out = await service.createFirstTimeCycle(userId, scopeOf(body), {
           answers: parseFirstTimeAnswers(body.answers, { presenceRequired: true, allIndustries: extras.allIndustries }),
           assessmentType: body.assessmentType,
+          searchLibrary: reader.firstTimeKeywordCandidates,
           readIndustry: extras.allIndustries ? reader.firstTimeIndustry : undefined,
           suggest: async (procCd) => (await suggestHazards(reader, { procCd }, extras.hazardDefaults)).items
         });
