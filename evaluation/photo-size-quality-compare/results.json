@@ -1,0 +1,111 @@
+{
+  "mode": "mock",
+  "model": "claude-sonnet-5-5",
+  "sizes": [
+    "original",
+    "1600",
+    "1024"
+  ],
+  "repeat": 1,
+  "plannedPhotos": 1,
+  "skipped": [],
+  "photos": [
+    {
+      "name": "synthetic-demo.jpg",
+      "thumbnail": "/9j/2wBDAAcFBQYFBAcGBgYIBwcICxILCwoKCxYPEA0SGhYbGhkWGRgcICgiHB4mHhgZIzAkJiorLS4tGyIyNTEsNSgsLSz/2wBDAQcICAsJCxULCxUsHRkdLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCz/wAARCADGAWgDASIAAhEBAxEB/8QAHAABAAEFAQEAAAAAAAAAAAAAAAYBAwQHCAUC/8QAQhAAAQMCAgUJBQUHAwUAAAAAAAECAwQFBhEHEiExsRMUMkFRYXFyoSJigZHBFSNCgpIzQ1JTosLRFiREg5PS4fD/xAAYAQEAAwEAAAAAAAAAAAAAAAAAAQIDBP/EACcRAQACAAUEAgIDAQAAAAAAAAABAgMREjFREyEiQQQyFGEjQvCx/9oADAMBAAIRAxEAPwDdYALsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKoiruRVAoA5Ub0lRvjsPnlov5sf60A+gUa5rui5HeC5n0qKm9FTxQCgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVAoVIniPSLZMPK+FJefVjdnIQKi6q+87cnqpq2/aScQXtXRsqOYUztnJUyq1VTvdvX0NK0mWVsWtW5rviqyWJFS4XGGKRP3SLryL+VNpCbnpnpI1Vlrtcs69UlQ7Ub+lM1NSNa+WXVajnyPXciKrnLxUk9q0cYmuqNe2gWkid+8qncn6b/Q16da7sOre31hlV2lXE9WqpFUQUTV6oIkzT4uzU8GqxRfq1V5xea6TPq5ZyJ8kyQ2Fb9CzMkdcbw5V62U0WX9Tv8EgpdFOFqdE5SnqKpe2WdeDchrpGx08S28tGPnnk2yTSv8AM9V4ls6KiwHhaFPZsVGve9quX1UyP9IYcyy+w6D/ALKEdWD8eeXODJpWdCWRvlcqGdTYhvVGqc3u1bFl1Nndl8szfcuBsLzJ7Viok72s1V9FPOqdFuFKhF1aGWnVeuKdyccyerX2dC0bS1jR6TcVUapncW1LU6qiJr/VMlJJbtNEzVRtytDHp1vppFav6XZ8TOrdC9C9FWhu1RCvU2aNHp80yUi9y0TYjokV1M2nuDE/kv1XfpdlxHhJli1bJtWknDN0VrOf8zlX8FU3k/6t3qSmORksaSRva9jtzmrmi/FDmCuttdbJVir6Oelf/DKxW5/PeXrVfrrY5de2189L2tY72V8WrsX5EThR6TGPMfaHTQNTWPTHMxWxXyiSVu5Z6b2XeKsXYvwVDY9mxDar/BytsrY6jJM3MRcnt8WrtQymsxu6K4lbbPSABRcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARvGOM6LCdDm7VnrpU+5p0Xf7zuxvHqBeKTPeGdsStZylJACE400j0mHdehoEZV3NNipnnHD5u1fd+ZERM9oWtaKxnKR33EVsw5Rc5uVQkSL0I02vkXsa3r4Gm8U6Srrf1fT0iut1Auzk43fePT3nfRNniRa5XOsu9c+sr6l9RO/e967k7E7E7kJbhLRncb8jKuvV1voHbUVU+8lT3UXcnevqbxStO8uW2JbEnKqH0dFVXCqZTUdPJUTv6McbdZVNj4f0PVEyNnvtVzdq7ebwKjn/F25PhmbLsuH7Zh6k5vbaVkDV6T97397nb1PRKWxZnZpTAiPs8yz4bs9hjRttoIYHdcmWs9fFy7T0wDLd0RGWwACAAAAAAAABbqKeGrhWGphjniXeyRqOavwUhl60U2C5I59E19smXrh9qP4sX6KhNwWiZjZW1Ytu0FftG9/saOlbAlfTN28rTIrlRO9u9PUi0E81JUNmp5ZIZo19l7HK1zV8UOpyN4iwJY8Ro6Sopub1S7qmDJr/im53xNYxeXPbA91a/w3pcrqNWU98iWuh3cuzJsrfFNzvRTalovltv1Hzm21cdRH+JEXJzO5zd6GkcTaObzh1HzsZz+ibt5aFq5tT3m708dqEbt9xrLVWMq6Cpkpp27nxuyXwXtTuUtNK271VjFtScrOoQa1wrpZp6vUpL+1tLMuxKpifdu8yfh8d3gbJY9ksbZI3tex6Ztc1c0VO1FMJrNd3VW8WjOFQAVWAAAAAAAAAAAAAAAAAAAAKPe2NjnvcjGNTNznLkiJ2qoFSG420gUmGY3UlJqVN0cmyPe2Hvf3+6R7GelVrUkt+HZEV3RfW9Sd0f8A5fLtNWsZPWVKIxsk80rurNznOXiptXD92c2Jjf1q+66uqrnXS1lZM+eomXN73Lmqr/8AdQNs4HwHQWVY7lepoJrgntRwI5Htg71y6TvRAJ+RSJyiSvxb2jOWLjvSbqrLarBNtTNs1Y1d3a2Nf7vl2mrqWlqbhWR09NFJUVEzsmsYms5ymbQ4eulwvn2PBSP561ytfG5NXk8t6uXqRO03nhDBVDhOj9jKeukTKWpVNq+63sbx6y8zFIyhnFbYs5y8PBmjGmtCR195ayqrkyc2LpRwr/c7v3J1dpsAAwmZnvLrrWKxlAACqwAAAAAAAAAAAAAAAAAABCsU6M7Xftepokbbq5dusxv3ci+81N3inqTUFomY2RasWjKXNF8w7c8OVnN7lTOiVeg9NrJE7Wu6+JnYaxtd8LyI2lm5akVc3U0uasXw62r4HQNdQUlzo30tbTx1MD+kyRuaf+l7zVuJtEUsavqcPS8qzfzSZ3tJ5XdfgvzNoxIt2s5LYVqTnRMcNaQrLiNGQpLzKtd/x51RM191253HuJUctVVJUUNS+nqoJIJmL7UcjVa5PgpKMPaSL7YUZC+VK+kbs5KoVVVE91+9PVCLYXC1cf1ZvwEPsWk7D951Y5Z1t1S7ZydQqI1V7n7l+ORK3VVOxqOdPE1FTNFV6bTG3ju6azF/r3XQY/P6ZejLr+Rqu4IOd59CmqHf9PV4qhTXXlpotwyAY/LVLujSZeeVE4Zj/eu6qdnxc7/A1x6NLIBj8jVO6VWjfJEn1VRzVV6dVUO8Ho3gg1TwZRyycl7D4fLHH05GM8zkQs8wp16THSed7ncVPtlLTx9CCJvgxB5Hi+Fr6VN07HL2N9rgOeMXoQ1D/CJU45GSmzds8CgytyZ14Y/OJ16NHJ+d7W/VRrVjt0cDPF6u4IhgXvFVlw8xVuNdHHJlshb7ci/lTb88jWGItLlxrkfBZovs+FdnLOydMvh1N9V7y1cK1vbO2NWnpsLEeK6PDUGtX3CJJ1TNlNBFrSO+CrsTvXI1HiHSBdcQtdBNqMo9bNIct/ZrZZa3AjL3zVVQr5HSTTSu2ucquc9eKqT/AAroprbkrKq9q+hpV2pCn7Z6d/8ACnjt7jaMKlO8/wDXNONiYk5VRiw2y8Yir0pbXTR5p05Eia1kadrnZbOJuvDGDqTD1L97ItdWPT7yaVNidzW7kT1U9m22yitFCyjoKaOmgZuaxN69qr1r3qZRlbTO0N6Rau8jWozoojfBMgAQutspoI6mSoZDG2eVEa+RGojnIm5FXryLgBIAAgAAAAAAArkq9QFAUc9jE9t7W+KohZWupWrlziNV7Guz4ETaI3laKzO0L4Mfnsa9Bk0nlid9UHOJV6NHL+ZWt+pGuvpOiWQDH16x26CFnmkVeCDUrHb5oWeWNV4qNXEGnmWQVMbm0runWS/la1v0HMo16ck8nmld9FGduDKOWQqo1M3KiJ37Cy+spmdKoiRfOhRKGkRc+bxqvarc+JeaxjOgxrfKiIPL/f6DxWOfQL0FfJ5I3L9CvOnr0KSoXxRG8VMjNV6ygyt7kzrwx+VqndGmY3zy/wCEUZVrt76dng1zuKoZAGnmTVxDx7vhqjv8CRXVGVLW9FUia1zfB21UIFftFNXTq6awSU0zN/ITxokieDl2L8cjaoLRGSlo1OaLjFebTULT18VRRSfwuZqZ+GSZL8BbMR3ezzrLQ3CaFy70z1mr4ouaHSVVSU1dTrBV08VRE7eyViOT5KQu76JsP3BXPo+Wtsi/yl1mfpd9FQ2ranDmth4nq2aL2vTNcYURlzt8NU3rfC5YnfLanAllBpXwzWIiTy1FC9eqaJVRPzNzIRctEF+pVV1FNTV7E3IjuTf8nbPUi1fhi+WxV55aayFE/FySub80zQvppbZTXiU3dA0eJrHXonNbvRSqvUkzUX5Lkp6bHslTONzXp2tVF4HKzkRFyciZ9in2yWSP9nI9nlcqcCOl+0x8jmHVGqvYvyGqvYvyOXkuVe1MkrqpE7pnf5Ph9bVyftKuof5pXL9SOl+0/kfp07PXUlM1XT1UEKJvV8jW8VPDrsfYXoM+VvEEjk/DBnKv9Jzu5UVc3rmva4u09LUVb0ZTQSzuXqjYrl9CelHuUT8ifUNt3LTNb4kVtsts9S7qfO5I2/JM14EKvGknEl3RzOeJRQu/d0qamzvd0l+Z8W7Rzii5KittjqZi/jqXJGnyXb6ExtOhiJqtfd7m5/bFSt1U/U7b6E+FUfy3ao9uaX8Ukj171c5eKkzw/ouvl4VktWxLZSrt1pk+8VO5m/55G4LNhey2BqfZ1vihf1yqmtIv5l2nqlZxeF64Ef2R/DmCLLhlqPpKflarLbUze0/4dTfgSAAxmZnd0RER2gABCQAACuS9hj80z6dTUO/Pq8EQpzCmXpRa/ncruKlc7cL5V5XXzwx9OWNvi5ELXP6Xqna9fcRXcC4ymgj6EETfBiF3cPI8WNzxq9CCof4RKnHIcvUL0aNyeeRqcMzIAynkzjhj51jvwU7PFznfRBydW7fUsb5Iv8qZAGnmTVxCxzV69OrnXwVG8EKcxgXppJJ55HL9TIA0V9wa7LLaOmYubaeJF7dRC8iI3ooieGwAmIiNlZmZ3VKAEoAAAAAAAAAAAAAAAAAAAK5qm5SgAxqm20FZnzmipp8/5kTXcUPLmwRhidc32KizX+GPV4HugnOUTETujK6OcJKuf2LCnhI9P7j6Zo9wpGuaWSnXzOevFSSAnVPKNFeHlU+FbBSKiwWWgYqdfINVfU9OKNkLUbExsbU6mNRqeh9AjNMREbAAISAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//Z",
+      "variants": {
+        "1024": {
+          "path": "images/1-1024.jpg",
+          "mime": "image/jpeg",
+          "width": 1024,
+          "height": 563,
+          "byteLength": 17715,
+          "resized": true
+        },
+        "1600": {
+          "path": "images/1-1600.jpg",
+          "mime": "image/jpeg",
+          "width": 1600,
+          "height": 880,
+          "byteLength": 30703,
+          "resized": true
+        },
+        "original": {
+          "path": "images/1-original.jpg",
+          "mime": "image/jpeg",
+          "width": 2400,
+          "height": 1320,
+          "byteLength": 48671,
+          "resized": false
+        }
+      },
+      "runs": [
+        {
+          "repeat": 1,
+          "size": "original",
+          "elapsedMs": 20,
+          "inputTokens": 42,
+          "outputTokens": 12,
+          "candidates": [
+            {
+              "title": "걸림",
+              "observation": "바닥에 호스가 보임",
+              "description": "걸림 가능성, 현장 확인 필요"
+            },
+            {
+              "title": "전선 피복 손상",
+              "observation": "전선에 벗겨진 부분이 보임",
+              "description": "접촉 가능성, 현장 확인 필요"
+            }
+          ],
+          "signals": [
+            "호스"
+          ],
+          "failure": null,
+          "model": "claude-sonnet-5-5",
+          "stopReason": "end_turn"
+        },
+        {
+          "repeat": 1,
+          "size": "1600",
+          "elapsedMs": 8,
+          "inputTokens": 42,
+          "outputTokens": 12,
+          "candidates": [
+            {
+              "title": "걸림",
+              "observation": "바닥에 호스가 보임",
+              "description": "걸림 가능성, 현장 확인 필요"
+            }
+          ],
+          "signals": [
+            "호스"
+          ],
+          "failure": null,
+          "model": "claude-sonnet-5-5",
+          "stopReason": "end_turn"
+        },
+        {
+          "repeat": 1,
+          "size": "1024",
+          "elapsedMs": 4,
+          "inputTokens": 42,
+          "outputTokens": 12,
+          "candidates": [
+            {
+              "title": "걸림",
+              "observation": "바닥에 호스가 보임",
+              "description": "걸림 가능성, 현장 확인 필요"
+            }
+          ],
+          "signals": [
+            "호스"
+          ],
+          "failure": null,
+          "model": "claude-sonnet-5-5",
+          "stopReason": "end_turn"
+        }
+      ]
+    }
+  ]
+}
