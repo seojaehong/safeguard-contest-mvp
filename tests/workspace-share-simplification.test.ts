@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildProviderDispatchUiContract } from "@/lib/workflow-share-client";
 import type { ProviderDispatchCapability } from "@/lib/workflow-dispatch-capability";
 
@@ -230,9 +230,17 @@ describe("workspace share simplification", () => {
     expect(sharePanel).toContain('shareRecords.status === "error"');
   });
 
-  it("separates authored documents from the total deliverable output count", () => {
-    expect(commandCenter).toContain("작성 문서 12종(핵심 3종 + 지원 9종)");
-    expect(commandCenter).toContain("개 추가 산출물 보기");
-    expect(commandCenter).not.toContain("문서 12종 + 외국인 안내문");
+  it("separates authored documents from the total deliverable output count in full-pack mode", async () => {
+    vi.stubEnv("SAFECLAW_WORKSPACE_FULL_PACK", "true");
+    try {
+      const { default: WorkspacePage } = await import("@/app/workspace/page");
+      const page = await WorkspacePage({ searchParams: Promise.resolve({}) });
+      expect(page.type.name).toBe("SafeGuardCommandCenter");
+      expect(commandCenter).toContain("작성 문서 12종(핵심 3종 + 지원 9종)");
+      expect(commandCenter).toContain("개 추가 산출물 보기");
+      expect(commandCenter).not.toContain("문서 12종 + 외국인 안내문");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

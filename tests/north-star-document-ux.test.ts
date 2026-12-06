@@ -82,6 +82,7 @@ productionBrowserSuite(productionBrowserSuiteName, () => {
   beforeAll(async () => {
     if (!hasProductionBuild) throw new Error("CI requires .next/BUILD_ID before this suite; run npm run build first");
     harness = await startIsolatedNextBrowserHarness({
+      environment: { SAFECLAW_WORKSPACE_FULL_PACK: "true" },
       slug: "north-star-document-ux",
       initialPath: "/workspace",
       portSalt: 5921,

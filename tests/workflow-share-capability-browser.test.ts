@@ -120,6 +120,7 @@ async function expectContainedPreviewDom(page: Page): Promise<void> {
 describe("workflow share capability browser containment", () => {
   beforeAll(async () => {
     harness = await startIsolatedNextBrowserHarness({
+      environment: { SAFECLAW_WORKSPACE_FULL_PACK: "true" },
       slug: "workflow-share-capability",
       initialPath: "/workspace?theme=day",
       portSalt: 17821,

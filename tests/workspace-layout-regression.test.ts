@@ -9,13 +9,14 @@ import {
 import { buildSampleWorkpack } from "@/lib/sample-workpack";
 import { assembleGraph } from "@/lib/ontology/graph-store";
 import {
+  connectLocalNextBrowserHarness,
   startIsolatedNextBrowserHarness,
   type IsolatedNextBrowserHarness
 } from "./helpers/isolated-next-browser-harness";
 
 let baseUrl = "";
 let browser: Browser | null = null;
-let harness: IsolatedNextBrowserHarness | null = null;
+let harness: Pick<IsolatedNextBrowserHarness, "baseUrl" | "browser" | "mode" | "stop"> | null = null;
 const workspaceInputProductionMatrix = process.env.WORKSPACE_INPUT_PROD_MATRIX === "1" ? it : it.skip;
 const CSS_PIXEL_ADJACENCY_TOLERANCE = 0.01;
 const DEFAULT_VISIBLE_OPERATIONAL_LABELS = /\b(?:Markdown|Supabase|API|JSON)\b|Operation Ontology|Operation Graph|DB 하네스|품질 계약/u;
@@ -44,12 +45,15 @@ describe("mobile workspace adjacency contract", () => {
 
 describe("workspace layout regression", () => {
   beforeAll(async () => {
-    harness = await startIsolatedNextBrowserHarness({
-      slug: "workspace-layout",
-      initialPath: "/workspace?theme=night",
-      portSalt: 3247,
-      mode: process.env.WORKSPACE_INPUT_PROD_MATRIX === "1" ? "prod" : "dev",
-    });
+    harness = process.env.WORKSPACE_FULL_PACK_TEST_ORIGIN && process.env.WORKSPACE_INPUT_PROD_MATRIX !== "1"
+      ? await connectLocalNextBrowserHarness(process.env.WORKSPACE_FULL_PACK_TEST_ORIGIN)
+      : await startIsolatedNextBrowserHarness({
+          environment: { SAFECLAW_WORKSPACE_FULL_PACK: "true" },
+          slug: "workspace-layout",
+          initialPath: "/workspace?theme=night",
+          portSalt: 3247,
+          mode: process.env.WORKSPACE_INPUT_PROD_MATRIX === "1" ? "prod" : "dev",
+        });
     baseUrl = harness.baseUrl;
     browser = harness.browser;
   }, 90_000);

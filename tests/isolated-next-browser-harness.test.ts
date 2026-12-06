@@ -26,6 +26,7 @@ describe("isolated next browser harness", () => {
 
     try {
       first = await startIsolatedNextBrowserHarness({
+        environment: { SAFECLAW_WORKSPACE_FULL_PACK: "true" },
         slug,
         initialPath: "/reports",
         portSalt,
