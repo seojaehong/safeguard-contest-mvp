@@ -11,16 +11,8 @@ if (!file || !overlapFile) {
 }
 const data = JSON.parse(readFileSync(file, "utf8"));
 const overlap = new Map(JSON.parse(readFileSync(overlapFile, "utf8")).rows.map((r) => [r.id, r]));
-// draft.ts RESTAURANT_QSET 과 같은 표(한식, 중식)
-const PROC = {
-  storage: ["T07285", "T07278"],
-  prep: ["T07286", "T07279"],
-  cooking: ["T07287", "T07280"],
-  serving: ["T07288", "T07281"],
-  washing: ["T07289", "T07282"],
-  waste: ["T07290", "T07283"],
-  delivery: ["T07291", "T07284"]
-};
+const catalog = JSON.parse(readFileSync(new URL("../../lib/risk-v0/first-time/restaurant-industries.json", import.meta.url), "utf8"));
+const PROC = catalog.find((industry) => industry.id === "other").jobs;
 const q = (s) => (s === null ? "null" : `'${String(s).replace(/'/g, "''")}'`);
 const j = (v) => `${q(JSON.stringify(v))}::jsonb`;
 const today = data.version.replace(/^.*-(\d{4}-\d{2}-\d{2})$/, "$1");

@@ -1,0 +1,9 @@
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-firsttime
+
+
+ Test Files  22 passed (22)
+      Tests  323 passed | 1 skipped (324)
+   Start at  11:22:06
+   Duration  34.50s (transform 13.23s, setup 0ms, import 20.13s, tests 35.33s, environment 4ms)
+

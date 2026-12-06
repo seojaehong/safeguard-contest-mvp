@@ -1,0 +1,27 @@
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-firsttime
+
+ ❯ tests/risk-first-time-industry-draft.test.ts (4 tests | 1 failed) 14ms
+   × 서비스업의 미판정 개념마다 확인 행을 남기고 원문의 대책·법·추천값을 보류한다 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/risk-first-time-industry-draft.test.ts > 서비스업의 미판정 개념마다 확인 행을 남기고 원문의 대책·법·추천값을 보류한다
+Error: 모르는 업종 선택지
+ ❯ buildFirstTimeDraft lib/risk-v0/first-time/draft.ts:168:44
+    166|
+    167| export function buildFirstTimeDraft(answers: FirstTimeAnswers, suggest…
+    168|   if (!isBusiness(answers.business)) throw new FirstTimeInputError("모르…
+       |                                            ^
+    169|   const jobs = normalizeJobs(answers.jobs);
+    170|   const rows: DraftRow[] = [];
+ ❯ tests/risk-first-time-industry-draft.test.ts:38:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 29 passed (30)
+   Start at  11:08:57
+   Duration  538ms (transform 227ms, setup 0ms, import 383ms, tests 50ms, environment 0ms)
+

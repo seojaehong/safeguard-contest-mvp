@@ -1,0 +1,23 @@
+[
+  {
+    "id": "korean", "fitGroup": "restaurant",
+    "jobs": {
+      "storage": ["T07285"], "prep": ["T07286"], "cooking": ["T07287"], "serving": ["T07288"],
+      "washing": ["T07289"], "waste": ["T07290"], "delivery": ["T07291"]
+    }
+  },
+  {
+    "id": "chinese", "fitGroup": "restaurant",
+    "jobs": {
+      "storage": ["T07278"], "prep": ["T07279"], "cooking": ["T07280"], "serving": ["T07281"],
+      "washing": ["T07282"], "waste": ["T07283"], "delivery": ["T07284"]
+    }
+  },
+  {
+    "id": "other", "fitGroup": "restaurant",
+    "jobs": {
+      "storage": ["T07285", "T07278"], "prep": ["T07286", "T07279"], "cooking": ["T07287", "T07280"],
+      "serving": ["T07288", "T07281"], "washing": ["T07289", "T07282"], "waste": ["T07290", "T07283"], "delivery": ["T07291", "T07284"]
+    }
+  }
+]

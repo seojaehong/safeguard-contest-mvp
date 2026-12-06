@@ -46,7 +46,7 @@ describe("처음 만들어요 — 답 → 새 최초 회차", () => {
     const ctx = setup();
     const out = await ctx.service.createFirstTimeCycle(USER_A, A, { answers, suggest: ctx.suggest });
     expect(ctx.procs).toEqual(["T07287", "T07289"]);
-    expect(out).toMatchObject({ cycleLabel: "2026 최초 위험성평가", rowCount: 2, needsCheck: 1, excluded: 0, qsetVersion: "qset-restaurant-v2" });
+    expect(out).toMatchObject({ cycleLabel: "2026 최초 위험성평가", rowCount: 2, needsCheck: 1, excluded: 0, qsetVersion: "qset-kras-v3" });
     const rows = await ctx.ledger.store.listAssessments(A, out.cycleId);
     expect(rows.map((r) => r.display_order)).toEqual([1, 2]);
     const scales = await ctx.ledger.store.listScales(A, out.cycleId);
@@ -56,8 +56,8 @@ describe("처음 만들어요 — 답 → 새 최초 회차", () => {
     // 261201 — 중대성 2 → 추천 하·허용(origin.recommended 에 남겨 「추천값 그대로」를 가린다)
     const recommended = { riskLevel: "하", acceptable: "acceptable", severity: 2 };
     expect(origins).toEqual([
-      { kind: "first_time", qsetVersion: "qset-restaurant-v2", business: "korean", jobId: "cooking", conceptId: "C-C", libraryVersion: 3, presence: "yes", answered: true, recommended },
-      { kind: "first_time", qsetVersion: "qset-restaurant-v2", business: "korean", jobId: "washing", conceptId: "C-E", libraryVersion: 3, presence: "unknown", answered: false, recommended }
+      { kind: "first_time", qsetVersion: "qset-kras-v3", business: "korean", jobId: "cooking", conceptId: "C-C", libraryVersion: 3, presence: "yes", answered: true, recommended },
+      { kind: "first_time", qsetVersion: "qset-kras-v3", business: "korean", jobId: "washing", conceptId: "C-E", libraryVersion: 3, presence: "unknown", answered: false, recommended }
     ]);
   });
 
@@ -211,5 +211,80 @@ describe("라우터 — POST workplace · first-time-preview · first-time", () 
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ ok: true, rowCount: 1, needsCheck: 1 });
     expect(JSON.stringify([preview.body, res.body])).not.toMatch(/T0\d{4}/u);
+  });
+});
+
+describe("서비스업 요청의 기능 플래그와 권한", () => {
+  it("직접 적은 일의 검색 후보는 권한 확인 후 미리보기에만 싣고 확인 행을 저장한다", async () => {
+    const { service, ledger } = setup();
+    const searches: string[] = [];
+    const candidate = { concept: "C-TEST", hazard: "세척 시 미끄러질 수 있어요" };
+    const reader: HazardSuggestionReader = {
+      libraryLinks: async () => [], library: async () => [], taxonomy: async () => [],
+      firstTimeKeywordCandidates: async (name) => { searches.push(name); return [candidate]; }
+    };
+    const send = (user: string, action: string) => handleLedgerApi(service, user, {
+      method: "POST", segments: [action], query: new URLSearchParams(),
+      body: { ...A, answers: { business: "korean", jobs: ["washing"], customJob: "후드 세척", presence: {} } }
+    }, { hazards: reader });
+    expect((await send(USER_B, "first-time-preview")).status).toBe(403);
+    expect(searches).toEqual([]);
+    const preview = await send(USER_A, "first-time-preview");
+    expect(preview.body.customJobCandidates).toEqual([candidate]);
+    const created = await send(USER_A, "first-time");
+    expect(created.status).toBe(201);
+    const rows = await ledger.store.listAssessments(A, String(created.body.cycleId));
+    expect(rows.at(-1)).toMatchObject({ process: "후드 세척", raw_values: { origin: { jobId: "custom", conceptId: "C-NO-QUESTION" } } });
+    expect(searches).toEqual(["후드 세척"]);
+  });
+  const request = (action: string, jobs: string[] = []) => ({
+    method: "POST", segments: [action], query: new URLSearchParams(),
+    body: { ...A, answers: { business: "90001", jobs, presence: {} } }
+  });
+  it("기본은 거부하고 플래그가 켜지면 소분류 공정으로 두 회차를 만든다", async () => {
+    const { service, ledger } = setup();
+    const calls: string[] = [];
+    const reader: HazardSuggestionReader = {
+      libraryLinks: async () => [], library: async () => [], taxonomy: async () => [],
+      firstTimeIndustry: async (id) => { calls.push(id); return { id, jobs: [{ id: "T00001", label: "고객상담", procCodes: ["T00001"] }] }; }
+    };
+    const enabled = { hazards: reader, allIndustries: true };
+    for (const action of ["first-time-preview", "first-time"]) {
+      expect((await handleLedgerApi(service, USER_A, request(action), { hazards: reader })).status).toBe(400);
+      expect((await handleLedgerApi(service, USER_B, request(action), enabled)).status).toBe(403);
+    }
+    expect(calls).toEqual([]);
+    expect((await handleLedgerApi(service, USER_A, request("first-time-preview", ["T99999"]), enabled)).status).toBe(400);
+    const create = async () => {
+      const res = await handleLedgerApi(service, USER_A, request("first-time", ["T00001"]), enabled);
+      expect(res.status).toBe(201);
+      const [row] = await ledger.store.listAssessments(A, String(res.body.cycleId));
+      return { order: row.display_order, raw: row.raw_values, hazard: row.hazard_text };
+    };
+    const first = await create();
+    expect(first.raw).toMatchObject({ origin: { business: "90001", jobId: "T00001", conceptId: "C-NO-QUESTION" } });
+    expect(await create()).toEqual(first);
+  });
+});
+
+describe("일반업종 현장 확인과 답 크기", () => {
+  it("일반업종에서 400개를 넘는 유효한 답을 받고 기존 음식점 상한은 유지한다", () => {
+    const presence = Object.fromEntries(Array.from({ length: 401 }, (_, i) => [`T00001:C-${i}`, "yes"]));
+    expect(parseFirstTimeAnswers({ business: "90001", jobs: [], presence }, { allIndustries: true }).presence).toEqual(presence);
+    expect(() => parseFirstTimeAnswers({ business: "korean", jobs: [], presence })).toThrow("답이 너무 많다");
+  });
+
+  it("미판정 개념에 있어요를 눌러도 원장을 다시 읽으면 현장 확인 항목이다", async () => {
+    const { ledger, service } = setup();
+    const out = await service.createFirstTimeCycle(USER_A, A, {
+      answers: { business: "90001", jobs: [], presence: { "T00001:C-X": "yes" } },
+      readIndustry: async id => ({ id, jobs: [{ id: "T00001", label: "접수", procCodes: ["T00001"] }] }),
+      suggest: async () => [item("C-X", "다른 현장의 문장")]
+    });
+    const [row] = await ledger.store.listAssessments(A, out.cycleId);
+    expect(row.raw_values).toMatchObject({ origin: { fieldCheck: true, presence: "yes" } });
+    const quality = await service.quality(USER_A, A, out.cycleId);
+    expect(quality.findings).toContainEqual(expect.objectContaining({ ruleId: "RQ-R14", target: expect.objectContaining({ assessmentId: row.id }),
+      message: expect.stringContaining("위험이 생기는 상황을 현장에서 확인해 적어 주세요") }));
   });
 });

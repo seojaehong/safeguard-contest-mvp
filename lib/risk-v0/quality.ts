@@ -57,8 +57,8 @@ export type QualityRowInput = {
   acceptable: "acceptable" | "unacceptable" | "conditional" | "unknown";
   fields: Partial<Record<LedgerField, string>>;
   scale: Partial<Record<ScaleAxis, XlsxRaw>>;
-  /** 처음 만들어요 초안 행 중 「모르겠음」·미답(raw_values.origin.presence = unknown) */
-  needsFieldCheck?: boolean;
+  /** True for unanswered/unknown presence; situation for a confirmed hazard without a reviewed description. */
+  needsFieldCheck?: boolean | "situation";
   /** 처음 만든 평가표에 넣은 추천값(raw_values.origin.recommended) — 지금 값과 같으면 사람 확인 전 */
   recommended?: { riskLevel: XlsxRaw; acceptable: "acceptable" | "unacceptable" } | null;
 };
@@ -366,7 +366,12 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     if (row.recommended && String(row.scale.riskLevel ?? "") === String(row.recommended.riskLevel) && row.acceptable === row.recommended.acceptable) {
       add("RQ-R16", "warning", target, `${where}: 위험성 「${String(row.recommended.riskLevel)}」·허용 여부가 추천값 그대로입니다. 현장 사정에 맞는지 확인 필요`, [], "riskLevel");
     }
-    if (row.needsFieldCheck) add("RQ-R14", "warning", target, `${where}: 「${String(row.fields.hazard ?? "").slice(0, 40)}」 위험이 실제로 있는지 아직 모릅니다. 현장에서 확인 필요`, [], "hazard");
+    if (row.needsFieldCheck) {
+      const message = row.needsFieldCheck === "situation"
+        ? `${where}: 위험이 생기는 상황을 현장에서 확인해 적어 주세요.`
+        : `${where}: 「${String(row.fields.hazard ?? "").slice(0, 40)}」 위험이 실제로 있는지 아직 모릅니다. 현장에서 확인 필요`;
+      add("RQ-R14", "warning", target, message, [], "hazard");
+    }
     if (row.acceptable === "unknown") add("RQ-R09", "warning", target, `${where}: 허용 가능 여부가 정해지지 않았습니다. 확인 필요`);
     if (row.acceptable !== "acceptable" && !hasMeasure) add("RQ-R02", "required", target, `${where}: 허용 가능으로 표시되지 않았는데 감소대책이 없습니다. 확인 필요`, [B.record37_4, B.share37_3After], "controlMeasure");
     // OPS ②-2 「추가 조치 없음」·「현재 조치 유지」는 결정 기록이다 — 감소대책 담당·기한 누락으로 보지 않는다.

@@ -1,0 +1,26 @@
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-firsttime
+
+ ❯ tests/risk-first-time-custom-job.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/risk-first-time-custom-job.test.ts [ tests/risk-first-time-custom-job.test.ts ]
+Error: Cannot find package '@/lib/risk-v0/first-time/restaurant-fit.json' imported from D:/Users/iceam/dev/_wt/safeclaw-firsttime/lib/risk-v0/first-time/draft.ts
+ ❯ lib/risk-v0/first-time/draft.ts:8:1
+      6| import type { LedgerField } from "@/lib/risk-v0/sheet-binding";
+      7| import { FIRST_TIME_BUSINESSES, jobLabel, type FirstTimeBusinessId, ty…
+      8| import restaurantFit from "@/lib/risk-v0/first-time/restaurant-fit.jso…
+       | ^
+      9| import { recommendedReason } from "@/lib/risk-v0/recommended-reason";
+     10|
+ ❯ tests/risk-first-time-custom-job.test.ts:2:1
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  11:09:37
+   Duration  430ms (transform 71ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

@@ -1,0 +1,48 @@
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-firsttime
+
+ ❯ tests/risk-first-time-industry-catalog.test.ts (0 test)
+ ❯ tests/risk-v0-first-time-create.test.ts (15 tests | 1 failed) 40ms
+     × 기본은 거부하고 플래그가 켜지면 소분류 공정으로 두 회차를 만든다 7ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/risk-first-time-industry-catalog.test.ts [ tests/risk-first-time-industry-catalog.test.ts ]
+Error: Cannot find package '@/lib/risk-v0/first-time/industries' imported from D:/Users/iceam/dev/_wt/safeclaw-firsttime/tests/risk-first-time-industry-catalog.test.ts
+ ❯ tests/risk-first-time-industry-catalog.test.ts:2:1
+      1| import { describe, expect, it } from "vitest";
+      2| import { krasIndustryDefinition, restaurantDefinition } from "@/lib/ri…
+       | ^
+      3|
+      4| const rows = [
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/risk-v0-first-time-create.test.ts > 서비스업 요청의 기능 플래그와 권한 > 기본은 거부하고 플래그가 켜지면 소분류 공정으로 두 회차를 만든다
+AssertionError: expected 400 to be 403 // Object.is equality
+
+- Expected
++ Received
+
+- 403
++ 400
+
+ ❯ tests/risk-v0-first-time-create.test.ts:232:89
+    230|     for (const action of ["first-time-preview", "first-time"]) {
+    231|       expect((await handleLedgerApi(service, USER_A, request(action), …
+    232|       expect((await handleLedgerApi(service, USER_B, request(action), …
+       |                                                                                         ^
+    233|     }
+    234|     expect(calls).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  1 failed | 14 passed (15)
+   Start at  11:09:34
+   Duration  1.38s (transform 827ms, setup 0ms, import 965ms, tests 40ms, environment 0ms)
+

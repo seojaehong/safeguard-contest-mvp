@@ -6,8 +6,10 @@
 //  · 응답에는 KRAS 원문 문장과 KRAS 코드(공정 코드·요인 번호)를 싣지 않는다. 출처는 라이브러리의 sources·legal_basis 만.
 //  · 라이브러리가 흡수하지 않은(연결이 하나도 없는) 분류표 확인대기 행만 「확인 중」으로 뒤에 붙인다.
 // 표는 전부 RLS + service role 전용이라 이 모듈은 서버에서만 쓴다(브라우저 직접 조회 금지).
+import { krasIndustryDefinition, type IndustryRow, type ProcessRow, type ReadFirstTimeIndustry } from "@/lib/risk-v0/first-time/industries";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { LedgerServiceError } from "@/lib/risk-v0/ledger-service";
+import { keywordFilter } from "@/lib/risk-v0/first-time/custom-job";
 
 export type TaxonomyRow = {
   id: string;
@@ -61,6 +63,7 @@ export type LibraryLinkFilter = { kinds: LibraryLinkKind[]; refs?: string[]; ref
 export type LibraryHarmRow = Pick<HazardLibraryRow, "concept_id" | "harm_code" | "harm_label" | "severity">;
 
 export interface HazardSuggestionReader {
+  firstTimeKeywordCandidates?(name: string): Promise<Array<{ concept: string; hazard: string }>>;
   libraryLinks(filter: LibraryLinkFilter): Promise<LibraryLinkRow[]>;
   library(conceptIds: string[]): Promise<HazardLibraryRow[]>;
   taxonomy(filter: TaxonomyFilter): Promise<TaxonomyRow[]>;
@@ -68,6 +71,7 @@ export interface HazardSuggestionReader {
   libraryHarms?(): Promise<LibraryHarmRow[]>;
   /** 업종(소분류) → 공정 코드 목록(KRAS 공정 표). 집계에만 쓰고 응답에 싣지 않는다 */
   industryProcesses?(sclsfCd: string): Promise<string[]>;
+  firstTimeIndustry?: ReadFirstTimeIndustry;
 }
 
 export type HazardSuggestQuery = {
@@ -421,6 +425,17 @@ export function supabaseHazardSuggestionReader(typed: SupabaseClient): HazardSug
     }
   }
   return {
+    firstTimeKeywordCandidates: async (name) => {
+      const filter = keywordFilter(name);
+      if (!filter) return [];
+      const candidates = await rows<{ concept_id: string; hazard: string }>(
+        client.from("safeclaw_hazard_library").select("concept_id,hazard")
+          .in("status", [...VISIBLE_LIBRARY_STATUSES]).is("restricted", null)
+          .or(filter).order("concept_id").limit(5),
+        "safeclaw_hazard_library"
+      );
+      return candidates.map((row) => ({ concept: row.concept_id, hazard: row.hazard }));
+    },
     libraryLinks: async (filter) => {
       if (filter.refs === undefined) return allLinks(filter);
       const parts = await Promise.all(chunks(filter.refs, IN_CHUNK).map((refs) => allLinks(filter, refs)));
@@ -452,6 +467,19 @@ export function supabaseHazardSuggestionReader(typed: SupabaseClient): HazardSug
         out.push(...page);
         if (page.length < PAGE) return out;
       }
+    },
+    firstTimeIndustry: async (code) => {
+      const industries = await rows<IndustryRow>(client.from("kras_industries").select("sclsf_cd,sclsf_nm,unit_cd").eq("sclsf_cd", code), "kras_industries");
+      if (!industries.length) return undefined;
+      const parents = [...new Set([code, ...industries.flatMap(row => row.unit_cd ? [row.unit_cd] : [])])];
+      const processes: ProcessRow[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const page = await rows<ProcessRow>(client.from("kras_processes").select("parent_kind,parent_cd,proc_cd,name,seq")
+          .in("parent_cd", parents).order("id").range(from, from + PAGE - 1), "kras_processes");
+        processes.push(...page);
+        if (page.length < PAGE) break;
+      }
+      return krasIndustryDefinition(code, industries, processes);
     },
     industryProcesses: async (sclsfCd) => {
       const page = await rows<{ proc_cd: string }>(client.from("kras_processes").select("proc_cd").eq("parent_kind", "sclsf").eq("parent_cd", sclsfCd).limit(1000), "kras_processes");

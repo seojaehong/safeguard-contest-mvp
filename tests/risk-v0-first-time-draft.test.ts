@@ -1,7 +1,8 @@
+import { FIRST_TIME_JOBS } from "@/lib/risk-v0/first-time/choices";
 import { describe, expect, it } from "vitest";
-import { buildFirstTimeDraft, FirstTimeInputError, RESTAURANT_QSET, procCodesFor, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/draft";
+import { buildFirstTimeDraft, FirstTimeInputError, QSET_VERSION, procCodesFor, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/draft";
 import type { HazardSuggestion } from "@/lib/risk-v0/hazard-suggest";
-import restaurantFit from "@/lib/risk-v0/first-time/restaurant-fit.json";
+import fitData from "@/lib/risk-v0/first-time/industry-fit.json";
 
 function item(id: string, hazard: string, extra: Partial<HazardSuggestion> = {}): HazardSuggestion {
   return {
@@ -51,7 +52,7 @@ describe("처음 만들어요 — 답 → 초안", () => {
     const a = buildFirstTimeDraft(base, byProc);
     const b = buildFirstTimeDraft(base, byProc);
     expect(a).toEqual(b);
-    expect(a.qsetVersion).toBe(RESTAURANT_QSET.version);
+    expect(a.qsetVersion).toBe(QSET_VERSION);
   });
 
   it("「없음」 행은 빠지고 「모르겠음」 행은 남아 확인할 곳이 된다", () => {
@@ -66,7 +67,7 @@ describe("처음 만들어요 — 답 → 초안", () => {
 
   it("「있음」으로 답한 행만 확인 완료이고, 재현 기록에 답·판이 남는다", () => {
     const draft = buildFirstTimeDraft({ ...base, jobs: ["storage"], presence: { "storage:C-A": "yes" } }, byProc);
-    expect(draft.rows[0]).toMatchObject({ needsCheck: false, origin: { kind: "first_time", qsetVersion: RESTAURANT_QSET.version, jobId: "storage", conceptId: "C-A", presence: "yes", answered: true } });
+    expect(draft.rows[0]).toMatchObject({ needsCheck: false, origin: { kind: "first_time", qsetVersion: QSET_VERSION, jobId: "storage", conceptId: "C-A", presence: "yes", answered: true } });
   });
 
   it("보여 주지 않은 행에 대한 답은 거부한다(열쇠 오타로 「없음」이 사라지지 않게)", () => {
@@ -101,7 +102,7 @@ describe("처음 만들어요 — 답 → 초안", () => {
 
   it("일을 하나도 고르지 않았거나 「모르겠어요」면 일곱 가지 전부로 진행한다", () => {
     const draft = buildFirstTimeDraft({ ...base, jobs: [] }, byProc);
-    expect(draft.jobs).toEqual(RESTAURANT_QSET.jobs.map((j) => j.id));
+    expect(draft.jobs).toEqual(FIRST_TIME_JOBS.map((j) => j.id));
   });
 
   it("모르는 업종·일 코드는 거부한다", () => {
@@ -163,7 +164,7 @@ describe("처음 만들어요 — 음식점에 맞지 않는 문장은 바꾸되
   });
 
   it("질문 목록 판을 올렸다(261201 일 × 개념 적합표로 질문이 바뀌었다)", () => {
-    expect(RESTAURANT_QSET.version).toBe("qset-restaurant-v2");
+    expect(QSET_VERSION).toBe("qset-kras-v3");
   });
 });
 
@@ -204,10 +205,10 @@ describe("처음 만들어요 — 적합은 일 × 개념 단위로 본다(26120
   });
 
   it("적합표는 질문 목록의 일만 쓰고, 쌍이 겹치지 않으며, 안 맞는 쌍에는 이유가 있다", () => {
-    const jobs = new Set<string>(RESTAURANT_QSET.jobs.map((j) => j.id));
-    const keys = restaurantFit.pairs.map((p) => `${p.job}:${p.concept}`);
+    const jobs = new Set<string>(FIRST_TIME_JOBS.map((j) => j.id));
+    const keys = fitData.pairs.filter((p) => p.industry === "restaurant").map((p) => `${p.job}:${p.concept}`);
     expect(new Set(keys).size).toBe(keys.length);
-    for (const p of restaurantFit.pairs) {
+    for (const p of fitData.pairs.filter((p) => p.industry === "restaurant")) {
       expect(jobs.has(p.job)).toBe(true);
       if (!p.fit) expect((p as { why?: string }).why).toBeTruthy();
     }

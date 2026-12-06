@@ -14,12 +14,12 @@ import { assertLedgerScope, LedgerScopeError, type LedgerScopeReader } from "@/l
 import { LedgerStoreError, type AssessmentRow, type BindingRow, type ActionRow, type CycleRow, type DecisionRow, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
 import type { ExtractXlsxRowsResult, FillHiddenColumns, FillXlsxData, InspectXlsxData, XlsxRaw, XlsxSheetInfo, XlsxSpec } from "@/lib/risk-v0/office-contract";
 import { buildV0WorkbookSpec } from "@/lib/risk-v0/workbook-spec";
+import { restaurantDefinition, type ReadFirstTimeIndustry } from "@/lib/risk-v0/first-time/industries";
 import type { HazardSuggestion } from "@/lib/risk-v0/hazard-suggest";
 import {
   buildFirstTimeDraft,
   FirstTimeInputError,
   procCodesForAnswers,
-  RESTAURANT_QSET,
   type FirstTimeAnswers,
   type FirstTimeOrigin
 } from "@/lib/risk-v0/first-time/draft";
@@ -301,7 +301,12 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       checkTaskClassification: true,
       cycle: { conductedFrom: cycle.conducted_from, personInCharge: cycle.person_in_charge },
       scales: scales.map((s) => ({ id: s.id, formula: s.formula, axes: s.axes, scaleKey: s.scale_key, spec: specFromRow(s) })),
-      rows: rows.map((r) => ({ id: r.id, hazardId: r.hazard_id, anchorRow: r.anchor_row, scaleId: r.scale_id, acceptable: r.acceptable, fields: fieldsOf(r), scale: rawValuesOf(r).scale ?? {}, needsFieldCheck: rawValuesOf(r).origin?.presence === "unknown", recommended: rawValuesOf(r).origin?.recommended ?? null })),
+      rows: rows.map(r => {
+        const { origin, scale } = rawValuesOf(r);
+        return { id: r.id, hazardId: r.hazard_id, anchorRow: r.anchor_row, scaleId: r.scale_id, acceptable: r.acceptable,
+          fields: fieldsOf(r), scale: scale ?? {}, needsFieldCheck: origin?.fieldCheck && origin.presence === "yes" ? "situation" : origin?.presence === "unknown",
+          recommended: origin?.recommended ?? null };
+      }),
       actions: actions.map((a) => ({ id: a.id, assessmentId: a.assessment_id, measure: a.measure, controlStage: a.control_stage, owner: a.owner, dueOn: a.due_on, status: a.status })),
       participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested, participantCount: p.participant_count })),
       sharing: sharing.map((s) => ({ timing: s.timing, forNewOrChangedWorkers: s.for_new_or_changed_workers })),
@@ -319,11 +324,13 @@ export function createLedgerService(deps: LedgerServiceDeps) {
   }
 
   /** 답 → 초안. 공정마다 한 번, 순서 고정(재현). 입력 오류는 400 */
-  async function draftFor(answers: FirstTimeAnswers, suggest: FirstTimeSuggest) {
+  async function draftFor(answers: FirstTimeAnswers, suggest: FirstTimeSuggest, readIndustry?: ReadFirstTimeIndustry) {
     try {
+      const definition = restaurantDefinition(answers.business) ?? await readIndustry?.(answers.business);
+      if (!definition || definition.id !== answers.business) throw new FirstTimeInputError("모르는 업종 선택지");
       const byProc = new Map<string, HazardSuggestion[]>();
-      for (const procCd of procCodesForAnswers(answers)) byProc.set(procCd, await suggest(procCd));
-      return buildFirstTimeDraft(answers, byProc);
+      for (const procCd of procCodesForAnswers(answers, definition)) byProc.set(procCd, await suggest(procCd));
+      return { draft: buildFirstTimeDraft(answers, byProc, definition), definition };
     } catch (error) {
       if (error instanceof FirstTimeInputError) throw new LedgerServiceError(400, "BAD_INPUT", error.message);
       throw error;
@@ -535,13 +542,21 @@ export function createLedgerService(deps: LedgerServiceDeps) {
      * 처음 만들어요 Q6 미리보기 — 고른 업종·일로 초안 후보 행을 돌려준다(있음·없음·모르겠음을 물을 행).
      * 응답에는 우리 이름·021 문장·답 열쇠만 싣고 공정 코드는 싣지 않는다(021 원칙 ②).
      */
-    async previewFirstTime(userId: string, scope: Scope, input: { answers: Pick<FirstTimeAnswers, "business" | "jobs">; suggest: FirstTimeSuggest }) {
+    async previewFirstTime(userId: string, scope: Scope, input: {
+      answers: Pick<FirstTimeAnswers, "business" | "jobs" | "customJob">;
+      suggest: FirstTimeSuggest;
+      readIndustry?: ReadFirstTimeIndustry;
+      searchLibrary?: (term: string) => Promise<Array<{ concept: string; hazard: string }>>;
+    }) {
       await guard(userId, scope);
-      const draft = await draftFor({ ...input.answers, presence: {} }, input.suggest);
-      const jobLabel = new Map(RESTAURANT_QSET.jobs.map((j) => [j.id as string, j.label as string]));
+      const { draft, definition } = await draftFor({ ...input.answers, presence: {} }, input.suggest, input.readIndustry);
+      const jobLabel = new Map(definition.jobs.map(j => [j.id, j.displayLabel ?? j.label]));
+      const customJobCandidates = input.answers.customJob && input.searchLibrary
+        ? await input.searchLibrary(input.answers.customJob) : undefined;
       const hasEarlier = (await usedCycles(scope, await store.listCycles(scope))).length > 0;
       return {
         qsetVersion: draft.qsetVersion,
+        ...(customJobCandidates ? { customJobCandidates } : {}),
         /** 이미 평가한 회차가 있으면 화면이 정기·수시를 묻는다(최초가 아니다) */
         hasEarlierCycles: hasEarlier,
         rows: draft.rows.filter((r) => !r.placeholder).map((r) => ({ key: `${r.jobId}:${r.conceptId}`, job: jobLabel.get(r.jobId) ?? "", group: r.question.group, question: r.question.text, hazard: r.fields.hazard ?? "", controlMeasure: r.fields.controlMeasure ?? "" }))
@@ -553,9 +568,9 @@ export function createLedgerService(deps: LedgerServiceDeps) {
      * 같은 이름의 빈 초안 회차(지난번 실패)가 있으면 그것을 다시 쓰고, 행이 있으면 「(2)」처럼 이름을 늘린다.
      * 행마다 raw_values.origin 에 답 코드·질문 목록 판·개념·라이브러리 판을 남긴다(재현 기록).
      */
-    async createFirstTimeCycle(userId: string, scope: Scope, input: { answers: FirstTimeAnswers; suggest: FirstTimeSuggest; assessmentType?: unknown }) {
+    async createFirstTimeCycle(userId: string, scope: Scope, input: { answers: FirstTimeAnswers; suggest: FirstTimeSuggest; readIndustry?: ReadFirstTimeIndustry; assessmentType?: unknown }) {
       await guard(userId, scope);
-      const draft = await draftFor(input.answers, input.suggest);
+      const { draft } = await draftFor(input.answers, input.suggest, input.readIndustry);
       if (draft.rows.length === 0) {
         throw new LedgerServiceError(
           400,

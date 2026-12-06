@@ -1,0 +1,18 @@
+scope restaurant exit=0
+{"scope":"restaurant","passed":true,"industries":3,"passedCount":3,"failedCount":0,"cyclesCompared":18}
+scope service exit=0
+{"scope":"service","passed":true,"industries":57,"passedCount":57,"failedCount":0,"cyclesCompared":342,"pendingPairs":1615}
+scope all exit=0
+{"scope":"all","passed":true,"industries":282,"passedCount":282,"failedCount":0,"cyclesCompared":1692}
+prerequisite rejection service exit=1
+선행 restaurant 보고서를 읽을 수 없습니다 (ENOENT).
+prerequisite rejection all exit=1
+선행 service 보고서를 읽을 수 없습니다 (ENOENT).
+prerequisite rejection service exit=1
+현재 사본·코드로 restaurant부터 다시 통과해야 합니다.
+final restaurant exit=0
+{"scope":"restaurant","passed":true,"industries":3,"passedCount":3,"failedCount":0,"cyclesCompared":18}
+final service exit=0
+{"scope":"service","passed":true,"industries":57,"passedCount":57,"failedCount":0,"cyclesCompared":342,"pendingPairs":1615}
+final all exit=0
+{"scope":"all","passed":true,"industries":282,"passedCount":282,"failedCount":0,"cyclesCompared":1692}

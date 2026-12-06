@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "업종·공정별 적합 검수 대기 쌍",
+  "description": "JSONL 한 줄의 형식. 같은 repro-service.json에 기록된 사본에서 concept와 libraryVersion으로 원래 위험·대책·법 근거·출처를 조회한다. 업종, 공정, 개념 조합은 파일에서 유일하다.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["industry", "industryName", "process", "processName", "concept", "libraryVersion"],
+  "properties": {
+    "industry": {"type":"string","pattern":"^C?[0-9]{5}$"},
+    "industryName": {"type":"string","minLength":1},
+    "process": {"type":"string","minLength":1},
+    "processName": {"type":"string","minLength":1},
+    "concept": {"type":"string","minLength":1},
+    "libraryVersion": {"type":["integer","null"],"minimum":1}
+  }
+}

@@ -57,6 +57,7 @@ async function handle(request: NextRequest, context: { params: Promise<{ action:
   const { action } = await context.params;
   const result = await handleLedgerApi(service, user.id, { method: request.method, segments: action, query: request.nextUrl.searchParams, body }, {
     hazards,
+    allIndustries: process.env.SAFECLAW_FIRST_TIME_ALL_INDUSTRIES === "true",
     hazardDefaults: hazardSuggestDefaultsFromEnv(process.env),
     // 공공데이터 키는 서버에서만 쓴다. 없으면 조회는 no-key 로 끝나고 화면은 직접 고르기로 넘어간다
     lookupWorkplaces: (bizNo) => fetchWorkplaces(bizNo, process.env.DATA_GO_KR_SERVICE_KEY ?? ""),

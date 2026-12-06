@@ -1,0 +1,30 @@
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-firsttime
+
+ ❯ tests/risk-first-time-industry-draft.test.ts (5 tests | 1 failed) 13ms
+   × 91002의 검수한 음식점 공정과 개념만 기존 판정을 재사용한다 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/risk-first-time-industry-draft.test.ts > 91002의 검수한 음식점 공정과 개념만 기존 판정을 재사용한다
+AssertionError: expected '다듬기 중 물체에 맞음 위험 — 어떤 상황인지 현장에서 확인해 적어…' to be '손질대 위 선반에 올려 둔 양념통·소쿠리·칼꽂이가 떨어져 다듬던 사…' // Object.is equality
+
+Expected: "손질대 위 선반에 올려 둔 양념통·소쿠리·칼꽂이가 떨어져 다듬던 사람의 머리나 손을 맞힘"
+Received: "다듬기 중 물체에 맞음 위험 — 어떤 상황인지 현장에서 확인해 적어 주세요"
+
+ ❯ tests/risk-first-time-industry-draft.test.ts:41:33
+     39|   const rows = buildFirstTimeDraft({ business: def.id, jobs: [], prese…
+     40|     new Map([["T07286", [item(concept, "물체에 맞음"), item("C-DEMO", "넘어짐"…
+     41|   expect(rows[0].fields.hazard).toBe(buildFirstTimeDraft({ business: "…
+       |                                 ^
+     42|   expect(rows[0].recommended).toBeDefined();
+     43|   expect(rows[1].fields.controlMeasure).toBeUndefined();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  11:11:20
+   Duration  890ms (transform 461ms, setup 0ms, import 591ms, tests 13ms, environment 0ms)
+
