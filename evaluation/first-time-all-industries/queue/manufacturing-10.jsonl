@@ -1,0 +1,819 @@
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07004","processName":"탈모/석회적","concept":"C-ELECTRIC-ELECTRICAL-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07004","processName":"탈모/석회적","concept":"C-SLIP_TRIP-OPENING_ROOF-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07004","processName":"탈모/석회적","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07005","processName":"탄닝(Tanning)","concept":"C-BURN-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07005","processName":"탄닝(Tanning)","concept":"C-CAUGHT_IN-MACHINE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07005","processName":"탄닝(Tanning)","concept":"C-CHEMICAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07005","processName":"탄닝(Tanning)","concept":"C-CHEMICAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07005","processName":"탄닝(Tanning)","concept":"C-CHEMICAL-PRESSURE_VESSEL-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07005","processName":"탄닝(Tanning)","concept":"C-CHEMICAL-PRESSURE_VESSEL-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07005","processName":"탄닝(Tanning)","concept":"C-ELECTRIC-ELECTRICAL-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07005","processName":"탄닝(Tanning)","concept":"C-SLIP_TRIP-OPENING_ROOF-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07005","processName":"탄닝(Tanning)","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07006","processName":"세이빙","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07006","processName":"세이빙","concept":"C-CUT-HAND_TOOL-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07006","processName":"세이빙","concept":"C-DUST-DUST_SRC-OPERATION","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07006","processName":"세이빙","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07006","processName":"세이빙","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07007","processName":"염색","concept":"C-BURN-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07007","processName":"염색","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07007","processName":"염색","concept":"C-CHEMICAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07007","processName":"염색","concept":"C-CHEMICAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07007","processName":"염색","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07007","processName":"염색","concept":"C-MSD-NONE-OPERATION","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07007","processName":"염색","concept":"C-SLIP_TRIP-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07007","processName":"염색","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07008","processName":"건조","concept":"C-BURN-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07008","processName":"건조","concept":"C-CAUGHT_IN-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07008","processName":"건조","concept":"C-CHEMICAL-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07008","processName":"건조","concept":"C-ELECTRIC-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07008","processName":"건조","concept":"C-FIRE_EXPLOSION-NONE-HOT_WORK","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07008","processName":"건조","concept":"C-SLIP_TRIP-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07009","processName":"도장","concept":"C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07009","processName":"도장","concept":"C-CHEMICAL-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07009","processName":"도장","concept":"C-FIRE_EXPLOSION-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07009","processName":"도장","concept":"C-FIRE_EXPLOSION-ELECTRICAL-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07009","processName":"도장","concept":"C-FIRE_EXPLOSION-NONE-HOT_WORK","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07009","processName":"도장","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07010","processName":"출고","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07010","processName":"출고","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07010","processName":"출고","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07010","processName":"출고","concept":"C-OVERTURN-FORKLIFT-OPERATION","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07010","processName":"출고","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07011","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07011","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07011","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07011","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07011","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07011","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07011","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07011","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07011","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07011","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07017","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07017","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07017","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07017","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07017","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07017","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07017","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07017","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07017","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07017","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07023","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07023","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07023","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07023","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07023","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07023","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07023","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07023","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07023","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07023","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07024","processName":"원피 저장/세척/수적","concept":"C-CAUGHT_IN-MACHINE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07024","processName":"원피 저장/세척/수적","concept":"C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07024","processName":"원피 저장/세척/수적","concept":"C-CHEMICAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07024","processName":"원피 저장/세척/수적","concept":"C-COLLISION-FORKLIFT-DRIVING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07024","processName":"원피 저장/세척/수적","concept":"C-DUST-DUST_SRC-OPERATION","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07024","processName":"원피 저장/세척/수적","concept":"C-ELECTRIC-ELECTRICAL-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07024","processName":"원피 저장/세척/수적","concept":"C-MSD-HEAVY_LOAD-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07024","processName":"원피 저장/세척/수적","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07024","processName":"원피 저장/세척/수적","concept":"C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07024","processName":"원피 저장/세척/수적","concept":"C-STRUCK_FALLING-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07025","processName":"탈모/석회적","concept":"C-CAUGHT_IN-MACHINE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07025","processName":"탈모/석회적","concept":"C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07025","processName":"탈모/석회적","concept":"C-CHEMICAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07025","processName":"탈모/석회적","concept":"C-ELECTRIC-ELECTRICAL-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07025","processName":"탈모/석회적","concept":"C-SLIP_TRIP-OPENING_ROOF-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07025","processName":"탈모/석회적","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07026","processName":"탄닝(Tanning)","concept":"C-BURN-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07026","processName":"탄닝(Tanning)","concept":"C-CAUGHT_IN-MACHINE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07026","processName":"탄닝(Tanning)","concept":"C-CHEMICAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07026","processName":"탄닝(Tanning)","concept":"C-CHEMICAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07026","processName":"탄닝(Tanning)","concept":"C-CHEMICAL-PRESSURE_VESSEL-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07026","processName":"탄닝(Tanning)","concept":"C-CHEMICAL-PRESSURE_VESSEL-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07026","processName":"탄닝(Tanning)","concept":"C-ELECTRIC-ELECTRICAL-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07026","processName":"탄닝(Tanning)","concept":"C-SLIP_TRIP-OPENING_ROOF-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07026","processName":"탄닝(Tanning)","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07027","processName":"선별/슬리팅","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07027","processName":"선별/슬리팅","concept":"C-CUT-NONE-CUTTING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07027","processName":"선별/슬리팅","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07027","processName":"선별/슬리팅","concept":"C-ELECTRIC-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07027","processName":"선별/슬리팅","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07027","processName":"선별/슬리팅","concept":"C-NOISE-INJECTION-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07028","processName":"염색","concept":"C-BURN-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07028","processName":"염색","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07028","processName":"염색","concept":"C-CHEMICAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07028","processName":"염색","concept":"C-CHEMICAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07028","processName":"염색","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07028","processName":"염색","concept":"C-MSD-NONE-OPERATION","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07028","processName":"염색","concept":"C-SLIP_TRIP-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07028","processName":"염색","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07029","processName":"건조","concept":"C-BURN-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07029","processName":"건조","concept":"C-CAUGHT_IN-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07029","processName":"건조","concept":"C-CHEMICAL-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07029","processName":"건조","concept":"C-ELECTRIC-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07029","processName":"건조","concept":"C-FIRE_EXPLOSION-NONE-HOT_WORK","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07029","processName":"건조","concept":"C-SLIP_TRIP-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07030","processName":"도장","concept":"C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07030","processName":"도장","concept":"C-CHEMICAL-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07030","processName":"도장","concept":"C-FIRE_EXPLOSION-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07030","processName":"도장","concept":"C-FIRE_EXPLOSION-ELECTRICAL-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07030","processName":"도장","concept":"C-FIRE_EXPLOSION-NONE-HOT_WORK","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07030","processName":"도장","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07031","processName":"출고","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07031","processName":"출고","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07031","processName":"출고","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07031","processName":"출고","concept":"C-OVERTURN-FORKLIFT-OPERATION","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07031","processName":"출고","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07032","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07032","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07032","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07032","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07032","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07032","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07032","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07032","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07032","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07032","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07033","processName":"원피 저장/세척/수적","concept":"C-CAUGHT_IN-MACHINE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07033","processName":"원피 저장/세척/수적","concept":"C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07033","processName":"원피 저장/세척/수적","concept":"C-CHEMICAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07033","processName":"원피 저장/세척/수적","concept":"C-COLLISION-FORKLIFT-DRIVING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07033","processName":"원피 저장/세척/수적","concept":"C-DUST-DUST_SRC-OPERATION","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07033","processName":"원피 저장/세척/수적","concept":"C-ELECTRIC-ELECTRICAL-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07033","processName":"원피 저장/세척/수적","concept":"C-MSD-HEAVY_LOAD-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07033","processName":"원피 저장/세척/수적","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07033","processName":"원피 저장/세척/수적","concept":"C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07033","processName":"원피 저장/세척/수적","concept":"C-STRUCK_FALLING-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07034","processName":"탈모/석회적","concept":"C-CAUGHT_IN-MACHINE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07034","processName":"탈모/석회적","concept":"C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07034","processName":"탈모/석회적","concept":"C-CHEMICAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07034","processName":"탈모/석회적","concept":"C-ELECTRIC-ELECTRICAL-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07034","processName":"탈모/석회적","concept":"C-SLIP_TRIP-OPENING_ROOF-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07034","processName":"탈모/석회적","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07035","processName":"탄닝(Tanning)","concept":"C-BURN-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07035","processName":"탄닝(Tanning)","concept":"C-CAUGHT_IN-MACHINE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07035","processName":"탄닝(Tanning)","concept":"C-CHEMICAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07035","processName":"탄닝(Tanning)","concept":"C-CHEMICAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07035","processName":"탄닝(Tanning)","concept":"C-CHEMICAL-PRESSURE_VESSEL-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07035","processName":"탄닝(Tanning)","concept":"C-CHEMICAL-PRESSURE_VESSEL-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07035","processName":"탄닝(Tanning)","concept":"C-ELECTRIC-ELECTRICAL-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07035","processName":"탄닝(Tanning)","concept":"C-SLIP_TRIP-OPENING_ROOF-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07035","processName":"탄닝(Tanning)","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07036","processName":"세이빙","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07036","processName":"세이빙","concept":"C-CUT-HAND_TOOL-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07036","processName":"세이빙","concept":"C-DUST-DUST_SRC-OPERATION","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07036","processName":"세이빙","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07036","processName":"세이빙","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07037","processName":"염색","concept":"C-BURN-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07037","processName":"염색","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07037","processName":"염색","concept":"C-CHEMICAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07037","processName":"염색","concept":"C-CHEMICAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07037","processName":"염색","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07037","processName":"염색","concept":"C-MSD-NONE-OPERATION","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07037","processName":"염색","concept":"C-SLIP_TRIP-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07037","processName":"염색","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07038","processName":"수정","concept":"C-CAUGHT_IN-PRESS-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07038","processName":"수정","concept":"C-CUT-HAND_TOOL-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07038","processName":"수정","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07038","processName":"수정","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07038","processName":"수정","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07039","processName":"건조","concept":"C-BURN-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07039","processName":"건조","concept":"C-CAUGHT_IN-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07039","processName":"건조","concept":"C-CHEMICAL-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07039","processName":"건조","concept":"C-ELECTRIC-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07039","processName":"건조","concept":"C-FIRE_EXPLOSION-NONE-HOT_WORK","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07039","processName":"건조","concept":"C-SLIP_TRIP-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07040","processName":"도장","concept":"C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07040","processName":"도장","concept":"C-CHEMICAL-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07040","processName":"도장","concept":"C-FIRE_EXPLOSION-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07040","processName":"도장","concept":"C-FIRE_EXPLOSION-NONE-HOT_WORK","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07040","processName":"도장","concept":"C-SLIP_TRIP-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07041","processName":"출고","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07041","processName":"출고","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07041","processName":"출고","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07041","processName":"출고","concept":"C-OVERTURN-FORKLIFT-OPERATION","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07041","processName":"출고","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07042","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07042","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07042","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07042","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07042","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07042","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07042","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07042","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07042","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07042","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07124","processName":"재단","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07124","processName":"재단","concept":"C-DUST-DUST_SRC-CUTTING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07124","processName":"재단","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07124","processName":"재단","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07125","processName":"접착","concept":"C-CHEMICAL-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07125","processName":"접착","concept":"C-CHEMICAL-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07125","processName":"접착","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07126","processName":"재봉","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07126","processName":"재봉","concept":"C-CHEMICAL-DUST_SRC-CUTTING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07126","processName":"재봉","concept":"C-CHEMICAL-HOT_SURFACE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07126","processName":"재봉","concept":"C-CUT-HAND_TOOL-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07126","processName":"재봉","concept":"C-CUT-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07126","processName":"재봉","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07126","processName":"재봉","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07126","processName":"재봉","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07127","processName":"조립 · 리벳팅","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07127","processName":"조립 · 리벳팅","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07128","processName":"검사/출하","concept":"C-COLLAPSE-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07128","processName":"검사/출하","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07128","processName":"검사/출하","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07128","processName":"검사/출하","concept":"C-MSD-NONE-INSPECTION","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07128","processName":"검사/출하","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07128","processName":"검사/출하","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07129","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07129","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07129","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07129","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07129","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07129","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07129","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07129","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07129","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22905","industryName":"포류및기타피혁제품제조업","process":"T07129","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T00804","processName":"수비","concept":"C-CHEMICAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T00804","processName":"수비","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T00804","processName":"수비","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T00805","processName":"성형","concept":"C-CHEMICAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T00805","processName":"성형","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T00805","processName":"성형","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T00806","processName":"시문","concept":"C-CHEMICAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T00806","processName":"시문","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T00806","processName":"시문","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T00807","processName":"건조","concept":"C-CHEMICAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T00808","processName":"소성","concept":"C-CHEMICAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T00808","processName":"소성","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T03478","processName":"재단","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T03478","processName":"재단","concept":"C-MSD-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T03478","processName":"재단","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T03478","processName":"재단","concept":"C-SLIP_TRIP-STAIR_FLOOR-INSPECTION","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T03478","processName":"재단","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T03479","processName":"다림질","concept":"C-CHEMICAL-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T03479","processName":"다림질","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T03479","processName":"다림질","concept":"C-PSYCHOSOCIAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T03479","processName":"다림질","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T03480","processName":"바느질","concept":"C-CUT-NONE-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T03480","processName":"바느질","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T03480","processName":"바느질","concept":"C-PSYCHOSOCIAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T03480","processName":"바느질","concept":"C-PSYCHOSOCIAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T03480","processName":"바느질","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T03481","processName":"포장/출하","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T03481","processName":"포장/출하","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T03481","processName":"포장/출하","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07048","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07048","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07048","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07048","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07048","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07048","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07048","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07048","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07048","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07048","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07053","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07053","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07053","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07053","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07053","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07053","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07053","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07053","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07053","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22906","industryName":"기타수제품제조업","process":"T07053","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07054","processName":"수지","concept":"C-CHEMICAL-MACHINE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07054","processName":"수지","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07054","processName":"수지","concept":"C-THERMAL_ENV-ENVIRONMENT-CUTTING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07055","processName":"무두질","concept":"C-CUT-HAND_TOOL-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07055","processName":"무두질","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07055","processName":"무두질","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07056","processName":"석회침지","concept":"C-CHEMICAL-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07056","processName":"석회침지","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07056","processName":"석회침지","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07057","processName":"탈모","concept":"C-CAUGHT_IN-MIXER_CRUSHER-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07057","processName":"탈모","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07057","processName":"탈모","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07058","processName":"이삭분할","concept":"C-CUT-NONE-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07058","processName":"이삭분할","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07058","processName":"이삭분할","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07059","processName":"탈회","concept":"C-CHEMICAL-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07059","processName":"탈회","concept":"C-PSYCHOSOCIAL-VEHICLE-OPERATION","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07059","processName":"탈회","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07059","processName":"탈회","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07060","processName":"베이팅","concept":"C-CUT-HAND_TOOL-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07060","processName":"베이팅","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07061","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07061","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07061","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07061","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07061","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07061","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07061","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07061","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07061","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07061","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07062","processName":"원자재입고","concept":"C-COLLAPSE-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07062","processName":"원자재입고","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07062","processName":"원자재입고","concept":"C-MSD-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07062","processName":"원자재입고","concept":"C-OVERTURN-FORKLIFT-OPERATION","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07062","processName":"원자재입고","concept":"C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07062","processName":"원자재입고","concept":"C-THERMAL_ENV-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07062","processName":"원자재입고","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07063","processName":"재단","concept":"C-CAUGHT_IN-MACHINE-CUTTING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07063","processName":"재단","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07063","processName":"재단","concept":"C-HUMAN_ERROR-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07063","processName":"재단","concept":"C-MSD-NONE-CUTTING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07063","processName":"재단","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07063","processName":"재단","concept":"C-STRUCK_FALLING-MACHINE-CUTTING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07063","processName":"재단","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07064","processName":"미싱/접착","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07064","processName":"미싱/접착","concept":"C-CHEMICAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07064","processName":"미싱/접착","concept":"C-ELECTRIC-ELECTRICAL-CUTTING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07064","processName":"미싱/접착","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07064","processName":"미싱/접착","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07065","processName":"마무리","concept":"C-CHEMICAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07065","processName":"마무리","concept":"C-FIRE_EXPLOSION-NONE-HOT_WORK","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07065","processName":"마무리","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07065","processName":"마무리","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07066","processName":"출하","concept":"C-COLLAPSE-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07066","processName":"출하","concept":"C-COLLISION-NONE-GENERAL","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07066","processName":"출하","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07066","processName":"출하","concept":"C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07067","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07067","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07067","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07067","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07067","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07067","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07067","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07067","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07067","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22907","industryName":"공업용피혁제품제조업","process":"T07067","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07068","processName":"원자재입고","concept":"C-MSD-HEAVY_LOAD-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07068","processName":"원자재입고","concept":"C-OVERTURN-FORKLIFT-OPERATION","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07068","processName":"원자재입고","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07069","processName":"재단","concept":"C-CAUGHT_IN-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07069","processName":"재단","concept":"C-CAUGHT_IN-MIXER_CRUSHER-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07069","processName":"재단","concept":"C-CHEMICAL-DUST_SRC-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07069","processName":"재단","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07069","processName":"재단","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07069","processName":"재단","concept":"C-NOISE-PRESS-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07069","processName":"재단","concept":"C-VISUAL-ENVIRONMENT-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07069","processName":"재단","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07070","processName":"샌딩","concept":"C-CHEMICAL-DUST_SRC-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07070","processName":"샌딩","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07070","processName":"샌딩","concept":"C-NOISE-PRESS-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07070","processName":"샌딩","concept":"C-VIBRATION-PRESS-OPERATION","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07071","processName":"착색","concept":"C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07071","processName":"착색","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07071","processName":"착색","concept":"C-FIRE_EXPLOSION-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07071","processName":"착색","concept":"C-FIRE_EXPLOSION-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07071","processName":"착색","concept":"C-FIRE_EXPLOSION-NONE-HOT_WORK","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07071","processName":"착색","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07072","processName":"왁싱","concept":"C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07072","processName":"왁싱","concept":"C-FIRE_EXPLOSION-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07072","processName":"왁싱","concept":"C-FIRE_EXPLOSION-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07072","processName":"왁싱","concept":"C-FIRE_EXPLOSION-NONE-HOT_WORK","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07072","processName":"왁싱","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07072","processName":"왁싱","concept":"C-PSYCHOSOCIAL-VEHICLE-OPERATION","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07073","processName":"포장/출하","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07073","processName":"포장/출하","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07073","processName":"포장/출하","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07073","processName":"포장/출하","concept":"C-OVERTURN-FORKLIFT-OPERATION","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07073","processName":"포장/출하","concept":"C-STRUCK_FALLING-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07073","processName":"포장/출하","concept":"C-VISUAL-ENVIRONMENT-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07074","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07074","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07074","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07074","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07074","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07074","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07074","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07074","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07074","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07074","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07075","processName":"원자재 입고","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07075","processName":"원자재 입고","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07075","processName":"원자재 입고","concept":"C-OVERTURN-FORKLIFT-OPERATION","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07075","processName":"원자재 입고","concept":"C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07076","processName":"절단","concept":"C-CAUGHT_IN-MACHINE-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07076","processName":"절단","concept":"C-CUT-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07076","processName":"절단","concept":"C-DUST-DUST_SRC-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07076","processName":"절단","concept":"C-NOISE-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07077","processName":"성형/사상","concept":"C-DUST-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07077","processName":"성형/사상","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07077","processName":"성형/사상","concept":"C-NOISE-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07077","processName":"성형/사상","concept":"C-STRUCK_FALLING-MACHINE-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07077","processName":"성형/사상","concept":"C-VIBRATION-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07077","processName":"성형/사상","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07078","processName":"검사","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07078","processName":"검사","concept":"C-ORGANIZATIONAL-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07078","processName":"검사","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07079","processName":"포장/출고","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07079","processName":"포장/출고","concept":"C-COLLISION-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07079","processName":"포장/출고","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07079","processName":"포장/출고","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07079","processName":"포장/출고","concept":"C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07080","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07080","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07080","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07080","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07080","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07080","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07080","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07080","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07080","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07080","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07081","processName":"원자재 입고","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07081","processName":"원자재 입고","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07081","processName":"원자재 입고","concept":"C-SLIP_TRIP-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07082","processName":"틀, 조립","concept":"C-CUT-MACHINE-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07082","processName":"틀, 조립","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07082","processName":"틀, 조립","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07082","processName":"틀, 조립","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07082","processName":"틀, 조립","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07083","processName":"서체 작업","concept":"C-CAUGHT_IN-CONVEYOR-OPERATION","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07083","processName":"서체 작업","concept":"C-CAUGHT_IN-MACHINE_TOOL-OPERATION","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07083","processName":"서체 작업","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07083","processName":"서체 작업","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07083","processName":"서체 작업","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07084","processName":"마무리","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07084","processName":"마무리","concept":"C-SLIP_TRIP-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07084","processName":"마무리","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07085","processName":"포장/출고","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07085","processName":"포장/출고","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07085","processName":"포장/출고","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07085","processName":"포장/출고","concept":"C-SLIP_TRIP-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07085","processName":"포장/출고","concept":"C-SLIP_TRIP-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07086","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07086","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07086","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07086","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07086","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07086","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07086","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07086","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07086","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07086","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07087","processName":"원자재입고","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07087","processName":"원자재입고","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07087","processName":"원자재입고","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07087","processName":"원자재입고","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07088","processName":"계량/혼합","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07088","processName":"계량/혼합","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07088","processName":"계량/혼합","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07088","processName":"계량/혼합","concept":"C-FALL_HEIGHT-MIXER_CRUSHER-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07088","processName":"계량/혼합","concept":"C-MSD-HEAVY_LOAD-ASSEMBLY","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07088","processName":"계량/혼합","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07088","processName":"계량/혼합","concept":"C-SLIP_TRIP-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07088","processName":"계량/혼합","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07089","processName":"성형","concept":"C-BURN-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07089","processName":"성형","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07089","processName":"성형","concept":"C-CAUGHT_IN-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07089","processName":"성형","concept":"C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07089","processName":"성형","concept":"C-FIRE_EXPLOSION-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07089","processName":"성형","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07089","processName":"성형","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07089","processName":"성형","concept":"C-SLIP_TRIP-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07089","processName":"성형","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07090","processName":"절단","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07090","processName":"절단","concept":"C-CUT-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07090","processName":"절단","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07090","processName":"절단","concept":"C-HUMAN_ERROR-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07090","processName":"절단","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07090","processName":"절단","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07090","processName":"절단","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07090","processName":"절단","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07091","processName":"포장/출하","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07091","processName":"포장/출하","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07091","processName":"포장/출하","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07091","processName":"포장/출하","concept":"C-SLIP_TRIP-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07092","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07092","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07092","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07092","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07092","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07092","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07092","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07092","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07092","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07092","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07093","processName":"재료 반죽 및 성형","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07093","processName":"재료 반죽 및 성형","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07093","processName":"재료 반죽 및 성형","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07093","processName":"재료 반죽 및 성형","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07093","processName":"재료 반죽 및 성형","concept":"C-DUST-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07093","processName":"재료 반죽 및 성형","concept":"C-ELECTRIC-ELECTRICAL-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07093","processName":"재료 반죽 및 성형","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07093","processName":"재료 반죽 및 성형","concept":"C-FALL_HEIGHT-MIXER_CRUSHER-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07093","processName":"재료 반죽 및 성형","concept":"C-FALL_HEIGHT-MIXER_CRUSHER-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07093","processName":"재료 반죽 및 성형","concept":"C-HUMAN_ERROR-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07093","processName":"재료 반죽 및 성형","concept":"C-MSD-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07093","processName":"재료 반죽 및 성형","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07093","processName":"재료 반죽 및 성형","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07094","processName":"굽기","concept":"C-BURN-HOT_SURFACE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07094","processName":"굽기","concept":"C-FIRE_EXPLOSION-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07094","processName":"굽기","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07094","processName":"굽기","concept":"C-PSYCHOSOCIAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07094","processName":"굽기","concept":"C-PSYCHOSOCIAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07094","processName":"굽기","concept":"C-THERMAL_ENV-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07095","processName":"조립 및 접착","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07095","processName":"조립 및 접착","concept":"C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07095","processName":"조립 및 접착","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07095","processName":"조립 및 접착","concept":"C-COLLISION-STRUCTURE-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07095","processName":"조립 및 접착","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07095","processName":"조립 및 접착","concept":"C-CUT-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07095","processName":"조립 및 접착","concept":"C-DUST-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07095","processName":"조립 및 접착","concept":"C-FIRE_EXPLOSION-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07095","processName":"조립 및 접착","concept":"C-FIRE_EXPLOSION-NONE-HOT_WORK","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07095","processName":"조립 및 접착","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07095","processName":"조립 및 접착","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07095","processName":"조립 및 접착","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07096","processName":"디자인(인쇄)","concept":"C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07096","processName":"디자인(인쇄)","concept":"C-FIRE_EXPLOSION-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07096","processName":"디자인(인쇄)","concept":"C-FIRE_EXPLOSION-NONE-HOT_WORK","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07096","processName":"디자인(인쇄)","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07096","processName":"디자인(인쇄)","concept":"C-PSYCHOSOCIAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07096","processName":"디자인(인쇄)","concept":"C-VISUAL-ENVIRONMENT-GENERAL","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07097","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07097","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07097","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07097","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07097","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07097","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07097","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07097","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07097","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22908","industryName":"사무용품또는회화용품제조업","process":"T07097","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07098","processName":"원자재입고","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07098","processName":"원자재입고","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07098","processName":"원자재입고","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07098","processName":"원자재입고","concept":"C-STRUCK_FALLING-CRANE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07099","processName":"절단","concept":"C-CAUGHT_IN-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07099","processName":"절단","concept":"C-CHEMICAL-DUST_SRC-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07099","processName":"절단","concept":"C-FIRE_EXPLOSION-PRESSURE_VESSEL-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07099","processName":"절단","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07099","processName":"절단","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07099","processName":"절단","concept":"C-NOISE-PRESS-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07099","processName":"절단","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07100","processName":"용접","concept":"C-BURN-WELDING-HOT_WORK","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07100","processName":"용접","concept":"C-CHEMICAL-DUST_SRC-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07100","processName":"용접","concept":"C-ELECTRIC-ELECTRICAL-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07100","processName":"용접","concept":"C-FIRE_EXPLOSION-PRESSURE_VESSEL-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07100","processName":"용접","concept":"C-FIRE_EXPLOSION-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07100","processName":"용접","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07101","processName":"연삭/샌딩","concept":"C-CHEMICAL-DUST_SRC-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07101","processName":"연삭/샌딩","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07101","processName":"연삭/샌딩","concept":"C-NOISE-PRESS-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07101","processName":"연삭/샌딩","concept":"C-STRUCK_FALLING-NONE-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07101","processName":"연삭/샌딩","concept":"C-VIBRATION-PRESS-OPERATION","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07102","processName":"도장","concept":"C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07102","processName":"도장","concept":"C-FIRE_EXPLOSION-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07102","processName":"도장","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07103","processName":"포장/출하","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07103","processName":"포장/출하","concept":"C-OVERTURN-FORKLIFT-OPERATION","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07103","processName":"포장/출하","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07104","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07104","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07104","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07104","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07104","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07104","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07104","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07104","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07104","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07104","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07105","processName":"원재료 입고","concept":"C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07105","processName":"원재료 입고","concept":"C-COLLISION-FORKLIFT-DRIVING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07105","processName":"원재료 입고","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07105","processName":"원재료 입고","concept":"C-OVERTURN-FORKLIFT-OPERATION","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07106","processName":"패팅 작업","concept":"C-CHEMICAL-DUST_SRC-HOT_WORK","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07106","processName":"패팅 작업","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07106","processName":"패팅 작업","concept":"C-MSD-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07106","processName":"패팅 작업","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07106","processName":"패팅 작업","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07106","processName":"패팅 작업","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07106","processName":"패팅 작업","concept":"C-VIBRATION-NONE-OPERATION","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07106","processName":"패팅 작업","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07107","processName":"테핑 작업","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07107","processName":"테핑 작업","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07107","processName":"테핑 작업","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07107","processName":"테핑 작업","concept":"C-VIBRATION-PRESS-OPERATION","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07108","processName":"열처리(1차, 2차)","concept":"C-BURN-HOT_SURFACE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07108","processName":"열처리(1차, 2차)","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07108","processName":"열처리(1차, 2차)","concept":"C-ELECTRIC-ELECTRICAL-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07108","processName":"열처리(1차, 2차)","concept":"C-HUMAN_ERROR-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07108","processName":"열처리(1차, 2차)","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07108","processName":"열처리(1차, 2차)","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07108","processName":"열처리(1차, 2차)","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07109","processName":"마무리 과정","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07109","processName":"마무리 과정","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07110","processName":"포장/출하","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07110","processName":"포장/출하","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07110","processName":"포장/출하","concept":"C-STRUCK_FALLING-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07110","processName":"포장/출하","concept":"C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07111","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07111","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07111","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07111","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07111","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07111","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07111","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07111","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07111","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07111","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07112","processName":"원재료 입고","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07112","processName":"원재료 입고","concept":"C-OVERTURN-FORKLIFT-OPERATION","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07112","processName":"원재료 입고","concept":"C-SLIP_TRIP-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07112","processName":"원재료 입고","concept":"C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07113","processName":"재단","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07113","processName":"재단","concept":"C-CAUGHT_IN-MACHINE-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07113","processName":"재단","concept":"C-CUT-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07113","processName":"재단","concept":"C-DUST-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07113","processName":"재단","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07113","processName":"재단","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07113","processName":"재단","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07113","processName":"재단","concept":"C-STRUCK_FALLING-MACHINE-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07113","processName":"재단","concept":"C-STRUCK_FALLING-NONE-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07113","processName":"재단","concept":"C-VIBRATION-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07114","processName":"가공/조립","concept":"C-CAUGHT_IN-CONVEYOR-OPERATION","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07114","processName":"가공/조립","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07114","processName":"가공/조립","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07114","processName":"가공/조립","concept":"C-CUT-HAND_TOOL-INSPECTION","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07114","processName":"가공/조립","concept":"C-ELECTRIC-ELECTRICAL-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07114","processName":"가공/조립","concept":"C-MSD-HEAVY_LOAD-ASSEMBLY","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07114","processName":"가공/조립","concept":"C-MSD-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07114","processName":"가공/조립","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07114","processName":"가공/조립","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07114","processName":"가공/조립","concept":"C-PSYCHOSOCIAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07114","processName":"가공/조립","concept":"C-SLIP_TRIP-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07114","processName":"가공/조립","concept":"C-VIBRATION-PRESS-OPERATION","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07115","processName":"분체도장/건조","concept":"C-BURN-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07115","processName":"분체도장/건조","concept":"C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07115","processName":"분체도장/건조","concept":"C-CHEMICAL-DUST_SRC-HOT_WORK","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07115","processName":"분체도장/건조","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07115","processName":"분체도장/건조","concept":"C-FIRE_EXPLOSION-MACHINE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07115","processName":"분체도장/건조","concept":"C-FIRE_EXPLOSION-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07115","processName":"분체도장/건조","concept":"C-FIRE_EXPLOSION-NONE-HOT_WORK","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07115","processName":"분체도장/건조","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07115","processName":"분체도장/건조","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07116","processName":"포장/출고","concept":"C-COLLISION-FORKLIFT-DRIVING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07116","processName":"포장/출고","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07116","processName":"포장/출고","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07116","processName":"포장/출고","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07116","processName":"포장/출고","concept":"C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07116","processName":"포장/출고","concept":"C-STRUCK_FALLING-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07117","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07117","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07117","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07117","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07117","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07117","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07117","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07117","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07117","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07117","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07118","processName":"원자재입고","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07118","processName":"원자재입고","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07118","processName":"원자재입고","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07118","processName":"원자재입고","concept":"C-STRUCK_FALLING-CRANE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07119","processName":"절단","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07119","processName":"절단","concept":"C-CAUGHT_IN-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07119","processName":"절단","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07119","processName":"절단","concept":"C-FIRE_EXPLOSION-PRESSURE_VESSEL-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07119","processName":"절단","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07119","processName":"절단","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07119","processName":"절단","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07120","processName":"용접","concept":"C-CHEMICAL-DUST_SRC-HOT_WORK","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07120","processName":"용접","concept":"C-ELECTRIC-ELECTRICAL-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07120","processName":"용접","concept":"C-FIRE_EXPLOSION-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07120","processName":"용접","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07120","processName":"용접","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07121","processName":"도장","concept":"C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07121","processName":"도장","concept":"C-FIRE_EXPLOSION-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07121","processName":"도장","concept":"C-FIRE_EXPLOSION-NONE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07121","processName":"도장","concept":"C-FIRE_EXPLOSION-NONE-HOT_WORK","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07121","processName":"도장","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07121","processName":"도장","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07122","processName":"포장/출하","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07122","processName":"포장/출하","concept":"C-OVERTURN-FORKLIFT-OPERATION","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07122","processName":"포장/출하","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07123","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07123","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07123","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07123","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07123","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07123","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07123","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07123","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07123","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22909","industryName":"운동용구제조업","process":"T07123","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04704","processName":"원자재 입고","concept":"C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04704","processName":"원자재 입고","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04704","processName":"원자재 입고","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04704","processName":"원자재 입고","concept":"C-CUT-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04704","processName":"원자재 입고","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04704","processName":"원자재 입고","concept":"C-MSD-STRUCTURE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04704","processName":"원자재 입고","concept":"C-SLIP_TRIP-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04704","processName":"원자재 입고","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04704","processName":"원자재 입고","concept":"C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04704","processName":"원자재 입고","concept":"C-STRUCK_FALLING-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04705","processName":"제직","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04705","processName":"제직","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04705","processName":"제직","concept":"C-SLIP_TRIP-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04705","processName":"제직","concept":"C-STRUCK_FALLING-MACHINE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04706","processName":"용해","concept":"C-BURN-HOT_SURFACE-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04706","processName":"용해","concept":"C-CHEMICAL-DUST_SRC-HOT_WORK","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04706","processName":"용해","concept":"C-ELECTRIC-ELECTRICAL-CUTTING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04706","processName":"용해","concept":"C-FIRE_EXPLOSION-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04706","processName":"용해","concept":"C-FIRE_EXPLOSION-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04706","processName":"용해","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04706","processName":"용해","concept":"C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04707","processName":"절단","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04707","processName":"절단","concept":"C-CAUGHT_IN-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04707","processName":"절단","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04707","processName":"절단","concept":"C-CUT-HAND_TOOL-INSPECTION","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04707","processName":"절단","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04707","processName":"절단","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04707","processName":"절단","concept":"C-STRUCK_FALLING-MACHINE-CUTTING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04707","processName":"절단","concept":"C-STRUCK_FALLING-NONE-CUTTING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04707","processName":"절단","concept":"C-VIBRATION-PRESS-CUTTING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04708","processName":"재단","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04708","processName":"재단","concept":"C-CHEMICAL-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04708","processName":"재단","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04708","processName":"재단","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04708","processName":"재단","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04708","processName":"재단","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04709","processName":"절곡","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04709","processName":"절곡","concept":"C-CAUGHT_IN-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04709","processName":"절곡","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04709","processName":"절곡","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04709","processName":"절곡","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04710","processName":"성형 분사 발포압착","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04710","processName":"성형 분사 발포압착","concept":"C-CAUGHT_IN-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04710","processName":"성형 분사 발포압착","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04710","processName":"성형 분사 발포압착","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04710","processName":"성형 분사 발포압착","concept":"C-FIRE_EXPLOSION-CHEM_SUBST-OPERATION","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04710","processName":"성형 분사 발포압착","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04710","processName":"성형 분사 발포압착","concept":"C-NOISE-NONE-OPERATION","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04710","processName":"성형 분사 발포압착","concept":"C-PSYCHOSOCIAL-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04710","processName":"성형 분사 발포압착","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04710","processName":"성형 분사 발포압착","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04711","processName":"인쇄","concept":"C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04711","processName":"인쇄","concept":"C-FIRE_EXPLOSION-NONE-HOT_WORK","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04711","processName":"인쇄","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04711","processName":"인쇄","concept":"C-PSYCHOSOCIAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04712","processName":"봉제","concept":"C-CUT-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04712","processName":"봉제","concept":"C-DUST-DUST_SRC-CUTTING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04712","processName":"봉제","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04712","processName":"봉제","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04712","processName":"봉제","concept":"C-NOISE-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04712","processName":"봉제","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04713","processName":"조립","concept":"C-CUT-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04713","processName":"조립","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04713","processName":"조립","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04714","processName":"사상","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04714","processName":"사상","concept":"C-CHEMICAL-DUST_SRC-CUTTING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04714","processName":"사상","concept":"C-DUST-DUST_SRC-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04714","processName":"사상","concept":"C-FIRE_EXPLOSION-SAW_GRINDER-CUTTING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04714","processName":"사상","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04714","processName":"사상","concept":"C-NOISE-NONE-CUTTING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04714","processName":"사상","concept":"C-VIBRATION-NONE-OPERATION","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04714","processName":"사상","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04715","processName":"성능검사","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04715","processName":"성능검사","concept":"C-PSYCHOSOCIAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04715","processName":"성능검사","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04716","processName":"포장","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04716","processName":"포장","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04716","processName":"포장","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04716","processName":"포장","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04717","processName":"출고","concept":"C-COLLISION-FORKLIFT-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04717","processName":"출고","concept":"C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04717","processName":"출고","concept":"C-FALL_HEIGHT-HEAVY_LOAD-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04717","processName":"출고","concept":"C-FALL_HEIGHT-OPENING_ROOF-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04717","processName":"출고","concept":"C-MSD-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04717","processName":"출고","concept":"C-MSD-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04717","processName":"출고","concept":"C-ORGANIZATIONAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04717","processName":"출고","concept":"C-OVERTURN-FORKLIFT-OPERATION","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04717","processName":"출고","concept":"C-PSYCHOSOCIAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04717","processName":"출고","concept":"C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04717","processName":"출고","concept":"C-SLIP_TRIP-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04717","processName":"출고","concept":"C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04717","processName":"출고","concept":"C-THERMAL_ENV-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04717","processName":"출고","concept":"C-VISUAL-NONE-GENERAL","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04718","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04718","processName":"정비","concept":"C-CAUGHT_IN-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04718","processName":"정비","concept":"C-COLLISION-STAIR_FLOOR-MAINTENANCE","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04718","processName":"정비","concept":"C-CUT-HAND_TOOL-CUTTING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04718","processName":"정비","concept":"C-MSD-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04718","processName":"정비","concept":"C-SLIP_TRIP-NONE-CUTTING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04718","processName":"정비","concept":"C-SLIP_TRIP-NONE-MAINTENANCE","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04718","processName":"정비","concept":"C-STRUCK_FALLING-MACHINE-MAINTENANCE","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04718","processName":"정비","concept":"C-STRUCK_FALLING-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"22910","industryName":"기타각종제조업","process":"T04718","processName":"정비","concept":"C-STRUCK_FALLING-STRUCTURE-ASSEMBLY","libraryVersion":1}

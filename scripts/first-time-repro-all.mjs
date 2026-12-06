@@ -2,7 +2,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { rolldown } from "rolldown";
 import { firstTimeResult } from "./first-time-result.mjs";
@@ -16,7 +16,7 @@ const sha = value => createHash("sha256").update(value).digest("hex");
 const byCode = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 
 // Bundle the same TypeScript modules called by the route, in memory. No dev server or env file loader.
-async function loadEngine() {
+export async function loadEngine() {
   const exports = {
     "lib/risk-v0/first-time/choices": ["FIRST_TIME_BUSINESSES"],
     "lib/risk-v0/first-time/create": ["parseFirstTimeAnswers"],
@@ -25,7 +25,7 @@ async function loadEngine() {
     "lib/risk-v0/first-time/industries": ["restaurantDefinition", "krasIndustryDefinition"],
     "lib/risk-v0/first-time/questions": ["groupQuestions", "presenceFromGroupAnswers"],
     "lib/risk-v0/ledger-service": ["createLedgerService"],
-    "lib/risk-v0/hazard-suggest": ["suggestHazards"],
+    "lib/risk-v0/hazard-suggest": ["suggestHazards", "VISIBLE_LIBRARY_STATUSES"],
     "tests/helpers/risk-ledger-fakes": ["memoryLedger"]
   };
   const entry = Object.entries(exports).map(([file, names]) => `export { ${names.join(", ")} } from "@/${file}";`).join("\n");
@@ -51,7 +51,7 @@ function indexBy(rows, column) {
   return index;
 }
 
-async function readSnapshot(folder) {
+export async function readSnapshot(folder) {
   const names = ["kras_industries", "kras_processes", "safeclaw_hazard_library", "safeclaw_hazard_library_links", "safeclaw_hazard_taxonomy"];
   const summary = JSON.parse(await readFile(path.join(folder, "_summary.json"), "utf8"));
   const tables = {}, digests = {};
@@ -76,10 +76,10 @@ async function readSnapshot(folder) {
         && (sclsfCd === undefined || row.kras_sclsf_cd === sclsfCd) && (batch === undefined || row.batch === batch));
     }
   };
-  return { reader, industries, processes, digests };
+  return { reader, industries, processes, library, digests };
 }
 
-function industriesInScope(scope, snapshot, engine) {
+export function industriesInScope(scope, snapshot, engine) {
   if (scope === "restaurant") return engine.FIRST_TIME_BUSINESSES.map(({ id, label }) => ({ id, label }));
   const byIndustry = indexBy(snapshot.industries, "sclsf_cd");
   if (byIndustry.size !== 282) throw Error(`소분류 282개 중 ${byIndustry.size}개를 읽었습니다.`);
@@ -241,4 +241,6 @@ async function main() {
   if (!passed) process.exitCode = 1;
 }
 
-main().catch(error => { console.error(error.message); process.exitCode = 1; });
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  main().catch(error => { console.error(error.message); process.exitCode = 1; });
+}

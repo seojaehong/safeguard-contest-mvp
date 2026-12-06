@@ -1,0 +1,69 @@
+{"industry":"30001","industryName":"전기업","process":"T00874","processName":"연료가스이송/취급","concept":"C-ASPHYXIA-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00874","processName":"연료가스이송/취급","concept":"C-COLLISION-PRESSURE_VESSEL-MAINTENANCE","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00874","processName":"연료가스이송/취급","concept":"C-ELECTRIC-ELECTRICAL-GENERAL","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00874","processName":"연료가스이송/취급","concept":"C-FIRE_EXPLOSION-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00874","processName":"연료가스이송/취급","concept":"C-NOISE-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00874","processName":"연료가스이송/취급","concept":"C-SLIP_TRIP-OPENING_ROOF-MAINTENANCE","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00875","processName":"WATER이송/취급","concept":"C-ASPHYXIA-PRESSURE_VESSEL-MAINTENANCE","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00875","processName":"WATER이송/취급","concept":"C-BURN-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00875","processName":"WATER이송/취급","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00875","processName":"WATER이송/취급","concept":"C-FALL_HEIGHT-STAIR_FLOOR-GENERAL","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00875","processName":"WATER이송/취급","concept":"C-NOISE-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00875","processName":"WATER이송/취급","concept":"C-SLIP_TRIP-STAIR_FLOOR-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00876","processName":"발전설비","concept":"C-ELECTRIC-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00876","processName":"발전설비","concept":"C-ELECTRIC-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00876","processName":"발전설비","concept":"C-ELECTRIC-NONE-ASSEMBLY","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00876","processName":"발전설비","concept":"C-FIRE_EXPLOSION-HAND_TOOL-MAINTENANCE","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00876","processName":"발전설비","concept":"C-FIRE_EXPLOSION-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00876","processName":"발전설비","concept":"C-OVERTURN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00876","processName":"발전설비","concept":"C-SLIP_TRIP-OPENING_ROOF-MAINTENANCE","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00877","processName":"열교환/공급","concept":"C-BURN-HOT_SURFACE-OPERATION","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00877","processName":"열교환/공급","concept":"C-COLLISION-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00877","processName":"열교환/공급","concept":"C-COLLISION-PRESSURE_VESSEL-MAINTENANCE","libraryVersion":1}
+{"industry":"30001","industryName":"전기업","process":"T00877","processName":"열교환/공급","concept":"C-SLIP_TRIP-OPENING_ROOF-MAINTENANCE","libraryVersion":1}
+{"industry":"30002","industryName":"가스업","process":"T00878","processName":"생산/가공","concept":"C-CHEMICAL-WELDING-HOT_WORK","libraryVersion":1}
+{"industry":"30002","industryName":"가스업","process":"T00878","processName":"생산/가공","concept":"C-FIRE_EXPLOSION-HOT_SURFACE-CUTTING","libraryVersion":1}
+{"industry":"30002","industryName":"가스업","process":"T00878","processName":"생산/가공","concept":"C-FIRE_EXPLOSION-NONE-CUTTING","libraryVersion":1}
+{"industry":"30002","industryName":"가스업","process":"T00878","processName":"생산/가공","concept":"C-NOISE-NONE-GENERAL","libraryVersion":1}
+{"industry":"30002","industryName":"가스업","process":"T00879","processName":"수송","concept":"C-ASPHYXIA-CHEM_SUBST-GENERAL","libraryVersion":1}
+{"industry":"30002","industryName":"가스업","process":"T00879","processName":"수송","concept":"C-BURN-HOT_SURFACE-GENERAL","libraryVersion":1}
+{"industry":"30002","industryName":"가스업","process":"T00879","processName":"수송","concept":"C-FIRE_EXPLOSION-HOT_SURFACE-CUTTING","libraryVersion":1}
+{"industry":"30002","industryName":"가스업","process":"T00880","processName":"형성","concept":"C-BURN-PRESSURE_VESSEL-GENERAL","libraryVersion":1}
+{"industry":"30002","industryName":"가스업","process":"T00880","processName":"형성","concept":"C-FIRE_EXPLOSION-HOT_SURFACE-CUTTING","libraryVersion":1}
+{"industry":"30002","industryName":"가스업","process":"T00880","processName":"형성","concept":"C-VISUAL-ENVIRONMENT-GENERAL","libraryVersion":1}
+{"industry":"30002","industryName":"가스업","process":"T00881","processName":"방출","concept":"C-FIRE_EXPLOSION-HOT_SURFACE-CUTTING","libraryVersion":1}
+{"industry":"30002","industryName":"가스업","process":"T00881","processName":"방출","concept":"C-SLIP_TRIP-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T00882","processName":"취수/착수","concept":"C-CAUGHT_IN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T00882","processName":"취수/착수","concept":"C-COLLISION-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T00882","processName":"취수/착수","concept":"C-HUMAN_ERROR-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T00882","processName":"취수/착수","concept":"C-NOISE-MIXER_CRUSHER-GENERAL","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T00882","processName":"취수/착수","concept":"C-SLIP_TRIP-NONE-GENERAL","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T00883","processName":"혼화/응집","concept":"C-COLLISION-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T00883","processName":"혼화/응집","concept":"C-HUMAN_ERROR-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T00883","processName":"혼화/응집","concept":"C-SLIP_TRIP-NONE-GENERAL","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T00884","processName":"침전/여과","concept":"C-COLLISION-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T00884","processName":"침전/여과","concept":"C-HUMAN_ERROR-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T00884","processName":"침전/여과","concept":"C-SLIP_TRIP-NONE-GENERAL","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T00885","processName":"소독","concept":"C-COLLISION-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T00885","processName":"소독","concept":"C-SLIP_TRIP-NONE-GENERAL","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T00886","processName":"정수/배수","concept":"C-COLLISION-MACHINE-OPERATION","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T00886","processName":"정수/배수","concept":"C-HUMAN_ERROR-OPENING_ROOF-GENERAL","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T00886","processName":"정수/배수","concept":"C-SLIP_TRIP-NONE-GENERAL","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T03716","processName":"포장 절단 작업","concept":"C-CAUGHT_IN-NONE-CUTTING","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T03716","processName":"포장 절단 작업","concept":"C-COLLISION-STAIR_FLOOR-CUTTING","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T03716","processName":"포장 절단 작업","concept":"C-CUT-NONE-CUTTING","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T03717","processName":"건설기계 및 자재반입","concept":"C-ORGANIZATIONAL-FORKLIFT-OPERATION","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T03717","processName":"건설기계 및 자재반입","concept":"C-OVERTURN-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T03717","processName":"건설기계 및 자재반입","concept":"C-SLIP_TRIP-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T03718","processName":"지반 굴착작업 및 흙막이 설치","concept":"C-FALL_HEIGHT-OPENING_ROOF-EXCAVATION_WORK","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T03718","processName":"지반 굴착작업 및 흙막이 설치","concept":"C-OVERTURN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T03718","processName":"지반 굴착작업 및 흙막이 설치","concept":"C-SLIP_TRIP-NONE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T03718","processName":"지반 굴착작업 및 흙막이 설치","concept":"C-SLIP_TRIP-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T03718","processName":"지반 굴착작업 및 흙막이 설치","concept":"C-THERMAL_ENV-EXCAVATION-ASSEMBLY","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T03719","processName":"맨홀 및 관 부설","concept":"C-CAUGHT_IN-NONE-CUTTING","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T03719","processName":"맨홀 및 관 부설","concept":"C-COLLISION-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T03719","processName":"맨홀 및 관 부설","concept":"C-OVERTURN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T03719","processName":"맨홀 및 관 부설","concept":"C-SLIP_TRIP-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T03720","processName":"노반(복도, 포장복구) 공사 및 뒷정리","concept":"C-COLLISION-MACHINE-GENERAL","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T03720","processName":"노반(복도, 포장복구) 공사 및 뒷정리","concept":"C-OVERTURN-MACHINE-ASSEMBLY","libraryVersion":1}
+{"industry":"30003","industryName":"수도사업","process":"T03720","processName":"노반(복도, 포장복구) 공사 및 뒷정리","concept":"C-SLIP_TRIP-VEHICLE-MATERIAL_HANDLING","libraryVersion":1}

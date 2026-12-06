@@ -1,0 +1,5 @@
+{"batch":"service","industries":57,"pairs":1716,"pending":0,"chunks":0,"keyDigest":"fc5052e373cf1d8f5ffca2452f64e5940158973bd8321454c567eeee2df71130"}
+{"batch":"manufacturing","industries":135,"pairs":14319,"pending":14319,"chunks":10,"keyDigest":"887c8db445c46b5805abe8e1efdd888fdf3b32157d0c665e5dd1e1cc163bfe3a"}
+{"batch":"construction","industries":52,"pairs":1247,"pending":1247,"chunks":1,"keyDigest":"19aadc295310d1d276dcfb213606af72f91c414e2ed786abaebef688ee685a46"}
+{"batch":"others","industries":3,"pairs":69,"pending":69,"chunks":1,"keyDigest":"de138a1ab3ded140ca4f8e174dfee06a6aca269bca25635b17a7bdf96a6c91ba"}
+{"batch":"agri_mining","industries":35,"pairs":1006,"pending":1006,"chunks":1,"keyDigest":"1ec8d3156690ec8b02837db02526f2246c3691f8c9d6e8e005cede2cb3e74072"}

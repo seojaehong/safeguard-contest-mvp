@@ -1,0 +1,13 @@
+{
+  "batch": "others",
+  "industries": [
+    "30001",
+    "30002",
+    "30003"
+  ],
+  "processes": 18,
+  "pairs": 69,
+  "inherited": 0,
+  "inheritedSentenceProcesses": [],
+  "keyDigest": "de138a1ab3ded140ca4f8e174dfee06a6aca269bca25635b17a7bdf96a6c91ba"
+}

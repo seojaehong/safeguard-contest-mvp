@@ -1,0 +1,13 @@
+
+> safeclaw@0.1.0 test
+> vitest run tests\first-time-industry-ui.test.ts tests\first-time-industry-search.test.ts tests\first-time-fit-batches.test.ts tests\risk-first-time-industry-catalog.test.ts tests\risk-first-time-custom-job.test.ts tests\risk-first-time-recommended.test.ts tests\risk-first-time-industry-draft.test.ts tests\risk-first-time-restaurant-sentences.test.ts tests\risk-v0-first-time-draft.test.ts tests\risk-v0-first-time-create.test.ts tests\risk-v0-first-time-export.test.ts tests\risk-v0-first-time-questions.test.ts tests\risk-v0-first-time-workplace.test.ts
+
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-ftui
+
+
+ Test Files  13 passed (13)
+      Tests  105 passed (105)
+   Start at  18:34:33
+   Duration  10.86s (transform 14.20s, setup 0ms, import 22.29s, tests 16.63s, environment 2ms)
+

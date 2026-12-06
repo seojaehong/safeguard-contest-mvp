@@ -13,7 +13,8 @@ export async function firstTimeResult(out) {
     ...["restaurant", "service", "all"].map(scope => readJson(path.join(out, `repro-${scope}.json`))),
     readJson(path.join(evidence, "service-fit-before.json")), readJson(fitTable)
   ]);
-  const pairs = table.pairs.filter(p => p.judgedBy === "gpt-6.2-astra" && p.judgedAt === "2026-12-06");
+  const serviceIds = new Set(service.reports.map(r => r.business));
+  const pairs = table.pairs.filter(p => serviceIds.has(p.industry) && p.judgedBy === "gpt-6.2-astra" && p.judgedAt === "2026-12-06");
   const fit = pairs.filter(p => p.fit).length;
   const replaced = pairs.filter(p => !p.fit && p.sentence).length;
   const fieldChecks = pairs.length - fit - replaced;

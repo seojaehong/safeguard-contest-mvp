@@ -1,0 +1,16 @@
+
+> safeclaw@0.1.0 audit:frontend-consistency
+> node ./scripts/frontend_consistency_audit.mjs
+
+{
+  "outputPath": "evaluation\\first-time-all-industries\\batches\\frontend-audit.json",
+  "status": "pass",
+  "counts": {
+    "pageFiles": 39,
+    "componentFiles": 45,
+    "cssLines": 25179,
+    "importantDeclarations": 0
+  },
+  "coverageIssues": 0,
+  "violationCount": 0
+}
