@@ -1,5 +1,5 @@
 // 「처음 만들어요」 화면 선택지 — 우리 이름만(공정 코드 없음). 화면 번들에 실어도 된다.
-// 서버의 질문 목록(draft.ts RESTAURANT_QSET)은 이름을 여기서 가져간다 — 두 곳이 어긋나지 않게.
+// The server reuses these restaurant job labels in the industry catalog.
 export const FIRST_TIME_BUSINESSES = [
   { id: "korean", label: "한식 음식점" },
   { id: "chinese", label: "중식 음식점" },
@@ -18,7 +18,3 @@ export const FIRST_TIME_JOBS = [
 
 export type FirstTimeBusinessId = (typeof FIRST_TIME_BUSINESSES)[number]["id"];
 export type FirstTimeJobId = (typeof FIRST_TIME_JOBS)[number]["id"];
-
-export function jobLabel(id: FirstTimeJobId): string {
-  return FIRST_TIME_JOBS.find((j) => j.id === id)?.label ?? "";
-}

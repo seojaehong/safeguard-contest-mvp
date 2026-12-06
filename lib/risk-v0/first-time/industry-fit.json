@@ -1,87 +1,111 @@
 {
-  "version": "restaurant-fit-2026-12-01b",
-  "note": "음식점 일 × 라이브러리 개념 적합 판정. 운영 DB(2026-12-01)에서 음식점 공정 코드(T07278~T07291)에 걸린 64쌍을 전수로 봤다. fit=false 인 쌍은 문장·대책·법령을 싣지 않고 「일 중 위험 이름 — 현장 확인」 행으로 바꾼다. 여기 없는 쌍은 맞는 것으로 본다. sentence 가 있는 쌍은 라이브러리 원문 대신 그 음식점 문장(위험요인·대책·중대성·법령)을 싣는다(261201 재홍님 B안).",
+  "version": "industry-fit-2026-12-06",
+  "reviewedProcessAliases": [
+    { "industry": "91002", "sourceDefinition": "other" }
+  ],
+  "unreviewed": {
+    "default": "field-check",
+    "groups": {
+      "restaurant": "use-library"
+    }
+  },
   "pairs": [
     {
+      "industry": "restaurant",
       "job": "cooking",
       "concept": "C-BURN-HOT_SURFACE-COOKING",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "cooking",
       "concept": "C-BURN-NONE-COOKING",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "cooking",
       "concept": "C-ELECTRIC-ELECTRICAL-COOKING",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "cooking",
       "concept": "C-FIRE_EXPLOSION-HOT_SURFACE-COOKING",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "cooking",
       "concept": "C-FIRE_EXPLOSION-MACHINE-MAINTENANCE",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "cooking",
       "concept": "C-FIRE_EXPLOSION-NONE-COOKING",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "cooking",
       "concept": "C-FIRE_EXPLOSION-NONE-MAINTENANCE",
       "fit": false,
       "why": "인화성 증기가 남은 설비 보수"
     },
     {
+      "industry": "restaurant",
       "job": "cooking",
       "concept": "C-FIRE_EXPLOSION-NONE-OPERATION",
       "fit": false,
       "why": "환기 안 되는 곳에서 장비 연료 주입"
     },
     {
+      "industry": "restaurant",
       "job": "cooking",
       "concept": "C-MSD-NONE-COOKING",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "cooking",
       "concept": "C-OTHER-ELECTRICAL-OPERATION",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "cooking",
       "concept": "C-OTHER-NONE-COOKING",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "cooking",
       "concept": "C-SLIP_TRIP-NONE-COOKING",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "cooking",
       "concept": "C-STRUCK_FALLING-NONE-COOKING",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "delivery",
       "concept": "C-BURN-HOT_SURFACE-GENERAL",
       "fit": false,
       "why": "가열 중인 솥 옮겨 붓기(조리)"
     },
     {
+      "industry": "restaurant",
       "job": "delivery",
       "concept": "C-BURN-NONE-GENERAL",
       "fit": false,
       "why": "알루미늄 용탕"
     },
     {
+      "industry": "restaurant",
       "job": "delivery",
       "concept": "C-CUT-NONE-GENERAL",
       "fit": false,
@@ -98,76 +122,89 @@
       }
     },
     {
+      "industry": "restaurant",
       "job": "delivery",
       "concept": "C-MSD-NONE-DRIVING",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "delivery",
       "concept": "C-PSYCHOSOCIAL-PERSON-CUSTOMER_SERVICE",
       "fit": false,
       "why": "상담 창구 민원인"
     },
     {
+      "industry": "restaurant",
       "job": "delivery",
       "concept": "C-SLIP_TRIP-NONE-DRIVING",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "delivery",
       "concept": "C-TRAFFIC-NONE-GENERAL",
       "fit": false,
       "why": "택배 집하장 후진 차량"
     },
     {
+      "industry": "restaurant",
       "job": "prep",
       "concept": "C-CAUGHT_IN-NONE-GENERAL",
       "fit": false,
       "why": "윈치 드럼"
     },
     {
+      "industry": "restaurant",
       "job": "prep",
       "concept": "C-CUT-HAND_TOOL-GENERAL",
       "fit": false,
       "why": "가죽 다듬기"
     },
     {
+      "industry": "restaurant",
       "job": "prep",
       "concept": "C-CUT-NONE-CUTTING",
       "fit": false,
       "why": "포장재·원단 절단"
     },
     {
+      "industry": "restaurant",
       "job": "prep",
       "concept": "C-CUT-NONE-GENERAL",
       "fit": false,
       "why": "원자재 철제 밴드"
     },
     {
+      "industry": "restaurant",
       "job": "prep",
       "concept": "C-ELECTRIC-NONE-GENERAL",
       "fit": false,
       "why": "배수 펌프"
     },
     {
+      "industry": "restaurant",
       "job": "prep",
       "concept": "C-MSD-NONE-GENERAL",
       "fit": false,
       "why": "부품 상자"
     },
     {
+      "industry": "restaurant",
       "job": "prep",
       "concept": "C-SLIP_TRIP-HEAVY_LOAD-MATERIAL_HANDLING",
       "fit": false,
       "why": "가설 통로"
     },
     {
+      "industry": "restaurant",
       "job": "prep",
       "concept": "C-SLIP_TRIP-STAIR_FLOOR-GENERAL",
       "fit": false,
       "why": "식자재 창고 입구(보관 문장)"
     },
     {
+      "industry": "restaurant",
       "job": "prep",
       "concept": "C-STRUCK_FALLING-HEAVY_LOAD-GENERAL",
       "fit": false,
@@ -190,57 +227,67 @@
       }
     },
     {
+      "industry": "restaurant",
       "job": "serving",
       "concept": "C-BURN-HOT_SURFACE-GENERAL",
       "fit": false,
       "why": "가열 중인 솥 옮겨 붓기(조리)"
     },
     {
+      "industry": "restaurant",
       "job": "serving",
       "concept": "C-BURN-NONE-GENERAL",
       "fit": false,
       "why": "알루미늄 용탕"
     },
     {
+      "industry": "restaurant",
       "job": "serving",
       "concept": "C-BURN-NONE-MATERIAL_HANDLING",
       "fit": false,
       "why": "산·알칼리 시약"
     },
     {
+      "industry": "restaurant",
       "job": "serving",
       "concept": "C-COLLISION-PERSON-CUSTOMER_SERVICE",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "serving",
       "concept": "C-COLLISION-STAIR_FLOOR-GENERAL",
       "fit": false,
       "why": "원료 창고 손수레"
     },
     {
+      "industry": "restaurant",
       "job": "serving",
       "concept": "C-CUT-NONE-GENERAL",
       "fit": false,
       "why": "원자재 철제 밴드"
     },
     {
+      "industry": "restaurant",
       "job": "serving",
       "concept": "C-MSD-NONE-GENERAL",
       "fit": false,
       "why": "부품 상자"
     },
     {
+      "industry": "restaurant",
       "job": "serving",
       "concept": "C-OTHER-STAIR_FLOOR-GENERAL",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "serving",
       "concept": "C-PSYCHOSOCIAL-NONE-GENERAL",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "serving",
       "concept": "C-PSYCHOSOCIAL-PERSON-CUSTOMER_SERVICE",
       "fit": false,
@@ -263,11 +310,13 @@
       }
     },
     {
+      "industry": "restaurant",
       "job": "serving",
       "concept": "C-SLIP_TRIP-PERSON-CUSTOMER_SERVICE",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "serving",
       "concept": "C-SLIP_TRIP-STAIR_FLOOR-GENERAL",
       "fit": false,
@@ -290,130 +339,153 @@
       }
     },
     {
+      "industry": "restaurant",
       "job": "storage",
       "concept": "C-COLLISION-STAIR_FLOOR-GENERAL",
       "fit": false,
       "why": "원료 창고 손수레"
     },
     {
+      "industry": "restaurant",
       "job": "storage",
       "concept": "C-COLLISION-STRUCTURE-GENERAL",
       "fit": false,
       "why": "파일 더미·지게차"
     },
     {
+      "industry": "restaurant",
       "job": "storage",
       "concept": "C-FALL_HEIGHT-LIFT-GENERAL",
       "fit": false,
       "why": "곤돌라·리프트"
     },
     {
+      "industry": "restaurant",
       "job": "storage",
       "concept": "C-MSD-HEAVY_LOAD-GENERAL",
       "fit": false,
       "why": "원료 포대(제조 문장)"
     },
     {
+      "industry": "restaurant",
       "job": "storage",
       "concept": "C-OTHER-STRUCTURE-GENERAL",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "storage",
       "concept": "C-SLIP_TRIP-STAIR_FLOOR-GENERAL",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "storage",
       "concept": "C-STRUCK_FALLING-STRUCTURE-MATERIAL_HANDLING",
       "fit": false,
       "why": "원목 묶음"
     },
     {
+      "industry": "restaurant",
       "job": "storage",
       "concept": "C-VISUAL-STRUCTURE-GENERAL",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "washing",
       "concept": "C-BIOLOGICAL-NONE-CHEM_HANDLING",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "washing",
       "concept": "C-BURN-CHEM_SUBST-CHEM_HANDLING",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "washing",
       "concept": "C-BURN-HOT_SURFACE-CHEM_HANDLING",
       "fit": false,
       "why": "주조 용탕"
     },
     {
+      "industry": "restaurant",
       "job": "washing",
       "concept": "C-CUT-HAND_TOOL-CHEM_HANDLING",
       "fit": false,
       "why": "세척 탱크 찌꺼기·드라이버"
     },
     {
+      "industry": "restaurant",
       "job": "washing",
       "concept": "C-CUT-NONE-CHEM_HANDLING",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "washing",
       "concept": "C-ELECTRIC-ELECTRICAL-CHEM_HANDLING",
       "fit": false,
       "why": "가열·건조 설비 히터 단자함"
     },
     {
+      "industry": "restaurant",
       "job": "washing",
       "concept": "C-MSD-NONE-CHEM_HANDLING",
       "fit": false,
       "why": "염료·약품 통"
     },
     {
+      "industry": "restaurant",
       "job": "washing",
       "concept": "C-OTHER-NONE-CHEM_HANDLING",
       "fit": false,
       "why": "그라우팅 약액"
     },
     {
+      "industry": "restaurant",
       "job": "washing",
       "concept": "C-OTHER-STAIR_FLOOR-CHEM_HANDLING",
       "fit": false,
       "why": "계단 청소"
     },
     {
+      "industry": "restaurant",
       "job": "washing",
       "concept": "C-SLIP_TRIP-NONE-CHEM_HANDLING",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "washing",
       "concept": "C-VISUAL-NONE-CHEM_HANDLING",
       "fit": true
     },
     {
+      "industry": "restaurant",
       "job": "waste",
       "concept": "C-COLLISION-VEHICLE-GENERAL",
       "fit": false,
       "why": "덤프트럭"
     },
     {
+      "industry": "restaurant",
       "job": "waste",
       "concept": "C-CUT-NONE-GENERAL",
       "fit": false,
       "why": "원자재 철제 밴드"
     },
     {
+      "industry": "restaurant",
       "job": "waste",
       "concept": "C-MSD-NONE-MATERIAL_HANDLING",
       "fit": false,
       "why": "원자재 입고·검사"
     },
     {
+      "industry": "restaurant",
       "job": "waste",
       "concept": "C-OTHER-NONE-GENERAL",
       "fit": false,

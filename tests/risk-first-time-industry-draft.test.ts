@@ -1,0 +1,76 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { buildFirstTimeDraft } from "@/lib/risk-v0/first-time/draft";
+import type { HazardSuggestion } from "@/lib/risk-v0/hazard-suggest";
+
+function item(id: string, label: string): HazardSuggestion {
+  return {
+    id, source: "library", hazard: `원문 ${id}`, measures: ["대책 하나", "대책 둘"],
+    harm: { code: "TEST", label }, agent: null, task: null, hazardGroup: null,
+    severity: 3, legalBasis: [{ law: "시험 법", article: "제3조", title: "시험 조문" }],
+    sources: [], status: "published", statusLabel: null, restricted: null, weight: 1, libraryVersion: 7
+  };
+}
+
+const fixture = new Map<string, HazardSuggestion[]>([
+  ["T07285", [item("C-DEMO", "넘어짐"), item("C-FALL_HEIGHT-LIFT-GENERAL", "떨어짐")]],
+  ["T07278", [item("C-DEMO", "넘어짐"), item("C-DEMO-CHINESE", "베임")]],
+  ["T07286", [item("C-STRUCK_FALLING-HEAVY_LOAD-GENERAL", "물체에 맞음")]],
+  ["T07279", [item("C-STRUCK_FALLING-HEAVY_LOAD-GENERAL", "물체에 맞음")]]
+]);
+
+describe("고정 표본으로 비교한 구판 음식점 전체 행", () => {
+  it.each([
+    ["korean", "314dce4da7878190dfcef45cd93518ec2a8da765ff0e08b34ec6f63f7b084028"], ["chinese", "3bbc47e4e1174453521fb856bdd0eb28a0162ca9c1a34604baa6f166b12c9c76"], ["other", "cf2b6f572957cf76d701f23ff30c6dff321e2b5938504ec55cc3ad151a70b35d"]
+  ])("%s 행 순서, 필드, 질문, 추천 이유, 출처가 구판과 바이트 단위로 같다", (business, hash) => {
+    const draft = buildFirstTimeDraft({ business, jobs: [], presence: { "storage:C-DEMO": "yes" } }, fixture);
+    // The release identifier is the only intentional difference from the baseline.
+    const bytes = JSON.stringify(draft.rows, (key, value: unknown) => key === "qsetVersion" ? "qset-restaurant-v2" : value);
+    expect(createHash("sha256").update(bytes).digest("hex")).toBe(hash);
+  });
+});
+
+const industry = { id: "90001", jobs: [{ id: "T00001", label: "고객 안내", procCodes: ["T00001"] }] };
+const unreviewed = new Map([["T00001", [item("C-DEMO", "넘어짐"), item("C-SAME-HARM", "넘어짐"), item("C-OTHER", "기타")]]]);
+
+it("같은 개념의 검수 여부가 공정마다 달라도 같은 중립 질문을 쓰고 관련 사물·일을 구분한다", () => {
+  const def = { id: "91002", jobs: ["T07286", "T00001"].map(id => ({ id, label: id, procCodes: [id] })) };
+  const suggestion = { ...item("C-STRUCK_FALLING-HEAVY_LOAD-GENERAL", "물체에 맞음"),
+    agent: { code: "HEAVY_LOAD", label: "중량물" }, task: { code: "GENERAL", label: "일반" } };
+  const rows = buildFirstTimeDraft({ business: def.id, jobs: [], presence: {} },
+    new Map(def.jobs.map(job => [job.id, [suggestion]])), def).rows;
+  expect(rows[0].fields.hazard).not.toBe(rows[1].fields.hazard);
+  expect(rows[0].question).toEqual(rows[1].question);
+  expect(rows[0].question.text).toContain("중량물");
+  expect(rows[0].question.text).toContain("물체에 맞음");
+  expect(rows[0].question.text).not.toContain("일반");
+});
+
+it("91002의 검수한 음식점 공정과 개념만 기존 판정을 재사용한다", () => {
+  const def = { id: "91002", jobs: [{ id: "T07286", label: "다듬기", procCodes: ["T07286"] }] };
+  const concept = "C-STRUCK_FALLING-HEAVY_LOAD-GENERAL";
+  const rows = buildFirstTimeDraft({ business: def.id, jobs: [], presence: {} },
+    new Map([["T07286", [item(concept, "물체에 맞음"), item("C-DEMO", "넘어짐")]]]), def).rows;
+  expect(rows[0].fields.hazard).toBe(buildFirstTimeDraft({ business: "korean", jobs: ["prep"], presence: {} }, fixture).rows[0].fields.hazard);
+  expect(rows[0].recommended).toBeDefined();
+  expect(rows[1].fields.controlMeasure).toBeUndefined();
+});
+
+it("서비스업의 미판정 개념마다 확인 행을 남기고 원문의 대책·법·추천값을 보류한다", () => {
+  const answers = { business: industry.id, jobs: [], presence: { "T00001:C-DEMO": "yes" as const } };
+  const first = buildFirstTimeDraft(answers, unreviewed, industry);
+  const second = buildFirstTimeDraft(answers, unreviewed, industry);
+  expect(JSON.stringify(first)).toBe(JSON.stringify(second));
+  expect(first.rows.map((r) => r.conceptId)).toEqual(["C-DEMO", "C-SAME-HARM", "C-OTHER"]);
+  for (const row of first.rows) {
+    expect(row.needsCheck).toBe(true);
+    expect(row.fields.hazard).toContain("현장");
+    expect(row.fields.hazard).not.toContain("원문");
+    expect(row.fields.controlMeasure).toBeUndefined();
+    expect(row.fields.legalRequirement).toBeUndefined();
+    expect(row.recommended).toBeUndefined();
+    expect(row.origin.libraryVersion).toBeNull();
+    expect(row.origin.fieldCheck).toBe(true);
+  }
+  expect(first.rows[0].origin).toMatchObject({ business: industry.id, jobId: "T00001", answered: true, presence: "yes" });
+});

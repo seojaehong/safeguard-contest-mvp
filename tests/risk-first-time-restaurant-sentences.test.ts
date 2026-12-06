@@ -1,7 +1,9 @@
+import { restaurantDefinition } from "@/lib/risk-v0/first-time/industries";
+import { resolveFit } from "@/lib/risk-v0/first-time/fit";
 import { describe, expect, it } from "vitest";
-import { buildFirstTimeDraft, isRestaurantUnfit, procCodesFor, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/draft";
+import { buildFirstTimeDraft, procCodesFor, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/draft";
 import type { HazardSuggestion } from "@/lib/risk-v0/hazard-suggest";
-import restaurantFit from "@/lib/risk-v0/first-time/restaurant-fit.json";
+import fitData from "@/lib/risk-v0/first-time/industry-fit.json";
 
 // 261201 — 운영 「처음 만들어요」에서 문장이 비어 「현장에서 확인」으로 남던 4쌍에 음식점 문장을 싣는다(운영 DB 변경 없음).
 const TARGETS = [
@@ -21,7 +23,7 @@ function item(id: string, harm: string): HazardSuggestion {
 describe("음식점 전용 문장 — 「현장에서 확인」 4쌍", () => {
   it("4쌍은 표에 음식점 문장(위험요인·대책 3개·중대성)을 가진다", () => {
     for (const [job, concept] of TARGETS) {
-      const pair = restaurantFit.pairs.find((p) => p.job === job && p.concept === concept) as { sentence?: { hazard: string; measures: string[]; severity: number } } | undefined;
+      const pair = fitData.pairs.filter((p) => p.industry === "restaurant").find((p) => p.job === job && p.concept === concept) as { sentence?: { hazard: string; measures: string[]; severity: number } } | undefined;
       expect(pair?.sentence?.hazard.length).toBeGreaterThan(10);
       expect(pair?.sentence?.measures).toHaveLength(3);
       expect([1, 2, 3, 4]).toContain(pair?.sentence?.severity);
@@ -34,7 +36,7 @@ describe("음식점 전용 문장 — 「현장에서 확인」 4쌍", () => {
       const answers: FirstTimeAnswers = { business: "korean", jobs: [job], presence: {} };
       const draft = buildFirstTimeDraft(answers, byProc);
       const row = draft.rows.find((r) => r.conceptId === concept);
-      expect(isRestaurantUnfit(job, concept)).toBe(false);
+      expect(resolveFit(restaurantDefinition("korean")!, job, item(concept, harm)).useSentence).toBe(true);
       expect(row?.fields.hazard).not.toContain("공장 문장");
       expect(row?.fields.hazard).not.toContain("현장에서 확인");
       expect(row?.fields.controlMeasure?.split("\n")).toHaveLength(3);

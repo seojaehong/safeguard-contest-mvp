@@ -1,0 +1,228 @@
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-firsttime
+
+ ❯ tests/risk-v0-first-time-create.test.ts (17 tests | 2 failed) 51ms
+     × 일반업종에서 400개를 넘는 유효한 답을 받고 기존 음식점 상한은 유지한다 9ms
+     × 미판정 개념에 있어요를 눌러도 원장을 다시 읽으면 현장 확인 항목이다 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/risk-v0-first-time-create.test.ts > 일반업종 현장 확인과 답 크기 > 일반업종에서 400개를 넘는 유효한 답을 받고 기존 음식점 상한은 유지한다
+LedgerServiceError: 답이 너무 많다
+ ❯ bad lib/risk-v0/first-time/create.ts:14:9
+     12|
+     13| function bad(message: string): never {
+     14|   throw new LedgerServiceError(400, "BAD_INPUT", message);
+       |         ^
+     15| }
+     16|
+ ❯ parseFirstTimeAnswers lib/risk-v0/first-time/create.ts:32:37
+ ❯ tests/risk-v0-first-time-create.test.ts:251:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/risk-v0-first-time-create.test.ts > 일반업종 현장 확인과 답 크기 > 미판정 개념에 있어요를 눌러도 원장을 다시 읽으면 현장 확인 항목이다
+AssertionError: expected [ { ruleId: 'RQ-C01', …(4) }, …(10) ] to deep equally contain ObjectContaining{…}
+
+- Expected:
+ObjectContaining {
+  "ruleId": "RQ-R14",
+  "target": ObjectContaining {
+    "assessmentId": "a63b9639-0404-4b33-a3f5-d43c7331514f",
+  },
+}
+
++ Received:
+[
+  {
+    "basis": [
+      {
+        "quote": "실시 시기·담당자 / 참여 근로자·근로자대표 / 제37조의3제2호 사항",
+        "ref": "산업안전보건법 시행규칙 제37조의4제1항",
+      },
+    ],
+    "level": "required",
+    "message": "위험성평가 실시 시기가 비어 있습니다. 확인 필요",
+    "ruleId": "RQ-C01",
+    "target": {
+      "kind": "cycle",
+    },
+  },
+  {
+    "basis": [
+      {
+        "quote": "실시 시기·담당자 / 참여 근로자·근로자대표 / 제37조의3제2호 사항",
+        "ref": "산업안전보건법 시행규칙 제37조의4제1항",
+      },
+    ],
+    "level": "required",
+    "message": "위험성평가 담당자가 비어 있습니다. 확인 필요",
+    "ruleId": "RQ-C02",
+    "target": {
+      "kind": "cycle",
+    },
+  },
+  {
+    "basis": [],
+    "level": "warning",
+    "message": "비정형 작업으로 표시한 행이 없습니다. 청소·수리처럼 평소와 다른 작업이 있는지 확인 필요",
+    "ruleId": "RQ-C04",
+    "target": {
+      "kind": "cycle",
+    },
+  },
+  {
+    "basis": [
+      {
+        "quote": "실시 시기·담당자 / 참여 근로자·근로자대표 / 제37조의3제2호 사항",
+        "ref": "산업안전보건법 시행규칙 제37조의4제1항",
+      },
+      {
+        "quote": "①유해·위험요인 파악 ②위험성 결정 ③개선대책 수립 ④이행 후 허용 수준 확인 — 네 단계에 실제 종사 근로자 참여",
+        "ref": "고용노동부고시 제2026-73호 제6조",
+      },
+    ],
+    "level": "required",
+    "message": "근로자 참여 기록이 없습니다. 확인 필요",
+    "ruleId": "RQ-P01",
+    "target": {
+      "kind": "cycle",
+    },
+  },
+  {
+    "basis": [
+      {
+        "quote": "실시 전: 일정",
+        "ref": "산업안전보건법 시행규칙 제37조의3",
+      },
+      {
+        "quote": "교육·설명회·게시·문서·작업 전 회의·전자적 방법·그 밖에 입증 가능한 방법 중 하나 이상",
+        "ref": "고용노동부고시 제2026-73호 제17조",
+      },
+    ],
+    "level": "warning",
+    "message": "실시 전 공유(일정) 기록이 없습니다. 확인 필요",
+    "ruleId": "RQ-S01",
+    "target": {
+      "kind": "cycle",
+    },
+  },
+  {
+    "basis": [
+      {
+        "quote": "실시 후: 파악한 요인·위험성 결정·개선대책 수립 내용 및 이행 결과",
+        "ref": "산업안전보건법 시행규칙 제37조의3",
+      },
+      {
+        "quote": "교육·설명회·게시·문서·작업 전 회의·전자적 방법·그 밖에 입증 가능한 방법 중 하나 이상",
+        "ref": "고용노동부고시 제2026-73호 제17조",
+      },
+    ],
+    "level": "warning",
+    "message": "실시 후 공유(결과) 기록이 없습니다. 확인 필요",
+    "ruleId": "RQ-S02",
+    "target": {
+      "kind": "cycle",
+    },
+  },
+  {
+    "basis": [
+      {
+        "quote": "② 신규 채용·작업 변경 근로자는 작업 시작 전",
+        "ref": "고용노동부고시 제2026-73호 제17조②",
+      },
+    ],
+    "level": "warning",
+    "message": "신규 채용·작업 변경 근로자에 대한 공유 기록이 없습니다(해당자가 없으면 무시). 확인 필요",
+    "ruleId": "RQ-S03",
+    "target": {
+      "kind": "cycle",
+    },
+  },
+  {
+    "basis": [
+      {
+        "quote": "실시 시기·담당자 / 참여 근로자·근로자대표 / 제37조의3제2호 사항",
+        "ref": "산업안전보건법 시행규칙 제37조의4제1항",
+      },
+      {
+        "quote": "실시 후: 파악한 요인·위험성 결정·개선대책 수립 내용 및 이행 결과",
+        "ref": "산업안전보건법 시행규칙 제37조의3",
+      },
+    ],
+    "field": "riskLevel",
+    "level": "required",
+    "message": "추가한 행: 위험성 수준(결정 결과)이 비어 있습니다. 확인 필요",
+    "ruleId": "RQ-R01",
+    "target": {
+      "anchorRow": null,
+      "assessmentId": "a63b9639-0404-4b33-a3f5-d43c7331514f",
+      "hazardId": null,
+      "kind": "row",
+    },
+  },
+  {
+    "basis": [],
+    "field": "task",
+    "level": "warning",
+    "message": "추가한 행의 작업 칸이 비어 있습니다. 분류 확인 필요",
+    "ruleId": "RQ-R15",
+    "target": {
+      "anchorRow": null,
+      "assessmentId": "a63b9639-0404-4b33-a3f5-d43c7331514f",
+      "hazardId": null,
+      "kind": "row",
+    },
+  },
+  {
+    "basis": [],
+    "level": "warning",
+    "message": "추가한 행: 허용 가능 여부가 정해지지 않았습니다. 확인 필요",
+    "ruleId": "RQ-R09",
+    "target": {
+      "anchorRow": null,
+      "assessmentId": "a63b9639-0404-4b33-a3f5-d43c7331514f",
+      "hazardId": null,
+      "kind": "row",
+    },
+  },
+  {
+    "basis": [
+      {
+        "quote": "실시 시기·담당자 / 참여 근로자·근로자대표 / 제37조의3제2호 사항",
+        "ref": "산업안전보건법 시행규칙 제37조의4제1항",
+      },
+      {
+        "quote": "실시 후: 파악한 요인·위험성 결정·개선대책 수립 내용 및 이행 결과",
+        "ref": "산업안전보건법 시행규칙 제37조의3",
+      },
+    ],
+    "field": "controlMeasure",
+    "level": "required",
+    "message": "추가한 행: 허용 가능으로 표시되지 않았는데 감소대책이 없습니다. 확인 필요",
+    "ruleId": "RQ-R02",
+    "target": {
+      "anchorRow": null,
+      "assessmentId": "a63b9639-0404-4b33-a3f5-d43c7331514f",
+      "hazardId": null,
+      "kind": "row",
+    },
+  },
+]
+
+ ❯ tests/risk-v0-first-time-create.test.ts:265:30
+    263|     expect(row.raw_values).toMatchObject({ origin: { fieldCheck: true,…
+    264|     const quality = await service.quality(USER_A, A, out.cycleId);
+    265|     expect(quality.findings).toContainEqual(expect.objectContaining({ …
+       |                              ^
+    266|   });
+    267| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 15 passed (17)
+   Start at  11:12:37
+   Duration  980ms (transform 518ms, setup 0ms, import 667ms, tests 51ms, environment 0ms)
+

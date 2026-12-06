@@ -1,0 +1,78 @@
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-firsttime
+
+ ❯ tests/risk-first-time-industry-draft.test.ts (4 tests | 4 failed) 16ms
+     × korean 행 순서, 필드, 질문, 추천 이유, 출처가 구판과 바이트 단위로 같다 10ms
+     × chinese 행 순서, 필드, 질문, 추천 이유, 출처가 구판과 바이트 단위로 같다 2ms
+     × other 행 순서, 필드, 질문, 추천 이유, 출처가 구판과 바이트 단위로 같다 1ms
+   × 서비스업의 미판정 개념마다 확인 행을 남기고 원문의 대책·법·추천값을 보류한다 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/risk-first-time-industry-draft.test.ts > 고정 표본으로 비교한 구판 음식점 전체 행 > korean 행 순서, 필드, 질문, 추천 이유, 출처가 구판과 바이트 단위로 같다
+AssertionError: expected '314dce4da7878190dfcef45cd93518ec2a8da…' to be 'OLD_KOREAN' // Object.is equality
+
+Expected: "OLD_KOREAN"
+Received: "314dce4da7878190dfcef45cd93518ec2a8da765ff0e08b34ec6f63f7b084028"
+
+ ❯ tests/risk-first-time-industry-draft.test.ts:29:62
+     27|     // The release identifier is the only intentional difference from …
+     28|     const bytes = JSON.stringify(draft.rows, (key, value: unknown) => …
+     29|     expect(createHash("sha256").update(bytes).digest("hex")).toBe(hash…
+       |                                                              ^
+     30|   });
+     31| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/risk-first-time-industry-draft.test.ts > 고정 표본으로 비교한 구판 음식점 전체 행 > chinese 행 순서, 필드, 질문, 추천 이유, 출처가 구판과 바이트 단위로 같다
+AssertionError: expected '3bbc47e4e1174453521fb856bdd0eb28a0162…' to be 'OLD_CHINESE' // Object.is equality
+
+Expected: "OLD_CHINESE"
+Received: "3bbc47e4e1174453521fb856bdd0eb28a0162ca9c1a34604baa6f166b12c9c76"
+
+ ❯ tests/risk-first-time-industry-draft.test.ts:29:62
+     27|     // The release identifier is the only intentional difference from …
+     28|     const bytes = JSON.stringify(draft.rows, (key, value: unknown) => …
+     29|     expect(createHash("sha256").update(bytes).digest("hex")).toBe(hash…
+       |                                                              ^
+     30|   });
+     31| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/risk-first-time-industry-draft.test.ts > 고정 표본으로 비교한 구판 음식점 전체 행 > other 행 순서, 필드, 질문, 추천 이유, 출처가 구판과 바이트 단위로 같다
+AssertionError: expected 'cf2b6f572957cf76d701f23ff30c6dff321e2…' to be 'OLD_OTHER' // Object.is equality
+
+Expected: "OLD_OTHER"
+Received: "cf2b6f572957cf76d701f23ff30c6dff321e2b5938504ec55cc3ad151a70b35d"
+
+ ❯ tests/risk-first-time-industry-draft.test.ts:29:62
+     27|     // The release identifier is the only intentional difference from …
+     28|     const bytes = JSON.stringify(draft.rows, (key, value: unknown) => …
+     29|     expect(createHash("sha256").update(bytes).digest("hex")).toBe(hash…
+       |                                                              ^
+     30|   });
+     31| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/risk-first-time-industry-draft.test.ts > 서비스업의 미판정 개념마다 확인 행을 남기고 원문의 대책·법·추천값을 보류한다
+Error: 모르는 업종 선택지
+ ❯ buildFirstTimeDraft lib/risk-v0/first-time/draft.ts:168:44
+    166|
+    167| export function buildFirstTimeDraft(answers: FirstTimeAnswers, suggest…
+    168|   if (!isBusiness(answers.business)) throw new FirstTimeInputError("모르…
+       |                                            ^
+    169|   const jobs = normalizeJobs(answers.jobs);
+    170|   const rows: DraftRow[] = [];
+ ❯ tests/risk-first-time-industry-draft.test.ts:38:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  11:08:40
+   Duration  847ms (transform 79ms, setup 0ms, import 124ms, tests 16ms, environment 0ms)
+

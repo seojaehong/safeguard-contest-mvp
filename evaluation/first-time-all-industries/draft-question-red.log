@@ -1,0 +1,36 @@
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-firsttime
+
+ ❯ tests/risk-first-time-industry-draft.test.ts (6 tests | 1 failed) 18ms
+   × 같은 개념의 검수 여부가 공정마다 달라도 같은 중립 질문을 쓰고 관련 사물·일을 구분한다 10ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/risk-first-time-industry-draft.test.ts > 같은 개념의 검수 여부가 공정마다 달라도 같은 중립 질문을 쓰고 관련 사물·일을 구분한다
+AssertionError: expected { …(2) } to deeply equal { …(2) }
+
+- Expected
++ Received
+
+  {
+    "group": "C-STRUCK_FALLING-HEAVY_LOAD-GENERAL",
+-   "text": "물체에 맞음 위험",
++   "text": "손질대 위 선반에 올려 둔 양념통·소쿠리·칼꽂이가 떨어져 다듬던 사람의 머리나 손을 맞힘",
+  }
+
+ ❯ tests/risk-first-time-industry-draft.test.ts:43:28
+     41|     new Map(def.jobs.map(job => [job.id, [suggestion]])), def).rows;
+     42|   expect(rows[0].fields.hazard).not.toBe(rows[1].fields.hazard);
+     43|   expect(rows[0].question).toEqual(rows[1].question);
+       |                            ^
+     44|   expect(rows[0].question.text).toContain("중량물");
+     45|   expect(rows[0].question.text).toContain("물체에 맞음");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  11:12:45
+   Duration  1.10s (transform 533ms, setup 0ms, import 684ms, tests 18ms, environment 0ms)
+

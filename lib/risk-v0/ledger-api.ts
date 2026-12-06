@@ -13,6 +13,7 @@ export type LedgerApiResponse = { status: number; body: Record<string, unknown> 
 /** 원장 밖 참고 조회(service role 전용 표). 없으면 그 경로는 503. lookupWorkplaces = 공단 사업장 조회(키는 route.ts 가 넣는다) */
 export type LedgerApiExtras = {
   hazards?: HazardSuggestionReader;
+  allIndustries?: boolean;
   hazardDefaults?: HazardSuggestDefaults;
   usage?: UsageRecorder | null;
   lookupWorkplaces?: (bizNo: string) => Promise<LookupResult>;
@@ -216,9 +217,11 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
       case "POST first-time-preview": {
         if (!extras.hazards) return { status: 503, body: { ok: false, code: "UNCONFIGURED", message: "위험요인 참고표 연결 전입니다." } };
         const reader = extras.hazards;
-        const answers = parseFirstTimeAnswers(body.answers);
+        const answers = parseFirstTimeAnswers(body.answers, { allIndustries: extras.allIndustries });
         const out = await service.previewFirstTime(userId, scopeOf(body), {
           answers,
+          searchLibrary: reader.firstTimeKeywordCandidates,
+          readIndustry: extras.allIndustries ? reader.firstTimeIndustry : undefined,
           suggest: async (procCd) => (await suggestHazards(reader, { procCd }, extras.hazardDefaults)).items
         });
         return { status: 200, body: { ok: true, ...out } };
@@ -227,8 +230,9 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         if (!extras.hazards) return { status: 503, body: { ok: false, code: "UNCONFIGURED", message: "위험요인 참고표 연결 전입니다." } };
         const reader = extras.hazards;
         const out = await service.createFirstTimeCycle(userId, scopeOf(body), {
-          answers: parseFirstTimeAnswers(body.answers, { presenceRequired: true }),
+          answers: parseFirstTimeAnswers(body.answers, { presenceRequired: true, allIndustries: extras.allIndustries }),
           assessmentType: body.assessmentType,
+          readIndustry: extras.allIndustries ? reader.firstTimeIndustry : undefined,
           suggest: async (procCd) => (await suggestHazards(reader, { procCd }, extras.hazardDefaults)).items
         });
         return { status: 201, body: { ok: true, ...out } };
