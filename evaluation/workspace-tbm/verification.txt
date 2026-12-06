@@ -1,0 +1,149 @@
+[red]
+RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-tbm
+
+ ❯ tests/workspace-tbm.test.ts (5 tests | 5 failed) 38ms
+     × opens the daily flow by default and generates only the two TBM documents 14ms
+     × restores the full command center and its twelve outputs when enabled 3ms
+     × retains each chosen assessment hazard and control in both documents 10ms
+     × offers no import for signed-out users or sites without cycles 5ms
+     × combines photo and ledger candidates and excludes pending evidence from generation 4ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/workspace-tbm.test.ts > daily TBM workspace > opens the daily flow by default and generates only the two TBM documents
+AssertionError: expected 'SafeGuardCommandCenter' to be 'DailyTbmWorkspace' // Object.is equality
+
+Expected: "DailyTbmWorkspace"
+Received: "SafeGuardCommandCenter"
+
+ ❯ tests/workspace-tbm.test.ts:20:28
+     18|     vi.stubEnv("SAFECLAW_WORKSPACE_FULL_PACK", "");
+     19|     const page = await WorkspacePage({ searchParams: Promise.resolve({…
+     20|     expect(page.type.name).toBe("DailyTbmWorkspace");
+       |                            ^
+     21|     const { buildTbmDocuments } = await daily();
+     22|     expect(buildTbmDocuments("자재 운반", [], [], "2026-12-05").map(doc =>…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  tests/workspace-tbm.test.ts > daily TBM workspace > restores the full command center and its twelve outputs when enabled
+AssertionError: Target cannot be null or undefined.
+ ❯ tests/workspace-tbm.test.ts:29:25
+     27|     expect(page.type.name).toBe("SafeGuardCommandCenter");
+     28|     const { outputItems } = await import("@/components/SafeGuardComman…
+     29|     expect(outputItems).toHaveLength(12);
+       |                         ^
+     30|   });
+     31|   it("retains each chosen assessment hazard and control in both docume…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/workspace-tbm.test.ts > daily TBM workspace > retains each chosen assessment hazard and control in both documents
+Error: Cannot find package '@/lib/workspace-tbm' imported from D:/Users/iceam/dev/_wt/safeclaw-tbm/tests/workspace-tbm.test.ts
+ ❯ tests/workspace-tbm.test.ts:32:54
+     30|   });
+     31|   it("retains each chosen assessment hazard and control in both docume…
+     32|     const { buildTodayHazards, buildTbmDocuments } = await daily();
+       |                                                      ^
+     33|     const hazards = buildTodayHazards([row, { id: "r2", fields: { haza…
+     34|     const docs = buildTbmDocuments("자재 운반", hazards, [hazards[0].id], …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tests/workspace-tbm.test.ts > daily TBM workspace > offers no import for signed-out users or sites without cycles
+Error: Cannot find package '@/lib/workspace-tbm' imported from D:/Users/iceam/dev/_wt/safeclaw-tbm/tests/workspace-tbm.test.ts
+ ❯ tests/workspace-tbm.test.ts:42:37
+     40|   });
+     41|   it("offers no import for signed-out users or sites without cycles", …
+     42|     const { loadWorkspaceCycles } = await daily();
+       |                                     ^
+     43|     const get = vi.fn().mockResolvedValueOnce({ organizations: [{ id: …
+     44|       .mockResolvedValueOnce({ cycles: [] });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  tests/workspace-tbm.test.ts > daily TBM workspace > combines photo and ledger candidates and excludes pending evidence from generation
+Error: Cannot find package '@/lib/workspace-tbm' imported from D:/Users/iceam/dev/_wt/safeclaw-tbm/tests/workspace-tbm.test.ts
+ ❯ tests/workspace-tbm.test.ts:51:54
+     49|   });
+     50|   it("combines photo and ledger candidates and excludes pending eviden…
+     51|     const { buildTodayHazards, buildTbmDocuments } = await daily();
+       |                                                      ^
+     52|     const hazards = buildTodayHazards([row], [photo, { ...photo, id: "…
+     53|     expect(hazards.map(h => h.selectable)).toEqual([true, true, false]…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  09:08:03
+   Duration  7.01s (transform 4.58s, setup 0ms, import 5.76s, tests 38ms, environment 0ms)
+
+[green]
+RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-tbm
+
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  09:11:20
+   Duration  5.59s (transform 3.29s, setup 0ms, import 4.24s, tests 14ms, environment 0ms)
+
+[related]
+RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-tbm
+
+
+ Test Files  13 passed (13)
+      Tests  137 passed (137)
+   Start at  09:23:47
+   Duration  46.40s (transform 9.74s, setup 0ms, import 9.47s, tests 54.01s, environment 4ms)
+
+[offline]
+RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-tbm
+
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  09:31:43
+   Duration  3.24s (transform 57ms, setup 0ms, import 502ms, tests 2.49s, environment 0ms)
+
+[browser]
+RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-tbm
+
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  09:29:02
+   Duration  6.66s (transform 68ms, setup 0ms, import 630ms, tests 5.64s, environment 0ms)
+
+[full-pack-browser]
+RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-tbm
+
+
+ Test Files  1 passed (1)
+      Tests  4 passed | 30 skipped (34)
+   Start at  09:27:32
+   Duration  20.71s (transform 536ms, setup 0ms, import 716ms, tests 19.51s, environment 0ms)
+
+[typecheck]
+> safeclaw@0.1.0 typecheck
+> tsc --noEmit --incremental false
+
+exit=0
+
+[audit]
+> safeclaw@0.1.0 audit:frontend-consistency
+> node ./scripts/frontend_consistency_audit.mjs
+
+{
+  "outputPath": "evaluation\\frontend-audit-runner-port-v2-2026-07-11\\static-audit.json",
+  "status": "pass",
+  "counts": {
+    "pageFiles": 39,
+    "componentFiles": 44,
+    "cssLines": 25179,
+    "importantDeclarations": 0
+  },
+  "coverageIssues": 0,
+  "violationCount": 0
+}

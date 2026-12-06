@@ -135,7 +135,8 @@ describe("auth callback transaction", () => {
 
     // 12번째: components/VideoHazardCheck.tsx (동영상 위험 점검 v0, 2026-10-25)
     // 13번째: components/RiskLedgerWorkspace.tsx (위험성평가 원장, 2026-11-23)
-    expect(clientSurfaces).toHaveLength(13);
+    // 14번째: components/DailyTbmWorkspace.tsx (오늘 작업 전 점검 TBM, 2026-12-06)
+    expect(clientSurfaces).toHaveLength(14);
     for (const filePath of browserFiles) {
       const relativePath = path.relative(root, filePath);
       const source = fs.readFileSync(filePath, "utf8");

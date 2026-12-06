@@ -243,6 +243,7 @@ describe("workspace mobile share presentation", () => {
       portSalt: 17416,
       mode: "dev",
       environment: {
+        SAFECLAW_WORKSPACE_FULL_PACK: "true",
         NEXT_PUBLIC_SUPABASE_URL: testSupabaseUrl,
         NEXT_PUBLIC_SUPABASE_ANON_KEY: testSupabaseAnonKey
       }

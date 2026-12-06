@@ -13,6 +13,7 @@ let browser: Browser | null = null;
 productionMatrix("font family production matrix", () => {
   beforeAll(async () => {
     harness = await startIsolatedNextBrowserHarness({
+      environment: { SAFECLAW_WORKSPACE_FULL_PACK: "true" },
       slug: "font-family-matrix",
       initialPath: "/workspace?theme=day",
       portSalt: 9317,

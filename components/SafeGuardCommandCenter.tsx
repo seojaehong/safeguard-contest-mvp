@@ -211,7 +211,7 @@ const workflowSteps: WorkflowStep[] = [
   { id: "03", key: "share", label: "공유", caption: "공유·기록" }
 ];
 
-const outputItems: Array<{ title: string; key: DocumentKey }> = [
+export const outputItems: Array<{ title: string; key: DocumentKey }> = [
   { title: "점검결과 요약", key: "workpackSummaryDraft" },
   { title: "위험성평가표", key: "riskAssessmentDraft" },
   { title: "작업계획서", key: "workPlanDraft" },

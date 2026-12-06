@@ -36,6 +36,14 @@ export type IsolatedNextBrowserHarness = {
   stop: () => Promise<void>;
 };
 
+/** Attach to an already-running local Next fixture when the OS temp drive cannot host its webpack build. */
+export async function connectLocalNextBrowserHarness(origin: string) {
+  const url = new URL(origin);
+  if (url.protocol !== "http:" || url.hostname !== "127.0.0.1") throw new Error("Expected a loopback test server");
+  const browser = await chromium.launch();
+  return { baseUrl: url.origin, browser, mode: "dev" as const, stop: () => browser.close() };
+}
+
 function resolveNextModule(): string {
   const candidates = [
     path.join(process.cwd(), "node_modules", "next"),

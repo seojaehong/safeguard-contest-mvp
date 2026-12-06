@@ -262,6 +262,7 @@ async function readModuleMetrics(
 describe("module shell design regression", () => {
   beforeAll(async () => {
     harness = await startIsolatedNextBrowserHarness({
+      environment: { SAFECLAW_WORKSPACE_FULL_PACK: "true" },
       slug: "module-shell-design",
       initialPath: "/documents",
       portSalt: 3233

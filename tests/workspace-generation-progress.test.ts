@@ -1,9 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AgentConsoleLine } from "@/lib/agent-console-copy";
 import { buildGenerationProgressState } from "@/lib/workspace-generation-progress";
 
-describe("buildGenerationProgressState", () => {
-  const totalDocumentCount = 12;
+describe("buildGenerationProgressState in the full workspace", () => {
+  let totalDocumentCount: number;
+  beforeAll(async () => {
+    vi.stubEnv("SAFECLAW_WORKSPACE_FULL_PACK", "true");
+    const { default: WorkspacePage } = await import("@/app/workspace/page");
+    const page = await WorkspacePage({ searchParams: Promise.resolve({}) });
+    expect(page.type.name).toBe("SafeGuardCommandCenter");
+    totalDocumentCount = (await import("@/components/SafeGuardCommandCenter")).outputItems.length;
+  });
+  afterAll(() => vi.unstubAllEnvs());
 
   it("uses a calm idle copy before generation starts", () => {
     const state = buildGenerationProgressState({

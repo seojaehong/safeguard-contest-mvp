@@ -156,6 +156,7 @@ function buildOperationMemoryWorkpack() {
 productionMatrix("ontology typography production matrix", () => {
   beforeAll(async () => {
     harness = await startIsolatedNextBrowserHarness({
+      environment: { SAFECLAW_WORKSPACE_FULL_PACK: "true" },
       slug: "ontology-typography-matrix",
       initialPath: "/ontology?theme=day",
       portSalt: 9511,

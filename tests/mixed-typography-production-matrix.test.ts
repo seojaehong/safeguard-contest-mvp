@@ -13,6 +13,7 @@ let browser: Browser | null = null;
 productionMatrix("mixed typography production matrix", () => {
   beforeAll(async () => {
     harness = await startIsolatedNextBrowserHarness({
+      environment: { SAFECLAW_WORKSPACE_FULL_PACK: "true" },
       slug: "mixed-typography-matrix",
       initialPath: "/workspace?theme=day",
       portSalt: 9467,

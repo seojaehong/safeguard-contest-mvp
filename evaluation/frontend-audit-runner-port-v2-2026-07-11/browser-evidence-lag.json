@@ -268,5 +268,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "사진 후보 저장 직후 평가표 제목과 조치 대상 행을 오프라인 Chromium에서 확인했다. 전체 화면 매트릭스는 이전 실행 결과다.",
     "recordedAt": "2026-12-06"
+  },
+  {
+    "sourceIdentity": "54134ec947cedc6c26ea5ec16963aa14594604587d91566d6e2ec37838758b55",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "작업공간 TBM의 로그인·회차·사진 선택과 390px·1366px 화면을 별도로 검증했다. 전체 경로 매트릭스는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-06"
   }
 ]
