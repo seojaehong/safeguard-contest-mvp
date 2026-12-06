@@ -1,0 +1,29 @@
+   ▲ Next.js 15.5.25
+   - Local:        http://127.0.0.1:34720
+   - Network:      http://127.0.0.1:34720
+
+ ✓ Starting...
+ ✓ Ready in 2.8s
+ ○ Compiling /tools/risk-ledger ...
+ ✓ Compiled /tools/risk-ledger in 8.5s (1397 modules)
+ GET /tools/risk-ledger 200 in 10009ms
+ GET /tools/risk-ledger 200 in 3166ms
+ GET /tools/risk-ledger 200 in 206ms
+ GET /tools/risk-ledger 200 in 243ms
+ GET /tools/risk-ledger 200 in 236ms
+ GET /tools/risk-ledger 200 in 220ms
+ GET /tools/risk-ledger 200 in 267ms
+ ⚠ Found a change in next.config.mjs. Restarting the server to apply the changes...
+   ▲ Next.js 15.5.25
+   - Local:        http://127.0.0.1:34720
+   - Network:      http://127.0.0.1:34720
+
+ ✓ Starting...
+
+   We detected TypeScript in your project and reconfigured your tsconfig.json file for you.
+   The following suggested values were added to your tsconfig.json. These values can be changed to fit your project's needs:
+
+   	- include was updated to add 'final-dist/types/**/*.ts'
+
+ ✓ Ready in 3.3s
+[?25h

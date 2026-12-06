@@ -237,6 +237,46 @@ describe("서비스업 요청의 기능 플래그와 권한", () => {
     expect(rows.at(-1)).toMatchObject({ process: "후드 세척", raw_values: { origin: { jobId: "custom", conceptId: "C-NO-QUESTION" } } });
     expect(searches).toEqual(["후드 세척"]);
   });
+  it("공정 목록은 플래그와 사업장 권한을 확인하고 짧은 이름과 원래 이름을 돌려준다", async () => {
+    const { service } = setup();
+    const calls: string[] = [];
+    const reader: HazardSuggestionReader = {
+      libraryLinks: async () => [], library: async () => [], taxonomy: async () => [],
+      firstTimeIndustry: async id => {
+        calls.push(id);
+        return { id, jobs: [{ id: "T00001", label: "길게 적은 원래 공정 이름", displayLabel: "짧은 이름", procCodes: ["T00001"] }] };
+      }
+    };
+    const send = (user: string, enabled: boolean) => handleLedgerApi(service, user, {
+      method: "POST", segments: ["first-time-jobs"], query: new URLSearchParams(), body: { ...A, business: "00001" }
+    }, { hazards: reader, allIndustries: enabled });
+    expect((await send(USER_A, false)).status).toBe(404);
+    expect((await send(USER_B, true)).status).toBe(403);
+    expect(calls).toEqual([]);
+    expect((await send(USER_A, true)).body.jobs).toEqual([{ id: "T00001", label: "길게 적은 원래 공정 이름", displayLabel: "짧은 이름" }]);
+    expect(calls).toEqual(["00001"]);
+  });
+  it("직접 입력만 고르면 선택한 후보만 현장 확인 행으로 저장한다", async () => {
+    const { service, ledger } = setup();
+    const candidate = { concept: "C-WASH", hazard: "세척할 때 미끄러짐" };
+    const reader: HazardSuggestionReader = {
+      libraryLinks: async () => { throw new Error("unselected work"); }, library: async () => [], taxonomy: async () => [],
+      firstTimeKeywordCandidates: async () => [candidate]
+    };
+    const send = (customConcept?: string, enabled = true) => handleLedgerApi(service, USER_A, {
+      method: "POST", segments: ["first-time"], query: new URLSearchParams(),
+      body: { ...A, answers: { business: "korean", jobs: [], customOnly: true, customJob: "세척", customConcept, presence: {} } }
+    }, { hazards: reader, allIndustries: enabled });
+    expect((await send("C-OTHER")).status).toBe(400);
+    expect((await send("C-WASH", false)).status).toBe(400);
+    for (const concept of [undefined, "C-WASH"]) {
+      const res = await send(concept);
+      expect(res.body).toMatchObject({ rowCount: 1, needsCheck: 1 });
+      const [row] = await ledger.store.listAssessments(A, String(res.body.cycleId));
+      expect(row).toMatchObject({ process: "세척", raw_values: { origin: { jobId: "custom", conceptId: concept ?? "C-NO-QUESTION", presence: "unknown" } } });
+      if (concept) expect(row.hazard_text).toContain(candidate.hazard);
+    }
+  });
   const request = (action: string, jobs: string[] = []) => ({
     method: "POST", segments: [action], query: new URLSearchParams(),
     body: { ...A, answers: { business: "90001", jobs, presence: {} } }
@@ -282,6 +322,7 @@ describe("일반업종 현장 확인과 답 크기", () => {
       suggest: async () => [item("C-X", "다른 현장의 문장")]
     });
     const [row] = await ledger.store.listAssessments(A, out.cycleId);
+    expect(out).toMatchObject({ needsCheck: 1, unreviewedCount: 1 });
     expect(row.raw_values).toMatchObject({ origin: { fieldCheck: true, presence: "yes" } });
     const quality = await service.quality(USER_A, A, out.cycleId);
     expect(quality.findings).toContainEqual(expect.objectContaining({ ruleId: "RQ-R14", target: expect.objectContaining({ assessmentId: row.id }),

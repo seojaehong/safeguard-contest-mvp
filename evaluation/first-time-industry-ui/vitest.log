@@ -1,0 +1,10 @@
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-ftui
+
+
+ Test Files  20 passed (20)
+      Tests  206 passed | 1 skipped (207)
+   Start at  11:51:40
+   Duration  35.91s (transform 15.12s, setup 0ms, import 25.18s, tests 42.12s, environment 6ms)
+
+exit=0

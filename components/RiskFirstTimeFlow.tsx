@@ -3,16 +3,18 @@
 // 위험마다 한 화면에 한 번 묻고, 여러 일에 걸친 위험은 「어느 일에서요?」로 고른다(261201 재홍님 결정).
 // 답은 선택지 코드만 서버로 간다. 위험요인·대책 문장은 라이브러리 원문, 위험성 수준은 사람이 정한다.
 import { useMemo, useState } from "react";
-import { FIRST_TIME_BUSINESSES, FIRST_TIME_JOBS, type FirstTimeBusinessId, type FirstTimeJobId } from "@/lib/risk-v0/first-time/choices";
+import { FIRST_TIME_BUSINESSES, FIRST_TIME_JOBS } from "@/lib/risk-v0/first-time/choices";
 import { groupQuestions, presenceFromGroupAnswers, type GroupAnswer, type Presence } from "@/lib/risk-v0/first-time/questions";
+import { IndustryPicker, JobPicker } from "./RiskFirstTimeIndustryPicker";
+import type { IndustryOption, JobOption } from "@/lib/risk-v0/first-time/industry-search";
 import styles from "./RiskLedgerWorkspace.module.css";
 import f from "./RiskFirstTimeFlow.module.css";
 
 type Scope = { organizationId: string; siteId: string };
 type Api = <T>(method: string, path: string, body?: unknown) => Promise<T>;
-type Workplace = { name: string; address: string; headcount: number | null; band: "under5" | "5to49" | "50plus" | "unknown"; restaurant: boolean };
+type Workplace = { name: string; address: string; headcount: number | null; band: "under5" | "5to49" | "50plus" | "unknown"; restaurant: boolean; industry: string | null };
 type PreviewRow = { key: string; job: string; group: string; question: string; hazard: string; controlMeasure: string };
-type Step = "biz" | "business" | "jobs" | "presence";
+type Step = "biz" | "business" | "jobs" | "similar" | "presence";
 
 const BAND_TEXT: Record<Workplace["band"], string> = {
   under5: "5명 미만",
@@ -28,19 +30,26 @@ const LOOKUP_FAIL: Record<string, string> = {
   mismatch: "조회 결과가 번호와 맞지 않아요. 직접 골라 주세요."
 };
 
-export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scope; api: Api; busy: boolean; onCreated: (cycleId: string, summary: string, next: "fix" | "results" | "finish") => Promise<void> }) {
+export function RiskFirstTimeFlow({ scope, api, busy, onCreated, industries, onExit }: { onExit?: () => void; industries?: IndustryOption[]; scope: Scope; api: Api; busy: boolean; onCreated: (cycleId: string, summary: string, next: "fix" | "results" | "finish") => Promise<void> }) {
   const [step, setStep] = useState<Step>("biz");
   const [bizNo, setBizNo] = useState("");
   const [found, setFound] = useState<Workplace[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [business, setBusiness] = useState<FirstTimeBusinessId | null>(null);
-  const [jobs, setJobs] = useState<FirstTimeJobId[]>([]);
+  const [business, setBusiness] = useState<string | null>(null);
+  const [jobs, setJobs] = useState<string[]>([]);
+  const [hint, setHint] = useState("");
+  const [jobOptions, setJobOptions] = useState<JobOption[]>([]);
+  const [customJob, setCustomJob] = useState("");
+  const [candidates, setCandidates] = useState<{ concept: string; hazard: string }[]>([]);
+  const [customConcept, setCustomConcept] = useState<string | null>(null);
+  const industry = industries?.find(option => option.id === business);
   const [rows, setRows] = useState<PreviewRow[] | null>(null);
   const [answers, setAnswers] = useState<Record<string, GroupAnswer>>({});
+  const [chooseKind, setChooseKind] = useState(false);
   const [qIndex, setQIndex] = useState(0);
   // 「있어요」를 누른 뒤 「어느 일에서요?」를 고르는 중인 묶음
   const [picking, setPicking] = useState<string[] | null>(null);
-  const [done, setDone] = useState<{ cycleId: string; summary: string; rowCount: number; needsCheck: number; excluded: number } | null>(null);
+  const [done, setDone] = useState<{ cycleId: string; summary: string; rowCount: number; needsCheck: number; excluded: number; unreviewedCount?: number } | null>(null);
   // 이미 평가한 회차가 있으면 최초가 아니다 — 정기(기본)·수시를 고른다
   const [earlier, setEarlier] = useState(false);
   const [kind, setKind] = useState<"regular" | "ad_hoc">("regular");
@@ -71,28 +80,49 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
     });
 
   const pickWorkplace = (w: Workplace) => {
-    setNote(w.restaurant ? null : "공단 업종이 음식점이 아니에요. 지금은 음식점 질문만 있어요 — 음식점이 맞으면 다음에서 골라 주세요.");
+    setHint(w.industry ?? "");
+    setNote(industries || w.restaurant ? null : "공단 업종이 음식점이 아니에요. 지금은 음식점 질문만 있어요 — 음식점이 맞으면 다음에서 골라 주세요.");
     setStep("business");
   };
+
+  const pickIndustry = (option: IndustryOption) => guarded(async () => {
+    if (business !== option.id) {
+      const res = await api<{ jobs: JobOption[] }>("POST", "first-time-jobs", { ...scope, business: option.id });
+      setJobOptions(res.jobs);
+      setJobs([]);
+      setCustomJob("");
+      setCustomConcept(null);
+      setBusiness(option.id);
+    }
+    setStep("jobs");
+  });
+
+  const selection = { business, jobs, ...(industries && customJob.trim() ? {
+    customJob: customJob.trim(), ...(jobs.length ? {} : { customOnly: true })
+  } : {}) };
 
   const loadPreview = () =>
     guarded(async () => {
       if (!business) return;
-      const res = await api<{ rows: PreviewRow[]; hasEarlierCycles?: boolean }>("POST", "first-time-preview", { ...scope, answers: { business, jobs } });
+      const res = await api<{ rows: PreviewRow[]; hasEarlierCycles?: boolean; customJobCandidates?: { concept: string; hazard: string }[] }>("POST", "first-time-preview", { ...scope, answers: selection });
       setRows(res.rows);
       setEarlier(Boolean(res.hasEarlierCycles));
       setAnswers({});
       setQIndex(0);
+      setChooseKind(false);
       setPicking(null);
-      setStep("presence");
+      const similar = res.customJobCandidates?.slice(0, 5) ?? [];
+      setCandidates(similar);
+      setCustomConcept(id => similar.some(item => item.concept === id) ? id : null);
+      setStep(industries && customJob.trim() ? "similar" : "presence");
     });
 
-  const create = () =>
+  const create = (given: Record<string, GroupAnswer> = answers) =>
     guarded(async () => {
       if (!business) return;
-      const res = await api<{ cycleId: string; cycleLabel: string; rowCount: number; needsCheck: number; excluded: number }>("POST", "first-time", {
+      const res = await api<{ cycleId: string; cycleLabel: string; rowCount: number; needsCheck: number; excluded: number; unreviewedCount?: number }>("POST", "first-time", {
         ...scope,
-        answers: { business, jobs, presence: presenceFromGroupAnswers(questions, answers) },
+        answers: { ...selection, ...(customConcept ? { customConcept } : {}), presence: presenceFromGroupAnswers(questions, given) },
         ...(earlier ? { assessmentType: kind } : {})
       });
       const check = res.needsCheck ? ` · 현장에서 확인할 위험 ${res.needsCheck}개` : "";
@@ -106,9 +136,10 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
     });
 
   const goBack = () => {
-    if (picking) setPicking(null);
+    if (chooseKind) setChooseKind(false);
+    else if (picking) setPicking(null);
     else if (qIndex > 0) setQIndex((i) => Math.min(i, questions.length) - 1);
-    else setStep("jobs");
+    else setStep(industries && customJob.trim() ? "similar" : "jobs");
   };
 
   const questions = useMemo(() => groupQuestions(rows ?? []), [rows]);
@@ -133,10 +164,12 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
 
   return (
     <section className={styles.block} data-testid="risk-first-time">
+      {industries && working ? <p className={styles.muted} role="status">{step === "presence" && !done ? "평가표를 만드는 중이에요…" : "잠시만 기다려 주세요…"}</p> : null}
       {note ? <p className={styles.notice} role="status">{note}</p> : null}
 
       {step === "biz" ? (
-        <div>
+        <div className={industries ? f.flow : undefined}>
+          {industries && onExit && <button type="button" className={f.back} aria-label="시작 화면으로" onClick={onExit} disabled={disabled}>‹</button>}
           <h3>사업자등록번호가 있으면 넣어 주세요</h3>
           <p className={styles.muted}>근로복지공단 공개 정보로 업종과 인원을 미리 채워요. 번호는 저장하지 않아요.</p>
           <div className={styles.bar}>
@@ -145,7 +178,7 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
               <input inputMode="numeric" value={bizNo} onChange={(e) => setBizNo(e.target.value)} placeholder="000-00-00000" disabled={disabled} />
             </label>
             <button type="button" onClick={lookup} disabled={disabled || bizNo.replace(/\D/g, "").length !== 10}>조회</button>
-            <button type="button" onClick={() => setStep("business")} disabled={disabled}>건너뛰기</button>
+            <button type="button" onClick={() => { setHint(""); if (industries) setNote(null); setStep("business"); }} disabled={disabled}>건너뛰기</button>
           </div>
           {found ? (
             <ul>
@@ -162,7 +195,9 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
         </div>
       ) : null}
 
-      {step === "business" ? (
+      {step === "business" && industries ? <IndustryPicker options={industries} hint={hint} disabled={disabled}
+        onPick={pickIndustry} onBack={() => setStep("biz")} /> : null}
+      {step === "business" && !industries ? (
         <div>
           <h3>어떤 음식점인가요?</h3>
           <div className={styles.bar}>
@@ -178,7 +213,10 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
         </div>
       ) : null}
 
-      {step === "jobs" ? (
+      {step === "jobs" && industry ? <JobPicker industry={industry} options={jobOptions} selected={jobs} onChange={setJobs}
+        customJob={customJob} onCustom={name => { setCustomJob(name); setCustomConcept(null); }} disabled={disabled}
+        onNext={loadPreview} onBack={() => setStep("business")} /> : null}
+      {step === "jobs" && !industries ? (
         <div>
           <h3>가게에서 하는 일을 모두 골라 주세요</h3>
           <div className={styles.bar}>
@@ -202,6 +240,19 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
         </div>
       ) : null}
 
+      {step === "similar" && <div className={f.flow}>
+        <h3 className={f.question}>비슷한 위험이 있나요?</h3>
+        <p className={f.sub}>「{customJob.trim()}」에 맞는 위험 하나를 골라 주세요. 고르지 않아도 현장에서 확인할 일로 남아요.</p>
+        <div className={f.rows} role="group" aria-label="비슷한 위험">
+          {candidates.map(item => <button type="button" className={f.row} key={item.concept} disabled={disabled}
+            aria-pressed={customConcept === item.concept} onClick={() => setCustomConcept(customConcept === item.concept ? null : item.concept)}>
+            {item.hazard}</button>)}
+        </div>
+        {!candidates.length && <p className={f.sub}>비슷한 위험을 찾지 못했어요. 그대로 다음으로 가세요.</p>}
+        <button type="button" className={f.primary} disabled={disabled} onClick={() => setStep("presence")}>다음</button>
+        <button type="button" className={f.skip} disabled={disabled} onClick={() => setStep("jobs")}>이전</button>
+      </div>}
+
       {step === "presence" && rows && !done ? (
         <div className={f.flow}>
           <div className={f.top}>
@@ -214,23 +265,29 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
             </span>
           </div>
 
-          {current && !picking ? (
+          {current && !picking && !chooseKind ? (
             <div>
               <p className={f.question}>{current.text}</p>
-              <p className={f.sub}>{current.items.map((i) => i.job).join(" · ")}에서 나올 수 있어요. 우리 가게에도 있나요?</p>
+              <p className={f.sub}>{current.items.map((i) => i.job).join(" · ")}에서 나올 수 있어요. {industries ? "우리 현장에도 있나요?" : "우리 가게에도 있나요?"}</p>
               <div className={f.rows} role="group" aria-label={current.text}>
                 {(Object.keys(PRESENCE_TEXT) as Presence[]).map((p) => (
                   <button key={p} type="button" className={f.row} aria-pressed={answers[current.group]?.presence === p} onClick={() => answer(p)} disabled={disabled}>
                     <span>
                       {PRESENCE_TEXT[p]}
-                      {p === "unknown" ? <small>평가표에 넣고 가게에서 확인할 곳으로 알려 드려요</small> : null}
+                      {p === "unknown" ? <small>평가표에 넣고 {industries ? "현장" : "가게"}에서 확인할 곳으로 알려 드려요</small> : null}
                     </span>
                   </button>
                 ))}
               </div>
+              {industries ? <button type="button" className={f.skip} disabled={disabled} onClick={() => {
+                const answeredBefore = Object.fromEntries(questions.slice(0, qIndex).filter(q => answers[q.group]).map(q => [q.group, answers[q.group]]));
+                setAnswers(answeredBefore);
+                if (earlier) setChooseKind(true);
+                else void create(answeredBefore);
+              }}>남은 질문은 모르겠어요로 두고 바로 만들기</button> :
               <button type="button" className={f.skip} onClick={() => setQIndex(questions.length)} disabled={disabled}>
                 남은 {questions.length - qIndex}개는 「모르겠어요」로 두고 넘어가기
-              </button>
+              </button>}
             </div>
           ) : null}
 
@@ -256,10 +313,11 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
             </div>
           ) : null}
 
-          {!current ? (
+          {!current || chooseKind ? (
             <div>
-              <p className={f.question}>답을 한눈에 볼까요?</p>
-              <p className={f.sub}>줄을 누르면 그 질문으로 가서 고칠 수 있어요. 답하지 않은 위험은 「모르겠어요」로 넣고, 가게에서 확인할 곳으로 알려 드려요.</p>
+              {chooseKind ? <p className={f.question}>이번에는 어떤 평가인가요?</p> : <>
+              <p className={f.question}>{industries && !questions.length ? "현장에서 확인할 일로 남겨요" : "답을 한눈에 볼까요?"}</p>
+              <p className={f.sub}>{industries ? (questions.length ? "답을 눌러 고칠 수 있어요. 답하지 않은 위험은 현장에서 확인해 주세요." : "준비된 질문이 없어도 평가표를 만들고 나중에 고칠 수 있어요.") : "줄을 누르면 그 질문으로 가서 고칠 수 있어요. 답하지 않은 위험은 「모르겠어요」로 넣고, 가게에서 확인할 곳으로 알려 드려요."}</p>
               <div className={f.rows} data-testid="first-time-review">
                 {questions.map((q, i) => {
                   const a = answers[q.group];
@@ -276,6 +334,7 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
                   );
                 })}
               </div>
+              </>}
               {earlier ? (
                 <div>
                   <p className={f.sub}>이 사업장은 전에 위험성평가를 한 적이 있어요. 이번 평가의 종류를 골라 주세요.</p>
@@ -285,18 +344,22 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
                   </div>
                 </div>
               ) : null}
-              <button type="button" className={f.primary} onClick={create} disabled={disabled || rows.length === 0} data-testid="first-time-create">평가표 만들기</button>
+              <button type="button" className={f.primary} onClick={() => create()} disabled={disabled || (!industries && rows.length === 0)} data-testid="first-time-create">평가표 만들기</button>
             </div>
           ) : null}
         </div>
       ) : null}
 
       {done ? (
-        <div className={f.flow} data-testid="first-time-done">
+        <div className={f.flow} data-industries={industries ? true : undefined} data-testid="first-time-done">
           <p className={f.doneTitle}>평가표 초안이 생겼어요</p>
           <p className={f.sub}>
-            위험 {done.rowCount}개{done.needsCheck ? ` · 가게에서 확인할 것 ${done.needsCheck}개` : ""}{done.excluded ? ` · 없다고 답한 것 ${done.excluded}개` : ""}
+            위험 {done.rowCount}개{!industries && done.needsCheck ? ` · 가게에서 확인할 것 ${done.needsCheck}개` : ""}{done.excluded ? ` · 없다고 답한 것 ${done.excluded}개` : ""}
           </p>
+          {industries && <div className={f.checkSummary}>
+            <strong>현장 확인 필요 {done.needsCheck}행</strong>
+            {(done.unreviewedCount ?? 0) > done.rowCount / 2 && <p>이 업종은 현장에 맞는지 살펴볼 위험이 많아요. 일하는 곳에서 하나씩 확인해 주세요.</p>}
+          </div>}
           <div className={f.checklist}>
             <h3>평가 마무리하기</h3>
             <p className={f.count}>4개 중 1개 끝남</p>
@@ -305,13 +368,13 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated }: { scope: Scop
             <div className={f.item} data-state="next">
               <span className={f.dot} />
               <button type="button" className={f.go} onClick={() => finish("fix")} disabled={disabled}>
-                위험 정도·담당·기한 정하기<small>위험마다 가능성·중대성을 고르고 누가 언제까지 할지 적어요</small>
+                {industries ? "평가표 고치기" : "위험 정도·담당·기한 정하기"}<small>위험마다 가능성·중대성을 고르고 누가 언제까지 할지 적어요</small>
               </button>
             </div>
             <div className={f.item}>
               <span className={f.dot} />
               <button type="button" className={f.go} onClick={() => finish("results")} disabled={disabled}>
-                가게에서 확인할 것 {done.needsCheck}개 보기<small>「모르겠어요」로 둔 위험과 현장에서 적어야 할 줄</small>
+                {industries ? "현장" : "가게"}에서 확인할 것 {done.needsCheck}개 보기<small>「모르겠어요」로 둔 위험과 현장에서 적어야 할 줄</small>
               </button>
             </div>
             <div className={f.item}>

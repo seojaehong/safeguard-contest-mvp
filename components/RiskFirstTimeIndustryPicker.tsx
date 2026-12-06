@@ -1,0 +1,84 @@
+"use client";
+
+import { useState } from "react";
+import { findIndustries, industryName, type IndustryOption, type JobOption } from "@/lib/risk-v0/first-time/industry-search";
+import f from "./RiskFirstTimeFlow.module.css";
+import styles from "./RiskLedgerWorkspace.module.css";
+
+function PickerProgress({ step, onBack, disabled }: { step: 1 | 2; onBack: () => void; disabled: boolean }) {
+  return <div className={f.top}>
+    <button type="button" className={f.back} aria-label="이전" onClick={onBack} disabled={disabled}>‹</button>
+    <div className={f.meter} role="progressbar" aria-label="질문 준비" aria-valuemin={0} aria-valuemax={2} aria-valuenow={step}>
+      <span style={{ width: step === 1 ? "50%" : "100%" }} />
+    </div>
+    <span className={f.count}>준비 {step} / 2</span>
+  </div>;
+}
+
+export function IndustryPicker({ options, hint, disabled, onPick, onBack }: {
+  options: IndustryOption[]; hint: string; disabled: boolean;
+  onPick: (option: IndustryOption) => void; onBack: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(6);
+  const suggested = findIndustries(options.filter(option => /^C?\d{5}$/u.test(option.id)), hint, true).slice(0, 3);
+  const common = ["korean", "chinese", "other", "90101", "50006", "91001"]
+    .flatMap(id => options.filter(option => option.id === id && !suggested.some(match => match.id === id)));
+  const matches = findIndustries(options, query);
+  const group = (label: string, items: IndustryOption[]) => items.length > 0 && (
+    <div role="group" aria-label={label} className={f.rows}>
+      <h4 className={f.groupTitle}>{label}</h4>
+      {items.map(item => <button key={item.id} className={f.row} type="button" aria-pressed={false}
+        onClick={() => onPick(item)} disabled={disabled}><span>{industryName(item)}
+          {industryName(item) !== item.label && <small>{item.label}</small>}</span></button>)}
+    </div>
+  );
+  return <div className={f.flow}>
+    <PickerProgress step={1} onBack={onBack} disabled={disabled} />
+    <h3 className={f.question}>어떤 업종인가요?</h3>
+    {!query.trim() && group("조회한 업종과 가까워요", suggested)}
+    <label className={styles.field}><span>업종 검색</span>
+      <input type="search" value={query} placeholder="예) 창고, 건물 관리" disabled={disabled}
+        onChange={e => { setQuery(e.target.value); setLimit(6); }} /></label>
+    {query.trim() ? <>
+      {group("검색 결과", matches.slice(0, limit))}
+      {!matches.length && <p className={f.sub} role="status">찾는 업종이 없어요. 짧은 낱말로 다시 찾아보세요.</p>}
+      {matches.length > limit && <button type="button" className={f.skip} onClick={() => setLimit(limit + 6)} disabled={disabled}>더 보기</button>}
+    </> : group("자주 쓰는 업종", common)}
+  </div>;
+}
+
+export function JobPicker({ industry, options, selected, onChange, customJob, onCustom, onNext, onBack, disabled }: {
+  industry: IndustryOption; options: JobOption[]; selected: string[]; onChange: (ids: string[]) => void;
+  customJob: string; onCustom: (name: string) => void; onNext: () => void; onBack: () => void; disabled: boolean;
+}) {
+  const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState(Boolean(customJob));
+  const allSelected = options.length > 0 && selected.length === options.length;
+  const visible = options.filter(job => job.label.replace(/\s/gu, "").includes(query.replace(/\s/gu, "")));
+  return <div className={f.flow}>
+    <PickerProgress step={2} onBack={onBack} disabled={disabled} />
+    <p className={f.count}>고른 업종 · {industryName(industry)}</p>
+    <h3 className={f.question}>어떤 일을 하나요?</h3>
+    {industry.questionCount > 40 && <p className={f.sub}>하는 일만 고르면 질문이 줄어요</p>}
+    {options.length > 15 && <label className={styles.field}><span>하는 일 검색</span>
+      <input type="search" value={query} onChange={e => setQuery(e.target.value)} disabled={disabled} /></label>}
+    <div className={f.selection}><span aria-live="polite">고른 일 {selected.length + (customJob.trim() ? 1 : 0)}개</span>
+      <button type="button" className={styles.quiet} onClick={() => onChange(allSelected ? [] : options.map(job => job.id))} disabled={disabled}>{allSelected ? "선택 풀기" : "다 해요"}</button></div>
+    <div className={f.jobList} role="group" aria-label="하는 일">
+      {visible.map(job => <label key={job.id} className={f.job}>
+        <input type="checkbox" checked={selected.includes(job.id)} disabled={disabled}
+          onChange={e => onChange(e.target.checked ? [...selected, job.id] : selected.filter(id => id !== job.id))} />
+        <span>{job.displayLabel ?? job.label}{job.displayLabel && <small>{job.label}</small>}</span>
+      </label>)}
+      {!visible.length && <p className={f.sub}>찾는 일이 없으면 아래에 직접 적어 주세요.</p>}
+    </div>
+    <button type="button" className={f.skip} aria-expanded={editing} disabled={disabled}
+      onClick={() => { setEditing(!editing); if (editing) onCustom(""); }}>목록에 없는 일이 있어요</button>
+    {editing && <label className={styles.field}><span>일 이름</span>
+      <input aria-label="일 이름" aria-describedby="custom-job-help" value={customJob} disabled={disabled}
+        onChange={e => onCustom([...e.target.value.normalize("NFC")].slice(0, 30).join(""))} />
+      <small id="custom-job-help">사람 이름은 빼고 하는 일만 30자 안으로 적어 주세요.</small></label>}
+    <button type="button" className={f.primary} disabled={disabled || (!selected.length && !customJob.trim())} onClick={onNext}>다음</button>
+  </div>;
+}

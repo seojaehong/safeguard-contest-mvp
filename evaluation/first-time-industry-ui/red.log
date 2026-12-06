@@ -1,0 +1,31 @@
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-ftui
+
+ ❯ tests/first-time-industry-ui.test.ts (3 tests | 2 failed) 9263ms
+     × 390px 조회·검색·다 해요·직접 입력·생성·고치기 3852ms
+     × 1366px 조회·검색·다 해요·직접 입력·생성·고치기 3817ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/first-time-industry-ui.test.ts > 처음 만들어요 업종 선택 화면 > 390px 조회·검색·다 해요·직접 입력·생성·고치기
+ FAIL  tests/first-time-industry-ui.test.ts > 처음 만들어요 업종 선택 화면 > 1366px 조회·검색·다 해요·직접 입력·생성·고치기
+TimeoutError: locator.waitFor: Timeout 3500ms exceeded.
+Call log:
+  - waiting for getByRole('group', { name: '조회한 업종과 가까워요' }).getByRole('button', { name: /건물/ }) to be visible
+
+ ❯ tests/first-time-industry-ui.test.ts:79:59
+     77|       await page.getByRole("button", { name: /우리 사업장/ }).click();
+     78|       const suggested = page.getByRole("group", { name: "조회한 업종과 가까워요"…
+     79|       await suggested.getByRole("button", { name: /건물/ }).waitFor();
+       |                                                           ^
+     80|       await capture("industry");
+     81|       const query = page.getByRole("searchbox", { name: "업종 검색" });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  11:32:17
+   Duration  9.95s (transform 50ms, setup 0ms, import 488ms, tests 9.26s, environment 0ms)
+

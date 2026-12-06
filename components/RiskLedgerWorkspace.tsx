@@ -20,6 +20,7 @@ import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
 
 import { RiskTbmJournal } from "./RiskTbmJournal";
 import { RiskAfterDownload } from "./RiskAfterDownload";
+import type { IndustryOption } from "@/lib/risk-v0/first-time/industry-search";
 import { RiskFirstTimeFlow } from "./RiskFirstTimeFlow";
 import { RiskReadingChecks, RiskResultBoard } from "./RiskFindingList";
 import { RiskHazardSuggestPanel } from "./RiskHazardSuggestPanel";
@@ -172,7 +173,7 @@ const FORM_EXAMPLES = [
 
 const cellText = (value: unknown) => (value === null || value === undefined ? "" : String(value)).slice(0, 40);
 
-export function RiskLedgerWorkspace() {
+export function RiskLedgerWorkspace({ industries }: { industries?: IndustryOption[] } = {}) {
   const [orgs, setOrgs] = useState<Org[] | null>(null);
   const [scope, setScope] = useState<{ organizationId: string; siteId: string } | null>(null);
   const [cycles, setCycles] = useState<Cycle[]>([]);
@@ -798,7 +799,7 @@ export function RiskLedgerWorkspace() {
           </div>
           {entryChoice === "new" ? (
             <p className={styles.notice} role="status">
-              로그인하면 몇 가지 질문에 답해 바로 평가표 초안을 만들 수 있어요(지금은 음식점). <a href={loginHref}>로그인</a>
+              {industries ? "로그인하면 업종을 고르고 평가표 초안을 만들 수 있어요." : "로그인하면 몇 가지 질문에 답해 바로 평가표 초안을 만들 수 있어요(지금은 음식점)."} <a href={loginHref}>로그인</a>
             </p>
           ) : null}
           <RiskSampleTrial loginHref={loginHref} />
@@ -836,15 +837,19 @@ export function RiskLedgerWorkspace() {
     downloadReady: download !== null,
   });
 
+  const pickingFirstTime = Boolean(industries && entryChoice === "new" && activeStep === "start");
+  const firstTimeFlow = entryChoice === "new" ? <RiskFirstTimeFlow industries={industries} key={`${scope.organizationId}:${scope.siteId}`} scope={scope}
+    api={(method, path, body) => call(method, path, body)} busy={Boolean(busy)} onCreated={openFirstTimeCycle} onExit={() => setEntryChoice(null)} /> : null;
+
   return (
     <div className={styles.wrap} data-testid="risk-ledger" onClickCapture={() => clock.current.click()}>
       {message ? <p className={message.tone === "error" ? styles.error : styles.ok} role="status">{message.text}</p> : null}
       {busy ? <p className={styles.notice}>처리 중입니다…</p> : null}
-      <div className={styles.workflow}>
-        <RiskWorkflowMenu current={activeStep} steps={steps} onStep={setActiveStep} busy={Boolean(busy)} />
+      <div className={pickingFirstTime ? undefined : styles.workflow}>
+        {!pickingFirstTime && <RiskWorkflowMenu current={activeStep} steps={steps} onStep={setActiveStep} busy={Boolean(busy)} />}
         <div>
           <div id="risk-step-start" hidden={activeStep !== "start"}>
-            <section className={styles.block} data-testid="risk-start">
+            {pickingFirstTime ? firstTimeFlow : <section className={styles.block} data-testid="risk-start">
               <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
               <div className={styles.choiceCards}>
                 <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")} disabled={Boolean(busy)}>
@@ -856,7 +861,7 @@ export function RiskLedgerWorkspace() {
                   <small>엑셀을 올리면 고칠 칸을 짚어 드려요</small>
                 </button>
               </div>
-              {entryChoice === "new" ? <RiskFirstTimeFlow key={scope ? `${scope.organizationId}:${scope.siteId}` : "none"} scope={scope} api={(method, path, body) => call(method, path, body)} busy={Boolean(busy)} onCreated={openFirstTimeCycle} /> : null}
+              {firstTimeFlow}
               <details className={styles.examples}>
                 <summary>저장한 평가표 열기</summary>
                 <div className={styles.bar}>
@@ -906,7 +911,7 @@ export function RiskLedgerWorkspace() {
                 <summary>견본 서식으로 먼저 보기</summary>
                 <RiskSampleTrial loginHref="" embedded onOwnUpload={openOwnUpload} />
               </details>
-            </section>
+            </section>}
           </div>
           <div id="risk-step-review" hidden={activeStep !== "review"}>
             <h2 className={styles.stepTitle} tabIndex={-1} ref={activeStep === "review" ? stepHeading : undefined}>평가표 확인</h2>
