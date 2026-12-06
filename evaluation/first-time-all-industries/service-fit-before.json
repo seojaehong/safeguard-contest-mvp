@@ -1,0 +1,92 @@
+{
+  "commit": "c51cd849bdbd479c64d4c71491879966cf26a20b",
+  "fingerprint": "acc00cfdf188248c34bc0b4eefa5989662bdcfdd511d14155c5c1dbf2b63b7a8",
+  "snapshotDigests": {
+    "kras_industries": "6550d7b7ecc1182cfb1ed78f01589a9401e1f31e6ff2697b15297aab152e634e",
+    "kras_processes": "eb3ddf02b3a5ab248290dfca00cf9124b47130b1c7c1dbeb77f4e0625d6f4aca",
+    "safeclaw_hazard_library": "4288c758cf854bc47451ce8a19c522b4969d3dcade992a9053fd759b927907f9",
+    "safeclaw_hazard_library_links": "5d88e2470a3c5c0ba08cc745e19432a08438ea2c3d3934a4844967c4d5c5d0cf",
+    "safeclaw_hazard_taxonomy": "00867c378614e0dccd8ffed3d4debb9c02e70b23576d49446448505a6a83b6ce"
+  },
+  "groups": [
+    {
+      "major": "금융및보험업",
+      "processes": 10,
+      "withoutReviewedSentence": 10
+    },
+    {
+      "major": "운수·창고 및 통신업",
+      "processes": 97,
+      "withoutReviewedSentence": 97
+    },
+    {
+      "major": "기타의사업",
+      "processes": 237,
+      "withoutReviewedSentence": 225
+    }
+  ],
+  "pendingPairs": 1615,
+  "keyDigest": "fc5052e373cf1d8f5ffca2452f64e5940158973bd8321454c567eeee2df71130",
+  "restaurant": [
+    {
+      "business": "korean",
+      "patterns": [
+        {
+          "pattern": "unknown",
+          "rows": 44,
+          "sha256": "9532f4ea1e217c4663a61a6c1b5e64503c6e2452e5ebb6c539743bf8e21cbb5e"
+        },
+        {
+          "pattern": "yes",
+          "rows": 44,
+          "sha256": "13f604b4f25bc558e8ca42bca454f7bf50b2f134d8abb699dc32ce9204e9b2d6"
+        },
+        {
+          "pattern": "mixed",
+          "rows": 25,
+          "sha256": "26e991f9dd3441210aa51cec9eb75ea37d81a6f4319194a0f0d7c32d2d718bcf"
+        }
+      ]
+    },
+    {
+      "business": "chinese",
+      "patterns": [
+        {
+          "pattern": "unknown",
+          "rows": 44,
+          "sha256": "3028b6a16218426a6d51db52c83d875c3b4276b9463db60f134681528b9927e8"
+        },
+        {
+          "pattern": "yes",
+          "rows": 44,
+          "sha256": "9bfa069931d0e947081f32de1789a6127db48f012ce620c8c0cad58fc662ae9e"
+        },
+        {
+          "pattern": "mixed",
+          "rows": 32,
+          "sha256": "c8a71b722af4a1dbc84e0173ebe0ef081ffe7bc33bd1435937fa536e2e33cf86"
+        }
+      ]
+    },
+    {
+      "business": "other",
+      "patterns": [
+        {
+          "pattern": "unknown",
+          "rows": 51,
+          "sha256": "86c6d7fcab6e6aa8bbc2932f2f253854dfa80d3ed97598319b41c9226627e9a4"
+        },
+        {
+          "pattern": "yes",
+          "rows": 51,
+          "sha256": "03de119ab6ab2131c24802cbe6e60f58bf3280edf4756a20c1910da9db71fda3"
+        },
+        {
+          "pattern": "mixed",
+          "rows": 29,
+          "sha256": "7a7a9651ddc14574b4b53742b455f207f600837887e789be17321a7c06fa09c2"
+        }
+      ]
+    }
+  ]
+}

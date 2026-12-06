@@ -664,7 +664,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         assessmentType: cycle.assessment_type,
         rowCount: draft.rows.length,
         needsCheck: draft.rows.filter((r) => r.needsCheck).length,
-        unreviewedCount: draft.rows.filter(r => r.origin.fieldCheck).length,
+        unreviewedCount: draft.rows.filter(r => r.pendingFit).length,
         excluded: draft.excluded,
         qsetVersion: draft.qsetVersion
       };

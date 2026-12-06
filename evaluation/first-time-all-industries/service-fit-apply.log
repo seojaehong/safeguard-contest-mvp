@@ -1,0 +1,7 @@
+Astra input and all stored fit/sentence/review/provenance fields match: 1615
+Library legal references matched field-for-field: 591
+Original restaurant data matched in order: 64
+{"applied":1615,"agreed":1214,"astraOnly":401,"fieldChecks":50,"changed":false}
+Repeat application, identical bytes: SHA256 261d220426a26b70f861b25f88896a2d535c140c0d6a3e2c3e211d546138496b
+Without a concrete sentence: 90504 / 개인및가사서비스업 / T05454 / 출고 / concepts=0
+Without a concrete sentence: 90716 / 오락·문화및운동관련사업 / T05525 / 렌탈/매표 / concepts=1
