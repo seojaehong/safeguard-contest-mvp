@@ -61,6 +61,8 @@ export type DraftRow = {
   recommended?: RecommendedRisk;
   /** 「모르겠음」이거나 답하지 않은 행 — 점검의 확인할 곳 */
   needsCheck: boolean;
+  /** A field check may remain even after the pair has been reviewed. */
+  pendingFit?: true;
   /** 고른 일에 준비된 질문이 없어 넣은 「현장 확인 필요」 행 — 질문으로 묻지 않는다 */
   placeholder?: boolean;
   /** 화면 질문 묶음 — 여러 일에 같은 위험이면 한 번만 묻는다. 맞는 문장은 개념 ID, 바꾼 문장은 `harm:<위험 이름>`. 자리 행은 "" */
@@ -143,7 +145,7 @@ export function buildFirstTimeDraft(
       .filter((entry) => entry.useSentence)
       .map(({ item }) => item.harm?.label ?? "그 밖의")]);
     let offeredInJob = 0;
-    for (const { item, useSentence } of candidates) {
+    for (const { item, useSentence, reviewed } of candidates) {
       if (seen.has(item.id)) continue;
       seen.add(item.id);
       const unfit = !useSentence;
@@ -178,6 +180,7 @@ export function buildFirstTimeDraft(
         ...(recommended ? { recommended } : {}),
         // 바꾼 문장 행은 「있어요」여도 위험요인 칸이 아직 「현장에서 확인해 적어 주세요」라 확인할 곳으로 남긴다
         needsCheck: unfit || presence === "unknown",
+        ...(!restaurant && unfit && !reviewed ? { pendingFit: true as const } : {}),
         question,
         fields,
         origin: {

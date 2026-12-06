@@ -1,0 +1,87 @@
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-ftui
+
+ ❯ tests/risk-v0-first-time-create.test.ts (21 tests | 1 failed) 58ms
+     × 부적합·무문장 판정은 현장 확인 행에 남고 미판정 집계에서 빠진다 12ms
+ ❯ tests/risk-first-time-industry-draft.test.ts (9 tests | 2 failed) 19ms
+   × 아스트라 단독 판정 문장과 원문 법 근거를 쓰고 라이브러리 중대성으로 추천한다 7ms
+   × 두 모델이 적합으로 검수한 쌍은 원문과 추천값을 쓴다 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/risk-first-time-industry-draft.test.ts > 아스트라 단독 판정 문장과 원문 법 근거를 쓰고 라이브러리 중대성으로 추천한다
+AssertionError: expected undefined to match object { fit: false, …(3) }
+
+- Expected:
+{
+  "fit": false,
+  "judgedAt": "2026-12-06",
+  "judgedBy": "gpt-6.2-astra",
+  "review": "astra-only",
+}
+
++ Received:
+undefined
+
+ ❯ tests/risk-first-time-industry-draft.test.ts:46:44
+     44|   const job = "T00887", concept = "C-COLLISION-ENVIRONMENT-MATERIAL_HA…
+     45|   const def = { id: "50001", jobs: [{ id: job, label: "접수/신청", procCod…
+     46|   expect(lookupFitPair(def, job, concept)).toMatchObject({
+       |                                            ^
+     47|     fit: false, review: "astra-only", judgedBy: "gpt-6.2-astra", judge…
+     48|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/risk-first-time-industry-draft.test.ts > 두 모델이 적합으로 검수한 쌍은 원문과 추천값을 쓴다
+AssertionError: expected undefined to match object { fit: true, review: 'agreed' }
+
+- Expected:
+{
+  "fit": true,
+  "review": "agreed",
+}
+
++ Received:
+undefined
+
+ ❯ tests/risk-first-time-industry-draft.test.ts:66:49
+     64|   const concept = "C-CAUGHT_IN-PERSON-CUSTOMER_SERVICE";
+     65|   const def = { ...industry, id: "00001" };
+     66|   expect(lookupFitPair(def, "T00001", concept)).toMatchObject({ fit: t…
+       |                                                 ^
+     67|   const [row] = buildFirstTimeDraft({ business: def.id, jobs: [], pres…
+     68|     new Map([["T00001", [item(concept, "끼임")]]]), def).rows;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/risk-v0-first-time-create.test.ts > 일반업종 현장 확인과 답 크기 > 부적합·무문장 판정은 현장 확인 행에 남고 미판정 집계에서 빠진다
+AssertionError: expected { …(8) } to match object { rowCount: 1, needsCheck: 1, …(1) }
+(5 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "needsCheck": 1,
+    "rowCount": 1,
+-   "unreviewedCount": 0,
++   "unreviewedCount": 1,
+  }
+
+ ❯ tests/risk-v0-first-time-create.test.ts:319:17
+    317|       suggest: async () => [item(concept, "약품 혼합")]
+    318|     });
+    319|     expect(out).toMatchObject({ rowCount: 1, needsCheck: 1, unreviewed…
+       |                 ^
+    320|     const [row] = await ledger.store.listAssessments(A, out.cycleId);
+    321|     expect(row.hazard_text).toContain("현장에서 확인");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  3 failed | 27 passed (30)
+   Start at  12:40:05
+   Duration  2.23s (transform 787ms, setup 0ms, import 1.17s, tests 77ms, environment 0ms)
+

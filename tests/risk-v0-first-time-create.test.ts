@@ -308,6 +308,22 @@ describe("서비스업 요청의 기능 플래그와 권한", () => {
 });
 
 describe("일반업종 현장 확인과 답 크기", () => {
+  it("부적합·무문장 판정은 현장 확인 행에 남고 미판정 집계에서 빠진다", async () => {
+    const { ledger, service } = setup();
+    const job = "T05326", concept = "C-CHEMICAL-NONE-GENERAL";
+    const out = await service.createFirstTimeCycle(USER_A, A, {
+      answers: { business: "51002", jobs: [job], presence: { [`${job}:${concept}`]: "yes" } },
+      readIndustry: async id => ({ id, jobs: [{ id: job, label: "원고편집", procCodes: [job] }] }),
+      suggest: async () => [item(concept, "약품 혼합")]
+    });
+    expect(out).toMatchObject({ rowCount: 1, needsCheck: 1, unreviewedCount: 0 });
+    const [row] = await ledger.store.listAssessments(A, out.cycleId);
+    expect(row.hazard_text).toContain("현장에서 확인");
+    expect(row.current_controls).toBe("");
+    expect(row.acceptable).toBe("unknown");
+    expect(row.raw_values).toMatchObject({ origin: { fieldCheck: true, presence: "yes" } });
+  });
+
   it("일반업종에서 400개를 넘는 유효한 답을 받고 기존 음식점 상한은 유지한다", () => {
     const presence = Object.fromEntries(Array.from({ length: 401 }, (_, i) => [`T00001:C-${i}`, "yes"]));
     expect(parseFirstTimeAnswers({ business: "90001", jobs: [], presence }, { allIndustries: true }).presence).toEqual(presence);

@@ -2,8 +2,11 @@ import fitData from "@/lib/risk-v0/first-time/industry-fit.json";
 import type { HazardSuggestion } from "@/lib/risk-v0/hazard-suggest";
 import { restaurantDefinition, type IndustryDefinition } from "@/lib/risk-v0/first-time/industries";
 
-type FitSentence = Pick<HazardSuggestion, "hazard" | "measures" | "severity" | "legalBasis">;
-type FitPair = { industry: string; job: string; concept: string; fit: boolean; sentence?: FitSentence };
+type FitSentence = Pick<HazardSuggestion, "hazard" | "measures" | "legalBasis"> & Partial<Pick<HazardSuggestion, "severity">>;
+type FitPair = {
+  industry: string; job: string; concept: string; fit: boolean; sentence?: FitSentence;
+  review?: string; judgedBy?: string; judgedAt?: string;
+};
 const pairs = new Map<string, FitPair>(
   fitData.pairs.map((p) => [`${p.industry}:${p.job}:${p.concept}`, p])
 );
@@ -25,8 +28,8 @@ export function lookupFitPair(def: IndustryDefinition, job: string, concept: str
 
 export function resolveFit(def: IndustryDefinition, job: string, item: HazardSuggestion) {
   const pair = lookupFitPair(def, job, item.id);
-  if (pair?.sentence) return { item: { ...item, ...pair.sentence }, useSentence: true };
+  if (pair?.sentence) return { item: { ...item, ...pair.sentence }, useSentence: true, reviewed: true };
   const groupPolicies: Readonly<Record<string, string>> = fitData.unreviewed.groups;
   const policy = (def.fitGroup && groupPolicies[def.fitGroup]) || fitData.unreviewed.default;
-  return { item, useSentence: pair?.fit ?? (policy === "use-library") };
+  return { item, useSentence: pair?.fit ?? (policy === "use-library"), reviewed: pair !== undefined };
 }

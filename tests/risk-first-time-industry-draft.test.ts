@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { buildFirstTimeDraft } from "@/lib/risk-v0/first-time/draft";
+import { lookupFitPair } from "@/lib/risk-v0/first-time/fit";
+import fitData from "@/lib/risk-v0/first-time/industry-fit.json";
 import type { HazardSuggestion } from "@/lib/risk-v0/hazard-suggest";
 
 function item(id: string, label: string): HazardSuggestion {
@@ -32,6 +34,41 @@ describe("고정 표본으로 비교한 구판 음식점 전체 행", () => {
 
 const industry = { id: "90001", jobs: [{ id: "T00001", label: "고객 안내", procCodes: ["T00001"] }] };
 const unreviewed = new Map([["T00001", [item("C-DEMO", "넘어짐"), item("C-SAME-HARM", "넘어짐"), item("C-OTHER", "기타")]]]);
+
+it("음식점 판정 64쌍의 내용과 순서를 그대로 유지한다", () => {
+  const bytes = JSON.stringify(fitData.pairs.filter(p => p.industry === "restaurant"));
+  expect(createHash("sha256").update(bytes).digest("hex")).toBe("4a7001d0485456552e9f574958362b8923087abcfe488ebc9337efd5cdcf79e5");
+});
+
+it("아스트라 단독 판정 문장과 원문 법 근거를 쓰고 라이브러리 중대성으로 추천한다", () => {
+  const job = "T00887", concept = "C-COLLISION-ENVIRONMENT-MATERIAL_HANDLING";
+  const def = { id: "50001", jobs: [{ id: job, label: "접수/신청", procCodes: [job] }] };
+  expect(lookupFitPair(def, job, concept)).toMatchObject({
+    fit: false, review: "astra-only", judgedBy: "gpt-6.2-astra", judgedAt: "2026-12-06"
+  });
+  for (const severity of [2, 4]) {
+    const [row] = buildFirstTimeDraft({ business: def.id, jobs: [], presence: { [`${job}:${concept}`]: "yes" } },
+      new Map([[job, [{ ...item(concept, "부딪힘"), severity }]]]), def).rows;
+    expect(row.fields).toMatchObject({
+      hazard: "접수·검사 장소가 어두우면 바닥에 둔 짐이나 작업대 모서리에 부딪힐 수 있다.",
+      controlMeasure: "서류와 짐을 확인하는 자리에 조명을 둔다.\n이동 통로에 짐을 놓지 않는다.",
+      legalRequirement: "(참고) 산업안전보건기준에 관한 규칙 제8조 — 조도"
+    });
+    expect(row.needsCheck).toBe(false);
+    expect(row.recommended).toMatchObject({ severity, riskLevel: severity === 2 ? "하" : "상",
+      acceptable: severity === 2 ? "acceptable" : "unacceptable" });
+  }
+});
+
+it("두 모델이 적합으로 검수한 쌍은 원문과 추천값을 쓴다", () => {
+  const concept = "C-CAUGHT_IN-PERSON-CUSTOMER_SERVICE";
+  const def = { ...industry, id: "00001" };
+  expect(lookupFitPair(def, "T00001", concept)).toMatchObject({ fit: true, review: "agreed" });
+  const [row] = buildFirstTimeDraft({ business: def.id, jobs: [], presence: {} },
+    new Map([["T00001", [item(concept, "끼임")]]]), def).rows;
+  expect(row.fields.hazard).toBe(`원문 ${concept}`);
+  expect(row.recommended?.severity).toBe(3);
+});
 
 it("같은 개념의 검수 여부가 공정마다 달라도 같은 중립 질문을 쓰고 관련 사물·일을 구분한다", () => {
   const def = { id: "91002", jobs: ["T07286", "T00001"].map(id => ({ id, label: id, procCodes: [id] })) };
