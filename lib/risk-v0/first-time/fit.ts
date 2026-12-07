@@ -6,6 +6,7 @@ type FitSentence = Pick<HazardSuggestion, "hazard" | "measures" | "legalBasis"> 
 type FitPair = {
   industry: string; job: string; concept: string; fit: boolean; sentence?: FitSentence;
   review?: string; judgedBy?: string; judgedAt?: string;
+  tiebreak?: { decision: string; judgedBy: string; judgedAt: string };
 };
 const pairs = new Map<string, FitPair>(
   fitData.pairs.map((p) => [`${p.industry}:${p.job}:${p.concept}`, p])
