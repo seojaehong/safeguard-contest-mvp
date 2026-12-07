@@ -223,7 +223,12 @@ function setup() {
     [{ id: ORG_A, name: "합성 조직", owner_id: USER_A }],
     [{ id: SITE_A, organization_id: ORG_A, name: "합성 사업장" }],
   );
-  const runJob = vi.fn(fakeWorker(mem, []));
+  const worker = fakeWorker(mem, []);
+  let workerCalls = 0;
+  const runJob: typeof worker = (req) => {
+    workerCalls += 1;
+    return worker(req);
+  };
   const service = createLedgerService({
     store: ledger.store,
     files: mem.store,
@@ -281,7 +286,7 @@ function setup() {
       taxonomy: reader.taxonomy.mock.calls.length,
       firstTimeIndustry: reader.firstTimeIndustry.mock.calls.length,
       firstTimeKeywordCandidates: reader.firstTimeKeywordCandidates.mock.calls.length,
-      worker: runJob.mock.calls.length,
+      worker: workerCalls,
     };
   }
 
