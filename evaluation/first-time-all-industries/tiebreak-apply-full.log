@@ -1,0 +1,882 @@
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-ft-apply
+
+ ❯ tests/kosha-guide-corpus-audit.test.ts (112 tests | 1 failed) 72018ms
+     × fails closed on an over-budget ZIP directory before provider or database work 61504ms
+ ❯ tests/rls-llm-wiki-approval-preflight.test.ts (11 tests | 1 failed) 38257ms
+     × prefers the current northstar open-gate packet over the legacy dated packet 5062ms
+stdout | tests/hermes-engine-adapter.test.ts > experimental Hermes EngineAdapter > blocks planner on production Harness 'empty searches'
+[mcp-scoped-tool] tool call {"tool":"run_safeclaw_harness_agent","source":"broker","siteId":"site-1","orgId":"org-1","scopes":["tools:read"],"tokenId":null}
+
+stdout | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[ai] safeclaw_answer_trace {"event":"safeclaw_answer_trace","traceId":"8c6d28ea-9915-4043-9396-16511134f909","provider":"mock","model":null,"fallbackUsed":false}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[safety-reference-catalog] safety reference ranked RPC failed {"event":"safety_reference_search_failed","errorCode":"safety_reference_search_failed","errorType":"TypeError"}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[safety-reference-catalog] safety reference REST search failed {"event":"safety_reference_search_failed","errorCode":"safety_reference_search_failed","errorType":"TypeError"}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+Official safety resource verification failed https://www.kosha.or.kr/kosha/business/rskassessment.do [TypeError: fetch failed] {
+  [cause]: Error: Offline test run: TCP connection disabled
+      at TLSSocket.net.Socket.connect (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-apply-local-only.cjs:20:51)
+      at Object.connect (node:internal/tls/wrap:1895:13)
+      at connect (node:internal/deps/undici/undici:3301:24)
+      at Client.connect (node:internal/deps/undici/undici:9336:65)
+      at connect (node:internal/deps/undici/undici:9491:27)
+      at _resume (node:internal/deps/undici/undici:9647:11)
+      at resume (node:internal/deps/undici/undici:9589:7)
+      at Client.<computed> (node:internal/deps/undici/undici:9370:35)
+      at Client.[dispatch] (node:internal/deps/undici/undici:9412:24)
+      at Client.dispatch (node:internal/deps/undici/undici:2316:33)
+}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+Official safety resource verification failed https://edu.kosha.or.kr/headquater/support/pds/filedownload/20240618161529_4648504880514822912_pdf [TypeError: fetch failed] {
+  [cause]: Error: Offline test run: TCP connection disabled
+      at TLSSocket.net.Socket.connect (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-apply-local-only.cjs:20:51)
+      at Object.connect (node:internal/tls/wrap:1895:13)
+      at connect (node:internal/deps/undici/undici:3301:24)
+      at Client.connect (node:internal/deps/undici/undici:9336:65)
+      at connect (node:internal/deps/undici/undici:9491:27)
+      at _resume (node:internal/deps/undici/undici:9647:11)
+      at resume (node:internal/deps/undici/undici:9589:7)
+      at Client.<computed> (node:internal/deps/undici/undici:9370:35)
+      at Client.[dispatch] (node:internal/deps/undici/undici:9412:24)
+      at Client.dispatch (node:internal/deps/undici/undici:2316:33)
+}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+Official safety resource verification failed https://edu.kosha.or.kr/headquater/support/assist/noticeboard/details?bbsEsntlNo=2913 [TypeError: fetch failed] {
+  [cause]: Error: Offline test run: TCP connection disabled
+      at TLSSocket.net.Socket.connect (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-apply-local-only.cjs:20:51)
+      at Object.connect (node:internal/tls/wrap:1895:13)
+      at connect (node:internal/deps/undici/undici:3301:24)
+      at Client.connect (node:internal/deps/undici/undici:9336:65)
+      at connect (node:internal/deps/undici/undici:9491:27)
+      at _resume (node:internal/deps/undici/undici:9647:11)
+      at resume (node:internal/deps/undici/undici:9589:7)
+      at Client.<computed> (node:internal/deps/undici/undici:9370:35)
+      at Client.[dispatch] (node:internal/deps/undici/undici:9412:24)
+      at Client.dispatch (node:internal/deps/undici/undici:2316:33)
+}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+Official safety resource verification failed https://www.moel.go.kr/news/enews/report/enewsView.do?news_seq=16488 [TypeError: fetch failed] {
+  [cause]: Error: Offline test run: TCP connection disabled
+      at TLSSocket.net.Socket.connect (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-apply-local-only.cjs:20:51)
+      at Object.connect (node:internal/tls/wrap:1895:13)
+      at connect (node:internal/deps/undici/undici:3301:24)
+      at Client.connect (node:internal/deps/undici/undici:9336:65)
+      at connect (node:internal/deps/undici/undici:9491:27)
+      at _resume (node:internal/deps/undici/undici:9647:11)
+      at resume (node:internal/deps/undici/undici:9589:7)
+      at Client.<computed> (node:internal/deps/undici/undici:9370:35)
+      at Client.[dispatch] (node:internal/deps/undici/undici:9412:24)
+      at Client.dispatch (node:internal/deps/undici/undici:2316:33)
+}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+Official safety resource verification failed https://oshri.kosha.or.kr/kosha/intro/gyeonggiBranch_A.do?articleNo=414441&attachNo=233889&mode=download [TypeError: fetch failed] {
+  [cause]: Error: Offline test run: TCP connection disabled
+      at TLSSocket.net.Socket.connect (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-apply-local-only.cjs:20:51)
+      at Object.connect (node:internal/tls/wrap:1895:13)
+      at connect (node:internal/deps/undici/undici:3301:24)
+      at Client.connect (node:internal/deps/undici/undici:9336:65)
+      at connect (node:internal/deps/undici/undici:9491:27)
+      at _resume (node:internal/deps/undici/undici:9647:11)
+      at resume (node:internal/deps/undici/undici:9589:7)
+      at Client.<computed> (node:internal/deps/undici/undici:9370:35)
+      at Client.[dispatch] (node:internal/deps/undici/undici:9412:24)
+      at Client.dispatch (node:internal/deps/undici/undici:2316:33)
+}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+Official safety resource verification failed https://oshri.kosha.or.kr/kosha/info/koshaGuideData.do?articleNo=453866&mode=view [TypeError: fetch failed] {
+  [cause]: Error: Offline test run: TCP connection disabled
+      at TLSSocket.net.Socket.connect (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-apply-local-only.cjs:20:51)
+      at Object.connect (node:internal/tls/wrap:1895:13)
+      at connect (node:internal/deps/undici/undici:3301:24)
+      at Client.connect (node:internal/deps/undici/undici:9336:65)
+      at connect (node:internal/deps/undici/undici:9491:27)
+      at _resume (node:internal/deps/undici/undici:9647:11)
+      at resume (node:internal/deps/undici/undici:9589:7)
+      at Client.<computed> (node:internal/deps/undici/undici:9370:35)
+      at Client.[dispatch] (node:internal/deps/undici/undici:9412:24)
+      at Client.dispatch (node:internal/deps/undici/undici:2316:33)
+}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+Official safety resource verification failed https://oshri.kosha.or.kr/kosha/intro/northernGyeonggiBranch_A.do?articleNo=351943&attachNo=199463&mode=download [TypeError: fetch failed] {
+  [cause]: Error: Offline test run: TCP connection disabled
+      at TLSSocket.net.Socket.connect (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-apply-local-only.cjs:20:51)
+      at Object.connect (node:internal/tls/wrap:1895:13)
+      at connect (node:internal/deps/undici/undici:3301:24)
+      at Client.connect (node:internal/deps/undici/undici:9336:65)
+      at connect (node:internal/deps/undici/undici:9491:27)
+      at _resume (node:internal/deps/undici/undici:9647:11)
+      at resume (node:internal/deps/undici/undici:9589:7)
+      at Client.<computed> (node:internal/deps/undici/undici:9370:35)
+      at Client.[dispatch] (node:internal/deps/undici/undici:9412:24)
+      at Client.dispatch (node:internal/deps/undici/undici:2316:33)
+}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[safety-reference-catalog] safety reference REST search failed {"event":"safety_reference_search_failed","errorCode":"safety_reference_search_failed","errorType":"TypeError"}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[safety-reference-catalog] safety reference ranked RPC failed {"event":"safety_reference_search_failed","errorCode":"safety_reference_search_failed","errorType":"TypeError"}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[safety-reference-catalog] safety reference REST search failed {"event":"safety_reference_search_failed","errorCode":"safety_reference_search_failed","errorType":"TypeError"}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[safety-reference-catalog] safety reference ranked RPC failed {"event":"safety_reference_search_failed","errorCode":"safety_reference_search_failed","errorType":"TypeError"}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[safety-reference-catalog] safety reference REST search failed {"event":"safety_reference_search_failed","errorCode":"safety_reference_search_failed","errorType":"TypeError"}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[safety-reference-catalog] safety reference ranked RPC failed {"event":"safety_reference_search_failed","errorCode":"safety_reference_search_failed","errorType":"TypeError"}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[safety-reference-catalog] safety reference REST search failed {"event":"safety_reference_search_failed","errorCode":"safety_reference_search_failed","errorType":"TypeError"}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[workpack-ontology-qa] ontology QA failed {"event":"ontology_qa_failed","errorCode":"ontology_qa_failed","errorType":"Error","reviewTask":"비계 조립·해체"}
+
+stdout | tests/hermes-engine-adapter.test.ts > experimental Hermes EngineAdapter > blocks planner on production Harness 'failed searches'
+[mcp-scoped-tool] tool call {"tool":"run_safeclaw_harness_agent","source":"broker","siteId":"site-1","orgId":"org-1","scopes":["tools:read"],"tokenId":null}
+
+stderr | tests/hermes-engine-adapter.test.ts > experimental Hermes EngineAdapter > blocks planner on production Harness 'failed searches'
+[tenant-harness-memory] tenant improvement memory read failed {"orgId":"org-1","siteScope":"site","error":{"message":"TypeError: fetch failed","details":"TypeError: fetch failed\n\nCaused by: Error: Offline test run: TCP connection disabled\nError: Offline test run: TCP connection disabled\n    at TLSSocket.net.Socket.connect (C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-ft-apply-local-only.cjs:20:51)\n    at Object.connect (node:internal/tls/wrap:1895:13)\n    at connect (node:internal/deps/undici/undici:3301:24)\n    at Client.connect (node:internal/deps/undici/undici:9336:65)\n    at connect (node:internal/deps/undici/undici:9491:27)\n    at _resume (node:internal/deps/undici/undici:9647:11)\n    at resume (node:internal/deps/undici/undici:9589:7)\n    at Client.<computed> (node:internal/deps/undici/undici:9370:35)\n    at Client.[dispatch] (node:internal/deps/undici/undici:9412:24)\n    at Client.dispatch (node:internal/deps/undici/undici:2316:33)","hint":"","code":""}}
+
+ ❯ tests/commercial-harness.test.ts (62 tests | 1 failed) 5802ms
+     × keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence 656ms
+ ❯ tests/hermes-engine-adapter.test.ts (57 tests | 2 failed) 17995ms
+     × blocks planner on production Harness 'empty searches' 5066ms
+     × blocks planner on production Harness 'failed searches' 5014ms
+ ❯ tests/documents-editor-layout.test.ts (47 tests | 47 skipped) 90050ms
+ ❯ tests/product-module-shell.test.ts (3 tests | 3 skipped) 60560ms
+ ❯ tests/reports-design-remediation.test.ts (12 tests | 6 skipped) 90582ms
+ ❯ tests/workspace-layout-regression.test.ts (34 tests | 33 skipped) 90042ms
+ ❯ tests/workspace-share-mobile-browser.test.ts (4 tests | 4 skipped) 90032ms
+ ❯ tests/frontend-route-coverage.test.ts (42 tests | 1 failed) 156151ms
+     × reconciles the complete route, theme, special-state, and generated-surface evidence 7536ms
+ ❯ tests/kosha-exact-promotion-review-gate.test.ts (27 tests | 1 failed) 190928ms
+     × rejects a review path that crosses a symlinked directory 20665ms
+ ❯ tests/knowledge-review-inbox-browser.test.ts (2 tests | 2 skipped) 127660ms
+[anthropic] Anthropic output truncated at max_tokens {"model":"fixture-model","maxOutputTokens":4096}
+ ❯ tests/operator-smoke-resource-budget.test.ts (11 tests | 1 failed) 20788ms
+     × preserves live stdout and stderr while bounding captured output 1917ms
+ ❯ tests/share-recipient-ack-approval-preflight.test.ts (5 tests | 4 failed) 31904ms
+     × keeps real production ACK behind explicit live-data approval 11879ms
+     × fails closed when the route loop evidence is mutating production data 5220ms
+     × renders the approval boundary in Markdown 5542ms
+     × fails closed when a required input differs from current HEAD 5036ms
+ ❯ tests/share-exact-session-boundary-runner.test.ts (4 tests | 3 failed) 36254ms
+     × keeps exact saved Share missing when no concrete URL is provided 5051ms
+     × measures a provided exact saved recipient URL without mutation requests 13875ms
+     × rejects exact saved recipient geometry when the page issues share-session mutation requests 13683ms
+ ❯ tests/module-shell-design-regression.test.ts (4 tests | 4 skipped) 90035ms
+ ❯ tests/reports-download-center.test.ts (10 tests | 8 skipped) 60562ms
+ ❯ tests/knowledge-page-layout.test.ts (7 tests | 7 skipped) 60877ms
+ ❯ tests/reports-wave1-publish-support.test.ts (12 tests | 1 failed) 78282ms
+     × rejects stale builds after isolated dependency, public asset, and API route commits 30279ms
+ ❯ tests/first-time-industry-ui.test.ts (5 tests) 25260ms
+ ❯ tests/workflow-share-capability-browser.test.ts (3 tests | 3 skipped) 90073ms
+ ❯ tests/knowledge-mobile-ia-browser.test.ts (4 tests | 4 skipped) 129285ms
+ ❯ tests/public-search-work-budget.test.ts (11 tests | 2 failed) 11610ms
+     × fails closed before provider work when distributed limiter configuration is partial 5016ms
+     × reports distributed admission control on successful route responses 5009ms
+ ❯ tests/first-time-fit-batches.test.ts (6 tests | 3 failed) 93715ms
+   × 사본의 282개 소분류와 공정별 쌍을 정확히 한 묶음으로 나눈다 5023ms
+   × 서비스 1차 판정을 두 번 반영하면 파일 바이트가 같다 12005ms
+   × 실제 사본으로 재생성하면 판정된 쌍이 제외되고 재실행 순서가 같다 68883ms
+ ❯ tests/why-mobile-layout.test.ts (4 tests | 4 skipped) 128285ms
+warning: in the working copy of 'package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/commit_publish_document_dryrun.sh', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/test-generate.mjs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/commit_publish_document_dryrun.sh', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/test-generate.mjs', LF will be replaced by CRLF the next time Git touches it
+ ❯ tests/final-output-parser-safety.test.ts (8 tests | 1 failed) 14351ms
+     × parses the admitted immutable snapshot when the source path is replaced 5043ms
+warning: in the working copy of 'package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/commit_publish_document_dryrun.sh', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/test-generate.mjs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/commit_publish_document_dryrun.sh', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/test-generate.mjs', LF will be replaced by CRLF the next time Git touches it
+ ❯ tests/commit-publish-document-dryrun.test.ts (7 tests | 1 failed) 54100ms
+     × fails closed when commit approval is not bound to the clean starting HEAD 17348ms
+ ❯ tests/final-99-no-approval-boundary-runner.test.ts (1 test | 1 failed) 689ms
+     × documents the approval boundary without running the write-capable final-99 runner 686ms
+stderr | tests/stream-cancel-unhandled-rejection.test.ts > abort 중 스트림 읽기 취소가 미처리 거부를 남기지 않는다 > safety-reference-catalog REST 조회(readBoundedJson)
+[safety-reference-catalog] safety reference REST search failed {"event":"safety_reference_search_failed","errorCode":"safety_reference_search_failed","errorType":"TypeError"}
+
+ ❯ tests/stream-cancel-unhandled-rejection.test.ts (2 tests | 1 failed) 7428ms
+     × safety-reference-catalog REST 조회(readBoundedJson) 5020ms
+ ❯ tests/stream-cancel-catch-contract.test.ts (4 tests | 1 failed) 11929ms
+     × 저장소 전체에 하나도 없다(그리고 실제로 훑었다) 11844ms
+ ❯ tests/isolated-next-browser-harness.test.ts (3 tests | 3 failed) 222957ms
+     × uses unique OS temp dist dirs, cleans them on stop, and releases the same port salt 99629ms
+     × cleans the unique temp dist dir when startup never becomes ready 13005ms
+     × retries with a new port when the probed port is claimed before Next starts 110321ms
+ ❯ tests/northstar-open-gate-audit.test.ts (205 tests | 2 failed) 2166760ms
+     × keeps the current repository rescan at notice and fails closed on overclaim or count drift 114256ms
+     × fails document publication isolation closed for each immutable or approval boundary independently 84970ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 13 ⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/documents-editor-layout.test.ts > documents editor layout
+Error: Hook timed out in 90000ms.
+If this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".
+ ❯ tests/documents-editor-layout.test.ts:140:3
+    138|
+    139| describe("documents editor layout", () => {
+    140|   beforeAll(async () => {
+       |   ^
+    141|     harness = await startIsolatedNextBrowserHarness({
+    142|       slug: "documents-editor-layout",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/44]⎯
+
+ FAIL  tests/first-time-industry-ui.test.ts > 처음 만들어요 업종 선택 화면
+Error: Hook timed out in 10000ms.
+If this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".
+ ❯ tests/first-time-industry-ui.test.ts:31:3
+     29|     harness = await connectLocalNextBrowserHarness(nextOrigin ?? "http…
+     30|   }, 60000);
+     31|   afterAll(async () => { await harness?.stop(); });
+       |   ^
+     32|   async function open(page: Page, enabled: boolean, requests: Record<s…
+     33|     page.on("pageerror", error => console.error(error.message));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/44]⎯
+
+ FAIL  tests/knowledge-mobile-ia-browser.test.ts > knowledge mobile information architecture
+Error: EPERM, Permission denied: \\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-next-knowledge-mobile-ia-Fc65z4 '\\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-next-knowledge-mobile-ia-Fc65z4'
+ ❯ cleanupTemporaryDirectory tests/helpers/isolated-next-browser-harness.ts:165:8
+    163|       throw new Error(`Refusing to remove unexpected browser harness t…
+    164|     }
+    165|     fs.rmSync(temporaryDirectory, {
+       |        ^
+    166|       recursive: true,
+    167|       force: true,
+ ❯ startIsolatedNextBrowserHarnessAttempt tests/helpers/isolated-next-browser-harness.ts:358:5
+ ❯ startIsolatedNextBrowserHarness tests/helpers/isolated-next-browser-harness.ts:373:14
+ ❯ tests/knowledge-mobile-ia-browser.test.ts:30:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/44]⎯
+
+ FAIL  tests/knowledge-page-layout.test.ts > knowledge page decision layout
+Error: Timed out waiting for http://127.0.0.1:38904/knowledge?theme=day
+
+ ❯ waitForHttp tests/knowledge-page-layout.test.ts:47:9
+     45|     await new Promise((resolve) => setTimeout(resolve, 500));
+     46|   }
+     47|   throw new Error(`Timed out waiting for ${url}\n${serverOutput.slice(…
+       |         ^
+     48| }
+     49|
+ ❯ tests/knowledge-page-layout.test.ts:108:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/44]⎯
+
+ FAIL  tests/knowledge-review-inbox-browser.test.ts > knowledge review inbox browser
+Error: EPERM, Permission denied: \\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-next-knowledge-review-inbox-nIFmyb '\\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-next-knowledge-review-inbox-nIFmyb'
+ ❯ cleanupTemporaryDirectory tests/helpers/isolated-next-browser-harness.ts:165:8
+    163|       throw new Error(`Refusing to remove unexpected browser harness t…
+    164|     }
+    165|     fs.rmSync(temporaryDirectory, {
+       |        ^
+    166|       recursive: true,
+    167|       force: true,
+ ❯ startIsolatedNextBrowserHarnessAttempt tests/helpers/isolated-next-browser-harness.ts:358:5
+ ❯ startIsolatedNextBrowserHarness tests/helpers/isolated-next-browser-harness.ts:373:14
+ ❯ tests/knowledge-review-inbox-browser.test.ts:182:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/44]⎯
+
+ FAIL  tests/module-shell-design-regression.test.ts > module shell design regression
+Error: Hook timed out in 90000ms.
+If this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".
+ ❯ tests/module-shell-design-regression.test.ts:263:3
+    261|
+    262| describe("module shell design regression", () => {
+    263|   beforeAll(async () => {
+       |   ^
+    264|     harness = await startIsolatedNextBrowserHarness({
+    265|       environment: { SAFECLAW_WORKSPACE_FULL_PACK: "true" },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/44]⎯
+
+ FAIL  tests/product-module-shell.test.ts > product module shell
+Error: Hook timed out in 60000ms.
+If this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".
+ ❯ tests/product-module-shell.test.ts:534:3
+    532|   });
+    533|
+    534|   beforeAll(async () => {
+       |   ^
+    535|     fs.mkdirSync(screenshotRoot, { recursive: true });
+    536|     const serverScript = `
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/44]⎯
+
+ FAIL  tests/reports-design-remediation.test.ts > Reports Wave 1 browser design contract
+Error: Hook timed out in 90000ms.
+If this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".
+ ❯ tests/reports-design-remediation.test.ts:1112:3
+    1110|
+    1111| describe("Reports Wave 1 browser design contract", () => {
+    1112|   beforeAll(async () => {
+       |   ^
+    1113|     interactiveTargetMatrixRows.length = 0;
+    1114|     evidenceIdentity = resolveEvidenceIdentity();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/44]⎯
+
+ FAIL  tests/reports-download-center.test.ts > reports download center remount behavior
+Error: Timed out waiting for http://127.0.0.1:38300/reports
+   ▲ Next.js 15.5.25
+   - Local:        http://localhost:38300
+   - Network:      http://172.30.1.22:38300
+
+ ✓ Starting...
+ ✓ Ready in 10.3s
+
+ ❯ waitForHttp tests/reports-download-center.test.ts:89:9
+     87|     await new Promise((resolve) => setTimeout(resolve, 500));
+     88|   }
+     89|   throw new Error(`Timed out waiting for ${url}\n${serverOutput.slice(…
+       |         ^
+     90| }
+     91|
+ ❯ tests/reports-download-center.test.ts:193:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/44]⎯
+
+ FAIL  tests/why-mobile-layout.test.ts > why comparison layout
+Error: EPERM, Permission denied: \\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-next-why-mobile-layout-NQPOb3 '\\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-next-why-mobile-layout-NQPOb3'
+ ❯ cleanupTemporaryDirectory tests/helpers/isolated-next-browser-harness.ts:165:8
+    163|       throw new Error(`Refusing to remove unexpected browser harness t…
+    164|     }
+    165|     fs.rmSync(temporaryDirectory, {
+       |        ^
+    166|       recursive: true,
+    167|       force: true,
+ ❯ startIsolatedNextBrowserHarnessAttempt tests/helpers/isolated-next-browser-harness.ts:358:5
+ ❯ startIsolatedNextBrowserHarness tests/helpers/isolated-next-browser-harness.ts:373:14
+ ❯ tests/why-mobile-layout.test.ts:16:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/44]⎯
+
+ FAIL  tests/workflow-share-capability-browser.test.ts > workflow share capability browser containment
+Error: Hook timed out in 90000ms.
+If this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".
+ ❯ tests/workflow-share-capability-browser.test.ts:121:3
+    119|
+    120| describe("workflow share capability browser containment", () => {
+    121|   beforeAll(async () => {
+       |   ^
+    122|     harness = await startIsolatedNextBrowserHarness({
+    123|       environment: { SAFECLAW_WORKSPACE_FULL_PACK: "true" },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/44]⎯
+
+ FAIL  tests/workspace-layout-regression.test.ts > workspace layout regression
+Error: Hook timed out in 90000ms.
+If this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".
+ ❯ tests/workspace-layout-regression.test.ts:47:3
+     45|
+     46| describe("workspace layout regression", () => {
+     47|   beforeAll(async () => {
+       |   ^
+     48|     harness = process.env.WORKSPACE_FULL_PACK_TEST_ORIGIN && process.e…
+     49|       ? await connectLocalNextBrowserHarness(process.env.WORKSPACE_FUL…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/44]⎯
+
+ FAIL  tests/workspace-share-mobile-browser.test.ts > workspace mobile share presentation
+Error: Hook timed out in 90000ms.
+If this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".
+ ❯ tests/workspace-share-mobile-browser.test.ts:237:3
+    235|
+    236| describe("workspace mobile share presentation", () => {
+    237|   beforeAll(async () => {
+       |   ^
+    238|     mkdirSync(evidenceDirectory, { recursive: true });
+    239|     mkdirSync(screenshotDirectory, { recursive: true });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/44]⎯
+
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 31 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+AssertionError: expected 0 to be greater than 0
+ ❯ tests/commercial-harness.test.ts:2162:50
+    2160|
+    2161|     expect(response.dbHarness?.summary.directEvidence).toBeGreaterThan…
+    2162|     expect(response.dbHarness?.summary.sifCases).toBeGreaterThan(0);
+       |                                                  ^
+    2163|     expect(response.dbHarness?.summary.supportingEvidence).toBeGreater…
+    2164|     expect(response.structured?.riskAssessmentRows.length).toBeGreater…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/44]⎯
+
+ FAIL  tests/commit-publish-document-dryrun.test.ts > document dry-run publication safety contract > fails closed when commit approval is not bound to the clean starting HEAD
+Error: Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/commit-publish-document-dryrun.test.ts:117:3
+    115|   });
+    116|
+    117|   it("fails closed when commit approval is not bound to the clean star…
+       |   ^
+    118|     const fixture = createPublicationFixture();
+    119|     const result = runPublication(fixture, { SAFETYGUARD_COMMIT_APPROV…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/44]⎯
+
+ FAIL  tests/final-99-no-approval-boundary-runner.test.ts > final-99 no-approval boundary runner > documents the approval boundary without running the write-capable final-99 runner
+AssertionError: expected { …(22) } to match object { currentCarriedNoticeCount: 2, …(8) }
+(19 matching properties omitted from actual)
+
+- Expected
++ Received
+
+@@ -5,10 +5,10 @@
+      "auth-history-reuse",
+      "dispatch-policy",
+    ],
+    "dbMutationPerformed": false,
+    "fullyAutomatedLaunchClaimAllowed": false,
+-   "productionCommit": "fixture-final99-live",
++   "productionCommit": "",
+    "providerDispatchLiveClaimed": false,
+    "safeLaunchDemoClaimAllowed": true,
+    "verdict": "NO_APPROVAL_FINAL_99_RERUN_BLOCKED_BOUNDARY_DOCUMENTED",
+  }
+
+ ❯ tests/final-99-no-approval-boundary-runner.test.ts:118:22
+    116|       expect(result.stderr).toBe("");
+    117|       expect(result.stdout).toContain("\"currentFinal99Overall\": \"pa…
+    118|       expect(report).toMatchObject({
+       |                      ^
+    119|         currentCarriedNoticeCount: 2,
+    120|         currentFinal99Overall: "pass_with_notice",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/44]⎯
+
+ FAIL  tests/final-output-parser-safety.test.ts > final output parser admission > parses the admitted immutable snapshot when the source path is replaced
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/final-output-parser-safety.test.ts:164:3
+    162|   });
+    163|
+    164|   it("parses the admitted immutable snapshot when the source path is r…
+       |   ^
+    165|     const filePath = join(temporaryDirectory(), "replace-after-admissi…
+    166|     const workbook = new ExcelJS.Workbook();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/44]⎯
+
+ FAIL  tests/first-time-fit-batches.test.ts > 사본의 282개 소분류와 공정별 쌍을 정확히 한 묶음으로 나눈다
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/first-time-fit-batches.test.ts:27:1
+     25| type Batch = { id: string; classes: string[]; industries: number; pair…
+     26|
+     27| it("사본의 282개 소분류와 공정별 쌍을 정확히 한 묶음으로 나눈다", () => {
+       | ^
+     28|   const config: { order: string[]; batches: Batch[] } = JSON.parse(rea…
+     29|   expect(config.order).toEqual(order);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/44]⎯
+
+ FAIL  tests/first-time-fit-batches.test.ts > 서비스 1차 판정을 두 번 반영하면 파일 바이트가 같다
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/first-time-fit-batches.test.ts:77:1
+     75| });
+     76|
+     77| it("서비스 1차 판정을 두 번 반영하면 파일 바이트가 같다", () => {
+       | ^
+     78|   const table = path.join(temp(), "table.json");
+     79|   writeFileSync(table, read(catalog));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/44]⎯
+
+ FAIL  tests/first-time-fit-batches.test.ts > 실제 사본으로 재생성하면 판정된 쌍이 제외되고 재실행 순서가 같다
+Error: Test timed out in 30000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/first-time-fit-batches.test.ts:91:21
+     89|
+     90| const snapshot = process.env.FIRST_TIME_FIT_SNAPSHOT;
+     91| it.skipIf(!snapshot)("실제 사본으로 재생성하면 판정된 쌍이 제외되고 재실행 순서가 같다", () => {
+       |                     ^
+     92|   const out = temp();
+     93|   const generate = (batch: string, chunk = "1500") => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/44]⎯
+
+ FAIL  tests/frontend-route-coverage.test.ts > browser evidence reconciliation > reconciles the complete route, theme, special-state, and generated-surface evidence
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/frontend-route-coverage.test.ts:751:3
+    749|   }, 30_000);
+    750|
+    751|   it("reconciles the complete route, theme, special-state, and generat…
+       |   ^
+    752|     const reportPath = path.join(root, "evaluation/frontend-audit-runn…
+    753|     expect(fs.existsSync(reportPath), "browser audit report exists").t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/44]⎯
+
+ FAIL  tests/hermes-engine-adapter.test.ts > experimental Hermes EngineAdapter > blocks planner on production Harness 'empty searches'
+ FAIL  tests/hermes-engine-adapter.test.ts > experimental Hermes EngineAdapter > blocks planner on production Harness 'failed searches'
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/hermes-engine-adapter.test.ts:597:5
+    595|       }),
+    596|     },
+    597|   ])("blocks planner on production Harness $name", async ({ result }) …
+       |     ^
+    598|     const searchSpy = vi.spyOn(safetyReferenceServer, "searchSafetyRef…
+    599|       async (options) => result(options.query),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/44]⎯
+
+ FAIL  tests/isolated-next-browser-harness.test.ts > isolated next browser harness > uses unique OS temp dist dirs, cleans them on stop, and releases the same port salt
+Error: EPERM, Permission denied: \\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-isolated-harness-success-u5dV98 '\\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-isolated-harness-success-u5dV98'
+ ❯ tests/isolated-next-browser-harness.test.ts:110:10
+    108|       await second?.stop();
+    109|       fs.rmSync(legacyDistDirectory, { recursive: true, force: true });
+    110|       fs.rmSync(tempRoot, { recursive: true, force: true });
+       |          ^
+    111|     }
+    112|   }, 120_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/44]⎯
+
+ FAIL  tests/isolated-next-browser-harness.test.ts > isolated next browser harness > cleans the unique temp dist dir when startup never becomes ready
+Error: EPERM, Permission denied: \\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-isolated-harness-failure-jyQI7I '\\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-isolated-harness-failure-jyQI7I'
+ ❯ tests/isolated-next-browser-harness.test.ts:139:10
+    137|     } finally {
+    138|       fs.rmSync(legacyDistDirectory, { recursive: true, force: true });
+    139|       fs.rmSync(tempRoot, { recursive: true, force: true });
+       |          ^
+    140|     }
+    141|   }, 30_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/44]⎯
+
+ FAIL  tests/isolated-next-browser-harness.test.ts > isolated next browser harness > retries with a new port when the probed port is claimed before Next starts
+Error: EPERM, Permission denied: \\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-isolated-harness-port-race-jVkhRK '\\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-isolated-harness-port-race-jVkhRK'
+ ❯ tests/isolated-next-browser-harness.test.ts:182:10
+    180|       await harness?.stop();
+    181|       if (blocker) await closeServer(blocker);
+    182|       fs.rmSync(tempRoot, { recursive: true, force: true });
+       |          ^
+    183|     }
+    184|   }, 120_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/44]⎯
+
+ FAIL  tests/kosha-exact-promotion-review-gate.test.ts > KOSHA exact promotion review gate > rejects a review path that crosses a symlinked directory
+Error: Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/kosha-exact-promotion-review-gate.test.ts:431:3
+    429|
+    430| describe("KOSHA exact promotion review gate", { timeout: 15_000 }, () …
+    431|   it("rejects a review path that crosses a symlinked directory", async…
+       |   ^
+    432|     const { root, packetPath, reviewPath } = writeFixtureRoot();
+    433|     const reviewDirectory = path.dirname(path.join(root, reviewPath));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[26/44]⎯
+
+ FAIL  tests/kosha-guide-corpus-audit.test.ts > KOSHA GUIDE read-only runner contract > fails closed on an over-budget ZIP directory before provider or database work
+AssertionError: expected 'Error:audit-failure\n' to contain 'kosha-local-inventory-failed:1'
+
+- Expected
++ Received
+
+- kosha-local-inventory-failed:1
++ Error:audit-failure
++
+
+ ❯ tests/kosha-guide-corpus-audit.test.ts:1217:22
+    1215|
+    1216|       expect(result.status).not.toBe(0);
+    1217|       expect(output).toContain("kosha-local-inventory-failed:1");
+       |                      ^
+    1218|       expect(auditLog).toContain("readOnly=true dbMutationPerformed=fa…
+    1219|       expect(auditLog).not.toContain("productionMode=");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[27/44]⎯
+
+ FAIL  tests/northstar-open-gate-audit.test.ts > northstar open gate audit > keeps the current repository rescan at notice and fails closed on overclaim or count drift
+Error: Test timed out in 60000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/northstar-open-gate-audit.test.ts:9619:3
+    9617|     expect(audit.gates.find((gate) => gate.id === "public_provider_adm…
+    9618|   });
+    9619|   it("keeps the current repository rescan at notice and fails closed o…
+       |   ^
+    9620|     const { buildNorthstarOpenGateAudit } = await loadAuditModule();
+    9621|     const rootDir = createFixtureRoot();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[28/44]⎯
+
+ FAIL  tests/northstar-open-gate-audit.test.ts > northstar open gate audit > fails document publication isolation closed for each immutable or approval boundary independently
+Error: Test timed out in 60000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/northstar-open-gate-audit.test.ts:10429:3
+    10427|   });
+    10428|
+    10429|   it("fails document publication isolation closed for each immutable o…
+       |   ^
+    10430|     const { buildNorthstarOpenGateAudit } = await loadAuditModule();
+    10431|     const rootDir = createFixtureRoot();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[29/44]⎯
+
+ FAIL  tests/operator-smoke-resource-budget.test.ts > operator smoke resource budgets > preserves live stdout and stderr while bounding captured output
+AssertionError: expected { status: null, signal: null, …(3) } to match object { status: +0, stdout: 'out', …(2) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "error": null,
+-   "status": 0,
++   "error": OperatorSmokeBudgetError {
++     "message": "operator smoke process exceeded 1000ms",
++     "name": "OperatorSmokeBudgetError",
++     "code": "SMOKE_PROCESS_TIMEOUT",
++   },
++   "status": null,
+    "stderr": "err",
+    "stdout": "out",
+  }
+
+ ❯ tests/operator-smoke-resource-budget.test.ts:173:20
+    171|     });
+    172|
+    173|     expect(result).toMatchObject({ status: 0, stdout: "out", stderr: "…
+       |                    ^
+    174|     expect(streamed).toEqual(expect.arrayContaining(["stdout:out", "st…
+    175|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[30/44]⎯
+
+ FAIL  tests/public-search-work-budget.test.ts > public search work budgets > fails closed before provider work when distributed limiter configuration is partial
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/public-search-work-budget.test.ts:51:3
+     49|   });
+     50|
+     51|   it("fails closed before provider work when distributed limiter confi…
+       |   ^
+     52|     vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://example.upstash.io");
+     53|     vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[31/44]⎯
+
+ FAIL  tests/public-search-work-budget.test.ts > public search work budgets > reports distributed admission control on successful route responses
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/public-search-work-budget.test.ts:69:3
+     67|   });
+     68|
+     69|   it("reports distributed admission control on successful route respon…
+       |   ^
+     70|     vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://example.upstash.io");
+     71|     vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "test-token");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[32/44]⎯
+
+ FAIL  tests/reports-wave1-publish-support.test.ts > Reports Wave 1 publish support > rejects stale builds after isolated dependency, public asset, and API route commits
+Error: Test timed out in 30000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/reports-wave1-publish-support.test.ts:209:3
+    207|   });
+    208|
+    209|   it("rejects stale builds after isolated dependency, public asset, an…
+       |   ^
+    210|     const fixtureRoot = createReportsGitFixture("safeclaw-wave1-stale-…
+    211|     const buildDirectory = createFixtureBuild(fixtureRoot);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[33/44]⎯
+
+ FAIL  tests/rls-llm-wiki-approval-preflight.test.ts > RLS / LLM Wiki approval preflight > prefers the current northstar open-gate packet over the legacy dated packet
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/rls-llm-wiki-approval-preflight.test.ts:464:3
+    462|   });
+    463|
+    464|   it("prefers the current northstar open-gate packet over the legacy d…
+       |   ^
+    465|     const root = fixtureRoot();
+    466|     writeJson(root, "evaluation/northstar-open-gates-current-2026-07-1…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[34/44]⎯
+
+ FAIL  tests/share-exact-session-boundary-runner.test.ts > share exact session boundary runner > keeps exact saved Share missing when no concrete URL is provided
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/share-exact-session-boundary-runner.test.ts:168:3
+    166|
+    167| describe("share exact session boundary runner", () => {
+    168|   it("keeps exact saved Share missing when no concrete URL is provided…
+       |   ^
+    169|     const server = await startFixtureServer();
+    170|     try {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[35/44]⎯
+
+ FAIL  tests/share-exact-session-boundary-runner.test.ts > share exact session boundary runner > measures a provided exact saved recipient URL without mutation requests
+AssertionError: expected { …(25) } to match object { …(7) }
+(67 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "exactSavedSessionUrlProvided": true,
+    "exactSavedUserSessionReproduced": true,
+-   "liveCommit": "fixture-live-commit",
++   "liveCommit": "",
+    "scopedWorkspaceOrFixtureProofAcceptedForUserComplaintClosure": false,
+    "sessionKind": "saved-exact",
+    "userDesktopMobileLikeShareComplaintClosed": true,
+    "verdict": "PASS_EXACT_SAVED_SESSION_GEOMETRY_NO_MUTATION",
+  }
+
+ ❯ tests/share-exact-session-boundary-runner.test.ts:222:22
+    220|       expect(result.stderr).toBe("");
+    221|       expect(result.stdout).toContain("\"exactSavedUserSessionReproduc…
+    222|       expect(report).toMatchObject({
+       |                      ^
+    223|         exactSavedSessionUrlProvided: true,
+    224|         exactSavedUserSessionReproduced: true,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[36/44]⎯
+
+ FAIL  tests/share-exact-session-boundary-runner.test.ts > share exact session boundary runner > rejects exact saved recipient geometry when the page issues share-session mutation requests
+AssertionError: expected { …(25) } to match object { …(7) }
+(67 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "exactSavedSessionUrlProvided": true,
+    "exactSavedUserSessionReproduced": false,
+-   "liveCommit": "fixture-live-commit",
++   "liveCommit": "",
+    "scopedWorkspaceOrFixtureProofAcceptedForUserComplaintClosure": false,
+    "sessionKind": "saved-exact",
+    "userDesktopMobileLikeShareComplaintClosed": false,
+    "verdict": "RED_EXACT_SAVED_SESSION_GEOMETRY_NO_MUTATION",
+  }
+
+ ❯ tests/share-exact-session-boundary-runner.test.ts:280:22
+    278|       expect(result.code).toBe(0);
+    279|       expect(result.stderr).toBe("");
+    280|       expect(report).toMatchObject({
+       |                      ^
+    281|         exactSavedSessionUrlProvided: true,
+    282|         exactSavedUserSessionReproduced: false,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[37/44]⎯
+
+ FAIL  tests/share-recipient-ack-approval-preflight.test.ts > share recipient ACK approval preflight > keeps real production ACK behind explicit live-data approval
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/share-recipient-ack-approval-preflight.test.ts:123:3
+    121|
+    122| describe("share recipient ACK approval preflight", () => {
+    123|   it("keeps real production ACK behind explicit live-data approval", a…
+       |   ^
+    124|     const { buildShareRecipientAckApprovalPreflight } = await loadPref…
+    125|     const report = buildShareRecipientAckApprovalPreflight({ root: cre…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[38/44]⎯
+
+ FAIL  tests/share-recipient-ack-approval-preflight.test.ts > share recipient ACK approval preflight > fails closed when the route loop evidence is mutating production data
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/share-recipient-ack-approval-preflight.test.ts:157:3
+    155|   });
+    156|
+    157|   it("fails closed when the route loop evidence is mutating production…
+       |   ^
+    158|     const { buildShareRecipientAckApprovalPreflight } = await loadPref…
+    159|     const root = createFixtureRoot();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[39/44]⎯
+
+ FAIL  tests/share-recipient-ack-approval-preflight.test.ts > share recipient ACK approval preflight > renders the approval boundary in Markdown
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/share-recipient-ack-approval-preflight.test.ts:173:3
+    171|   });
+    172|
+    173|   it("renders the approval boundary in Markdown", async () => {
+       |   ^
+    174|     const {
+    175|       buildShareRecipientAckApprovalPreflight,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[40/44]⎯
+
+ FAIL  tests/share-recipient-ack-approval-preflight.test.ts > share recipient ACK approval preflight > fails closed when a required input differs from current HEAD
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/share-recipient-ack-approval-preflight.test.ts:186:3
+    184|   });
+    185|
+    186|   it("fails closed when a required input differs from current HEAD", a…
+       |   ^
+    187|     const { buildShareRecipientAckApprovalPreflight } = await loadPref…
+    188|     const root = createFixtureRoot();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[41/44]⎯
+
+ FAIL  tests/stream-cancel-catch-contract.test.ts > 기다리지 않는 스트림 cancel 은 .catch 로 끝난다 (/correct 261027, #124) > 저장소 전체에 하나도 없다(그리고 실제로 훑었다)
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/stream-cancel-catch-contract.test.ts:43:3
+     41|   });
+     42|
+     43|   it("저장소 전체에 하나도 없다(그리고 실제로 훑었다)", () => {
+       |   ^
+     44|     const { scannedFiles, hits } = scanRepo(path.resolve(__dirname, ".…
+     45|     expect(scannedFiles.length).toBeGreaterThan(500);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[42/44]⎯
+
+ FAIL  tests/stream-cancel-unhandled-rejection.test.ts > abort 중 스트림 읽기 취소가 미처리 거부를 남기지 않는다 > safety-reference-catalog REST 조회(readBoundedJson)
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/stream-cancel-unhandled-rejection.test.ts:51:3
+     49|
+     50| describe("abort 중 스트림 읽기 취소가 미처리 거부를 남기지 않는다", () => {
+     51|   it("safety-reference-catalog REST 조회(readBoundedJson)", async () => {
+       |   ^
+     52|     vi.stubEnv("SUPABASE_URL", baseUrl);
+     53|     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-role");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[43/44]⎯
+
+
+ Test Files  32 failed | 375 passed | 12 skipped (419)
+      Tests  31 failed | 4898 passed | 159 skipped | 10 todo (5098)
+   Start at  11:05:14
+   Duration  2169.36s (transform 79.12s, setup 0ms, import 484.24s, tests 4995.16s, environment 220ms)
+

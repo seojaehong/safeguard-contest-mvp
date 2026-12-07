@@ -74,13 +74,17 @@ it("사본의 282개 소분류와 공정별 쌍을 정확히 한 묶음으로 �
   }
 });
 
-it("서비스 재반영 후 파일 바이트가 같다", () => {
+it("서비스 1차 판정을 두 번 반영하면 파일 바이트가 같다", () => {
   const table = path.join(temp(), "table.json");
   writeFileSync(table, read(catalog));
-  const result = cli("apply", "--merged", dir + "/fit-judged-service-merged.jsonl", "--judged-at", "2026-12-06", "--table", table);
+  const replay = () => cli("apply", "--merged", dir + "/fit-judged-service-merged.jsonl", "--judged-at", "2026-12-06", "--table", table);
+  const first = replay();
+  expect(first.status, first.stderr).toBe(0);
+  const initialJudgments = readFileSync(table);
+  const result = replay();
   expect(result.status, result.stderr).toBe(0);
   expect(JSON.parse(result.stdout)).toMatchObject({ changed: false, batches: { service: { applied: 1615 } } });
-  expect(readFileSync(table).equals(readFileSync(catalog))).toBe(true);
+  expect(readFileSync(table).equals(initialJudgments)).toBe(true);
 });
 
 const snapshot = process.env.FIRST_TIME_FIT_SNAPSHOT;

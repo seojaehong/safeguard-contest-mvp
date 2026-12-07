@@ -1,0 +1,53 @@
+{
+  "pairOrderAndContentVerified": 18320,
+  "pendingVerified": 506,
+  "before": {
+    "pairs": 18320,
+    "review": {
+      "unset": 64,
+      "agreed": 13327,
+      "astra-only": 4929
+    },
+    "fieldChecks": 1384,
+    "replacements": 10244,
+    "processes": 3016,
+    "noReplacement": 147,
+    "noUsableSentence": 18,
+    "generatedFieldChecks": 1408
+  },
+  "after": {
+    "pairs": 18320,
+    "review": {
+      "unset": 64,
+      "agreed": 13327,
+      "tiebreak": 4423,
+      "astra-only": 506
+    },
+    "fieldChecks": 1080,
+    "replacements": 10874,
+    "processes": 3016,
+    "noReplacement": 124,
+    "noUsableSentence": 15,
+    "generatedFieldChecks": 1104
+  },
+  "legalGroups": {
+    "no_ticket": 346,
+    "keep_astra": 129,
+    "human": 20,
+    "take_sol": 25
+  },
+  "removed": [
+    [
+      "50111/T05310/C-BURN-COMPUTER-CUSTOMER_SERVICE",
+      "drop"
+    ],
+    [
+      "50111/T05311/C-MSD-STAIR_FLOOR-MATERIAL_HANDLING",
+      "original_fit"
+    ],
+    [
+      "21006/T05238/C-PSYCHOSOCIAL-NONE-GENERAL",
+      "drop"
+    ]
+  ]
+}

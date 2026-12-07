@@ -1,0 +1,3 @@
+{"scope":"restaurant","passed":true,"industries":3,"passedCount":3,"failedCount":0,"cyclesCompared":18}
+{"scope":"service","passed":true,"industries":57,"passedCount":57,"failedCount":0,"cyclesCompared":342,"pendingPairs":0}
+{"scope":"all","passed":true,"industries":282,"passedCount":282,"failedCount":0,"cyclesCompared":1692}
