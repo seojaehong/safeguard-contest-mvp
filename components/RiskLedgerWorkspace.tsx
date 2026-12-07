@@ -173,7 +173,7 @@ const FORM_EXAMPLES = [
 
 const cellText = (value: unknown) => (value === null || value === undefined ? "" : String(value)).slice(0, 40);
 
-export function RiskLedgerWorkspace({ industries }: { industries?: IndustryOption[] } = {}) {
+export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { industries?: IndustryOption[]; guestEnabled?: boolean } = {}) {
   const [orgs, setOrgs] = useState<Org[] | null>(null);
   const [scope, setScope] = useState<{ organizationId: string; siteId: string } | null>(null);
   const [cycles, setCycles] = useState<Cycle[]>([]);
@@ -782,15 +782,19 @@ export function RiskLedgerWorkspace({ industries }: { industries?: IndustryOptio
   if (needsLogin) {
     const loginHref = "/login?next=/tools/risk-ledger";
     const steps = riskWorkflowSteps({ hasSource: false, hasRows: false, remaining: null, confirmed: false, downloadReady: false });
-    return (
-      <div className={`${styles.wrap} ${styles.workflow}`}>
+    const guestOpen = guestEnabled && entryChoice === "new";
+    return <>
+      {guestOpen && <div className={styles.wrap}>
+        <RiskFirstTimeFlow guest industries={industries} busy={false} onExit={() => setEntryChoice(null)} />
+      </div>}
+      <div hidden={guestOpen} className={guestOpen ? undefined : `${styles.wrap} ${styles.workflow}`}>
         <RiskWorkflowMenu current="start" steps={steps} />
         <div id="risk-step-start">
           <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
           <div className={styles.choiceCards}>
             <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")}>
               <strong>처음 만들어요</strong>
-              <small>몇 가지 질문에 답하면 평가표 초안을 만들어 드려요</small>
+              <small>업종을 고르면 우리 사업장에서 살펴볼 위험을 제안해요</small>
             </button>
             <a href={loginHref}>
               <strong>쓰던 서식이 있어요</strong>
@@ -799,13 +803,13 @@ export function RiskLedgerWorkspace({ industries }: { industries?: IndustryOptio
           </div>
           {entryChoice === "new" ? (
             <p className={styles.notice} role="status">
-              {industries ? "로그인하면 업종을 고르고 평가표 초안을 만들 수 있어요." : "로그인하면 몇 가지 질문에 답해 바로 평가표 초안을 만들 수 있어요(지금은 음식점)."} <a href={loginHref}>로그인</a>
+              {industries ? "로그인하면 업종을 고르고 평가표 초안을 만들 수 있어요." : "로그인하면 음식점 종류를 고르고 바로 평가표 초안을 만들 수 있어요."} <a href={loginHref}>로그인</a>
             </p>
           ) : null}
           <RiskSampleTrial loginHref={loginHref} />
         </div>
       </div>
-    );
+    </>;
   }
   if (orgs === null) {
     return <p className={styles.notice}>{message?.text ?? "불러오는 중입니다."}</p>;
@@ -854,7 +858,7 @@ export function RiskLedgerWorkspace({ industries }: { industries?: IndustryOptio
               <div className={styles.choiceCards}>
                 <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")} disabled={Boolean(busy)}>
                   <strong>처음 만들어요</strong>
-                  <small>몇 가지 질문에 답하면 평가표 초안을 만들어 드려요</small>
+                  <small>업종을 고르면 우리 사업장에서 살펴볼 위험을 제안해요</small>
                 </button>
                 <button type="button" aria-pressed={entryChoice === "upload"} onClick={openOwnUpload} disabled={Boolean(busy)}>
                   <strong>쓰던 서식이 있어요</strong>

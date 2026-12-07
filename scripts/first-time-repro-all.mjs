@@ -25,7 +25,7 @@ export async function loadEngine() {
     "lib/risk-v0/first-time/industries": ["restaurantDefinition", "krasIndustryDefinition"],
     "lib/risk-v0/first-time/questions": ["groupQuestions", "planQuestions", "presenceFromGroupAnswers"],
     "lib/risk-v0/ledger-service": ["createLedgerService"],
-    "lib/risk-v0/hazard-suggest": ["suggestHazards", "VISIBLE_LIBRARY_STATUSES"],
+    "lib/risk-v0/hazard-suggest": ["suggestHazards", "createFirstTimeSuggest", "VISIBLE_LIBRARY_STATUSES"],
     "tests/helpers/risk-ledger-fakes": ["memoryLedger"]
   };
   const entry = Object.entries(exports).map(([file, names]) => `export { ${names.join(", ")} } from "@/${file}";`).join("\n");
@@ -123,7 +123,7 @@ async function measure(industry, snapshot, engine, runs, pendingFitRows) {
   const readIndustry = async code => engine.krasIndustryDefinition(code, snapshot.industries, snapshot.processes);
   const definition = engine.restaurantDefinition(business) ?? await readIndustry(business);
   if (!definition) throw Error(`업종 정의 없음 ${business}`);
-  const suggest = async procCd => (await engine.suggestHazards(snapshot.reader, { procCd })).items;
+  const suggest = engine.createFirstTimeSuggest(snapshot.reader);
   const { service, scope, user } = newWorkplace(engine);
   const base = engine.parseFirstTimeAnswers({ business, jobs: [] }, { allIndustries: true });
   const preview = await service.previewFirstTime(user, scope, { answers: base, suggest, readIndustry });
@@ -154,7 +154,7 @@ async function measure(industry, snapshot, engine, runs, pendingFitRows) {
       const workplace = newWorkplace(engine);
       const answers = engine.parseFirstTimeAnswers(body, { allIndustries: true, presenceRequired: true });
       const { cycleId, rowCount: written, ...summary } = await workplace.service.createFirstTimeCycle(workplace.user, workplace.scope,
-        { answers, suggest, readIndustry });
+        { answers, suggest: engine.createFirstTimeSuggest(snapshot.reader), readIndustry });
       const stored = await workplace.store.listAssessments(workplace.scope, cycleId);
       if (!stored.length || stored.length !== written || stored.some((row, j) => row.display_order !== j + 1 || !row.raw_values.origin)) {
         throw Error(`${business}/${pattern} 저장 행 수·순서·origin 불일치`);

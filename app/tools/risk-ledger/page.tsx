@@ -20,9 +20,9 @@ export default function RiskLedgerPage() {
   return (
     <LaunchShell
       title="위험성평가표를 처음 만들거나, 쓰던 표를 점검합니다."
-      description="질문에 답해 새로 만들거나, 쓰던 서식(xlsx)을 올려 고칠 칸을 점검받습니다."
+      description="업종에 맞는 초안을 보거나, 쓰던 서식(xlsx)을 올려 고칠 칸을 점검받습니다."
     >
-      <RiskLedgerWorkspace industries={process.env.SAFECLAW_FIRST_TIME_ALL_INDUSTRIES === "true" ? industryOptions : undefined} />
+      <RiskLedgerWorkspace guestEnabled={process.env.SAFECLAW_FIRST_TIME_GUEST === "true"} industries={process.env.SAFECLAW_FIRST_TIME_ALL_INDUSTRIES === "true" ? industryOptions : undefined} />
     </LaunchShell>
   );
 }

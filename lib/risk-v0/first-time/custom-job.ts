@@ -1,4 +1,4 @@
-import { LedgerServiceError } from "@/lib/risk-v0/ledger-service";
+import { LedgerServiceError } from "@/lib/risk-v0/ledger-error";
 
 export function parseCustomJob(raw: unknown): string | undefined {
   if (raw === undefined) return undefined;

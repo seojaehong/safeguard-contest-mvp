@@ -8,7 +8,7 @@
 // 표는 전부 RLS + service role 전용이라 이 모듈은 서버에서만 쓴다(브라우저 직접 조회 금지).
 import { krasIndustryDefinition, type IndustryRow, type ProcessRow, type ReadFirstTimeIndustry } from "@/lib/risk-v0/first-time/industries";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { LedgerServiceError } from "@/lib/risk-v0/ledger-service";
+import { LedgerServiceError } from "@/lib/risk-v0/ledger-error";
 import { keywordFilter } from "@/lib/risk-v0/first-time/custom-job";
 
 export type TaxonomyRow = {
@@ -355,7 +355,18 @@ export function mergeHazardSuggestions(
   return { items: [...library, ...pending], counts: { library: library.length, pending: pending.length, excludedRestricted } };
 }
 
-export async function suggestHazards(reader: HazardSuggestionReader, query: HazardSuggestQuery, defaults: HazardSuggestDefaults = {}): Promise<HazardSuggestResult> {
+export function createFirstTimeSuggest(reader: HazardSuggestionReader, defaults: HazardSuggestDefaults = {}) {
+  let constructionBatch: Promise<TaxonomyRow[]> | undefined;
+  const readConstruction = () => constructionBatch ??= reader.taxonomy({ batch: CONSTRUCTION_BATCH });
+  return async (procCd: string) => (await suggestHazards(reader, { procCd }, defaults, readConstruction)).items;
+}
+
+export async function suggestHazards(
+  reader: HazardSuggestionReader,
+  query: HazardSuggestQuery,
+  defaults: HazardSuggestDefaults = {},
+  readConstruction = () => reader.taxonomy({ batch: CONSTRUCTION_BATCH })
+): Promise<HazardSuggestResult> {
   const { procCd, sclsfCd } = query;
   const hasConstruction = Boolean(query.constructionType || query.constructionUnit || query.constructionTask);
   const service = isService(query.sector);
@@ -369,7 +380,7 @@ export async function suggestHazards(reader: HazardSuggestionReader, query: Haza
     procCd ? reader.taxonomy({ procCd }) : Promise.resolve([]),
     sclsfCd ? reader.taxonomy({ sclsfCd }) : Promise.resolve([]),
     // 건설 세부작업 행 일부는 proc_cd 칸이 비고 parent_unit 에만 「P00252 철골 작업 > T01222 인양, 조립」으로 공정 코드가 있다.
-    hasConstruction || procCd ? reader.taxonomy({ batch: CONSTRUCTION_BATCH }) : Promise.resolve([]),
+    hasConstruction || procCd ? readConstruction() : Promise.resolve([]),
     service ? reader.taxonomy({ batch: SERVICE_BATCH }) : Promise.resolve([])
   ]);
 

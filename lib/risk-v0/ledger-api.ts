@@ -1,5 +1,5 @@
 // /api/risk-v0/ledger/[...action] 라우터 — Next 와 분리해 시험한다. 인증(사용자 id)은 route.ts 가 끝낸 뒤 들어온다.
-import { parseHazardSuggestQuery, suggestHazards, type HazardSuggestDefaults, type HazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
+import { createFirstTimeSuggest, parseHazardSuggestQuery, suggestHazards, type HazardSuggestDefaults, type HazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
 import { LedgerScopeError } from "@/lib/risk-v0/ledger-scope";
 import { LedgerServiceError, toErrorResponse, type LedgerService, type SaveBindingInput } from "@/lib/risk-v0/ledger-service";
 import { OfficeJobError } from "@/lib/risk-v0/office-worker-client";
@@ -24,10 +24,7 @@ export type LedgerApiExtras = {
 // 공공데이터 키 일일 한도를 지키는 사용자별 상한(인스턴스마다 — 비용·남용 방지용, 분산 한도 아님)
 const defaultWorkplaceLimiter = createRateLimiter({ limit: 20, windowMs: 60 * 60 * 1000 });
 
-/** 기능 플래그 — 꺼져 있으면 경로 자체가 없는 것처럼(404). 홈·기존 경로 노출은 바꾸지 않는다. */
-export function riskLedgerEnabled(env: Record<string, string | undefined>): boolean {
-  return env.SAFECLAW_RISK_LEDGER_ENABLED === "true";
-}
+export { riskLedgerEnabled } from "@/lib/risk-v0/ledger-enabled";
 
 function record(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -227,7 +224,7 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
           answers,
           searchLibrary: reader.firstTimeKeywordCandidates,
           readIndustry: extras.allIndustries ? reader.firstTimeIndustry : undefined,
-          suggest: async (procCd) => (await suggestHazards(reader, { procCd }, extras.hazardDefaults)).items
+          suggest: createFirstTimeSuggest(reader, extras.hazardDefaults)
         });
         return { status: 200, body: { ok: true, ...out } };
       }
@@ -239,7 +236,7 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
           assessmentType: body.assessmentType,
           searchLibrary: reader.firstTimeKeywordCandidates,
           readIndustry: extras.allIndustries ? reader.firstTimeIndustry : undefined,
-          suggest: async (procCd) => (await suggestHazards(reader, { procCd }, extras.hazardDefaults)).items
+          suggest: createFirstTimeSuggest(reader, extras.hazardDefaults)
         });
         return { status: 201, body: { ok: true, ...out } };
       }

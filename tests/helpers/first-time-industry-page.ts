@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { RiskFirstTimeFlow } from "@/components/RiskFirstTimeFlow";
+import { RiskLedgerWorkspace } from "@/components/RiskLedgerWorkspace";
 import { LaunchShell } from "@/components/LaunchShell";
 import options from "@/lib/risk-v0/first-time/industry-options.json";
 import styles from "@/components/RiskLedgerWorkspace.module.css";
@@ -19,5 +20,7 @@ const fixture = {
   }
 };
 createRoot(document.getElementById("root")!).render(createElement(LaunchShell, {
-  children: createElement("div", { className: styles.wrap }, createElement(RiskFirstTimeFlow, fixture))
+  children: location.hash === "#guest"
+    ? createElement<NonNullable<Parameters<typeof RiskLedgerWorkspace>[0]>>(RiskLedgerWorkspace, { guestEnabled: true, industries: options })
+    : createElement("div", { className: styles.wrap }, createElement(RiskFirstTimeFlow, fixture))
 }));

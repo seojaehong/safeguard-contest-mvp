@@ -6,7 +6,6 @@
 //   클라이언트가 보낸 회차·파일·평가 id 가 범위 밖이면 「없음」(404)이다.
 // ★ 저장 경로·sha256·크기는 서버(DB id)·작업자 응답에서만 온다. 브라우저 값은 쓰지 않는다.
 // ★ 사이트 AI 호출 0. 바인딩 후보는 머리글 사전, 확정은 사람.
-import { MAX_CONCEPT_QUESTIONS } from "@/lib/risk-v0/first-time/questions";
 import { ACTION_TRANSITIONS, CONTROL_STAGES, transitionError } from "@/lib/risk-v0/action-status";
 import { artifactPath, assertStoragePath, sourcePath, type RiskFileStore } from "@/lib/risk-v0/file-store";
 import { matchHazardIds, type IdMatchResult } from "@/lib/risk-v0/id-match";
@@ -15,20 +14,15 @@ import { assertLedgerScope, LedgerScopeError, type LedgerScopeReader } from "@/l
 import { LedgerStoreError, type AssessmentRow, type BindingRow, type ActionRow, type CycleRow, type DecisionRow, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
 import type { ExtractXlsxRowsResult, FillHiddenColumns, FillXlsxData, InspectXlsxData, XlsxRaw, XlsxSheetInfo, XlsxSpec } from "@/lib/risk-v0/office-contract";
 import { buildV0WorkbookSpec } from "@/lib/risk-v0/workbook-spec";
-import { restaurantDefinition, type ReadFirstTimeIndustry } from "@/lib/risk-v0/first-time/industries";
-import type { HazardSuggestion } from "@/lib/risk-v0/hazard-suggest";
-import {
-  buildFirstTimeDraft,
-  FirstTimeInputError,
-  procCodesForAnswers,
-  type FirstTimeAnswers,
-  type FirstTimeOrigin
-} from "@/lib/risk-v0/first-time/draft";
+import type { ReadFirstTimeIndustry } from "@/lib/risk-v0/first-time/industries";
+import type { FirstTimeOrigin } from "@/lib/risk-v0/first-time/draft";
+import { firstTimeDraft, firstTimeJobs, firstTimePreview, type FirstTimeInput } from "@/lib/risk-v0/first-time/assessment";
+import { LedgerServiceError } from "@/lib/risk-v0/ledger-error";
 
 /** 처음 하는 소규모 사업장 기본 척도 — 3단계 판단(상·중·하). 결과 화면에서 바꿀 수 있다(연구 문서 6절 3번) */
 export const FIRST_TIME_SCALE = "three_level_v1" as const;
 /** 공정 코드 하나 → 라이브러리 제안(엔진 정렬 그대로). route 가 service role 조회기로 넣는다 */
-export type FirstTimeSuggest = (procCd: string) => Promise<HazardSuggestion[]>;
+export type { FirstTimeSuggest } from "@/lib/risk-v0/first-time/assessment";
 import type { OfficeJobRequest, OfficeJobSuccess } from "@/lib/risk-v0/office-worker-client";
 import {
   LEDGER_FIELDS,
@@ -86,19 +80,7 @@ export function kstToday(now: number = Date.now()): string {
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/u;
 
-export class LedgerServiceError extends Error {
-  readonly status: number;
-  readonly code: string;
-  /** 응답에 함께 싣는 값(예: 확정을 막은 품질 점검 결과) */
-  readonly details?: Record<string, unknown>;
-  constructor(status: number, code: string, message: string, details?: Record<string, unknown>) {
-    super(message);
-    this.name = "LedgerServiceError";
-    this.status = status;
-    this.code = code;
-    this.details = details;
-  }
-}
+export { LedgerServiceError } from "@/lib/risk-v0/ledger-error";
 
 const DECISION_STATUS: readonly DecisionRow["status"][] = ["adopted", "modified", "deferred", "rejected"];
 
@@ -324,20 +306,6 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     return (await store.getCycle(scope, cycleId)) ?? notFound("회차");
   }
 
-  /** 답 → 초안. 공정마다 한 번, 순서 고정(재현). 입력 오류는 400 */
-  async function draftFor(answers: FirstTimeAnswers, suggest: FirstTimeSuggest, readIndustry?: ReadFirstTimeIndustry) {
-    try {
-      const definition = restaurantDefinition(answers.business) ?? await readIndustry?.(answers.business);
-      if (!definition || definition.id !== answers.business) throw new FirstTimeInputError("모르는 업종 선택지");
-      const byProc = new Map<string, HazardSuggestion[]>();
-      for (const procCd of procCodesForAnswers(answers, definition)) byProc.set(procCd, await suggest(procCd));
-      return { draft: buildFirstTimeDraft(answers, byProc, definition), definition, byProc };
-    } catch (error) {
-      if (error instanceof FirstTimeInputError) throw new LedgerServiceError(400, "BAD_INPUT", error.message);
-      throw error;
-    }
-  }
-
   /** 실제로 평가한 회차 = 확정했거나 행이 있는 회차(실패로 남은 빈 초안은 빼고) */
   async function usedCycles(scope: Scope, cycles: CycleRow[]): Promise<CycleRow[]> {
     const out: CycleRow[] = [];
@@ -541,46 +509,18 @@ export function createLedgerService(deps: LedgerServiceDeps) {
 
     async firstTimeJobs(userId: string, scope: Scope, code: string, readIndustry?: ReadFirstTimeIndustry) {
       await guard(userId, scope);
-      const definition = restaurantDefinition(code) ?? (/^C?\d{5}$/u.test(code) ? await readIndustry?.(code) : undefined);
-      if (!definition || definition.id !== code) throw new LedgerServiceError(400, "BAD_INPUT", "업종을 다시 골라 주세요.");
-      return definition.jobs.map(({ id, label, displayLabel }) => ({ id, label, displayLabel }));
+      return firstTimeJobs(code, readIndustry);
     },
 
     /**
      * 처음 만들어요 Q6 미리보기 — 고른 업종·일로 초안 후보 행을 돌려준다(있음·없음·모르겠음을 물을 행).
      * 응답에는 우리 이름·021 문장·답 열쇠만 싣고 공정 코드는 싣지 않는다(021 원칙 ②).
      */
-    async previewFirstTime(userId: string, scope: Scope, input: {
-      answers: Pick<FirstTimeAnswers, "business" | "jobs" | "customJob" | "customOnly">;
-      suggest: FirstTimeSuggest;
-      readIndustry?: ReadFirstTimeIndustry;
-      searchLibrary?: (term: string) => Promise<Array<{ concept: string; hazard: string }>>;
-    }) {
+    async previewFirstTime(userId: string, scope: Scope, input: Parameters<typeof firstTimePreview>[0]) {
       await guard(userId, scope);
-      const { draft, definition, byProc } = await draftFor({ ...input.answers, presence: {} }, input.suggest, input.readIndustry);
-      const offered = draft.rows.filter(r => !r.placeholder);
-      const long = new Set(offered.map(r => r.question.group)).size > MAX_CONCEPT_QUESTIONS;
-      const harmCodes = new Map<string, string | null>();
-      if (long) {
-        for (const items of byProc.values()) {
-          for (const item of items) if (item.source === "library") harmCodes.set(item.id, item.harm?.code ?? null);
-        }
-      }
-      const jobLabel = new Map(definition.jobs.map(j => [j.id, j.displayLabel ?? j.label]));
-      const customJobCandidates = input.answers.customJob && input.searchLibrary
-        ? await input.searchLibrary(input.answers.customJob) : undefined;
-      const hasEarlier = (await usedCycles(scope, await store.listCycles(scope))).length > 0;
-      return {
-        qsetVersion: draft.qsetVersion,
-        ...(customJobCandidates ? { customJobCandidates } : {}),
-        /** 이미 평가한 회차가 있으면 화면이 정기·수시를 묻는다(최초가 아니다) */
-        hasEarlierCycles: hasEarlier,
-        rows: offered.map(r => ({
-          key: `${r.jobId}:${r.conceptId}`, job: long ? r.fields.process ?? "" : jobLabel.get(r.jobId) ?? "",
-          group: r.question.group, question: r.question.text, hazard: r.fields.hazard ?? "", controlMeasure: r.fields.controlMeasure ?? "",
-          ...(long ? { jobId: r.jobId, harmCode: harmCodes.get(r.conceptId) ?? null, harmLabel: r.fields.accidentType ?? "" } : {})
-        }))
-      };
+      const preview = await firstTimePreview(input);
+      const hasEarlierCycles = (await usedCycles(scope, await store.listCycles(scope))).length > 0;
+      return { ...preview, hasEarlierCycles };
     },
 
     /**
@@ -588,21 +528,9 @@ export function createLedgerService(deps: LedgerServiceDeps) {
      * 같은 이름의 빈 초안 회차(지난번 실패)가 있으면 그것을 다시 쓰고, 행이 있으면 「(2)」처럼 이름을 늘린다.
      * 행마다 raw_values.origin 에 답 코드·질문 목록 판·개념·라이브러리 판을 남긴다(재현 기록).
      */
-    async createFirstTimeCycle(userId: string, scope: Scope, input: {
-      answers: FirstTimeAnswers; suggest: FirstTimeSuggest; readIndustry?: ReadFirstTimeIndustry; assessmentType?: unknown;
-      searchLibrary?: (term: string) => Promise<Array<{ concept: string; hazard: string }>>;
-    }) {
+    async createFirstTimeCycle(userId: string, scope: Scope, input: FirstTimeInput & { assessmentType?: unknown }) {
       await guard(userId, scope);
-      const { draft } = await draftFor(input.answers, input.suggest, input.readIndustry);
-      if (input.answers.customConcept) {
-        const candidates = input.answers.customJob && await input.searchLibrary?.(input.answers.customJob);
-        const chosen = candidates && candidates.slice(0, 5).find(item => item.concept === input.answers.customConcept);
-        const row = draft.rows.find(item => item.jobId === "custom");
-        if (!row || !chosen) throw new LedgerServiceError(400, "BAD_INPUT", "비슷한 위험이 바뀌었어요. 일을 다시 확인해 주세요.");
-        row.conceptId = chosen.concept;
-        row.origin.conceptId = chosen.concept;
-        row.fields.hazard = chosen.hazard;
-      }
+      const draft = await firstTimeDraft(input);
       if (draft.rows.length === 0) {
         throw new LedgerServiceError(
           400,
