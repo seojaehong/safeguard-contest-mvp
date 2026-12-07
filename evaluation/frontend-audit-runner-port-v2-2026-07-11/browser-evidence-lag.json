@@ -292,5 +292,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "처음 만들어요 동명 공정의 펼침 목록은 91002·20401의 390px 캡처로 검증한다. 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-07"
+  },
+  {
+    "sourceIdentity": "1ff17aa8cf896d9a106ff2e983db80c3325a0cba665e64a626e59af673c9fde8",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "비회원 초안과 390px 화면 검증은 evaluation/first-time-guest에 기록한다. 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-07"
   }
 ]

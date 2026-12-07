@@ -296,3 +296,18 @@
 .detailJob .job {
   margin-top: var(--space-2);
 }
+
+.draftTable {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+}
+.draftTable th, .draftTable td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  padding: .5rem .3rem;
+  border-bottom: 1px solid currentColor;
+}
+.draftTable th:first-child, .draftTable th:last-child { width: 17%; }

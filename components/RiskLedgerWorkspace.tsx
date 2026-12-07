@@ -173,7 +173,7 @@ const FORM_EXAMPLES = [
 
 const cellText = (value: unknown) => (value === null || value === undefined ? "" : String(value)).slice(0, 40);
 
-export function RiskLedgerWorkspace({ industries }: { industries?: IndustryOption[] } = {}) {
+export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { industries?: IndustryOption[]; guestEnabled?: boolean } = {}) {
   const [orgs, setOrgs] = useState<Org[] | null>(null);
   const [scope, setScope] = useState<{ organizationId: string; siteId: string } | null>(null);
   const [cycles, setCycles] = useState<Cycle[]>([]);
@@ -782,6 +782,11 @@ export function RiskLedgerWorkspace({ industries }: { industries?: IndustryOptio
   if (needsLogin) {
     const loginHref = "/login?next=/tools/risk-ledger";
     const steps = riskWorkflowSteps({ hasSource: false, hasRows: false, remaining: null, confirmed: false, downloadReady: false });
+    if (guestEnabled && entryChoice === "new") return (
+      <div className={styles.wrap}>
+        <RiskFirstTimeFlow guest industries={industries} busy={false} onExit={() => setEntryChoice(null)} />
+      </div>
+    );
     return (
       <div className={`${styles.wrap} ${styles.workflow}`}>
         <RiskWorkflowMenu current="start" steps={steps} />

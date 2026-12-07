@@ -24,10 +24,7 @@ export type LedgerApiExtras = {
 // 공공데이터 키 일일 한도를 지키는 사용자별 상한(인스턴스마다 — 비용·남용 방지용, 분산 한도 아님)
 const defaultWorkplaceLimiter = createRateLimiter({ limit: 20, windowMs: 60 * 60 * 1000 });
 
-/** 기능 플래그 — 꺼져 있으면 경로 자체가 없는 것처럼(404). 홈·기존 경로 노출은 바꾸지 않는다. */
-export function riskLedgerEnabled(env: Record<string, string | undefined>): boolean {
-  return env.SAFECLAW_RISK_LEDGER_ENABLED === "true";
-}
+export { riskLedgerEnabled } from "@/lib/risk-v0/ledger-enabled";
 
 function record(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};

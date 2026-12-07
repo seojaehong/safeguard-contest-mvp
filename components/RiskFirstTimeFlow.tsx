@@ -62,8 +62,25 @@ function HarmDetails({ jobs, mode, initial, disabled, onConfirm }: {
   </div>;
 }
 
-export function RiskFirstTimeFlow({ scope, api, busy, onCreated, industries, onExit }: { onExit?: () => void; industries?: IndustryOption[]; scope: Scope; api: Api; busy: boolean; onCreated: (cycleId: string, summary: string, next: "fix" | "results" | "finish") => Promise<void> }) {
-  const [step, setStep] = useState<Step>("biz");
+type DraftRow = { job: string; hazard: string; controlMeasure: string; needsCheck: boolean };
+type FlowProps = { industries?: IndustryOption[]; busy: boolean; onExit?: () => void } & (
+  | { guest: true; scope?: never; api?: never; onCreated?: never }
+  | { guest?: false; scope: Scope; api: Api; onCreated: (cycleId: string, summary: string, next: "fix" | "results" | "finish") => Promise<void> }
+);
+
+async function guestApi<T>(method: string, action: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api/risk-v0/first-time-guest/${action}`, {
+    method, credentials: "omit", headers: { "content-type": "application/json" }, body: JSON.stringify(body)
+  });
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.message || "처리하지 못했어요. 다시 해 주세요.");
+  return result;
+}
+
+export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreated, industries, onExit }: FlowProps) {
+  const [step, setStep] = useState<Step>(guest ? "business" : "biz");
+  const [draftRows, setDraftRows] = useState<DraftRow[] | null>(null);
+  const backFromBusiness = () => guest ? onExit?.() : setStep("biz");
   const [bizNo, setBizNo] = useState("");
   const [found, setFound] = useState<Workplace[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -120,7 +137,7 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated, industries, onE
 
   const pickIndustry = (option: IndustryOption) => guarded(async () => {
     if (business !== option.id) {
-      const res = await api<{ jobs: JobOption[] }>("POST", "first-time-jobs", { ...scope, business: option.id });
+      const res = await api<{ jobs: JobOption[] }>("POST", guest ? "jobs" : "first-time-jobs", { ...scope, business: option.id });
       setJobOptions(res.jobs);
       setJobs([]);
       setCustomJob("");
@@ -137,7 +154,7 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated, industries, onE
   const loadPreview = () =>
     guarded(async () => {
       if (!business) return;
-      const res = await api<{ rows: PreviewRow[]; hasEarlierCycles?: boolean; customJobCandidates?: { concept: string; hazard: string }[] }>("POST", "first-time-preview", { ...scope, answers: selection });
+      const res = await api<{ rows: PreviewRow[]; hasEarlierCycles?: boolean; customJobCandidates?: { concept: string; hazard: string }[] }>("POST", guest ? "preview" : "first-time-preview", { ...scope, answers: selection });
       setRows(res.rows);
       setEarlier(Boolean(res.hasEarlierCycles));
       setAnswers({});
@@ -154,9 +171,15 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated, industries, onE
   const create = (given: Record<string, GroupAnswer> = answers) =>
     guarded(async () => {
       if (!business) return;
+      const finalAnswers = { ...selection, ...(customConcept ? { customConcept } : {}), presence: presenceFromGroupAnswers(questions, given) };
+      if (guest) {
+        const draft = await api<{ rows: DraftRow[] }>("POST", "draft", { answers: finalAnswers });
+        setDraftRows(draft.rows);
+        return;
+      }
       const res = await api<{ cycleId: string; cycleLabel: string; rowCount: number; needsCheck: number; excluded: number; unreviewedCount?: number }>("POST", "first-time", {
         ...scope,
-        answers: { ...selection, ...(customConcept ? { customConcept } : {}), presence: presenceFromGroupAnswers(questions, given) },
+        answers: finalAnswers,
         ...(earlier ? { assessmentType: kind } : {})
       });
       const check = res.needsCheck ? ` · 현장에서 확인할 위험 ${res.needsCheck}개` : "";
@@ -166,7 +189,7 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated, industries, onE
   /** 완성 체크리스트에서 고른 다음 할 일로 원장 화면을 연다 */
   const finish = (next: "fix" | "results" | "finish") =>
     guarded(async () => {
-      if (done) await onCreated(done.cycleId, done.summary, next);
+      if (done && onCreated) await onCreated(done.cycleId, done.summary, next);
     });
 
   const goBack = () => {
@@ -235,7 +258,7 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated, industries, onE
       ) : null}
 
       {step === "business" && industries ? <IndustryPicker options={industries} hint={hint} disabled={disabled}
-        onPick={pickIndustry} onBack={() => setStep("biz")} /> : null}
+        onPick={pickIndustry} onBack={backFromBusiness} /> : null}
       {step === "business" && !industries ? (
         <div>
           <h3>어떤 음식점인가요?</h3>
@@ -246,7 +269,7 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated, industries, onE
           </div>
           <p className={styles.muted}>음식점이 아니면 지금은 「쓰던 서식이 있어요」로 올려 점검받을 수 있어요.</p>
           <div className={styles.bar}>
-            <button type="button" onClick={() => setStep("biz")} disabled={disabled}>이전</button>
+            <button type="button" onClick={backFromBusiness} disabled={disabled}>이전</button>
             <button type="button" onClick={() => setStep("jobs")} disabled={disabled || !business}>다음</button>
           </div>
         </div>
@@ -292,7 +315,7 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated, industries, onE
         <button type="button" className={f.skip} disabled={disabled} onClick={() => setStep("jobs")}>이전</button>
       </div>}
 
-      {step === "presence" && rows && !done ? (
+      {step === "presence" && rows && !done && !draftRows ? (
         <div className={f.flow}>
           <div className={f.top}>
             <button type="button" className={f.back} aria-label="이전" onClick={goBack} disabled={disabled}>‹</button>
@@ -324,7 +347,7 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated, industries, onE
                 setAnswers(answeredBefore);
                 if (earlier) setChooseKind(true);
                 else void create(answeredBefore);
-              }}>남은 질문은 모르겠어요로 두고 바로 만들기</button> :
+              }}>{guest ? "남은 질문은 모르겠어요로 두고 초안 보기" : "남은 질문은 모르겠어요로 두고 바로 만들기"}</button> :
               <button type="button" className={f.skip} onClick={() => setQIndex(questions.length)} disabled={disabled}>
                 남은 {questions.length - qIndex}개는 「모르겠어요」로 두고 넘어가기
               </button>}
@@ -395,12 +418,27 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated, industries, onE
                   </div>
                 </div>
               ) : null}
-              <button type="button" className={f.primary} onClick={() => create()} disabled={disabled || (!industries && rows.length === 0)} data-testid="first-time-create">평가표 만들기</button>
+              <button type="button" className={f.primary} onClick={() => create()} disabled={disabled || (!industries && rows.length === 0)} data-testid="first-time-create">{guest ? "평가표 초안 보기" : "평가표 만들기"}</button>
             </div>
           ) : null}
         </div>
       ) : null}
 
+      {draftRows && (
+        <div className={f.flow}>
+          <h3 className={f.question}>평가표 초안</h3>
+          <p className={f.sub}>저장하고 엑셀로 받으려면 로그인하세요. 로그인하면 처음부터 다시 답해요.</p>
+          <a href="/login?next=/tools/risk-ledger">로그인</a>
+          <table className={f.draftTable} aria-label="평가표 초안">
+            <thead><tr><th>일</th><th>위험</th><th>대책</th><th>현장 확인</th></tr></thead>
+            <tbody>{draftRows.map((row, index) => <tr key={index}>
+              <td>{row.job}</td><td>{row.hazard}</td><td>{row.controlMeasure || "—"}</td><td>{row.needsCheck ? "필요" : "—"}</td>
+            </tr>)}</tbody>
+          </table>
+          {!draftRows.length && <p>선택한 답에 따라 초안에 담을 위험이 없어요.</p>}
+          <button type="button" className={f.skip} onClick={() => setDraftRows(null)}>답 다시 보기</button>
+        </div>
+      )}
       {done ? (
         <div className={f.flow} data-industries={industries ? true : undefined} data-testid="first-time-done">
           <p className={f.doneTitle}>평가표 초안이 생겼어요</p>

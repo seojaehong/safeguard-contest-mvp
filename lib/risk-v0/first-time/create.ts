@@ -1,6 +1,6 @@
 // Parse answer codes and the optional short name of an unlisted job.
 // 회차 만들기 자체는 원장 서비스(createFirstTimeCycle)가 한다 — 범위 확인 먼저, 행은 한 번에.
-import { LedgerServiceError } from "@/lib/risk-v0/ledger-service";
+import { LedgerServiceError } from "@/lib/risk-v0/ledger-error";
 import type { FirstTimeAnswers, Presence } from "@/lib/risk-v0/first-time/draft";
 import { restaurantDefinition } from "@/lib/risk-v0/first-time/industries";
 import { parseCustomJob } from "@/lib/risk-v0/first-time/custom-job";
