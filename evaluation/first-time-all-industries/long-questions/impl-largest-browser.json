@@ -5,7 +5,7 @@
   "questions": 18,
   "jobs": 83,
   "created": {
-    "cycleId": "abf7cc93-8949-4581-aa06-5591c105ab16",
+    "cycleId": "98b097f8-0a4c-40eb-865a-a5f6a255abaf",
     "cycleLabel": "2026 최초 위험성평가",
     "assessmentType": "initial",
     "rowCount": 473,
@@ -62,31 +62,13 @@
       "stage": "위험 질문",
       "action": "wheel",
       "before": 0,
-      "after": 600
-    },
-    {
-      "stage": "위험 질문",
-      "action": "wheel",
-      "before": 600,
-      "after": 1200
-    },
-    {
-      "stage": "위험 질문",
-      "action": "wheel",
-      "before": 1200,
-      "after": 1800
-    },
-    {
-      "stage": "위험 질문",
-      "action": "wheel",
-      "before": 1800,
-      "after": 2163
+      "after": 413
     },
     {
       "stage": "위험 질문",
       "action": "click",
       "label": "상세 답 저장",
-      "before": 2163,
+      "before": 413,
       "after": 0
     },
     {
@@ -165,7 +147,7 @@
       "action": "click",
       "label": "다음",
       "before": 269,
-      "after": 335
+      "after": 0
     },
     {
       "stage": "위험 질문",

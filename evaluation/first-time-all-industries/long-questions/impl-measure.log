@@ -5,7 +5,7 @@
   "changed": 0,
   "fitPairs": 18320,
   "fitSha256": "dbe787598a319ee4876e221f407479a3464e2c36957ce33125e51879019be408",
-  "engineSha256": "c970629474966d179042de386183554b92d74501ca55d77f95983d901086aef2",
+  "engineSha256": "ec4a3659be5f24120b38ca686c8f6014151cff344191e492df0ad2a29d36b60b",
   "snapshotDigests": {
     "kras_industries": "6550d7b7ecc1182cfb1ed78f01589a9401e1f31e6ff2697b15297aab152e634e",
     "kras_processes": "eb3ddf02b3a5ab248290dfca00cf9124b47130b1c7c1dbeb77f4e0625d6f4aca",

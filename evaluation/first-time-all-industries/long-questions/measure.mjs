@@ -64,6 +64,13 @@ for (const industry of industries) {
   assert.deepEqual(deferred.map(pairKey), all.map(pairKey));
   assert.ok(deferred.every(r => r.needsCheck));
   if (grouped) {
+    for (const q of plan) {
+      assert.equal(new Set(q.jobs.map(job => job.name)).size,q.jobs.length);
+      for (const job of q.jobs) {
+        assert.equal(new Set(job.items.map(item => item.text)).size,job.items.length);
+        assert.deepEqual(job.items.flatMap(item => item.keys).sort(),q.items.filter(item => item.job === job.name).map(item => item.key).sort());
+      }
+    }
     const partitions = [...families.values()].map(qs => qs.flatMap(q => q.items.map(i => i.key)).sort());
     assert.deepEqual(plan.map(q => q.items.map(i => i.key).sort()), partitions);
     const mixedAnswers = groupedAnswers(i => ['yes', 'no', undefined][i % 3]);

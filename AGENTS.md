@@ -8,6 +8,7 @@
 
 | 규칙 | 막는 장치 | 근거 |
 |---|---|---|
+| 처음 만들어요의 긴 질문에서는 같은 일 이름과 그 안의 같은 위험 문장을 한 번씩 표시하고, 체크한 문장의 모든 원장 행 열쇠에 답을 기록한다 | `tests/risk-v0-first-time-questions.test.ts` · `tests/first-time-industry-ui.test.ts` | 261207 동명 공정의 펼침 목록 중복 |
 | 기다리지 않는 스트림 cancel(`void reader.cancel()`·맨 문장·화살표 본문)은 `.catch(() => undefined)` 로 끝낸다 | `tests/stream-cancel-catch-contract.test.ts`(TypeScript AST 검사, `node scripts/check_stream_cancel.mjs`) | #124 — abort 리스너 2곳이 unhandledRejection |
 | 코드 파일은 작업본에서도 LF | `.gitattributes`(`*.ts`·`*.mjs` 등 `eol=lf`) + `tests/shebang-lf-worktree.test.ts`(셔뱅 첫 줄 CR 검사, `node scripts/check_shebang_lf.mjs`) | 261026·261027 CRLF 셔뱅 SyntaxError |
 | 타이포 역할 판정은 감사 스크립트 하나만 한다 | 표 = `lib/frontend-design-contract.ts`(`frontendTypographyRoles`·`frontendSemanticRoleOverrides`), 함수 = `scripts/frontend_typography_classifier.mjs`. vitest 계약은 판정을 따로 구현하지 않고 감사를 돌린다 | #121 — 같은 textarea 를 한쪽은 longform, 한쪽은 body |

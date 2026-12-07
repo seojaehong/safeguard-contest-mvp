@@ -37,21 +37,26 @@ function HarmDetails({ jobs, mode, initial, disabled, onConfirm }: {
   onConfirm: (leaves: NonNullable<GroupAnswer["leaves"]>) => void;
 }) {
   const [leaves, setLeaves] = useState(initial ?? {});
-  const toggle = (key: string) => setLeaves(previous => {
+  const toggle = (keys: string[], checked: boolean) => setLeaves(previous => {
     const next = { ...previous };
-    if (next[key] === mode) delete next[key];
-    else next[key] = mode;
+    for (const key of keys) {
+      if (checked) next[key] = mode;
+      else delete next[key];
+    }
     return next;
   });
   return <div>
     <p className={f.question}>어느 일에서요?</p>
     <p className={f.sub}>일 이름을 눌러 {mode === "yes" ? "위험이 있는" : "위험이 없는"} 항목만 골라 주세요. 확인하지 않은 항목은 현장에서 확인해요.</p>
-    {jobs.map(job => <details className={f.detailJob} key={job.id}>
-      <summary>{job.name} · {job.items.length}개</summary>
-      {job.items.map(item => <label className={f.job} key={item.key}>
-        <input type="checkbox" checked={leaves[item.key] === mode} disabled={disabled} onChange={() => toggle(item.key)} />
-        <span>{item.text}{leaves[item.key] && <small>{PRESENCE_TEXT[leaves[item.key]]}</small>}</span>
-      </label>)}
+    {jobs.map(job => <details className={f.detailJob} key={job.name}>
+      <summary>{job.name} · {job.rowCount}개</summary>
+      {job.items.map(({ keys, text }) => {
+        const saved = leaves[keys[0]];
+        return <label className={f.job} key={text}>
+          <input type="checkbox" checked={saved === mode} disabled={disabled} onChange={event => toggle(keys, event.target.checked)} />
+          <span>{text}{keys.length > 1 && ` · ${keys.length}개 항목`}{saved && <small>{PRESENCE_TEXT[saved]}</small>}</span>
+        </label>;
+      })}
     </details>)}
     <button type="button" className={f.primary} disabled={disabled} onClick={() => onConfirm(leaves)}>다음 질문</button>
   </div>;

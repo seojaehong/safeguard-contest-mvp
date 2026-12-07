@@ -1,0 +1,42 @@
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-ft-qgroup
+
+ ❯ tests/risk-v0-first-time-questions.test.ts (9 tests | 1 failed) 24ms
+     × merges equal display names within a harm and keeps every key for equal hazard text 13ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/risk-v0-first-time-questions.test.ts > selected concept count and explicit harm details > merges equal display names within a harm and keeps every key for equal hazard text
+AssertionError: expected [ [ '같은 일', 41 ], [ '다른 일', 1 ], …(1) ] to deeply equal [ [ '같은 일', 41 ], [ '다른 일', 1 ] ]
+
+- Expected
++ Received
+
+@@ -5,6 +5,10 @@
+    ],
+    [
+      "다른 일",
+      1,
+    ],
++   [
++     "같은 일",
++     1,
++   ],
+  ]
+
+ ❯ tests/risk-v0-first-time-questions.test.ts:57:62
+     55|     const plan = planQuestions(selected);
+     56|     expect(plan).toHaveLength(1);
+     57|     expect(plan[0].jobs?.map(j => [j.name, j.items.length])).toEqual([…
+       |                                                              ^
+     58|     expect(plan[0].jobs?.[0].items[0]).toEqual({ text: longRows[0].haz…
+     59|     expect(plan[0].items.map(item => item.key)).toEqual(selected.map(r…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 passed (9)
+   Start at  13:11:00
+   Duration  1.12s (transform 95ms, setup 0ms, import 159ms, tests 24ms, environment 0ms)
+

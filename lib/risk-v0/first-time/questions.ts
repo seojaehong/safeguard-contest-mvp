@@ -7,7 +7,7 @@ export type QuestionRow = {
   jobId?: string; harmCode?: string | null; harmLabel?: string; hazard?: string;
 };
 type QuestionItem = { key: string; job: string };
-type DetailJob = { id: string; name: string; items: { key: string; text: string }[] };
+type DetailJob = { name: string; rowCount: number; items: { keys: string[]; text: string }[] };
 export type Question = { group: string; text: string; items: QuestionItem[]; jobs?: DetailJob[] };
 /** keys = 「어느 일에서요?」에서 고른 행 열쇠(「있어요」일 때만) */
 export type GroupAnswer = { presence: Presence; keys?: string[]; leaves?: Record<string, "yes" | "no"> };
@@ -68,12 +68,16 @@ export function planQuestions(rows: readonly QuestionRow[]): Question[] {
       families.set(group, family);
     }
     family.items.push({ key: row.key, job: row.job });
-    let job = family.jobs.find(j => j.id === row.jobId);
+    let job = family.jobs.find(j => j.name === row.job);
     if (!job) {
-      job = { id: row.jobId, name: row.job, items: [] };
+      job = { name: row.job, rowCount: 0, items: [] };
       family.jobs.push(job);
     }
-    job.items.push({ key: row.key, text: row.hazard || row.question });
+    job.rowCount++;
+    const text = row.hazard || row.question;
+    const item = job.items.find(detail => detail.text === text);
+    if (item) item.keys.push(row.key);
+    else job.items.push({ keys: [row.key], text });
   }
   return [...families.values()];
 }

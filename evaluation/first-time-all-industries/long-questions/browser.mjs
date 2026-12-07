@@ -123,7 +123,11 @@ try {
       const clicksBefore = await page.evaluate(()=>window.__clicked);
       await click(button('있어요'),'있어요');
       const details = page.getByTestId('risk-first-time').locator('details');
-      assert.equal(await details.count(),questions[i].jobs.length);
+      const counts = new Map();
+      for (const {job} of questions[i].items) counts.set(job,(counts.get(job) ?? 0) + 1);
+      const summaries = await details.locator('summary').allTextContents();
+      assert.deepEqual(summaries,[...counts].map(([name,count]) => name + ' · ' + count + '개'));
+      console.log('펼침 목록', JSON.stringify(summaries));
       assert.equal(await details.locator('input:visible').count(),0);
       await click(details.first().locator('summary'),'첫 일 펼침');
       await page.getByText('어느 일에서요?',{exact:true}).scrollIntoViewIfNeeded();

@@ -286,5 +286,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "처음 만들어요 재해형태 묶음 질문은 390px로 별도 검사했다(impl-*-390.png). 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-07"
+  },
+  {
+    "sourceIdentity": "c52f3d2a2280b9fedf7234ad4f616e50068c5e60477769b712ab0b6dfb2a229d",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처음 만들어요 동명 공정의 펼침 목록은 91002·20401의 390px 캡처로 검증한다. 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-07"
   }
 ]

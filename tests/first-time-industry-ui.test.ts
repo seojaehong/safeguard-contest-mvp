@@ -142,6 +142,8 @@ describe("처음 만들어요 업종 선택 화면", () => {
       key: `${job.id}:C-${i}`, jobId: job.id, job: job.label, harmCode: "SLIP", harmLabel: "넘어짐",
       group: `C-${i}`, question: `질문 ${i}`, hazard: `세부 위험 ${i}`
     }));
+    const duplicates = rows.slice(0, 2).map(row => ({ ...row, jobId: jobs[1].id, key: `${jobs[1].id}:${row.group}` }));
+    rows.push(...duplicates);
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     try {
       await open(page, true, requests);
@@ -149,20 +151,25 @@ describe("처음 만들어요 업종 선택 화면", () => {
       await button("건너뛰기").click();
       await page.getByRole("button", { name: /건물 관리/ }).click();
       await page.getByRole("checkbox", { name: job.label, exact: true }).check();
+      await page.getByRole("checkbox", { name: jobs[1].label, exact: true }).check();
       await button("다음").click();
       for (const [i, direction] of ["있어요", "없어요"].entries()) {
         if (i) await page.getByTestId("first-time-review").getByRole("button").click();
         await button(direction).click();
         expect(await page.getByRole("checkbox").count()).toBe(0);
+        expect(await page.locator("summary").allTextContents()).toEqual([`${job.label} · 43개`]);
         await page.locator("summary").click();
-        await page.getByRole("checkbox", { name: rows[i].hazard, exact: true }).check();
+        expect(await page.getByRole("checkbox").count()).toBe(41);
+        await page.getByRole("checkbox", { name: `${rows[i].hazard} · 2개 항목`, exact: true }).check();
         await button("다음 질문").click();
       }
       await page.getByText("답을 보류해 현장에서 확인할 위험 39개", { exact: true }).waitFor();
       await button("평가표 만들기").click();
       await page.getByTestId("first-time-done").waitFor();
       expect(requests).toEqual([{ organizationId: "org", siteId: "site", answers: {
-        business: "90101", jobs: [job.id], presence: { [rows[0].key]: "yes", [rows[1].key]: "no" }
+        business: "90101", jobs: [job.id, jobs[1].id], presence: {
+          [rows[0].key]: "yes", [duplicates[0].key]: "yes", [rows[1].key]: "no", [duplicates[1].key]: "no"
+        }
       } }]);
     } finally { await page.close(); }
   }, 45000);

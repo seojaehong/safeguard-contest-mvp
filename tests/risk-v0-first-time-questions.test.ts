@@ -49,11 +49,13 @@ describe("selected concept count and explicit harm details", () => {
     const selected = [...longRows.slice(0, 40), duplicate];
     expect(planQuestions(selected)).toEqual(groupQuestions(selected));
   });
-  it("41 questions group by harm code and keep same-name jobs and every row key", () => {
-    const selected = [...longRows, duplicate];
+  it("merges equal display names within a harm and keeps every key for equal hazard text", () => {
+    const otherJob = { ...duplicate, job: "다른 일", key: "T00003:C-0", jobId: "T00003" };
+    const selected = [...longRows, otherJob, duplicate];
     const plan = planQuestions(selected);
     expect(plan).toHaveLength(1);
-    expect(plan[0].jobs?.map(j => [j.id, j.items.length])).toEqual([["T00001", 41], ["T00002", 1]]);
+    expect(plan[0].jobs?.map(j => [j.name, j.items.length])).toEqual([["같은 일", 41], ["다른 일", 1]]);
+    expect(plan[0].jobs?.[0].items[0]).toEqual({ text: longRows[0].hazard, keys: [longRows[0].key, duplicate.key] });
     expect(plan[0].items.map(item => item.key)).toEqual(selected.map(row => row.key));
   });
   it("keeps other and unclassified risks separate by concept", () => {
