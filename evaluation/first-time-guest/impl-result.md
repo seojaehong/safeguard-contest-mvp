@@ -1,58 +1,52 @@
 # 처음 만들어요 비회원 미리보기 구현 결과
 
-2026-12-07 · `feat/first-time-guest-preview` · 작업 시작 HEAD `54ae9755`, 로컬 `origin/master` `b255e0b5`. 변경은 작업 폴더에 있다.
+2026-12-07 · `feat/first-time-guest-preview` · 3바퀴 기준 HEAD `a16dba93`.
 
-비로그인 상태에서 음식및숙박업을 검색하고 ‘식재료 입고/검수’, ‘재료분리/전처리’를 선택했다. 위험 질문에 답하고 남은 질문을 보류하자 실제 비회원 API가 6행을 반환했다. 초안에는 일·위험·대책·현장 확인, 저장·엑셀 이용 안내, 다시 답해야 한다는 안내와 로그인 링크가 표시됐다.
+## 1바퀴
 
-## 검증 결과
+비회원은 ‘처음 만들어요’에서 업종과 일을 고르고, 위험 질문에 답하거나 남은 질문을 보류한 뒤 일·위험·대책·현장 확인이 담긴 표를 볼 수 있다. 결과 화면은 저장·엑셀 이용에 필요한 로그인과 다시 답하는 절차를 안내한다.
 
-| 확인 항목 | 결과 | 근거 |
-|---|---|---|
-| 구현 전 수락 시험 | 비회원 모듈을 찾지 못해 수집 단계에서 실패 | [guest-red.log](guest-red.log) |
-| 구현 후 수락 시험 | 35개 중 33개 통과, 로그인판 비교 전제에서 2개 실패 | [guest-green.log](guest-green.log) |
-| 지정한 관련 시험 전체 | 157개 통과, 수락 시험 2개 실패, 1개 건너뜀 | [first-time-related.log](first-time-related.log) |
-| 비회원 화면·HTTP 검증 및 견본·사용량 회귀 시험 | 19개 통과. 플래그 켜짐·꺼짐, 표 머리글, 로그인 링크, 요청 경로, 본문 제한과 오류 응답을 검증 | [guest-ui-route.log](guest-ui-route.log) |
-| TypeScript 전체 검사 | 보호된 수락 시험의 판독기 두 곳에서 TS2322 | [typecheck.log](typecheck.log) |
-| 프런트 감사 | 정적 감사 위반 0개. 현재 소스 지문으로 지정한 경로 대조 시험 통과 | [frontend-audit.log](frontend-audit.log) · [route-coverage.log](route-coverage.log) |
-| 로그인판 초안 재현 | 음식점 3개 업종·18회차, 서비스 57개·342회차, 전체 282개·1,692회차. 각 보고서의 표 전체가 기준본과 순서와 문자열까지 일치 | [repro.log](repro.log) · [음식점](repro/repro-restaurant.md) · [서비스](repro/repro-service.md) · [전체](repro/repro-all.md) |
-| 비로그인 390px | 네 단계 모두 문서 너비 390px. 최종 실행에서 비회원 jobs·preview·draft가 각각 HTTP 200 | [최종 실행 로그](capture-final.log) · [업종](guest-01-390.png) · [일](guest-02-390.png) · [질문](guest-03-390.png) · [초안](guest-04-390.png) |
-
-## 수락 시험과 로그인판 계약의 충돌
-
-1. **전부 ‘없음’인 경우**. 수락 시험 182행은 로그인판 회차 생성에 무조건 HTTP 201을 요구한다. 기준 브랜치의 `createFirstTimeCycle`은 행이 0개면 HTTP 400 `NO_ROWS`로 응답한다. 기존 [회차 생성 시험](../../tests/risk-v0-first-time-create.test.ts) 129–136행은 이 상태 코드와 빈 회차가 저장되지 않았음을 확인한다. 비회원은 저장할 회차가 없어 0행 초안과 빈 표 안내를 제공한다. 로그인판의 400을 유지했다.
-2. **KRAS 일 ID**. 수락 시험은 판독기가 반환한 합성 ID `mix`를 선택하고 165행에서 로그인판의 HTTP 200을 요구한다. [입력 파서](../../lib/risk-v0/first-time/create.ts) 26행은 KRAS 일 ID에 `T`와 다섯 자리 숫자 또는 `unlisted`를 허용한다. 기준 브랜치에도 같은 규칙이 있다. 명세의 ‘로그인판과 같은 일 ID’를 따랐다. 실제 KRAS 91002의 공정 ID로 미리보기와 초안까지 확인했다.
-3. **타입 검사**. 보호된 수락 시험 49행은 `ref2: null`을 제공한다. [판독기 계약](../../lib/risk-v0/hazard-suggest.ts) 58행은 문자열을 요구하며 [기존 스키마](../../supabase/migrations/021_safeclaw_hazard_library.sql) 63행도 `text not null default ''`를 사용한다. 수락 시험 56행의 라이브러리 행은 필수인 `origin`, 작업·기인물·재해형태 코드와 표시값 등을 생략한다. 해당 시험과 기존 판독기 타입을 유지했다.
-
-## 변경한 파일과 판단
-
-| 파일 | 변경 |
-|---|---|
-| `lib/risk-v0/first-time/assessment.ts`, `lib/risk-v0/ledger-service.ts` | 공통 업종·일 조회, 초안 계산, 순수 미리보기 행 변환과 직접 입력 후보 선택을 분리했다. 로그인 서비스가 범위 확인 후 같은 함수를 사용한다. 로그인판의 회차 생성·오류 계약을 보존했다. |
-| `lib/risk-v0/first-time/guest.ts` | 세 가지 공개 동작과 클라이언트별 요청 제한, 입력 검사, 공개 응답 필드를 구현했다. |
-| `lib/risk-v0/ledger-error.ts`, `lib/risk-v0/first-time/create.ts`, `lib/risk-v0/first-time/custom-job.ts` | 원장 서비스 전체를 불러오지 않고 동일한 오류 타입으로 기존 답 검증을 재사용한다. |
-| `lib/risk-v0/ledger-enabled.ts`, `lib/risk-v0/ledger-api.ts`, `app/api/risk-v0/first-time-guest/[action]/route.ts` | 플래그를 공유한다. 공개 경로는 본문 스트림을 32KiB에서 제한한 뒤 JSON을 해석하고 기존 Supabase 참조표 판독기를 사용한다. |
-| `app/tools/risk-ledger/page.tsx`, `components/RiskLedgerWorkspace.tsx`, `components/RiskSampleTrial.tsx` | 페이지 플래그로 비회원 진입을 연다. 이 진입이 열려 있는 첫 화면에서는 견본 체험의 자동 방문 기록을 생략한다. |
-| `components/RiskFirstTimeFlow.tsx`, `components/RiskFirstTimeFlow.module.css` | 사업자번호를 건너뛰고 업종부터 시작한다. 표는 긴 문장을 줄바꿈하고 로그인 안내를 표 위에 둔다. |
-| `tests/first-time-guest-ui.test.ts`, `tests/helpers/first-time-guest-page.ts`, `tests/first-time-guest-route.test.ts` | 비로그인 브라우저와 HTTP 요청 시험을 추가했다. |
-| `evaluation/frontend-audit-runner-port-v2-2026-07-11/static-audit.json`, 같은 폴더의 `browser-evidence-lag.json` | 정적 감사를 다시 생성하고 2026-12-07 지문 한 건을 추가했다. |
-
-## 확인 범위와 남은 위험
-
-- 화면 캡처는 세 플래그를 켠 로컬 Next.js 개발 서버에서 수행했다. Supabase 환경 변수의 존재와 연결 대상의 로컬 여부만 확인했다. 외부 네트워크 금지에 따라 실제 판독기에 제공된 KRAS 스냅샷을 읽는 루프백 조회 서버를 연결했다. 외부 글꼴 요청도 차단해 로컬 대체 글꼴로 확인했다. 운영 Supabase 연결과 전체 경로 브라우저 매트릭스는 이번 검증 범위 밖이다.
-- 기본 제한기는 서버 인스턴스별로 IP 해시당 10분에 60회를 허용한다. 여러 인스턴스가 한도를 공유하지 않으며 배포 프록시가 첫 번째 전달 IP를 신뢰할 수 있게 설정해야 한다.
-- 전체 수락 시험과 전체 타입 검사는 위 충돌이 남아 있다. `tests/acceptance/**`와 `industry-fit.json`은 변경하지 않았다.
+- `app/tools/risk-ledger/page.tsx`와 `components/RiskLedgerWorkspace.tsx`에서 비회원 진입을 연결했다. 첫 화면의 `landing_view`는 기존 `RiskSampleTrial`의 마운트 효과가 기록한다.
+- `components/RiskFirstTimeFlow.tsx`에서 사업자번호를 건너뛰고 업종부터 시작하도록 했다. `lib/risk-v0/first-time/assessment.ts`의 공통 계산을 사용하고, `guest.ts`에서 비회원 응답 필드를 고른다.
+- 로컬 개발 서버에 KRAS 스냅샷 판독기를 연결한 390px 화면에서 음식및숙박업의 ‘식재료 입고/검수’와 ‘재료분리/전처리’를 골랐다. jobs·preview·draft 세 요청은 모두 HTTP 200이었고 초안은 6행이었다. [업종](guest-01-390.png) · [일](guest-02-390.png) · [질문](guest-03-390.png) · [초안](guest-04-390.png)
+- 초기 수락 시험은 구현 전 모듈 수집 단계에서 실패했다. 구현 직후 33/35개가 통과했다. 나머지 두 사례는 로그인판의 0행 회차 오류(`NO_ROWS`)와 KRAS 일 ID 형식에 대한 시험 전제를 바로잡았다. 판독기 합성 자료의 타입도 수정했다. 이 시험 정정은 3바퀴 착수 전 커밋 `67b26227`에 있다.
 
 ## 2바퀴
 
-비회원 기능을 켜도 첫 화면에서 견본의 기존 `landing_view`가 한 번 발생한다. `RiskSampleTrial`과 `RiskLedgerWorkspace`에서 `trackLanding`을 제거했다. UI 시험의 요청 목록도 바로잡아 첫 화면의 사용량 요청 한 번과 이후 미리보기·초안 요청을 확인했다.
+첫 화면을 열고 비회원 초안으로 진행하는 브라우저 시험에서 기존 방문 기록 1회와 미리보기·초안 요청을 확인했다. 기능 커밋 `a16dba93`의 변경 파일은 페이지·작업 화면·비회원 흐름을 포함한다. 견본의 방문 기록은 `components/RiskSampleTrial.tsx`에 있던 구현을 그대로 사용한다.
 
-공개 경로는 `x-real-ip`, `x-vercel-forwarded-for`의 첫 값, `x-forwarded-for`의 첫 값, `unknown` 순으로 주소를 고른 뒤 기존 방식으로 해시한다. 경로 시험 한 건에서 헤더를 단계별로 생략한 네 요청의 접속 키를 확인했다.
+지정 시험은 18개 파일에서 160개 통과, 1개 건너뜀, 실패 0개였다. 타입 오류와 정적 감사 위반·경로 누락은 각각 0개였다. 프런트 경로 대조 시험 1개가 통과했다.
 
-| 검증 | 결과 |
+## 3바퀴
+
+- 로그인판과 비회원판의 미리보기·초안 요청마다 건설 배치 분류표를 처음 사용할 때 한 번 읽는다. 공정 40개를 두 차례 연속 요청하는 시험에서 요청마다 배치 조회 1회, 공정별 조회 40회를 확인했다.
+- 비회원은 직접 적은 일을 포함해 최대 40개를 선택할 수 있다. 빈 선택을 업종 전체로 해석한 결과도 같은 상한을 적용한다. 초과하면 공정 조회 전에 HTTP 400 `TOO_MANY_JOBS`를 반환한다. 390px 화면에서 41번째 선택을 막고, 하나를 해제하면 다른 일을 선택할 수 있음을 확인했다.
+- 공개 POST는 공용 IP 판정과 분산 요청 제한·동시 실행 가드를 거친 뒤 최대 32 KiB의 본문을 10초 안에 읽는다. 실행 상한은 60초이며 동시 실행은 4건이다. 비회원 모듈 자체의 IP 해시별 10분당 60회 제한도 유지한다. 기능을 끄면 모든 지원 메서드가 404를 반환하며, 켜진 상태에서 POST 외 6개 메서드는 405와 `Allow: POST`를 반환한다.
+- 본문 크기 계산 중 직렬화에 실패하면 HTTP 400 `BAD_INPUT`을 반환한다. 5,000겹 입력과 내부 검토 설정에서 비상업 행을 제외하는 동작을 시험했다.
+- 비회원 화면은 견본을 숨긴 채 유지한다. ‘처음 만들어요 → 이전 → 처음 만들어요 → 초안’ 동안 `landing_view`는 1회였다. 비회원 API가 HTML 오류를 반환하면 ‘잠시 뒤에 다시 시도해 주세요’를 표시했다.
+
+### 검증
+
+| 확인 항목 | 결과 |
 |---|---|
-| [지정 Vitest 시험](round2-vitest.log) | 18개 파일 통과. 시험 160개 통과, 1개 건너뜀, 실패 0개 |
-| [TypeScript 전체 검사](round2-tsc.log) | 오류 0개, 종료 코드 0 |
-| [프런트 정적 감사](round2-frontend-audit.log) | 위반 0건, 경로 누락 0건 |
-| [reconciles the complete](round2-route-coverage.log) | 지정 시험 1개 통과 |
+| 지정 Vitest | 21개 파일, 200개 통과, 1개 조건부 건너뜀 |
+| 조건부로 건너뛴 스냅샷 시험 | 스냅샷을 지정한 병렬 실행에서 30초 시한을 넘겼고, 같은 입력의 단독 재실행은 16.79초에 통과 |
+| 수락 시험 별도 실행 | 35/35개 통과 |
+| 기존 위험요인 제안 시험 별도 실행 | 12/12개 통과 |
+| TypeScript 전체 검사 | 오류 0개 |
+| 프런트 정적 감사 | 페이지 39개·컴포넌트 45개, 위반 0건·경로 누락 0건 |
+| `reconciles the complete` | 지정 시험 1개 통과 |
 
-[정적 감사](../frontend-audit-runner-port-v2-2026-07-11/static-audit.json)를 재생성하고 [브라우저 감사 이력](../frontend-audit-runner-port-v2-2026-07-11/browser-evidence-lag.json)의 마지막 항목을 갱신했다. 현재 지문 `1ff17aa8cf896d9a106ff2e983db80c3325a0cba665e64a626e59af673c9fde8`과 일치하는 항목은 한 건이다. 전체 경로 브라우저 보고서는 기존 실행 기준이다.
+[정적 감사](../frontend-audit-runner-port-v2-2026-07-11/static-audit.json)와 [브라우저 감사 이력](../frontend-audit-runner-port-v2-2026-07-11/browser-evidence-lag.json) 마지막 항목의 소스 지문은 `3fe270cfecb443f83bc8047a6d309535239c506b73dcdda783ff115ba25e1675`이다. 3바퀴의 브라우저 검증 범위는 로컬 비회원 흐름이며, 전체 경로 브라우저 매트릭스는 이전 실행 기준이다.
+
+### 로그인판 행 해시 대조
+
+로컬 KRAS 스냅샷으로 음식점 → 서비스 → 전체 순서로 재생성했다. Node에서 기준 폴더 `D:/Users/iceam/dev/_reviews/261207_ft_astra/sweep_master`와 각 JSON의 업종·응답 패턴·행 수·`reports[].patterns[].hashes` 배열을 순서대로 대조했다. 업종마다 세 응답 패턴을 두 차례씩 계산했다.
+
+| 범위 | 업종 | 일치한 행 해시 / 비교한 행 해시 | 불일치 |
+|---|---:|---:|---:|
+| [음식점](repro/repro-restaurant.json) | 3 | 18 / 18 | 0 |
+| [서비스](repro/repro-service.json) | 57 | 342 / 342 | 0 |
+| [전체](repro/repro-all.json) | 282 | 1,692 / 1,692 | 0 |
+
+세 범위에는 중복 업종이 있다. 전체 범위의 고유 업종 수는 282개다.

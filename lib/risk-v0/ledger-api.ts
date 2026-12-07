@@ -1,5 +1,5 @@
 // /api/risk-v0/ledger/[...action] 라우터 — Next 와 분리해 시험한다. 인증(사용자 id)은 route.ts 가 끝낸 뒤 들어온다.
-import { parseHazardSuggestQuery, suggestHazards, type HazardSuggestDefaults, type HazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
+import { createFirstTimeSuggest, parseHazardSuggestQuery, suggestHazards, type HazardSuggestDefaults, type HazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
 import { LedgerScopeError } from "@/lib/risk-v0/ledger-scope";
 import { LedgerServiceError, toErrorResponse, type LedgerService, type SaveBindingInput } from "@/lib/risk-v0/ledger-service";
 import { OfficeJobError } from "@/lib/risk-v0/office-worker-client";
@@ -224,7 +224,7 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
           answers,
           searchLibrary: reader.firstTimeKeywordCandidates,
           readIndustry: extras.allIndustries ? reader.firstTimeIndustry : undefined,
-          suggest: async (procCd) => (await suggestHazards(reader, { procCd }, extras.hazardDefaults)).items
+          suggest: createFirstTimeSuggest(reader, extras.hazardDefaults)
         });
         return { status: 200, body: { ok: true, ...out } };
       }
@@ -236,7 +236,7 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
           assessmentType: body.assessmentType,
           searchLibrary: reader.firstTimeKeywordCandidates,
           readIndustry: extras.allIndustries ? reader.firstTimeIndustry : undefined,
-          suggest: async (procCd) => (await suggestHazards(reader, { procCd }, extras.hazardDefaults)).items
+          suggest: createFirstTimeSuggest(reader, extras.hazardDefaults)
         });
         return { status: 201, body: { ok: true, ...out } };
       }

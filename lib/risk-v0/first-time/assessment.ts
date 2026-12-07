@@ -1,4 +1,5 @@
 import { LedgerServiceError } from "@/lib/risk-v0/ledger-error";
+import { GUEST_JOB_LIMIT_MESSAGE, GUEST_MAX_JOBS } from "./choices";
 import { MAX_CONCEPT_QUESTIONS } from "./questions";
 import { restaurantDefinition, type ReadFirstTimeIndustry } from "@/lib/risk-v0/first-time/industries";
 import type { HazardSuggestion } from "@/lib/risk-v0/hazard-suggest";
@@ -12,10 +13,16 @@ import {
 export type FirstTimeSuggest = (procCd: string) => Promise<HazardSuggestion[]>;
 
 /** 답 → 초안. 공정마다 한 번, 순서 고정(재현). 입력 오류는 400 */
-async function draftFor(answers: FirstTimeAnswers, suggest: FirstTimeSuggest, readIndustry?: ReadFirstTimeIndustry) {
+async function draftFor(answers: FirstTimeAnswers, suggest: FirstTimeSuggest, readIndustry?: ReadFirstTimeIndustry, guest = false) {
   try {
     const definition = restaurantDefinition(answers.business) ?? await readIndustry?.(answers.business);
     if (!definition || definition.id !== answers.business) throw new FirstTimeInputError("모르는 업종 선택지");
+    if (guest) {
+      const catalogJobs = answers.customOnly ? 0 : answers.jobs.length || definition.jobs.length;
+      if (catalogJobs + (answers.customJob ? 1 : 0) > GUEST_MAX_JOBS) {
+        throw new LedgerServiceError(400, "TOO_MANY_JOBS", GUEST_JOB_LIMIT_MESSAGE);
+      }
+    }
     const byProc = new Map<string, HazardSuggestion[]>();
     for (const procCd of procCodesForAnswers(answers, definition)) byProc.set(procCd, await suggest(procCd));
     return { draft: buildFirstTimeDraft(answers, byProc, definition), definition, byProc };
@@ -34,6 +41,7 @@ export async function firstTimeJobs(code: string, readIndustry?: ReadFirstTimeIn
 export type FirstTimeInput = {
   answers: FirstTimeAnswers;
   suggest: FirstTimeSuggest;
+  guest?: true;
   readIndustry?: ReadFirstTimeIndustry;
   searchLibrary?: (term: string) => Promise<Array<{ concept: string; hazard: string }>>;
 };
@@ -41,7 +49,7 @@ export type FirstTimeInput = {
 export async function firstTimePreview(input: Omit<FirstTimeInput, "answers"> & {
   answers: Pick<FirstTimeAnswers, "business" | "jobs" | "customJob" | "customOnly">;
 }) {
-  const source = await draftFor({ ...input.answers, presence: {} }, input.suggest, input.readIndustry);
+  const source = await draftFor({ ...input.answers, presence: {} }, input.suggest, input.readIndustry, input.guest);
   const customJobCandidates = input.answers.customJob && input.searchLibrary
     ? await input.searchLibrary(input.answers.customJob) : undefined;
   return previewOf(source, customJobCandidates);
@@ -74,7 +82,7 @@ function previewOf(
 }
 
 export async function firstTimeDraft(input: FirstTimeInput) {
-  const { draft } = await draftFor(input.answers, input.suggest, input.readIndustry);
+  const { draft } = await draftFor(input.answers, input.suggest, input.readIndustry, input.guest);
   if (input.answers.customConcept) {
     const candidates = input.answers.customJob && await input.searchLibrary?.(input.answers.customJob);
     const chosen = candidates && candidates.slice(0, 5).find(item => item.concept === input.answers.customConcept);

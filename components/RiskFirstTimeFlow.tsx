@@ -3,7 +3,7 @@
 // 위험마다 한 화면에 한 번 묻고, 여러 일에 걸친 위험은 「어느 일에서요?」로 고른다(261201 재홍님 결정).
 // 답은 선택지 코드만 서버로 간다. 위험요인·대책 문장은 라이브러리 원문, 위험성 수준은 사람이 정한다.
 import { useMemo, useState } from "react";
-import { FIRST_TIME_BUSINESSES, FIRST_TIME_JOBS } from "@/lib/risk-v0/first-time/choices";
+import { FIRST_TIME_BUSINESSES, FIRST_TIME_JOBS, GUEST_JOB_LIMIT_MESSAGE, GUEST_MAX_JOBS } from "@/lib/risk-v0/first-time/choices";
 import { planQuestions, presenceFromGroupAnswers, type GroupAnswer, type Presence, type Question, type QuestionRow } from "@/lib/risk-v0/first-time/questions";
 import { IndustryPicker, JobPicker } from "./RiskFirstTimeIndustryPicker";
 import type { IndustryOption, JobOption } from "@/lib/risk-v0/first-time/industry-search";
@@ -72,8 +72,10 @@ async function guestApi<T>(method: string, action: string, body?: unknown): Prom
   const res = await fetch(`/api/risk-v0/first-time-guest/${action}`, {
     method, credentials: "omit", headers: { "content-type": "application/json" }, body: JSON.stringify(body)
   });
-  const result = await res.json();
-  if (!res.ok) throw new Error(result.message || "처리하지 못했어요. 다시 해 주세요.");
+  const result = await res.json().catch(() => ({}));
+  if (!result || typeof result !== "object" || !Object.keys(result).length || !res.ok) {
+    throw new Error(result?.message || result?.error || "잠시 뒤에 다시 시도해 주세요");
+  }
   return result;
 }
 
@@ -146,6 +148,19 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     }
     setStep("jobs");
   });
+
+  function updateSelection(ids: string[], name: string) {
+    if (guest && ids.length + (name.trim() ? 1 : 0) > GUEST_MAX_JOBS) {
+      setNote(GUEST_JOB_LIMIT_MESSAGE);
+      return;
+    }
+    if (note === GUEST_JOB_LIMIT_MESSAGE) setNote(null);
+    setJobs(ids);
+    if (name !== customJob) {
+      setCustomJob(name);
+      setCustomConcept(null);
+    }
+  }
 
   const selection = { business, jobs, ...(industries && customJob.trim() ? {
     customJob: customJob.trim(), ...(jobs.length ? {} : { customOnly: true })
@@ -275,8 +290,8 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
         </div>
       ) : null}
 
-      {step === "jobs" && industry ? <JobPicker industry={industry} options={jobOptions} selected={jobs} onChange={setJobs}
-        customJob={customJob} onCustom={name => { setCustomJob(name); setCustomConcept(null); }} disabled={disabled}
+      {step === "jobs" && industry ? <JobPicker industry={industry} options={jobOptions} selected={jobs} onChange={ids => updateSelection(ids, customJob)}
+        customJob={customJob} onCustom={name => updateSelection(jobs, name)} disabled={disabled}
         onNext={loadPreview} onBack={() => setStep("business")} /> : null}
       {step === "jobs" && !industries ? (
         <div>

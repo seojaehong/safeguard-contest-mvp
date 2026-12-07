@@ -294,9 +294,9 @@
     "recordedAt": "2026-12-07"
   },
   {
-    "sourceIdentity": "1ff17aa8cf896d9a106ff2e983db80c3325a0cba665e64a626e59af673c9fde8",
+    "sourceIdentity": "3fe270cfecb443f83bc8047a6d309535239c506b73dcdda783ff115ba25e1675",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "비회원 초안과 390px 화면 검증은 evaluation/first-time-guest에 기록한다. 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "reason": "비회원 진입·복귀, 40개 선택 경계와 오류 안내를 390px 브라우저 시험에서 확인했다. 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-07"
   }
 ]

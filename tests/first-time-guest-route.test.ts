@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
-import { POST } from "@/app/api/risk-v0/first-time-guest/[action]/route";
+import * as admission from "@/lib/public-distributed-rate-limit";
+import { GET, HEAD, PUT, PATCH, DELETE, OPTIONS, POST } from "@/app/api/risk-v0/first-time-guest/[action]/route";
 import * as guest from "@/lib/risk-v0/first-time/guest";
 
 vi.mock("@/lib/supabase-admin", () => ({ createSupabaseAdminClient: () => null }));
@@ -27,18 +28,21 @@ it("플래그를 먼저 확인하고 JSON 해석 전에 실제 바이트 수를 
   }
 });
 
-it("selects the client key by header priority using the first forwarded address", async () => {
+it("uses the shared client IP policy for the module limiter", async () => {
   vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "true");
   vi.stubEnv("SAFECLAW_FIRST_TIME_GUEST", "true");
   const handle = vi.spyOn(guest, "handleGuestFirstTime");
   const forwarded = { "x-forwarded-for": "192.0.2.4, 192.0.2.5" };
   const vercel = { ...forwarded, "x-vercel-forwarded-for": "192.0.2.2, 192.0.2.3" };
   const cases: [HeadersInit, string][] = [
-    [{ ...vercel, "x-real-ip": "192.0.2.1" }, "192.0.2.1"],
-    [vercel, "192.0.2.2"],
+    [{ ...vercel, "x-real-ip": "192.0.2.1" }, "192.0.2.4"],
+    [vercel, "192.0.2.4"],
+    [{ "x-vercel-forwarded-for": "192.0.2.2" }, "unknown"],
+    [{ "x-real-ip": "192.0.2.1" }, "192.0.2.1"],
     [forwarded, "192.0.2.4"],
     [{}, "unknown"]
   ];
+  vi.stubEnv("NODE_ENV", "test");
   for (const [headers, expectedIp] of cases) {
     await POST(new Request("http://localhost/preview", { method: "POST", headers, body: "{}" }), {
       params: Promise.resolve({ action: "preview" })
@@ -46,4 +50,36 @@ it("selects the client key by header priority using the first forwarded address"
     const clientKey = createHash("sha256").update(expectedIp).digest("hex").slice(0, 16);
     expect(handle).toHaveBeenLastCalledWith(expect.objectContaining({ clientKey }), expect.anything());
   }
+});
+
+it.each(Object.entries({ GET, HEAD, PUT, PATCH, DELETE, OPTIONS }))("gates %s before advertising POST", async (method, handler) => {
+  const request = new Request("http://localhost/preview", { method });
+  vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "true");
+  vi.stubEnv("SAFECLAW_FIRST_TIME_GUEST", "false");
+  expect(handler(request).status).toBe(404);
+  vi.stubEnv("SAFECLAW_FIRST_TIME_GUEST", "true");
+  const response = handler(request);
+  expect(response.status).toBe(405);
+  expect(response.headers.get("allow")).toBe("POST");
+  if (method === "HEAD") expect(await response.text()).toBe("");
+});
+
+it("admits rate and concurrency before reading and releases even for malformed JSON", async () => {
+  vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "true");
+  vi.stubEnv("SAFECLAW_FIRST_TIME_GUEST", "true");
+  const rate = vi.spyOn(admission, "checkPublicRateLimit").mockResolvedValueOnce({
+    allowed: false, mode: "instance", reason: "instance_fallback", retryAfterSeconds: 1
+  });
+  const release = vi.fn(async () => {});
+  const lease = vi.spyOn(admission, "acquirePublicConcurrencyLease").mockResolvedValueOnce(null).mockResolvedValueOnce(release);
+  const request = new Request("http://localhost/preview", { method: "POST", body: "{" });
+  const context = { params: Promise.resolve({ action: "preview" }) };
+  expect((await POST(request, context)).status).toBe(429);
+  expect(request.bodyUsed).toBe(false);
+  expect(lease).not.toHaveBeenCalled();
+  rate.mockResolvedValue({ allowed: true, mode: "instance", reason: "instance_fallback" });
+  expect((await POST(request, context)).status).toBe(503);
+  expect(request.bodyUsed).toBe(false);
+  expect((await POST(request, context)).status).toBe(400);
+  expect(release).toHaveBeenCalledTimes(1);
 });

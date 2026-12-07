@@ -782,13 +782,12 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   if (needsLogin) {
     const loginHref = "/login?next=/tools/risk-ledger";
     const steps = riskWorkflowSteps({ hasSource: false, hasRows: false, remaining: null, confirmed: false, downloadReady: false });
-    if (guestEnabled && entryChoice === "new") return (
-      <div className={styles.wrap}>
+    const guestOpen = guestEnabled && entryChoice === "new";
+    return <>
+      {guestOpen && <div className={styles.wrap}>
         <RiskFirstTimeFlow guest industries={industries} busy={false} onExit={() => setEntryChoice(null)} />
-      </div>
-    );
-    return (
-      <div className={`${styles.wrap} ${styles.workflow}`}>
+      </div>}
+      <div hidden={guestOpen} className={guestOpen ? undefined : `${styles.wrap} ${styles.workflow}`}>
         <RiskWorkflowMenu current="start" steps={steps} />
         <div id="risk-step-start">
           <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
@@ -810,7 +809,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
           <RiskSampleTrial loginHref={loginHref} />
         </div>
       </div>
-    );
+    </>;
   }
   if (orgs === null) {
     return <p className={styles.notice}>{message?.text ?? "불러오는 중입니다."}</p>;

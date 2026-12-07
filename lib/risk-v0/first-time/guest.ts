@@ -1,5 +1,5 @@
 import { createRateLimiter, type RateLimiter } from "@/lib/rate-limit";
-import { suggestHazards, hazardSuggestDefaultsFromEnv, type HazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
+import { createFirstTimeSuggest, type HazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
 import { LedgerServiceError } from "@/lib/risk-v0/ledger-error";
 import { firstTimeDraft, firstTimeJobs, firstTimePreview } from "./assessment";
 import { parseFirstTimeAnswers } from "./create";
@@ -26,7 +26,11 @@ export async function handleGuestFirstTime(req: GuestRequest, extras: GuestExtra
   }
   if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) return failure(400, "BAD_INPUT");
   const body = req.body as Record<string, unknown>;
-  if (Buffer.byteLength(JSON.stringify(body)) > GUEST_MAX_BODY_BYTES) return failure(413, "BODY_TOO_LARGE");
+  try {
+    if (Buffer.byteLength(JSON.stringify(body)) > GUEST_MAX_BODY_BYTES) return failure(413, "BODY_TOO_LARGE");
+  } catch {
+    return failure(400, "BAD_INPUT");
+  }
   const rate = (extras.limiter ?? limiter).check(req.clientKey);
   if (!rate.allowed) return { status: 429, body: { ok: false, code: "RATE_LIMITED", retryAfterSeconds: rate.retryAfterSeconds, message: "잠시 뒤에 다시 시도해 주세요." } };
   try {
@@ -40,7 +44,8 @@ export async function handleGuestFirstTime(req: GuestRequest, extras: GuestExtra
       answers: parseFirstTimeAnswers(body.answers, { allIndustries: extras.allIndustries, presenceRequired: req.action === "draft" }),
       readIndustry: extras.allIndustries ? hazards.firstTimeIndustry : undefined,
       searchLibrary: hazards.firstTimeKeywordCandidates,
-      suggest: async (procCd: string) => (await suggestHazards(hazards, { procCd }, hazardSuggestDefaultsFromEnv(process.env))).items
+      guest: true as const,
+      suggest: createFirstTimeSuggest(hazards, { excludeNoncommercial: true })
     };
     if (req.action === "preview") return { status: 200, body: { ok: true, ...await firstTimePreview(input) } };
     const draft = await firstTimeDraft(input);

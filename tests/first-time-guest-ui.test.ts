@@ -18,6 +18,7 @@ it("비회원이 처음 만들어요를 누르면 플래그에 따라 로그인 
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     const requests: string[] = [];
+    const events: string[] = [];
     const origin = "http://127.0.0.1";
     await page.route("**/*", async route => {
       const url = new URL(route.request().url());
@@ -27,6 +28,10 @@ it("비회원이 처음 만들어요를 누르면 플래그에 따라 로그인 
       if (url.pathname === "/app.js") return route.fulfill({ contentType: "application/javascript", body: js.code });
       if (!url.pathname.startsWith("/api/")) return route.abort();
       requests.push(url.pathname);
+      if (url.pathname === "/api/risk-v0/usage") {
+        events.push(route.request().postDataJSON().event);
+        return route.fulfill({ json: { ok: true } });
+      }
       if (url.pathname === "/api/risk-v0/first-time-guest/preview") return route.fulfill({ json: {
         rows: [{ key: "cooking:C-X", job: "조리", group: "C-X", question: "화상 위험이 있나요?" }], hasEarlierCycles: false
       } });
@@ -40,10 +45,17 @@ it("비회원이 처음 만들어요를 누르면 플래그에 따라 로그인 
     expect(await page.getByRole("status").filter({ hasText: "로그인하면" }).isVisible()).toBe(true);
     expect(requests).toEqual(["/api/risk-v0/usage"]);
     requests.length = 0;
+    events.length = 0;
     await page.goto(origin + "/?flag=on#on");
     await page.getByRole("button", { name: /^처음 만들어요/ }).click();
     expect(await page.getByRole("heading", { name: "어떤 음식점인가요?" }).isVisible()).toBe(true);
     expect(await page.getByText(/사업자등록번호/).count()).toBe(0);
+    const sample = page.getByTestId("risk-sample-trial");
+    expect(await sample.count()).toBe(1);
+    expect(await sample.isHidden()).toBe(true);
+    await page.getByRole("button", { name: "이전" }).click();
+    expect(await sample.isVisible()).toBe(true);
+    await page.getByRole("button", { name: /^처음 만들어요/ }).click();
     await page.getByRole("button", { name: "한식 음식점" }).click();
     await page.getByRole("button", { name: "다음" }).click();
     await page.getByRole("checkbox").first().check();
@@ -55,6 +67,23 @@ it("비회원이 처음 만들어요를 누르면 플래그에 따라 로그인 
     expect(await page.getByText("저장하고 엑셀로 받으려면 로그인하세요. 로그인하면 처음부터 다시 답해요.").isVisible()).toBe(true);
     expect(await page.getByRole("link", { name: "로그인", exact: true }).getAttribute("href")).toBe("/login?next=/tools/risk-ledger");
     expect(requests).toEqual(["/api/risk-v0/usage", "/api/risk-v0/first-time-guest/preview", "/api/risk-v0/first-time-guest/draft"]);
+
+    expect(events).toEqual(["landing_view"]);
+    await page.goto(origin + "/?industries=1#on");
+    await page.getByRole("button", { name: /^처음 만들어요/ }).click();
+    const jobs = Array.from({ length: 41 }, (_, i) => ({ id: `T${String(i).padStart(5, "0")}`, label: `일 ${i + 1}` }));
+    await page.route("**/first-time-guest/jobs", route => route.fulfill({ json: { jobs } }));
+    await page.getByRole("button", { name: "건물 관리" }).click();
+    const checkboxes = page.getByRole("checkbox");
+    for (let i = 0; i < 40; i++) await checkboxes.nth(i).check();
+    await checkboxes.nth(40).click();
+    expect(await checkboxes.nth(40).isChecked()).toBe(false);
+    expect(await page.getByText("비회원은 일을 40개까지 고를 수 있어요. 로그인하면 전부 볼 수 있어요.").isVisible()).toBe(true);
+    await checkboxes.nth(0).uncheck();
+    await checkboxes.nth(40).check();
+    await page.route("**/first-time-guest/preview", route => route.fulfill({ status: 502, contentType: "text/html", body: "<p>Bad Gateway</p>" }));
+    await page.getByRole("button", { name: "다음", exact: true }).click();
+    await page.getByText("잠시 뒤에 다시 시도해 주세요", { exact: true }).waitFor();
   } finally {
     await browser.close();
   }

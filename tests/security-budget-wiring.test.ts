@@ -94,6 +94,7 @@ describe("security budget wiring", () => {
   });
 
   it("keeps export, MCP token, and workflow dispatch deadlines explicit", () => {
+    expect(source("app/api/risk-v0/first-time-guest/[action]/route.ts")).toContain("enforcePublicJsonRequestBodyBudget(request, GUEST_MAX_BODY_BYTES");
     expect(source("lib/document-export-budget.ts")).toContain("requestReadTimeoutMs");
     expect(source("app/api/mcp-tokens/route.ts")).toContain("MCP_TOKEN_BODY_READ_TIMEOUT");
     expect(source("app/api/workflow/dispatch/route.ts")).toContain("WORKFLOW_DISPATCH_BODY_READ_TIMEOUT");
