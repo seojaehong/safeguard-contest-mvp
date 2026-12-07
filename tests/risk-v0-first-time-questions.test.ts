@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupQuestions, presenceFromGroupAnswers } from "@/lib/risk-v0/first-time/questions";
+import { planQuestions, groupQuestions, presenceFromGroupAnswers } from "@/lib/risk-v0/first-time/questions";
 
 const rows = [
   { key: "storage:C-A", job: "재료 받아 보관", group: "C-A", question: "냉장고 문에 손 끼임" },
@@ -35,5 +35,39 @@ describe("처음 만들어요 — 위험마다 한 번 묻기(화면)", () => {
       "cooking:C-A": "yes",
       "cooking:C-C": "unknown"
     });
+  });
+});
+
+const longRows = Array.from({ length: 41 }, (_, i) => ({
+  key: `T00001:C-${i}`, job: "같은 일", jobId: "T00001", group: `C-${i}`, question: `위험 ${i}`,
+  hazard: `세부 위험 ${i}`, harmCode: "FALL", harmLabel: "넘어짐"
+}));
+const duplicate = { ...longRows[0], jobId: "T00002", key: "T00002:C-0" };
+
+describe("selected concept count and explicit harm details", () => {
+  it("40 distinct questions keep every old question even with more than 40 rows", () => {
+    const selected = [...longRows.slice(0, 40), duplicate];
+    expect(planQuestions(selected)).toEqual(groupQuestions(selected));
+  });
+  it("merges equal display names within a harm and keeps every key for equal hazard text", () => {
+    const otherJob = { ...duplicate, job: "다른 일", key: "T00003:C-0", jobId: "T00003" };
+    const selected = [...longRows, otherJob, duplicate];
+    const plan = planQuestions(selected);
+    expect(plan).toHaveLength(1);
+    expect(plan[0].jobs?.map(j => [j.name, j.items.length])).toEqual([["같은 일", 41], ["다른 일", 1]]);
+    expect(plan[0].jobs?.[0].items[0]).toEqual({ text: longRows[0].hazard, keys: [longRows[0].key, duplicate.key] });
+    expect(plan[0].items.map(item => item.key)).toEqual(selected.map(row => row.key));
+  });
+  it("keeps other and unclassified risks separate by concept", () => {
+    const extra = longRows.slice(0, 4).map((r, i) => ({ ...r, harmCode: i < 2 ? "OTHER" : null, harmLabel: i < 2 ? "기타" : "" }));
+    expect(planQuestions([...extra, ...longRows.slice(4)])).toHaveLength(5);
+  });
+  it.each(["yes", "no", "unknown"] as const)("only explicitly confirmed leaves affect the ledger (%s)", presence => {
+    const plan = planQuestions(longRows);
+    const key = longRows[0].key;
+    const leaves = presence === "unknown" ? {} : { [key]: presence };
+    const answers = { [plan[0].group]: { presence, leaves } };
+    expect(presenceFromGroupAnswers(plan, answers)).toEqual(leaves);
+    expect(presenceFromGroupAnswers(plan, { [plan[0].group]: { presence } })).toEqual({});
   });
 });

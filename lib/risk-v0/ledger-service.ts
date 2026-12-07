@@ -6,6 +6,7 @@
 //   클라이언트가 보낸 회차·파일·평가 id 가 범위 밖이면 「없음」(404)이다.
 // ★ 저장 경로·sha256·크기는 서버(DB id)·작업자 응답에서만 온다. 브라우저 값은 쓰지 않는다.
 // ★ 사이트 AI 호출 0. 바인딩 후보는 머리글 사전, 확정은 사람.
+import { MAX_CONCEPT_QUESTIONS } from "@/lib/risk-v0/first-time/questions";
 import { ACTION_TRANSITIONS, CONTROL_STAGES, transitionError } from "@/lib/risk-v0/action-status";
 import { artifactPath, assertStoragePath, sourcePath, type RiskFileStore } from "@/lib/risk-v0/file-store";
 import { matchHazardIds, type IdMatchResult } from "@/lib/risk-v0/id-match";
@@ -330,7 +331,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       if (!definition || definition.id !== answers.business) throw new FirstTimeInputError("모르는 업종 선택지");
       const byProc = new Map<string, HazardSuggestion[]>();
       for (const procCd of procCodesForAnswers(answers, definition)) byProc.set(procCd, await suggest(procCd));
-      return { draft: buildFirstTimeDraft(answers, byProc, definition), definition };
+      return { draft: buildFirstTimeDraft(answers, byProc, definition), definition, byProc };
     } catch (error) {
       if (error instanceof FirstTimeInputError) throw new LedgerServiceError(400, "BAD_INPUT", error.message);
       throw error;
@@ -556,7 +557,15 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       searchLibrary?: (term: string) => Promise<Array<{ concept: string; hazard: string }>>;
     }) {
       await guard(userId, scope);
-      const { draft, definition } = await draftFor({ ...input.answers, presence: {} }, input.suggest, input.readIndustry);
+      const { draft, definition, byProc } = await draftFor({ ...input.answers, presence: {} }, input.suggest, input.readIndustry);
+      const offered = draft.rows.filter(r => !r.placeholder);
+      const long = new Set(offered.map(r => r.question.group)).size > MAX_CONCEPT_QUESTIONS;
+      const harmCodes = new Map<string, string | null>();
+      if (long) {
+        for (const items of byProc.values()) {
+          for (const item of items) if (item.source === "library") harmCodes.set(item.id, item.harm?.code ?? null);
+        }
+      }
       const jobLabel = new Map(definition.jobs.map(j => [j.id, j.displayLabel ?? j.label]));
       const customJobCandidates = input.answers.customJob && input.searchLibrary
         ? await input.searchLibrary(input.answers.customJob) : undefined;
@@ -566,7 +575,11 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         ...(customJobCandidates ? { customJobCandidates } : {}),
         /** 이미 평가한 회차가 있으면 화면이 정기·수시를 묻는다(최초가 아니다) */
         hasEarlierCycles: hasEarlier,
-        rows: draft.rows.filter((r) => !r.placeholder).map((r) => ({ key: `${r.jobId}:${r.conceptId}`, job: jobLabel.get(r.jobId) ?? "", group: r.question.group, question: r.question.text, hazard: r.fields.hazard ?? "", controlMeasure: r.fields.controlMeasure ?? "" }))
+        rows: offered.map(r => ({
+          key: `${r.jobId}:${r.conceptId}`, job: long ? r.fields.process ?? "" : jobLabel.get(r.jobId) ?? "",
+          group: r.question.group, question: r.question.text, hazard: r.fields.hazard ?? "", controlMeasure: r.fields.controlMeasure ?? "",
+          ...(long ? { jobId: r.jobId, harmCode: harmCodes.get(r.conceptId) ?? null, harmLabel: r.fields.accidentType ?? "" } : {})
+        }))
       };
     },
 

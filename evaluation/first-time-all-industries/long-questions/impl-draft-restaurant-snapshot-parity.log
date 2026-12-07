@@ -1,0 +1,9 @@
+korean unknown PASS groups=43 rows=44 bytes=56778 sha256=911484b863769db6e25770edf8bbac3e744e0bd5bd855396a9e00fffbc9472fd
+korean yes PASS groups=43 rows=44 bytes=56646 sha256=32bff16670feb1ce70132dea5de963cbfbda3013f4781d9ff94b31468eacd4cd
+korean mixed PASS groups=43 rows=25 bytes=32593 sha256=207196d192b252dcee88404734b22dbb779e3e90558635b9e9e2a073adf0d23b
+chinese unknown PASS groups=44 rows=44 bytes=55368 sha256=81ca06de29b26a08eb3745362b33232617227b6205a2d74abdb01c8a2f88ae70
+chinese yes PASS groups=44 rows=44 bytes=55234 sha256=096483d39f045ee9cd84cdd468c8729f348d56e98afee424e7529f17caaa41f8
+chinese mixed PASS groups=44 rows=32 bytes=41014 sha256=4df57983a2c1fe39d7b4fdbd2750ccfa58a2b95a0a58f9499f8e6cc9ed7601e9
+other unknown PASS groups=50 rows=51 bytes=66148 sha256=a22ba779e5cf60c74b2fde5cfda67b3d02253a4671462c957da22cc3a7bc0270
+other yes PASS groups=50 rows=51 bytes=65995 sha256=ab1a6d377a7813ff5f4d89eb61582cf3d3eb9163a77d0de07583a9e8ebdfd71f
+other mixed PASS groups=50 rows=29 bytes=37483 sha256=33a4a4c9f59e9cdef184fdc93b91ea0ff63ad2822f059cd0393c7c456bf19179

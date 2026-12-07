@@ -1,0 +1,9 @@
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-ft-qgroup
+
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  13:15:53
+   Duration  797ms (transform 95ms, setup 0ms, import 141ms, tests 14ms, environment 0ms)
+

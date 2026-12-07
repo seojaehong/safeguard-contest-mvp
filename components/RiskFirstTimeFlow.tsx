@@ -4,7 +4,7 @@
 // 답은 선택지 코드만 서버로 간다. 위험요인·대책 문장은 라이브러리 원문, 위험성 수준은 사람이 정한다.
 import { useMemo, useState } from "react";
 import { FIRST_TIME_BUSINESSES, FIRST_TIME_JOBS } from "@/lib/risk-v0/first-time/choices";
-import { groupQuestions, presenceFromGroupAnswers, type GroupAnswer, type Presence } from "@/lib/risk-v0/first-time/questions";
+import { planQuestions, presenceFromGroupAnswers, type GroupAnswer, type Presence, type Question, type QuestionRow } from "@/lib/risk-v0/first-time/questions";
 import { IndustryPicker, JobPicker } from "./RiskFirstTimeIndustryPicker";
 import type { IndustryOption, JobOption } from "@/lib/risk-v0/first-time/industry-search";
 import styles from "./RiskLedgerWorkspace.module.css";
@@ -13,7 +13,7 @@ import f from "./RiskFirstTimeFlow.module.css";
 type Scope = { organizationId: string; siteId: string };
 type Api = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 type Workplace = { name: string; address: string; headcount: number | null; band: "under5" | "5to49" | "50plus" | "unknown"; restaurant: boolean; industry: string | null };
-type PreviewRow = { key: string; job: string; group: string; question: string; hazard: string; controlMeasure: string };
+type PreviewRow = QuestionRow;
 type Step = "biz" | "business" | "jobs" | "similar" | "presence";
 
 const BAND_TEXT: Record<Workplace["band"], string> = {
@@ -29,6 +29,38 @@ const LOOKUP_FAIL: Record<string, string> = {
   none: "그 번호로 등록된 사업장을 찾지 못했어요. 직접 골라 주세요.",
   mismatch: "조회 결과가 번호와 맞지 않아요. 직접 골라 주세요."
 };
+
+type DetailPresence = "yes" | "no";
+
+function HarmDetails({ jobs, mode, initial, disabled, onConfirm }: {
+  jobs: NonNullable<Question["jobs"]>; mode: DetailPresence; initial?: GroupAnswer["leaves"]; disabled: boolean;
+  onConfirm: (leaves: NonNullable<GroupAnswer["leaves"]>) => void;
+}) {
+  const [leaves, setLeaves] = useState(initial ?? {});
+  const toggle = (keys: string[], checked: boolean) => setLeaves(previous => {
+    const next = { ...previous };
+    for (const key of keys) {
+      if (checked) next[key] = mode;
+      else delete next[key];
+    }
+    return next;
+  });
+  return <div>
+    <p className={f.question}>어느 일에서요?</p>
+    <p className={f.sub}>일 이름을 눌러 {mode === "yes" ? "위험이 있는" : "위험이 없는"} 항목만 골라 주세요. 확인하지 않은 항목은 현장에서 확인해요.</p>
+    {jobs.map(job => <details className={f.detailJob} key={job.name}>
+      <summary>{job.name} · {job.rowCount}개</summary>
+      {job.items.map(({ keys, text }) => {
+        const saved = leaves[keys[0]];
+        return <label className={f.job} key={text}>
+          <input type="checkbox" checked={saved === mode} disabled={disabled} onChange={event => toggle(keys, event.target.checked)} />
+          <span>{text}{keys.length > 1 && ` · ${keys.length}개 항목`}{saved && <small>{PRESENCE_TEXT[saved]}</small>}</span>
+        </label>;
+      })}
+    </details>)}
+    <button type="button" className={f.primary} disabled={disabled} onClick={() => onConfirm(leaves)}>다음 질문</button>
+  </div>;
+}
 
 export function RiskFirstTimeFlow({ scope, api, busy, onCreated, industries, onExit }: { onExit?: () => void; industries?: IndustryOption[]; scope: Scope; api: Api; busy: boolean; onCreated: (cycleId: string, summary: string, next: "fix" | "results" | "finish") => Promise<void> }) {
   const [step, setStep] = useState<Step>("biz");
@@ -46,6 +78,7 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated, industries, onE
   const [rows, setRows] = useState<PreviewRow[] | null>(null);
   const [answers, setAnswers] = useState<Record<string, GroupAnswer>>({});
   const [chooseKind, setChooseKind] = useState(false);
+  const [detailMode, setDetailMode] = useState<DetailPresence | null>(null);
   const [qIndex, setQIndex] = useState(0);
   // 「있어요」를 누른 뒤 「어느 일에서요?」를 고르는 중인 묶음
   const [picking, setPicking] = useState<string[] | null>(null);
@@ -111,6 +144,7 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated, industries, onE
       setQIndex(0);
       setChooseKind(false);
       setPicking(null);
+      setDetailMode(null);
       const similar = res.customJobCandidates?.slice(0, 5) ?? [];
       setCandidates(similar);
       setCustomConcept(id => similar.some(item => item.concept === id) ? id : null);
@@ -137,17 +171,22 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated, industries, onE
 
   const goBack = () => {
     if (chooseKind) setChooseKind(false);
+    else if (detailMode) setDetailMode(null);
     else if (picking) setPicking(null);
     else if (qIndex > 0) setQIndex((i) => Math.min(i, questions.length) - 1);
     else setStep(industries && customJob.trim() ? "similar" : "jobs");
   };
 
-  const questions = useMemo(() => groupQuestions(rows ?? []), [rows]);
+  const questions = useMemo(() => planQuestions(rows ?? []), [rows]);
   const current = qIndex < questions.length ? questions[qIndex] : null;
   const answered = questions.filter((q) => answers[q.group]).length;
 
   const answer = (p: Presence) => {
     if (!current) return;
+    if (current.jobs && p !== "unknown") {
+      setDetailMode(p);
+      return;
+    }
     if (p === "yes" && current.items.length > 1) {
       setPicking(answers[current.group]?.keys ?? current.items.map((i) => i.key));
       return;
@@ -265,10 +304,11 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated, industries, onE
             </span>
           </div>
 
-          {current && !picking && !chooseKind ? (
+          {current && !picking && !detailMode && !chooseKind ? (
             <div>
               <p className={f.question}>{current.text}</p>
-              <p className={f.sub}>{current.items.map((i) => i.job).join(" · ")}에서 나올 수 있어요. {industries ? "우리 현장에도 있나요?" : "우리 가게에도 있나요?"}</p>
+              {current.jobs ? <p className={f.sub}>선택한 일 {current.jobs.length}개에서 살펴볼 위험이 {current.items.length}개 있어요.</p> :
+              <p className={f.sub}>{current.items.map((i) => i.job).join(" · ")}에서 나올 수 있어요. {industries ? "우리 현장에도 있나요?" : "우리 가게에도 있나요?"}</p>}
               <div className={f.rows} role="group" aria-label={current.text}>
                 {(Object.keys(PRESENCE_TEXT) as Presence[]).map((p) => (
                   <button key={p} type="button" className={f.row} aria-pressed={answers[current.group]?.presence === p} onClick={() => answer(p)} disabled={disabled}>
@@ -290,6 +330,13 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated, industries, onE
               </button>}
             </div>
           ) : null}
+
+          {current?.jobs && detailMode && <HarmDetails key={current.group} jobs={current.jobs} mode={detailMode}
+            initial={answers[current.group]?.leaves} disabled={disabled} onConfirm={leaves => {
+              setAnswers(all => ({ ...all, [current.group]: { presence: detailMode, leaves } }));
+              setDetailMode(null);
+              setQIndex(i => i + 1);
+            }} />}
 
           {current && picking ? (
             <div>
@@ -318,10 +365,14 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated, industries, onE
               {chooseKind ? <p className={f.question}>이번에는 어떤 평가인가요?</p> : <>
               <p className={f.question}>{industries && !questions.length ? "현장에서 확인할 일로 남겨요" : "답을 한눈에 볼까요?"}</p>
               <p className={f.sub}>{industries ? (questions.length ? "답을 눌러 고칠 수 있어요. 답하지 않은 위험은 현장에서 확인해 주세요." : "준비된 질문이 없어도 평가표를 만들고 나중에 고칠 수 있어요.") : "줄을 누르면 그 질문으로 가서 고칠 수 있어요. 답하지 않은 위험은 「모르겠어요」로 넣고, 가게에서 확인할 곳으로 알려 드려요."}</p>
+              {questions[0]?.jobs && <p className={f.sub}>답을 보류해 현장에서 확인할 위험 {rows.length - Object.keys(presenceFromGroupAnswers(questions, answers)).length}개</p>}
               <div className={f.rows} data-testid="first-time-review">
                 {questions.map((q, i) => {
                   const a = answers[q.group];
-                  const label = !a ? "답 안 함" : a.presence === "yes" && a.keys && a.keys.length < q.items.length && a.keys.length > 0
+                  const confirmed = Object.values(a?.leaves ?? {});
+                  const label = q.jobs
+                    ? `있어요 ${confirmed.filter(v => v === "yes").length}개 · 없어요 ${confirmed.filter(v => v === "no").length}개 · 현장 확인 ${q.items.length - confirmed.length}개`
+                    : !a ? "답 안 함" : a.presence === "yes" && a.keys && a.keys.length < q.items.length && a.keys.length > 0
                     ? `있어요 · ${q.items.filter((it) => a.keys?.includes(it.key)).map((it) => it.job).join(", ")}`
                     : PRESENCE_TEXT[a.presence];
                   return (
@@ -356,7 +407,7 @@ export function RiskFirstTimeFlow({ scope, api, busy, onCreated, industries, onE
           <p className={f.sub}>
             위험 {done.rowCount}개{!industries && done.needsCheck ? ` · 가게에서 확인할 것 ${done.needsCheck}개` : ""}{done.excluded ? ` · 없다고 답한 것 ${done.excluded}개` : ""}
           </p>
-          {industries && <div className={f.checkSummary}>
+          {(industries || questions[0]?.jobs) && <div className={f.checkSummary}>
             <strong>현장 확인 필요 {done.needsCheck}행</strong>
             {(done.unreviewedCount ?? 0) > done.rowCount / 2 && <p>이 업종은 현장에 맞는지 살펴볼 위험이 많아요. 일하는 곳에서 하나씩 확인해 주세요.</p>}
           </div>}

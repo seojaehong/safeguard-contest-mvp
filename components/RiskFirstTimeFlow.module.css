@@ -279,3 +279,20 @@
   margin: var(--space-1) 0 0;
   color: var(--ink-2);
 }
+
+.detailJob {
+  margin-bottom: var(--space-2);
+}
+
+.detailJob summary {
+  padding: var(--space-3);
+  min-height: 44px;
+  background: var(--desk-2);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.detailJob .job {
+  margin-top: var(--space-2);
+}

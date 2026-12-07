@@ -1,0 +1,435 @@
+{
+  "viewport": "390 x 844",
+  "business": "91002",
+  "industry": "음식및숙박업",
+  "questions": 35,
+  "jobs": 44,
+  "created": {
+    "cycleId": "b8093748-7bb1-4d9d-8532-7a93dd9649bb",
+    "cycleLabel": "2026 최초 위험성평가",
+    "assessmentType": "initial",
+    "rowCount": 281,
+    "needsCheck": 281,
+    "unreviewedCount": 0,
+    "excluded": 0,
+    "qsetVersion": "qset-kras-v3"
+  },
+  "clicks": 42,
+  "scrolls": 6,
+  "perStage": {
+    "시작": {
+      "clicks": 2,
+      "scrolls": 0
+    },
+    "업종·공정": {
+      "clicks": 4,
+      "scrolls": 1
+    },
+    "위험 질문": {
+      "clicks": 35,
+      "scrolls": 0
+    },
+    "답 검토·생성": {
+      "clicks": 1,
+      "scrolls": 5
+    }
+  },
+  "external": [],
+  "apiErrors": [],
+  "detailTrail": [
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "있어요",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "첫 일 펼침",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "첫 위험 확인",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "wheel",
+      "before": 0,
+      "after": 91
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "상세 답 저장",
+      "before": 91,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "같은 질문으로",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "상세 답 다시 열기",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "저장한 일 펼침",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "상세 닫기",
+      "before": 0,
+      "after": 0
+    }
+  ],
+  "journey": [
+    {
+      "stage": "시작",
+      "action": "click",
+      "label": "처음 만들어요",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "시작",
+      "action": "click",
+      "label": "건너뛰기",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "업종·공정",
+      "action": "click",
+      "label": "업종 검색 포커스",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "업종·공정",
+      "action": "click",
+      "label": "음식및숙박업",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "업종·공정",
+      "action": "click",
+      "label": "다 해요",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "업종·공정",
+      "action": "wheel",
+      "before": 0,
+      "after": 269
+    },
+    {
+      "stage": "업종·공정",
+      "action": "click",
+      "label": "다음",
+      "before": 269,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 1",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 2",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 3",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 4",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 5",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 6",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 7",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 8",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 9",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 10",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 11",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 12",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 13",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 14",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 15",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 16",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 17",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 18",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 19",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 20",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 21",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 22",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 23",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 24",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 25",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 26",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 27",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 28",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 29",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 30",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 31",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 32",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 33",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 34",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 35",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 0,
+      "after": 600
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 600,
+      "after": 1200
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 1200,
+      "after": 1800
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 1800,
+      "after": 2400
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 2400,
+      "after": 2768
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "click",
+      "label": "평가표 만들기",
+      "before": 2768,
+      "after": 59
+    }
+  ]
+}

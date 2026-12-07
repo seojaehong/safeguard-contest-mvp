@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { buildFirstTimeDraft } from "@/lib/risk-v0/first-time/draft";
+import { planQuestions, presenceFromGroupAnswers } from "@/lib/risk-v0/first-time/questions";
 import { lookupFitPair } from "@/lib/risk-v0/first-time/fit";
 import fitData from "@/lib/risk-v0/first-time/industry-fit.json";
 import type { HazardSuggestion } from "@/lib/risk-v0/hazard-suggest";
@@ -111,4 +112,26 @@ it("서비스업의 미판정 개념마다 확인 행을 남기고 원문의 대
     expect(row.origin.fieldCheck).toBe(true);
   }
   expect(first.rows[0].origin).toMatchObject({ business: industry.id, jobId: "T00001", answered: true, presence: "yes" });
+});
+
+it("retains every unanswered row, custom job and placeholder when one detail is excluded", () => {
+  const def = { id: "90001", jobs: [
+    { id: "T00001", label: "세척", procCodes: ["T00001"] },
+    { id: "T00002", label: "다른 일", procCodes: [] }
+  ] };
+  const items = Array.from({ length: 41 }, (_, i) => item(`C-${i}`, "넘어짐"));
+  const suggestions = new Map([["T00001", items]]);
+  const base = { business: def.id, jobs: [], customJob: "설비 닦기" };
+  const original = buildFirstTimeDraft({ ...base, presence: {} }, suggestions, def);
+  const plan = planQuestions(original.rows.filter(r => !r.placeholder).map(r => ({
+    key: `${r.jobId}:${r.conceptId}`, jobId: r.jobId, job: "세척", group: r.question.group,
+    question: r.question.text, harmCode: "TEST", harmLabel: "넘어짐", hazard: r.fields.hazard
+  })));
+  const leaves = { "T00001:C-0": "yes", "T00001:C-1": "no" } as const;
+  const presence = presenceFromGroupAnswers(plan, { [plan[0].group]: { presence: "no", leaves } });
+  const result = buildFirstTimeDraft({ ...base, presence }, suggestions, def);
+  expect(result).toEqual(buildFirstTimeDraft({ ...base, presence: leaves }, suggestions, def));
+  expect(result.rows.slice(1)).toEqual(original.rows.slice(2));
+  expect(result.rows.slice(1).every(r => r.needsCheck && !r.origin.answered)).toBe(true);
+  expect(result.rows.length + result.excluded).toBe(original.rows.length);
 });

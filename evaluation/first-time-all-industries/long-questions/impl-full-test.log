@@ -1,0 +1,795 @@
+
+> safeclaw@0.1.0 test
+> vitest run --maxWorkers=3
+
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-ft-qgroup
+
+ ❯ tests/documents-editor-layout.test.ts (47 tests | 47 skipped) 90041ms
+ ❯ tests/kosha-guide-corpus-audit.test.ts (112 tests | 1 failed) 72485ms
+     × fails closed on an over-budget ZIP directory before provider or database work 61631ms
+stdout | tests/hermes-engine-adapter.test.ts > experimental Hermes EngineAdapter > blocks planner on production Harness 'empty searches'
+[mcp-scoped-tool] tool call {"tool":"run_safeclaw_harness_agent","source":"broker","siteId":"site-1","orgId":"org-1","scopes":["tools:read"],"tokenId":null}
+
+stdout | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[ai] safeclaw_answer_trace {"event":"safeclaw_answer_trace","traceId":"ab45e525-ba7a-4449-9765-834a78cd522a","provider":"mock","model":null,"fallbackUsed":false}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[safety-reference-catalog] safety reference ranked RPC failed {"event":"safety_reference_search_failed","errorCode":"safety_reference_search_failed","errorType":"TypeError"}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[safety-reference-catalog] safety reference REST search failed {"event":"safety_reference_search_failed","errorCode":"safety_reference_search_failed","errorType":"TypeError"}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+Official safety resource verification failed https://www.kosha.or.kr/kosha/business/rskassessment.do [TypeError: fetch failed] {
+  [cause]: Error: Offline verification: external connection blocked
+      at TLSSocket.net.Socket.connect (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-qgroup-offline.cjs:23:114)
+      at Object.connect (node:internal/tls/wrap:1895:13)
+      at connect (node:internal/deps/undici/undici:3301:24)
+      at Client.connect (node:internal/deps/undici/undici:9336:65)
+      at connect (node:internal/deps/undici/undici:9491:27)
+      at _resume (node:internal/deps/undici/undici:9647:11)
+      at resume (node:internal/deps/undici/undici:9589:7)
+      at Client.<computed> (node:internal/deps/undici/undici:9370:35)
+      at Client.[dispatch] (node:internal/deps/undici/undici:9412:24)
+      at Client.dispatch (node:internal/deps/undici/undici:2316:33)
+}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+Official safety resource verification failed https://edu.kosha.or.kr/headquater/support/pds/filedownload/20240618161529_4648504880514822912_pdf [TypeError: fetch failed] {
+  [cause]: Error: Offline verification: external connection blocked
+      at TLSSocket.net.Socket.connect (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-qgroup-offline.cjs:23:114)
+      at Object.connect (node:internal/tls/wrap:1895:13)
+      at connect (node:internal/deps/undici/undici:3301:24)
+      at Client.connect (node:internal/deps/undici/undici:9336:65)
+      at connect (node:internal/deps/undici/undici:9491:27)
+      at _resume (node:internal/deps/undici/undici:9647:11)
+      at resume (node:internal/deps/undici/undici:9589:7)
+      at Client.<computed> (node:internal/deps/undici/undici:9370:35)
+      at Client.[dispatch] (node:internal/deps/undici/undici:9412:24)
+      at Client.dispatch (node:internal/deps/undici/undici:2316:33)
+}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+Official safety resource verification failed https://edu.kosha.or.kr/headquater/support/assist/noticeboard/details?bbsEsntlNo=2913 [TypeError: fetch failed] {
+  [cause]: Error: Offline verification: external connection blocked
+      at TLSSocket.net.Socket.connect (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-qgroup-offline.cjs:23:114)
+      at Object.connect (node:internal/tls/wrap:1895:13)
+      at connect (node:internal/deps/undici/undici:3301:24)
+      at Client.connect (node:internal/deps/undici/undici:9336:65)
+      at connect (node:internal/deps/undici/undici:9491:27)
+      at _resume (node:internal/deps/undici/undici:9647:11)
+      at resume (node:internal/deps/undici/undici:9589:7)
+      at Client.<computed> (node:internal/deps/undici/undici:9370:35)
+      at Client.[dispatch] (node:internal/deps/undici/undici:9412:24)
+      at Client.dispatch (node:internal/deps/undici/undici:2316:33)
+}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+Official safety resource verification failed https://www.moel.go.kr/news/enews/report/enewsView.do?news_seq=16488 [TypeError: fetch failed] {
+  [cause]: Error: Offline verification: external connection blocked
+      at TLSSocket.net.Socket.connect (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-qgroup-offline.cjs:23:114)
+      at Object.connect (node:internal/tls/wrap:1895:13)
+      at connect (node:internal/deps/undici/undici:3301:24)
+      at Client.connect (node:internal/deps/undici/undici:9336:65)
+      at connect (node:internal/deps/undici/undici:9491:27)
+      at _resume (node:internal/deps/undici/undici:9647:11)
+      at resume (node:internal/deps/undici/undici:9589:7)
+      at Client.<computed> (node:internal/deps/undici/undici:9370:35)
+      at Client.[dispatch] (node:internal/deps/undici/undici:9412:24)
+      at Client.dispatch (node:internal/deps/undici/undici:2316:33)
+}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+Official safety resource verification failed https://oshri.kosha.or.kr/kosha/intro/gyeonggiBranch_A.do?articleNo=414441&attachNo=233889&mode=download [TypeError: fetch failed] {
+  [cause]: Error: Offline verification: external connection blocked
+      at TLSSocket.net.Socket.connect (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-qgroup-offline.cjs:23:114)
+      at Object.connect (node:internal/tls/wrap:1895:13)
+      at connect (node:internal/deps/undici/undici:3301:24)
+      at Client.connect (node:internal/deps/undici/undici:9336:65)
+      at connect (node:internal/deps/undici/undici:9491:27)
+      at _resume (node:internal/deps/undici/undici:9647:11)
+      at resume (node:internal/deps/undici/undici:9589:7)
+      at Client.<computed> (node:internal/deps/undici/undici:9370:35)
+      at Client.[dispatch] (node:internal/deps/undici/undici:9412:24)
+      at Client.dispatch (node:internal/deps/undici/undici:2316:33)
+}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+Official safety resource verification failed https://oshri.kosha.or.kr/kosha/info/koshaGuideData.do?articleNo=453866&mode=view [TypeError: fetch failed] {
+  [cause]: Error: Offline verification: external connection blocked
+      at TLSSocket.net.Socket.connect (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-qgroup-offline.cjs:23:114)
+      at Object.connect (node:internal/tls/wrap:1895:13)
+      at connect (node:internal/deps/undici/undici:3301:24)
+      at Client.connect (node:internal/deps/undici/undici:9336:65)
+      at connect (node:internal/deps/undici/undici:9491:27)
+      at _resume (node:internal/deps/undici/undici:9647:11)
+      at resume (node:internal/deps/undici/undici:9589:7)
+      at Client.<computed> (node:internal/deps/undici/undici:9370:35)
+      at Client.[dispatch] (node:internal/deps/undici/undici:9412:24)
+      at Client.dispatch (node:internal/deps/undici/undici:2316:33)
+}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+Official safety resource verification failed https://oshri.kosha.or.kr/kosha/intro/northernGyeonggiBranch_A.do?articleNo=351943&attachNo=199463&mode=download [TypeError: fetch failed] {
+  [cause]: Error: Offline verification: external connection blocked
+      at TLSSocket.net.Socket.connect (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-qgroup-offline.cjs:23:114)
+      at Object.connect (node:internal/tls/wrap:1895:13)
+      at connect (node:internal/deps/undici/undici:3301:24)
+      at Client.connect (node:internal/deps/undici/undici:9336:65)
+      at connect (node:internal/deps/undici/undici:9491:27)
+      at _resume (node:internal/deps/undici/undici:9647:11)
+      at resume (node:internal/deps/undici/undici:9589:7)
+      at Client.<computed> (node:internal/deps/undici/undici:9370:35)
+      at Client.[dispatch] (node:internal/deps/undici/undici:9412:24)
+      at Client.dispatch (node:internal/deps/undici/undici:2316:33)
+}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[safety-reference-catalog] safety reference REST search failed {"event":"safety_reference_search_failed","errorCode":"safety_reference_search_failed","errorType":"TypeError"}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[safety-reference-catalog] safety reference ranked RPC failed {"event":"safety_reference_search_failed","errorCode":"safety_reference_search_failed","errorType":"TypeError"}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[safety-reference-catalog] safety reference REST search failed {"event":"safety_reference_search_failed","errorCode":"safety_reference_search_failed","errorType":"TypeError"}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[safety-reference-catalog] safety reference ranked RPC failed {"event":"safety_reference_search_failed","errorCode":"safety_reference_search_failed","errorType":"TypeError"}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[safety-reference-catalog] safety reference REST search failed {"event":"safety_reference_search_failed","errorCode":"safety_reference_search_failed","errorType":"TypeError"}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[safety-reference-catalog] safety reference ranked RPC failed {"event":"safety_reference_search_failed","errorCode":"safety_reference_search_failed","errorType":"TypeError"}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[safety-reference-catalog] safety reference REST search failed {"event":"safety_reference_search_failed","errorCode":"safety_reference_search_failed","errorType":"TypeError"}
+
+stderr | tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+[workpack-ontology-qa] ontology QA failed {"event":"ontology_qa_failed","errorCode":"ontology_qa_failed","errorType":"Error","reviewTask":"비계 조립·해체"}
+
+stdout | tests/hermes-engine-adapter.test.ts > experimental Hermes EngineAdapter > blocks planner on production Harness 'failed searches'
+[mcp-scoped-tool] tool call {"tool":"run_safeclaw_harness_agent","source":"broker","siteId":"site-1","orgId":"org-1","scopes":["tools:read"],"tokenId":null}
+stderr | tests/hermes-engine-adapter.test.ts > experimental Hermes EngineAdapter > blocks planner on production Harness 'failed searches'
+
+[tenant-harness-memory] tenant improvement memory read failed {"orgId":"org-1","siteScope":"site","error":{"message":"TypeError: fetch failed","details":"TypeError: fetch failed\n\nCaused by: Error: Offline verification: external connection blocked\nError: Offline verification: external connection blocked\n    at TLSSocket.net.Socket.connect (C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-ft-qgroup-offline.cjs:23:114)\n    at Object.connect (node:internal/tls/wrap:1895:13)\n    at connect (node:internal/deps/undici/undici:3301:24)\n    at Client.connect (node:internal/deps/undici/undici:9336:65)\n    at connect (node:internal/deps/undici/undici:9491:27)\n    at _resume (node:internal/deps/undici/undici:9647:11)\n    at resume (node:internal/deps/undici/undici:9589:7)\n    at Client.<computed> (node:internal/deps/undici/undici:9370:35)\n    at Client.[dispatch] (node:internal/deps/undici/undici:9412:24)\n    at Client.dispatch (node:internal/deps/undici/undici:2316:33)","hint":"","code":""}}
+
+ ❯ tests/commercial-harness.test.ts (62 tests | 1 failed) 12880ms
+     × keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence 1386ms
+ ❯ tests/hermes-engine-adapter.test.ts (57 tests | 2 failed) 19082ms
+     × blocks planner on production Harness 'empty searches' 5044ms
+     × blocks planner on production Harness 'failed searches' 5034ms
+ ❯ tests/knowledge-review-inbox-browser.test.ts (2 tests | 2 skipped) 129914ms
+ ❯ tests/kosha-exact-promotion-review-gate.test.ts (27 tests | 3 failed) 229432ms
+     × rejects a symlinked output directory before writing reports 17664ms
+     × passes only a complete human review while still requiring separate approval 19530ms
+     × fails closed when reviewer support omits a page receipt 17560ms
+ ❯ tests/workspace-layout-regression.test.ts (34 tests | 33 skipped) 90061ms
+ ❯ tests/workspace-share-mobile-browser.test.ts (4 tests | 4 skipped) 90029ms
+ ❯ tests/reports-design-remediation.test.ts (12 tests | 6 skipped) 90933ms
+ ❯ tests/product-module-shell.test.ts (3 tests | 2 failed) 220607ms
+     × keeps the shared shell bounded and operable on desktop 124662ms
+     × keeps the shared shell bounded and operable on mobile 62328ms
+ ❯ tests/workflow-share-capability-browser.test.ts (3 tests | 3 skipped) 90017ms
+C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-qgroup-offline.cjs:14
+      if (protectedFile(file)) throw Error('Offline verification: .env file access blocked');
+                                     ^
+
+Error: Offline verification: .env file access blocked
+    at target.<computed> [as readFileSync] (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-qgroup-offline.cjs:14:38)
+    at readEnvFile (file:///D:/Users/iceam/dev/_wt/safeclaw-ft-qgroup/scripts/sif_embedding_approval_preflight.mjs:43:25)
+    at Array.filter (<anonymous>)
+    at main (file:///D:/Users/iceam/dev/_wt/safeclaw-ft-qgroup/scripts/sif_embedding_approval_preflight.mjs:464:64)
+    at file:///D:/Users/iceam/dev/_wt/safeclaw-ft-qgroup/scripts/sif_embedding_approval_preflight.mjs:608:1
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.20.0
+C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-qgroup-offline.cjs:14
+      if (protectedFile(file)) throw Error('Offline verification: .env file access blocked');
+                                     ^
+
+Error: Offline verification: .env file access blocked
+    at target.<computed> [as readFileSync] (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-qgroup-offline.cjs:14:38)
+    at readEnvFile (file:///D:/Users/iceam/dev/_wt/safeclaw-ft-qgroup/scripts/sif_embedding_approval_preflight.mjs:43:25)
+    at Array.filter (<anonymous>)
+    at main (file:///D:/Users/iceam/dev/_wt/safeclaw-ft-qgroup/scripts/sif_embedding_approval_preflight.mjs:464:64)
+    at file:///D:/Users/iceam/dev/_wt/safeclaw-ft-qgroup/scripts/sif_embedding_approval_preflight.mjs:608:1
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.20.0
+ ❯ tests/sif-embedding-preflight.test.ts (9 tests | 2 failed) 7225ms
+     × loads an explicit env file for execution-readiness checks without changing the approval hold 343ms
+     × blocks vector retrieval enablement before upload count is verified 254ms
+ ❯ tests/why-mobile-layout.test.ts (4 tests | 4 skipped) 127233ms
+ ❯ tests/knowledge-mobile-ia-browser.test.ts (4 tests | 4 skipped) 128133ms
+ ❯ tests/isolated-next-browser-harness.test.ts (3 tests | 3 failed) 221842ms
+     × uses unique OS temp dist dirs, cleans them on stop, and releases the same port salt 99997ms
+     × cleans the unique temp dist dir when startup never becomes ready 13744ms
+     × retries with a new port when the probed port is claimed before Next starts 108098ms
+ ❯ tests/module-shell-design-regression.test.ts (4 tests | 4 skipped) 90044ms
+warning: in the working copy of 'package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/commit_publish_document_dryrun.sh', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/test-generate.mjs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/commit_publish_document_dryrun.sh', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/test-generate.mjs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/commit_publish_document_dryrun.sh', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/test-generate.mjs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/commit_publish_document_dryrun.sh', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scripts/test-generate.mjs', LF will be replaced by CRLF the next time Git touches it
+[anthropic] Anthropic output truncated at max_tokens {"model":"fixture-model","maxOutputTokens":4096}
+ ❯ tests/stream-cancel-catch-contract.test.ts (4 tests | 1 failed) 8576ms
+     × 저장소 전체에 하나도 없다(그리고 실제로 훑었다) 8531ms
+ ❯ tests/engine-runtime-readiness-policy.test.ts (9 tests | 1 failed) 22ms
+     × documents the complete local runtime contract without credential values 5ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/documents-editor-layout.test.ts > documents editor layout
+Error: Hook timed out in 90000ms.
+If this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".
+ ❯ tests/documents-editor-layout.test.ts:140:3
+    138|
+    139| describe("documents editor layout", () => {
+    140|   beforeAll(async () => {
+       |   ^
+    141|     harness = await startIsolatedNextBrowserHarness({
+    142|       slug: "documents-editor-layout",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/25]⎯
+
+ FAIL  tests/knowledge-mobile-ia-browser.test.ts > knowledge mobile information architecture
+Error: EPERM, Permission denied: \\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-next-knowledge-mobile-ia-wbvapk '\\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-next-knowledge-mobile-ia-wbvapk'
+ ❯ cleanupTemporaryDirectory tests/helpers/isolated-next-browser-harness.ts:165:8
+    163|       throw new Error(`Refusing to remove unexpected browser harness t…
+    164|     }
+    165|     fs.rmSync(temporaryDirectory, {
+       |        ^
+    166|       recursive: true,
+    167|       force: true,
+ ❯ startIsolatedNextBrowserHarnessAttempt tests/helpers/isolated-next-browser-harness.ts:358:5
+ ❯ startIsolatedNextBrowserHarness tests/helpers/isolated-next-browser-harness.ts:373:14
+ ❯ tests/knowledge-mobile-ia-browser.test.ts:30:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/25]⎯
+
+ FAIL  tests/knowledge-review-inbox-browser.test.ts > knowledge review inbox browser
+Error: EPERM, Permission denied: \\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-next-knowledge-review-inbox-pobbMT '\\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-next-knowledge-review-inbox-pobbMT'
+ ❯ cleanupTemporaryDirectory tests/helpers/isolated-next-browser-harness.ts:165:8
+    163|       throw new Error(`Refusing to remove unexpected browser harness t…
+    164|     }
+    165|     fs.rmSync(temporaryDirectory, {
+       |        ^
+    166|       recursive: true,
+    167|       force: true,
+ ❯ startIsolatedNextBrowserHarnessAttempt tests/helpers/isolated-next-browser-harness.ts:358:5
+ ❯ startIsolatedNextBrowserHarness tests/helpers/isolated-next-browser-harness.ts:373:14
+ ❯ tests/knowledge-review-inbox-browser.test.ts:182:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/25]⎯
+
+ FAIL  tests/module-shell-design-regression.test.ts > module shell design regression
+Error: Hook timed out in 90000ms.
+If this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".
+ ❯ tests/module-shell-design-regression.test.ts:263:3
+    261|
+    262| describe("module shell design regression", () => {
+    263|   beforeAll(async () => {
+       |   ^
+    264|     harness = await startIsolatedNextBrowserHarness({
+    265|       environment: { SAFECLAW_WORKSPACE_FULL_PACK: "true" },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/25]⎯
+
+ FAIL  tests/reports-design-remediation.test.ts > Reports Wave 1 browser design contract
+Error: Hook timed out in 90000ms.
+If this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".
+ ❯ tests/reports-design-remediation.test.ts:1112:3
+    1110|
+    1111| describe("Reports Wave 1 browser design contract", () => {
+    1112|   beforeAll(async () => {
+       |   ^
+    1113|     interactiveTargetMatrixRows.length = 0;
+    1114|     evidenceIdentity = resolveEvidenceIdentity();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/25]⎯
+
+ FAIL  tests/why-mobile-layout.test.ts > why comparison layout
+Error: EPERM, Permission denied: \\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-next-why-mobile-layout-EmHcVw '\\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-next-why-mobile-layout-EmHcVw'
+ ❯ cleanupTemporaryDirectory tests/helpers/isolated-next-browser-harness.ts:165:8
+    163|       throw new Error(`Refusing to remove unexpected browser harness t…
+    164|     }
+    165|     fs.rmSync(temporaryDirectory, {
+       |        ^
+    166|       recursive: true,
+    167|       force: true,
+ ❯ startIsolatedNextBrowserHarnessAttempt tests/helpers/isolated-next-browser-harness.ts:358:5
+ ❯ startIsolatedNextBrowserHarness tests/helpers/isolated-next-browser-harness.ts:373:14
+ ❯ tests/why-mobile-layout.test.ts:16:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/25]⎯
+
+ FAIL  tests/workflow-share-capability-browser.test.ts > workflow share capability browser containment
+Error: Hook timed out in 90000ms.
+If this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".
+ ❯ tests/workflow-share-capability-browser.test.ts:121:3
+    119|
+    120| describe("workflow share capability browser containment", () => {
+    121|   beforeAll(async () => {
+       |   ^
+    122|     harness = await startIsolatedNextBrowserHarness({
+    123|       environment: { SAFECLAW_WORKSPACE_FULL_PACK: "true" },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/25]⎯
+
+ FAIL  tests/workspace-layout-regression.test.ts > workspace layout regression
+Error: Hook timed out in 90000ms.
+If this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".
+ ❯ tests/workspace-layout-regression.test.ts:47:3
+     45|
+     46| describe("workspace layout regression", () => {
+     47|   beforeAll(async () => {
+       |   ^
+     48|     harness = process.env.WORKSPACE_FULL_PACK_TEST_ORIGIN && process.e…
+     49|       ? await connectLocalNextBrowserHarness(process.env.WORKSPACE_FUL…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/25]⎯
+
+ FAIL  tests/workspace-share-mobile-browser.test.ts > workspace mobile share presentation
+Error: Hook timed out in 90000ms.
+If this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".
+ ❯ tests/workspace-share-mobile-browser.test.ts:237:3
+    235|
+    236| describe("workspace mobile share presentation", () => {
+    237|   beforeAll(async () => {
+       |   ^
+    238|     mkdirSync(evidenceDirectory, { recursive: true });
+    239|     mkdirSync(screenshotDirectory, { recursive: true });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/25]⎯
+
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 16 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/commercial-harness.test.ts > runAsk DB harness mode > keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence
+AssertionError: expected 0 to be greater than 0
+ ❯ tests/commercial-harness.test.ts:2162:50
+    2160|
+    2161|     expect(response.dbHarness?.summary.directEvidence).toBeGreaterThan…
+    2162|     expect(response.dbHarness?.summary.sifCases).toBeGreaterThan(0);
+       |                                                  ^
+    2163|     expect(response.dbHarness?.summary.supportingEvidence).toBeGreater…
+    2164|     expect(response.structured?.riskAssessmentRows.length).toBeGreater…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/25]⎯
+
+ FAIL  tests/engine-runtime-readiness-policy.test.ts > engine runtime readiness policy > documents the complete local runtime contract without credential values
+Error: Offline verification: .env file access blocked
+ ❯ Object.target.<computed> [as readFileSync] C:/Users/iceam/AppData/Local/Temp/safeclaw-ft-qgroup-offline.cjs:14:38
+ ❯ tests/engine-runtime-readiness-policy.test.ts:98:24
+     96|
+     97|   it("documents the complete local runtime contract without credential…
+     98|     const example = fs.readFileSync(path.join(process.cwd(), ".env.exa…
+       |                        ^
+     99|     for (const key of [
+    100|       "SAFECLAW_ENGINE_MODE",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/25]⎯
+
+ FAIL  tests/hermes-engine-adapter.test.ts > experimental Hermes EngineAdapter > blocks planner on production Harness 'empty searches'
+ FAIL  tests/hermes-engine-adapter.test.ts > experimental Hermes EngineAdapter > blocks planner on production Harness 'failed searches'
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/hermes-engine-adapter.test.ts:597:5
+    595|       }),
+    596|     },
+    597|   ])("blocks planner on production Harness $name", async ({ result }) …
+       |     ^
+    598|     const searchSpy = vi.spyOn(safetyReferenceServer, "searchSafetyRef…
+    599|       async (options) => result(options.query),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/25]⎯
+
+ FAIL  tests/isolated-next-browser-harness.test.ts > isolated next browser harness > uses unique OS temp dist dirs, cleans them on stop, and releases the same port salt
+Error: EPERM, Permission denied: \\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-isolated-harness-success-4wGXiX '\\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-isolated-harness-success-4wGXiX'
+ ❯ tests/isolated-next-browser-harness.test.ts:110:10
+    108|       await second?.stop();
+    109|       fs.rmSync(legacyDistDirectory, { recursive: true, force: true });
+    110|       fs.rmSync(tempRoot, { recursive: true, force: true });
+       |          ^
+    111|     }
+    112|   }, 120_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/25]⎯
+
+ FAIL  tests/isolated-next-browser-harness.test.ts > isolated next browser harness > cleans the unique temp dist dir when startup never becomes ready
+Error: EPERM, Permission denied: \\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-isolated-harness-failure-fLTkw7 '\\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-isolated-harness-failure-fLTkw7'
+ ❯ tests/isolated-next-browser-harness.test.ts:139:10
+    137|     } finally {
+    138|       fs.rmSync(legacyDistDirectory, { recursive: true, force: true });
+    139|       fs.rmSync(tempRoot, { recursive: true, force: true });
+       |          ^
+    140|     }
+    141|   }, 30_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/25]⎯
+
+ FAIL  tests/isolated-next-browser-harness.test.ts > isolated next browser harness > retries with a new port when the probed port is claimed before Next starts
+Error: EPERM, Permission denied: \\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-isolated-harness-port-race-R8NzBq '\\?\C:\Users\iceam\AppData\Local\Temp\safeclaw-isolated-harness-port-race-R8NzBq'
+ ❯ tests/isolated-next-browser-harness.test.ts:182:10
+    180|       await harness?.stop();
+    181|       if (blocker) await closeServer(blocker);
+    182|       fs.rmSync(tempRoot, { recursive: true, force: true });
+       |          ^
+    183|     }
+    184|   }, 120_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/25]⎯
+
+ FAIL  tests/kosha-exact-promotion-review-gate.test.ts > KOSHA exact promotion review gate > rejects a symlinked output directory before writing reports
+Error: Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/kosha-exact-promotion-review-gate.test.ts:448:3
+    446|   });
+    447|
+    448|   it("rejects a symlinked output directory before writing reports", ()…
+       |   ^
+    449|     const { root, packetPath, reviewPath } = writeFixtureRoot();
+    450|     const outputRelativePath = "evaluation/escaped-review-output";
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/25]⎯
+
+ FAIL  tests/kosha-exact-promotion-review-gate.test.ts > KOSHA exact promotion review gate > passes only a complete human review while still requiring separate approval
+Error: Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/kosha-exact-promotion-review-gate.test.ts:471:3
+    469|   });
+    470|
+    471|   it("passes only a complete human review while still requiring separa…
+       |   ^
+    472|     const { root, packetPath, reviewPath } = writeFixtureRoot();
+    473|     const module = await loadReviewGateModule();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/25]⎯
+
+ FAIL  tests/kosha-exact-promotion-review-gate.test.ts > KOSHA exact promotion review gate > fails closed when reviewer support omits a page receipt
+Error: Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/kosha-exact-promotion-review-gate.test.ts:657:3
+    655|   });
+    656|
+    657|   it("fails closed when reviewer support omits a page receipt", async …
+       |   ^
+    658|     const { root, packetPath, reviewPath } = writeFixtureRoot();
+    659|     const supportPath = path.join(root, "evaluation/kosha-exact-promot…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/25]⎯
+
+ FAIL  tests/kosha-guide-corpus-audit.test.ts > KOSHA GUIDE read-only runner contract > fails closed on an over-budget ZIP directory before provider or database work
+AssertionError: expected 'Error:audit-failure\n' to contain 'kosha-local-inventory-failed:1'
+
+- Expected
++ Received
+
+- kosha-local-inventory-failed:1
++ Error:audit-failure
++
+
+ ❯ tests/kosha-guide-corpus-audit.test.ts:1217:22
+    1215|
+    1216|       expect(result.status).not.toBe(0);
+    1217|       expect(output).toContain("kosha-local-inventory-failed:1");
+       |                      ^
+    1218|       expect(auditLog).toContain("readOnly=true dbMutationPerformed=fa…
+    1219|       expect(auditLog).not.toContain("productionMode=");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/25]⎯
+
+ FAIL  tests/product-module-shell.test.ts > product module shell > keeps the shared shell bounded and operable on desktop
+Error: Error: Failed to open /tbm: TimeoutError: locator.waitFor: Timeout 20000ms exceeded.
+Call log:
+  - waiting for locator('[data-testid=\'page-decision-header\']') to be visible
+
+Next dev server process still registered
+--- latest server output ---
+C7_SERVER_READY
+ ○ Compiling /home ...
+Offline verification: external connection blocked
+
+Retrying 1/3...
+Offline verification: external connection blocked
+
+Retrying 2/3...
+Offline verification: external connection blocked
+
+Retrying 3/3...
+Error: Offline verification: external connection blocked
+    at net.Socket.connect (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-qgroup-offline.cjs:23:114)
+    at new Promise (<anonymous>)
+ ⨯ Failed to download `IBM Plex Sans KR` from Google Fonts. Using fallback font instead.
+
+Failed to fetch `IBM Plex Sans KR` from Google Fonts.}
+ ✓ Compiled /home in 20.7s (647 modules)
+ GET /home?theme=day 200 in 22651ms
+ GET /home?theme=day 200 in 474ms
+ ○ Compiling /documents ...
+ ✓ Compiled /documents in 10s (856 modules)
+ GET /documents?theme=day 200 in 12888ms
+ ○ Compiling /api/export/pdf ...
+ ✓ Compiled /workers in 7.2s (1047 modules)
+ GET /api/export/pdf 200 in 9466ms
+ GET /workers?theme=day 200 in 10362ms
+ ○ Compiling /evidence ...
+ ✓ Compiled /evidence in 1568ms (1075 modules)
+[safety-reference-catalog] safety reference stats failed {"event":"safety_reference_stats_failed","errorCode":"safety_reference_stats_failed","errorType":"TypeError"}
+ GET /evidence?theme=day 200 in 3279ms
+ ○ Compiling /knowledge ...
+ ✓ Compiled /knowledge in 2.5s (1107 modules)
+[safety-reference-catalog] safety reference stats failed {"event":"safety_reference_stats_failed","errorCode":"safety_reference_stats_failed","errorType":"TypeError"}
+ GET /knowledge?theme=day 200 in 4651ms
+ ○ Compiling /settings ...
+ ✓ Compiled /settings in 5s (1118 modules)
+ GET /settings?theme=day 200 in 6194ms
+ ○ Compiling /reports ...
+ ✓ Compiled /reports in 2.8s (1144 modules)
+ GET /reports?theme=day 200 in 3430ms
+ ○ Compiling /tbm ...
+ ✓ Compiled /tbm in 1733ms (1152 modules)
+ ○ Compiling /_not-found ...
+ ✓ Compiled /_not-found in 1333ms (1153 modules)
+ GET /tbm?theme=day 404 in 3568ms
+ GET /tbm?theme=day 404 in 271ms
+ GET /tbm?theme=day 404 in 212ms
+Next dev server process still registered
+--- latest server output ---
+C7_SERVER_READY
+ ○ Compiling /home ...
+Offline verification: external connection blocked
+
+Retrying 1/3...
+Offline verification: external connection blocked
+
+Retrying 2/3...
+Offline verification: external connection blocked
+
+Retrying 3/3...
+Error: Offline verification: external connection blocked
+    at net.Socket.connect (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-qgroup-offline.cjs:23:114)
+    at new Promise (<anonymous>)
+ ⨯ Failed to download `IBM Plex Sans KR` from Google Fonts. Using fallback font instead.
+
+Failed to fetch `IBM Plex Sans KR` from Google Fonts.}
+ ✓ Compiled /home in 20.7s (647 modules)
+ GET /home?theme=day 200 in 22651ms
+ GET /home?theme=day 200 in 474ms
+ ○ Compiling /documents ...
+ ✓ Compiled /documents in 10s (856 modules)
+ GET /documents?theme=day 200 in 12888ms
+ ○ Compiling /api/export/pdf ...
+ ✓ Compiled /workers in 7.2s (1047 modules)
+ GET /api/export/pdf 200 in 9466ms
+ GET /workers?theme=day 200 in 10362ms
+ ○ Compiling /evidence ...
+ ✓ Compiled /evidence in 1568ms (1075 modules)
+[safety-reference-catalog] safety reference stats failed {"event":"safety_reference_stats_failed","errorCode":"safety_reference_stats_failed","errorType":"TypeError"}
+ GET /evidence?theme=day 200 in 3279ms
+ ○ Compiling /knowledge ...
+ ✓ Compiled /knowledge in 2.5s (1107 modules)
+[safety-reference-catalog] safety reference stats failed {"event":"safety_reference_stats_failed","errorCode":"safety_reference_stats_failed","errorType":"TypeError"}
+ GET /knowledge?theme=day 200 in 4651ms
+ ○ Compiling /settings ...
+ ✓ Compiled /settings in 5s (1118 modules)
+ GET /settings?theme=day 200 in 6194ms
+ ○ Compiling /reports ...
+ ✓ Compiled /reports in 2.8s (1144 modules)
+ GET /reports?theme=day 200 in 3430ms
+ ○ Compiling /tbm ...
+ ✓ Compiled /tbm in 1733ms (1152 modules)
+ ○ Compiling /_not-found ...
+ ✓ Compiled /_not-found in 1333ms (1153 modules)
+ GET /tbm?theme=day 404 in 3568ms
+ GET /tbm?theme=day 404 in 271ms
+ GET /tbm?theme=day 404 in 212ms
+ ❯ net.Socket.connect C:/Users/iceam/AppData/Local/Temp/safeclaw-ft-qgroup-offline.cjs:23:114
+ ❯ net.Socket.connect C:/Users/iceam/AppData/Local/Temp/safeclaw-ft-qgroup-offline.cjs:23:114
+ ❯ tests/product-module-shell.test.ts:703:15
+    701|         }
+    702|       } catch (error) {
+    703|         throw new Error(`${String(error)}\n${serverDiagnostics()}`);
+       |               ^
+    704|       } finally {
+    705|         await page.close();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/25]⎯
+
+ FAIL  tests/product-module-shell.test.ts > product module shell > keeps the shared shell bounded and operable on mobile
+Error: Error: Failed to open /home: TimeoutError: locator.waitFor: Timeout 20000ms exceeded.
+Call log:
+  - waiting for locator('[data-testid=\'page-decision-header\']') to be visible
+
+Next dev server process still registered
+--- latest server output ---
+○ Compiling /home ...
+Offline verification: external connection blocked
+
+Retrying 1/3...
+Offline verification: external connection blocked
+
+Retrying 2/3...
+Offline verification: external connection blocked
+
+Retrying 3/3...
+Error: Offline verification: external connection blocked
+    at net.Socket.connect (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-qgroup-offline.cjs:23:114)
+    at new Promise (<anonymous>)
+ ⨯ Failed to download `IBM Plex Sans KR` from Google Fonts. Using fallback font instead.
+
+Failed to fetch `IBM Plex Sans KR` from Google Fonts.}
+ ✓ Compiled /home in 20.7s (647 modules)
+ GET /home?theme=day 200 in 22651ms
+ GET /home?theme=day 200 in 474ms
+ ○ Compiling /documents ...
+ ✓ Compiled /documents in 10s (856 modules)
+ GET /documents?theme=day 200 in 12888ms
+ ○ Compiling /api/export/pdf ...
+ ✓ Compiled /workers in 7.2s (1047 modules)
+ GET /api/export/pdf 200 in 9466ms
+ GET /workers?theme=day 200 in 10362ms
+ ○ Compiling /evidence ...
+ ✓ Compiled /evidence in 1568ms (1075 modules)
+[safety-reference-catalog] safety reference stats failed {"event":"safety_reference_stats_failed","errorCode":"safety_reference_stats_failed","errorType":"TypeError"}
+ GET /evidence?theme=day 200 in 3279ms
+ ○ Compiling /knowledge ...
+ ✓ Compiled /knowledge in 2.5s (1107 modules)
+[safety-reference-catalog] safety reference stats failed {"event":"safety_reference_stats_failed","errorCode":"safety_reference_stats_failed","errorType":"TypeError"}
+ GET /knowledge?theme=day 200 in 4651ms
+ ○ Compiling /settings ...
+ ✓ Compiled /settings in 5s (1118 modules)
+ GET /settings?theme=day 200 in 6194ms
+ ○ Compiling /reports ...
+ ✓ Compiled /reports in 2.8s (1144 modules)
+ GET /reports?theme=day 200 in 3430ms
+ ○ Compiling /tbm ...
+ ✓ Compiled /tbm in 1733ms (1152 modules)
+ ○ Compiling /_not-found ...
+ ✓ Compiled /_not-found in 1333ms (1153 modules)
+ GET /tbm?theme=day 404 in 3568ms
+ GET /tbm?theme=day 404 in 271ms
+ GET /tbm?theme=day 404 in 212ms
+ GET /home?theme=day 404 in 330ms
+ GET /home?theme=day 404 in 167ms
+ GET /home?theme=day 404 in 528ms
+Next dev server process still registered
+--- latest server output ---
+○ Compiling /home ...
+Offline verification: external connection blocked
+
+Retrying 1/3...
+Offline verification: external connection blocked
+
+Retrying 2/3...
+Offline verification: external connection blocked
+
+Retrying 3/3...
+Error: Offline verification: external connection blocked
+    at net.Socket.connect (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-qgroup-offline.cjs:23:114)
+    at new Promise (<anonymous>)
+ ⨯ Failed to download `IBM Plex Sans KR` from Google Fonts. Using fallback font instead.
+
+Failed to fetch `IBM Plex Sans KR` from Google Fonts.}
+ ✓ Compiled /home in 20.7s (647 modules)
+ GET /home?theme=day 200 in 22651ms
+ GET /home?theme=day 200 in 474ms
+ ○ Compiling /documents ...
+ ✓ Compiled /documents in 10s (856 modules)
+ GET /documents?theme=day 200 in 12888ms
+ ○ Compiling /api/export/pdf ...
+ ✓ Compiled /workers in 7.2s (1047 modules)
+ GET /api/export/pdf 200 in 9466ms
+ GET /workers?theme=day 200 in 10362ms
+ ○ Compiling /evidence ...
+ ✓ Compiled /evidence in 1568ms (1075 modules)
+[safety-reference-catalog] safety reference stats failed {"event":"safety_reference_stats_failed","errorCode":"safety_reference_stats_failed","errorType":"TypeError"}
+ GET /evidence?theme=day 200 in 3279ms
+ ○ Compiling /knowledge ...
+ ✓ Compiled /knowledge in 2.5s (1107 modules)
+[safety-reference-catalog] safety reference stats failed {"event":"safety_reference_stats_failed","errorCode":"safety_reference_stats_failed","errorType":"TypeError"}
+ GET /knowledge?theme=day 200 in 4651ms
+ ○ Compiling /settings ...
+ ✓ Compiled /settings in 5s (1118 modules)
+ GET /settings?theme=day 200 in 6194ms
+ ○ Compiling /reports ...
+ ✓ Compiled /reports in 2.8s (1144 modules)
+ GET /reports?theme=day 200 in 3430ms
+ ○ Compiling /tbm ...
+ ✓ Compiled /tbm in 1733ms (1152 modules)
+ ○ Compiling /_not-found ...
+ ✓ Compiled /_not-found in 1333ms (1153 modules)
+ GET /tbm?theme=day 404 in 3568ms
+ GET /tbm?theme=day 404 in 271ms
+ GET /tbm?theme=day 404 in 212ms
+ GET /home?theme=day 404 in 330ms
+ GET /home?theme=day 404 in 167ms
+ GET /home?theme=day 404 in 528ms
+ ❯ net.Socket.connect C:/Users/iceam/AppData/Local/Temp/safeclaw-ft-qgroup-offline.cjs:23:114
+ ❯ net.Socket.connect C:/Users/iceam/AppData/Local/Temp/safeclaw-ft-qgroup-offline.cjs:23:114
+ ❯ tests/product-module-shell.test.ts:703:15
+    701|         }
+    702|       } catch (error) {
+    703|         throw new Error(`${String(error)}\n${serverDiagnostics()}`);
+       |               ^
+    704|       } finally {
+    705|         await page.close();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/25]⎯
+
+ FAIL  tests/sif-embedding-preflight.test.ts > SIF embedding approval preflight > loads an explicit env file for execution-readiness checks without changing the approval hold
+Error: Command failed: C:\Program Files\nodejs\node.exe scripts/sif_embedding_approval_preflight.mjs --no-env-file --env-file C:\Users\iceam\AppData\Local\Temp\safeclaw-sif-preflight-env-aotiZq\.env.local --require-execution-env --output C:\Users\iceam\AppData\Local\Temp\safeclaw-sif-preflight-env-aotiZq\approval-preflight-report.json
+C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-qgroup-offline.cjs:14
+      if (protectedFile(file)) throw Error('Offline verification: .env file access blocked');
+                                     ^
+
+Error: Offline verification: .env file access blocked
+    at target.<computed> [as readFileSync] (C:\Users\iceam\AppData\Local\Temp\safeclaw-ft-qgroup-offline.cjs:14:38)
+    at readEnvFile (file:///D:/Users/iceam/dev/_wt/safeclaw-ft-qgroup/scripts/sif_embedding_approval_preflight.mjs:43:25)
+    at Array.filter (<anonymous>)
+    at main (file:///D:/Users/iceam/dev/_wt/safeclaw-ft-qgroup/scripts/sif_embedding_approval_preflight.mjs:464:64)
+    at file:///D:/Users/iceam/dev/_wt/safeclaw-ft-qgroup/scripts/sif_embedding_approval_preflight.mjs:608:1
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.20.0
+
+ ❯ target.<computed> [as readFileSync] C:/Users/iceam/AppData/Local/Temp/safeclaw-ft-qgroup-offline.cjs:14:38
+ ❯ readEnvFile scripts/sif_embedding_approval_preflight.mjs:43:25
+ ❯ main scripts/sif_embedding_approval_preflight.mjs:464:64
+ ❯ scripts/sif_embedding_approval_preflight.mjs:608:1
+ ❯ tests/sif-embedding-preflight.test.ts:138:20
+    136|     ].join("\n"), "utf8");
+    137|
+    138|     const stdout = execFileSync(process.execPath, [
+       |                    ^
+    139|       "scripts/sif_embedding_approval_preflight.mjs",
+    140|       "--no-env-file",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/25]⎯
+
+ FAIL  tests/sif-embedding-preflight.test.ts > SIF embedding approval preflight > blocks vector retrieval enablement before upload count is verified
+SyntaxError: Unexpected end of JSON input
+ ❯ tests/sif-embedding-preflight.test.ts:215:34
+    213|     }
+    214|
+    215|     const result = asRecord(JSON.parse(stdout));
+       |                                  ^
+    216|     const failedCheckIds = asStringArray(result.failedCheckIds);
+    217|     expect(result.ok).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/25]⎯
+
+ FAIL  tests/stream-cancel-catch-contract.test.ts > 기다리지 않는 스트림 cancel 은 .catch 로 끝난다 (/correct 261027, #124) > 저장소 전체에 하나도 없다(그리고 실제로 훑었다)
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/stream-cancel-catch-contract.test.ts:43:3
+     41|   });
+     42|
+     43|   it("저장소 전체에 하나도 없다(그리고 실제로 훑었다)", () => {
+       |   ^
+     44|     const { scannedFiles, hits } = scanRepo(path.resolve(__dirname, ".…
+     45|     expect(scannedFiles.length).toBeGreaterThan(500);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/25]⎯
+
+
+ Test Files  18 failed | 388 passed | 12 skipped (418)
+      Tests  16 failed | 4939 passed | 138 skipped | 10 todo (5103)
+   Start at  11:14:42
+   Duration  1845.70s (transform 49.67s, setup 0ms, import 321.14s, tests 4464.17s, environment 143ms)
+
