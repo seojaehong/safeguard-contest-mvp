@@ -134,6 +134,39 @@ describe("처음 만들어요 업종 선택 화면", () => {
           presence: { [jobs[0].id + ":C-X"]: "yes", [jobs[1].id + ":C-X"]: "no" } } }]);
     } finally { await page.close(); }
   }, 45000);
+  it("묶음을 다시 열어 있거나 없는 위험만 확인하고 나머지는 현장 확인으로 남긴다", async () => {
+    const page = await harness.browser.newPage({ viewport: { width: 390, height: 844 } });
+    const requests: Record<string, unknown>[] = [];
+    const job = jobs[0];
+    const rows = Array.from({ length: 41 }, (_, i) => ({
+      key: `${job.id}:C-${i}`, jobId: job.id, job: job.label, harmCode: "SLIP", harmLabel: "넘어짐",
+      group: `C-${i}`, question: `질문 ${i}`, hazard: `세부 위험 ${i}`
+    }));
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    try {
+      await open(page, true, requests);
+      await page.route("**/first-time-preview", route => route.fulfill({ json: { rows } }));
+      await button("건너뛰기").click();
+      await page.getByRole("button", { name: /건물 관리/ }).click();
+      await page.getByRole("checkbox", { name: job.label, exact: true }).check();
+      await button("다음").click();
+      for (const [i, direction] of ["있어요", "없어요"].entries()) {
+        if (i) await page.getByTestId("first-time-review").getByRole("button").click();
+        await button(direction).click();
+        expect(await page.getByRole("checkbox").count()).toBe(0);
+        await page.locator("summary").click();
+        await page.getByRole("checkbox", { name: rows[i].hazard, exact: true }).check();
+        await button("다음 질문").click();
+      }
+      await page.getByText("답을 보류해 현장에서 확인할 위험 39개", { exact: true }).waitFor();
+      await button("평가표 만들기").click();
+      await page.getByTestId("first-time-done").waitFor();
+      expect(requests).toEqual([{ organizationId: "org", siteId: "site", answers: {
+        business: "90101", jobs: [job.id], presence: { [rows[0].key]: "yes", [rows[1].key]: "no" }
+      } }]);
+    } finally { await page.close(); }
+  }, 45000);
+
   it.each([390, 1366])("%ipx 조회·검색·다 해요·직접 입력·생성·고치기", async width => {
     const page = await harness.browser.newPage({ viewport: { width, height: width === 390 ? 844 : 900 } });
     const requests: Record<string, unknown>[] = [];

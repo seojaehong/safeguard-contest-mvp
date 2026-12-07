@@ -1,0 +1,13 @@
+
+> safeclaw@0.1.0 test
+> vitest run --maxWorkers=1 tests/first-time-industry-ui.test.ts tests/risk-v0-first-time-questions.test.ts tests/risk-first-time-industry-draft.test.ts tests/risk-v0-first-time-create.test.ts tests/risk-first-time-restaurant-sentences.test.ts tests/frontend-route-coverage.test.ts
+
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-ft-qgroup
+
+
+ Test Files  6 passed (6)
+      Tests  90 passed (90)
+   Start at  11:27:13
+   Duration  127.98s (transform 9.31s, setup 0ms, import 25.72s, tests 98.18s, environment 1ms)
+

@@ -1,0 +1,9 @@
+   ▲ Next.js 15.5.25
+   - Local:        http://127.0.0.1:55660
+   - Network:      http://127.0.0.1:55660
+
+ ✓ Starting...
+ ✓ Ready in 10s
+ ○ Compiling /tools/risk-ledger ...
+ ✓ Compiled /tools/risk-ledger in 50.3s (1382 modules)
+ GET /tools/risk-ledger 200 in 56623ms

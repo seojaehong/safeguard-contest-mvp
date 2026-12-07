@@ -1,0 +1,13 @@
+
+> safeclaw@0.1.0 test
+> vitest run tests/risk-v0-first-time-questions.test.ts tests/risk-first-time-industry-draft.test.ts
+
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-ft-qgroup
+
+
+ Test Files  2 passed (2)
+      Tests  19 passed (19)
+   Start at  11:04:56
+   Duration  14.32s (transform 8.62s, setup 0ms, import 13.11s, tests 43ms, environment 0ms)
+

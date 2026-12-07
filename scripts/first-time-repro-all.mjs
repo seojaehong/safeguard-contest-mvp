@@ -23,7 +23,7 @@ export async function loadEngine() {
     "lib/risk-v0/first-time/draft": ["buildFirstTimeDraft", "NO_QUESTION_CONCEPT"],
     "lib/risk-v0/first-time/fit": ["lookupFitPair"],
     "lib/risk-v0/first-time/industries": ["restaurantDefinition", "krasIndustryDefinition"],
-    "lib/risk-v0/first-time/questions": ["groupQuestions", "presenceFromGroupAnswers"],
+    "lib/risk-v0/first-time/questions": ["groupQuestions", "planQuestions", "presenceFromGroupAnswers"],
     "lib/risk-v0/ledger-service": ["createLedgerService"],
     "lib/risk-v0/hazard-suggest": ["suggestHazards", "VISIBLE_LIBRARY_STATUSES"],
     "tests/helpers/risk-ledger-fakes": ["memoryLedger"]

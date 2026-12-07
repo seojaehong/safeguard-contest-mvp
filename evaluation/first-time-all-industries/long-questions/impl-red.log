@@ -1,0 +1,87 @@
+
+> safeclaw@0.1.0 test
+> vitest run tests/risk-v0-first-time-questions.test.ts tests/risk-first-time-industry-draft.test.ts
+
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-ft-qgroup
+
+ ❯ tests/risk-v0-first-time-questions.test.ts (9 tests | 6 failed) 16ms
+     × 40 distinct questions keep every old question even with more than 40 rows 6ms
+     × 41 questions group by harm code and keep same-name jobs and every row key 1ms
+     × keeps other and unclassified risks separate by concept 1ms
+     × only explicitly confirmed leaves affect the ledger (yes) 1ms
+     × only explicitly confirmed leaves affect the ledger (no) 0ms
+     × only explicitly confirmed leaves affect the ledger (unknown) 1ms
+ ❯ tests/risk-first-time-industry-draft.test.ts (10 tests | 1 failed) 42ms
+   × retains every unanswered row, custom job and placeholder when one detail is excluded 24ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/risk-first-time-industry-draft.test.ts > retains every unanswered row, custom job and placeholder when one detail is excluded
+TypeError: planQuestions is not a function
+ ❯ tests/risk-first-time-industry-draft.test.ts:125:16
+    123|   const base = { business: def.id, jobs: [], customJob: "설비 닦기" };
+    124|   const original = buildFirstTimeDraft({ ...base, presence: {} }, sugg…
+    125|   const plan = planQuestions(original.rows.filter(r => !r.placeholder)…
+       |                ^
+    126|     key: `${r.jobId}:${r.conceptId}`, jobId: r.jobId, job: "세척", group…
+    127|     question: r.question.text, harmCode: "TEST", harmLabel: "넘어짐", haz…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  tests/risk-v0-first-time-questions.test.ts > selected concept count and explicit harm details > 40 distinct questions keep every old question even with more than 40 rows
+TypeError: planQuestions is not a function
+ ❯ tests/risk-v0-first-time-questions.test.ts:50:12
+     48|   it("40 distinct questions keep every old question even with more tha…
+     49|     const selected = [...longRows.slice(0, 40), duplicate];
+     50|     expect(planQuestions(selected)).toEqual(groupQuestions(selected));
+       |            ^
+     51|   });
+     52|   it("41 questions group by harm code and keep same-name jobs and ever…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  tests/risk-v0-first-time-questions.test.ts > selected concept count and explicit harm details > 41 questions group by harm code and keep same-name jobs and every row key
+TypeError: planQuestions is not a function
+ ❯ tests/risk-v0-first-time-questions.test.ts:54:18
+     52|   it("41 questions group by harm code and keep same-name jobs and ever…
+     53|     const selected = [...longRows, duplicate];
+     54|     const plan = planQuestions(selected);
+       |                  ^
+     55|     expect(plan).toHaveLength(1);
+     56|     expect(plan[0].jobs?.map(j => [j.id, j.items.length])).toEqual([["…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  tests/risk-v0-first-time-questions.test.ts > selected concept count and explicit harm details > keeps other and unclassified risks separate by concept
+TypeError: planQuestions is not a function
+ ❯ tests/risk-v0-first-time-questions.test.ts:61:12
+     59|   it("keeps other and unclassified risks separate by concept", () => {
+     60|     const extra = longRows.slice(0, 4).map((r, i) => ({ ...r, harmCode…
+     61|     expect(planQuestions([...extra, ...longRows.slice(4)])).toHaveLeng…
+       |            ^
+     62|   });
+     63|   it.each(["yes", "no", "unknown"] as const)("only explicitly confirme…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  tests/risk-v0-first-time-questions.test.ts > selected concept count and explicit harm details > only explicitly confirmed leaves affect the ledger (yes)
+ FAIL  tests/risk-v0-first-time-questions.test.ts > selected concept count and explicit harm details > only explicitly confirmed leaves affect the ledger (no)
+ FAIL  tests/risk-v0-first-time-questions.test.ts > selected concept count and explicit harm details > only explicitly confirmed leaves affect the ledger (unknown)
+TypeError: planQuestions is not a function
+ ❯ tests/risk-v0-first-time-questions.test.ts:64:18
+     62|   });
+     63|   it.each(["yes", "no", "unknown"] as const)("only explicitly confirme…
+     64|     const plan = planQuestions(longRows);
+       |                  ^
+     65|     const key = longRows[0].key;
+     66|     const leaves = presence === "unknown" ? {} : { [key]: presence };
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  7 failed | 12 passed (19)
+   Start at  11:02:37
+   Duration  16.34s (transform 11.02s, setup 0ms, import 15.06s, tests 58ms, environment 1ms)
+

@@ -1,0 +1,1223 @@
+{
+  "viewport": "390 x 844",
+  "business": "91002",
+  "industry": "음식및숙박업",
+  "questions": 143,
+  "jobs": 44,
+  "created": {
+    "cycleId": "6b824d0a-06f7-43e5-bc25-b59a679df1ce",
+    "cycleLabel": "2026 최초 위험성평가",
+    "assessmentType": "initial",
+    "rowCount": 281,
+    "needsCheck": 281,
+    "unreviewedCount": 0,
+    "excluded": 0,
+    "qsetVersion": "qset-kras-v3"
+  },
+  "clicks": 150,
+  "scrolls": 22,
+  "perStage": {
+    "시작": {
+      "clicks": 2,
+      "scrolls": 0
+    },
+    "업종·공정": {
+      "clicks": 4,
+      "scrolls": 1
+    },
+    "위험 질문": {
+      "clicks": 143,
+      "scrolls": 0
+    },
+    "답 검토·생성": {
+      "clicks": 1,
+      "scrolls": 21
+    }
+  },
+  "external": [],
+  "apiErrors": [],
+  "journey": [
+    {
+      "stage": "시작",
+      "action": "click",
+      "label": "처음 만들어요",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "시작",
+      "action": "click",
+      "label": "건너뛰기",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "업종·공정",
+      "action": "click",
+      "label": "업종 검색 포커스",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "업종·공정",
+      "action": "click",
+      "label": "음식및숙박업",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "업종·공정",
+      "action": "click",
+      "label": "다 해요",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "업종·공정",
+      "action": "wheel",
+      "before": 0,
+      "after": 269
+    },
+    {
+      "stage": "업종·공정",
+      "action": "click",
+      "label": "다음",
+      "before": 269,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 1",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 2",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 3",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 4",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 5",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 6",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 7",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 8",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 9",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 10",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 11",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 12",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 13",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 14",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 15",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 16",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 17",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 18",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 19",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 20",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 21",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 22",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 23",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 24",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 25",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 26",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 27",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 28",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 29",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 30",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 31",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 32",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 33",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 34",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 35",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 36",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 37",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 38",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 39",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 40",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 41",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 42",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 43",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 44",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 45",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 46",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 47",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 48",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 49",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 50",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 51",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 52",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 53",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 54",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 55",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 56",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 57",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 58",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 59",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 60",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 61",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 62",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 63",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 64",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 65",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 66",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 67",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 68",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 69",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 70",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 71",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 72",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 73",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 74",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 75",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 76",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 77",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 78",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 79",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 80",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 81",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 82",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 83",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 84",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 85",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 86",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 87",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 88",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 89",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 90",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 91",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 92",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 93",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 94",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 95",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 96",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 97",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 98",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 99",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 100",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 101",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 102",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 103",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 104",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 105",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 106",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 107",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 108",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 109",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 110",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 111",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 112",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 113",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 114",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 115",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 116",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 117",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 118",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 119",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 120",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 121",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 122",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 123",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 124",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 125",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 126",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 127",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 128",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 129",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 130",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 131",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 132",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 133",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 134",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 135",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 136",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 137",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 138",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 139",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 140",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 141",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 142",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "위험 질문",
+      "action": "click",
+      "label": "모르겠어요 143",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 0,
+      "after": 600
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 600,
+      "after": 1200
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 1200,
+      "after": 1800
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 1800,
+      "after": 2400
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 2400,
+      "after": 3000
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 3000,
+      "after": 3600
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 3600,
+      "after": 4200
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 4200,
+      "after": 4800
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 4800,
+      "after": 5400
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 5400,
+      "after": 6000
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 6000,
+      "after": 6600
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 6600,
+      "after": 7200
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 7200,
+      "after": 7800
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 7800,
+      "after": 8400
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 8400,
+      "after": 9000
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 9000,
+      "after": 9600
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 9600,
+      "after": 10200
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 10200,
+      "after": 10800
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 10800,
+      "after": 11400
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 11400,
+      "after": 12000
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "wheel",
+      "before": 12000,
+      "after": 12600
+    },
+    {
+      "stage": "답 검토·생성",
+      "action": "click",
+      "label": "평가표 만들기",
+      "before": 12600,
+      "after": 59
+    }
+  ]
+}
