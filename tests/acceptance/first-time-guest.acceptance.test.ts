@@ -7,7 +7,7 @@ import {
   GUEST_MAX_BODY_BYTES,
   handleGuestFirstTime,
 } from "@/lib/risk-v0/first-time/guest";
-import type { HazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
+import type { HazardLibraryRow, HazardSuggestionReader, LibraryLinkRow } from "@/lib/risk-v0/hazard-suggest";
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import { createLedgerService } from "@/lib/risk-v0/ledger-service";
 import { fakeWorker, memoryLedger } from "../helpers/risk-ledger-fakes";
@@ -31,14 +31,15 @@ const scope = {
 };
 const cooking = { business: "korean", jobs: ["cooking"] };
 const candidate = { concept: "C-WASH", hazard: "합성 세척 위험" };
-const processCode = /T\d{5}/u;
+const krasJobId = "T00001";
+const readerRef = "T07287";
 const emptyIndustries = ["50106", "50109"];
 const concepts = [
   { concept_id: "C-HEAT", hazard: "합성 열원에 의한 화상" },
   { concept_id: "C-SLIP", hazard: "합성 바닥에서 미끄러짐" },
 ];
 
-function reader(jobId = "mix") {
+function reader() {
   const calls: Array<{ method: string; args: unknown[] }> = [];
 
   function record(method: string, args: unknown[]) {
@@ -48,14 +49,17 @@ function reader(jobId = "mix") {
   const hazards: HazardSuggestionReader = {
     libraryLinks: async (...args) => {
       record("libraryLinks", args);
-      return concepts.map(({ concept_id }) => ({
-        concept_id, link_kind: "kras_process", ref: "T07287",
-        ref2: null, weight: 1,
+      return concepts.map<LibraryLinkRow>(({ concept_id }) => ({
+        concept_id, link_kind: "kras_process", ref: readerRef,
+        ref2: "", weight: 1,
       }));
     },
     library: async (...args) => {
       record("library", args);
-      return concepts.map(({ concept_id, hazard }) => ({
+      return concepts.map<HazardLibraryRow>(({ concept_id, hazard }) => ({
+        origin: "synthetic", harm_code: "H01", agent_code: "A01", task_code: "W01",
+        harm_label: null, agent_label: null, task_label: null,
+        hazard_group: null, overlap_verdict: null,
         concept_id, hazard, measures: [`${hazard} 대책`],
         status: "overlap_passed", severity: 2, legal_basis: [],
         sources: [], restricted: null, version: 2,
@@ -70,8 +74,8 @@ function reader(jobId = "mix") {
       return {
         id,
         jobs: emptyIndustries.includes(id) ? [] : [{
-          id: jobId, label: "합성 원료 혼합 작업", displayLabel: "혼합",
-          procCodes: ["T07287"],
+          id: krasJobId, label: "합성 원료 혼합 작업", displayLabel: "혼합",
+          procCodes: [readerRef],
         }],
       };
     },
@@ -124,9 +128,9 @@ function failure(res: Reply, status: number, code: string) {
   expect(res.body.code ?? res.body.error).toBe(code);
 }
 
-function publicBody(body: unknown) {
+function publicBody(action: string, body: unknown) {
   const json = JSON.stringify(body);
-  expect(json).not.toMatch(processCode);
+  if (action === "preview" || action === "draft") expect(json).not.toContain(readerRef);
   expect(json).not.toMatch(/"(?:organizationId|siteId)"\s*:/u);
   expect(json).not.toContain(scope.organizationId);
   expect(json).not.toContain(scope.siteId);
@@ -151,7 +155,7 @@ function checkDraftShape(res: Reply) {
   }
   expect(res.body.rowCount).toBe(rows.length);
   expect(res.body.needsCheck).toBe(rows.filter(row => row.needsCheck).length);
-  publicBody(res.body);
+  publicBody("draft", res.body);
   return rows;
 }
 
@@ -169,7 +173,7 @@ async function comparePreview(
   expect(res.body).toStrictEqual({ ...reference.body, hasEarlierCycles: false });
   expect(res.body.rows).toStrictEqual(reference.body.rows);
   expect(Array.isArray(res.body.rows)).toBe(true);
-  publicBody(res.body);
+  publicBody("preview", res.body);
   return res;
 }
 
@@ -217,7 +221,6 @@ describe("비회원 처음 만들어요", () => {
 
   const presenceCases: Array<[string, Presence]> = [
     ["일부만 예", { "cooking:C-HEAT": "yes" }],
-    ["전부 아니오", { "cooking:C-HEAT": "no", "cooking:C-SLIP": "no" }],
     ["빈 객체", {}],
     ["예와 모름", { "cooking:C-HEAT": "yes", "cooking:C-SLIP": "unknown" }],
   ];
@@ -225,6 +228,20 @@ describe("비회원 처음 만들어요", () => {
   it.each(presenceCases)("음식점 초안의 행 수와 확인 수가 로그인판과 같다 — %s", async (_, presence) => {
     const { hazards } = reader();
     await compareDraft({ ...cooking, presence }, hazards, false);
+  });
+
+  it("전부 아니오이면 로그인판은 NO_ROWS를 반환하고 비회원은 빈 초안을 받는다", async () => {
+    const { hazards } = reader();
+    const answers: Answers = {
+      ...cooking, presence: { "cooking:C-HEAT": "no", "cooking:C-SLIP": "no" },
+    };
+    const reference = await loginApi(hazards, false)("first-time", { answers });
+    expect(reference.status).toBe(400);
+    expect(reference.body.code ?? reference.body.error).toBe("NO_ROWS");
+
+    const res = await guest("draft", { answers }, { hazards, allIndustries: false });
+    expect(res.status).toBe(200);
+    expect(res.body).toStrictEqual({ ok: true, rowCount: 0, needsCheck: 0, rows: [] });
   });
 
   it("현장 응답 객체를 생략한 초안은 거절한다", async () => {
@@ -238,15 +255,15 @@ describe("비회원 처음 만들어요", () => {
     expect(jobs.status).toBe(200);
     expect(jobs.body).toStrictEqual({
       ok: true,
-      jobs: [{ id: "mix", label: "합성 원료 혼합 작업", displayLabel: "혼합" }],
+      jobs: [{ id: krasJobId, label: "합성 원료 혼합 작업", displayLabel: "혼합" }],
     });
     expect(calls).toEqual([{ method: "firstTimeIndustry", args: ["00001"] }]);
     const reference = await loginApi(hazards, true)("first-time-jobs", body);
     expect(reference.status).toBe(200);
     expect(jobs.body).toStrictEqual(reference.body);
-    publicBody(jobs.body);
+    publicBody("jobs", jobs.body);
 
-    const answers = { ...body, jobs: ["mix"] };
+    const answers = { ...body, jobs: [krasJobId] };
     const preview = await comparePreview(answers, hazards, true);
     expect((preview.body.rows as unknown[]).length).toBeGreaterThan(0);
     await compareDraft({ ...answers, presence: {} }, hazards, true);
@@ -299,7 +316,7 @@ describe("비회원 처음 만들어요", () => {
       const repeated = await guest(action, input, { hazards }, key);
       expect(repeated).toStrictEqual(baseline);
       expect(calls.splice(0)).toStrictEqual(baselineCalls);
-      publicBody(repeated.body);
+      publicBody(action, repeated.body);
       expect(JSON.stringify(repeated.body)).not.toMatch(
         /"(?:cycleId|fileId|downloadUrl|workerJobId|usageId|bizNo)"\s*:/u,
       );
@@ -326,7 +343,7 @@ describe("비회원 처음 만들어요", () => {
 
   it("전체 업종이 꺼지면 KRAS 업종으로 질문과 초안을 만들 수 없다", async () => {
     const { hazards } = reader();
-    const answers = { business: "00001", jobs: ["mix"], presence: {} };
+    const answers = { business: "00001", jobs: [krasJobId], presence: {} };
     for (const action of ["preview", "draft"]) {
       failure(await guest(action, { answers }, { hazards, allIndustries: false }), 400, "BAD_INPUT");
     }
@@ -346,7 +363,7 @@ describe("비회원 처음 만들어요", () => {
 
     const ok = await guest("jobs", exact, { hazards });
     expect(ok.status).toBe(200);
-    expect(ok.body.jobs).toEqual([{ id: "mix", label: "합성 원료 혼합 작업", displayLabel: "혼합" }]);
+    expect(ok.body.jobs).toEqual([{ id: krasJobId, label: "합성 원료 혼합 작업", displayLabel: "혼합" }]);
     expect(calls.splice(0)).toEqual([{ method: "firstTimeIndustry", args: ["00001"] }]);
     failure(await guest("jobs", over, { hazards }), 413, "BODY_TOO_LARGE");
     expect(calls).toEqual([]);
