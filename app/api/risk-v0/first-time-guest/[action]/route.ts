@@ -42,8 +42,7 @@ async function handlePost(request: Request, context: Context, ip: string) {
   const budget = await enforcePublicJsonRequestBodyBudget(request, GUEST_MAX_BODY_BYTES, "요청 본문이 너무 큽니다.");
   if (!budget.ok) {
     if (budget.response.status === 413) return json(413, { ok: false, code: "BODY_TOO_LARGE" });
-    budget.response.headers.set("cache-control", "no-store");
-    return budget.response;
+    return json(budget.response.status, { ok: false, code: "BODY_NOT_RECEIVED", message: "요청을 다 받지 못했어요. 잠시 뒤에 다시 시도해 주세요." });
   }
   let body: unknown;
   try {

@@ -1,22 +1,23 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  markCategory, proposalCategories, proposalSummary,
+  proposalCategories, proposalSummary,
   type PreviewRow, type ProposalCategory, type ProposalMark
 } from "@/lib/risk-v0/first-time/proposal";
 import f from "./RiskFirstTimeFlow.module.css";
 
 type Marks = Record<string, ProposalMark>;
-type MarkControls = { marks: Marks; setMarks: Dispatch<SetStateAction<Marks>>; disabled: boolean };
+type MarkControls = { marks: Marks; onMark: (rows: PreviewRow[], mark: ProposalMark) => void; disabled: boolean };
 
-function CategoryCard({ category, initiallyOpen, marks, setMarks, disabled }: MarkControls & {
+function CategoryCard({ category, initiallyOpen, marks, onMark, disabled }: MarkControls & {
   category: ProposalCategory; initiallyOpen: boolean;
 }) {
   const [open, setOpen] = useState(initiallyOpen);
-  // Short previews group by concept ID. Use the corresponding question as the visible title.
-  const title = category.label.startsWith("C-") ? category.rows[0].question : category.label.replace(/^harm:/u, "");
-  const apply = (mark: ProposalMark) => setMarks(previous => markCategory(category, previous, mark));
+  // 긴 미리보기는 재해형태 이름(harmLabel)으로, 짧은 미리보기는 개념 ID 로 묶인다 — 개념 ID(C-·F- 등)는 화면에 내지 않고 그 질문 문구를 제목으로 쓴다.
+  const harmLabel = category.rows[0].harmLabel?.trim();
+  const title = harmLabel || (category.label.startsWith("harm:") ? category.label.slice("harm:".length) : category.rows[0].question);
+  const apply = (mark: ProposalMark) => onMark(category.rows, mark);
   return <section className={f.proposalCard}>
     <h4><button type="button" className={f.categoryTitle} aria-expanded={open} onClick={() => setOpen(!open)}>
       <span>{title} · {category.rows.length}개</span><span aria-hidden="true">{open ? "−" : "+"}</span>
@@ -28,9 +29,7 @@ function CategoryCard({ category, initiallyOpen, marks, setMarks, disabled }: Ma
       </div>
       {category.rows.map(row => {
         const mark = marks[row.key] ?? "suggested";
-        const toggle = (value: ProposalMark) => setMarks(previous => ({
-          ...previous, [row.key]: previous[row.key] === value ? "suggested" : value
-        }));
+        const toggle = (value: ProposalMark) => onMark([row], mark === value ? "suggested" : value);
         return <article className={f.proposalRow} key={row.key}>
           <small>{row.job} · {mark === "removed" ? "뺌" : mark === "present" ? "있어요" : "제안"}</small>
           <p>{row.hazard}</p>
@@ -45,7 +44,8 @@ function CategoryCard({ category, initiallyOpen, marks, setMarks, disabled }: Ma
   </section>;
 }
 
-export function RiskFirstTimeProposal({ rows, marks, setMarks, disabled, guest, onEditJobs, onQuestions, onCreate }: MarkControls & {
+export function RiskFirstTimeProposal({ rows, marks, onMark, fieldJobs, customJobs, disabled, guest, onEditJobs, onQuestions, onCreate }: MarkControls & {
+  fieldJobs: number; customJobs: number;
   rows: PreviewRow[]; guest?: boolean; onEditJobs: () => void; onQuestions: () => void; onCreate: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -59,15 +59,20 @@ export function RiskFirstTimeProposal({ rows, marks, setMarks, disabled, guest, 
   }, []);
   const categories = useMemo(() => proposalCategories(rows), [rows]);
   const { kept, needsCheck, removed } = proposalSummary(rows, marks);
+  const canCreate = kept + fieldJobs + customJobs > 0;
   return <div className={f.flow}>
     <h3 ref={heading} tabIndex={-1} className={f.question}>위험 {rows.length}개를 제안했어요.</h3>
     <p className={f.sub}>없는 것은 빼고, 있는 것은 표시해 주세요.</p>
-    <p className={f.checkSummary} aria-live="polite"><span>남긴 위험 {kept}개</span> · <span>현장 확인 {needsCheck}개</span> · <span>뺀 위험 {removed}개</span></p>
+    <p className={f.checkSummary} aria-live="polite"><span>남긴 위험 {kept}개</span> · <span>현장 확인 {needsCheck}개</span> · <span>뺀 위험 {removed}개</span>
+      {fieldJobs > 0 && <span> · 현장 확인할 일 {fieldJobs}개</span>}
+      {customJobs > 0 && <span> · 직접 적은 일 {customJobs}개(현장 확인)</span>}
+    </p>
     <button type="button" className={f.skip} onClick={onEditJobs} disabled={disabled}>일 고치기</button>
-    {categories.map((category, i) => <CategoryCard key={category.id} category={category} initiallyOpen={i < 3}
-      marks={marks} setMarks={setMarks} disabled={disabled} />)}
-    {!kept && <p className={f.sub} role="status">{rows.length ? "하나 이상 남겨 주세요." : "제안할 위험이 없어요. 일을 고치거나 질문으로 확인해 주세요."}</p>}
-    <button type="button" className={f.primary} onClick={onCreate} disabled={disabled || !kept}>{guest ? "평가표 초안 보기" : "평가표 만들기"}</button>
+    {categories.map((category, i) => <CategoryCard key={category.id} category={category}
+      initiallyOpen={i < 3 || category.rows.some(row => marks[row.key] === "present" || marks[row.key] === "removed")}
+      marks={marks} onMark={onMark} disabled={disabled} />)}
+    {!canCreate && <p className={f.sub} role="status">{rows.length ? "하나 이상 남겨 주세요." : "제안할 위험이 없어요. 일을 고치거나 질문으로 확인해 주세요."}</p>}
+    <button type="button" className={f.primary} onClick={onCreate} disabled={disabled || !canCreate}>{guest ? "평가표 초안 보기" : "평가표 만들기"}</button>
     <button type="button" className={f.skip} onClick={onQuestions} disabled={disabled}>질문으로 하나씩 확인하기</button>
   </div>;
 }

@@ -3,7 +3,7 @@ export const PROPOSAL_DIRECT_MAX_JOBS = 12;
 export function initialProposalJobs(options: readonly { id: string }[]) {
   return {
     jobs: options.map(option => option.id),
-    skipJobStep: options.length > 0 && options.length <= PROPOSAL_DIRECT_MAX_JOBS
+    skipJobStep: options.some(option => option.id !== "unlisted") && options.length <= PROPOSAL_DIRECT_MAX_JOBS
   };
 }
 

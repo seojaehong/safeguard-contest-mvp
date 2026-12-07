@@ -1,8 +1,11 @@
 "use client";
+// 「처음 만들어요」 — 쓰던 서식이 없는 사업장이 정해진 질문에 답해 평가표 초안을 만든다(음식점부터).
+// 위험마다 한 화면에 한 번 묻고, 여러 일에 걸친 위험은 「어느 일에서요?」로 고른다(261201 재홍님 결정).
+// 답은 선택지 코드만 서버로 간다. 위험요인·대책 문장은 라이브러리 원문, 위험성 수준은 사람이 정한다.
 import { useMemo, useState } from "react";
 import { FIRST_TIME_BUSINESSES, FIRST_TIME_JOBS, GUEST_JOB_LIMIT_MESSAGE, GUEST_MAX_JOBS } from "@/lib/risk-v0/first-time/choices";
 import { planQuestions, presenceFromGroupAnswers, type GroupAnswer, type Presence, type Question } from "@/lib/risk-v0/first-time/questions";
-import { initialProposalJobs, presenceFromProposal, type PreviewRow, type ProposalMark } from "@/lib/risk-v0/first-time/proposal";
+import { initialProposalJobs, type PreviewRow, type ProposalMark } from "@/lib/risk-v0/first-time/proposal";
 import { RiskFirstTimeProposal } from "./RiskFirstTimeProposal";
 import { IndustryPicker, JobPicker } from "./RiskFirstTimeIndustryPicker";
 import type { IndustryOption, JobOption } from "@/lib/risk-v0/first-time/industry-search";
@@ -29,6 +32,11 @@ const LOOKUP_FAIL: Record<string, string> = {
   mismatch: "조회 결과가 번호와 맞지 않아요. 직접 골라 주세요."
 };
 
+function questionChoice(question: Question, presence: Record<string, Presence>): Presence | undefined {
+  const first = presence[question.items[0].key];
+  return question.items.every(item => presence[item.key] === first) ? first : undefined;
+}
+
 type DetailPresence = "yes" | "no";
 
 function HarmDetails({ jobs, mode, initial, disabled, onConfirm }: {
@@ -51,9 +59,10 @@ function HarmDetails({ jobs, mode, initial, disabled, onConfirm }: {
       <summary>{job.name} · {job.rowCount}개</summary>
       {job.items.map(({ keys, text }) => {
         const saved = leaves[keys[0]];
+        const uniform = keys.every(key => leaves[key] === saved);
         return <label className={f.job} key={text}>
-          <input type="checkbox" checked={saved === mode} disabled={disabled} onChange={event => toggle(keys, event.target.checked)} />
-          <span>{text}{keys.length > 1 && ` · ${keys.length}개 항목`}{saved && <small>{PRESENCE_TEXT[saved]}</small>}</span>
+          <input type="checkbox" checked={uniform && saved === mode} disabled={disabled} onChange={event => toggle(keys, event.target.checked)} />
+          <span>{text}{keys.length > 1 && ` · ${keys.length}개 항목`}{!uniform ? <small>일부 확인</small> : saved && <small>{PRESENCE_TEXT[saved]}</small>}</span>
         </label>;
       })}
     </details>)}
@@ -73,7 +82,8 @@ async function guestApi<T>(method: string, action: string, body?: unknown): Prom
   });
   const result = await res.json().catch(() => ({}));
   if (!result || typeof result !== "object" || !Object.keys(result).length || !res.ok) {
-    throw new Error(result?.message || result?.error || "잠시 뒤에 다시 시도해 주세요");
+    // message 는 우리 문구, error 는 프레임워크·도우미 원문(영문)일 수 있어 화면에 내지 않는다
+    throw new Error(result?.message || "잠시 뒤에 다시 시도해 주세요");
   }
   return result;
 }
@@ -94,11 +104,11 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
   const [customConcept, setCustomConcept] = useState<string | null>(null);
   const industry = industries?.find(option => option.id === business);
   const [rows, setRows] = useState<PreviewRow[] | null>(null);
-  const [marks, setMarks] = useState<Record<string, ProposalMark>>({});
-  const [answers, setAnswers] = useState<Record<string, GroupAnswer>>({});
+  const [presence, setPresence] = useState<Record<string, Presence>>({});
   const [chooseKind, setChooseKind] = useState(false);
   const [detailMode, setDetailMode] = useState<DetailPresence | null>(null);
-  const [qIndex, setQIndex] = useState(0);
+  const [questionPath, setQuestionPath] = useState([{ index: 0, review: false }]);
+  const { index: qIndex, review } = questionPath[questionPath.length - 1];
   // 「있어요」를 누른 뒤 「어느 일에서요?」를 고르는 중인 묶음
   const [picking, setPicking] = useState<string[] | null>(null);
   const [done, setDone] = useState<{ cycleId: string; summary: string; rowCount: number; needsCheck: number; excluded: number; unreviewedCount?: number } | null>(null);
@@ -137,6 +147,11 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     setStep("business");
   };
 
+  function selectBusiness(id: string) {
+    if (business !== id) setPresence({});
+    setBusiness(id);
+  }
+
   const pickIndustry = (option: { id: string }) => guarded(async () => {
     const options = FIRST_TIME_BUSINESSES.some(item => item.id === option.id)
       ? [...FIRST_TIME_JOBS]
@@ -148,8 +163,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     if (exceedsGuestLimit) setNote(GUEST_JOB_LIMIT_MESSAGE);
     setCustomJob("");
     setCustomConcept(null);
-    setMarks({});
-    setBusiness(option.id);
+    selectBusiness(option.id);
     if (!initial.skipJobStep) {
       setStep("jobs");
       return;
@@ -178,8 +192,9 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     const res = await api<{ rows: PreviewRow[]; hasEarlierCycles?: boolean; customJobCandidates?: { concept: string; hazard: string }[] }>("POST", guest ? "preview" : "first-time-preview", { ...scope, answers: selected });
     setRows(res.rows);
     setEarlier(Boolean(res.hasEarlierCycles));
-    setAnswers({});
-    setQIndex(0);
+    const keys = new Set(res.rows.map(row => row.key));
+    setPresence(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => keys.has(key))));
+    setQuestionPath([{ index: 0, review: false }]);
     setChooseKind(false);
     setPicking(null);
     setDetailMode(null);
@@ -191,11 +206,14 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
 
   const loadPreview = () => guarded(() => preview(selection));
 
-  const create = (given: Record<string, GroupAnswer> = answers) =>
+  const create = () =>
     guarded(async () => {
       if (!business) return;
-      const finalAnswers = { ...selection, ...(customConcept ? { customConcept } : {}), presence: step === "proposal"
-        ? presenceFromProposal(rows ?? [], marks) : presenceFromGroupAnswers(questions, given) };
+      // Long questions send only explicitly confirmed leaves. Deferred rows stay in
+      // the local answers for navigation and remain omitted in the existing wire format.
+      const submitted = questions[0]?.jobs
+        ? Object.fromEntries(Object.entries(presence).filter(([, value]) => value !== "unknown")) : presence;
+      const finalAnswers = { ...selection, ...(customConcept ? { customConcept } : {}), presence: submitted };
       if (guest) {
         const draft = await api<{ rows: DraftRow[] }>("POST", "draft", { answers: finalAnswers });
         setDraftRows(draft.rows);
@@ -220,14 +238,56 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     if (chooseKind) setChooseKind(false);
     else if (detailMode) setDetailMode(null);
     else if (picking) setPicking(null);
-    else if (qIndex > 0) setQIndex((i) => Math.min(i, questions.length) - 1);
-    else setStep(rows?.length || !customJob.trim() ? "proposal" : "similar");
+    else if (questionPath.length > 1) setQuestionPath(path => path.slice(0, -1));
+    else setStep("proposal");
   };
 
   const questions = useMemo(() => planQuestions(rows ?? []), [rows]);
-  const current = qIndex < questions.length ? questions[qIndex] : null;
-  const answered = questions.filter((q) => answers[q.group]).length;
+  const group = questions[qIndex];
+  const pendingItems = group?.items.filter(item => presence[item.key] === undefined);
+  // A short question applies its answer to every displayed row. Ask only about outstanding rows
+  // on the forward path. Opening a question from review explicitly edits the whole group.
+  const current = !review && group && !group.jobs && pendingItems?.length
+    ? { ...group, items: pendingItems } : group;
+  const isAnswered = (q: Question) => q.items.every(item => presence[item.key] !== undefined);
+  const answered = questions.filter(isAnswered).length;
+  const nextUnanswered = (start: number) => {
+    const index = questions.findIndex((q, i) => i >= start && !isAnswered(q));
+    return index < 0 ? questions.length : index;
+  };
+  const goToQuestion = (index: number, review = false) => setQuestionPath(path => [...path, { index, review }]);
+  const advance = () => goToQuestion(nextUnanswered(qIndex + 1));
 
+  const marks: Record<string, ProposalMark> = {};
+  for (const [key, value] of Object.entries(presence)) {
+    if (value !== "unknown") marks[key] = value === "yes" ? "present" : "removed";
+  }
+  const onMark = (changed: PreviewRow[], mark: ProposalMark) => setPresence(previous => {
+    const next = { ...previous };
+    for (const row of changed) {
+      if (mark === "suggested") delete next[row.key];
+      else next[row.key] = mark === "present" ? "yes" : "no";
+    }
+    return next;
+  });
+  const offeredJobs = new Set(rows?.map(row => row.key.split(":", 1)[0]));
+  const fieldJobs = jobs.filter(id => !offeredJobs.has(id)).length;
+  const leaves: Record<string, DetailPresence> = {};
+  for (const item of current?.items ?? []) {
+    const value = presence[item.key];
+    if (value === "yes" || value === "no") leaves[item.key] = value;
+  }
+  const currentChoice = current && questionChoice(current, presence);
+  const saveAnswer = (value: GroupAnswer) => {
+    if (!current) return;
+    const changed = presenceFromGroupAnswers([current], { [current.group]: value });
+    setPresence(previous => {
+      const next = { ...previous };
+      for (const { key } of current.items) next[key] = changed[key] ?? "unknown";
+      return next;
+    });
+    advance();
+  };
   const answer = (p: Presence) => {
     if (!current) return;
     if (current.jobs && p !== "unknown") {
@@ -235,17 +295,15 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
       return;
     }
     if (p === "yes" && current.items.length > 1) {
-      setPicking(answers[current.group]?.keys ?? current.items.map((i) => i.key));
+      setPicking(current.items.filter(item => presence[item.key] !== "no").map(item => item.key));
       return;
     }
-    setAnswers((all) => ({ ...all, [current.group]: { presence: p } }));
-    setQIndex((i) => i + 1);
+    saveAnswer({ presence: p, leaves: current.jobs ? leaves : undefined });
   };
   const confirmPick = () => {
     if (!current || !picking) return;
-    setAnswers((all) => ({ ...all, [current.group]: { presence: "yes", keys: picking } }));
+    saveAnswer({ presence: "yes", keys: picking });
     setPicking(null);
-    setQIndex((i) => i + 1);
   };
 
   return (
@@ -288,7 +346,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
           <h3>어떤 음식점인가요?</h3>
           <div className={styles.bar}>
             {FIRST_TIME_BUSINESSES.map((b) => (
-              <button key={b.id} type="button" aria-pressed={business === b.id} onClick={() => setBusiness(b.id)} disabled={disabled}>{b.label}</button>
+              <button key={b.id} type="button" aria-pressed={business === b.id} onClick={() => selectBusiness(b.id)} disabled={disabled}>{b.label}</button>
             ))}
           </div>
           <p className={styles.muted}>음식점이 아니면 지금은 「쓰던 서식이 있어요」로 올려 점검받을 수 있어요.</p>
@@ -301,6 +359,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
 
       {step === "jobs" && industry ? <JobPicker industry={industry} options={jobOptions} selected={jobs} onChange={ids => updateSelection(ids, customJob)}
         customJob={customJob} onCustom={name => updateSelection(jobs, name)} disabled={disabled}
+        maxSelectable={guest ? GUEST_MAX_JOBS : undefined}
         onNext={loadPreview} onBack={() => setStep("business")} /> : null}
       {step === "jobs" && !industries ? (
         <div>
@@ -335,13 +394,13 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
             {item.hazard}</button>)}
         </div>
         {!candidates.length && <p className={f.sub}>비슷한 위험을 찾지 못했어요. 그대로 다음으로 가세요.</p>}
-        <button type="button" className={f.primary} disabled={disabled} onClick={() => setStep(rows?.length ? "proposal" : "presence")}>다음</button>
+        <button type="button" className={f.primary} disabled={disabled} onClick={() => setStep("proposal")}>다음</button>
         <button type="button" className={f.skip} disabled={disabled} onClick={() => setStep("jobs")}>이전</button>
       </div>}
 
       {step === "proposal" && rows && !chooseKind && !done && !draftRows && (
-        <RiskFirstTimeProposal rows={rows} marks={marks} setMarks={setMarks} disabled={disabled} guest={guest}
-          onEditJobs={() => setStep("jobs")} onQuestions={() => setStep("presence")}
+        <RiskFirstTimeProposal rows={rows} marks={marks} onMark={onMark} fieldJobs={fieldJobs} customJobs={selection.customJob ? 1 : 0} disabled={disabled} guest={guest}
+          onEditJobs={() => setStep("jobs")} onQuestions={() => { setQuestionPath([{ index: nextUnanswered(0), review: false }]); setStep("presence"); }}
           onCreate={() => earlier ? setChooseKind(true) : void create()} />
       )}
 
@@ -364,7 +423,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
               <p className={f.sub}>{current.items.map((i) => i.job).join(" · ")}에서 나올 수 있어요. {industries ? "우리 현장에도 있나요?" : "우리 가게에도 있나요?"}</p>}
               <div className={f.rows} role="group" aria-label={current.text}>
                 {(Object.keys(PRESENCE_TEXT) as Presence[]).map((p) => (
-                  <button key={p} type="button" className={f.row} aria-pressed={answers[current.group]?.presence === p} onClick={() => answer(p)} disabled={disabled}>
+                  <button key={p} type="button" className={f.row} aria-pressed={currentChoice === p} onClick={() => answer(p)} disabled={disabled}>
                     <span>
                       {PRESENCE_TEXT[p]}
                       {p === "unknown" ? <small>평가표에 넣고 {industries ? "현장" : "가게"}에서 확인할 곳으로 알려 드려요</small> : null}
@@ -373,22 +432,19 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
                 ))}
               </div>
               {industries ? <button type="button" className={f.skip} disabled={disabled} onClick={() => {
-                const answeredBefore = Object.fromEntries(questions.slice(0, qIndex).filter(q => answers[q.group]).map(q => [q.group, answers[q.group]]));
-                setAnswers(answeredBefore);
                 if (earlier) setChooseKind(true);
-                else void create(answeredBefore);
+                else void create();
               }}>{guest ? "남은 질문은 모르겠어요로 두고 초안 보기" : "남은 질문은 모르겠어요로 두고 바로 만들기"}</button> :
-              <button type="button" className={f.skip} onClick={() => setQIndex(questions.length)} disabled={disabled}>
+              <button type="button" className={f.skip} onClick={() => goToQuestion(questions.length)} disabled={disabled}>
                 남은 {questions.length - qIndex}개는 「모르겠어요」로 두고 넘어가기
               </button>}
             </div>
           ) : null}
 
           {current?.jobs && detailMode && <HarmDetails key={current.group} jobs={current.jobs} mode={detailMode}
-            initial={answers[current.group]?.leaves} disabled={disabled} onConfirm={leaves => {
-              setAnswers(all => ({ ...all, [current.group]: { presence: detailMode, leaves } }));
+            initial={leaves} disabled={disabled} onConfirm={selected => {
+              saveAnswer({ presence: detailMode, leaves: selected });
               setDetailMode(null);
-              setQIndex(i => i + 1);
             }} />}
 
           {current && picking ? (
@@ -418,18 +474,17 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
               {chooseKind ? <p className={f.question}>이번에는 어떤 평가인가요?</p> : <>
               <p className={f.question}>{industries && !questions.length ? "현장에서 확인할 일로 남겨요" : "답을 한눈에 볼까요?"}</p>
               <p className={f.sub}>{industries ? (questions.length ? "답을 눌러 고칠 수 있어요. 답하지 않은 위험은 현장에서 확인해 주세요." : "준비된 질문이 없어도 평가표를 만들고 나중에 고칠 수 있어요.") : "줄을 누르면 그 질문으로 가서 고칠 수 있어요. 답하지 않은 위험은 「모르겠어요」로 넣고, 가게에서 확인할 곳으로 알려 드려요."}</p>
-              {questions[0]?.jobs && <p className={f.sub}>답을 보류해 현장에서 확인할 위험 {rows.length - Object.keys(presenceFromGroupAnswers(questions, answers)).length}개</p>}
+              {questions[0]?.jobs && <p className={f.sub}>답을 보류해 현장에서 확인할 위험 {rows.length - Object.keys(marks).length}개</p>}
               <div className={f.rows} data-testid="first-time-review">
                 {questions.map((q, i) => {
-                  const a = answers[q.group];
-                  const confirmed = Object.values(a?.leaves ?? {});
-                  const label = q.jobs
-                    ? `있어요 ${confirmed.filter(v => v === "yes").length}개 · 없어요 ${confirmed.filter(v => v === "no").length}개 · 현장 확인 ${q.items.length - confirmed.length}개`
-                    : !a ? "답 안 함" : a.presence === "yes" && a.keys && a.keys.length < q.items.length && a.keys.length > 0
-                    ? `있어요 · ${q.items.filter((it) => a.keys?.includes(it.key)).map((it) => it.job).join(", ")}`
-                    : PRESENCE_TEXT[a.presence];
+                  const choice = questionChoice(q, presence);
+                  const yes = q.items.filter(item => presence[item.key] === "yes");
+                  const no = q.items.filter(item => presence[item.key] === "no");
+                  const label = !q.jobs && choice ? PRESENCE_TEXT[choice]
+                    : !q.jobs && !yes.length && !no.length ? "답 안 함"
+                    : `있어요 ${yes.length}개 · 없어요 ${no.length}개 · 현장 확인 ${q.items.length - yes.length - no.length}개`;
                   return (
-                    <button key={q.group} type="button" className={f.row} aria-pressed={false} onClick={() => setQIndex(i)} disabled={disabled}>
+                    <button key={q.group} type="button" className={f.row} aria-pressed={false} onClick={() => goToQuestion(i, true)} disabled={disabled}>
                       <span>
                         {q.text}
                         <small>{label}</small>

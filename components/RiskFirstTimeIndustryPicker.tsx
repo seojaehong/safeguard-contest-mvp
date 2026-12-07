@@ -48,19 +48,22 @@ export function IndustryPicker({ options, hint, disabled, onPick, onBack }: {
   </div>;
 }
 
-export function JobPicker({ industry, options, selected, onChange, customJob, onCustom, onNext, onBack, disabled }: {
+export function JobPicker({ industry, options, selected, onChange, customJob, onCustom, onNext, onBack, disabled, maxSelectable }: {
   industry: IndustryOption; options: JobOption[]; selected: string[]; onChange: (ids: string[]) => void;
   customJob: string; onCustom: (name: string) => void; onNext: () => void; onBack: () => void; disabled: boolean;
+  /** 비회원 일 상한 — 상한까지 찼으면 「다 해요」 대신 「선택 풀기」를 보인다 */
+  maxSelectable?: number;
 }) {
   const [query, setQuery] = useState("");
-  const [editing, setEditing] = useState(!options.length || Boolean(customJob));
-  const allSelected = options.length > 0 && selected.length === options.length;
+  const noListedJobs = options.every(job => job.id === "unlisted");
+  const [editing, setEditing] = useState(noListedJobs || Boolean(customJob));
+  const allSelected = options.length > 0 && selected.length >= Math.min(options.length, maxSelectable ?? options.length);
   const visible = options.filter(job => job.label.replace(/\s/gu, "").includes(query.replace(/\s/gu, "")));
   return <div className={f.flow}>
     <PickerProgress step={2} onBack={onBack} disabled={disabled} />
     <p className={f.count}>고른 업종 · {industryName(industry)}</p>
     <h3 className={f.question}>어떤 일을 하나요?</h3>
-    {options.length > 0 && <p className={f.sub}>우리 사업장에서 안 하는 일은 빼 주세요.</p>}
+    <p className={f.sub}>{noListedJobs ? "준비된 일 목록이 없어요. 현장에서 하는 일을 아래에 직접 적어 주세요." : "우리 사업장에서 안 하는 일은 빼 주세요."}</p>
     {options.length > 15 && <label className={styles.field}><span>하는 일 검색</span>
       <input type="search" value={query} onChange={e => setQuery(e.target.value)} disabled={disabled} /></label>}
     <div className={f.selection}><span aria-live="polite">고른 일 {selected.length + (customJob.trim() ? 1 : 0)}개</span>

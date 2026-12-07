@@ -803,7 +803,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
           </div>
           {entryChoice === "new" ? (
             <p className={styles.notice} role="status">
-              {industries ? "로그인하면 업종을 고르고 평가표 초안을 만들 수 있어요." : "로그인하면 음식점 종류를 고르고 평가표 초안을 볼 수 있어요."} <a href={loginHref}>로그인</a>
+              {industries ? "로그인하면 업종을 고르고 평가표 초안을 만들 수 있어요." : "로그인하면 음식점 종류를 고르고 바로 평가표 초안을 만들 수 있어요."} <a href={loginHref}>로그인</a>
             </p>
           ) : null}
           <RiskSampleTrial loginHref={loginHref} />
