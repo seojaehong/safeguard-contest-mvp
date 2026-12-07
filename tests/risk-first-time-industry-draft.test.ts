@@ -41,11 +41,12 @@ it("음식점 판정 64쌍의 내용과 순서를 그대로 유지한다", () =>
   expect(createHash("sha256").update(bytes).digest("hex")).toBe("4a7001d0485456552e9f574958362b8923087abcfe488ebc9337efd5cdcf79e5");
 });
 
-it("아스트라 단독 판정 문장과 원문 법 근거를 쓰고 라이브러리 중대성으로 추천한다", () => {
+it("재심에서 유지한 아스트라 문장과 원문 법 근거를 쓰고 라이브러리 중대성으로 추천한다", () => {
   const job = "T00887", concept = "C-COLLISION-ENVIRONMENT-MATERIAL_HANDLING";
   const def = { id: "50001", jobs: [{ id: job, label: "접수/신청", procCodes: [job] }] };
   expect(lookupFitPair(def, job, concept)).toMatchObject({
-    fit: false, review: "astra-only", judgedBy: "gpt-6.2-astra", judgedAt: "2026-12-06"
+    fit: false, review: "tiebreak", judgedBy: "gpt-6.2-astra", judgedAt: "2026-12-06",
+    tiebreak: { decision: "keep_astra", judgedBy: "gpt-6.2-astra", judgedAt: "2026-12-07" }
   });
   for (const severity of [2, 4]) {
     const [row] = buildFirstTimeDraft({ business: def.id, jobs: [], presence: { [`${job}:${concept}`]: "yes" } },

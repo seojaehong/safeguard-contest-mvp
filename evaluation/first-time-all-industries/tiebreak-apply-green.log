@@ -1,0 +1,12 @@
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-ft-apply
+
+ ✓ tests/first-time-fit-tiebreak-apply.test.ts > 다섯 재심 결정·솔 원문 복귀·직접 대응 후보를 반영하고 재실행해도 같다 1576ms
+ ✓ tests/first-time-fit-tiebreak-apply.test.ts > unknown key가 마지막 조각에 있으면 판정표와 사람 검토 목록을 모두 보존한다 376ms
+ ✓ tests/first-time-fit-tiebreak-apply.test.ts > version mismatch가 마지막 조각에 있으면 판정표와 사람 검토 목록을 모두 보존한다 332ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  11:03:30
+   Duration  4.06s (transform 76ms, setup 0ms, import 107ms, tests 2.29s, environment 0ms)
+

@@ -1,0 +1,93 @@
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-ft-apply
+
+ ✓ tests/first-time-fit-batches.test.ts > 사본의 282개 소분류와 공정별 쌍을 정확히 한 묶음으로 나눈다 1729ms
+ ✓ tests/first-time-fit-batches.test.ts > 서비스 1차 판정을 두 번 반영하면 파일 바이트가 같다 6964ms
+ × tests/first-time-fit-batches.test.ts > 실제 사본으로 재생성하면 판정된 쌍이 제외되고 재실행 순서가 같다 50511ms
+   → Test timed out in 30000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ✓ tests/first-time-fit-batches.test.ts > 키 순서가 다른 판정을 병합하고 low·불일치만 HTML에 남긴다 2177ms
+ ✓ tests/first-time-fit-batches.test.ts > 여러 건설업 조각을 함께 반영하고 실패한 입력은 원본을 보존한다 3001ms
+ ✓ tests/first-time-fit-batches.test.ts > 기존 서비스 독립 판정 1,615쌍을 병합하면 보관된 판정과 일치한다 618ms
+ ✓ tests/risk-first-time-industry-draft.test.ts > 고정 표본으로 비교한 구판 음식점 전체 행 > korean 행 순서, 필드, 질문, 추천 이유, 출처가 구판과 바이트 단위로 같다 5ms
+ ✓ tests/risk-first-time-industry-draft.test.ts > 고정 표본으로 비교한 구판 음식점 전체 행 > chinese 행 순서, 필드, 질문, 추천 이유, 출처가 구판과 바이트 단위로 같다 1ms
+ ✓ tests/risk-first-time-industry-draft.test.ts > 고정 표본으로 비교한 구판 음식점 전체 행 > other 행 순서, 필드, 질문, 추천 이유, 출처가 구판과 바이트 단위로 같다 1ms
+ ✓ tests/risk-first-time-industry-draft.test.ts > 음식점 판정 64쌍의 내용과 순서를 그대로 유지한다 1ms
+ ✓ tests/risk-first-time-industry-draft.test.ts > 재심에서 유지한 아스트라 문장과 원문 법 근거를 쓰고 라이브러리 중대성으로 추천한다 3ms
+ ✓ tests/risk-first-time-industry-draft.test.ts > 두 모델이 적합으로 검수한 쌍은 원문과 추천값을 쓴다 1ms
+ ✓ tests/risk-first-time-industry-draft.test.ts > 같은 개념의 검수 여부가 공정마다 달라도 같은 중립 질문을 쓰고 관련 사물·일을 구분한다 1ms
+ ✓ tests/risk-first-time-industry-draft.test.ts > 91002의 검수한 음식점 공정과 개념만 기존 판정을 재사용한다 1ms
+ ✓ tests/risk-first-time-industry-draft.test.ts > 서비스업의 미판정 개념마다 확인 행을 남기고 원문의 대책·법·추천값을 보류한다 2ms
+ ✓ tests/first-time-fit-tiebreak-apply.test.ts > 다섯 재심 결정·솔 원문 복귀·직접 대응 후보를 반영하고 재실행해도 같다 888ms
+ ✓ tests/first-time-fit-tiebreak-apply.test.ts > unknown key가 마지막 조각에 있으면 판정표와 사람 검토 목록을 모두 보존한다 592ms
+ ✓ tests/first-time-fit-tiebreak-apply.test.ts > version mismatch가 마지막 조각에 있으면 판정표와 사람 검토 목록을 모두 보존한다 448ms
+ ✓ tests/risk-first-time-restaurant-sentences.test.ts > 음식점 전용 문장 — 「현장에서 확인」 4쌍 > 4쌍은 표에 음식점 문장(위험요인·대책 3개·중대성)을 가진다 9ms
+ ✓ tests/risk-first-time-restaurant-sentences.test.ts > 음식점 전용 문장 — 「현장에서 확인」 4쌍 > 초안에서 라이브러리 원문 대신 음식점 문장을 싣고, 현장 확인 행이 아니며, 추천값이 들어간다 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/first-time-fit-batches.test.ts > 실제 사본으로 재생성하면 판정된 쌍이 제외되고 재실행 순서가 같다
+Error: Test timed out in 30000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/first-time-fit-batches.test.ts:91:21
+     89|
+     90| const snapshot = process.env.FIRST_TIME_FIT_SNAPSHOT;
+     91| it.skipIf(!snapshot)("실제 사본으로 재생성하면 판정된 쌍이 제외되고 재실행 순서가 같다", () => {
+       |                     ^
+     92|   const out = temp();
+     93|   const generate = (batch: string, chunk = "1500") => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 3 passed (4)
+      Tests  1 failed | 19 passed (20)
+   Start at  11:09:54
+   Duration  104.00s (transform 19.27s, setup 0ms, import 32.65s, tests 66.97s, environment 3ms)
+
+--- Single-file retry of actual snapshot queue regeneration ---
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-ft-apply
+
+ ↓ tests/first-time-fit-batches.test.ts > 사본의 282개 소분류와 공정별 쌍을 정확히 한 묶음으로 나눈다
+ ↓ tests/first-time-fit-batches.test.ts > 서비스 1차 판정을 두 번 반영하면 파일 바이트가 같다
+ ✓ tests/first-time-fit-batches.test.ts > 실제 사본으로 재생성하면 판정된 쌍이 제외되고 재실행 순서가 같다 16315ms
+ ↓ tests/first-time-fit-batches.test.ts > 키 순서가 다른 판정을 병합하고 low·불일치만 HTML에 남긴다
+ ↓ tests/first-time-fit-batches.test.ts > 여러 건설업 조각을 함께 반영하고 실패한 입력은 원본을 보존한다
+ ↓ tests/first-time-fit-batches.test.ts > 기존 서비스 독립 판정 1,615쌍을 병합하면 보관된 판정과 일치한다
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 5 skipped (6)
+   Start at  11:41:37
+   Duration  16.98s (transform 267ms, setup 0ms, import 331ms, tests 16.32s, environment 0ms)
+
+--- Final related files, sequential, default test timeouts ---
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/safeclaw-ft-apply
+
+ ✓ tests/first-time-fit-batches.test.ts > 사본의 282개 소분류와 공정별 쌍을 정확히 한 묶음으로 나눈다 721ms
+ ✓ tests/first-time-fit-batches.test.ts > 서비스 1차 판정을 두 번 반영하면 파일 바이트가 같다 1842ms
+ ✓ tests/first-time-fit-batches.test.ts > 실제 사본으로 재생성하면 판정된 쌍이 제외되고 재실행 순서가 같다 16471ms
+ ✓ tests/first-time-fit-batches.test.ts > 키 순서가 다른 판정을 병합하고 low·불일치만 HTML에 남긴다 761ms
+ ✓ tests/first-time-fit-batches.test.ts > 여러 건설업 조각을 함께 반영하고 실패한 입력은 원본을 보존한다 980ms
+ ✓ tests/first-time-fit-batches.test.ts > 기존 서비스 독립 판정 1,615쌍을 병합하면 보관된 판정과 일치한다 316ms
+ ✓ tests/risk-first-time-industry-draft.test.ts > 고정 표본으로 비교한 구판 음식점 전체 행 > korean 행 순서, 필드, 질문, 추천 이유, 출처가 구판과 바이트 단위로 같다 5ms
+ ✓ tests/risk-first-time-industry-draft.test.ts > 고정 표본으로 비교한 구판 음식점 전체 행 > chinese 행 순서, 필드, 질문, 추천 이유, 출처가 구판과 바이트 단위로 같다 1ms
+ ✓ tests/risk-first-time-industry-draft.test.ts > 고정 표본으로 비교한 구판 음식점 전체 행 > other 행 순서, 필드, 질문, 추천 이유, 출처가 구판과 바이트 단위로 같다 1ms
+ ✓ tests/risk-first-time-industry-draft.test.ts > 음식점 판정 64쌍의 내용과 순서를 그대로 유지한다 2ms
+ ✓ tests/risk-first-time-industry-draft.test.ts > 재심에서 유지한 아스트라 문장과 원문 법 근거를 쓰고 라이브러리 중대성으로 추천한다 3ms
+ ✓ tests/risk-first-time-industry-draft.test.ts > 두 모델이 적합으로 검수한 쌍은 원문과 추천값을 쓴다 1ms
+ ✓ tests/risk-first-time-industry-draft.test.ts > 같은 개념의 검수 여부가 공정마다 달라도 같은 중립 질문을 쓰고 관련 사물·일을 구분한다 1ms
+ ✓ tests/risk-first-time-industry-draft.test.ts > 91002의 검수한 음식점 공정과 개념만 기존 판정을 재사용한다 1ms
+ ✓ tests/risk-first-time-industry-draft.test.ts > 서비스업의 미판정 개념마다 확인 행을 남기고 원문의 대책·법·추천값을 보류한다 2ms
+ ✓ tests/first-time-fit-tiebreak-apply.test.ts > 다섯 재심 결정·솔 원문 복귀·직접 대응 후보를 반영하고 재실행해도 같다 320ms
+ ✓ tests/first-time-fit-tiebreak-apply.test.ts > unknown key가 마지막 조각에 있으면 판정표와 사람 검토 목록을 모두 보존한다 148ms
+ ✓ tests/first-time-fit-tiebreak-apply.test.ts > version mismatch가 마지막 조각에 있으면 판정표와 사람 검토 목록을 모두 보존한다 152ms
+ ✓ tests/risk-first-time-restaurant-sentences.test.ts > 음식점 전용 문장 — 「현장에서 확인」 4쌍 > 4쌍은 표에 음식점 문장(위험요인·대책 3개·중대성)을 가진다 8ms
+ ✓ tests/risk-first-time-restaurant-sentences.test.ts > 음식점 전용 문장 — 「현장에서 확인」 4쌍 > 초안에서 라이브러리 원문 대신 음식점 문장을 싣고, 현장 확인 행이 아니며, 추천값이 들어간다 4ms
+
+ Test Files  4 passed (4)
+      Tests  20 passed (20)
+   Start at  11:42:19
+   Duration  35.18s (transform 6.27s, setup 0ms, import 12.04s, tests 21.75s, environment 1ms)
+
