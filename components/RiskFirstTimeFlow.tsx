@@ -1,10 +1,9 @@
 "use client";
-// 「처음 만들어요」 — 쓰던 서식이 없는 사업장이 정해진 질문에 답해 평가표 초안을 만든다(음식점부터).
-// 위험마다 한 화면에 한 번 묻고, 여러 일에 걸친 위험은 「어느 일에서요?」로 고른다(261201 재홍님 결정).
-// 답은 선택지 코드만 서버로 간다. 위험요인·대책 문장은 라이브러리 원문, 위험성 수준은 사람이 정한다.
 import { useMemo, useState } from "react";
 import { FIRST_TIME_BUSINESSES, FIRST_TIME_JOBS, GUEST_JOB_LIMIT_MESSAGE, GUEST_MAX_JOBS } from "@/lib/risk-v0/first-time/choices";
-import { planQuestions, presenceFromGroupAnswers, type GroupAnswer, type Presence, type Question, type QuestionRow } from "@/lib/risk-v0/first-time/questions";
+import { planQuestions, presenceFromGroupAnswers, type GroupAnswer, type Presence, type Question } from "@/lib/risk-v0/first-time/questions";
+import { initialProposalJobs, presenceFromProposal, type PreviewRow, type ProposalMark } from "@/lib/risk-v0/first-time/proposal";
+import { RiskFirstTimeProposal } from "./RiskFirstTimeProposal";
 import { IndustryPicker, JobPicker } from "./RiskFirstTimeIndustryPicker";
 import type { IndustryOption, JobOption } from "@/lib/risk-v0/first-time/industry-search";
 import styles from "./RiskLedgerWorkspace.module.css";
@@ -13,8 +12,8 @@ import f from "./RiskFirstTimeFlow.module.css";
 type Scope = { organizationId: string; siteId: string };
 type Api = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 type Workplace = { name: string; address: string; headcount: number | null; band: "under5" | "5to49" | "50plus" | "unknown"; restaurant: boolean; industry: string | null };
-type PreviewRow = QuestionRow;
-type Step = "biz" | "business" | "jobs" | "similar" | "presence";
+type Selection = { business: string | null; jobs: string[]; customJob?: string; customOnly?: true };
+type Step = "biz" | "business" | "jobs" | "similar" | "proposal" | "presence";
 
 const BAND_TEXT: Record<Workplace["band"], string> = {
   under5: "5명 미만",
@@ -95,6 +94,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
   const [customConcept, setCustomConcept] = useState<string | null>(null);
   const industry = industries?.find(option => option.id === business);
   const [rows, setRows] = useState<PreviewRow[] | null>(null);
+  const [marks, setMarks] = useState<Record<string, ProposalMark>>({});
   const [answers, setAnswers] = useState<Record<string, GroupAnswer>>({});
   const [chooseKind, setChooseKind] = useState(false);
   const [detailMode, setDetailMode] = useState<DetailPresence | null>(null);
@@ -137,16 +137,24 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     setStep("business");
   };
 
-  const pickIndustry = (option: IndustryOption) => guarded(async () => {
-    if (business !== option.id) {
-      const res = await api<{ jobs: JobOption[] }>("POST", guest ? "jobs" : "first-time-jobs", { ...scope, business: option.id });
-      setJobOptions(res.jobs);
-      setJobs([]);
-      setCustomJob("");
-      setCustomConcept(null);
-      setBusiness(option.id);
+  const pickIndustry = (option: { id: string }) => guarded(async () => {
+    const options = FIRST_TIME_BUSINESSES.some(item => item.id === option.id)
+      ? [...FIRST_TIME_JOBS]
+      : (await api<{ jobs: JobOption[] }>("POST", guest ? "jobs" : "first-time-jobs", { ...scope, business: option.id })).jobs;
+    const initial = initialProposalJobs(options);
+    setJobOptions(options);
+    const exceedsGuestLimit = guest && initial.jobs.length > GUEST_MAX_JOBS;
+    setJobs(exceedsGuestLimit ? initial.jobs.slice(0, GUEST_MAX_JOBS) : initial.jobs);
+    if (exceedsGuestLimit) setNote(GUEST_JOB_LIMIT_MESSAGE);
+    setCustomJob("");
+    setCustomConcept(null);
+    setMarks({});
+    setBusiness(option.id);
+    if (!initial.skipJobStep) {
+      setStep("jobs");
+      return;
     }
-    setStep("jobs");
+    await preview({ business: option.id, jobs: initial.jobs });
   });
 
   function updateSelection(ids: string[], name: string) {
@@ -162,31 +170,32 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     }
   }
 
-  const selection = { business, jobs, ...(industries && customJob.trim() ? {
+  const selection: Selection = { business, jobs, ...(industries && customJob.trim() ? {
     customJob: customJob.trim(), ...(jobs.length ? {} : { customOnly: true })
   } : {}) };
 
-  const loadPreview = () =>
-    guarded(async () => {
-      if (!business) return;
-      const res = await api<{ rows: PreviewRow[]; hasEarlierCycles?: boolean; customJobCandidates?: { concept: string; hazard: string }[] }>("POST", guest ? "preview" : "first-time-preview", { ...scope, answers: selection });
-      setRows(res.rows);
-      setEarlier(Boolean(res.hasEarlierCycles));
-      setAnswers({});
-      setQIndex(0);
-      setChooseKind(false);
-      setPicking(null);
-      setDetailMode(null);
-      const similar = res.customJobCandidates?.slice(0, 5) ?? [];
-      setCandidates(similar);
-      setCustomConcept(id => similar.some(item => item.concept === id) ? id : null);
-      setStep(industries && customJob.trim() ? "similar" : "presence");
-    });
+  async function preview(selected: Selection) {
+    const res = await api<{ rows: PreviewRow[]; hasEarlierCycles?: boolean; customJobCandidates?: { concept: string; hazard: string }[] }>("POST", guest ? "preview" : "first-time-preview", { ...scope, answers: selected });
+    setRows(res.rows);
+    setEarlier(Boolean(res.hasEarlierCycles));
+    setAnswers({});
+    setQIndex(0);
+    setChooseKind(false);
+    setPicking(null);
+    setDetailMode(null);
+    const similar = res.customJobCandidates?.slice(0, 5) ?? [];
+    setCandidates(similar);
+    setCustomConcept(id => similar.some(item => item.concept === id) ? id : null);
+    setStep(selected.customJob ? "similar" : "proposal");
+  }
+
+  const loadPreview = () => guarded(() => preview(selection));
 
   const create = (given: Record<string, GroupAnswer> = answers) =>
     guarded(async () => {
       if (!business) return;
-      const finalAnswers = { ...selection, ...(customConcept ? { customConcept } : {}), presence: presenceFromGroupAnswers(questions, given) };
+      const finalAnswers = { ...selection, ...(customConcept ? { customConcept } : {}), presence: step === "proposal"
+        ? presenceFromProposal(rows ?? [], marks) : presenceFromGroupAnswers(questions, given) };
       if (guest) {
         const draft = await api<{ rows: DraftRow[] }>("POST", "draft", { answers: finalAnswers });
         setDraftRows(draft.rows);
@@ -212,7 +221,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     else if (detailMode) setDetailMode(null);
     else if (picking) setPicking(null);
     else if (qIndex > 0) setQIndex((i) => Math.min(i, questions.length) - 1);
-    else setStep(industries && customJob.trim() ? "similar" : "jobs");
+    else setStep(rows?.length || !customJob.trim() ? "proposal" : "similar");
   };
 
   const questions = useMemo(() => planQuestions(rows ?? []), [rows]);
@@ -241,7 +250,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
 
   return (
     <section className={styles.block} data-testid="risk-first-time">
-      {industries && working ? <p className={styles.muted} role="status">{step === "presence" && !done ? "평가표를 만드는 중이에요…" : "잠시만 기다려 주세요…"}</p> : null}
+      {industries && working ? <p className={styles.muted} role="status">{(step === "presence" || step === "proposal") && !done ? "평가표를 만드는 중이에요…" : "잠시만 기다려 주세요…"}</p> : null}
       {note ? <p className={styles.notice} role="status">{note}</p> : null}
 
       {step === "biz" ? (
@@ -285,7 +294,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
           <p className={styles.muted}>음식점이 아니면 지금은 「쓰던 서식이 있어요」로 올려 점검받을 수 있어요.</p>
           <div className={styles.bar}>
             <button type="button" onClick={backFromBusiness} disabled={disabled}>이전</button>
-            <button type="button" onClick={() => setStep("jobs")} disabled={disabled || !business}>다음</button>
+            <button type="button" onClick={() => business && pickIndustry({ id: business })} disabled={disabled || !business}>다음</button>
           </div>
         </div>
       ) : null}
@@ -295,7 +304,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
         onNext={loadPreview} onBack={() => setStep("business")} /> : null}
       {step === "jobs" && !industries ? (
         <div>
-          <h3>가게에서 하는 일을 모두 골라 주세요</h3>
+          <h3>가게에서 어떤 일을 하나요?</h3>
           <div className={styles.bar}>
             {FIRST_TIME_JOBS.map((j) => (
               <label key={j.id} className={styles.check}>
@@ -309,10 +318,10 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
               </label>
             ))}
           </div>
-          <p className={styles.muted}>잘 모르겠으면 하나도 고르지 않고 다음을 누르세요 — 일곱 가지 전부로 만들어요.</p>
+          <p className={styles.muted}>우리 사업장에서 안 하는 일은 빼 주세요.</p>
           <div className={styles.bar}>
             <button type="button" onClick={() => setStep("business")} disabled={disabled}>이전</button>
-            <button type="button" onClick={loadPreview} disabled={disabled}>다음</button>
+            <button type="button" onClick={loadPreview} disabled={disabled || !jobs.length}>다음</button>
           </div>
         </div>
       ) : null}
@@ -326,20 +335,26 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
             {item.hazard}</button>)}
         </div>
         {!candidates.length && <p className={f.sub}>비슷한 위험을 찾지 못했어요. 그대로 다음으로 가세요.</p>}
-        <button type="button" className={f.primary} disabled={disabled} onClick={() => setStep("presence")}>다음</button>
+        <button type="button" className={f.primary} disabled={disabled} onClick={() => setStep(rows?.length ? "proposal" : "presence")}>다음</button>
         <button type="button" className={f.skip} disabled={disabled} onClick={() => setStep("jobs")}>이전</button>
       </div>}
 
-      {step === "presence" && rows && !done && !draftRows ? (
+      {step === "proposal" && rows && !chooseKind && !done && !draftRows && (
+        <RiskFirstTimeProposal rows={rows} marks={marks} setMarks={setMarks} disabled={disabled} guest={guest}
+          onEditJobs={() => setStep("jobs")} onQuestions={() => setStep("presence")}
+          onCreate={() => earlier ? setChooseKind(true) : void create()} />
+      )}
+
+      {(step === "presence" || (step === "proposal" && chooseKind)) && rows && !done && !draftRows ? (
         <div className={f.flow}>
           <div className={f.top}>
             <button type="button" className={f.back} aria-label="이전" onClick={goBack} disabled={disabled}>‹</button>
-            <div className={f.meter} role="progressbar" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={answered} aria-label="답한 질문">
+            {step === "presence" && <><div className={f.meter} role="progressbar" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={answered} aria-label="답한 질문">
               <span style={{ width: `${questions.length ? Math.round((answered / questions.length) * 100) : 100}%` }} />
             </div>
             <span className={f.count} data-testid="first-time-progress">
               {current ? `${qIndex + 1} / ${questions.length}` : `${answered} / ${questions.length}`}
-            </span>
+            </span></>}
           </div>
 
           {current && !picking && !detailMode && !chooseKind ? (

@@ -311,3 +311,71 @@
   border-bottom: 1px solid currentColor;
 }
 .draftTable th:first-child, .draftTable th:last-child { width: 17%; }
+
+.proposalCard {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--rule-soft);
+  border-radius: 14px;
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.proposalCard h4, .proposalRow p {
+  margin: 0;
+}
+
+.flow .categoryTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  white-space: normal;
+  font: inherit;
+}
+
+.proposalRow {
+  border-top: 1px solid var(--rule-soft);
+  padding-block: var(--space-3);
+}
+
+.proposalRow small, .proposalRow details {
+  color: var(--ink-3);
+}
+
+.proposalRow details p {
+  white-space: pre-line;
+}
+
+.proposalRow summary {
+  width: fit-content;
+  padding-block: var(--space-2);
+  cursor: pointer;
+}
+
+.markButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block: var(--space-2);
+}
+
+.markButtons button {
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.flow h3[tabindex] {
+  scroll-margin-block-start: 6rem;
+}
+
+.checkSummary > span {
+  display: inline-block;
+}

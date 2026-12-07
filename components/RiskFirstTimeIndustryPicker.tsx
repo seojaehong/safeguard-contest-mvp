@@ -8,7 +8,7 @@ import styles from "./RiskLedgerWorkspace.module.css";
 function PickerProgress({ step, onBack, disabled }: { step: 1 | 2; onBack: () => void; disabled: boolean }) {
   return <div className={f.top}>
     <button type="button" className={f.back} aria-label="이전" onClick={onBack} disabled={disabled}>‹</button>
-    <div className={f.meter} role="progressbar" aria-label="질문 준비" aria-valuemin={0} aria-valuemax={2} aria-valuenow={step}>
+    <div className={f.meter} role="progressbar" aria-label="제안본 준비" aria-valuemin={0} aria-valuemax={2} aria-valuenow={step}>
       <span style={{ width: step === 1 ? "50%" : "100%" }} />
     </div>
     <span className={f.count}>준비 {step} / 2</span>
@@ -53,14 +53,14 @@ export function JobPicker({ industry, options, selected, onChange, customJob, on
   customJob: string; onCustom: (name: string) => void; onNext: () => void; onBack: () => void; disabled: boolean;
 }) {
   const [query, setQuery] = useState("");
-  const [editing, setEditing] = useState(Boolean(customJob));
+  const [editing, setEditing] = useState(!options.length || Boolean(customJob));
   const allSelected = options.length > 0 && selected.length === options.length;
   const visible = options.filter(job => job.label.replace(/\s/gu, "").includes(query.replace(/\s/gu, "")));
   return <div className={f.flow}>
     <PickerProgress step={2} onBack={onBack} disabled={disabled} />
     <p className={f.count}>고른 업종 · {industryName(industry)}</p>
     <h3 className={f.question}>어떤 일을 하나요?</h3>
-    {industry.questionCount > 40 && <p className={f.sub}>하는 일만 고르면 질문이 줄어요</p>}
+    {options.length > 0 && <p className={f.sub}>우리 사업장에서 안 하는 일은 빼 주세요.</p>}
     {options.length > 15 && <label className={styles.field}><span>하는 일 검색</span>
       <input type="search" value={query} onChange={e => setQuery(e.target.value)} disabled={disabled} /></label>}
     <div className={f.selection}><span aria-live="polite">고른 일 {selected.length + (customJob.trim() ? 1 : 0)}개</span>

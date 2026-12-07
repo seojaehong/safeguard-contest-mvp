@@ -794,7 +794,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
           <div className={styles.choiceCards}>
             <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")}>
               <strong>처음 만들어요</strong>
-              <small>몇 가지 질문에 답하면 평가표 초안을 만들어 드려요</small>
+              <small>업종을 고르면 우리 사업장에서 살펴볼 위험을 제안해요</small>
             </button>
             <a href={loginHref}>
               <strong>쓰던 서식이 있어요</strong>
@@ -803,7 +803,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
           </div>
           {entryChoice === "new" ? (
             <p className={styles.notice} role="status">
-              {industries ? "로그인하면 업종을 고르고 평가표 초안을 만들 수 있어요." : "로그인하면 몇 가지 질문에 답해 바로 평가표 초안을 만들 수 있어요(지금은 음식점)."} <a href={loginHref}>로그인</a>
+              {industries ? "로그인하면 업종을 고르고 평가표 초안을 만들 수 있어요." : "로그인하면 음식점 종류를 고르고 평가표 초안을 볼 수 있어요."} <a href={loginHref}>로그인</a>
             </p>
           ) : null}
           <RiskSampleTrial loginHref={loginHref} />
@@ -858,7 +858,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
               <div className={styles.choiceCards}>
                 <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")} disabled={Boolean(busy)}>
                   <strong>처음 만들어요</strong>
-                  <small>몇 가지 질문에 답하면 평가표 초안을 만들어 드려요</small>
+                  <small>업종을 고르면 우리 사업장에서 살펴볼 위험을 제안해요</small>
                 </button>
                 <button type="button" aria-pressed={entryChoice === "upload"} onClick={openOwnUpload} disabled={Boolean(busy)}>
                   <strong>쓰던 서식이 있어요</strong>

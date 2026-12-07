@@ -298,5 +298,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "비회원 진입·복귀, 40개 선택 경계와 오류 안내를 390px 브라우저 시험에서 확인했다. 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-07"
+  },
+  {
+    "sourceIdentity": "ba6182a1d4caf1024bc6772e6a8859d5631a0b801dc667b8305421d0884dadee",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처음 만들어요 바로 제안본의 회원·비회원 화면 검증은 evaluation/first-time-proposal에 기록한다. 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-07"
   }
 ]
