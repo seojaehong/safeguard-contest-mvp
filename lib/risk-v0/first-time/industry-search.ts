@@ -1,3 +1,5 @@
+import ksicMap from "./ksic-map.json";
+
 export type IndustryOption = { id: string; label: string; questionCount: number };
 export type JobOption = { id: string; label: string; displayLabel?: string };
 
@@ -18,6 +20,11 @@ function words(text: string): string[] {
 }
 
 const RESTAURANT_IDS = ["korean", "chinese", "other"] as const;
+const accidentAlternatives = new Map<string, string[]>([
+  ["21823", ["21902", "21816"]],
+  ["50105", ["50107"]]
+]);
+const ksicIndustries = new Map(Object.entries(ksicMap.map));
 
 export type LookedUpIndustry = { industry: string | null; restaurant: boolean; industryCode?: string | null; ksicCode?: string | null };
 
@@ -48,6 +55,10 @@ export function suggestIndustries(options: readonly IndustryOption[], found: Loo
     return [...new Set(order)].flatMap(id => options.filter(option => option.id === id)).slice(0, 3);
   }
   if (byCode) return [byCode];
+  for (const codes of [accidentAlternatives.get(accidentCode ?? ""), ksicIndustries.get(ksic)]) {
+    const matches = (codes ?? []).flatMap(id => options.filter(option => option.id === id)).slice(0, 3);
+    if (matches.length) return matches;
+  }
   const exact = name.normalize("NFKC").replace(/\s+/gu, "");
   return exact ? options.filter(option => /^\d{5}$/u.test(option.id) && option.label.normalize("NFKC").replace(/\s+/gu, "") === exact).slice(0, 1) : [];
 }

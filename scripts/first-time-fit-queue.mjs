@@ -40,7 +40,8 @@ async function main() {
   const queue = [], eligible = [], inheritedProcesses = new Set();
   let pairs = 0, processes = 0;
   for (const industry of industries) {
-    const def = engine.krasIndustryDefinition(industry.id, snapshot.industries, snapshot.processes);
+    // Replay the fixed review batches against their original KRAS processes.
+    const def = engine.krasSourceDefinition(industry.id, snapshot.industries, snapshot.processes);
     for (const job of def.jobs) {
       for (const code of job.procCodes) {
         processes++;

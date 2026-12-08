@@ -22,7 +22,7 @@ export async function loadEngine() {
     "lib/risk-v0/first-time/create": ["parseFirstTimeAnswers"],
     "lib/risk-v0/first-time/draft": ["buildFirstTimeDraft", "NO_QUESTION_CONCEPT"],
     "lib/risk-v0/first-time/fit": ["lookupFitPair"],
-    "lib/risk-v0/first-time/industries": ["restaurantDefinition", "krasIndustryDefinition"],
+    "lib/risk-v0/first-time/industries": ["restaurantDefinition", "krasIndustryDefinition", "krasSourceDefinition"],
     "lib/risk-v0/first-time/questions": ["groupQuestions", "planQuestions", "presenceFromGroupAnswers"],
     "lib/risk-v0/ledger-service": ["createLedgerService"],
     "lib/risk-v0/hazard-suggest": ["suggestHazards", "createFirstTimeSuggest", "VISIBLE_LIBRARY_STATUSES"],
@@ -164,7 +164,7 @@ async function measure(industry, snapshot, engine, runs, pendingFitRows) {
     }
     results.push({ pattern, rows: rowCount, hashes, passed: new Set(hashes).size === 1 });
   }
-  return { result: { business, label: industry.label, major: industry.major, processCount: processes.length, questionCount: questions.length,
+  return { result: { business, ...(definition.processSource ? { borrowedFrom: definition.processSource } : {}), label: industry.label, major: industry.major, processCount: processes.length, questionCount: questions.length,
     processes, patterns: results, passed: results.every(row => row.passed) }, queue };
 }
 

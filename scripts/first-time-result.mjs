@@ -26,9 +26,15 @@ export async function firstTimeResult(out) {
       patterns: r.patterns.map(p => ({ pattern: p.pattern, rows: p.rows, sha256: p.hashes[0] })) }));
     if (JSON.stringify(actual) !== JSON.stringify(before.restaurant)) throw Error("음식점 저장 결과가 반영 전과 다릅니다.");
     let total = 0, previous = 0, current = 0;
+    const original = service.reports.filter(row => !row.borrowedFrom);
+    const borrowed = service.reports.filter(row => row.borrowedFrom);
+    if (borrowed.length) {
+      const added = borrowed.reduce((sum, row) => sum + row.processes.length, 0);
+      comparison.push(`기존 공정의 전후 비교에서 새로 빌린 공정 ${added}개(${borrowed.map(row => row.business).join("·")})를 제외했다. 업종별 재현에는 모두 포함했다.`, "");
+    }
     comparison.push("| 서비스업 대분류 | 전체 공정 | 반영 전 | 반영 후 | 감소 |", "|---|---:|---:|---:|---:|");
     for (const group of before.groups) {
-      const processes = service.reports.filter(r => r.major === group.major).flatMap(r => r.processes);
+      const processes = original.filter(r => r.major === group.major).flatMap(r => r.processes);
       if (group.processes !== processes.length) throw Error(`비교할 공정 수가 다릅니다. ${group.major}`);
       const after = processes.filter(p => p.withoutReviewedSentence).length;
       comparison.push(`| ${group.major} | ${processes.length} | ${group.withoutReviewedSentence} | ${after} | ${group.withoutReviewedSentence - after} |`);
@@ -39,7 +45,7 @@ export async function firstTimeResult(out) {
     comparison.push(`| **합계** | **${total}** | **${previous}** | **${current}** | **${previous - current}** |`);
     if (current > 0) {
       comparison.push("", "구체 문장이 없는 공정은 다음과 같다.", "");
-      for (const industry of service.reports) {
+      for (const industry of original) {
         for (const p of industry.processes.filter(p => p.withoutReviewedSentence)) {
           comparison.push(`- ${industry.label} · ${p.name} (${industry.business}/${p.code}) — 연결된 라이브러리 개념 ${p.conceptCount}개`);
         }

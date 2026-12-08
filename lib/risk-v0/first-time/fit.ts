@@ -21,8 +21,9 @@ for (const { industry, sourceDefinition } of fitData.reviewedProcessAliases) {
 }
 
 export function lookupFitPair(def: IndustryDefinition, job: string, concept: string): FitPair | undefined {
-  const alias = processAliases.get(`${def.id}:${job}`);
-  return pairs.get(`${def.id}:${job}:${concept}`)
+  const source = def.processSource ?? def.id;
+  const alias = processAliases.get(`${source}:${job}`);
+  return pairs.get(`${source}:${job}:${concept}`)
     ?? (def.fitGroup ? pairs.get(`${def.fitGroup}:${job}:${concept}`) : undefined)
     ?? (alias ? pairs.get(`${alias}:${concept}`) : undefined);
 }

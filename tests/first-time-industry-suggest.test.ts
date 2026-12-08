@@ -36,6 +36,29 @@ describe("조회한 업종 추천", () => {
   });
 
   const machinery = { industry: "그 외 기타 일반목적용 기계 제조업", restaurant: false };
+  it.each([
+    ["49301", ["50106"]], ["29199", ["21831"]], ["35300", ["30003"]], ["41221", []]
+  ] as const)("고용 코드 %s의 대응 업종만 추천한다", (ksicCode, expected) => {
+    expect(ids({ industry: null, restaurant: false, ksicCode })).toEqual(expected);
+  });
+
+  it.each([
+    ["21823", ["21902", "21816"]], ["50105", ["50107"]]
+  ] as const)("산재 코드 %s의 대체 업종이 고용 대응표보다 앞선다", (industryCode, expected) => {
+    expect(ids({ ...machinery, industryCode, ksicCode: "29199" })).toEqual(expected);
+  });
+
+  it("산재 코드가 정확하면 다른 고용 대응 업종을 섞지 않는다", () => {
+    for (const ksicCode of ["29199", "49301"]) {
+      expect(ids({ ...machinery, industryCode: "21831", ksicCode })).toEqual(["21831"]);
+    }
+  });
+
+  it("대응 업종이 선택지에 없으면 다음 단계의 완전일치를 사용한다", () => {
+    const subset = options.filter(option => option.id === "90101");
+    const found = { industry: subset[0].label, restaurant: false, ksicCode: "49301", industryCode: "50105" };
+    expect(suggestIndustries(subset, found)).toEqual(subset);
+  });
   it("산재 코드가 맞으면 그 업종 하나만, 낱말 맞추기는 하지 않는다", () => {
     expect(ids({ ...machinery, industryCode: "21831" })).toEqual(["21831"]);
     expect(ids(machinery)).toEqual([]);
