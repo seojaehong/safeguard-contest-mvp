@@ -8,6 +8,7 @@
 
 | 규칙 | 막는 장치 | 근거 |
 |---|---|---|
+| 사업자번호 조회 추천은 공단 코드 먼저(표준산업분류 10차·산재 코드 정확 일치), 이름 맞추기는 마지막 — 흔한 낱말은 단독 근거 금지 | `tests/first-time-industry-suggest.test.ts` · `tests/risk-v0-first-time-workplace.test.ts` · `tests/first-time-industry-ui.test.ts` | #181 음식점에 제조업을 추천한 사례 |
 | 비회원 답은 sessionStorage(safeclaw:first-time-carry, 10분, 한 번 읽으면 지움)로만 로그인 뒤에 넘긴다 — 서버 저장 금지 | `tests/acceptance/first-time-carry.acceptance.test.ts` · `tests/acceptance/first-time-guest-carryover.acceptance.test.ts` | 261208 비회원 답 이어 쓰기 |
 | 처음 만들어요 회원 업종판은 사업자번호를 업종 검색창(숫자 10자리)에서 받는다 — 별도 단계 없음, 비회원은 로그인 안내만 | `tests/acceptance/first-time-biz-in-search.acceptance.test.ts` | 261208 업종 검색창에서 사업장 조회 |
 | 제안본과 질문은 현재 미리보기의 행별 답을 공유하고, 질문을 보류해도 회원·비회원 생성 요청에 기존 표시를 담는다 | `tests/first-time-industry-ui.test.ts` | 261207 제안본 전환 시 행 표시 유실 |

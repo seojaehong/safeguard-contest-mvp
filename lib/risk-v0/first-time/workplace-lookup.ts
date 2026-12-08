@@ -4,6 +4,7 @@
 // ★ 조회 칸은 v_saeopjaDrno 다. 칸 이름이 틀리면 오류 없이 전국 목록이 오므로 돌아온 번호를 전부 대조한다.
 // 상시인원(sangsiInwonCnt)은 공단 보험 기준 값이다 — 근로기준법 시행령 제7조의2 산정과 같지 않다.
 
+import { normalizeAccidentCode } from "./industry-search";
 
 export const API_URL = 'https://apis.data.go.kr/B490001/gySjbPstateInfoService/getGySjBoheomBsshItem';
 
@@ -84,16 +85,21 @@ function mergeRows(rows: InsuranceRow[]): Workplace[] {
     const k = `${r.name}|${r.address}`;
     byPlace.set(k, [...(byPlace.get(k) ?? []), r]);
   }
-  return [...byPlace.values()].map(rs => ({
-    bizNo: rs[0].bizNo,
-    name: rs[0].name,
-    address: rs[0].address,
-    headcount: rs.some(r => r.headcount !== null) ? Math.max(...rs.map(r => r.headcount ?? 0)) : null,
-    since: rs.map(r => r.since).filter((d): d is string => !!d).sort()[0] ?? null,
-    industry: rs.find(r => r.employmentIndustry)?.employmentIndustry ?? rs[0].industry,
-    industryCode: rs.find(r => r.industryCode)?.industryCode ?? null,
-    ksicCode: rs.find(r => r.ksicCode)?.ksicCode ?? null,
-  }));
+  return [...byPlace.values()].map(rs => {
+    const employment = rs.find(r => r.employmentIndustry && r.ksicCode)
+      ?? rs.find(r => r.employmentIndustry) ?? rs.find(r => r.ksicCode);
+    const codes = new Set(rs.map(r => normalizeAccidentCode(r.industryCode)).filter((code): code is string => code !== null));
+    return {
+      bizNo: rs[0].bizNo,
+      name: rs[0].name,
+      address: rs[0].address,
+      headcount: rs.some(r => r.headcount !== null) ? Math.max(...rs.map(r => r.headcount ?? 0)) : null,
+      since: rs.map(r => r.since).filter((d): d is string => !!d).sort()[0] ?? null,
+      industry: employment ? employment.employmentIndustry : rs.find(r => r.industry)?.industry ?? null,
+      industryCode: codes.size === 1 ? [...codes][0] : null,
+      ksicCode: employment?.ksicCode ?? null,
+    };
+  });
 }
 
 // 공단 쪽이 응답 없이 붙잡고 있으면(261128 504 SERVICETIMEOUT) 화면이 31초를 기다렸다.
@@ -150,14 +156,13 @@ export function headcountBand(headcount: number | null): HeadcountBand {
   return n >= 50 ? '50plus' : n >= 5 ? '5to49' : 'under5';
 }
 
-/**
- * 공단 업종 이름이 음식점이면 Q1 을 음식점으로 미리 고른다(미리 고르기일 뿐, 사람이 확인한다). 한식·중식 구분은 사람이 한다.
- * 음식료품 제조·도소매는 음식점이 아니다. 산재 대분류 「음식 및 숙박업」은 음식점일 수 있어 미리 고른다.
- */
-export function restaurantHint(industry: string | null): boolean {
+/** KSIC revision 10 identifies food and beverage services. Use the name only when the code is missing. */
+export function restaurantHint(industry: string | null, ksicCode?: string | null): boolean {
+  const ksic = ksicCode?.trim();
+  if (ksic) return /^56[12]\d{2}$/u.test(ksic);
   if (!industry) return false;
   if (/제조|음식료품|도매|소매/.test(industry)) return false;
-  return /음식|구내식당|제과점|분식|김밥|치킨|피자|햄버거/.test(industry);
+  return /음식점|음식\s*및\s*숙박|구내식당|제과점|분식|김밥|치킨|피자|햄버거/.test(industry);
 }
 
 /** 공공데이터포털 키는 원문(Decoding)·인코딩(Encoding) 두 모양으로 발급된다. 인코딩 모양이면 원문으로 되돌려

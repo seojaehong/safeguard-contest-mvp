@@ -1,5 +1,5 @@
 // 사업자번호 조회 뒤 「조회한 업종과 가까워요」 추천 — 261208 운영에서 「한식 일반 음식점업」이 일반제재·일반금물·일반산업용기계로 나온 결함.
-// 공단 응답의 업종코드(산재 sjEopjongCd·고용 gyEopjongCd=표준산업분류)를 먼저 쓰고, 이름 맞추기는 코드가 없을 때만.
+// 공단 응답의 업종코드(산재 sjEopjongCd·고용 gyEopjongCd=표준산업분류)를 먼저 쓰고, 나머지 후보는 이름으로 찾는다.
 import { describe, expect, it } from "vitest";
 import options from "@/lib/risk-v0/first-time/industry-options.json";
 import { suggestIndustries, type LookedUpIndustry } from "@/lib/risk-v0/first-time/industry-search";
@@ -12,25 +12,75 @@ describe("조회한 업종 추천", () => {
     expect(ids({ industry: "한식 일반 음식점업", restaurant: true, ksicCode: "56111" })).toEqual(["korean", "chinese", "other"]);
     expect(ids({ industry: "한식 일반 음식점업", restaurant: false, ksicCode: "56111" })[0]).toBe("korean");
   });
-  it("56112 는 중식, 그 밖의 5611x 는 그 밖의 음식점이 맨 위", () => {
-    expect(ids({ industry: "중식 음식점업", restaurant: true, ksicCode: "56112" })[0]).toBe("chinese");
-    expect(ids({ industry: "일식 음식점업", restaurant: true, ksicCode: "56113" })[0]).toBe("other");
+  it.each([
+    ["56111", "korean"], ["56112", "korean"], ["56113", "korean"], ["56114", "korean"],
+    ["56121", "chinese"], ["56122", "other"], ["56130", "other"], ["56141", "other"], ["56199", "other"]
+  ])("이름 없이 고용 코드 %s이면 %s이 첫 추천이다", (ksicCode, first) => {
+    expect(ids({ industry: null, restaurant: false, ksicCode })[0]).toBe(first);
   });
-  it("코드 없이 음식점 이름만 있어도 한식·중식을 가른다", () => {
-    expect(ids({ industry: "한식 일반 음식점업", restaurant: true })[0]).toBe("korean");
+
+  it("음료점은 그 밖의 음식점과 음식및숙박업을 함께 제시한다", () => {
+    expect(ids({ industry: null, restaurant: false, ksicCode: "56221" })).toEqual(["other", "91002"]);
+  });
+
+  it("음식점 분기에서는 명시된 한식·중식을 코드보다 먼저 쓴다", () => {
+    expect(ids({ industry: "중식 음식점업", restaurant: false, ksicCode: "56112" })[0]).toBe("chinese");
+    expect(ids({ industry: "한식 면 요리 전문점", restaurant: false, ksicCode: "56121" })[0]).toBe("korean");
     expect(ids({ industry: "치킨 전문점", restaurant: true })[0]).toBe("other");
   });
-  it("산재 업종코드가 선택지 번호와 같으면 그 업종 하나", () => {
-    expect(ids({ industry: "연구 및 개발사업", restaurant: false, industryCode: "90703" })).toEqual(["90703"]);
-    expect(ids({ industry: "건물등의종합관리사업", restaurant: false, industryCode: "90101" })).toEqual(["90101"]);
+
+  it("숙박 고용 코드는 음식점 힌트보다 먼저 판단하고 산재 코드 91002를 보존한다", () => {
+    const found = { industry: "음식 및 숙박업", restaurant: true, industryCode: "91002" };
+    expect(ids({ ...found, ksicCode: "55101" })).toEqual(["91002"]);
+    expect(ids(found)).toEqual(["91002", "other", "korean"]);
   });
-  it("코드가 선택지에 없으면 이름으로 찾되 「일반」 같은 흔한 낱말 하나로는 추천하지 않는다", () => {
-    const labels = suggestIndustries(options, { industry: "한식 일반 음식점업", restaurant: false, industryCode: "99999" }).map(option => option.label);
-    expect(labels.some(label => /일반제재|일반금물|일반산업용기계/u.test(label))).toBe(false);
-    const found = suggestIndustries(options, { industry: "그 외 기타 일반목적용 기계 제조업", restaurant: false });
-    expect(found.length).toBeGreaterThan(0);
-    expect(found.length).toBeLessThanOrEqual(3);
-    expect(found.every(option => /기계/u.test(option.label))).toBe(true);
+
+  const machinery = { industry: "그 외 기타 일반목적용 기계 제조업", restaurant: false };
+  it("기타 기계 제조는 이름으로 21836, 산재 코드가 있으면 21831 다음에 이름 후보를 둔다", () => {
+    expect(ids(machinery)[0]).toBe("21836");
+    const byCode = ids({ ...machinery, industryCode: "21831" });
+    expect(byCode.slice(0, 2)).toEqual(["21831", "21836"]);
+    expect(new Set(byCode).size).toBe(byCode.length);
+    expect(byCode).toHaveLength(3);
+  });
+
+  it("산재 코드는 숫자 다섯 자리로 맞추며 건설 공종 C 번호로 확장하지 않는다", () => {
+    const found = { industry: null, restaurant: false };
+    const reversed = [...options].reverse();
+    expect(suggestIndustries(reversed, { ...found, industryCode: "0-1" }).map(o => o.id)).toEqual(["00001"]);
+    expect(ids({ ...found, industryCode: "00004" })).toEqual([]);
+  });
+
+  it.each(["41221", "42121"])("건설 고용 코드 %s에는 이름으로 건설 공종을 추천하지 않는다", ksicCode => {
+    expect(ids({ industry: "아파트 건설업", restaurant: false, ksicCode })).toEqual([]);
+  });
+
+  it("음식점·화물 운송 이름에 수식어나 공통 낱말만 같은 업종을 넣지 않는다", () => {
+    const food = ids({ industry: "한식 일반 음식점업", restaurant: false });
+    expect(food).toContain("91002");
+    expect(food.filter(id => ["20405", "21806", "21831"].includes(id))).toEqual([]);
+    const freight = ids({ industry: "일반 화물자동차 운송업", restaurant: false });
+    expect(freight.filter(id => ["50001", "50002", "50003", "50004"].includes(id))).toEqual([]);
+  });
+
+  it("여덟 선택지까지는 낱말 하나로, 아홉 곳부터는 다른 낱말도 겹쳐야 추천한다", () => {
+    const choices = Array.from({ length: 9 }, (_, i) => ({
+      id: String(10000 + i), label: i === 8 ? "특수 냉장" : `냉장 창고 ${i}`, questionCount: 1
+    }));
+    const lookup = (count: number, industry: string) => suggestIndustries(choices.slice(0, count), { industry, restaurant: false }).map(o => o.id);
+    expect(lookup(8, "냉장")).toHaveLength(3);
+    expect(lookup(9, "냉장")).toEqual([]);
+    expect(lookup(9, "냉장 설비 특수")).toEqual(["10008"]);
+  });
+
+  it("원문 완전일치를 우선하고 이름 보충 후보 중 질문 없는 업종은 뒤에 둔다", () => {
+    const choices = [
+      { id: "10001", label: "냉장 창고 수리", questionCount: 0 },
+      { id: "10002", label: "냉장 창고 관리", questionCount: 2 },
+      { id: "10003", label: "냉장 창고", questionCount: 1 }
+    ];
+    expect(suggestIndustries(choices, { industry: "냉장 창고", restaurant: false }).map(o => o.id))
+      .toEqual(["10003", "10002", "10001"]);
   });
   it("업종명도 코드도 없으면 추천하지 않는다", () => {
     expect(ids({ industry: null, restaurant: false })).toEqual([]);

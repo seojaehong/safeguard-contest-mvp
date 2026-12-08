@@ -190,7 +190,7 @@ describe("라우터 — POST workplace · first-time-preview · first-time", () 
       workplaceLimiter: createRateLimiter({ limit: 1, windowMs: 60_000 }),
       lookupWorkplaces: async (n: string) => {
         seen.push(n);
-        return { ok: true as const, rows: [{ bizNo: n, name: "합성식당", address: "가상시", headcount: 7, since: null, industry: "한식 일반 음식점업" }] };
+        return { ok: true as const, rows: [{ bizNo: n, name: "합성식당", address: "가상시", headcount: 7, since: null, industry: null, ksicCode: "56221" }] };
       }
     };
     const ok = await handleLedgerApi(service, USER_A, req("workplace", { bizNo: "101-81-00001" }), extras);

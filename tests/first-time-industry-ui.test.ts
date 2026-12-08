@@ -85,6 +85,24 @@ describe("처음 만들어요 업종 선택 화면", () => {
     await recommended(page).getByRole("button", { name: /건물 관리/ }).waitFor();
   }
 
+  it("조회 응답의 산재 코드가 업종명과 다르면 코드 업종을 첫 번째 버튼으로 표시한다", async () => {
+    const page = await harness.browser.newPage();
+    try {
+      await open(page, true, []);
+      await page.route("**/workplace", route => route.fulfill({ json: { ok: true, rows: [
+        { name: "합성 사업장", address: "합성 주소", industry: "그 외 기타 일반목적용 기계 제조업",
+          industryCode: "21831", ksicCode: "29199", headcount: null, band: "unknown", restaurant: false }
+      ] } }));
+      await lookupWorkplace(page);
+      await workplaces(page).getByRole("button", { name: /합성 사업장/ }).click();
+      const buttons = recommended(page).getByRole("button");
+      await buttons.first().waitFor();
+      const labels = await buttons.allTextContents();
+      expect(labels[0]).toContain("일반산업용기계장치");
+      expect(labels[1]).toContain("산업용기계기구");
+    } finally { await page.close(); }
+  });
+
   it("공단 업종과 가까운 업종이 없으면 직접 선택을 안내하고 검색하면 안내를 지운다", async () => {
     const page = await harness.browser.newPage();
     try {
