@@ -13,8 +13,8 @@ const fixture = {
   api: async <T>(method: string, path: string, body?: unknown): Promise<T> => {
     const res = await fetch("/" + path, { method, body: JSON.stringify(body) });
     if (!res.ok) {
-      const error: { message?: string } = await res.json();
-      throw new Error(error.message ?? "요청을 완료하지 못했어요");
+      const error: { message?: string } = await res.json().catch(() => ({}));
+      throw new Error(error.message || "요청을 완료하지 못했어요");
     }
     return res.json();
   },
@@ -26,7 +26,8 @@ const fixture = {
 function MemberFlow() {
   const [open, setOpen] = useState(true);
   return open
-    ? createElement(RiskFirstTimeFlow, { ...fixture, onExit: fixture.industries ? () => setOpen(false) : undefined })
+    // #noexit = onExit 없이 업종판을 그린다(「이전」 버튼이 없어야 한다)
+    ? createElement(RiskFirstTimeFlow, { ...fixture, onExit: fixture.industries && location.hash !== "#noexit" ? () => setOpen(false) : undefined })
     : createElement("button", { type: "button", onClick: () => setOpen(true) }, "처음 만들어요");
 }
 createRoot(document.getElementById("root")!).render(createElement(LaunchShell, {

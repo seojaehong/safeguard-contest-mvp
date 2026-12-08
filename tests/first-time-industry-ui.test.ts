@@ -165,6 +165,27 @@ describe("처음 만들어요 업종 선택 화면", () => {
     } finally { await page.close(); }
   });
 
+  it("비회원 사업자번호 로그인 안내는 상태 알림으로 읽힌다", async () => {
+    const page = await harness.browser.newPage();
+    try {
+      await open(page, true, [], true);
+      await page.getByRole("button", { name: /^처음 만들어요/ }).click();
+      await industrySearch(page).fill("1234567890");
+      await page.getByRole("status").filter({ hasText: "사업자번호로 찾으려면 로그인하세요." }).waitFor();
+    } finally { await page.close(); }
+  });
+
+  it("나가기 동작이 없는 업종판에는 이전 버튼을 그리지 않는다", async () => {
+    const page = await harness.browser.newPage();
+    try {
+      await open(page, true, []);
+      await page.evaluate(() => { location.hash = "#noexit"; location.reload(); });
+      await industrySearch(page).waitFor();
+      expect(await page.getByRole("button", { name: "이전" }).count()).toBe(0);
+      expect(await page.getByRole("progressbar", { name: "제안본 준비" }).count()).toBe(1);
+    } finally { await page.close(); }
+  });
+
   it("400 BAD_INPUT이면 번호 확인 문구를 표시하고 업종 검색을 계속할 수 있다", async () => {
     const page = await harness.browser.newPage();
     try {
@@ -172,7 +193,7 @@ describe("처음 만들어요 업종 선택 화면", () => {
       await selectMatchingWorkplace(page);
       await lookupWorkplace(page);
       await workplaces(page).waitFor();
-      const message = "사업자등록번호 10자리를 확인해 주세요.";
+      const message = "사업자등록번호 10자리를 확인해 주세요"; // 서버 문구 그대로(ledger-api POST workplace)
       await page.route("**/workplace", route => route.fulfill({ status: 400, json: { ok: false, code: "BAD_INPUT", message } }));
       await page.getByRole("button", { name: "사업자번호로 찾기" }).click();
       const note = page.getByRole("status").filter({ hasText: message });

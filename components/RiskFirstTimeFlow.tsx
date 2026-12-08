@@ -154,6 +154,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
       const matches = findIndustries(options, w.industry ?? "", true).slice(0, 3);
       setSuggested(matches);
       setLookupNote(matches.length ? null : "가까운 업종을 찾지 못했어요. 직접 골라 주세요.");
+      setNote(null);
       setBizNo("");
       setFound(null);
     } else {

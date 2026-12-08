@@ -180,6 +180,10 @@ describe("라우터 — POST workplace · first-time-preview · first-time", () 
   it("번호는 본문으로 받고, 틀리면 400, 키 없으면 no-key, 성공은 인원 구간·음식점 힌트, 사용자별 상한을 넘으면 429", async () => {
     const { service } = setup();
     expect((await handleLedgerApi(service, USER_A, req("workplace", { bizNo: "123" }))).status).toBe(400);
+    // 10자리여도 검증숫자가 틀리면 400 — 화면은 이 문구를 그대로 보인다
+    expect(await handleLedgerApi(service, USER_A, req("workplace", { bizNo: "1234567890" }))).toEqual({
+      status: 400, body: { ok: false, code: "BAD_INPUT", message: "사업자등록번호 10자리를 확인해 주세요" }
+    });
     expect((await handleLedgerApi(service, USER_A, req("workplace", { bizNo: "101-81-00001" }))).body).toEqual({ ok: false, reason: "no-key" });
     const seen: string[] = [];
     const extras = {
