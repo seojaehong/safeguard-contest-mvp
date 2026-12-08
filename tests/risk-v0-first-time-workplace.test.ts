@@ -63,17 +63,28 @@ describe('fetchWorkplaces', () => {
     expect(r).toEqual({ ok: false, reason: 'mismatch' });
   });
 
-  it('같은 사업장의 고용·산재 두 줄은 한 사업장으로 합치고 업종은 고용 쪽을 쓴다', async () => {
-    // 2026-10-28 실측 모양(식별정보는 합성) — opaBoheomFg 2 = 고용(gyEopjong), 1 = 산재(sjEopjong)
-    const two = `<response><header><resultCode>00</resultCode></header><body><items>`
-      + `<item><addr>가상시 가상구 합성로 2</addr><gyEopjongNm>그 외 기타 일반목적용 기계 제조업</gyEopjongNm><opaBoheomFg>2</opaBoheomFg><saeopjaDrno>2028200000</saeopjaDrno><saeopjangNm>(주)합성테크</saeopjangNm><sangsiInwonCnt>9</sangsiInwonCnt><seongripDt>20110831</seongripDt></item>`
-      + `<item><addr>가상시 가상구 합성로 2</addr><opaBoheomFg>1</opaBoheomFg><saeopjaDrno>2028200000</saeopjaDrno><saeopjangNm>(주)합성테크</saeopjangNm><sangsiInwonCnt>9</sangsiInwonCnt><seongripDt>20110831</seongripDt><sjEopjongNm>일반산업용 기계장치제조업   </sjEopjongNm></item>`
-      + `</items></body></response>`;
-    const r = await fetchWorkplaces('2028200000', 'K', okFetch(two));
-    expect(r.ok && r.rows).toEqual([{
-      bizNo: '2028200000', name: '(주)합성테크', address: '가상시 가상구 합성로 2',
-      headcount: 9, since: '2011-08-31', industry: '그 외 기타 일반목적용 기계 제조업',
+  const item = (fields: string) => `<item><addr>가상시</addr><saeopjaDrno>2028200000</saeopjaDrno><saeopjangNm>합성테크</saeopjangNm>${fields}</item>`;
+  const lookup = async (...fields: string[]) => fetchWorkplaces('2028200000', 'K', okFetch(
+    `<response><header><resultCode>00</resultCode></header><body><items>${fields.map(item).join('')}</items></body></response>`
+  ));
+  const machinery = '<sangsiInwonCnt>9</sangsiInwonCnt><seongripDt>20110831</seongripDt><gyEopjongNm>그 외 기타 일반목적용 기계 제조업</gyEopjongNm><gyEopjongCd>29199</gyEopjongCd>';
+  const accident = '<sangsiInwonCnt>7</sangsiInwonCnt><seongripDt>20120201</seongripDt><sjEopjongNm>일반산업용 기계장치제조업</sjEopjongNm><sjEopjongCd>21831</sjEopjongCd>';
+  it('같은 사업장의 고용·산재 두 줄에서 고용 이름과 양쪽 코드를 보존한다', async () => {
+    const result = await lookup(accident, machinery, accident);
+    expect(result.ok && result.rows).toEqual([{
+      bizNo: '2028200000', name: '합성테크', address: '가상시', headcount: 9, since: '2011-08-31',
+      industry: '그 외 기타 일반목적용 기계 제조업', industryCode: '21831', ksicCode: '29199'
     }]);
+  });
+
+  it('산재 코드가 충돌하면 어느 줄이 먼저 와도 null이고 고용 이름·코드는 같은 줄에서 온다', async () => {
+    const otherAccident = '<sjEopjongCd>90703</sjEopjongCd>';
+    for (const pair of [[accident, otherAccident], [otherAccident, accident]]) {
+      const result = await lookup(...pair, '<gyEopjongCd>56112</gyEopjongCd>', machinery);
+      expect(result.ok && result.rows).toEqual([expect.objectContaining({
+        industry: '그 외 기타 일반목적용 기계 제조업', industryCode: null, ksicCode: '29199'
+      })]);
+    }
   });
 
   it('결과가 없으면 none', async () => {
@@ -125,6 +136,13 @@ describe('headcountBand — 처음 만들어요 Q4 구간', () => {
 });
 
 describe('restaurantHint — 공단 업종 이름으로 음식점 여부만 미리 고른다', () => {
+  it('음식점·음료점 고용 코드를 읽고 음식물류 폐기물은 제외한다', () => {
+    expect(restaurantHint('한식 면 요리 전문점', '56112')).toBe(true);
+    expect(restaurantHint('커피 전문점', '56221')).toBe(true);
+    expect(restaurantHint('음식물류 폐기물 처리업', '38210')).toBe(false);
+    expect(restaurantHint('음식물류 폐기물 처리업')).toBe(false);
+  });
+
   it('음식점 업종이면 true, 아니면 false(한식·중식은 사람이 고른다)', () => {
     expect(restaurantHint('한식 일반 음식점업')).toBe(true);
     expect(restaurantHint('음식 및 숙박업')).toBe(true);

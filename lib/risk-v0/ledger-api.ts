@@ -208,7 +208,7 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         }
         return {
           status: 200,
-          body: { ok: true, rows: result.rows.map((r) => ({ ...r, band: headcountBand(r.headcount), restaurant: restaurantHint(r.industry) })) }
+          body: { ok: true, rows: result.rows.map((r) => ({ ...r, band: headcountBand(r.headcount), restaurant: restaurantHint(r.industry, r.ksicCode) })) }
         };
       }
       case "POST first-time-jobs": {

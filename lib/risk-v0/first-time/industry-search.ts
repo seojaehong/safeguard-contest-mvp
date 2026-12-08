@@ -17,6 +17,41 @@ function words(text: string): string[] {
   return text.normalize("NFKC").toLowerCase().replace(/및/gu, " ").match(/[\p{L}\p{N}]+/gu) ?? [];
 }
 
+const RESTAURANT_IDS = ["korean", "chinese", "other"] as const;
+
+export type LookedUpIndustry = { industry: string | null; restaurant: boolean; industryCode?: string | null; ksicCode?: string | null };
+
+export function normalizeAccidentCode(code: string | null | undefined): string | null {
+  const digits = code?.replace(/\D/gu, "");
+  return digits && digits.length <= 5 ? digits.padStart(5, "0") : null;
+}
+
+function restaurantId(name: string, ksic: string): typeof RESTAURANT_IDS[number] {
+  if (/한식/u.test(name)) return "korean";
+  if (/중식|중국/u.test(name)) return "chinese";
+  if (/^5611\d$/u.test(ksic)) return "korean";
+  return ksic === "56121" ? "chinese" : "other";
+}
+
+export function suggestIndustries(options: readonly IndustryOption[], found: LookedUpIndustry): IndustryOption[] {
+  // 낱말 맞추기는 하지 않는다(261208 재홍님 결정) — 흔한 낱말(일반·기타·제조)이 규칙을 바꿔도 계속 엉뚱한 업종을 냈다.
+  // 코드가 맞을 때만 추천하고, 코드가 없으면 업종명이 글자 그대로 같을 때만. 그 밖에는 빈 추천(직접 고르기).
+  const ksic = found.ksicCode?.trim() ?? "";
+  const name = found.industry ?? "";
+  const accidentCode = normalizeAccidentCode(found.industryCode);
+  const byCode = options.find(option => option.id === accidentCode);
+
+  if (ksic.startsWith("56") || (!ksic && found.restaurant)) {
+    const first = restaurantId(name, ksic);
+    const order = ksic.startsWith("562") ? [first, "other", "91002"] : [first, ...RESTAURANT_IDS];
+    if (!ksic && byCode) order.unshift(byCode.id);
+    return [...new Set(order)].flatMap(id => options.filter(option => option.id === id)).slice(0, 3);
+  }
+  if (byCode) return [byCode];
+  const exact = name.normalize("NFKC").replace(/\s+/gu, "");
+  return exact ? options.filter(option => /^\d{5}$/u.test(option.id) && option.label.normalize("NFKC").replace(/\s+/gu, "") === exact).slice(0, 1) : [];
+}
+
 export function findIndustries(options: readonly IndustryOption[], query: string, lookup = false): IndustryOption[] {
   const tokens = [...new Set(words(query))];
   if (!tokens.length) return [];
