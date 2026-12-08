@@ -5,9 +5,9 @@ import { findIndustries, industryName, type IndustryOption, type JobOption } fro
 import f from "./RiskFirstTimeFlow.module.css";
 import styles from "./RiskLedgerWorkspace.module.css";
 
-function PickerProgress({ step, onBack, disabled }: { step: 1 | 2; onBack: () => void; disabled: boolean }) {
+function PickerProgress({ step, onBack, disabled }: { step: 1 | 2; onBack?: () => void; disabled: boolean }) {
   return <div className={f.top}>
-    <button type="button" className={f.back} aria-label="이전" onClick={onBack} disabled={disabled}>‹</button>
+    {onBack && <button type="button" className={f.back} aria-label="이전" onClick={onBack} disabled={disabled}>‹</button>}
     <div className={f.meter} role="progressbar" aria-label="제안본 준비" aria-valuemin={0} aria-valuemax={2} aria-valuenow={step}>
       <span style={{ width: step === 1 ? "50%" : "100%" }} />
     </div>
@@ -15,16 +15,16 @@ function PickerProgress({ step, onBack, disabled }: { step: 1 | 2; onBack: () =>
   </div>;
 }
 
-export function IndustryPicker({ options, hint, disabled, query, onQueryChange, onLookup, workplaceResults, onPick, onBack }: {
-  options: IndustryOption[]; hint: string; disabled: boolean;
+export function IndustryPicker({ options, suggested, disabled, query, onQueryChange, onLookup, workplaceResults, onPick, onBack }: {
+  options: IndustryOption[]; suggested: IndustryOption[]; disabled: boolean;
   query: string; onQueryChange: (value: string) => void; onLookup?: () => void; workplaceResults: ReactNode;
-  onPick: (option: IndustryOption) => void; onBack: () => void;
+  onPick: (option: IndustryOption) => void; onBack?: () => void;
 }) {
   const [limit, setLimit] = useState(6);
   const isBizNo = /^[0-9]{10}$/u.test(query.replace(/[-\s]/gu, ""));
-  const suggested = findIndustries(options.filter(option => /^C?\d{5}$/u.test(option.id)), hint, true).slice(0, 3);
+  const visibleSuggestions = query.trim() ? [] : suggested;
   const common = ["korean", "chinese", "other", "90101", "50006", "91001"]
-    .flatMap(id => options.filter(option => option.id === id && !suggested.some(match => match.id === id)));
+    .flatMap(id => options.filter(option => option.id === id && !visibleSuggestions.some(match => match.id === id)));
   const matches = isBizNo ? [] : findIndustries(options, query);
   const group = (label: string, items: IndustryOption[]) => items.length > 0 && (
     <div role="group" aria-label={label} className={f.rows}>
@@ -37,15 +37,22 @@ export function IndustryPicker({ options, hint, disabled, query, onQueryChange, 
   return <div className={f.flow}>
     <PickerProgress step={1} onBack={onBack} disabled={disabled} />
     <h3 className={f.question}>어떤 업종인가요?</h3>
-    {!query.trim() && group("조회한 업종과 가까워요", suggested)}
+    {group("조회한 업종과 가까워요", visibleSuggestions)}
     <label className={styles.field}><span>업종 검색</span>
       <input type="search" value={query} placeholder={onLookup ? "업종 이름 또는 사업자등록번호" : "예) 창고, 건물 관리"} disabled={disabled}
+        onKeyDown={e => {
+          if (e.key === "Enter" && isBizNo && onLookup && !disabled && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            onLookup();
+          }
+        }}
         onChange={e => { onQueryChange(e.target.value); setLimit(6); }} /></label>
     {isBizNo && (onLookup ? <>
       <button type="button" className={f.primary} onClick={onLookup} disabled={disabled}>사업자번호로 찾기</button>
+      <p className={f.sub}>근로복지공단 공개 정보로 찾아요. 번호는 저장하지 않아요.</p>
       {workplaceResults}
     </> : <>
-      <p className={f.sub}>사업자번호로 찾으려면 로그인하세요.</p>
+      <p className={f.sub} role="status">사업자번호로 찾으려면 로그인하세요.</p>
       <a href="/login?next=/tools/risk-ledger">로그인</a>
     </>)}
     {query.trim() && !isBizNo ? <>

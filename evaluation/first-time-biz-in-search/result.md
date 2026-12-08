@@ -1,5 +1,52 @@
 # 처음 만들어요 · 업종 검색창에서 사업자번호 조회
 
+## Builder 2바퀴 · 2026-12-08
+
+타입 검사 오류 0건. 지정한 Vitest 3개 파일에서 40건 전부 통과했다. 보호 수락 시험 17건에는 다른 사업장 선택 시 추천이 바뀌는 E6과 비회원 Enter 요청 0건이 포함된다. 비보호 업종 UI 시험에 7건을 추가했다.
+
+작업 브랜치는 `feat/first-time-biz-in-search`이며 실제 시작 HEAD는 `6dc16701`이다. 판정표 기준 `2978796b`와의 차이는 기존 `static-audit.json` 갱신 한 건이었다. 아래 줄 번호는 이번 작업본 기준이다.
+
+| 판정표 행 | 변경 위치 | 동작 |
+|---|---|---|
+| B1 | `components/RiskFirstTimeFlow.tsx:154` | 선택한 사업장의 공단 업종으로 추천을 한 번 계산한다. 결과가 비면 기존 상태 안내 위치에 “가까운 업종을 찾지 못했어요. 직접 골라 주세요.”를 표시한다. |
+| B2 | `components/RiskFirstTimeIndustryPicker.tsx:25`, `:40` | 화면에 표시하는 추천 목록으로 자주 쓰는 업종의 중복을 제외한다. 다른 번호를 입력하면 건물 관리 등 공통 항목이 다시 보인다. |
+| B3 | `components/RiskFirstTimeFlow.tsx:135`, `:145`, `:149`, `:155` | 조회 실패 응답과 예외 모두 이전 추천을 비운다. 성공한 목록에서 새 사업장을 고르면 그 사업장의 추천으로 교체한다. |
+| B4 | `components/RiskFirstTimeFlow.tsx:142` | API 호출 직전에 이전 사업장 목록을 비운다. 같은 번호를 재조회해도 적용된다. |
+| B5 | `components/RiskFirstTimeFlow.tsx:101`, `:137`, `:156`, `:363` | 조회 실패·예외·추천 없음 문구를 조회 안내로 관리한다. 업종 검색어를 바꿀 때 조회 안내만 지워 비회원 일 상한 안내가 유지된다. |
+| B6 | `components/RiskFirstTimeIndustryPicker.tsx:55`, `components/RiskFirstTimeFlow.tsx:329` | 비회원 로그인 안내에 `role="status"`를, 사업장 목록에 `aria-label="조회한 사업장"`을 부여했다. |
+| B7 | `components/RiskFirstTimeIndustryPicker.tsx:52` | 회원 조회 버튼 바로 아래에 “근로복지공단 공개 정보로 찾아요. 번호는 저장하지 않아요.”를 표시한다. |
+| B8 | `components/RiskFirstTimeIndustryPicker.tsx:43` | 회원이 조회 가능한 10자리 번호에서 Enter를 누르면 버튼과 같은 함수를 호출한다. |
+| B9 | `components/RiskFirstTimeFlow.tsx:365`, `components/RiskFirstTimeIndustryPicker.tsx:10` | 업종 화면에 전달된 `onExit`가 있을 때만 이전 버튼을 그린다. |
+| B10 | `tests/first-time-industry-ui.test.ts:168`, `tests/helpers/first-time-industry-page.ts:15` | 시험 도우미가 HTTP 오류의 서버 문구를 전달하게 했다. 400 응답 뒤 문구 표시, 지난 목록·추천 제거, 창고 검색을 확인한다. |
+| B11 | `tests/first-time-industry-ui.test.ts:189` | 음식점판에서 조회 후 사업장 이름·주소·인원대와 공단 인원 안내를 확인하고, 비음식점 사업장 선택 후 음식점 화면과 안내 문구를 확인한다. |
+| B13 | `evaluation/first-time-all-industries/long-questions/browser.mjs:106` | 회원 흐름의 ‘건너뛰기’ 클릭 한 줄을 삭제했다. 이 스크립트는 실행하지 않았다. |
+
+### 추가한 시험
+
+모두 `tests/first-time-industry-ui.test.ts`에 있다.
+
+| 행 | 줄 | 시험 이름 |
+|---|---:|---|
+| B1 | 88 | 공단 업종과 가까운 업종이 없으면 직접 선택을 안내하고 검색하면 안내를 지운다 |
+| B2 | 105 | 추천을 표시할 때만 자주 쓰는 업종에서 같은 업종을 뺀다 |
+| B3 | 118 | 다른 번호 조회가 실패하면 검색창을 비워도 지난 사업장 추천이 되살아나지 않는다 |
+| B5 | 133 | 비회원이 업종 검색어를 바꿔도 일 상한 안내가 남는다 |
+| B8 | 149 | 회원 검색창의 Enter는 조회 가능한 번호로만 한 번 요청한다 |
+| B10 | 168 | 400 BAD_INPUT이면 번호 확인 문구를 표시하고 업종 검색을 계속할 수 있다 |
+| B11 | 189 | 음식점판에서 조회 결과와 인원 안내를 표시하고 비음식점 사업장을 고르면 안내한다 |
+
+### 실행 명령과 결과
+
+| 명령 | 결과 |
+|---|---|
+| `node node_modules/typescript/bin/tsc --noEmit --incremental false` | 종료 코드 0, 진단 출력 없음 |
+| `node node_modules/vitest/vitest.mjs run tests/acceptance/first-time-biz-in-search.acceptance.test.ts tests/first-time-industry-ui.test.ts tests/first-time-guest-ui.test.ts --config $testConfig` | 종료 코드 0. 파일 3개, 시험 40건 전부 통과. 23.60초 |
+| `git diff --exit-code HEAD -- tests/acceptance` · `git diff --check` | 각각 종료 코드 0 |
+
+Vitest의 `$testConfig`는 저장소 설정을 그대로 가져와 `envDir: false`만 지정한 임시 파일이다. 환경 파일을 열지 않도록 적용했고 실행 후 삭제했다.
+
+## Builder 1바퀴 기록 · 당시 결과
+
 2026-12-08 · `feat/first-time-biz-in-search` · Builder 작업본
 
 회원은 업종 화면으로 바로 들어간다. 검색창에서 하이픈과 공백을 제외한 반각 숫자가 10자리일 때만 조회 버튼이 나타난다. 버튼을 누르면 입력 원문을 기존 `POST workplace`로 보낸다. 비회원은 같은 입력에서 로그인 안내를 보며 브라우저 시험에서 사업장 조회 요청은 0건이었다.

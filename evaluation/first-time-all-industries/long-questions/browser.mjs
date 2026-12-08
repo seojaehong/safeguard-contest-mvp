@@ -103,7 +103,6 @@ try {
   }
   async function capture(name){await page.screenshot({path:path.join(out,prefix+name+'.png'),animations:'disabled'})}
   await click(button(/^처음 만들어요/),'처음 만들어요');
-  await click(button('건너뛰기'),'건너뛰기');
   stage='업종·공정';
   const search=page.getByRole('searchbox',{name:'업종 검색'});await click(search,'업종 검색 포커스');await search.fill(target.업종);
   await click(page.getByRole('group',{name:'검색 결과'}).getByRole('button').filter({hasText:target.업종}),target.업종);

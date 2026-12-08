@@ -12,7 +12,10 @@ const fixture = {
   scope: { organizationId: "org", siteId: "site" }, busy: false,
   api: async <T>(method: string, path: string, body?: unknown): Promise<T> => {
     const res = await fetch("/" + path, { method, body: JSON.stringify(body) });
-    if (!res.ok) throw new Error("요청을 완료하지 못했어요");
+    if (!res.ok) {
+      const error: { message?: string } = await res.json();
+      throw new Error(error.message ?? "요청을 완료하지 못했어요");
+    }
     return res.json();
   },
   onCreated: async (cycleId: string, _summary: string, next: string) => {
