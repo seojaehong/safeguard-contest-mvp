@@ -11,7 +11,7 @@ const scope = { organizationId: "org", siteId: "site" };
 const guest = "/api/risk-v0/first-time-guest";
 const login = "/login?next=/tools/risk-ledger";
 const guestNotice =
-  "저장하고 엑셀로 받으려면 로그인하세요. 고른 내용은 로그인한 뒤 그대로 이어져요.";
+  "저장하고 엑셀로 받으려면 로그인하세요. 이 창에서 로그인하면 고른 내용이 이어져요.";  // 문구 변경 261208 판정표 D5(Claude 직접)
 const resumeNotice = "비회원으로 고른 내용을 이어서 열었어요.";
 const job = { id: "QA-SORT", label: "합성 정리 작업" };
 const extraJob = { id: "QA-MOVE", label: "합성 이동 작업" };

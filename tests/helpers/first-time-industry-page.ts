@@ -2,6 +2,7 @@ import { createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { RiskFirstTimeFlow } from "@/components/RiskFirstTimeFlow";
 import { RiskLedgerWorkspace } from "@/components/RiskLedgerWorkspace";
+import { AdminLoginPanel } from "@/components/AdminLoginPanel";
 import { LaunchShell } from "@/components/LaunchShell";
 import options from "@/lib/risk-v0/first-time/industry-options.json";
 import { readCarry } from "@/lib/risk-v0/first-time/carry";
@@ -33,8 +34,21 @@ function MemberFlow() {
     ? createElement(RiskFirstTimeFlow, { ...fixture, resume, onExit: fixture.industries && location.hash !== "#noexit" ? () => { setResume(undefined); setOpen(false); } : undefined })
     : createElement("button", { type: "button", onClick: () => setOpen(true) }, "처음 만들어요");
 }
-createRoot(document.getElementById("root")!).render(createElement(LaunchShell, {
-  children: location.hash === "#guest"
+async function renderPage() {
+  const workspace = location.hash === "#workspace-resume";
+  if (workspace) {
+    const response = await fetch("/fixture-session");
+    if (!response.ok) throw new Error("Missing workspace test session");
+    const session: unknown = await response.json();
+    const authKey = `sb-${location.hostname.split(".")[0]}-auth-token`;
+    if (session) localStorage.setItem(authKey, JSON.stringify(session));
+    else localStorage.removeItem(authKey);
+  }
+  const content = workspace && location.pathname === "/login"
+    ? createElement(AdminLoginPanel)
+    : workspace || location.hash === "#guest"
     ? createElement<NonNullable<Parameters<typeof RiskLedgerWorkspace>[0]>>(RiskLedgerWorkspace, { guestEnabled: true, industries: options })
-    : createElement("div", { className: styles.wrap }, createElement(MemberFlow))
-}));
+    : createElement("div", { className: styles.wrap }, createElement(MemberFlow));
+  createRoot(document.getElementById("root")!).render(createElement(LaunchShell, { children: content }));
+}
+void renderPage();

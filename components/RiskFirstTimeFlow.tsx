@@ -17,7 +17,7 @@ type Scope = { organizationId: string; siteId: string };
 type Api = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 type Workplace = { name: string; address: string; headcount: number | null; band: "under5" | "5to49" | "50plus" | "unknown"; restaurant: boolean; industry: string | null };
 type Selection = { business: string | null; jobs: string[]; customJob?: string; customOnly?: true };
-type Step = "biz" | "business" | "jobs" | "similar" | "proposal" | "presence";
+type Step = "biz" | "business" | "jobs" | "similar" | "proposal" | "presence" | "resumeError";
 
 const BAND_TEXT: Record<Workplace["band"], string> = {
   under5: "5명 미만",
@@ -104,6 +104,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
   const [customJob, setCustomJob] = useState(resume?.customJob ?? "");
   const [candidates, setCandidates] = useState<{ concept: string; hazard: string }[]>([]);
   const [customConcept, setCustomConcept] = useState<string | null>(null);
+  const [showResumeNotice, setShowResumeNotice] = useState(false);
   const industry = industries?.find(option => option.id === business);
   const [rows, setRows] = useState<PreviewRow[] | null>(null);
   const [presence, setPresence] = useState<Record<string, Presence>>(resume?.presence ?? {});
@@ -117,11 +118,11 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
   // 이미 평가한 회차가 있으면 최초가 아니다 — 정기(기본)·수시를 고른다
   const [earlier, setEarlier] = useState(false);
   const [kind, setKind] = useState<"regular" | "ad_hoc">("regular");
-  const [working, setWorking] = useState(false);
-  const disabled = busy || working;
+  const [working, setWorking] = useState<"loading" | "creating" | null>(null);
+  const disabled = busy || working !== null;
 
-  async function guarded(fn: () => Promise<void>, onError: (message: string) => void = setNote) {
-    setWorking(true);
+  async function guarded(fn: () => Promise<void>, onError: (message: string) => void = setNote, activity: "loading" | "creating" = "loading") {
+    setWorking(activity);
     setNote(null);
     setLookupNote(null);
     try {
@@ -129,7 +130,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     } catch (error) {
       onError((error as Error)?.message || "처리하지 못했어요. 다시 해 주세요.");
     } finally {
-      setWorking(false);
+      setWorking(null);
     }
   }
 
@@ -165,6 +166,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
   };
 
   function selectBusiness(id: string) {
+    setShowResumeNotice(false);
     if (business !== id) setPresence({});
     setBusiness(id);
   }
@@ -209,11 +211,12 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     }
   }
 
-  const selection: Selection = { business, jobs, ...(customJob.trim() ? {
+  const selection: Selection = { business, jobs, ...((industries || resume) && customJob.trim() ? {
     customJob: customJob.trim(), ...(jobs.length ? {} : { customOnly: true })
   } : {}) };
 
   async function preview(selected: Selection, resuming = false) {
+    setShowResumeNotice(false);
     const res = await api<{ rows: PreviewRow[]; hasEarlierCycles?: boolean; customJobCandidates?: { concept: string; hazard: string }[] }>("POST", guest ? "preview" : "first-time-preview", { ...scope, answers: selected });
     setRows(res.rows);
     setEarlier(Boolean(res.hasEarlierCycles));
@@ -225,14 +228,19 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     setDetailMode(null);
     const similar = res.customJobCandidates?.slice(0, 5) ?? [];
     setCandidates(similar);
-    setCustomConcept(id => similar.some(item => item.concept === id) ? id : null);
-    setStep(selected.customJob && !resuming ? "similar" : "proposal");
+    const requested = resuming ? resume?.customConcept : customConcept;
+    const matched = similar.find(item => item.concept === requested);
+    setCustomConcept(matched?.concept ?? null);
+    const needsChoice = selected.customJob && (!resuming || (!matched && (requested || similar.length > 0)));
+    setStep(needsChoice ? "similar" : "proposal");
+    setShowResumeNotice(resuming);
   }
 
-  const pendingResume = useRef(resume ? () => guarded(() => preview(selection, true), message => {
+  const resumePreview = () => guarded(() => preview(selection, true), message => {
     setNote(message);
-    setStep("business");
-  }) : null);
+    setStep("resumeError");
+  });
+  const pendingResume = useRef(resume ? resumePreview : null);
   useEffect(() => {
     const start = pendingResume.current;
     pendingResume.current = null;
@@ -240,6 +248,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
   }, []);
 
   const editJobs = () => {
+    setShowResumeNotice(false);
     if (!industry || jobOptions) return setStep("jobs");
     void guarded(async () => {
       setJobOptions(await loadJobOptions(industry.id));
@@ -269,7 +278,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
       });
       const check = res.needsCheck ? ` · 현장에서 확인할 위험 ${res.needsCheck}개` : "";
       setDone({ ...res, summary: `「${res.cycleLabel}」 초안을 만들었어요 — 위험 ${res.rowCount}개${check}.` });
-    });
+    }, setNote, "creating");
 
   /** 완성 체크리스트에서 고른 다음 할 일로 원장 화면을 연다 */
   const finish = (next: "fix" | "results" | "finish") =>
@@ -364,8 +373,9 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
 
   return (
     <section className={styles.block} data-testid="risk-first-time">
-      {industries && working ? <p className={styles.muted} role="status">{rows && (step === "presence" || step === "proposal") && !done ? "평가표를 만드는 중이에요…" : "잠시만 기다려 주세요…"}</p> : null}
+      {(industries || resume) && working ? <p className={styles.muted} role="status">{working === "creating" ? "평가표를 만드는 중이에요…" : "잠시만 기다려 주세요…"}</p> : null}
       {(lookupNote || note) && <p className={styles.notice} role="status">{lookupNote || note}</p>}
+      {step === "resumeError" && <button type="button" onClick={resumePreview} disabled={disabled}>다시 불러오기</button>}
 
       {step === "biz" ? (
         <div>
@@ -441,12 +451,15 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
         </div>
         {!candidates.length && <p className={f.sub}>비슷한 위험을 찾지 못했어요. 그대로 다음으로 가세요.</p>}
         <button type="button" className={f.primary} disabled={disabled} onClick={() => setStep("proposal")}>다음</button>
-        <button type="button" className={f.skip} disabled={disabled} onClick={() => setStep("jobs")}>이전</button>
+        <button type="button" className={f.skip} disabled={disabled} onClick={editJobs}>이전</button>
       </div>}
 
       {step === "proposal" && rows && !chooseKind && !done && !draftRows && (
         <>
-          {resume?.business === business && <p className={styles.notice} role="status">비회원으로 고른 내용을 이어서 열었어요.</p>}
+          {showResumeNotice && <div className={styles.bar}>
+            <p className={styles.notice} role="status">비회원으로 고른 내용을 이어서 열었어요.</p>
+            {onExit && <button type="button" onClick={onExit} disabled={disabled}>처음 화면으로</button>}
+          </div>}
           <RiskFirstTimeProposal rows={rows} marks={marks} onMark={onMark} fieldJobs={fieldJobs} customJobs={selection.customJob ? 1 : 0} disabled={disabled} guest={guest}
             onEditJobs={editJobs} onQuestions={() => { setQuestionPath([{ index: nextUnanswered(0), review: false }]); setStep("presence"); }}
             onCreate={() => earlier ? setChooseKind(true) : void create()} />
@@ -561,15 +574,15 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
       {draftRows && (
         <div className={f.flow}>
           <h3 className={f.question}>평가표 초안</h3>
-          <p className={f.sub}>저장하고 엑셀로 받으려면 로그인하세요. 고른 내용은 로그인한 뒤 그대로 이어져요.</p>
+          <p className={f.sub}>저장하고 엑셀로 받으려면 로그인하세요. 이 창에서 로그인하면 고른 내용이 이어져요.</p>
           <button type="button" className={f.primary} onClick={() => {
             if (!business) return;
             try {
-              saveCarry(sessionStorage, { ...selection, business, presence }, Date.now());
-              location.assign("/login?next=/tools/risk-ledger");
-            } catch {
-              setNote("고른 내용을 이 탭에 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.");
+              saveCarry(sessionStorage, { ...selection, business, presence, customConcept: customConcept ?? undefined }, Date.now());
+            } catch (error) {
+              console.warn("Could not save first-time carry before login", error);
             }
+            location.assign("/login?next=/tools/risk-ledger");
           }}>로그인하고 이어서 저장</button>
           <table className={f.draftTable} aria-label="평가표 초안">
             <thead><tr><th>일</th><th>위험</th><th>대책</th><th>현장 확인</th></tr></thead>

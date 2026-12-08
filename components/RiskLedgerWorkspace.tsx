@@ -22,7 +22,7 @@ import { RiskTbmJournal } from "./RiskTbmJournal";
 import { RiskAfterDownload } from "./RiskAfterDownload";
 import type { IndustryOption } from "@/lib/risk-v0/first-time/industry-search";
 import { FIRST_TIME_BUSINESSES } from "@/lib/risk-v0/first-time/choices";
-import { hasCarry, readCarry, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/carry";
+import { clearCarry, hasCarry, readCarry, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/carry";
 import { RiskFirstTimeFlow } from "./RiskFirstTimeFlow";
 import { RiskReadingChecks, RiskResultBoard } from "./RiskFindingList";
 import { RiskHazardSuggestPanel } from "./RiskHazardSuggestPanel";
@@ -333,6 +333,16 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
       if (org) setScope({ organizationId: org.id, siteId: org.sites[0].id });
     });
   }, []);
+
+  useEffect(() => {
+    if (!needsLogin) return;
+    clearCarry();
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) clearCarry();
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, [needsLogin]);
 
   useEffect(() => {
     if (!orgs) return;
@@ -729,6 +739,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   /** 처음 만들어요로 만든 회차 — 목록을 다시 읽고 그 회차를 연 뒤 점검 결과로 간다 */
   async function openFirstTimeCycle(id: string, summary: string, next: "fix" | "results" | "finish" = "results") {
     if (!scope) return;
+    setEntryChoice("new");
     setCycles((await call<{ cycles: Cycle[] }>("GET", "cycles", undefined, scope)).cycles);
     await chooseCycle(id);
     setEntryChoice("upload");

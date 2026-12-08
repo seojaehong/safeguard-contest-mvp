@@ -79,13 +79,19 @@ it("비회원이 처음 만들어요를 누르면 플래그에 따라 로그인 
     await page.getByRole("button", { name: "평가표 초안 보기" }).click();
     await page.getByRole("table", { name: "평가표 초안" }).waitFor();
     expect(await page.getByRole("columnheader").allTextContents()).toEqual(["일", "위험", "대책", "현장 확인"]);
-    expect(await page.getByText("저장하고 엑셀로 받으려면 로그인하세요. 고른 내용은 로그인한 뒤 그대로 이어져요.").isVisible()).toBe(true);
+    expect(await page.getByText("저장하고 엑셀로 받으려면 로그인하세요. 이 창에서 로그인하면 고른 내용이 이어져요.").isVisible()).toBe(true);
     expect(await page.getByRole("button", { name: "로그인하고 이어서 저장", exact: true }).isVisible()).toBe(true);
     expect(bodies).toEqual([{ answers: { business: "korean", jobs: FIRST_TIME_JOBS.map(job => job.id) } },
       { answers: { business: "korean", jobs: FIRST_TIME_JOBS.map(job => job.id), presence: { "cooking:C-X": "yes" } } }]);
     expect(requests).toEqual(["/api/risk-v0/usage", "/api/risk-v0/first-time-guest/preview", "/api/risk-v0/first-time-guest/draft"]);
 
     expect(events).toEqual(["landing_view"]);
+    await page.route("**/login?**", route => route.fulfill({ contentType: "text/html", body: "<h1>Login</h1>" }));
+    await page.evaluate(() => {
+      Storage.prototype.setItem = () => { throw new DOMException("Storage is full", "QuotaExceededError"); };
+    });
+    await page.getByRole("button", { name: "로그인하고 이어서 저장" }).click();
+    await page.waitForURL(origin + "/login?next=/tools/risk-ledger");
   });
 }, 120_000);
 

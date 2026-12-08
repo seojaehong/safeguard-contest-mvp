@@ -8,15 +8,25 @@ export type FirstTimeAnswers = {
   jobs: string[];
   customJob?: string;
   customOnly?: boolean;
+  customConcept?: string;
   presence: Record<string, Presence>;
 };
 
-function carryAnswers({ business, jobs, customJob, customOnly, presence }: FirstTimeAnswers): FirstTimeAnswers {
+function carryAnswers({ business, jobs, customJob, customOnly, customConcept, presence }: FirstTimeAnswers): FirstTimeAnswers {
   return {
     business, jobs, presence,
     ...(customJob === undefined ? {} : { customJob: [...customJob].slice(0, 30).join("") }),
     ...(customOnly === undefined ? {} : { customOnly }),
+    ...(typeof customConcept === "string" && /^[\w.:-]{1,120}$/u.test(customConcept) ? { customConcept } : {}),
   };
+}
+
+export function clearCarry(storage?: Pick<Storage, "removeItem">): void {
+  try {
+    (storage ?? window.sessionStorage).removeItem(CARRY_KEY);
+  } catch (error) {
+    console.warn("Could not clear first-time carry from session storage", error);
+  }
 }
 
 export function saveCarry(storage: Pick<Storage, "setItem">, answers: FirstTimeAnswers, now: number): void {

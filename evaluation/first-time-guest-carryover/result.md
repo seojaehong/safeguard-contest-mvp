@@ -1,48 +1,48 @@
-# 비회원 답을 로그인 뒤 이어 쓰기
+# 비회원 답 이어 쓰기 · Builder 2차 결과
 
-브랜치 `feat/first-time-guest-carryover`. 비회원 초안에서 「로그인하고 이어서 저장」을 누르면 현재 답을 탭에 저장한다. 회원 원장은 조직과 현장이 정해진 뒤 이 답을 한 번 읽고, 해당 화면에서 고를 수 있는 업종이면 회원 제안본을 연다. 회차는 사용자가 「평가표 만들기」를 눌렀을 때 생성한다.
+2026-12-08, `feat/first-time-guest-carryover`의 `c713d705` 기준 작업본. G4의 Act on 12개 행(D1~D11, D13)을 반영했다. 지정 시험은 **82건 중 80건 통과, 2건 실패**했다. 두 실패 모두 D5에서 교체한 이전 문구를 보호 시험이 기다리는 지점에서 발생했다.
 
-## 변경 파일과 줄
+## 판정표별 변경과 시험
 
-| 파일 | 변경 위치와 내용 |
-|---|---|
-| [carry.ts](../../lib/risk-v0/first-time/carry.ts) | 3–60행. 공개 키·유효기간·답 타입, 허용 필드만 저장, 직접 적은 일 30자 제한, 형식·시간·업종 검사와 한 번 읽기 |
-| [RiskFirstTimeFlow.tsx](../../components/RiskFirstTimeFlow.tsx) | 76–109행 복원 초기값, 172–249행 일 목록과 회원 미리보기, 406·448–453행 일 편집과 제안본 안내, 564–573행 비회원 저장 버튼 |
-| [RiskLedgerWorkspace.tsx](../../components/RiskLedgerWorkspace.tsx) | 24–25·243–245·337–348·860–862행. 범위가 없으면 키 존재만 확인하고, 범위가 생기면 업종을 검사해 복원 |
-| [first-time-industry-page.ts](../../tests/helpers/first-time-industry-page.ts) | 7·29–33행. 회원 시험 화면의 `#resume` 진입 |
-| [first-time-guest-ui.test.ts](../../tests/first-time-guest-ui.test.ts) | 82–83행. 변경된 안내와 버튼의 접근 가능한 이름 검사 |
-| [AGENTS.md](../../AGENTS.md) | 11행. 비회원 답 보관 규칙과 보호 시험 연결 |
-| [static-audit.json](../frontend-audit-runner-port-v2-2026-07-11/static-audit.json) · [browser-evidence-lag.json](../frontend-audit-runner-port-v2-2026-07-11/browser-evidence-lag.json) | 정적 감사 3–5행과 브라우저 증거 목록 314–319행. 새 화면 지문과 전체 브라우저 보고서의 기준 시점 기록 |
+아래 시험 이름은 별도 표기가 없으면 [회원 워크스페이스 시험](../../tests/first-time-carryover-workspace.test.ts)에 있다.
 
-## 검증
+| 행 | 바꾼 곳과 동작 | 시험 이름과 확인 결과 |
+|---|---|---|
+| D1 | [carry.ts](../../lib/risk-v0/first-time/carry.ts)의 `clearCarry`가 탭의 carry 키를 지운다. [AdminLoginPanel](../../components/AdminLoginPanel.tsx)과 [FieldOperationsWorkspace](../../components/FieldOperationsWorkspace.tsx)는 로그아웃을 시작할 때 호출하고, [공통 인증 클라이언트](../../lib/supabase-browser-client.ts)는 `SIGNED_OUT`을 받을 때도 호출한다. | 「조직 없는 회원이 로그아웃하면 같은 탭의 키를 지운다」, 「회원 원장이 다른 탭의 SIGNED_OUT을 받으면 대기 중인 키를 지운다」 통과 |
+| D2 | [RiskLedgerWorkspace](../../components/RiskLedgerWorkspace.tsx)의 비회원 화면 진입과 브라우저 뒤로 가기 캐시에서 복귀한 시점에 키를 지운다. | 「비회원 시작 화면에 들어오면 남아 있던 답을 지운다」, 「비회원이 직접 고른 위험과 표시를 저장한 뒤 로그인 문서로 이동한다」 통과. 후자는 로그인 문서 도착 뒤 저장값과 요청 목록을 확인한다. |
+| D3 | [RiskFirstTimeFlow](../../components/RiskFirstTimeFlow.tsx)의 복원 안내 옆 「처음 화면으로」가 `onExit`를 호출한다. | 「현장이 있으면 제안본과 표시를 복원하고 처음 화면으로 돌아간다」 통과 |
+| D4 | `carry.ts`에서 저장과 읽기 양쪽에 후보 ID 형식과 길이 제한을 적용한다. `RiskFirstTimeFlow`는 비회원이 고른 ID를 저장하고, 회원 후보와 일치하면 생성 요청에 복원한다. 저장한 후보가 사라지면 「비슷한 위험」을 연다. | 「비회원이 직접 고른 위험과 표시를 저장한 뒤 로그인 문서로 이동한다」, 「만들기와 회차 열기를 마친 뒤에도 미리보기는 한 건이다」, 「저장한 위험이 회원 후보에 없으면 비슷한 위험을 다시 고른다」, 「저장·복원에서 유효하지 않은 후보 ID를 버린다」 4개 입력 통과 |
+| D5 | `RiskFirstTimeFlow`의 비회원 초안 안내를 「저장하고 엑셀로 받으려면 로그인하세요. 이 창에서 로그인하면 고른 내용이 이어져요.」로 교체했다. | 「비회원이 직접 고른 위험과 표시를 저장한 뒤 로그인 문서로 이동한다」에서 새 문구와 로그인 이동을 확인했다. 아래 보호 시험 2건은 이전 문구를 요구해 실패했다. |
+| D6 | 회원 미리보기가 실패하면 오류와 「다시 불러오기」를 보인다. 이미 읽은 일·직접 적은 일·표시는 컴포넌트 상태에 남고, 재시도에서 같은 답으로 요청한다. | 「미리보기 실패 뒤 같은 답으로 다시 불러오고 일을 고치면 이어 열기 안내를 끈다」 통과. 첫 요청과 재요청 본문이 같고 네 번째 행의 표시가 유지됐다. |
+| D7 | `RiskFirstTimeFlow`는 이어 열기 미리보기가 성공한 뒤 안내를 켜고, 일 편집·업종 선택·새 미리보기 요청을 시작하면 끈다. | 같은 재시도 시험에서 실패 화면과 일 편집 후 제안본에는 안내가 없고, 성공 직후 제안본에는 안내가 있음을 확인했다. |
+| D8 | `RiskLedgerWorkspace.openFirstTimeCycle`에서 회차 목록을 다시 읽기 전에 진입 상태를 일반 만들기로 전환해 `resume`을 비운다. | 「만들기와 회차 열기를 마친 뒤에도 미리보기는 한 건이다」 통과. 생성 1건, 회차 열기 완료까지 미리보기 총 1건 |
+| D9 | [화면 도우미](../../tests/helpers/first-time-industry-page.ts)의 `#workspace-resume`에서 실제 원장을 연다. Playwright 경로 응답으로 합성 인증 세션과 조직·현장을 지정한다. | 「조직이 없으면 답을 유지하고 미리보기를 요청하지 않는다」, 「현장이 있으면 제안본과 표시를 복원하고 처음 화면으로 돌아간다」, 「허용되지 않은 업종이면 키를 지우고 시작 화면을 연다」와 D1·D8 시험 통과 |
+| D10 | `RiskFirstTimeFlow`에서 저장 예외를 기록한 뒤에도 로그인 주소로 이동한다. | [비회원 화면 시험](../../tests/first-time-guest-ui.test.ts)의 「비회원이 처음 만들어요를 누르면 플래그에 따라 로그인 안내 또는 초안을 본다」 통과. 저장 함수가 `QuotaExceededError`를 던진 뒤 로그인 주소 도착을 확인했다. |
+| D11 | `RiskFirstTimeFlow`의 직접 적은 일 입력과 로딩 표시 조건에 `industries \|\| resume`을 적용했다. 일 목록 등 조회는 「잠시만 기다려 주세요…」, 생성 요청은 「평가표를 만드는 중이에요…」를 표시한다. | 「미리보기 실패 뒤 같은 답으로 다시 불러오고 일을 고치면 이어 열기 안내를 끈다」와 보호 시험 「음식점판은 음식점 세 가지와 한식 음식점의 일곱 가지 일을 표시한다」 통과 |
+| D13 | 기존 제안본의 자동 펼침 동작을 [워크스페이스 시험](../../tests/first-time-carryover-workspace.test.ts)에 고정하고 이번 결과로 이 문서를 갱신했다. | 「표시가 있는 네 번째 묶음은 처음부터 펼쳐진다」 통과. 제목을 누르기 전 네 번째 묶음의 `aria-expanded`와 「있어요」의 `aria-pressed`가 모두 `true`였다. |
 
-| 지정 시험 | 통과 | 실패 |
+## 지정 명령 결과
+
+| 시험 파일 | 통과 | 실패 |
 |---|---:|---:|
 | first-time-carry.acceptance | 16 | 0 |
 | first-time-guest-carryover.acceptance | 7 | 2 |
 | first-time-biz-in-search.acceptance | 17 | 0 |
 | first-time-industry-ui | 23 | 0 |
 | first-time-guest-ui | 2 | 0 |
-| 합계 | 65 | 2 |
+| first-time-carryover-workspace | 15 | 0 |
+| 합계 | 80 | 2 |
 
-타입 검사 종료 코드 0. 프런트 정적 감사 위반 0건. [타입 검사 로그](typecheck.log) · [감사 로그](audit.log)
+```powershell
+npm.cmd run -s typecheck
+node node_modules/vitest/vitest.mjs run tests/acceptance/first-time-carry.acceptance.test.ts tests/acceptance/first-time-guest-carryover.acceptance.test.ts tests/acceptance/first-time-biz-in-search.acceptance.test.ts tests/first-time-industry-ui.test.ts tests/first-time-guest-ui.test.ts tests/first-time-carryover-workspace.test.ts
+npm.cmd run -s audit:frontend-consistency
+node node_modules/vitest/vitest.mjs run tests/auth-callback.test.ts tests/frontend-route-coverage.test.ts --maxWorkers=1 --testTimeout=30000
+```
 
-지정 명령의 첫 병렬 실행은 63건 통과, 4건 실패였고 브라우저 종료 훅에서도 시간 초과가 발생했다. 단일 워커에서는 위 표의 두 사례만 반복해서 실패했다. [첫 실행](tests.log) · [순차 실행](tests-serial.log) · [상세 검증](verification.log)
+- 타입 검사(`tsc --noEmit --incremental false`) 종료 코드 0. [타입 검사 로그](round2-tsc.log)
+- 지정 Vitest 명령 종료 코드 1. 보호 시험 「비회원 초안에서 이어서 저장하면 현재 답을 탭에 남기고 로그인 문서만 요청한다」와 「비회원이 일을 빼고 제안본을 다시 받으면 사라진 행의 표시를 저장하지 않는다」가 모두 공통 함수에서 이전 안내 문구와의 완전 일치를 기다리다 종료됐다. 두 사례 모두 저장 버튼 클릭 전이다. [이전 문구](../../tests/acceptance/first-time-guest-carryover.acceptance.test.ts#L14) · [실패 위치](../../tests/acceptance/first-time-guest-carryover.acceptance.test.ts#L242) · [지정 명령 로그](round2-tests.log)
+- 프런트 정적 감사 종료 코드 0, 위반 0건, 경로 누락 0건. 브라우저 증거 목록 마지막 항목과 정적 감사의 `sourceIdentity`는 `2d2047c438f84ef16e4a31a6ae4eec20b017156173c29270793ece2928e9f918`이다. 전체 경로 브라우저 보고서는 기존 실행 기준이다. [감사 로그](audit.log) · [정적 감사](../frontend-audit-runner-port-v2-2026-07-11/static-audit.json) · [브라우저 증거 목록](../frontend-audit-runner-port-v2-2026-07-11/browser-evidence-lag.json)
+- 추가 인증·프런트 경로 계약 시험 56건 통과, 종료 코드 0. [계약 시험 로그](round2-contracts.log)
 
-추가한 프런트 경로 검사에서 한 항목이 기본 5초 제한을 넘겼다. 항목 제한을 30초로 둔 독립 재실행에서 42건 모두 통과했고, 정적 감사와 브라우저 증거 목록의 마지막 화면 지문도 일치했다. [프런트 경로 검사 로그](frontend-route.log)
-
-### 보호된 수락 시험 2건이 멈춘 지점
-
-두 사례는 비회원 화면을 준비하면서 네 번째 묶음 D의 초기 표시를 검사한다. D는 표시가 없는 접힌 묶음이다. 공통 도우미가 D를 펼치기 전에 내부 버튼이 보이기를 기다려 5초 후 종료되므로 두 사례 모두 로그인 버튼을 누르는 지점에 도달하지 않는다. 기존 제안본 명세는 처음 세 묶음만 펼치도록 정하고 있다. 수락 시험에서는 D의 제목 버튼을 눌러 펼친 뒤 초기 표시를 검사할 수 있다. [공통 검사 232행](../../tests/acceptance/first-time-guest-carryover.acceptance.test.ts#L232) · [제안본 구현 72행](../../components/RiskFirstTimeProposal.tsx#L72) · [기존 명세 60행](../first-time-proposal/spec.md#L60)
-
-### 실제 원장 컴포넌트의 로그인 전후 확인
-
-Chromium의 같은 탭에서 합성 인증·API 응답으로 비회원 초안부터 회원 회차 생성까지 확인했다. D를 직접 펼쳐 표시한 뒤 일을 편집했다. 비회원 제안본에서 빠진 C는 저장값에서 제외됐고, 로그인 버튼은 본문 없는 로그인 문서 이동만 일으켰다. 조직이 비어 있을 때는 탭의 원래 값이 유지됐고 회원 미리보기 요청은 0건이었다.
-
-현장이 있는 상태로 다시 진입하니 회원 미리보기 1건, 자동 생성 0건이었다. A의 「빼기」와 B의 「있어요」, 일 선택을 확인했다. 생성 버튼을 눌렀을 때 보낸 답에는 A와 B의 표시만 있었고 회원 목록에서 빠진 D는 제외됐다. 새로 고침과 음식점 전용 화면에서의 미허용 업종 폐기도 확인했다. [원장 브라우저 검증 로그](workspace-smoke.log)
-
-## 명세 해석
-
-“30분 안”은 저장 뒤 정확히 30분이 되면 만료되는 것으로 적용했다. 미래 시각도 무효로 처리한다. 직접 적은 일은 기존 입력 검사와 같이 유니코드 코드 포인트로 30자까지 보관한다. 로그인 이동 전 답을 서버에 보내지 않는 조건은 로그인 문서 자체의 GET 요청을 허용하는 것으로 확인했다.
-
-공유 작업 큐는 이 세션에서 Notion OAuth 커넥터를 사용할 수 없어 미기록 상태다.
+보호 시험 파일의 변경 내역은 0건이다. 검증은 합성 세션과 응답을 사용한 로컬 브라우저에서 수행했다. 공유 작업 큐는 이 세션에 Notion OAuth 커넥터가 없어 미기록 상태다.
