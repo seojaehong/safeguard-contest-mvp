@@ -1,8 +1,9 @@
 import { FIRST_TIME_JOBS } from "@/lib/risk-v0/first-time/choices";
+import { processIndustryCode } from "./industry-borrow";
 import restaurantCatalog from "@/lib/risk-v0/first-time/restaurant-industries.json";
 
 export type IndustryJob = { id: string; label: string; displayLabel?: string; procCodes: readonly string[] };
-export type IndustryDefinition = { id: string; jobs: readonly IndustryJob[]; fitGroup?: string };
+export type IndustryDefinition = { id: string; jobs: readonly IndustryJob[]; fitGroup?: string; processSource?: string };
 export type ReadFirstTimeIndustry = (code: string) => Promise<IndustryDefinition | undefined>;
 export type IndustryRow = { sclsf_cd: string; sclsf_nm: string; unit_cd: string | null };
 export type ProcessRow = { parent_kind: string; parent_cd: string; proc_cd: string; name: string; seq: number | null };
@@ -17,6 +18,12 @@ export function restaurantDefinition(id: string): IndustryDefinition | undefined
 }
 
 export function krasIndustryDefinition(code: string, industries: readonly IndustryRow[], processes: readonly ProcessRow[]): IndustryDefinition | undefined {
+  const source = processIndustryCode(code);
+  const definition = krasSourceDefinition(source, industries, processes);
+  return definition && source !== code ? { ...definition, id: code, processSource: source } : definition;
+}
+
+export function krasSourceDefinition(code: string, industries: readonly IndustryRow[], processes: readonly ProcessRow[]): IndustryDefinition | undefined {
   const rows = industries.filter(row => row.sclsf_cd === code);
   if (!rows.length) return undefined;
   const units = new Set(rows.map(row => row.unit_cd));

@@ -7,6 +7,7 @@
 //  · 라이브러리가 흡수하지 않은(연결이 하나도 없는) 분류표 확인대기 행만 「확인 중」으로 뒤에 붙인다.
 // 표는 전부 RLS + service role 전용이라 이 모듈은 서버에서만 쓴다(브라우저 직접 조회 금지).
 import { krasIndustryDefinition, type IndustryRow, type ProcessRow, type ReadFirstTimeIndustry } from "@/lib/risk-v0/first-time/industries";
+import { processIndustryCode } from "@/lib/risk-v0/first-time/industry-borrow";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { LedgerServiceError } from "@/lib/risk-v0/ledger-error";
 import { keywordFilter } from "@/lib/risk-v0/first-time/custom-job";
@@ -480,9 +481,10 @@ export function supabaseHazardSuggestionReader(typed: SupabaseClient): HazardSug
       }
     },
     firstTimeIndustry: async (code) => {
-      const industries = await rows<IndustryRow>(client.from("kras_industries").select("sclsf_cd,sclsf_nm,unit_cd").eq("sclsf_cd", code), "kras_industries");
+      const source = processIndustryCode(code);
+      const industries = await rows<IndustryRow>(client.from("kras_industries").select("sclsf_cd,sclsf_nm,unit_cd").eq("sclsf_cd", source), "kras_industries");
       if (!industries.length) return undefined;
-      const parents = [...new Set([code, ...industries.flatMap(row => row.unit_cd ? [row.unit_cd] : [])])];
+      const parents = [...new Set([source, ...industries.flatMap(row => row.unit_cd ? [row.unit_cd] : [])])];
       const processes: ProcessRow[] = [];
       for (let from = 0; ; from += PAGE) {
         const page = await rows<ProcessRow>(client.from("kras_processes").select("parent_kind,parent_cd,proc_cd,name,seq")

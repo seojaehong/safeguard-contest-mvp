@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { LaunchShell } from "@/components/LaunchShell";
-import industryOptions from "@/lib/risk-v0/first-time/industry-options.json";
+import { industryOptions } from "@/lib/risk-v0/first-time/industry-options";
 import { RiskLedgerWorkspace } from "@/components/RiskLedgerWorkspace";
 import { riskLedgerEnabled } from "@/lib/risk-v0/ledger-api";
 

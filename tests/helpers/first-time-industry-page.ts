@@ -6,7 +6,7 @@ import { FieldOperationsWorkspace } from "@/components/FieldOperationsWorkspace"
 import type { AskResponse } from "@/lib/types";
 import { AdminLoginPanel } from "@/components/AdminLoginPanel";
 import { LaunchShell } from "@/components/LaunchShell";
-import options from "@/lib/risk-v0/first-time/industry-options.json";
+import { industryOptions as options } from "@/lib/risk-v0/first-time/industry-options";
 import { readCarry } from "@/lib/risk-v0/first-time/carry";
 import styles from "@/components/RiskLedgerWorkspace.module.css";
 import "@/app/globals.css";

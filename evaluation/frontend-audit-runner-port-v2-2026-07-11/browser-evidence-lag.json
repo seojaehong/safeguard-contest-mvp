@@ -322,5 +322,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "비회원 답 단순판은 전용 브라우저 시험으로 확인하며 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-08"
+  },
+  {
+    "sourceIdentity": "3209691a8ace41c4a3ef503e17815c687f65bb10adfd1b9c72d2cc92c26fc4e2",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처음 만들어요 업종 목록 데이터의 질문 수를 빌린 공정 기준으로 맞춘다(화면 표시 변화 없음). 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-08"
   }
 ]

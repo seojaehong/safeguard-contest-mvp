@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import RiskLedgerPage from "@/app/tools/risk-ledger/page";
-import options from "@/lib/risk-v0/first-time/industry-options.json";
+import { industryOptions as options } from "@/lib/risk-v0/first-time/industry-options";
+import rawCatalog from "@/lib/risk-v0/first-time/industry-options.json";
 import { findIndustries } from "@/lib/risk-v0/first-time/industry-search";
 
 describe("업종 제안", () => {
@@ -20,7 +21,7 @@ describe("업종 제안", () => {
         JSON.parse(readFileSync(`evaluation/first-time-all-industries/repro-${scope}.json`, "utf8"));
       return reports.map(({ business: id, label, questionCount }) => ({ id, label, questionCount }));
     });
-    expect(options).toEqual(source);
+    expect(rawCatalog).toEqual(source);
   });
   it("정확 일치, 겹친 낱말 수, 같은 경우 코드 순이다", () => {
     const list = ["창고", "냉장 창고", "냉장 창고 관리", "냉장고", "인쇄"].map((label, i) => ({ id: String(i), label, questionCount: 0 }));
