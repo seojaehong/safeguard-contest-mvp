@@ -21,6 +21,8 @@ import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
 import { RiskTbmJournal } from "./RiskTbmJournal";
 import { RiskAfterDownload } from "./RiskAfterDownload";
 import type { IndustryOption } from "@/lib/risk-v0/first-time/industry-search";
+import { FIRST_TIME_BUSINESSES } from "@/lib/risk-v0/first-time/choices";
+import { clearCarry, hasCarry, readCarry, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/carry";
 import { RiskFirstTimeFlow } from "./RiskFirstTimeFlow";
 import { RiskReadingChecks, RiskResultBoard } from "./RiskFindingList";
 import { RiskHazardSuggestPanel } from "./RiskHazardSuggestPanel";
@@ -238,7 +240,10 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   const uploadInput = useRef<HTMLInputElement>(null);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const sampleDisclosure = useRef<HTMLDetailsElement>(null);
-  const [entryChoice, setEntryChoice] = useState<"upload" | "new" | null>(null);
+  const [entry, setEntryChoice] = useState<"upload" | "new" | { resume?: FirstTimeAnswers } | null>(null);
+  const startedWithCarry = entry !== null && typeof entry === "object";
+  const resume = startedWithCarry ? entry.resume : undefined;
+  const entryChoice = startedWithCarry ? "new" : entry;
   const jumpRow = useRef<string | null>(null);
   const [draftVersion, setDraftVersion] = useState(0);
   /** 고치기 화면에서 그 줄 편집기를 열고 그리로 간다(휴대폰 카드·결과 카드 공용) */
@@ -329,6 +334,34 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
       if (org) setScope({ organizationId: org.id, siteId: org.sites[0].id });
     });
   }, []);
+
+  useEffect(() => {
+    if (!needsLogin) return;
+    function clearGuestCarry() {
+      try { clearCarry(sessionStorage); } catch (error) { console.warn("Could not clear first-time carry on guest entry", error); }
+    }
+    clearGuestCarry();
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) clearGuestCarry();
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, [needsLogin]);
+
+  const checkedCarry = useRef(false);
+  useEffect(() => {
+    if (!orgs || checkedCarry.current) return;
+    checkedCarry.current = true;
+    try {
+      // 막 가입해 사업장이 없으면 버리지 않는다 — 사업장을 만들고 10분 안에 돌아오면 이어 열린다
+      if (!scope) return;
+      const options = industries ?? FIRST_TIME_BUSINESSES;
+      const answers = readCarry(sessionStorage, Date.now(), id => options.some(option => option.id === id));
+      if (answers) setEntryChoice({ resume: answers });
+    } catch (error) {
+      console.warn("Could not read first-time carry from session storage", error);
+    }
+  }, [orgs, scope, industries]);
 
   useEffect(() => {
     if (!scope) return;
@@ -467,14 +500,15 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     if (id === cycleId) return;
     resetCycle(id);
     if (!id) return;
-    await run("assessments", async () => {
-      const count = await refreshAssessments(id);
-      if (count) {
-        setActiveStep("review");
-        await refreshLifecycle(id);
-        if (scope) sendUsage(scope, "revisit", { rowCount: count });
-      }
-    });
+    await run("assessments", () => loadCycleRows(id, true));
+  }
+
+  async function loadCycleRows(id: string, openReview: boolean) {
+    const count = await refreshAssessments(id);
+    if (!count) return;
+    if (openReview) setActiveStep("review");
+    await refreshLifecycle(id);
+    if (scope) sendUsage(scope, "revisit", { rowCount: count });
   }
 
   // 점검 결과 받기 — 원장에 행이 생긴 뒤 처음 받은 남은 확인 수를 그 회차의 N 으로 남기고, 그 뒤에는 「처음 N곳 → 지금 M곳」으로 보인다
@@ -713,8 +747,21 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   /** 처음 만들어요로 만든 회차 — 목록을 다시 읽고 그 회차를 연 뒤 점검 결과로 간다 */
   async function openFirstTimeCycle(id: string, summary: string, next: "fix" | "results" | "finish" = "results") {
     if (!scope) return;
-    setCycles((await call<{ cycles: Cycle[] }>("GET", "cycles", undefined, scope)).cycles);
-    await chooseCycle(id);
+    const refreshCycleList = async () => setCycles((await call<{ cycles: Cycle[] }>("GET", "cycles", undefined, scope)).cycles);
+    if (startedWithCarry) {
+      setEntryChoice({});
+      setBusy("assessments");
+      try {
+        await refreshCycleList();
+        resetCycle(id);
+        await loadCycleRows(id, false);
+      } finally {
+        setBusy("");
+      }
+    } else {
+      await refreshCycleList();
+      await chooseCycle(id);
+    }
     setEntryChoice("upload");
     setActiveStep(next);
     setMessage({ tone: "ok", text: summary });
@@ -815,7 +862,12 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     return <p className={styles.notice}>{message?.text ?? "불러오는 중입니다."}</p>;
   }
   if (!scope) {
-    return <p className={styles.notice}>소유한 조직·사업장이 없습니다. 작업공간에서 사업장을 먼저 만들어 주십시오.</p>;
+    let carryWaiting = false;
+    try { carryWaiting = hasCarry(sessionStorage); } catch { carryWaiting = false; }
+    return <>
+      <p className={styles.notice}>소유한 조직·사업장이 없습니다. 작업공간에서 사업장을 먼저 만들어 주십시오.</p>
+      {carryWaiting && <p className={styles.notice} role="status">고른 내용은 10분 동안 이 창에 보관돼요. 사업장을 만든 뒤 돌아오면 이어서 열려요.</p>}
+    </>;
   }
 
   const rows = proposal?.rows;
@@ -841,8 +893,9 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     downloadReady: download !== null,
   });
 
-  const pickingFirstTime = Boolean(industries && entryChoice === "new" && activeStep === "start");
-  const firstTimeFlow = entryChoice === "new" ? <RiskFirstTimeFlow industries={industries} key={`${scope.organizationId}:${scope.siteId}`} scope={scope}
+  const pickingFirstTime = Boolean((industries || startedWithCarry) && entryChoice === "new" && activeStep === "start");
+  const firstTimeFlow = entryChoice === "new" ? <RiskFirstTimeFlow industries={industries} key={`${scope.organizationId}:${scope.siteId}`} scope={scope} resume={resume}
+    resumeSiteName={resume && (orgs?.flatMap((o) => o.sites).length ?? 0) > 1 ? orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name : undefined}
     api={(method, path, body) => call(method, path, body)} busy={Boolean(busy)} onCreated={openFirstTimeCycle} onExit={() => setEntryChoice(null)} /> : null;
 
   return (

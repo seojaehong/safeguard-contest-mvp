@@ -39,6 +39,7 @@ import {
 import { buildWorkspaceOperationMemoryGraph } from "@/lib/workspace-operation-graph";
 import { resolveSavedWorkerIds } from "@/lib/workflow-share-client";
 import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
+import { clearCarry } from "@/lib/risk-v0/first-time/carry";
 import {
   buildDefaultWorkers,
   buildEducationRecordDrafts,
@@ -320,6 +321,7 @@ function AdminAccessPanel({
 
   async function signOut() {
     if (!client) return;
+    try { clearCarry(sessionStorage); } catch (error) { console.warn("Could not clear first-time carry on logout", error); }
     let signOutError: unknown = null;
     try {
       const { error } = await client.auth.signOut();

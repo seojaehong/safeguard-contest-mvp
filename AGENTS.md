@@ -8,6 +8,7 @@
 
 | 규칙 | 막는 장치 | 근거 |
 |---|---|---|
+| 비회원 답은 sessionStorage(safeclaw:first-time-carry, 10분, 한 번 읽으면 지움)로만 로그인 뒤에 넘긴다 — 서버 저장 금지 | `tests/acceptance/first-time-carry.acceptance.test.ts` · `tests/acceptance/first-time-guest-carryover.acceptance.test.ts` | 261208 비회원 답 이어 쓰기 |
 | 처음 만들어요 회원 업종판은 사업자번호를 업종 검색창(숫자 10자리)에서 받는다 — 별도 단계 없음, 비회원은 로그인 안내만 | `tests/acceptance/first-time-biz-in-search.acceptance.test.ts` | 261208 업종 검색창에서 사업장 조회 |
 | 제안본과 질문은 현재 미리보기의 행별 답을 공유하고, 질문을 보류해도 회원·비회원 생성 요청에 기존 표시를 담는다 | `tests/first-time-industry-ui.test.ts` | 261207 제안본 전환 시 행 표시 유실 |
 | 처음 만들어요의 긴 질문에서는 같은 일 이름과 그 안의 같은 위험 문장을 한 번씩 표시하고, 체크한 문장의 모든 원장 행 열쇠에 답을 기록한다 | `tests/risk-v0-first-time-questions.test.ts` · `tests/first-time-industry-ui.test.ts` | 261207 동명 공정의 펼침 목록 중복 |

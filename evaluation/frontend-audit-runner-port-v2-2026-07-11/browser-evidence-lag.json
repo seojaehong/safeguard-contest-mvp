@@ -310,5 +310,17 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "처음 만들어요 업종 검색창의 사업장 조회는 전용 수락 시험으로 확인하며 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-08"
+  },
+  {
+    "sourceIdentity": "c7007f0bba8b70871953b8bcfbca16eeb35e1b1e9cb55d530588d4d15899a431",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "비회원 답 이어 쓰기는 전용 브라우저 시험으로 점검하며 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-08"
+  },
+  {
+    "sourceIdentity": "54b6e8c982a7c796e332ee6ea3e49f6a05b8e3f829f5b74e65bedd15e3d2403f",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "비회원 답 단순판은 전용 브라우저 시험으로 확인하며 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-08"
   }
 ]
