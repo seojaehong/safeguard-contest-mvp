@@ -34,8 +34,9 @@ function restaurantId(name: string, ksic: string): typeof RESTAURANT_IDS[number]
 }
 
 export function suggestIndustries(options: readonly IndustryOption[], found: LookedUpIndustry): IndustryOption[] {
+  // 낱말 맞추기는 하지 않는다(261208 재홍님 결정) — 흔한 낱말(일반·기타·제조)이 규칙을 바꿔도 계속 엉뚱한 업종을 냈다.
+  // 코드가 맞을 때만 추천하고, 코드가 없으면 업종명이 글자 그대로 같을 때만. 그 밖에는 빈 추천(직접 고르기).
   const ksic = found.ksicCode?.trim() ?? "";
-  if (/^4[12]/u.test(ksic)) return [];
   const name = found.industry ?? "";
   const accidentCode = normalizeAccidentCode(found.industryCode);
   const byCode = options.find(option => option.id === accidentCode);
@@ -46,41 +47,26 @@ export function suggestIndustries(options: readonly IndustryOption[], found: Loo
     if (!ksic && byCode) order.unshift(byCode.id);
     return [...new Set(order)].flatMap(id => options.filter(option => option.id === id)).slice(0, 3);
   }
-  const catalog = options.filter(option => /^C?\d{5}$/u.test(option.id));
-  const names = findIndustries(catalog, name, true);
-  return (byCode ? [byCode, ...names.filter(option => option.id !== byCode.id)] : names).slice(0, 3);
+  if (byCode) return [byCode];
+  const exact = name.normalize("NFKC").replace(/\s+/gu, "");
+  return exact ? options.filter(option => /^\d{5}$/u.test(option.id) && option.label.normalize("NFKC").replace(/\s+/gu, "") === exact).slice(0, 1) : [];
 }
 
 export function findIndustries(options: readonly IndustryOption[], query: string, lookup = false): IndustryOption[] {
-  const input = words(query);
-  const tokens = [...new Set(lookup
-    ? input.filter(word => word.length > 1).map(word => word.length > 2 ? word.replace(/업$/u, "") : word)
-    : input)];
+  const tokens = [...new Set(words(query))];
+  if (!tokens.length) return [];
   const exactName = (text: string) => text.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
   const joined = exactName(query);
-  if (!joined || (!lookup && !tokens.length)) return [];
-
-  const frequency = new Map<string, number>();
-  const matches = options.map(option => {
-    const exact = exactName(option.label) === joined;
+  return options.flatMap(option => {
     const official = words(option.label).join("");
     const readable = words(industryName(option)).join("");
-    const hits = tokens.filter(token => official.includes(token) || readable.includes(token));
-    if (lookup) {
-      for (const token of hits) frequency.set(token, (frequency.get(token) ?? 0) + 1);
-    }
-    return { option, exact, hits };
-  });
-  // If the industry noun itself is in the catalog, a lone modifier (e.g. 일반) cannot replace it.
-  const ending = input.at(-1) ?? "";
-  const industryNoun = ending.length > 2 && ending.endsWith("업") ? ending.slice(0, -1) : "";
-  return matches.filter(({ exact, hits }) => {
-    if (exact) return true;
-    if (!lookup) return tokens.length > 0 && hits.length === tokens.length;
-    if (hits.length !== 1) return hits.length > 1;
-    return (frequency.get(hits[0]) ?? 0) <= 8 && (!frequency.has(industryNoun) || hits[0] === industryNoun);
-  }).sort((a, b) => Number(b.exact) - Number(a.exact)
-    || (lookup ? Number(a.option.questionCount === 0) - Number(b.option.questionCount === 0) : 0)
-    || b.hits.length - a.hits.length || a.option.id.localeCompare(b.option.id))
+    const exact = exactName(option.label) === joined;
+    const hits = tokens.filter(token => {
+      const word = lookup && token.length > 2 ? token.replace(/업$/u, "") : token;
+      return official.includes(word) || readable.includes(word);
+    }).length;
+    if (!exact && (lookup ? !hits : hits !== tokens.length)) return [];
+    return [{ option, exact, hits }];
+  }).sort((a, b) => Number(b.exact) - Number(a.exact) || b.hits - a.hits || a.option.id.localeCompare(b.option.id))
     .map(match => match.option);
 }

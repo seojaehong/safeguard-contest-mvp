@@ -85,7 +85,7 @@ describe("처음 만들어요 업종 선택 화면", () => {
     await recommended(page).getByRole("button", { name: /건물 관리/ }).waitFor();
   }
 
-  it("조회 응답의 산재 코드가 업종명과 다르면 코드 업종을 첫 번째 버튼으로 표시한다", async () => {
+  it("조회 응답의 산재 코드가 업종명과 다르면 코드 업종 하나만 표시한다(낱말 맞추기 없음)", async () => {
     const page = await harness.browser.newPage();
     try {
       await open(page, true, []);
@@ -98,8 +98,8 @@ describe("처음 만들어요 업종 선택 화면", () => {
       const buttons = recommended(page).getByRole("button");
       await buttons.first().waitFor();
       const labels = await buttons.allTextContents();
+      expect(labels).toHaveLength(1);
       expect(labels[0]).toContain("일반산업용기계장치");
-      expect(labels[1]).toContain("산업용기계기구");
     } finally { await page.close(); }
   });
 
