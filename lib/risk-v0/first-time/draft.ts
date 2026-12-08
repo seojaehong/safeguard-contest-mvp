@@ -187,6 +187,8 @@ export function buildFirstTimeDraft(
           kind: "first_time",
           qsetVersion: QSET_VERSION,
           business: answers.business,
+          // 다른 업종 공정을 빌려 쓴 업종(industry-borrow)이면 그 출처를 남겨 전후 회차를 가른다
+          ...(def.processSource && def.processSource !== answers.business ? { processSource: def.processSource } : {}),
           jobId,
           conceptId: item.id,
           libraryVersion: unfit ? null : item.libraryVersion ?? null,

@@ -68,6 +68,11 @@ describe("조회한 업종 추천", () => {
     expect(ids({ industry: "아파트 건설업", restaurant: false, ksicCode: "41221", industryCode: "90515" })).toEqual(["90515"]);
   });
 
+  it("표준산업분류 코드의 앞 0 이 빠져 와도(1420) 다섯 자리(01420)로 대응표를 찾는다", () => {
+    expect(ids({ industry: null, restaurant: false, ksicCode: "1420" })).toEqual(ids({ industry: null, restaurant: false, ksicCode: "01420" }));
+    expect(ids({ industry: null, restaurant: false, ksicCode: "01420" }).length).toBeGreaterThan(0);
+  });
+
   it("산재 코드는 숫자 다섯 자리로 맞추며 건설 공종 C 번호로 확장하지 않는다", () => {
     const found = { industry: null, restaurant: false };
     const reversed = [...options].reverse();

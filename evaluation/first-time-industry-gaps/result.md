@@ -68,4 +68,4 @@
 
 ## 작업 트리
 
-작업 시작 시 상위 저장소의 worktree/index.lock 쓰기 권한 오류로 요청 브랜치를 만들지 못했다. 최종 확인한 브랜치는 `fix/first-time-industry-hint`이며 변경은 미커밋 상태다.
+브랜치 생성은 아스트라 작업 환경 권한 문제로 Claude 가 이어 했다 — `feat/first-time-industry-gaps`(ccdaf563, 이후 3모델 검토 반영 커밋). 트리는 c38280c1 과 같았다.

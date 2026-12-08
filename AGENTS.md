@@ -8,7 +8,7 @@
 
 | 규칙 | 막는 장치 | 근거 |
 |---|---|---|
-| 공정이 비거나 업종과 무관한 업종은 KRAS 원본을 고치지 않고 industry-borrow 설정으로 다른 업종 공정을 빌린다 | `tests/risk-first-time-industry-catalog.test.ts` | 50106·50109 화물운수업, 10301 석회석광업 |
+| 공정이 비거나 업종과 무관한 업종은 KRAS 원본을 고치지 않고 industry-borrow 설정으로 다른 업종 공정을 빌린다 | `tests/risk-first-time-industry-catalog.test.ts` · `tests/first-time-industry-borrow-reader.test.ts`(운영 조회기) | 50106·50109 화물운수업, 10301 석회석광업 |
 | 사업자번호 조회 추천은 공단 코드 먼저(표준산업분류 10차·산재 코드 정확 일치), 업종명 낱말 맞추기는 하지 않는다(코드 없으면 글자 그대로 같은 이름만, 아니면 빈 추천) | `tests/first-time-industry-suggest.test.ts` · `tests/risk-v0-first-time-workplace.test.ts` · `tests/first-time-industry-ui.test.ts` | #181 음식점에 제조업을 추천한 사례 |
 | 비회원 답은 sessionStorage(safeclaw:first-time-carry, 10분, 한 번 읽으면 지움)로만 로그인 뒤에 넘긴다 — 서버 저장 금지 | `tests/acceptance/first-time-carry.acceptance.test.ts` · `tests/acceptance/first-time-guest-carryover.acceptance.test.ts` | 261208 비회원 답 이어 쓰기 |
 | 처음 만들어요 회원 업종판은 사업자번호를 업종 검색창(숫자 10자리)에서 받는다 — 별도 단계 없음, 비회원은 로그인 안내만 | `tests/acceptance/first-time-biz-in-search.acceptance.test.ts` | 261208 업종 검색창에서 사업장 조회 |

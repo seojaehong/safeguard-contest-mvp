@@ -43,7 +43,9 @@ function restaurantId(name: string, ksic: string): typeof RESTAURANT_IDS[number]
 export function suggestIndustries(options: readonly IndustryOption[], found: LookedUpIndustry): IndustryOption[] {
   // 낱말 맞추기는 하지 않는다(261208 재홍님 결정) — 흔한 낱말(일반·기타·제조)이 규칙을 바꿔도 계속 엉뚱한 업종을 냈다.
   // 코드가 맞을 때만 추천하고, 코드가 없으면 업종명이 글자 그대로 같을 때만. 그 밖에는 빈 추천(직접 고르기).
-  const ksic = found.ksicCode?.trim() ?? "";
+  // 표준산업분류는 다섯 자리 — 엑셀 등을 거쳐 앞 0 이 빠진 값(1420)도 01420 으로 맞춘다
+  const rawKsic = found.ksicCode?.trim() ?? "";
+  const ksic = /^\d{1,4}$/u.test(rawKsic) ? rawKsic.padStart(5, "0") : rawKsic;
   const name = found.industry ?? "";
   const accidentCode = normalizeAccidentCode(found.industryCode);
   const byCode = options.find(option => option.id === accidentCode);
