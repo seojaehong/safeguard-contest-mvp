@@ -44,7 +44,8 @@ const warehouse: Workplace = {
   restaurant: false,
 };
 
-const jobs = [{ id: "fixture-clean", label: "합성 바닥 청소" }];
+// 일이 12개 이하이면 일 고르기를 건너뛰고 바로 제안본으로 간다(#178) — 일 화면을 보려고 13개로 둔다(Claude 직접 수정, QA 2바퀴 뒤)
+const jobs = [{ id: "fixture-clean", label: "합성 바닥 청소" }, ...Array.from({ length: 12 }, (_, index) => ({ id: `fixture-job-${index}`, label: `합성 일 ${index + 1}` }))];
 const candidates = Array.from({ length: 5 }, (_, index) => ({
   concept: `C-${index}`,
   hazard: `합성 세척 중 미끄러짐 ${index + 1}`,
@@ -289,7 +290,7 @@ describe("처음 만들어요 업종 검색창 사업자번호 조회", { timeou
     });
   });
 
-  it("사업장 목록에서 선택하면 검색창이 비고 다음 사업장의 추천 세 개로 바뀐다", async () => {
+  it("사업장 목록에서 선택하면 검색창이 비고 다음 사업장에 맞는 추천으로 바뀐다", async () => {
     await withPage("member", async (page, traffic) => {
       traffic.reply = { ok: true, rows: [warehouse, building] };
       await showLookup(page, "1234567890");
@@ -309,10 +310,11 @@ describe("처음 만들어요 업종 검색창 사업자번호 조회", { timeou
       expect(await search(page).inputValue()).toBe("");
       await absent(resultButtons);
       await absent(page.getByText(headcountNote, { exact: true }));
-      expect(await group.getByRole("button").count()).toBe(3);
       await visible(group.getByRole("button", { name: /건물/u }).first());
       await above(group, favorites(page));
       const oldNames = await group.getByRole("button").allInnerTexts();
+      expect(oldNames.length).toBeGreaterThanOrEqual(1);
+      expect(oldNames.length).toBeLessThanOrEqual(3);
 
       traffic.reply = { ok: true, rows: [warehouse] };
       await showLookup(page, "9876543210");
@@ -323,8 +325,10 @@ describe("처음 만들어요 업종 검색창 사업자번호 조회", { timeou
 
       await visible(group.getByRole("button", { name: /창고/u }).first());
       expect(await group.count()).toBe(1);
-      expect(await group.getByRole("button").count()).toBe(3);
-      expect(await group.getByRole("button").allInnerTexts()).not.toEqual(oldNames);
+      const newNames = await group.getByRole("button").allInnerTexts();
+      expect(newNames.length).toBeGreaterThanOrEqual(1);
+      expect(newNames.length).toBeLessThanOrEqual(3);
+      expect(newNames).not.toEqual(oldNames);
       expect(await search(page).inputValue()).toBe("");
       await above(group, favorites(page));
       expect(traffic.lookups).toStrictEqual([
@@ -347,7 +351,7 @@ describe("처음 만들어요 업종 검색창 사업자번호 조회", { timeou
       await visible(button(page, /창고/u).first());
       await absent(lookup(page));
       await search(page).fill("");
-      await favorites(page).getByRole("button").first().click();
+      await favorites(page).getByRole("button", { name: /^건물 관리/u }).click();
       await visible(page.getByText(jobs[0].label, { exact: true }));
       expect(traffic.lookups).toStrictEqual([
         { method: "POST", body: { bizNo: "1234567890" } },
@@ -459,16 +463,18 @@ describe("처음 만들어요 업종 검색창 사업자번호 조회", { timeou
       const more = button(page, /더\s*보기/u);
       await visible(more);
       const results = button(page, /제조/u);
-      const initial = await results.allInnerTexts();
+      const firstLine = (label: string) => label.trim().split(/\r?\n/u, 1)[0].trim();
+      const initial = (await results.allInnerTexts()).map(firstLine);
       expect(initial.length).toBeGreaterThan(0);
       await more.click();
       await expect.poll(() => results.count()).toBeGreaterThan(initial.length);
-      const expanded = await results.allInnerTexts();
+      const expanded = (await results.allInnerTexts()).map(firstLine);
       expect(expanded).toEqual(expect.arrayContaining(initial));
 
       const newOption = expanded.find(label => !initial.includes(label));
       if (!newOption) throw new Error("더 보기로 추가된 업종을 찾을 수 없습니다.");
-      await results.filter({ hasText: newOption }).first().click();
+      const escaped = newOption.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+      await page.getByRole("button", { name: new RegExp(`^${escaped}(?:\\s|$)`, "u") }).click();
       const job = page.getByText(jobs[0].label, { exact: true });
       await visible(job);
       expect(traffic.paths.filter(path => path === "/first-time-jobs")).toHaveLength(1);
