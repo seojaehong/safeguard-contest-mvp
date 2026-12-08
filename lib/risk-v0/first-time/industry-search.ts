@@ -50,6 +50,9 @@ export function suggestIndustries(options: readonly IndustryOption[], found: Loo
   const accidentCode = normalizeAccidentCode(found.industryCode);
   const byCode = options.find(option => option.id === accidentCode);
 
+  // 고용 코드 없이 이름만 음식점일 때는 코드 근거(산재 대체표)가 이름 힌트보다 먼저다
+  const alternatives = (accidentAlternatives.get(accidentCode ?? "") ?? []).flatMap(id => options.filter(option => option.id === id));
+  if (!ksic.startsWith("56") && !byCode && alternatives.length) return alternatives.slice(0, 3);
   if (ksic.startsWith("56") || (!ksic && found.restaurant)) {
     const first = restaurantId(name, ksic);
     const order = ksic.startsWith("562") ? [first, "other", "91002"] : [first, ...RESTAURANT_IDS];

@@ -68,6 +68,12 @@ describe("조회한 업종 추천", () => {
     expect(ids({ industry: "아파트 건설업", restaurant: false, ksicCode: "41221", industryCode: "90515" })).toEqual(["90515"]);
   });
 
+  it("고용 코드 없이 이름만 음식점이어도 산재 대체표가 먼저다", () => {
+    expect(ids({ industry: "한식 일반 음식점업", restaurant: true, industryCode: "50105" })).toEqual(["50107"]);
+    expect(ids({ industry: "한식 일반 음식점업", restaurant: true, industryCode: "21823" })).toEqual(["21902", "21816"]);
+    expect(ids({ industry: "한식 일반 음식점업", restaurant: true, ksicCode: "56111", industryCode: "21823" })[0]).toBe("korean");
+  });
+
   it("표준산업분류 코드의 앞 0 이 빠져 와도(1420) 다섯 자리(01420)로 대응표를 찾는다", () => {
     expect(ids({ industry: null, restaurant: false, ksicCode: "1420" })).toEqual(ids({ industry: null, restaurant: false, ksicCode: "01420" }));
     expect(ids({ industry: null, restaurant: false, ksicCode: "01420" }).length).toBeGreaterThan(0);
