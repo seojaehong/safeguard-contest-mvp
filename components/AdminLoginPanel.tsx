@@ -12,7 +12,7 @@ import {
 import { clearStoredSafeClawUserContent } from "@/lib/current-workpack";
 import { LAUNCH_HOME } from "@/lib/launch-home";
 import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
-import { clearCarry } from "@/lib/risk-v0/first-time/carry";
+import { clearCarry } from "@/lib/auth-session-cleanup";
 
 let browserClient: SupabaseClient | null = null;
 

@@ -105,6 +105,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
   const [candidates, setCandidates] = useState<{ concept: string; hazard: string }[]>([]);
   const [customConcept, setCustomConcept] = useState<string | null>(null);
   const [showResumeNotice, setShowResumeNotice] = useState(false);
+  const [resumeInputRejected, setResumeInputRejected] = useState(false);
   const industry = industries?.find(option => option.id === business);
   const [rows, setRows] = useState<PreviewRow[] | null>(null);
   const [presence, setPresence] = useState<Record<string, Presence>>(resume?.presence ?? {});
@@ -121,14 +122,14 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
   const [working, setWorking] = useState<"loading" | "creating" | null>(null);
   const disabled = busy || working !== null;
 
-  async function guarded(fn: () => Promise<void>, onError: (message: string) => void = setNote, activity: "loading" | "creating" = "loading") {
+  async function guarded(fn: () => Promise<void>, onError: (message: string, error: unknown) => void = setNote, activity: "loading" | "creating" = "loading") {
     setWorking(activity);
     setNote(null);
     setLookupNote(null);
     try {
       await fn();
     } catch (error) {
-      onError((error as Error)?.message || "처리하지 못했어요. 다시 해 주세요.");
+      onError((error as Error)?.message || "처리하지 못했어요. 다시 해 주세요.", error);
     } finally {
       setWorking(null);
     }
@@ -228,15 +229,18 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     setDetailMode(null);
     const similar = res.customJobCandidates?.slice(0, 5) ?? [];
     setCandidates(similar);
-    const requested = resuming ? resume?.customConcept : customConcept;
+    const requested = resume?.customConcept;
     const matched = similar.find(item => item.concept === requested);
-    setCustomConcept(matched?.concept ?? null);
-    const needsChoice = selected.customJob && (!resuming || (!matched && (requested || similar.length > 0)));
+    if (resuming) setCustomConcept(matched?.concept ?? null);
+    else setCustomConcept(previous => similar.some(item => item.concept === previous) ? previous : null);
+    const needsChoice = selected.customJob && (!resuming || (requested && !matched));
     setStep(needsChoice ? "similar" : "proposal");
     setShowResumeNotice(resuming);
   }
 
-  const resumePreview = () => guarded(() => preview(selection, true), message => {
+  const resumePreview = () => guarded(() => preview(selection, true), (message, error) => {
+    const status = error instanceof Error && "status" in error ? error.status : undefined;
+    setResumeInputRejected(typeof status === "number" && status >= 400 && status < 500);
     setNote(message);
     setStep("resumeError");
   });
@@ -249,10 +253,18 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
 
   const editJobs = () => {
     setShowResumeNotice(false);
-    if (!industry || jobOptions) return setStep("jobs");
-    void guarded(async () => {
-      setJobOptions(await loadJobOptions(industry.id));
+    const openJobs = (options: readonly JobOption[]) => {
+      if (step === "resumeError") setJobs(previous => previous.filter(id => options.some(option => option.id === id)));
+      setNote(null);
       setStep("jobs");
+    };
+    if (!industry || jobOptions) {
+      return openJobs(jobOptions ?? FIRST_TIME_JOBS);
+    }
+    void guarded(async () => {
+      const options = await loadJobOptions(industry.id);
+      setJobOptions(options);
+      openJobs(options);
     });
   };
 
@@ -375,7 +387,11 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     <section className={styles.block} data-testid="risk-first-time">
       {(industries || resume) && working ? <p className={styles.muted} role="status">{working === "creating" ? "평가표를 만드는 중이에요…" : "잠시만 기다려 주세요…"}</p> : null}
       {(lookupNote || note) && <p className={styles.notice} role="status">{lookupNote || note}</p>}
-      {step === "resumeError" && <button type="button" onClick={resumePreview} disabled={disabled}>다시 불러오기</button>}
+      {step === "resumeError" && <div className={styles.bar}>
+        <button type="button" onClick={resumePreview} disabled={disabled}>다시 불러오기</button>
+        {resumeInputRejected && <button type="button" onClick={editJobs} disabled={disabled}>일 고치기</button>}
+        {onExit && <button type="button" onClick={onExit} disabled={disabled}>처음 화면으로</button>}
+      </div>}
 
       {step === "biz" ? (
         <div>

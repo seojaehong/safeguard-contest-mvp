@@ -1,18 +1,19 @@
 import { resolve } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { build } from "vite";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { CARRY_KEY, readCarry, saveCarry, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/carry";
+import { parseFirstTimeAnswers } from "@/lib/risk-v0/first-time/create";
 
 const origin = "http://127.0.0.1";
 const ledger = "/api/risk-v0/ledger/";
 const notice = "비회원으로 고른 내용을 이어서 열었어요.";
 const rows = [1, 2, 3, 4].map(n => ({
-  key: `T1:C${n}`, group: `C${n}`, question: `위험 묶음 ${n}`, job: "현장 정리",
+  key: `T00001:C${n}`, group: `C${n}`, question: `위험 묶음 ${n}`, job: "현장 정리",
   hazard: `합성 위험 ${n}`, controlMeasure: "작업 전 확인",
 }));
 const answers: FirstTimeAnswers = {
-  business: "90101", jobs: ["T1"], customJob: "선반 정리", customConcept: "C:custom",
+  business: "90101", jobs: ["T00001"], customJob: "선반 정리", customConcept: "C:custom",
   presence: { [rows[0].key]: "no", [rows[3].key]: "yes" },
 };
 const site = { id: "site", name: "합성 현장" };
@@ -22,6 +23,12 @@ const authSession = {
   access_token: "synthetic-token", refresh_token: "fixture", expires_at: 4102444800,
   user: { id: "worker", aud: "authenticated", email: "worker@example.test", user_metadata: {}, app_metadata: {} },
 };
+
+function requestGate() {
+  let release!: () => void;
+  const wait = new Promise<void>(resolveGate => { release = resolveGate; });
+  return { wait, release };
+}
 
 describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000 }, () => {
   let browser: Browser;
@@ -57,12 +64,12 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     expect(errors).toEqual([]);
   });
 
-  async function open({ organizations = [org], saved = answers, failPreview = false, guest = false } = {}) {
+  async function open({ organizations = [org], saved = answers, failPreview = false, guest = false, restaurant = false, sessionError = false, previewGate = Promise.resolve() } = {}) {
     const previews: unknown[] = [];
     const creates: unknown[] = [];
     const packet = JSON.stringify({ v: 1, savedAt: Date.now(), answers: saved });
     await page.addInitScript(({ key, value }) => {
-      if (location.pathname === "/") sessionStorage.setItem(key, value);
+      if (new URLSearchParams(location.search).has("seed")) sessionStorage.setItem(key, value);
     }, { key: CARRY_KEY, value: packet });
     await page.route("**/*", async route => {
       const url = new URL(route.request().url());
@@ -87,18 +94,29 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
         case "quality": return route.fulfill({ json: { policy: "reason", summary: { required: 0, warning: 0 }, findings: [] } });
         case "scales": return route.fulfill({ json: { builtins: [], registered: [] } });
         case "usage": return route.fulfill({ json: {} });
-        case "first-time-jobs": return route.fulfill({ json: { jobs: [{ id: "T1", label: "현장 정리" }] } });
+        case "first-time-jobs": return route.fulfill({ json: { jobs: [{ id: "T00001", label: "현장 정리" }] } });
         case "first-time-preview":
+          await previewGate;
           previews.push(route.request().postDataJSON());
+          try {
+            parseFirstTimeAnswers(route.request().postDataJSON().answers, { allIndustries: !restaurant });
+          } catch (error) {
+            return route.fulfill({ status: 400, json: { message: (error as Error).message } });
+          }
           if (failPreview && previews.length === 1) return route.fulfill({ status: 503, json: { message: "제안본을 불러오지 못했어요." } });
+          if (restaurant) return route.fulfill({ json: { rows: rows.map((row, i) => ({ ...row, key: `prep:C${i + 1}`, job: "다듬기·썰기" })) } });
           return route.fulfill({ json: { rows, customJobCandidates: [{ concept: "C:custom", hazard: "선반 낙하" }] } });
         case "first-time":
           creates.push(route.request().postDataJSON());
+          parseFirstTimeAnswers(route.request().postDataJSON().answers, { allIndustries: !restaurant, presenceRequired: true });
           return route.fulfill({ json: { cycleId: cycle.id, cycleLabel: cycle.cycle_label, rowCount: 3, needsCheck: 2, excluded: 1 } });
         default: throw new Error(`Unexpected ledger request: ${url.pathname}`);
       }
     });
-    await page.goto(origin + "/#workspace-resume");
+    const query = new URLSearchParams({ seed: "1" });
+    if (restaurant) query.set("restaurant", "1");
+    if (sessionError) query.set("sessionError", "1");
+    await page.goto(origin + "/?" + query + "#workspace-resume");
     return { packet, previews, creates };
   }
   const stored = () => page.evaluate(key => sessionStorage.getItem(key), CARRY_KEY);
@@ -107,10 +125,152 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
   const noScope = () => page.getByText(/소유한 조직·사업장이 없습니다/).waitFor();
   const proposal = () => page.getByText(notice, { exact: true }).waitFor();
 
+  it("E1·E5 입력 거부는 일을 고쳐 유효한 제안본을 다시 연다", async () => {
+    const state = await open({ saved: { ...answers, jobs: ["T1"] } });
+    await page.getByText("모르는 일 선택지", { exact: true }).waitFor();
+    await button("처음 화면으로").waitFor();
+    await button("일 고치기").click();
+    await page.getByRole("checkbox", { name: "현장 정리" }).check();
+    await button("다음").click();
+    await page.getByRole("heading", { name: "비슷한 위험이 있나요?" }).waitFor();
+    await button("다음").click();
+    await button("평가표 만들기").waitFor();
+    expect(state.previews.at(-1)).toMatchObject({ answers: { jobs: ["T00001"] } });
+  });
+
+  it("E1 서버 오류에서 처음 화면으로 나간다", async () => {
+    await open({ failPreview: true });
+    await button("다시 불러오기").waitFor();
+    expect(await button("일 고치기").count()).toBe(0);
+    await button("처음 화면으로").click();
+    await start().waitFor();
+  });
+
+  it.each(["SIGNED_OUT", "SIGNED_IN"] as const)("E2 %s를 받으면 열린 답과 이전 범위를 지우고 인증을 다시 확인한다", async event => {
+    const state = await open();
+    await proposal();
+    const next = event === "SIGNED_OUT" ? null : { ...authSession, user: { ...authSession.user, id: "other" } };
+    await page.route("**/ledger/context", route => route.fulfill({ json: { organizations: [] } }));
+    await page.evaluate(({ event, next }) => {
+      const key = "sb-127-auth-token";
+      if (next) localStorage.setItem(key, JSON.stringify(next));
+      else localStorage.removeItem(key);
+      const channel = new BroadcastChannel(key);
+      channel.postMessage({ event, session: next });
+      channel.close();
+    }, { event, next });
+    if (next) await noScope();
+    else await start().waitFor();
+    expect(await page.getByText(notice).count()).toBe(0);
+    expect(await button("평가표 만들기").count()).toBe(0);
+    expect(await page.getByTestId("risk-ledger").count()).toBe(0);
+    expect(state.previews).toHaveLength(1);
+  });
+
+  it.each(["worker", "other"])("E3 범위 대기 후 새 문서에서 %s 계정의 소유권을 검사한다", async id => {
+    const state = await open({ organizations: [] });
+    await noScope();
+    await expect.poll(async () => JSON.parse((await stored())!).ownerId).toBe("worker");
+    await page.route("**/fixture-session", route => route.fulfill({ json: { ...authSession, user: { ...authSession.user, id } } }));
+    await page.route("**/ledger/context", route => route.fulfill({ json: { organizations: [org] } }));
+    await page.goto(origin + "/#workspace-resume");
+    if (id === "worker") await proposal();
+    else await start().waitFor();
+    await expect.poll(stored).toBeNull();
+    expect(state.previews).toHaveLength(id === "worker" ? 1 : 0);
+  });
+
+  it("E6 세션 조회 실패와 이전 세션 없는 SIGNED_OUT은 비회원 답을 보존한다", async () => {
+    let failedChecks = 0;
+    page.on("console", msg => { if (msg.text().includes("Could not verify the ledger session")) failedChecks++; });
+    const state = await open({ guest: true, sessionError: true });
+    await page.getByText("로그인 상태를 확인하지 못했어요. 새로 고침해 주세요.").waitFor();
+    const before = failedChecks;
+    await page.evaluate(() => {
+      const channel = new BroadcastChannel("sb-127-auth-token");
+      channel.postMessage({ event: "SIGNED_OUT", session: null });
+      channel.close();
+    });
+    await expect.poll(() => failedChecks).toBeGreaterThan(before);
+    expect(await stored()).toBe(state.packet);
+    expect(state.previews).toHaveLength(0);
+  });
+
+  it("E8 로그아웃 500에도 대기 중인 답을 지운다", async () => {
+    await open({ organizations: [] });
+    await noScope();
+    await page.goto(origin + "/login#workspace-resume");
+    await page.route("**/auth/v1/logout*", route => route.fulfill({ status: 500, json: { message: "logout failed" } }));
+    expect(await stored()).not.toBeNull();
+    await button("로그아웃").click();
+    await page.getByText(/서버 로그아웃을 확인하지 못했습니다/).waitFor();
+    expect(await stored()).toBeNull();
+  });
+
+  it("E8 일 고치기를 기다리는 동안 조회 문구를 보인다", async () => {
+    await open();
+    await proposal();
+    const gate = requestGate();
+    await page.route("**/ledger/first-time-jobs", async route => { await gate.wait; await route.fallback(); });
+    try {
+      await button("일 고치기").click();
+      await page.getByText("잠시만 기다려 주세요…", { exact: true }).waitFor();
+      expect(await page.getByText("평가표를 만드는 중이에요…", { exact: true }).count()).toBe(0);
+    } finally { gate.release(); }
+    await button("다음").waitFor();
+  });
+
+  it("E4·E8 음식점판은 회차 조회 실패와 재시도 동안 완료 화면을 유지한다", async () => {
+    const saved = { business: "korean", jobs: ["prep"], presence: {} };
+    const preview = requestGate();
+    const state = await open({ saved, restaurant: true, previewGate: preview.wait });
+    try {
+      await page.getByText("잠시만 기다려 주세요…", { exact: true }).waitFor();
+    } finally { preview.release(); }
+    await proposal();
+    const create = requestGate();
+    await page.route("**/ledger/first-time", async route => { await create.wait; await route.fallback(); });
+    try {
+      await button("평가표 만들기").click();
+      await page.getByText("평가표를 만드는 중이에요…", { exact: true }).waitFor();
+    } finally { create.release(); }
+    const finish = page.getByRole("button", { name: /^위험 정도·담당·기한 정하기/ });
+    await finish.waitFor();
+    await page.route("**/ledger/quality?**", route => route.fulfill({ status: 503, json: { message: "회차 열기 실패" } }), { times: 1 });
+    await finish.click();
+    await page.getByText("회차 열기 실패", { exact: true }).waitFor();
+    await page.getByText("평가표 초안이 생겼어요", { exact: true }).waitFor();
+    await finish.click();
+    await page.getByText(/「합성 회차」 초안을 만들었어요/).waitFor();
+    await expect.poll(() => state.previews.length).toBe(1);
+    expect(state.creates).toHaveLength(1);
+  });
+
+  it("E9 저장한 선택이 없으면 회원 후보가 있어도 제안본으로 이어진다", async () => {
+    await open({ saved: { ...answers, customConcept: undefined } });
+    await proposal();
+    expect(await page.getByRole("heading", { name: "비슷한 위험이 있나요?" }).count()).toBe(0);
+  });
+
+  it("E12 일 편집 후 다시 조회하면 현재 후보에 남은 선택만 유지한다", async () => {
+    await open();
+    await proposal();
+    await button("일 고치기").click();
+    await button("다음").click();
+    expect(await button("선반 낙하").getAttribute("aria-pressed")).toBe("true");
+    await button("이전").click();
+    await page.route("**/ledger/first-time-preview", route => {
+      parseFirstTimeAnswers(route.request().postDataJSON().answers, { allIndustries: true });
+      return route.fulfill({ json: { rows, customJobCandidates: [{ concept: "C:new", hazard: "다른 위험" }] } });
+    });
+    await button("다음").click();
+    expect(await button("다른 위험").getAttribute("aria-pressed")).toBe("false");
+  });
+
   it("조직이 없으면 답을 유지하고 미리보기를 요청하지 않는다", async () => {
     const state = await open({ organizations: [] });
     await noScope();
-    expect(await stored()).toBe(state.packet);
+    await expect.poll(async () => JSON.parse((await stored())!)).toEqual({ ...JSON.parse(state.packet), ownerId: authSession.user.id });
     expect(state.previews).toHaveLength(0);
   });
 
@@ -123,7 +283,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     expect(state.creates).toHaveLength(0);
     await button("처음 화면으로").click();
     await start().waitFor();
-    expect(state.previews).toHaveLength(1);
+    await expect.poll(() => state.previews.length).toBe(1);
   });
 
   it("허용되지 않은 업종이면 키를 지우고 시작 화면을 연다", async () => {
@@ -140,13 +300,13 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     await page.getByRole("button", { name: /^평가표 고치기/ }).click();
     await page.getByText(/「합성 회차」 초안을 만들었어요/).waitFor();
     expect(state.creates).toEqual([{ organizationId: "org", siteId: "site", answers }]);
-    expect(state.previews).toHaveLength(1);
+    await expect.poll(() => state.previews.length).toBe(1);
   });
 
   it("조직 없는 회원이 로그아웃하면 같은 탭의 키를 지운다", async () => {
     const state = await open({ organizations: [] });
     await noScope();
-    expect(await stored()).toBe(state.packet);
+    await expect.poll(async () => JSON.parse((await stored())!)).toEqual({ ...JSON.parse(state.packet), ownerId: authSession.user.id });
     await page.goto(origin + "/login#workspace-resume");
     await button("로그아웃").click();
     await expect.poll(stored).toBeNull();
@@ -155,7 +315,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
   it("회원 원장이 다른 탭의 SIGNED_OUT을 받으면 대기 중인 키를 지운다", async () => {
     const state = await open({ organizations: [] });
     await noScope();
-    expect(await stored()).toBe(state.packet);
+    await expect.poll(async () => JSON.parse((await stored())!)).toEqual({ ...JSON.parse(state.packet), ownerId: authSession.user.id });
     await page.evaluate(() => {
       const channel = new BroadcastChannel("sb-127-auth-token");
       channel.postMessage({ event: "SIGNED_OUT", session: null });
@@ -211,11 +371,15 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
   it("비회원이 직접 고른 위험과 표시를 저장한 뒤 로그인 문서로 이동한다", async () => {
     await open({ guest: true });
     const guestApi = origin + "/api/risk-v0/first-time-guest/";
-    await page.route(guestApi + "jobs", route => route.fulfill({ json: { jobs: [{ id: "T1", label: "현장 정리" }] } }));
-    await page.route(guestApi + "preview", route => route.fulfill({ json: {
-      rows, customJobCandidates: [{ concept: "C:custom", hazard: "선반 낙하" }],
-    } }));
-    await page.route(guestApi + "draft", route => route.fulfill({ json: { rows: [] } }));
+    await page.route(guestApi + "jobs", route => route.fulfill({ json: { jobs: [{ id: "T00001", label: "현장 정리" }] } }));
+    await page.route(guestApi + "preview", route => {
+      parseFirstTimeAnswers(route.request().postDataJSON().answers, { allIndustries: true });
+      return route.fulfill({ json: { rows, customJobCandidates: [{ concept: "C:custom", hazard: "선반 낙하" }] } });
+    });
+    await page.route(guestApi + "draft", route => {
+      parseFirstTimeAnswers(route.request().postDataJSON().answers, { allIndustries: true, presenceRequired: true });
+      return route.fulfill({ json: { rows: [] } });
+    });
     await page.route("**/login?**", route => route.fulfill({ contentType: "text/html", body: "<h1>Login</h1>" }));
     await start().click();
     await page.getByRole("button", { name: /건물 관리/ }).click();
@@ -237,6 +401,22 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
       ...answers, presence: { [rows[0].key]: "no" },
     });
   });
+});
+
+it("E7 여러 화면이 같은 인증 클라이언트를 요청해도 정리 리스너는 한 번 등록한다", async () => {
+  const onAuthStateChange = vi.fn();
+  const createClient = vi.fn(() => ({ auth: { onAuthStateChange } }));
+  vi.stubGlobal("window", {});
+  vi.doMock("@supabase/supabase-js", () => ({ createClient }));
+  try {
+    const { createSafeClawBrowserSupabaseClient: client } = await import("@/lib/supabase-browser-client");
+    expect(client(origin, "fixture")).toBe(client(origin, "fixture"));
+    expect(createClient).toHaveBeenCalledTimes(1);
+    expect(onAuthStateChange).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.doUnmock("@supabase/supabase-js");
+    vi.unstubAllGlobals();
+  }
 });
 
 it.each(["C:선반", "C/1", "c".repeat(121), ""])("저장·복원에서 유효하지 않은 후보 ID를 버린다 (%s)", concept => {

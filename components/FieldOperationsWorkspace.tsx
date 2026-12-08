@@ -39,7 +39,7 @@ import {
 import { buildWorkspaceOperationMemoryGraph } from "@/lib/workspace-operation-graph";
 import { resolveSavedWorkerIds } from "@/lib/workflow-share-client";
 import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
-import { clearCarry } from "@/lib/risk-v0/first-time/carry";
+import { clearCarry } from "@/lib/auth-session-cleanup";
 import {
   buildDefaultWorkers,
   buildEducationRecordDrafts,
