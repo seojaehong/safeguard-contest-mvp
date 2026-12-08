@@ -21,6 +21,8 @@ import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
 import { RiskTbmJournal } from "./RiskTbmJournal";
 import { RiskAfterDownload } from "./RiskAfterDownload";
 import type { IndustryOption } from "@/lib/risk-v0/first-time/industry-search";
+import { FIRST_TIME_BUSINESSES } from "@/lib/risk-v0/first-time/choices";
+import { hasCarry, readCarry, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/carry";
 import { RiskFirstTimeFlow } from "./RiskFirstTimeFlow";
 import { RiskReadingChecks, RiskResultBoard } from "./RiskFindingList";
 import { RiskHazardSuggestPanel } from "./RiskHazardSuggestPanel";
@@ -238,7 +240,9 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   const uploadInput = useRef<HTMLInputElement>(null);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const sampleDisclosure = useRef<HTMLDetailsElement>(null);
-  const [entryChoice, setEntryChoice] = useState<"upload" | "new" | null>(null);
+  const [entry, setEntryChoice] = useState<"upload" | "new" | { resume: FirstTimeAnswers } | null>(null);
+  const resume = entry && typeof entry === "object" ? entry.resume : undefined;
+  const entryChoice = resume ? "new" : entry;
   const jumpRow = useRef<string | null>(null);
   const [draftVersion, setDraftVersion] = useState(0);
   /** 고치기 화면에서 그 줄 편집기를 열고 그리로 간다(휴대폰 카드·결과 카드 공용) */
@@ -329,6 +333,18 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
       if (org) setScope({ organizationId: org.id, siteId: org.sites[0].id });
     });
   }, []);
+
+  useEffect(() => {
+    if (!orgs) return;
+    try {
+      if (!hasCarry(sessionStorage) || !scope) return;
+      const options = industries ?? FIRST_TIME_BUSINESSES;
+      const answers = readCarry(sessionStorage, Date.now(), id => options.some(option => option.id === id));
+      if (answers) setEntryChoice({ resume: answers });
+    } catch (error) {
+      console.warn("Could not read first-time carry from session storage", error);
+    }
+  }, [orgs, scope, industries]);
 
   useEffect(() => {
     if (!scope) return;
@@ -841,8 +857,8 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     downloadReady: download !== null,
   });
 
-  const pickingFirstTime = Boolean(industries && entryChoice === "new" && activeStep === "start");
-  const firstTimeFlow = entryChoice === "new" ? <RiskFirstTimeFlow industries={industries} key={`${scope.organizationId}:${scope.siteId}`} scope={scope}
+  const pickingFirstTime = Boolean((industries || resume) && entryChoice === "new" && activeStep === "start");
+  const firstTimeFlow = entryChoice === "new" ? <RiskFirstTimeFlow industries={industries} key={`${scope.organizationId}:${scope.siteId}`} scope={scope} resume={resume}
     api={(method, path, body) => call(method, path, body)} busy={Boolean(busy)} onCreated={openFirstTimeCycle} onExit={() => setEntryChoice(null)} /> : null;
 
   return (

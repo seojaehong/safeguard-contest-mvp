@@ -91,6 +91,8 @@ async function expectMark(
   item: Row,
   selected: "있어요" | "빼기" | null,
 ): Promise<void> {
+  // 제안본은 처음 세 묶음과 표시가 있는 묶음만 펼쳐 둔다 — 확인 전에 접힌 묶음을 편다(Claude 직접 수정, 기존 규칙)
+  for (const closed of await page.locator("button[aria-expanded='false']").all()) await closed.click();
   for (const label of ["있어요", "빼기"] as const) {
     const control = mark(page, item, label);
     await control.waitFor({ state: "visible" });

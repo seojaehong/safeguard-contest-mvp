@@ -310,5 +310,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "처음 만들어요 업종 검색창의 사업장 조회는 전용 수락 시험으로 확인하며 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-08"
+  },
+  {
+    "sourceIdentity": "0a53e8f3b99ba2e1a4939e364ef18a772fc9eb18b7a2bfdd448b636fe058bceb",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "비회원 답 이어 쓰기는 전용 브라우저 시험으로 점검하며 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-08"
   }
 ]

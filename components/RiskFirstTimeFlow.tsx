@@ -2,7 +2,8 @@
 // 「처음 만들어요」 — 쓰던 서식이 없는 사업장이 정해진 질문에 답해 평가표 초안을 만든다(음식점부터).
 // 위험마다 한 화면에 한 번 묻고, 여러 일에 걸친 위험은 「어느 일에서요?」로 고른다(261201 재홍님 결정).
 // 답은 선택지 코드만 서버로 간다. 위험요인·대책 문장은 라이브러리 원문, 위험성 수준은 사람이 정한다.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { saveCarry, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/carry";
 import { FIRST_TIME_BUSINESSES, FIRST_TIME_JOBS, GUEST_JOB_LIMIT_MESSAGE, GUEST_MAX_JOBS } from "@/lib/risk-v0/first-time/choices";
 import { planQuestions, presenceFromGroupAnswers, type GroupAnswer, type Presence, type Question } from "@/lib/risk-v0/first-time/questions";
 import { initialProposalJobs, type PreviewRow, type ProposalMark } from "@/lib/risk-v0/first-time/proposal";
@@ -72,8 +73,8 @@ function HarmDetails({ jobs, mode, initial, disabled, onConfirm }: {
 
 type DraftRow = { job: string; hazard: string; controlMeasure: string; needsCheck: boolean };
 type FlowProps = { industries?: IndustryOption[]; busy: boolean; onExit?: () => void } & (
-  | { guest: true; scope?: never; api?: never; onCreated?: never }
-  | { guest?: false; scope: Scope; api: Api; onCreated: (cycleId: string, summary: string, next: "fix" | "results" | "finish") => Promise<void> }
+  | { guest: true; resume?: never; scope?: never; api?: never; onCreated?: never }
+  | { guest?: false; resume?: FirstTimeAnswers; scope: Scope; api: Api; onCreated: (cycleId: string, summary: string, next: "fix" | "results" | "finish") => Promise<void> }
 );
 
 async function guestApi<T>(method: string, action: string, body?: unknown): Promise<T> {
@@ -88,24 +89,24 @@ async function guestApi<T>(method: string, action: string, body?: unknown): Prom
   return result;
 }
 
-export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreated, industries, onExit }: FlowProps) {
-  const [step, setStep] = useState<Step>(guest || industries ? "business" : "biz");
+export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreated, industries, onExit, resume }: FlowProps) {
+  const [step, setStep] = useState<Step>(resume ? "proposal" : guest || industries ? "business" : "biz");
   const [draftRows, setDraftRows] = useState<DraftRow[] | null>(null);
-  const backFromBusiness = () => guest || industries ? onExit?.() : setStep("biz");
+  const backFromBusiness = () => guest || industries || (resume && onExit) ? onExit?.() : setStep("biz");
   const [bizNo, setBizNo] = useState("");
   const [found, setFound] = useState<Workplace[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [business, setBusiness] = useState<string | null>(null);
-  const [jobs, setJobs] = useState<string[]>([]);
+  const [business, setBusiness] = useState<string | null>(resume?.business ?? null);
+  const [jobs, setJobs] = useState<string[]>(resume?.jobs ?? []);
   const [suggested, setSuggested] = useState<IndustryOption[]>([]);
   const [lookupNote, setLookupNote] = useState<string | null>(null);
-  const [jobOptions, setJobOptions] = useState<JobOption[]>([]);
-  const [customJob, setCustomJob] = useState("");
+  const [jobOptions, setJobOptions] = useState<JobOption[] | null>(null);
+  const [customJob, setCustomJob] = useState(resume?.customJob ?? "");
   const [candidates, setCandidates] = useState<{ concept: string; hazard: string }[]>([]);
   const [customConcept, setCustomConcept] = useState<string | null>(null);
   const industry = industries?.find(option => option.id === business);
   const [rows, setRows] = useState<PreviewRow[] | null>(null);
-  const [presence, setPresence] = useState<Record<string, Presence>>({});
+  const [presence, setPresence] = useState<Record<string, Presence>>(resume?.presence ?? {});
   const [chooseKind, setChooseKind] = useState(false);
   const [detailMode, setDetailMode] = useState<DetailPresence | null>(null);
   const [questionPath, setQuestionPath] = useState([{ index: 0, review: false }]);
@@ -168,10 +169,14 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     setBusiness(id);
   }
 
-  const pickIndustry = (option: { id: string }) => guarded(async () => {
-    const options = FIRST_TIME_BUSINESSES.some(item => item.id === option.id)
+  async function loadJobOptions(id: string) {
+    return FIRST_TIME_BUSINESSES.some(item => item.id === id)
       ? [...FIRST_TIME_JOBS]
-      : (await api<{ jobs: JobOption[] }>("POST", guest ? "jobs" : "first-time-jobs", { ...scope, business: option.id })).jobs;
+      : (await api<{ jobs: JobOption[] }>("POST", guest ? "jobs" : "first-time-jobs", { ...scope, business: id })).jobs;
+  }
+
+  const pickIndustry = (option: { id: string }) => guarded(async () => {
+    const options = await loadJobOptions(option.id);
     const initial = initialProposalJobs(options);
     setJobOptions(options);
     const exceedsGuestLimit = guest && initial.jobs.length > GUEST_MAX_JOBS;
@@ -204,11 +209,11 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     }
   }
 
-  const selection: Selection = { business, jobs, ...(industries && customJob.trim() ? {
+  const selection: Selection = { business, jobs, ...(customJob.trim() ? {
     customJob: customJob.trim(), ...(jobs.length ? {} : { customOnly: true })
   } : {}) };
 
-  async function preview(selected: Selection) {
+  async function preview(selected: Selection, resuming = false) {
     const res = await api<{ rows: PreviewRow[]; hasEarlierCycles?: boolean; customJobCandidates?: { concept: string; hazard: string }[] }>("POST", guest ? "preview" : "first-time-preview", { ...scope, answers: selected });
     setRows(res.rows);
     setEarlier(Boolean(res.hasEarlierCycles));
@@ -221,8 +226,26 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     const similar = res.customJobCandidates?.slice(0, 5) ?? [];
     setCandidates(similar);
     setCustomConcept(id => similar.some(item => item.concept === id) ? id : null);
-    setStep(selected.customJob ? "similar" : "proposal");
+    setStep(selected.customJob && !resuming ? "similar" : "proposal");
   }
+
+  const pendingResume = useRef(resume ? () => guarded(() => preview(selection, true), message => {
+    setNote(message);
+    setStep("business");
+  }) : null);
+  useEffect(() => {
+    const start = pendingResume.current;
+    pendingResume.current = null;
+    void start?.();
+  }, []);
+
+  const editJobs = () => {
+    if (!industry || jobOptions) return setStep("jobs");
+    void guarded(async () => {
+      setJobOptions(await loadJobOptions(industry.id));
+      setStep("jobs");
+    });
+  };
 
   const loadPreview = () => guarded(() => preview(selection));
 
@@ -341,7 +364,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
 
   return (
     <section className={styles.block} data-testid="risk-first-time">
-      {industries && working ? <p className={styles.muted} role="status">{(step === "presence" || step === "proposal") && !done ? "평가표를 만드는 중이에요…" : "잠시만 기다려 주세요…"}</p> : null}
+      {industries && working ? <p className={styles.muted} role="status">{rows && (step === "presence" || step === "proposal") && !done ? "평가표를 만드는 중이에요…" : "잠시만 기다려 주세요…"}</p> : null}
       {(lookupNote || note) && <p className={styles.notice} role="status">{lookupNote || note}</p>}
 
       {step === "biz" ? (
@@ -380,7 +403,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
         </div>
       ) : null}
 
-      {step === "jobs" && industry ? <JobPicker industry={industry} options={jobOptions} selected={jobs} onChange={ids => updateSelection(ids, customJob)}
+      {step === "jobs" && industry ? <JobPicker industry={industry} options={jobOptions ?? []} selected={jobs} onChange={ids => updateSelection(ids, customJob)}
         customJob={customJob} onCustom={name => updateSelection(jobs, name)} disabled={disabled}
         maxSelectable={guest ? GUEST_MAX_JOBS : undefined}
         onNext={loadPreview} onBack={() => setStep("business")} /> : null}
@@ -422,9 +445,12 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
       </div>}
 
       {step === "proposal" && rows && !chooseKind && !done && !draftRows && (
-        <RiskFirstTimeProposal rows={rows} marks={marks} onMark={onMark} fieldJobs={fieldJobs} customJobs={selection.customJob ? 1 : 0} disabled={disabled} guest={guest}
-          onEditJobs={() => setStep("jobs")} onQuestions={() => { setQuestionPath([{ index: nextUnanswered(0), review: false }]); setStep("presence"); }}
-          onCreate={() => earlier ? setChooseKind(true) : void create()} />
+        <>
+          {resume?.business === business && <p className={styles.notice} role="status">비회원으로 고른 내용을 이어서 열었어요.</p>}
+          <RiskFirstTimeProposal rows={rows} marks={marks} onMark={onMark} fieldJobs={fieldJobs} customJobs={selection.customJob ? 1 : 0} disabled={disabled} guest={guest}
+            onEditJobs={editJobs} onQuestions={() => { setQuestionPath([{ index: nextUnanswered(0), review: false }]); setStep("presence"); }}
+            onCreate={() => earlier ? setChooseKind(true) : void create()} />
+        </>
       )}
 
       {(step === "presence" || (step === "proposal" && chooseKind)) && rows && !done && !draftRows ? (
@@ -535,8 +561,16 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
       {draftRows && (
         <div className={f.flow}>
           <h3 className={f.question}>평가표 초안</h3>
-          <p className={f.sub}>저장하고 엑셀로 받으려면 로그인하세요. 로그인하면 처음부터 다시 답해요.</p>
-          <a href="/login?next=/tools/risk-ledger">로그인</a>
+          <p className={f.sub}>저장하고 엑셀로 받으려면 로그인하세요. 고른 내용은 로그인한 뒤 그대로 이어져요.</p>
+          <button type="button" className={f.primary} onClick={() => {
+            if (!business) return;
+            try {
+              saveCarry(sessionStorage, { ...selection, business, presence }, Date.now());
+              location.assign("/login?next=/tools/risk-ledger");
+            } catch {
+              setNote("고른 내용을 이 탭에 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.");
+            }
+          }}>로그인하고 이어서 저장</button>
           <table className={f.draftTable} aria-label="평가표 초안">
             <thead><tr><th>일</th><th>위험</th><th>대책</th><th>현장 확인</th></tr></thead>
             <tbody>{draftRows.map((row, index) => <tr key={index}>
