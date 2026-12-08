@@ -1,5 +1,6 @@
 import fitData from "@/lib/risk-v0/first-time/industry-fit.json";
 import type { HazardSuggestion } from "@/lib/risk-v0/hazard-suggest";
+import type { FirstTimeSuggestion } from "./kosha-industries";
 import { restaurantDefinition, type IndustryDefinition } from "@/lib/risk-v0/first-time/industries";
 
 type FitSentence = Pick<HazardSuggestion, "hazard" | "measures" | "legalBasis"> & Partial<Pick<HazardSuggestion, "severity">>;
@@ -28,7 +29,8 @@ export function lookupFitPair(def: IndustryDefinition, job: string, concept: str
     ?? (alias ? pairs.get(`${alias}:${concept}`) : undefined);
 }
 
-export function resolveFit(def: IndustryDefinition, job: string, item: HazardSuggestion) {
+export function resolveFit(def: IndustryDefinition, job: string, item: FirstTimeSuggestion) {
+  if (item.source === "kosha") return { item, useSentence: true, reviewed: true };
   const pair = lookupFitPair(def, job, item.id);
   if (pair?.sentence) return { item: { ...item, ...pair.sentence }, useSentence: true, reviewed: true };
   const groupPolicies: Readonly<Record<string, string>> = fitData.unreviewed.groups;

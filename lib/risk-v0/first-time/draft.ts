@@ -1,4 +1,4 @@
-import type { HazardSuggestion } from "@/lib/risk-v0/hazard-suggest";
+import type { FirstTimeSuggestion } from "./kosha-industries";
 import type { LedgerField } from "@/lib/risk-v0/sheet-binding";
 import { restaurantDefinition, type IndustryDefinition } from "@/lib/risk-v0/first-time/industries";
 import { resolveFit } from "@/lib/risk-v0/first-time/fit";
@@ -30,6 +30,7 @@ export type FirstTimeOrigin = {
   jobId: JobId;
   conceptId: string;
   libraryVersion: number | null;
+  source?: string;
   presence: Presence;
   answered: boolean;
   fieldCheck?: true;
@@ -102,7 +103,7 @@ export function procCodesForAnswers(answers: Pick<FirstTimeAnswers, "business" |
 }
 
 /** 「(참고) 법 조 — 제목」. 제목만 있으면 제목, 법·조만 있으면 그것 */
-function legalText(item: HazardSuggestion): string {
+function legalText(item: FirstTimeSuggestion): string {
   const refs = item.legalBasis
     .map((ref) => {
       const cite = [ref.law, ref.article, ref.paragraph, ref.item].filter(Boolean).join(" ");
@@ -114,7 +115,7 @@ function legalText(item: HazardSuggestion): string {
 
 // A concept can have a reviewed sentence in one process and none in another.
 // Its shared question uses only the library vocabulary, never process-specific prose.
-function conceptQuestion(item: HazardSuggestion): string {
+function conceptQuestion(item: FirstTimeSuggestion): string {
   const labels = [item.task, item.agent, item.harm]
     .filter((term) => term && !["NONE", "GENERAL", "OTHER", "UNKNOWN"].includes(term.code))
     .map((term) => term?.label?.trim())
@@ -124,7 +125,7 @@ function conceptQuestion(item: HazardSuggestion): string {
 
 export function buildFirstTimeDraft(
   answers: FirstTimeAnswers,
-  suggestionsByProc: ReadonlyMap<string, HazardSuggestion[]>,
+  suggestionsByProc: ReadonlyMap<string, FirstTimeSuggestion[]>,
   definition?: IndustryDefinition
 ): FirstTimeDraft {
   const def = definitionFor(answers.business, definition);
@@ -136,7 +137,7 @@ export function buildFirstTimeDraft(
   for (const job of jobs) {
     const jobId = job.id;
     const candidates = job.procCodes.flatMap((proc) => suggestionsByProc.get(proc) ?? [])
-      .filter((item) => item.source === "library")
+      .filter((item) => item.source !== "safeclaw_taxonomy")
       .map((item) => resolveFit(def, jobId, item));
     const seen = new Set<string>();
     const restaurant = def.fitGroup === "restaurant";
@@ -192,6 +193,7 @@ export function buildFirstTimeDraft(
           jobId,
           conceptId: item.id,
           libraryVersion: unfit ? null : item.libraryVersion ?? null,
+          ...(item.source === "kosha" ? { source: item.citation } : {}),
           presence,
           answered: given !== undefined,
           ...(unfit && !restaurant ? { fieldCheck: true as const } : {})

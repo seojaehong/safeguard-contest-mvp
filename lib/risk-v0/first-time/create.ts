@@ -3,6 +3,7 @@
 import { LedgerServiceError } from "@/lib/risk-v0/ledger-error";
 import type { FirstTimeAnswers, Presence } from "@/lib/risk-v0/first-time/draft";
 import { restaurantDefinition } from "@/lib/risk-v0/first-time/industries";
+import { koshaIndustry } from "./kosha-industries";
 import { parseCustomJob } from "@/lib/risk-v0/first-time/custom-job";
 
 const PRESENCE: readonly Presence[] = ["yes", "no", "unknown"];
@@ -21,9 +22,9 @@ export function parseFirstTimeAnswers(raw: unknown, opts: { presenceRequired?: b
   const restaurant = restaurantDefinition(business);
   if (!restaurant && (!opts.allIndustries || !/^C?\d{5}$/u.test(business))) bad("업종을 골라 주세요");
   if (!Array.isArray(body.jobs)) bad("하는 일 목록이 없다");
-  const jobIds = restaurant && new Set(restaurant.jobs.map(j => j.id));
+  const jobIds = new Set((restaurant ?? koshaIndustry(business))?.jobs.map(j => j.id));
   const jobs = body.jobs.map((j: unknown) =>
-    typeof j === "string" && (jobIds ? jobIds.has(j) : /^(T\d{5}|unlisted)$/u.test(j)) ? j : bad("모르는 일 선택지"));
+    typeof j === "string" && (jobIds.has(j) || (!restaurant && /^(T\d{5}|unlisted)$/u.test(j))) ? j : bad("모르는 일 선택지"));
   const presence: Record<string, Presence> = {};
   const given = body.presence;
   if (given !== undefined && (typeof given !== "object" || given === null || Array.isArray(given))) bad("있음·없음 답 형식이 올바르지 않다");
@@ -31,7 +32,10 @@ export function parseFirstTimeAnswers(raw: unknown, opts: { presenceRequired?: b
   const entries = Object.entries((given ?? {}) as Record<string, unknown>);
   if (entries.length > (restaurant ? MAX_RESTAURANT_ANSWERS : MAX_INDUSTRY_ANSWERS)) bad("답이 너무 많다");
   for (const [key, value] of entries) {
-    if (key.length > MAX_KEY || !/^(?:[a-z]+|T\d{5}):[A-Za-z0-9_.:-]+$/u.test(key)) bad("있음·없음 답의 열쇠가 올바르지 않다");
+    const match = /^([^:]+):[A-Za-z0-9_.:-]+$/u.exec(key);
+    if (key.length > MAX_KEY || !match || (!jobIds.has(match[1]) && !/^(?:[a-z]+|T\d{5})$/u.test(match[1]))) {
+      bad("있음·없음 답의 열쇠가 올바르지 않다");
+    }
     if (!PRESENCE.includes(value as Presence)) bad("있음·없음·모르겠음 중 하나여야 한다");
     presence[key] = value as Presence;
   }

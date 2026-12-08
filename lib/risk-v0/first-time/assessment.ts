@@ -3,6 +3,7 @@ import { GUEST_JOB_LIMIT_MESSAGE, GUEST_MAX_JOBS } from "./choices";
 import { MAX_CONCEPT_QUESTIONS } from "./questions";
 import { restaurantDefinition, type ReadFirstTimeIndustry } from "@/lib/risk-v0/first-time/industries";
 import type { HazardSuggestion } from "@/lib/risk-v0/hazard-suggest";
+import { koshaIndustry, koshaSuggestions, withKoshaJobs, type FirstTimeSuggestion } from "./kosha-industries";
 import {
   buildFirstTimeDraft,
   FirstTimeInputError,
@@ -15,7 +16,8 @@ export type FirstTimeSuggest = (procCd: string) => Promise<HazardSuggestion[]>;
 /** 답 → 초안. 공정마다 한 번, 순서 고정(재현). 입력 오류는 400 */
 async function draftFor(answers: FirstTimeAnswers, suggest: FirstTimeSuggest, readIndustry?: ReadFirstTimeIndustry, guest = false) {
   try {
-    const definition = restaurantDefinition(answers.business) ?? await readIndustry?.(answers.business);
+    const industry = koshaIndustry(answers.business);
+    const definition = withKoshaJobs(restaurantDefinition(answers.business) ?? await readIndustry?.(answers.business), industry);
     if (!definition || definition.id !== answers.business) throw new FirstTimeInputError("모르는 업종 선택지");
     if (guest) {
       const catalogJobs = answers.customOnly ? 0 : answers.jobs.length || definition.jobs.length;
@@ -23,8 +25,18 @@ async function draftFor(answers: FirstTimeAnswers, suggest: FirstTimeSuggest, re
         throw new LedgerServiceError(400, "TOO_MANY_JOBS", GUEST_JOB_LIMIT_MESSAGE);
       }
     }
-    const byProc = new Map<string, HazardSuggestion[]>();
-    for (const procCd of procCodesForAnswers(answers, definition)) byProc.set(procCd, await suggest(procCd));
+    const byProc = new Map<string, FirstTimeSuggestion[]>();
+    for (const procCd of procCodesForAnswers(answers, definition)) {
+      const job = industry?.jobs.find(job => job.id === procCd);
+      if (!job?.hazards.length) {
+        byProc.set(procCd, await suggest(procCd));
+        continue;
+      }
+      const reviewed = koshaSuggestions(job);
+      const library = procCd.startsWith("K") ? [] : await suggest(procCd);
+      const ids = new Set(reviewed.map(item => item.id));
+      byProc.set(procCd, [...reviewed, ...library.filter(item => !ids.has(item.id))]);
+    }
     return { draft: buildFirstTimeDraft(answers, byProc, definition), definition, byProc };
   } catch (error) {
     if (error instanceof FirstTimeInputError) throw new LedgerServiceError(400, "BAD_INPUT", error.message);
@@ -33,7 +45,10 @@ async function draftFor(answers: FirstTimeAnswers, suggest: FirstTimeSuggest, re
 }
 
 export async function firstTimeJobs(code: string, readIndustry?: ReadFirstTimeIndustry) {
-  const definition = restaurantDefinition(code) ?? (/^C?\d{5}$/u.test(code) ? await readIndustry?.(code) : undefined);
+  const definition = withKoshaJobs(
+    restaurantDefinition(code) ?? (/^C?\d{5}$/u.test(code) ? await readIndustry?.(code) : undefined),
+    koshaIndustry(code)
+  );
   if (!definition || definition.id !== code) throw new LedgerServiceError(400, "BAD_INPUT", "업종을 다시 골라 주세요.");
   return definition.jobs.map(({ id, label, displayLabel }) => ({ id, label, displayLabel }));
 }
@@ -64,7 +79,7 @@ function previewOf(
   const harmCodes = new Map<string, string | null>();
   if (long) {
     for (const items of byProc.values()) {
-      for (const item of items) if (item.source === "library") harmCodes.set(item.id, item.harm?.code ?? null);
+      for (const item of items) if (item.source !== "safeclaw_taxonomy") harmCodes.set(item.id, item.harm?.code ?? null);
     }
   }
   const jobLabel = new Map(definition.jobs.map(j => [j.id, j.displayLabel ?? j.label]));
