@@ -581,7 +581,7 @@
           ],
           "hazards": [
             {
-              "concept": "C-COLLISION-NONE-DRIVING",
+              "concept": "K-COLLISION-50004-01",
               "harmCode": "COLLISION",
               "harmLabel": "부딪힘·충돌",
               "hazard": "히치핀 체결 상태를 확인하지 않고 돌리를 견인하다 분리·이탈한 돌리에 부딪힐 위험",
@@ -594,7 +594,7 @@
               "source": "[2025-교육혁신실-1265] 재해사례로 보는 항공 지상조업 안전보건교육 1쪽 「견인 전 체결 상태 미확인」"
             },
             {
-              "concept": "C-COLLISION-NONE-OPERATION",
+              "concept": "K-COLLISION-50004-02",
               "harmCode": "COLLISION",
               "harmLabel": "부딪힘·충돌",
               "hazard": "이탈하는 돌리를 막으려고 비상정지 없이 운행상태로 다가가다 돌리에 부딪힐 위험",
@@ -862,7 +862,7 @@
           ],
           "hazards": [
             {
-              "concept": "C-FIRE_EXPLOSION-HOT_SURFACE-GENERAL",
+              "concept": "K-FIRE_EXPLOSION-21901-01",
               "harmCode": "FIRE_EXPLOSION",
               "harmLabel": "화재·폭발",
               "hazard": "제강용 용해로에 젖은 고철을 장입하다 고철의 수분이 용탕에 닿아 수증기 폭발이 일어날 위험",

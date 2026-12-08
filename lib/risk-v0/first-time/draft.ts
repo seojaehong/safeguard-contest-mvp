@@ -116,6 +116,8 @@ function legalText(item: FirstTimeSuggestion): string {
 // A concept can have a reviewed sentence in one process and none in another.
 // Its shared question uses only the library vocabulary, never process-specific prose.
 function conceptQuestion(item: FirstTimeSuggestion): string {
+  // KOSHA rows carry no task·agent labels, so the reviewed sentence is the only thing that tells them apart.
+  if (item.source === "kosha") return item.hazard;
   const labels = [item.task, item.agent, item.harm]
     .filter((term) => term && !["NONE", "GENERAL", "OTHER", "UNKNOWN"].includes(term.code))
     .map((term) => term?.label?.trim())
