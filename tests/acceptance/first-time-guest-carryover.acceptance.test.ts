@@ -395,8 +395,8 @@ describe("비회원 초안에서 회원 제안본으로 이어 쓰기", () => {
     ["깨진 JSON", "{"],
     ["버전 2만 있는 값", '{"v":2}'],
     ["버전 1만 있는 값", '{"v":1}'],
-    ["31분이 지난 답", JSON.stringify({
-      v: 1, savedAt: Date.now() - 31 * 60_000, answers: resumedAnswers,
+    ["11분이 지난 답", JSON.stringify({
+      v: 1, savedAt: Date.now() - 11 * 60_000, answers: resumedAnswers,
     })],
   ])("%s으로 회원 화면을 열면 업종 화면을 보이고 제안본은 요청하지 않는다",
     async (_label, raw) => run(async f => {

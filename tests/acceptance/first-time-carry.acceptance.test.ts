@@ -1,3 +1,4 @@
+// 261208 단순판(재홍님 결정): 보관 30분 → 10분. 만료 값만 바꿈(Claude 직접)
 import { describe, expect, it } from "vitest";
 import {
   CARRY_KEY,
@@ -73,7 +74,7 @@ function expectConsumed(storage: MemoryStorage): void {
 describe("처음 만들어요 답 이어 쓰기", () => {
   it("공개 키와 유효기간을 사용하고 답과 저장 시각을 한 키에 기록한다", () => {
     expect(CARRY_KEY).toBe("safeclaw:first-time-carry");
-    expect(CARRY_TTL_MS).toBe(30 * minute);
+    expect(CARRY_TTL_MS).toBe(10 * minute);
 
     const storage = new MemoryStorage();
     expect(hasCarry(storage)).toBe(false);
@@ -104,14 +105,14 @@ describe("처음 만들어요 답 이어 쓰기", () => {
 
   it("유효한 답도 한 번 읽으면 지우고 두 번째 읽기에는 돌려주지 않는다", () => {
     const storage = seeded(packet(answers));
-    expect(readCarry(storage, now + 30 * minute - 1, allowed)).toStrictEqual(answers);
+    expect(readCarry(storage, now + 10 * minute - 1, allowed)).toStrictEqual(answers);
     expectConsumed(storage);
-    expect(readCarry(storage, now + 30 * minute - 1, allowed)).toBeNull();
+    expect(readCarry(storage, now + 10 * minute - 1, allowed)).toBeNull();
   });
 
-  it("저장한 지 31분이 지난 답은 지우고 돌려주지 않는다", () => {
+  it("저장한 지 11분이 지난 답은 지우고 돌려주지 않는다", () => {
     const storage = seeded(packet(answers));
-    expect(readCarry(storage, now + 31 * minute, allowed)).toBeNull();
+    expect(readCarry(storage, now + 11 * minute, allowed)).toBeNull();
     expectConsumed(storage);
   });
 
@@ -148,8 +149,8 @@ describe("처음 만들어요 답 이어 쓰기", () => {
   });
 
   it.each([
-    ["유효하면 복원한다", 29, answers],
-    ["기다리는 동안 만료되면 폐기한다", 31, null],
+    ["유효하면 복원한다", 9, answers],
+    ["기다리는 동안 만료되면 폐기한다", 11, null],
   ] as const)("범위가 생긴 시각에 읽어 %s", (_label, minutes, expected) => {
     const storage = seeded(packet(answers));
     expect(hasCarry(storage)).toBe(true);

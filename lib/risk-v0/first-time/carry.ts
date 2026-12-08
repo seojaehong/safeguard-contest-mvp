@@ -1,8 +1,7 @@
 import type { Presence } from "./questions";
-import { FIRST_TIME_CARRY_KEY as CARRY_KEY } from "@/lib/auth-session-cleanup";
 
-export { CARRY_KEY };
-export const CARRY_TTL_MS = 30 * 60_000;
+export const CARRY_KEY = "safeclaw:first-time-carry";
+export const CARRY_TTL_MS = 10 * 60_000;
 
 export type FirstTimeAnswers = {
   business: string;
@@ -40,7 +39,16 @@ function isAnswers(value: unknown): value is FirstTimeAnswers {
     );
 }
 
-function parsePacket(raw: string, now: number) {
+export function clearCarry(storage: Pick<Storage, "removeItem">): void {
+  storage.removeItem(CARRY_KEY);
+}
+
+export function readCarry(
+  storage: Pick<Storage, "getItem" | "removeItem">, now: number, isAllowedBusiness: (id: string) => boolean,
+): FirstTimeAnswers | null {
+  const raw = storage.getItem(CARRY_KEY);
+  if (raw === null) return null;
+  clearCarry(storage);
   let packet: unknown;
   try {
     packet = JSON.parse(raw);
@@ -49,35 +57,8 @@ function parsePacket(raw: string, now: number) {
   }
   if (!isRecord(packet) || packet.v !== 1 || typeof packet.savedAt !== "number"
     || !Number.isSafeInteger(packet.savedAt) || packet.savedAt > now || now - packet.savedAt >= CARRY_TTL_MS
-    || (packet.ownerId !== undefined && typeof packet.ownerId !== "string")
-    || !isAnswers(packet.answers)) return null;
-  return { v: 1, savedAt: packet.savedAt, answers: carryAnswers(packet.answers), ownerId: packet.ownerId };
-}
-
-export function bindWaitingCarry(storage: Pick<Storage, "getItem" | "setItem" | "removeItem">, now: number, ownerId: string): void {
-  const raw = storage.getItem(CARRY_KEY);
-  if (raw === null) return;
-  const packet = parsePacket(raw, now);
-  if (!packet || (packet.ownerId !== undefined && packet.ownerId !== ownerId)) storage.removeItem(CARRY_KEY);
-  else if (packet.ownerId === undefined) {
-    try {
-      storage.setItem(CARRY_KEY, JSON.stringify({ ...packet, ownerId }));
-    } catch (error) {
-      storage.removeItem(CARRY_KEY);
-      throw error;
-    }
-  }
-}
-
-export function readCarry(
-  storage: Pick<Storage, "getItem" | "removeItem">, now: number, isAllowedBusiness: (id: string) => boolean, ownerId?: string,
-): FirstTimeAnswers | null {
-  const raw = storage.getItem(CARRY_KEY);
-  if (raw === null) return null;
-  storage.removeItem(CARRY_KEY);
-  const packet = parsePacket(raw, now);
-  if (!packet || (packet.ownerId !== undefined && packet.ownerId !== ownerId) || !isAllowedBusiness(packet.answers.business)) return null;
-  return packet.answers;
+    || !isAnswers(packet.answers) || !isAllowedBusiness(packet.answers.business)) return null;
+  return carryAnswers(packet.answers);
 }
 
 export function hasCarry(storage: Pick<Storage, "getItem">): boolean {

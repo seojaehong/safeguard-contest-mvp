@@ -12,7 +12,7 @@ import {
 import { clearStoredSafeClawUserContent } from "@/lib/current-workpack";
 import { LAUNCH_HOME } from "@/lib/launch-home";
 import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
-import { clearCarry } from "@/lib/auth-session-cleanup";
+import { clearCarry } from "@/lib/risk-v0/first-time/carry";
 
 let browserClient: SupabaseClient | null = null;
 
@@ -108,7 +108,7 @@ export function AdminLoginPanel() {
 
   async function signOut() {
     if (!client) return;
-    clearCarry();
+    try { clearCarry(sessionStorage); } catch (error) { console.warn("Could not clear first-time carry on logout", error); }
     let signOutError: unknown = null;
     try {
       const { error } = await client.auth.signOut();

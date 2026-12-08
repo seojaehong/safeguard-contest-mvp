@@ -22,8 +22,7 @@ import { RiskTbmJournal } from "./RiskTbmJournal";
 import { RiskAfterDownload } from "./RiskAfterDownload";
 import type { IndustryOption } from "@/lib/risk-v0/first-time/industry-search";
 import { FIRST_TIME_BUSINESSES } from "@/lib/risk-v0/first-time/choices";
-import { bindWaitingCarry, readCarry, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/carry";
-import { clearCarry } from "@/lib/auth-session-cleanup";
+import { clearCarry, readCarry, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/carry";
 import { RiskFirstTimeFlow } from "./RiskFirstTimeFlow";
 import { RiskReadingChecks, RiskResultBoard } from "./RiskFindingList";
 import { RiskHazardSuggestPanel } from "./RiskHazardSuggestPanel";
@@ -127,19 +126,18 @@ function clearBaseline(cycleId: string) {
 }
 const kstDate = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 
-function getAuthClient() {
+let authClient: ReturnType<typeof createSafeClawBrowserSupabaseClient> | null = null;
+async function readAccessToken(): Promise<string | null> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anonKey) return null;
-  return createSafeClawBrowserSupabaseClient(url, anonKey);
-}
-async function readLedgerSession() {
-  const result = await getAuthClient()?.auth.getSession();
-  if (result?.error) throw result.error;
-  return result?.data.session ?? null;
-}
-async function readAccessToken(): Promise<string | null> {
-  return (await readLedgerSession())?.access_token ?? null;
+  try {
+    if (!authClient) authClient = createSafeClawBrowserSupabaseClient(url, anonKey);
+    const { data } = await authClient.auth.getSession();
+    return data.session?.access_token || null;
+  } catch {
+    return null;
+  }
 }
 
 class ApiError extends Error {
@@ -177,49 +175,7 @@ const FORM_EXAMPLES = [
 
 const cellText = (value: unknown) => (value === null || value === undefined ? "" : String(value)).slice(0, 40);
 
-type WorkspaceProps = { industries?: IndustryOption[]; guestEnabled?: boolean };
-
-export function RiskLedgerWorkspace(props: WorkspaceProps = {}) {
-  const [userId, setUserId] = useState<string | null>();
-  const [authError, setAuthError] = useState(false);
-  useEffect(() => {
-    let revision = 0;
-    let observed: string | null | undefined;
-    async function check(expected?: string | null) {
-      const current = ++revision;
-      setUserId(undefined);
-      setAuthError(false);
-      try {
-        const session = await readLedgerSession();
-        if (current !== revision) return;
-        observed = session?.user.id ?? null;
-        if (expected !== undefined && expected !== observed) throw new Error("Ledger session changed during verification");
-        setUserId(observed);
-      } catch (error) {
-        if (current !== revision) return;
-        console.warn("Could not verify the ledger session", error);
-        setAuthError(true);
-      }
-    }
-    void check();
-    const listener = getAuthClient()?.auth.onAuthStateChange((event, session) => {
-      if (event === "INITIAL_SESSION") return;
-      if ((event === "SIGNED_OUT" && observed !== null) || (session && session.user.id !== observed)) {
-        if (observed) clearCarry();
-        observed = session?.user.id ?? null;
-        void check(observed);
-      }
-    });
-    return () => {
-      revision++;
-      listener?.data.subscription.unsubscribe();
-    };
-  }, []);
-  if (userId === undefined) return <p className={styles.notice}>{authError ? "로그인 상태를 확인하지 못했어요. 새로 고침해 주세요." : "불러오는 중입니다."}</p>;
-  return <LedgerForUser key={userId === null ? "guest" : `member:${userId}`} {...props} userId={userId} />;
-}
-
-function LedgerForUser({ industries, guestEnabled = false, userId }: WorkspaceProps & { userId: string | null }) {
+export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { industries?: IndustryOption[]; guestEnabled?: boolean } = {}) {
   const [orgs, setOrgs] = useState<Org[] | null>(null);
   const [scope, setScope] = useState<{ organizationId: string; siteId: string } | null>(null);
   const [cycles, setCycles] = useState<Cycle[]>([]);
@@ -230,7 +186,7 @@ function LedgerForUser({ industries, guestEnabled = false, userId }: WorkspacePr
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   // 서식을 못 읽었을 때 다음 할 일 — 올리기 칸 바로 아래에 둔다
   const [uploadNext, setUploadNext] = useState("");
-  const needsLogin = userId === null;
+  const [needsLogin, setNeedsLogin] = useState(false);
   const [registered, setRegistered] = useState<Registered | null>(null);
   const [decisions, setDecisions] = useState<SheetDecision[]>([]);
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -366,39 +322,48 @@ function LedgerForUser({ industries, guestEnabled = false, userId }: WorkspacePr
   }
 
   useEffect(() => {
-    if (needsLogin) return;
     void run("context", async () => {
+      // 로그인 전이면 견본 체험을 보인다(아래 needsLogin)
+      if (!(await readAccessToken())) {
+        setNeedsLogin(true);
+        return;
+      }
       const data = await call<{ organizations: Org[] }>("GET", "context");
       setOrgs(data.organizations);
       const org = data.organizations.find((o) => o.sites.length > 0);
       if (org) setScope({ organizationId: org.id, siteId: org.sites[0].id });
     });
-  }, [needsLogin]);
+  }, []);
 
   useEffect(() => {
     if (!needsLogin) return;
-    clearCarry();
+    function clearGuestCarry() {
+      try { clearCarry(sessionStorage); } catch (error) { console.warn("Could not clear first-time carry on guest entry", error); }
+    }
+    clearGuestCarry();
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) clearCarry();
+      if (event.persisted) clearGuestCarry();
     };
     window.addEventListener("pageshow", onPageShow);
     return () => window.removeEventListener("pageshow", onPageShow);
   }, [needsLogin]);
 
+  const checkedCarry = useRef(false);
   useEffect(() => {
-    if (!orgs || !userId) return;
+    if (!orgs || checkedCarry.current) return;
+    checkedCarry.current = true;
     try {
       if (!scope) {
-        bindWaitingCarry(sessionStorage, Date.now(), userId);
+        clearCarry(sessionStorage);
         return;
       }
       const options = industries ?? FIRST_TIME_BUSINESSES;
-      const answers = readCarry(sessionStorage, Date.now(), id => options.some(option => option.id === id), userId);
+      const answers = readCarry(sessionStorage, Date.now(), id => options.some(option => option.id === id));
       if (answers) setEntryChoice({ resume: answers });
     } catch (error) {
       console.warn("Could not read first-time carry from session storage", error);
     }
-  }, [orgs, scope, industries, userId]);
+  }, [orgs, scope, industries]);
 
   useEffect(() => {
     if (!scope) return;
@@ -784,10 +749,21 @@ function LedgerForUser({ industries, guestEnabled = false, userId }: WorkspacePr
   /** 처음 만들어요로 만든 회차 — 목록을 다시 읽고 그 회차를 연 뒤 점검 결과로 간다 */
   async function openFirstTimeCycle(id: string, summary: string, next: "fix" | "results" | "finish" = "results") {
     if (!scope) return;
-    if (startedWithCarry) setEntryChoice({});
-    setCycles((await call<{ cycles: Cycle[] }>("GET", "cycles", undefined, scope)).cycles);
-    resetCycle(id);
-    await loadCycleRows(id, false);
+    const refreshCycleList = async () => setCycles((await call<{ cycles: Cycle[] }>("GET", "cycles", undefined, scope)).cycles);
+    if (startedWithCarry) {
+      setEntryChoice({});
+      setBusy("assessments");
+      try {
+        await refreshCycleList();
+        resetCycle(id);
+        await loadCycleRows(id, false);
+      } finally {
+        setBusy("");
+      }
+    } else {
+      await refreshCycleList();
+      await chooseCycle(id);
+    }
     setEntryChoice("upload");
     setActiveStep(next);
     setMessage({ tone: "ok", text: summary });

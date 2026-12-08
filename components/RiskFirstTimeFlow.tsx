@@ -103,7 +103,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
   const [jobOptions, setJobOptions] = useState<JobOption[] | null>(null);
   const [customJob, setCustomJob] = useState(resume?.customJob ?? "");
   const [candidates, setCandidates] = useState<{ concept: string; hazard: string }[]>([]);
-  const [customConcept, setCustomConcept] = useState<string | null>(null);
+  const [customConcept, setCustomConcept] = useState<string | null>(resume?.customConcept ?? null);
   const [showResumeNotice, setShowResumeNotice] = useState(false);
   const [resumeInputRejected, setResumeInputRejected] = useState(false);
   const industry = industries?.find(option => option.id === business);
@@ -239,8 +239,8 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
   }
 
   const resumePreview = () => guarded(() => preview(selection, true), (message, error) => {
-    const status = error instanceof Error && "status" in error ? error.status : undefined;
-    setResumeInputRejected(typeof status === "number" && status >= 400 && status < 500);
+    setResumeInputRejected(error instanceof Error && "status" in error && error.status === 400
+      && "code" in error && error.code === "BAD_INPUT");
     setNote(message);
     setStep("resumeError");
   });

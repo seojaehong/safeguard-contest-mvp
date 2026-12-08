@@ -2,12 +2,12 @@ import { createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { RiskFirstTimeFlow } from "@/components/RiskFirstTimeFlow";
 import { RiskLedgerWorkspace } from "@/components/RiskLedgerWorkspace";
+import { FieldOperationsWorkspace } from "@/components/FieldOperationsWorkspace";
+import type { AskResponse } from "@/lib/types";
 import { AdminLoginPanel } from "@/components/AdminLoginPanel";
 import { LaunchShell } from "@/components/LaunchShell";
 import options from "@/lib/risk-v0/first-time/industry-options.json";
 import { readCarry } from "@/lib/risk-v0/first-time/carry";
-import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
-import { AuthRetryableFetchError } from "@supabase/supabase-js";
 import styles from "@/components/RiskLedgerWorkspace.module.css";
 import "@/app/globals.css";
 
@@ -45,13 +45,11 @@ async function renderPage() {
     const authKey = `sb-${location.hostname.split(".")[0]}-auth-token`;
     if (session) localStorage.setItem(authKey, JSON.stringify(session));
     else localStorage.removeItem(authKey);
-    if (new URLSearchParams(location.search).has("sessionError")) {
-      const client = createSafeClawBrowserSupabaseClient(location.origin, "fixture");
-      client.auth.getSession = async () => ({ data: { session: null }, error: new AuthRetryableFetchError("fixture session unavailable", 503) });
-    }
   }
   const content = workspace && location.pathname === "/login"
     ? createElement(AdminLoginPanel)
+    : workspace && location.pathname === "/field"
+    ? createElement(FieldOperationsWorkspace, { data: await (await fetch("/fixture-workpack")).json() as AskResponse })
     : workspace || location.hash === "#guest"
     ? createElement<NonNullable<Parameters<typeof RiskLedgerWorkspace>[0]>>(RiskLedgerWorkspace, { guestEnabled: true, industries: new URLSearchParams(location.search).has("restaurant") ? undefined : options })
     : createElement("div", { className: styles.wrap }, createElement(MemberFlow));
