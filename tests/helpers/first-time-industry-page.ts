@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { RiskFirstTimeFlow } from "@/components/RiskFirstTimeFlow";
 import { RiskLedgerWorkspace } from "@/components/RiskLedgerWorkspace";
@@ -19,8 +19,15 @@ const fixture = {
     document.body.dataset.opened = cycleId + "/" + next;
   }
 };
+// 회원 업종판은 실제 화면처럼 「이전」으로 나가면 「처음 만들어요」 시작 버튼이 보이고, 누르면 다시 연다
+function MemberFlow() {
+  const [open, setOpen] = useState(true);
+  return open
+    ? createElement(RiskFirstTimeFlow, { ...fixture, onExit: fixture.industries ? () => setOpen(false) : undefined })
+    : createElement("button", { type: "button", onClick: () => setOpen(true) }, "처음 만들어요");
+}
 createRoot(document.getElementById("root")!).render(createElement(LaunchShell, {
   children: location.hash === "#guest"
     ? createElement<NonNullable<Parameters<typeof RiskLedgerWorkspace>[0]>>(RiskLedgerWorkspace, { guestEnabled: true, industries: options })
-    : createElement("div", { className: styles.wrap }, createElement(RiskFirstTimeFlow, fixture))
+    : createElement("div", { className: styles.wrap }, createElement(MemberFlow))
 }));
