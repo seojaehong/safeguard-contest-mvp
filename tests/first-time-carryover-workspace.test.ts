@@ -237,10 +237,11 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     expect(await button("다른 위험").getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("조직이 없으면 키를 지우고 미리보기를 요청하지 않는다", async () => {
+  it("조직이 없으면 키를 남기고 보관 안내를 보이며 미리보기를 요청하지 않는다", async () => {
     const state = await open({ organizations: [] });
     await noScope();
-    await expect.poll(stored).toBeNull();
+    await page.getByRole("status").filter({ hasText: "고른 내용은 10분 동안 이 창에 보관돼요." }).waitFor();
+    expect(await stored()).toBe(state.packet);
     expect(state.previews).toHaveLength(0);
   });
 

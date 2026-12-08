@@ -73,8 +73,8 @@ function HarmDetails({ jobs, mode, initial, disabled, onConfirm }: {
 
 type DraftRow = { job: string; hazard: string; controlMeasure: string; needsCheck: boolean };
 type FlowProps = { industries?: IndustryOption[]; busy: boolean; onExit?: () => void } & (
-  | { guest: true; resume?: never; scope?: never; api?: never; onCreated?: never }
-  | { guest?: false; resume?: FirstTimeAnswers; scope: Scope; api: Api; onCreated: (cycleId: string, summary: string, next: "fix" | "results" | "finish") => Promise<void> }
+  | { guest: true; resume?: never; resumeSiteName?: never; scope?: never; api?: never; onCreated?: never }
+  | { guest?: false; resume?: FirstTimeAnswers; resumeSiteName?: string; scope: Scope; api: Api; onCreated: (cycleId: string, summary: string, next: "fix" | "results" | "finish") => Promise<void> }
 );
 
 async function guestApi<T>(method: string, action: string, body?: unknown): Promise<T> {
@@ -89,7 +89,7 @@ async function guestApi<T>(method: string, action: string, body?: unknown): Prom
   return result;
 }
 
-export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreated, industries, onExit, resume }: FlowProps) {
+export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreated, industries, onExit, resume, resumeSiteName }: FlowProps) {
   const [step, setStep] = useState<Step>(resume ? "proposal" : guest || industries ? "business" : "biz");
   const [draftRows, setDraftRows] = useState<DraftRow[] | null>(null);
   const backFromBusiness = () => guest || industries || (resume && onExit) ? onExit?.() : setStep("biz");
@@ -254,8 +254,10 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
   const editJobs = () => {
     setShowResumeNotice(false);
     const openJobs = (options: readonly JobOption[]) => {
-      if (step === "resumeError") setJobs(previous => previous.filter(id => options.some(option => option.id === id)));
-      setNote(null);
+      if (step === "resumeError") {
+        setJobs(previous => previous.filter(id => options.some(option => option.id === id)));
+        setNote(null); // 이어 열기 실패 문구만 지운다 — 다른 흐름의 안내는 master 처럼 남긴다
+      }
       setStep("jobs");
     };
     if (!industry || jobOptions) {
@@ -474,6 +476,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
         <>
           {showResumeNotice && <div className={styles.bar}>
             <p className={styles.notice} role="status">비회원으로 고른 내용을 이어서 열었어요.</p>
+            {resumeSiteName && <p className={styles.muted}>저장할 사업장: {resumeSiteName}</p>}
             {onExit && <button type="button" onClick={onExit} disabled={disabled}>처음 화면으로</button>}
           </div>}
           <RiskFirstTimeProposal rows={rows} marks={marks} onMark={onMark} fieldJobs={fieldJobs} customJobs={selection.customJob ? 1 : 0} disabled={disabled} guest={guest}

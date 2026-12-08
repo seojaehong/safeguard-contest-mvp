@@ -22,7 +22,7 @@ import { RiskTbmJournal } from "./RiskTbmJournal";
 import { RiskAfterDownload } from "./RiskAfterDownload";
 import type { IndustryOption } from "@/lib/risk-v0/first-time/industry-search";
 import { FIRST_TIME_BUSINESSES } from "@/lib/risk-v0/first-time/choices";
-import { clearCarry, readCarry, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/carry";
+import { clearCarry, hasCarry, readCarry, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/carry";
 import { RiskFirstTimeFlow } from "./RiskFirstTimeFlow";
 import { RiskReadingChecks, RiskResultBoard } from "./RiskFindingList";
 import { RiskHazardSuggestPanel } from "./RiskHazardSuggestPanel";
@@ -353,10 +353,8 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     if (!orgs || checkedCarry.current) return;
     checkedCarry.current = true;
     try {
-      if (!scope) {
-        clearCarry(sessionStorage);
-        return;
-      }
+      // 막 가입해 사업장이 없으면 버리지 않는다 — 사업장을 만들고 10분 안에 돌아오면 이어 열린다
+      if (!scope) return;
       const options = industries ?? FIRST_TIME_BUSINESSES;
       const answers = readCarry(sessionStorage, Date.now(), id => options.some(option => option.id === id));
       if (answers) setEntryChoice({ resume: answers });
@@ -864,7 +862,12 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     return <p className={styles.notice}>{message?.text ?? "불러오는 중입니다."}</p>;
   }
   if (!scope) {
-    return <p className={styles.notice}>소유한 조직·사업장이 없습니다. 작업공간에서 사업장을 먼저 만들어 주십시오.</p>;
+    let carryWaiting = false;
+    try { carryWaiting = hasCarry(sessionStorage); } catch { carryWaiting = false; }
+    return <>
+      <p className={styles.notice}>소유한 조직·사업장이 없습니다. 작업공간에서 사업장을 먼저 만들어 주십시오.</p>
+      {carryWaiting && <p className={styles.notice} role="status">고른 내용은 10분 동안 이 창에 보관돼요. 사업장을 만든 뒤 돌아오면 이어서 열려요.</p>}
+    </>;
   }
 
   const rows = proposal?.rows;
@@ -892,6 +895,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
 
   const pickingFirstTime = Boolean((industries || startedWithCarry) && entryChoice === "new" && activeStep === "start");
   const firstTimeFlow = entryChoice === "new" ? <RiskFirstTimeFlow industries={industries} key={`${scope.organizationId}:${scope.siteId}`} scope={scope} resume={resume}
+    resumeSiteName={resume && (orgs?.flatMap((o) => o.sites).length ?? 0) > 1 ? orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name : undefined}
     api={(method, path, body) => call(method, path, body)} busy={Boolean(busy)} onCreated={openFirstTimeCycle} onExit={() => setEntryChoice(null)} /> : null;
 
   return (
