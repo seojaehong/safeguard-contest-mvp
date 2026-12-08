@@ -15,6 +15,10 @@ export interface Workplace {
   headcount: number | null;
   since: string | null; // YYYY-MM-DD
   industry: string | null;
+  /** 산재 업종코드 5자리(우리 업종 선택지 번호와 같다). 산재 줄이 없으면 null */
+  industryCode?: string | null;
+  /** 고용보험 업종코드 = 한국표준산업분류 번호(예: 56111 한식 일반 음식점업) */
+  ksicCode?: string | null;
 }
 
 export type LookupFail = 'no-key' | 'upstream' | 'none' | 'mismatch';
@@ -67,6 +71,8 @@ export function parseWorkplaceXml(xml: string): { ok: true; rows: InsuranceRow[]
     // 빈 칸(<gyEopjongNm></gyEopjongNm>)이면 산재 업종으로 넘어간다
     industry: tag(it, 'gyEopjongNm') || tag(it, 'sjEopjongNm') || null,
     employmentIndustry: tag(it, 'gyEopjongNm') || null,
+    industryCode: tag(it, 'sjEopjongCd') || null,
+    ksicCode: tag(it, 'gyEopjongCd') || null,
   }));
   return { ok: true, rows, totalCount: countOf(tag(xml, 'totalCount')) };
 }
@@ -85,6 +91,8 @@ function mergeRows(rows: InsuranceRow[]): Workplace[] {
     headcount: rs.some(r => r.headcount !== null) ? Math.max(...rs.map(r => r.headcount ?? 0)) : null,
     since: rs.map(r => r.since).filter((d): d is string => !!d).sort()[0] ?? null,
     industry: rs.find(r => r.employmentIndustry)?.employmentIndustry ?? rs[0].industry,
+    industryCode: rs.find(r => r.industryCode)?.industryCode ?? null,
+    ksicCode: rs.find(r => r.ksicCode)?.ksicCode ?? null,
   }));
 }
 

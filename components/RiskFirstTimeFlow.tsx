@@ -9,13 +9,13 @@ import { planQuestions, presenceFromGroupAnswers, type GroupAnswer, type Presenc
 import { initialProposalJobs, type PreviewRow, type ProposalMark } from "@/lib/risk-v0/first-time/proposal";
 import { RiskFirstTimeProposal } from "./RiskFirstTimeProposal";
 import { IndustryPicker, JobPicker } from "./RiskFirstTimeIndustryPicker";
-import { findIndustries, type IndustryOption, type JobOption } from "@/lib/risk-v0/first-time/industry-search";
+import { suggestIndustries, type IndustryOption, type JobOption } from "@/lib/risk-v0/first-time/industry-search";
 import styles from "./RiskLedgerWorkspace.module.css";
 import f from "./RiskFirstTimeFlow.module.css";
 
 type Scope = { organizationId: string; siteId: string };
 type Api = <T>(method: string, path: string, body?: unknown) => Promise<T>;
-type Workplace = { name: string; address: string; headcount: number | null; band: "under5" | "5to49" | "50plus" | "unknown"; restaurant: boolean; industry: string | null };
+type Workplace = { name: string; address: string; headcount: number | null; band: "under5" | "5to49" | "50plus" | "unknown"; restaurant: boolean; industry: string | null; industryCode?: string | null; ksicCode?: string | null };
 type Selection = { business: string | null; jobs: string[]; customJob?: string; customOnly?: true };
 type Step = "biz" | "business" | "jobs" | "similar" | "proposal" | "presence" | "resumeError";
 
@@ -153,8 +153,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
 
   const pickWorkplace = (w: Workplace) => {
     if (industries) {
-      const options = industries.filter(option => /^C?\d{5}$/u.test(option.id));
-      const matches = findIndustries(options, w.industry ?? "", true).slice(0, 3);
+      const matches = suggestIndustries(industries, { industry: w.industry, restaurant: Boolean(w.restaurant), industryCode: w.industryCode, ksicCode: w.ksicCode });
       setSuggested(matches);
       setLookupNote(matches.length ? null : "가까운 업종을 찾지 못했어요. 직접 골라 주세요.");
       setNote(null);

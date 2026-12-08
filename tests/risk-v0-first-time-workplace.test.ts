@@ -72,7 +72,7 @@ describe('fetchWorkplaces', () => {
     const r = await fetchWorkplaces('2028200000', 'K', okFetch(two));
     expect(r.ok && r.rows).toEqual([{
       bizNo: '2028200000', name: '(주)합성테크', address: '가상시 가상구 합성로 2',
-      headcount: 9, since: '2011-08-31', industry: '그 외 기타 일반목적용 기계 제조업',
+      headcount: 9, since: '2011-08-31', industry: '그 외 기타 일반목적용 기계 제조업', industryCode: null, ksicCode: null,
     }]);
   });
 
