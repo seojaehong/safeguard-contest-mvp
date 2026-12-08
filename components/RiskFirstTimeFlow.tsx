@@ -89,9 +89,9 @@ async function guestApi<T>(method: string, action: string, body?: unknown): Prom
 }
 
 export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreated, industries, onExit }: FlowProps) {
-  const [step, setStep] = useState<Step>(guest ? "business" : "biz");
+  const [step, setStep] = useState<Step>(guest || industries ? "business" : "biz");
   const [draftRows, setDraftRows] = useState<DraftRow[] | null>(null);
-  const backFromBusiness = () => guest ? onExit?.() : setStep("biz");
+  const backFromBusiness = () => guest || industries ? onExit?.() : setStep("biz");
   const [bizNo, setBizNo] = useState("");
   const [found, setFound] = useState<Workplace[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -142,6 +142,10 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     });
 
   const pickWorkplace = (w: Workplace) => {
+    if (industries) {
+      setBizNo("");
+      setFound(null);
+    }
     setHint(w.industry ?? "");
     setNote(industries || w.restaurant ? null : "공단 업종이 음식점이 아니에요. 지금은 음식점 질문만 있어요 — 음식점이 맞으면 다음에서 골라 주세요.");
     setStep("business");
@@ -166,9 +170,13 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     selectBusiness(option.id);
     if (!initial.skipJobStep) {
       setStep("jobs");
-      return;
+    } else {
+      await preview({ business: option.id, jobs: initial.jobs });
     }
-    await preview({ business: option.id, jobs: initial.jobs });
+    if (industries) {
+      setBizNo("");
+      setFound(null);
+    }
   });
 
   function updateSelection(ids: string[], name: string) {
@@ -306,14 +314,26 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     setPicking(null);
   };
 
+  const workplaceResults = found && <>
+    <ul>
+      {found.map((w) => (
+        <li key={`${w.name}|${w.address}`}>
+          <button type="button" onClick={() => pickWorkplace(w)} disabled={disabled}>
+            {w.name} · {w.address} · 공단 기준 {w.headcount ?? "?"}명({BAND_TEXT[w.band]})
+          </button>
+        </li>
+      ))}
+    </ul>
+    <p className={styles.muted}>공단 보험 기준 인원이라 근로기준법 상시근로자 수와 다를 수 있어요.</p>
+  </>;
+
   return (
     <section className={styles.block} data-testid="risk-first-time">
       {industries && working ? <p className={styles.muted} role="status">{(step === "presence" || step === "proposal") && !done ? "평가표를 만드는 중이에요…" : "잠시만 기다려 주세요…"}</p> : null}
       {note ? <p className={styles.notice} role="status">{note}</p> : null}
 
       {step === "biz" ? (
-        <div className={industries ? f.flow : undefined}>
-          {industries && onExit && <button type="button" className={f.back} aria-label="시작 화면으로" onClick={onExit} disabled={disabled}>‹</button>}
+        <div>
           <h3>사업자등록번호가 있으면 넣어 주세요</h3>
           <p className={styles.muted}>근로복지공단 공개 정보로 업종과 인원을 미리 채워요. 번호는 저장하지 않아요.</p>
           <div className={styles.bar}>
@@ -322,24 +342,15 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
               <input inputMode="numeric" value={bizNo} onChange={(e) => setBizNo(e.target.value)} placeholder="000-00-00000" disabled={disabled} />
             </label>
             <button type="button" onClick={lookup} disabled={disabled || bizNo.replace(/\D/g, "").length !== 10}>조회</button>
-            <button type="button" onClick={() => { setHint(""); if (industries) setNote(null); setStep("business"); }} disabled={disabled}>건너뛰기</button>
+            <button type="button" onClick={() => { setHint(""); setStep("business"); }} disabled={disabled}>건너뛰기</button>
           </div>
-          {found ? (
-            <ul>
-              {found.map((w) => (
-                <li key={`${w.name}|${w.address}`}>
-                  <button type="button" onClick={() => pickWorkplace(w)} disabled={disabled}>
-                    {w.name} · {w.address} · 공단 기준 {w.headcount ?? "?"}명({BAND_TEXT[w.band]})
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {found ? <p className={styles.muted}>공단 보험 기준 인원이라 근로기준법 상시근로자 수와 다를 수 있어요.</p> : null}
+          {workplaceResults}
         </div>
       ) : null}
 
       {step === "business" && industries ? <IndustryPicker options={industries} hint={hint} disabled={disabled}
+        query={bizNo} onQueryChange={value => { setBizNo(value); setFound(null); setNote(null); }}
+        onLookup={guest ? undefined : lookup} workplaceResults={workplaceResults}
         onPick={pickIndustry} onBack={backFromBusiness} /> : null}
       {step === "business" && !industries ? (
         <div>

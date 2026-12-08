@@ -95,7 +95,6 @@ describe("처음 만들어요 업종 선택 화면", () => {
     try {
       await open(page, true, requests);
       await page.route("**/first-time-preview", route => route.fulfill({ json: { rows: [], customJobCandidates: [] } }));
-      await page.getByRole("button", { name: "건너뛰기" }).click();
       await page.getByRole("button", { name: "한식 음식점" }).click();
       await page.getByRole("button", { name: "일 고치기" }).click();
       await page.getByRole("button", { name: "선택 풀기" }).click();
@@ -121,7 +120,6 @@ describe("처음 만들어요 업종 선택 화면", () => {
           { key: jobs[1].id + ":C-X", job: jobs[1].label, group: "C-X", question: "넘어짐 위험" },
           { key: jobs[0].id + ":C-Y", job: jobs[0].label, group: "C-Y", question: "부딪힘 위험" }
         ] } }));
-      await page.getByRole("button", { name: "건너뛰기" }).click();
       await page.getByRole("button", { name: /건물 관리/ }).click();
       await page.getByRole("button", { name: "선택 풀기" }).click();
       await page.getByRole("checkbox", { name: jobs[0].label, exact: true }).check();
@@ -155,7 +153,6 @@ describe("처음 만들어요 업종 선택 화면", () => {
     try {
       await open(page, true, requests);
       await page.route("**/first-time-preview", route => route.fulfill({ json: { rows } }));
-      await button("건너뛰기").click();
       await page.getByRole("button", { name: /건물 관리/ }).click();
       await page.getByRole("button", { name: "선택 풀기" }).click();
       await page.getByRole("checkbox", { name: job.label, exact: true }).check();
@@ -194,7 +191,6 @@ describe("처음 만들어요 업종 선택 화면", () => {
     try {
       await open(page, true, requests);
       await page.route("**/first-time-preview", route => route.fulfill({ json: { rows, hasEarlierCycles: true } }));
-      await button("건너뛰기").click();
       await button("한식 음식점").click();
       await button("일 고치기").click();
       for (const job of FIRST_TIME_JOBS.slice(rows.length)) {
@@ -239,7 +235,7 @@ describe("처음 만들어요 업종 선택 화면", () => {
         return route.fulfill({ json: { rows: [] } });
       });
       await page.getByRole("button", { name: /^처음 만들어요/ }).click();
-    } else await page.getByRole("button", { name: "건너뛰기" }).click();
+    }
     await page.getByRole("searchbox", { name: "업종 검색" }).fill("금융업");
     await page.getByRole("button", { name: "금융 금융업", exact: true }).click();
     await page.getByRole("heading", { name: "위험 4개를 제안했어요." }).waitFor();
@@ -320,7 +316,6 @@ describe("처음 만들어요 업종 선택 화면", () => {
     try {
       await open(page, true, []);
       await page.route("**/first-time-jobs", route => route.fulfill({ json: { jobs: [{ id: "unlisted", label: name + " 현장 확인" }] } }));
-      await page.getByRole("button", { name: "건너뛰기" }).click();
       await page.getByRole("searchbox", { name: "업종 검색" }).fill(name);
       await page.getByRole("button", { name: new RegExp(name) }).click();
       await page.getByRole("textbox", { name: "일 이름" }).waitFor();
@@ -368,14 +363,14 @@ describe("처음 만들어요 업종 선택 화면", () => {
     }
     try {
       await open(page, true, requests);
-      await page.getByLabel("사업자등록번호", { exact: true }).fill("1234567890");
-      await page.getByRole("button", { name: "조회", exact: true }).click();
+      const query = page.getByRole("searchbox", { name: "업종 검색" });
+      await query.fill("1234567890");
+      await page.getByRole("button", { name: "사업자번호로 찾기", exact: true }).click();
       await page.getByRole("button", { name: /우리 사업장/ }).click();
       expect(await page.getByRole("navigation", { name: "위험성평가 진행 단계" }).count()).toBe(0);
       const suggested = page.getByRole("group", { name: "조회한 업종과 가까워요" });
       await suggested.getByRole("button", { name: /건물/ }).waitFor();
       await capture("industry");
-      const query = page.getByRole("searchbox", { name: "업종 검색" });
       await query.fill("창고");
       expect(await page.getByRole("button", { name: "창고 창고업", exact: true }).count()).toBe(1);
       await query.fill("");

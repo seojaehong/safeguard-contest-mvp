@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { findIndustries, industryName, type IndustryOption, type JobOption } from "@/lib/risk-v0/first-time/industry-search";
 import f from "./RiskFirstTimeFlow.module.css";
 import styles from "./RiskLedgerWorkspace.module.css";
@@ -15,16 +15,17 @@ function PickerProgress({ step, onBack, disabled }: { step: 1 | 2; onBack: () =>
   </div>;
 }
 
-export function IndustryPicker({ options, hint, disabled, onPick, onBack }: {
+export function IndustryPicker({ options, hint, disabled, query, onQueryChange, onLookup, workplaceResults, onPick, onBack }: {
   options: IndustryOption[]; hint: string; disabled: boolean;
+  query: string; onQueryChange: (value: string) => void; onLookup?: () => void; workplaceResults: ReactNode;
   onPick: (option: IndustryOption) => void; onBack: () => void;
 }) {
-  const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(6);
+  const isBizNo = /^[0-9]{10}$/u.test(query.replace(/[-\s]/gu, ""));
   const suggested = findIndustries(options.filter(option => /^C?\d{5}$/u.test(option.id)), hint, true).slice(0, 3);
   const common = ["korean", "chinese", "other", "90101", "50006", "91001"]
     .flatMap(id => options.filter(option => option.id === id && !suggested.some(match => match.id === id)));
-  const matches = findIndustries(options, query);
+  const matches = isBizNo ? [] : findIndustries(options, query);
   const group = (label: string, items: IndustryOption[]) => items.length > 0 && (
     <div role="group" aria-label={label} className={f.rows}>
       <h4 className={f.groupTitle}>{label}</h4>
@@ -38,9 +39,16 @@ export function IndustryPicker({ options, hint, disabled, onPick, onBack }: {
     <h3 className={f.question}>어떤 업종인가요?</h3>
     {!query.trim() && group("조회한 업종과 가까워요", suggested)}
     <label className={styles.field}><span>업종 검색</span>
-      <input type="search" value={query} placeholder="예) 창고, 건물 관리" disabled={disabled}
-        onChange={e => { setQuery(e.target.value); setLimit(6); }} /></label>
-    {query.trim() ? <>
+      <input type="search" value={query} placeholder={onLookup ? "업종 이름 또는 사업자등록번호" : "예) 창고, 건물 관리"} disabled={disabled}
+        onChange={e => { onQueryChange(e.target.value); setLimit(6); }} /></label>
+    {isBizNo && (onLookup ? <>
+      <button type="button" className={f.primary} onClick={onLookup} disabled={disabled}>사업자번호로 찾기</button>
+      {workplaceResults}
+    </> : <>
+      <p className={f.sub}>사업자번호로 찾으려면 로그인하세요.</p>
+      <a href="/login?next=/tools/risk-ledger">로그인</a>
+    </>)}
+    {query.trim() && !isBizNo ? <>
       {group("검색 결과", matches.slice(0, limit))}
       {!matches.length && <p className={f.sub} role="status">찾는 업종이 없어요. 짧은 낱말로 다시 찾아보세요.</p>}
       {matches.length > limit && <button type="button" className={f.skip} onClick={() => setLimit(limit + 6)} disabled={disabled}>더 보기</button>}
