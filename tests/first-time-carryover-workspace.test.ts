@@ -288,8 +288,9 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     await button("로그아웃").waitFor();
     expect(await stored()).toBe(state.packet);
     await button("로그아웃").click();
-    await page.waitForURL(origin + "/login");
-    expect(await stored()).toBeNull();
+    // 이동 중 프레임이 바뀌면 waitForURL 이 ERR_ABORTED 로 끊길 수 있어 주소를 조회해 기다린다
+    await expect.poll(() => page.url(), { timeout: 10_000 }).toBe(origin + "/login");
+    await expect.poll(() => stored().catch(() => "pending")).toBeNull();
   });
 
   it("표시가 있는 네 번째 묶음은 처음부터 펼쳐진다", async () => {
