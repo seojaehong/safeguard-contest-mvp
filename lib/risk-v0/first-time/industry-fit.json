@@ -2413,7 +2413,17 @@
           "유도 신호를 한 사람으로 통일한다.",
           "장비가 정지한 것을 확인한 뒤 연결한다."
         ],
-        "legalBasis": []
+        "legalBasis": [
+          {
+            "law": "산업안전보건기준에 관한 규칙",
+            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제40조",
+            "item": "제2호",
+            "title": "신호",
+            "article": "제40조",
+            "paragraph": "제1항",
+            "verified_at": "2026-12-09"
+          }
+        ]
       }
     },
     {
@@ -6649,9 +6659,14 @@
       "concept": "C-FALL_HEIGHT-FORKLIFT-MATERIAL_HANDLING",
       "libraryVersion": 1,
       "fit": true,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "50107",
@@ -6882,10 +6897,15 @@
       "job": "T05297",
       "concept": "C-FALL_HEIGHT-PRESS-MAINTENANCE",
       "libraryVersion": 1,
-      "fit": true,
-      "review": "astra-only",
+      "fit": false,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "50107",
@@ -11334,9 +11354,14 @@
       "concept": "C-SLIP_TRIP-FORKLIFT-DRIVING",
       "libraryVersion": 1,
       "fit": true,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "51003",
@@ -15014,25 +15039,13 @@
       "concept": "C-OTHER-MACHINE-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
       "judgedAt": "2026-12-06",
-      "sentence": {
-        "hazard": "어두운 작업 구역에서 시설 표시나 바닥 장애물을 보지 못해 잘못 조작하거나 다칠 수 있다.",
-        "measures": [
-          "작업 위치에 조명을 두고 경고 표시를 쉽게 보이게 한다."
-        ],
-        "legalBasis": [
-          {
-            "law": "산업안전보건기준에 관한 규칙",
-            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제8조",
-            "item": null,
-            "title": "조도",
-            "article": "제8조",
-            "paragraph": null,
-            "verified_at": "2026-11-25"
-          }
-        ]
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
       }
     },
     {
@@ -15103,25 +15116,31 @@
       "concept": "C-CHEMICAL-NONE-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
       "judgedAt": "2026-12-06",
       "sentence": {
-        "hazard": "약품이 사용되는 장소에서 작업하다 튄 액이나 증기에 노출될 수 있다.",
+        "hazard": "기타 보조 공정 중 약품이 피부에 닿거나 증기를 들이마셔 피부와 호흡기를 해칠 수 있다.",
         "measures": [
-          "작업 전에 물질과 노출 위치를 확인하고 환기한다."
+          "덜 해로운 제품을 쓰고 환기하며 용기를 닫아 둔다.",
+          "제품의 취급 주의사항에 맞는 장갑과 눈 보호구를 쓴다."
         ],
         "legalBasis": [
           {
             "law": "산업안전보건기준에 관한 규칙",
-            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제83조",
+            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제422조",
             "item": null,
-            "title": "가스 등의 발산 억제 조치",
-            "article": "제83조",
+            "title": "관리대상 유해물질과 관계되는 설비",
+            "article": "제422조",
             "paragraph": null,
             "verified_at": "2026-11-25"
           }
         ]
+      },
+      "human": {
+        "decision": "sol",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
       }
     },
     {
@@ -19247,7 +19266,17 @@
         "measures": [
           "입장 전 보호구와 출입 경로를 확인하고 현장 담당자가 동행한다."
         ],
-        "legalBasis": []
+        "legalBasis": [
+          {
+            "law": "산업안전보건기준에 관한 규칙",
+            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제32조",
+            "item": "제1호",
+            "title": "보호구의 지급 등",
+            "article": "제32조",
+            "paragraph": "제1항",
+            "verified_at": "2026-12-09"
+          }
+        ]
       }
     },
     {
@@ -24438,9 +24467,14 @@
       "concept": "C-OTHER-HEAVY_LOAD-GENERAL",
       "libraryVersion": 1,
       "fit": true,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "fable+human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "90714",
@@ -35452,10 +35486,15 @@
       "job": "T04864",
       "concept": "C-ELECTRIC-HOT_SURFACE-GENERAL",
       "libraryVersion": 1,
-      "fit": false,
-      "review": "astra-only",
+      "fit": true,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "fable+human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "20001",
@@ -36626,9 +36665,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "20002",
@@ -38529,9 +38573,14 @@
       "concept": "C-STRUCK_FALLING-MACHINE-CUTTING",
       "libraryVersion": 1,
       "fit": true,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "20003",
@@ -68891,10 +68940,34 @@
       "job": "T07189",
       "concept": "C-STRUCK_FALLING-HEAVY_LOAD-GENERAL",
       "libraryVersion": 1,
-      "fit": true,
-      "review": "astra-only",
+      "fit": false,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "sentence": {
+        "hazard": "포장 중 들어 옮기던 무거운 제품 묶음이 떨어져 주변 작업자의 발을 칠 위험",
+        "measures": [
+          "제품 묶음을 안정되게 고정하고 결속 상태를 확인한다",
+          "무게에 맞는 인양·운반 장치를 사용한다",
+          "짐 아래 출입을 막고 안전화를 착용한다"
+        ],
+        "legalBasis": [
+          {
+            "law": "산업안전보건기준에 관한 규칙",
+            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제14조",
+            "item": null,
+            "title": "낙하물에 의한 위험의 방지",
+            "article": "제14조",
+            "paragraph": "제2항",
+            "verified_at": "2026-11-25"
+          }
+        ]
+      },
+      "human": {
+        "decision": "sol",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "20204",
@@ -69373,7 +69446,7 @@
       "concept": "C-CAUGHT_IN-FORKLIFT-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
       "judgedAt": "2026-12-06",
       "sentence": {
@@ -69393,6 +69466,11 @@
             "verified_at": "2026-11-25"
           }
         ]
+      },
+      "human": {
+        "decision": "astra",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
       }
     },
     {
@@ -70102,10 +70180,34 @@
       "job": "T07202",
       "concept": "C-STRUCK_FALLING-HEAVY_LOAD-GENERAL",
       "libraryVersion": 1,
-      "fit": true,
-      "review": "astra-only",
+      "fit": false,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "sentence": {
+        "hazard": "출고 중 들어 옮기던 무거운 제품 묶음이 떨어져 주변 작업자의 발을 칠 위험",
+        "measures": [
+          "제품 묶음을 안정되게 고정하고 결속 상태를 확인한다",
+          "무게에 맞는 인양·운반 장치를 사용한다",
+          "짐 아래 출입을 막고 안전화를 착용한다"
+        ],
+        "legalBasis": [
+          {
+            "law": "산업안전보건기준에 관한 규칙",
+            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제14조",
+            "item": null,
+            "title": "낙하물에 의한 위험의 방지",
+            "article": "제14조",
+            "paragraph": "제2항",
+            "verified_at": "2026-11-25"
+          }
+        ]
+      },
+      "human": {
+        "decision": "sol",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "20204",
@@ -70655,10 +70757,34 @@
       "job": "T07214",
       "concept": "C-STRUCK_FALLING-HEAVY_LOAD-GENERAL",
       "libraryVersion": 1,
-      "fit": true,
-      "review": "astra-only",
+      "fit": false,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "sentence": {
+        "hazard": "출고 중 들어 옮기던 무거운 제품 묶음이 떨어져 주변 작업자의 발을 칠 위험",
+        "measures": [
+          "제품 묶음을 안정되게 고정하고 결속 상태를 확인한다",
+          "무게에 맞는 인양·운반 장치를 사용한다",
+          "짐 아래 출입을 막고 안전화를 착용한다"
+        ],
+        "legalBasis": [
+          {
+            "law": "산업안전보건기준에 관한 규칙",
+            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제14조",
+            "item": null,
+            "title": "낙하물에 의한 위험의 방지",
+            "article": "제14조",
+            "paragraph": "제2항",
+            "verified_at": "2026-11-25"
+          }
+        ]
+      },
+      "human": {
+        "decision": "sol",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "20204",
@@ -71047,9 +71173,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "20206",
@@ -114857,16 +114988,13 @@
       "concept": "C-FIRE_EXPLOSION-PRESSURE_VESSEL-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
       "judgedAt": "2026-12-06",
-      "sentence": {
-        "hazard": "가압 원료를 받는 중 압력이 높아져 하역 호스가 파열되면 가까운 사람이 다칠 수 있다.",
-        "measures": [
-          "원료와 사용 압력에 맞는 호스의 손상 여부를 연결 전에 확인한다.",
-          "하역 중 압력을 감시하고 이상 시 안전한 위치에서 이송을 중단한다."
-        ],
-        "legalBasis": []
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
       }
     },
     {
@@ -133838,9 +133966,14 @@
       "concept": "C-CAUGHT_IN-MIXER_CRUSHER-OPERATION",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "20904",
@@ -134023,9 +134156,14 @@
       "concept": "C-FALL_HEIGHT-MIXER_CRUSHER-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "20904",
@@ -134043,9 +134181,14 @@
       "concept": "C-FIRE_EXPLOSION-MIXER_CRUSHER-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "20904",
@@ -139472,9 +139615,14 @@
       "concept": "C-CAUGHT_IN-MIXER_CRUSHER-OPERATION",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "20905",
@@ -139634,9 +139782,14 @@
       "concept": "C-FALL_HEIGHT-MIXER_CRUSHER-OPERATION",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "20905",
@@ -140426,7 +140579,7 @@
       "concept": "C-FIRE_EXPLOSION-ELECTRICAL-CUTTING",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
       "judgedAt": "2026-12-06",
       "sentence": {
@@ -140446,6 +140599,11 @@
             "verified_at": "2026-11-25"
           }
         ]
+      },
+      "human": {
+        "decision": "astra",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
       }
     },
     {
@@ -141541,9 +141699,14 @@
       "concept": "C-ELECTRIC-INJECTION-OPERATION",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "20905",
@@ -148242,10 +148405,15 @@
       "job": "T01981",
       "concept": "C-FALL_HEIGHT-PRESSURE_VESSEL-GENERAL",
       "libraryVersion": 1,
-      "fit": false,
-      "review": "astra-only",
+      "fit": true,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "fable+human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "20908",
@@ -167063,9 +167231,14 @@
       "concept": "C-MSD-MIXER_CRUSHER-OPERATION",
       "libraryVersion": 1,
       "fit": true,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "fable+human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21001",
@@ -179250,9 +179423,14 @@
       "concept": "C-FIRE_EXPLOSION-CHEM_SUBST-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21802",
@@ -180483,9 +180661,51 @@
       "concept": "C-FIRE_EXPLOSION-DUST_SRC-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "sentence": {
+        "hazard": "부유선광 작업에서 건조한 탄소 분진이 쌓이거나 날리는 곳에 불꽃이 붙어 화재와 폭발이 날 수 있다.",
+        "measures": [
+          "쌓인 분진을 제거하고 발생부를 밀폐 집진한다.",
+          "설비를 접지하고 분진 폭발위험 구역에는 방폭형 기기를 사용한다.",
+          "화기와 점화원을 통제한다."
+        ],
+        "legalBasis": [
+          {
+            "law": "산업안전보건기준에 관한 규칙",
+            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제311조",
+            "item": null,
+            "title": "폭발위험장소에서 사용하는 전기 기계ㆍ기구의 선정 등",
+            "article": "제311조",
+            "paragraph": "제1항",
+            "verified_at": "2026-11-25"
+          },
+          {
+            "law": "산업안전보건기준에 관한 규칙",
+            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제230조",
+            "item": null,
+            "title": "폭발위험이 있는 장소의 설정 및 관리",
+            "article": "제230조",
+            "paragraph": null,
+            "verified_at": "2026-11-25"
+          },
+          {
+            "law": "산업안전보건기준에 관한 규칙",
+            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제311조",
+            "item": null,
+            "title": "폭발위험장소에서 사용하는 전기 기계ㆍ기구의 선정 등",
+            "article": "제311조",
+            "paragraph": "제2항",
+            "verified_at": "2026-11-25"
+          }
+        ]
+      },
+      "human": {
+        "decision": "sol",
+        "judgedBy": "fable+human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21803",
@@ -204320,26 +204540,13 @@
       "concept": "C-BURN-HOT_SURFACE-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
       "judgedAt": "2026-12-06",
-      "sentence": {
-        "hazard": "전조한 선재를 꺼낼 때 뜨거운 소재에 닿으면 손에 화상을 입을 수 있다.",
-        "measures": [
-          "배출된 소재는 식힘 받침에 놓는다.",
-          "온도가 내려가기 전에는 집게로 옮긴다."
-        ],
-        "legalBasis": [
-          {
-            "law": "산업안전보건기준에 관한 규칙",
-            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제254조",
-            "item": null,
-            "title": "화상 등의 방지",
-            "article": "제254조",
-            "paragraph": null,
-            "verified_at": "2026-11-25"
-          }
-        ]
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
       }
     },
     {
@@ -215454,10 +215661,15 @@
       "job": "T04125",
       "concept": "C-FIRE_EXPLOSION-PRESSURE_VESSEL-GENERAL",
       "libraryVersion": 1,
-      "fit": true,
-      "review": "astra-only",
+      "fit": false,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21818",
@@ -215689,10 +215901,15 @@
       "job": "T04127",
       "concept": "C-FIRE_EXPLOSION-PRESSURE_VESSEL-GENERAL",
       "libraryVersion": 1,
-      "fit": true,
-      "review": "astra-only",
+      "fit": false,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21818",
@@ -223679,9 +223896,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21825",
@@ -225298,10 +225520,43 @@
       "job": "T04189",
       "concept": "C-CHEMICAL-CHEM_SUBST-CUTTING",
       "libraryVersion": 1,
-      "fit": true,
-      "review": "astra-only",
+      "fit": false,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "sentence": {
+        "hazard": "재단 중 코팅이나 기름이 묻은 금속을 절단하며 생기는 유해 가스와 미세 입자를 들이마실 위험이 있다.",
+        "measures": [
+          "절단 전 표면의 기름과 코팅을 안전한 방법으로 제거한다.",
+          "절단 지점을 감싸는 후드로 가스와 입자를 흡입한다.",
+          "발생 물질에 맞는 호흡보호구와 보안경을 착용한다."
+        ],
+        "legalBasis": [
+          {
+            "law": "산업안전보건기준에 관한 규칙",
+            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제72조",
+            "item": null,
+            "title": "후드",
+            "article": "제72조",
+            "paragraph": null,
+            "verified_at": "2026-11-25"
+          },
+          {
+            "law": "산업안전보건기준에 관한 규칙",
+            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제32조",
+            "item": null,
+            "title": "보호구의 지급 등",
+            "article": "제32조",
+            "paragraph": "제1항",
+            "verified_at": "2026-11-25"
+          }
+        ]
+      },
+      "human": {
+        "decision": "sol",
+        "judgedBy": "fable+human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21826",
@@ -241577,10 +241832,15 @@
       "job": "T04237",
       "concept": "C-FALL_HEIGHT-CONVEYOR-MATERIAL_HANDLING",
       "libraryVersion": 1,
-      "fit": true,
-      "review": "astra-only",
+      "fit": false,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21832",
@@ -247506,10 +247766,15 @@
       "job": "T04270",
       "concept": "C-FIRE_EXPLOSION-SAW_GRINDER-CUTTING",
       "libraryVersion": 1,
-      "fit": true,
-      "review": "astra-only",
+      "fit": false,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21834",
@@ -248370,9 +248635,14 @@
       "concept": "C-FALL_HEIGHT-CRANE-MATERIAL_HANDLING",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21835",
@@ -251252,10 +251522,15 @@
       "job": "T04284",
       "concept": "C-FIRE_EXPLOSION-SAW_GRINDER-CUTTING",
       "libraryVersion": 1,
-      "fit": true,
-      "review": "astra-only",
+      "fit": false,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21835",
@@ -262269,9 +262544,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21843",
@@ -272925,9 +273205,14 @@
       "concept": "C-VIBRATION-PRESS-OPERATION",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21847",
@@ -273034,9 +273319,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21847",
@@ -273310,9 +273600,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21847",
@@ -274976,9 +275271,14 @@
       "concept": "C-VIBRATION-PRESS-OPERATION",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21847",
@@ -292354,7 +292654,7 @@
       "concept": "C-FALL_HEIGHT-MIXER_CRUSHER-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
       "judgedAt": "2026-12-06",
       "sentence": {
@@ -292374,6 +292674,11 @@
             "verified_at": "2026-11-25"
           }
         ]
+      },
+      "human": {
+        "decision": "astra",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
       }
     },
     {
@@ -294160,9 +294465,14 @@
       "concept": "C-OVERTURN-INJECTION-ASSEMBLY",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21852",
@@ -302623,10 +302933,15 @@
       "job": "T04451",
       "concept": "C-FIRE_EXPLOSION-MACHINE-GENERAL",
       "libraryVersion": 1,
-      "fit": false,
-      "review": "astra-only",
+      "fit": true,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21855",
@@ -303738,9 +304053,14 @@
       "concept": "C-STRUCK_FALLING-MACHINE-MAINTENANCE",
       "libraryVersion": 1,
       "fit": true,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "fable+human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21856",
@@ -304618,9 +304938,14 @@
       "concept": "C-STRUCK_FALLING-MACHINE-MAINTENANCE",
       "libraryVersion": 1,
       "fit": true,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "fable+human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21856",
@@ -305265,9 +305590,14 @@
       "concept": "C-FIRE_EXPLOSION-ELECTRICAL-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21856",
@@ -305879,9 +306209,14 @@
       "concept": "C-STRUCK_FALLING-MACHINE-MAINTENANCE",
       "libraryVersion": 1,
       "fit": true,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "fable+human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21856",
@@ -306886,9 +307221,14 @@
       "concept": "C-STRUCK_FALLING-MACHINE-MAINTENANCE",
       "libraryVersion": 1,
       "fit": true,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "fable+human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21856",
@@ -307303,10 +307643,15 @@
       "job": "T04458",
       "concept": "C-FIRE_EXPLOSION-MIXER_CRUSHER-GENERAL",
       "libraryVersion": 1,
-      "fit": false,
-      "review": "astra-only",
+      "fit": true,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21857",
@@ -307471,9 +307816,14 @@
       "concept": "C-FIRE_EXPLOSION-MIXER_CRUSHER-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21857",
@@ -308414,9 +308764,14 @@
       "concept": "C-FIRE_EXPLOSION-DUST_SRC-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21857",
@@ -309637,9 +309992,14 @@
       "concept": "C-FALL_HEIGHT-CRANE-MATERIAL_HANDLING",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21857",
@@ -312080,10 +312440,15 @@
       "job": "T06850",
       "concept": "C-FIRE_EXPLOSION-ELECTRICAL-CUTTING",
       "libraryVersion": 1,
-      "fit": false,
-      "review": "astra-only",
+      "fit": true,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21858",
@@ -312196,9 +312561,14 @@
       "concept": "C-FIRE_EXPLOSION-DUST_SRC-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21858",
@@ -313370,10 +313740,15 @@
       "job": "T04475",
       "concept": "C-FIRE_EXPLOSION-DUST_SRC-GENERAL",
       "libraryVersion": 1,
-      "fit": false,
-      "review": "astra-only",
+      "fit": true,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21859",
@@ -313611,10 +313986,15 @@
       "job": "T04476",
       "concept": "C-FIRE_EXPLOSION-DUST_SRC-GENERAL",
       "libraryVersion": 1,
-      "fit": false,
-      "review": "astra-only",
+      "fit": true,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21859",
@@ -314385,10 +314765,15 @@
       "job": "T04480",
       "concept": "C-FIRE_EXPLOSION-DUST_SRC-GENERAL",
       "libraryVersion": 1,
-      "fit": false,
-      "review": "astra-only",
+      "fit": true,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21859",
@@ -315317,9 +315702,14 @@
       "concept": "C-FIRE_EXPLOSION-DUST_SRC-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21859",
@@ -315769,10 +316159,15 @@
       "job": "T04487",
       "concept": "C-FIRE_EXPLOSION-STRUCTURE-GENERAL",
       "libraryVersion": 1,
-      "fit": false,
-      "review": "astra-only",
+      "fit": true,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21901",
@@ -316349,9 +316744,14 @@
       "concept": "C-FALL_HEIGHT-MIXER_CRUSHER-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21901",
@@ -317934,9 +318334,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21902",
@@ -318040,9 +318445,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21902",
@@ -318116,9 +318526,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21902",
@@ -318515,9 +318930,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21902",
@@ -318632,9 +319052,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "21902",
@@ -322149,9 +322574,14 @@
       "concept": "C-FIRE_EXPLOSION-ELECTRICAL-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22401",
@@ -322872,7 +323302,7 @@
       "concept": "C-COLLISION-STRUCTURE-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
       "judgedAt": "2026-12-06",
       "sentence": {
@@ -322892,6 +323322,11 @@
             "verified_at": "2026-11-25"
           }
         ]
+      },
+      "human": {
+        "decision": "astra",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
       }
     },
     {
@@ -323145,9 +323580,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22402",
@@ -323296,9 +323736,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22402",
@@ -323524,9 +323969,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22402",
@@ -323815,7 +324265,7 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
       "judgedAt": "2026-12-06",
       "sentence": {
@@ -323844,6 +324294,11 @@
             "verified_at": "2026-11-25"
           }
         ]
+      },
+      "human": {
+        "decision": "astra",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
       }
     },
     {
@@ -324870,9 +325325,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22403",
@@ -325285,9 +325745,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22403",
@@ -330952,9 +331417,14 @@
       "concept": "C-CHEMICAL-HOT_SURFACE-CHEM_HANDLING",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22405",
@@ -334788,9 +335258,14 @@
       "concept": "C-SLIP_TRIP-FORKLIFT-DRIVING",
       "libraryVersion": 1,
       "fit": true,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "fable+human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22407",
@@ -334998,9 +335473,14 @@
       "concept": "C-FIRE_EXPLOSION-ELECTRICAL-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22407",
@@ -336130,9 +336610,14 @@
       "concept": "C-CHEMICAL-HOT_SURFACE-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22408",
@@ -337274,9 +337759,14 @@
       "concept": "C-COLLISION-FORKLIFT-DRIVING",
       "libraryVersion": 1,
       "fit": true,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "fable+human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22409",
@@ -337622,9 +338112,14 @@
       "concept": "C-COLLISION-FORKLIFT-DRIVING",
       "libraryVersion": 1,
       "fit": true,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "fable+human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22409",
@@ -340093,9 +340588,14 @@
       "concept": "C-FIRE_EXPLOSION-ELECTRICAL-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22409",
@@ -343239,9 +343739,14 @@
       "concept": "C-PSYCHOSOCIAL-CHEM_SUBST-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22410",
@@ -343545,9 +344050,14 @@
       "concept": "C-PSYCHOSOCIAL-CHEM_SUBST-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22410",
@@ -343976,9 +344486,14 @@
       "concept": "C-COLLISION-FORKLIFT-DRIVING",
       "libraryVersion": 1,
       "fit": true,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "fable+human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22411",
@@ -345716,7 +346231,7 @@
       "concept": "C-ORGANIZATIONAL-FORKLIFT-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
       "judgedAt": "2026-12-06",
       "sentence": {
@@ -345736,6 +346251,11 @@
             "verified_at": "2026-11-25"
           }
         ]
+      },
+      "human": {
+        "decision": "astra",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
       }
     },
     {
@@ -346082,9 +346602,14 @@
       "concept": "C-PSYCHOSOCIAL-CHEM_SUBST-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22412",
@@ -347007,9 +347532,14 @@
       "concept": "C-PSYCHOSOCIAL-CHEM_SUBST-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22413",
@@ -349295,9 +349825,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22415",
@@ -350309,27 +350844,14 @@
       "job": "T06868",
       "concept": "C-FIRE_EXPLOSION-MACHINE-GENERAL",
       "libraryVersion": 1,
-      "fit": false,
-      "review": "astra-only",
+      "fit": true,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
       "judgedAt": "2026-12-06",
-      "sentence": {
-        "hazard": "침 소재를 가열한 뒤 냉각할 때 뜨거운 금속을 냉각유에 넣을 때 기름이 과열되어 불이 날 수 있다.",
-        "measures": [
-          "냉각유의 온도와 액면을 관리하고 과열 시 작업을 중단한다.",
-          "기름 화재에 맞는 소화설비를 가까이 둔다."
-        ],
-        "legalBasis": [
-          {
-            "law": "산업안전보건기준에 관한 규칙",
-            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제243조",
-            "item": null,
-            "title": "소화설비",
-            "article": "제243조",
-            "paragraph": "제1항",
-            "verified_at": "2026-11-25"
-          }
-        ]
+      "human": {
+        "decision": "original",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
       }
     },
     {
@@ -354376,9 +354898,14 @@
       "concept": "C-PSYCHOSOCIAL-CHEM_SUBST-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22416",
@@ -354596,9 +355123,14 @@
       "concept": "C-PSYCHOSOCIAL-CHEM_SUBST-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22416",
@@ -355791,27 +356323,14 @@
       "job": "T04676",
       "concept": "C-FIRE_EXPLOSION-MACHINE-GENERAL",
       "libraryVersion": 1,
-      "fit": false,
-      "review": "astra-only",
+      "fit": true,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
       "judgedAt": "2026-12-06",
-      "sentence": {
-        "hazard": "금형을 가열로에서 꺼내 냉각할 때 뜨거운 금속을 냉각유에 넣을 때 기름이 과열되어 불이 날 수 있다.",
-        "measures": [
-          "냉각유의 온도와 액면을 관리하고 과열 시 작업을 중단한다.",
-          "기름 화재에 맞는 소화설비를 가까이 둔다."
-        ],
-        "legalBasis": [
-          {
-            "law": "산업안전보건기준에 관한 규칙",
-            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제243조",
-            "item": null,
-            "title": "소화설비",
-            "article": "제243조",
-            "paragraph": "제1항",
-            "verified_at": "2026-11-25"
-          }
-        ]
+      "human": {
+        "decision": "original",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
       }
     },
     {
@@ -357225,9 +357744,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22601",
@@ -357427,9 +357951,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22601",
@@ -360905,9 +361434,14 @@
       "concept": "C-NOISE-PRESS-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22603",
@@ -363547,9 +364081,14 @@
       "concept": "C-PSYCHOSOCIAL-CHEM_SUBST-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22901",
@@ -363878,9 +364417,14 @@
       "concept": "C-PSYCHOSOCIAL-CHEM_SUBST-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22901",
@@ -366493,9 +367037,14 @@
       "concept": "C-PSYCHOSOCIAL-CHEM_SUBST-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22902",
@@ -367939,10 +368488,15 @@
       "job": "T03423",
       "concept": "C-FIRE_EXPLOSION-MACHINE-GENERAL",
       "libraryVersion": 1,
-      "fit": false,
-      "review": "astra-only",
+      "fit": true,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22902",
@@ -369842,9 +370396,14 @@
       "concept": "C-PSYCHOSOCIAL-CHEM_SUBST-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22903",
@@ -377337,9 +377896,14 @@
       "concept": "C-CAUGHT_IN-MIXER_CRUSHER-CHEM_HANDLING",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22905",
@@ -400729,9 +401293,14 @@
       "concept": "C-CHEMICAL-DUST_SRC-HOT_WORK",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "22909",
@@ -407931,26 +408500,13 @@
       "concept": "C-BURN-PRESSURE_VESSEL-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
       "judgedAt": "2026-12-06",
-      "sentence": {
-        "hazard": "케이빙 장비의 뜨거운 유압유가 손상된 호스에서 뿜어져 피부를 데일 수 있다.",
-        "measures": [
-          "장비를 멈추고 압력을 없앤 뒤 식혀 점검한다.",
-          "압력이 남은 호스의 누유 부위를 손으로 찾지 않는다."
-        ],
-        "legalBasis": [
-          {
-            "law": "산업안전보건기준에 관한 규칙",
-            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제92조",
-            "item": null,
-            "title": "정비 등의 작업 시의 운전정지 등",
-            "article": "제92조",
-            "paragraph": "제4항",
-            "verified_at": "2026-11-25"
-          }
-        ]
+      "human": {
+        "decision": "drop",
+        "judgedBy": "fable+human",
+        "judgedAt": "2026-12-09"
       }
     },
     {
@@ -420641,10 +421197,15 @@
       "job": "T04845",
       "concept": "C-CAUGHT_IN-VEHICLE-MAINTENANCE",
       "libraryVersion": 1,
-      "fit": false,
-      "review": "astra-only",
+      "fit": true,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "fable+human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "10310",
@@ -421987,27 +422548,13 @@
       "concept": "C-OVERTURN-MACHINE-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
       "judgedAt": "2026-12-06",
-      "sentence": {
-        "hazard": "발전설비의 대형 전동기를 교체하려고 들어 옮길 때 무게중심이 한쪽으로 쏠리면 전동기가 넘어져 작업자를 덮칠 수 있다.",
-        "measures": [
-          "전동기 무게와 지정된 인양점을 확인하고 그에 맞는 인양구를 사용한다.",
-          "수평이고 단단한 받침대에 전동기를 고정한 뒤 인양구를 푼다.",
-          "전동기가 넘어질 수 있는 범위에 사람이 들어가지 못하게 한다."
-        ],
-        "legalBasis": [
-          {
-            "law": "산업안전보건기준에 관한 규칙",
-            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제3조",
-            "item": null,
-            "title": "전도의 방지",
-            "article": "제3조",
-            "paragraph": "제2항",
-            "verified_at": "2026-11-25"
-          }
-        ]
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
       }
     },
     {
@@ -425181,26 +425728,13 @@
       "concept": "C-FIRE_EXPLOSION-PRESSURE_VESSEL-GENERAL",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
       "judgedAt": "2026-12-06",
-      "sentence": {
-        "hazard": "가압식 농축기를 사용하면 배출 통로가 막혀 용기가 파열될 수 있다.",
-        "measures": [
-          "압력계와 안전밸브를 점검한다.",
-          "압력을 완전히 내린 뒤 뚜껑을 연다."
-        ],
-        "legalBasis": [
-          {
-            "law": "산업안전보건기준에 관한 규칙",
-            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제261조",
-            "item": null,
-            "title": "안전밸브 등의 설치",
-            "article": "제261조",
-            "paragraph": "제1항",
-            "verified_at": "2026-11-25"
-          }
-        ]
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
       }
     },
     {
@@ -443743,9 +444277,14 @@
       "concept": "C-OVERTURN-AERIAL_PLATFORM-MATERIAL_HANDLING",
       "libraryVersion": 1,
       "fit": true,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "C00017",
@@ -445338,9 +445877,14 @@
       "concept": "C-OVERTURN-CRANE-LIFTING",
       "libraryVersion": 1,
       "fit": true,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "C00021",
@@ -445431,9 +445975,14 @@
       "concept": "C-OVERTURN-CRANE-LIFTING",
       "libraryVersion": 1,
       "fit": true,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "original",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "C00022",
@@ -455742,10 +456291,15 @@
       "job": "T01300",
       "concept": "C-COLLISION-CRANE-MATERIAL_HANDLING",
       "libraryVersion": 1,
-      "fit": true,
-      "review": "astra-only",
+      "fit": false,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "C00039",
@@ -459271,10 +459825,15 @@
       "job": "T01318",
       "concept": "C-FALL_HEIGHT-SCAFFOLD-GENERAL",
       "libraryVersion": 1,
-      "fit": true,
-      "review": "astra-only",
+      "fit": false,
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "C00047",
@@ -460778,9 +461337,14 @@
       "concept": "C-STRUCK_FALLING-SAW_GRINDER-CUTTING",
       "libraryVersion": 1,
       "fit": false,
-      "review": "astra-only",
+      "review": "human",
       "judgedBy": "gpt-6.2-astra",
-      "judgedAt": "2026-12-06"
+      "judgedAt": "2026-12-06",
+      "human": {
+        "decision": "drop",
+        "judgedBy": "human",
+        "judgedAt": "2026-12-09"
+      }
     },
     {
       "industry": "C00051",
