@@ -47,7 +47,9 @@ describe("first-time KRAS catalog", () => {
     const readIndustry = async (code: string) => krasIndustryDefinition(code, rows, processes);
     const jobs = await firstTimeJobs(business, readIndustry);
     expect(jobs.map(row => row.id)).toEqual([job]);
-    expect(jobs).toEqual(await firstTimeJobs(source, readIndustry));
+    // 빌려 쓰는 것은 공급 업종의 KRAS 공정뿐 — 공급 업종 고유의 KOSHA 카탈로그 공정(K…)은 따라가지 않는다
+    const donorKras = (await firstTimeJobs(source, readIndustry)).filter(row => !row.id.startsWith("K"));
+    expect(jobs).toEqual(donorKras);
 
     const item: HazardSuggestion = {
       source: "library", id: "C-COLLISION-NONE-GENERAL", hazard: "충돌", measures: ["통로 확보"],
@@ -57,7 +59,8 @@ describe("first-time KRAS catalog", () => {
     const suggest = async (proc: string) => proc === job ? [item] : [];
     const preview = await firstTimePreview({ answers: { business, jobs: [] }, suggest, readIndustry });
     expect(preview.rows).toHaveLength(1);
-    expect(preview.rows).toEqual((await firstTimePreview({ answers: { business: source, jobs: [] }, suggest, readIndustry })).rows);
+    expect(preview.rows).toEqual((await firstTimePreview({ answers: { business: source, jobs: [] }, suggest, readIndustry })).rows
+      .filter(row => !row.key.startsWith("K")));
     const draft = await firstTimeDraft({ answers: { business, jobs: [], presence: {} }, suggest, readIndustry });
     expect(draft.rows[0].origin).toMatchObject({ business, jobId: job, conceptId: item.id });
   });
