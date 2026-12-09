@@ -1,0 +1,1340 @@
+{
+  "version": "kosha-industries-2026-12-09",
+  "note": "KOSHA 기술지침·기술지원규정·교육자료 근거, 두 모델 초안·판정 + 사람 검수(261209). 문장은 원문을 옮기지 않고 다시 썼다. 법 근거는 비워 둔다(가이드 번호는 출처일 뿐 조문이 아니다).",
+  "industries": [
+    {
+      "id": "10306",
+      "label": "원유광업",
+      "jobs": [
+        {
+          "id": "T04820",
+          "label": "저장",
+          "procCodes": [
+            "T04820"
+          ],
+          "hazards": [
+            {
+              "concept": "K-FIRE_EXPLOSION-10306-01",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "압력탱크에 인화성 물질을 저장하다 주변 화재의 열로 탱크가 과열돼 2차 피해가 발생할 위험",
+              "measures": [
+                "압력탱크 주변에 고정식 물분무 냉각설비를 갖춘다",
+                "방유제 바깥에서 소화전이나 모니터로 대응할 수 있게 한다"
+              ],
+              "severity": null,
+              "source": "P-115-2012 §5.3(2)"
+            },
+            {
+              "concept": "K-FIRE_EXPLOSION-10306-04",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "탱크에 유류를 저장하다 화재로 포원액 공급펌프가 멈춰 액면의 불길이 확산할 위험",
+              "measures": [
+                "저장물의 성질에 맞는 포소화약제를 선정한다",
+                "화재 때에도 펌프 전원이 유지되게 하고 필요하면 비상전원을 설치한다"
+              ],
+              "severity": null,
+              "source": "P-115-2012 §5.3(4)"
+            }
+          ]
+        },
+        {
+          "id": "T04819",
+          "label": "정제",
+          "procCodes": [
+            "T04819"
+          ],
+          "hazards": [
+            {
+              "concept": "K-FIRE_EXPLOSION-10306-02",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "증류탑을 정지한 뒤 개방하다 충전재에 쌓인 황화철이 공기와 접촉해 발화할 위험",
+              "measures": [
+                "공기가 유입되기 전에 충전재의 황화철을 충분히 적신다",
+                "분무 유량과 막힘을 확인하고 내부 확인이 끝날 때까지 물을 공급한다"
+              ],
+              "severity": null,
+              "source": "P-64-2012 §5.1(1)·§5.2.1"
+            },
+            {
+              "concept": "K-FIRE_EXPLOSION-10306-03",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "감압증류설비를 개방하다 세척층에 남아 있는 코크에 불이 붙어 화재가 발생할 위험",
+              "measures": [
+                "충수하기 전에 물 무게로 늘어나는 하중을 검토한다",
+                "충분한 분무가 어려운 세척층은 상부까지 물을 채운다"
+              ],
+              "severity": null,
+              "source": "P-64-2012 §5.2.2(1)"
+            }
+          ]
+        },
+        {
+          "id": "T04821",
+          "label": "출고",
+          "procCodes": [
+            "T04821"
+          ],
+          "hazards": [
+            {
+              "concept": "C-FIRE_EXPLOSION-CHEM_SUBST-DRIVING",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "출하대에서 탱크로리에 인화성 제품을 싣다 유증기에 불이 붙어 작업자가 화상을 입을 위험",
+              "measures": [
+                "출하장 주변에 필요한 방사량을 갖춘 소화전과 포모니터를 설치한다",
+                "고정식 물분무설비로 출하설비를 냉각할 수 있게 한다"
+              ],
+              "severity": 4,
+              "source": "P-115-2012 §5.4(1)~(2)"
+            }
+          ]
+        },
+        {
+          "id": "T04822",
+          "label": "정비",
+          "procCodes": [
+            "T04822"
+          ],
+          "hazards": [
+            {
+              "concept": "K-FIRE_EXPLOSION-10306-05",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "저장탱크 바닥을 청소하다 가동 중인 스팀코일이 황화철 함유 슬러지를 가열해 발화할 위험",
+              "measures": [
+                "청소 전 탱크 스팀코일 가동을 중지한다",
+                "청소하는 동안에도 코일이 정지 상태인지 확인한다"
+              ],
+              "severity": null,
+              "source": "P-64-2012 §5.2.2(2)"
+            },
+            {
+              "concept": "C-ASPHYXIA-PRESSURE_VESSEL-MAINTENANCE",
+              "harmCode": "ASPHYXIA",
+              "harmLabel": "질식·산소결핍",
+              "hazard": "정제설비 내부를 점검하다 연결 배관에서 유입된 유체나 산소 부족으로 질식할 위험",
+              "measures": [
+                "배관을 분리하거나 맹판을 설치해 유입을 차단하고 격리가 불완전하면 출입을 금지한다",
+                "출입 전 산소와 유해가스를 측정하고 외부 대기자가 반복 측정한다"
+              ],
+              "severity": 4,
+              "source": "P-64-2012 §5.2.3(1)~(4)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "21902",
+      "label": "비철금속의제련또는정련업",
+      "jobs": [
+        {
+          "id": "T04504",
+          "label": "보관",
+          "procCodes": [
+            "T04504"
+          ],
+          "hazards": [
+            {
+              "concept": "K-FIRE_EXPLOSION-21902-01",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "마그네슘 재료를 보관하다 인접 가연물에서 난 불이 보관 건물로 번져 연소가 확대될 위험",
+              "measures": [
+                "마그네슘 재료는 불에 타지 않는 구조의 건물에 둔다",
+                "가연물과 보관 건물 사이에 화재 확산을 막을 공간을 확보한다"
+              ],
+              "severity": null,
+              "source": "P-112-2014 §5.1(1)~(2)"
+            },
+            {
+              "concept": "K-FIRE_EXPLOSION-21902-03",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "재활용 마그네슘 파편을 보관하다 기름 묻은 천이나 수분이 용기에 섞여 자연발화할 위험",
+              "measures": [
+                "부식되거나 손상되지 않은 금속 용기에 파편을 담는다",
+                "용기 안에 기름 묻은 천과 물기가 섞이지 않게 한다"
+              ],
+              "severity": null,
+              "source": "P-112-2014 §5.1(3)"
+            }
+          ]
+        },
+        {
+          "id": "T04497",
+          "label": "투입",
+          "procCodes": [
+            "T04497"
+          ],
+          "hazards": [
+            {
+              "concept": "C-FIRE_EXPLOSION-HOT_SURFACE-GENERAL",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "습기가 남은 마그네슘 주괴를 용탕에 투입하다 표면의 수분이 급격히 기화해 폭발할 위험",
+              "measures": [
+                "주괴를 충분히 예열해 저장 중 붙은 수분을 제거한다",
+                "건조한 주괴를 장입한 뒤 서서히 용해한다"
+              ],
+              "severity": 4,
+              "source": "P-112-2014 §5.2.3(5)"
+            },
+            {
+              "concept": "C-BURN-HOT_SURFACE-CHEM_HANDLING",
+              "harmCode": "BURN",
+              "harmLabel": "화상(고온·저온 접촉)",
+              "hazard": "용탕에 플럭스를 투입하다 습기를 머금은 플럭스 때문에 녹은 금속이 튀어 화상을 입을 위험",
+              "measures": [
+                "플럭스는 습기를 흡수하지 않도록 밀폐 보관한다",
+                "작업자는 보안경과 두꺼운 면 작업복을 착용한다"
+              ],
+              "severity": 3,
+              "source": "P-112-2014 §5.2.3(4)·(9)"
+            }
+          ]
+        },
+        {
+          "id": "T04498",
+          "label": "용융",
+          "procCodes": [
+            "T04498"
+          ],
+          "hazards": [
+            {
+              "concept": "C-FIRE_EXPLOSION-HOT_SURFACE-GENERAL",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "마그네슘을 용융하다 천장에 맺힌 물이나 새어 든 빗물이 용탕에 떨어져 폭발할 위험",
+              "measures": [
+                "비가 올 때 지붕과 천장에 누수가 없는지 점검한다",
+                "천장에 결로가 생겨 용해용기로 물이 떨어지지 않게 관리한다"
+              ],
+              "severity": 4,
+              "source": "P-112-2014 §5.2.1(2)"
+            },
+            {
+              "concept": "K-FIRE_EXPLOSION-21902-02",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "마그네슘을 용융하다 넘친 용탕이 젖은 콘크리트에 닿아 불붙은 금속이 튀고 주변에 불이 번질 위험",
+              "measures": [
+                "용해로 주변 바닥에 미끄럼 방지 강판 등 불연성 재료를 깐다",
+                "바닥의 수분이 용탕에 닿지 않도록 격리한다"
+              ],
+              "severity": null,
+              "source": "P-112-2014 §5.2.1(4)"
+            }
+          ]
+        },
+        {
+          "id": "T04500",
+          "label": "주조",
+          "procCodes": [
+            "T04500"
+          ],
+          "hazards": [
+            {
+              "concept": "C-BURN-HOT_SURFACE-CHEM_HANDLING",
+              "harmCode": "BURN",
+              "harmLabel": "화상(고온·저온 접촉)",
+              "hazard": "사형 주조를 위해 래들로 마그네슘 용탕을 퍼내다 남은 수분 때문에 금속이 튀어 화상을 입을 위험",
+              "measures": [
+                "용탕을 뜨는 래들을 사용 전에 완전히 건조한다",
+                "처음 퍼낼 때는 천천히 움직이고 비산 여부를 확인한다"
+              ],
+              "severity": 3,
+              "source": "P-112-2014 §5.3.1(4)·§5.3.2(2)"
+            },
+            {
+              "concept": "K-BURN-21902-01",
+              "harmCode": "BURN",
+              "harmLabel": "화상(고온·저온 접촉)",
+              "hazard": "사형에 용탕을 주입하다 주형 틈으로 샌 용탕이 젖은 바닥에서 튀어 화상을 입을 위험",
+              "measures": [
+                "주조장 바닥은 물빠짐을 확보하고 건조하게 유지한다",
+                "주형 둘레의 바닥에 건조한 모래를 깐다"
+              ],
+              "severity": 3,
+              "source": "P-112-2014 §5.3.1(1)~(2)·§5.3.2(4)"
+            }
+          ]
+        },
+        {
+          "id": "K21902-01",
+          "label": "금속분 이송",
+          "procCodes": [
+            "K21902-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-FIRE_EXPLOSION-ELECTRICAL-MATERIAL_HANDLING",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "금속분을 배관으로 이송하다 분진과 관벽의 마찰로 쌓인 정전기가 방전해 폭발할 위험",
+              "measures": [
+                "대전 방지 성능이 있거나 전기가 통하는 덕트를 사용한다",
+                "이송 배관의 플랜지 접속부를 서로 연결하고 접지한다"
+              ],
+              "severity": 4,
+              "source": "P-128-2012 §5.2(2) / D-12-2012 §9"
+            },
+            {
+              "concept": "K-FIRE_EXPLOSION-21902-04",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "금속분을 진동기로 용기에서 배출하다 접지가 끊긴 용기에 쌓인 정전기가 방전해 분진이 발화할 위험",
+              "measures": [
+                "분진 이동에 비닐봉투 등 전기가 통하지 않는 용기를 사용하지 않는다",
+                "진동기 위에 올린 금속 용기의 접지 연결을 확인한다"
+              ],
+              "severity": 4,
+              "source": "P-128-2012 §5.2(2)(가)~(라)"
+            }
+          ]
+        },
+        {
+          "id": "K21902-02",
+          "label": "금속분진 집진",
+          "procCodes": [
+            "K21902-02"
+          ],
+          "hazards": [
+            {
+              "concept": "C-FIRE_EXPLOSION-DUST_SRC-GENERAL",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "연마 공정에서 금속분진을 집진하다 덕트를 타고 들어온 불꽃이 집진기 안의 분진을 점화할 위험",
+              "measures": [
+                "연마 분진을 자주 제거하고 덕트에 쌓이지 않도록 배기량을 확보한다",
+                "집진기에 폭발방산구를 설치하거나 설치가 어려우면 내압형을 사용한다"
+              ],
+              "severity": 4,
+              "source": "P-128-2012 §4.2(9)~(10)·§5.2(1)·(3)"
+            },
+            {
+              "concept": "K-FIRE_EXPLOSION-21902-05",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "집진설비가 멈춘 상태에서 금속분 가공을 계속하다 쌓이거나 흩날린 분진에 불이 붙을 위험",
+              "measures": [
+                "집진설비가 멈추면 분진 발생 설비도 정지하도록 연동한다",
+                "집진설비 정지 시 경보음이나 경광등이 작동하도록 한다"
+              ],
+              "severity": null,
+              "source": "D-12-2012 §3(1)·§7(2)·(4)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "50003",
+      "label": "항공운수업",
+      "jobs": [
+        {
+          "id": "K50003-01",
+          "label": "수하물 조업(분류·운반)",
+          "procCodes": [
+            "K50003-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-MSD-NONE-MATERIAL_HANDLING",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "좁은 공간과 구조물 때문에 어깨 위·무릎 아래의 부자연스러운 자세로 수하물을 다루다 근골격계질환이 생길 위험",
+              "measures": [
+                "허리를 비틀거나 팔을 어깨 위로 드는 작업 중간중간 스트레칭으로 근육을 풀어 준다",
+                "짐을 몸 가까이 두고 무릎을 굽혀 허리를 편 채 들어 올린다",
+                "무거운 짐을 다루는 올바른 방법을 작업 전에 교육한다"
+              ],
+              "severity": 2,
+              "source": "[2025-교육혁신실-1265] 재해사례로 보는 항공 지상조업 안전보건교육 2쪽 「어깨 위, 무릎 아래 등 부자연스러운 자세 유발」"
+            },
+            {
+              "concept": "C-MSD-HEAVY_LOAD-MATERIAL_HANDLING",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "서핑보드 같은 약 18kg 대형 수하물을 벨트에서 보관장소로 옮기다 허리를 다칠 위험",
+              "measures": [
+                "들기 전에 짐 무게를 확인한다",
+                "운반 보조 도구를 쓴다",
+                "무거운 짐은 두 사람이 함께 든다"
+              ],
+              "severity": 2,
+              "source": "[2025-교육혁신실-1265] 재해사례로 보는 항공 지상조업 안전보건교육 2쪽 「약 18kg의 서핑보드를 수하물 벨트에서」"
+            }
+          ]
+        },
+        {
+          "id": "K50003-02",
+          "label": "항공기 연료탱크 청소",
+          "procCodes": [
+            "K50003-02"
+          ],
+          "hazards": [
+            {
+              "concept": "C-FIRE_EXPLOSION-NONE-MAINTENANCE",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "환기와 가스 측정 없이 비행기 연료탱크를 청소하다 가연성 가스에 불이 붙어 폭발할 위험",
+              "measures": [
+                "들어가기 전에 탱크 용량의 10배 이상 공기를 갈아 준다",
+                "들어가기 전과 작업 중에 가연성 가스·산소 농도를 재고, 이상하면 다시 환기한 뒤 다시 잰다",
+                "방폭형 공구를 쓰고 정전기 방지복을 입는다"
+              ],
+              "severity": 4,
+              "source": "항공기기술-항공유취급(2012-교육미디어-910) 1쪽 「유류저장탱크나 비행기 연료탱크 청소작업」"
+            }
+          ]
+        },
+        {
+          "id": "T04736",
+          "label": "검색/적재",
+          "procCodes": [
+            "T04736"
+          ],
+          "hazards": [
+            {
+              "concept": "C-MSD-HEAVY_LOAD-MATERIAL_HANDLING",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "약 20kg 수하물을 벨트로더에 탑재하다 부적절한 자세와 무리한 동작으로 허리를 다칠 위험",
+              "measures": [
+                "들기 전에 짐 무게를 확인한다",
+                "운반 보조 도구를 쓴다",
+                "짐을 몸 가까이 두고 무릎을 굽혀 허리를 편 채 들어 올린다"
+              ],
+              "severity": 2,
+              "source": "[2025-교육혁신실-1265] 재해사례로 보는 항공 지상조업 안전보건교육 2쪽 「약 20kg의 수화물을 벨트로더에 탑재하던 중」"
+            },
+            {
+              "concept": "K-MSD-50003-01",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "항공기에서 수하물을 내리는 하기 작업을 반복하다 어깨 근육이 파열될 위험",
+              "measures": [
+                "무거운 짐은 두 사람이 함께 든다",
+                "팔을 어깨 위로 드는 작업 중간중간 스트레칭으로 근육을 풀어 준다",
+                "무거운 짐을 다루는 올바른 방법을 작업 전에 교육한다"
+              ],
+              "severity": 2,
+              "source": "[2025-교육혁신실-1265] 재해사례로 보는 항공 지상조업 안전보건교육 2쪽 「수하물 하기 작업을 반복하다가」"
+            }
+          ]
+        },
+        {
+          "id": "K50003-03",
+          "label": "항공기 정비(정비 중)",
+          "procCodes": [
+            "K50003-03"
+          ],
+          "hazards": [
+            {
+              "concept": "C-CAUGHT_IN-MACHINE-MAINTENANCE",
+              "harmCode": "CAUGHT_IN",
+              "harmLabel": "끼임·말림",
+              "hazard": "날개를 정비하다 다른 부서가 조종석에서 플랩 작동 버튼을 눌러 날개에 끼일 위험",
+              "measures": [
+                "정비·수리 전에 동력을 끊고 잠금·표지(LOTO)를 한다",
+                "운전을 정지하고 조종석에 작동 금지 안내표지판 부착",
+                "부서끼리 정비 일정을 미리 나눠 같은 곳에서 겹쳐 작업하지 않게 한다"
+              ],
+              "severity": 4,
+              "source": "[2025-교육혁신실-1262] 항공정비사 안전보건교육(정비중) 1쪽 「작동 버튼을 눌러 외부 정비 작업자가 날개에 끼임」"
+            },
+            {
+              "concept": "C-FALL_HEIGHT-SCAFFOLD-MAINTENANCE",
+              "harmCode": "FALL_HEIGHT",
+              "harmLabel": "떨어짐(추락)",
+              "hazard": "작업대에 올라 엔진 교환 작업을 하다 발을 잘못 디뎌 바닥으로 떨어질 위험",
+              "measures": [
+                "작업대에 오르기 전에 난간이 녹슬거나 부서지지 않았는지 본다",
+                "안전모와 하네스를 착용한다",
+                "바닥 경사·평탄 상태와 엔진 접촉 위험을 살펴 작업대 위치 선정"
+              ],
+              "severity": 4,
+              "source": "[2025-교육혁신실-1262] 항공정비사 안전보건교육(정비중) 2쪽 「발을 잘못 디뎌 바닥으로 떨어짐」"
+            },
+            {
+              "concept": "K-FALL_HEIGHT-50003-01",
+              "harmCode": "FALL_HEIGHT",
+              "harmLabel": "떨어짐(추락)",
+              "hazard": "플랩 캐리지 롤러 고정핀을 뒤로 당기다 1.5m 작업대에서 중심을 잃고 떨어질 위험",
+              "measures": [
+                "높이 1m 이상 작업대에는 난간을 달고, 작업 높이에 맞는 작업대를 고른다",
+                "안전모·안전화 등 보호구 착용",
+                "두 사람이 한 조로 작업한다"
+              ],
+              "severity": 4,
+              "source": "[2025-교육혁신실-1262] 항공정비사 안전보건교육(정비중) 2쪽 「1.5m 높이의 작업대에서 무게 중심을 잃고」"
+            },
+            {
+              "concept": "C-MSD-MACHINE-MAINTENANCE",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "플랩 고정핀을 전용 툴 없이 무리한 힘으로 해체하다 근골격계 질환이 생길 위험",
+              "measures": [
+                "핀 해체 시 전용 툴 사용",
+                "전용 툴을 쓸 수 없으면 반동에 대비해 안정적인 자세로 작업"
+              ],
+              "severity": 2,
+              "source": "[2025-교육혁신실-1262] 항공정비사 안전보건교육(정비중) 2쪽 「무리한 힘으로 인한 균형 상실 및 근골격계질환 위험」"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "50004",
+      "label": "항공운수지원서비스업",
+      "jobs": [
+        {
+          "id": "K50004-01",
+          "label": "수하물 조업(분류·운반)",
+          "procCodes": [
+            "K50004-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-MSD-NONE-MATERIAL_HANDLING",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "좁은 공간과 구조물 때문에 어깨 위·무릎 아래의 부자연스러운 자세로 수하물을 다루다 근골격계질환이 생길 위험",
+              "measures": [
+                "허리를 비틀거나 팔을 어깨 위로 드는 작업 중간중간 스트레칭으로 근육을 풀어 준다",
+                "짐을 몸 가까이 두고 무릎을 굽혀 허리를 편 채 들어 올린다",
+                "무거운 짐을 다루는 올바른 방법을 작업 전에 교육한다"
+              ],
+              "severity": 2,
+              "source": "[2025-교육혁신실-1265] 재해사례로 보는 항공 지상조업 안전보건교육 2쪽 「어깨 위, 무릎 아래 등 부자연스러운 자세 유발」"
+            },
+            {
+              "concept": "C-MSD-HEAVY_LOAD-MATERIAL_HANDLING",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "서핑보드 같은 약 18kg 대형 수하물을 벨트에서 보관장소로 옮기다 허리를 다칠 위험",
+              "measures": [
+                "들기 전에 짐 무게를 확인한다",
+                "운반 보조 도구를 쓴다",
+                "무거운 짐은 두 사람이 함께 든다"
+              ],
+              "severity": 2,
+              "source": "[2025-교육혁신실-1265] 재해사례로 보는 항공 지상조업 안전보건교육 2쪽 「약 18kg의 서핑보드를 수하물 벨트에서」"
+            }
+          ]
+        },
+        {
+          "id": "K50004-02",
+          "label": "항공유 저장탱크 청소",
+          "procCodes": [
+            "K50004-02"
+          ],
+          "hazards": [
+            {
+              "concept": "C-FIRE_EXPLOSION-NONE-MAINTENANCE",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "환기와 가스 측정 없이 유류저장탱크를 청소하다 가연성 가스에 불이 붙어 폭발할 위험",
+              "measures": [
+                "들어가기 전에 탱크 용량의 10배 이상 공기를 갈아 준다",
+                "들어가기 전과 작업 중에 가연성 가스·산소 농도를 재고, 이상하면 다시 환기한 뒤 다시 잰다",
+                "방폭형 공구를 쓰고 정전기 방지복을 입는다"
+              ],
+              "severity": 4,
+              "source": "항공기기술-항공유취급(2012-교육미디어-910) 1쪽 「유류저장탱크나 비행기 연료탱크 청소작업」"
+            }
+          ]
+        },
+        {
+          "id": "K50004-03",
+          "label": "탱크로리 항공유 충진",
+          "procCodes": [
+            "K50004-03"
+          ],
+          "hazards": [
+            {
+              "concept": "C-FALL_HEIGHT-VEHICLE-MATERIAL_HANDLING",
+              "harmCode": "FALL_HEIGHT",
+              "harmLabel": "떨어짐(추락)",
+              "hazard": "탱크로리 상부에서 로딩 암으로 항공유를 충진하다 차량 위에서 떨어질 위험",
+              "measures": [
+                "충진할 때 안전모를 쓰고 안전대를 건다",
+                "로딩 암 위쪽에 안전대를 걸 수 있는 바를 단다",
+                "위에서 싣는 방식 대신 아래 연결구로 싣는 방식을 쓴다"
+              ],
+              "severity": 3,
+              "source": "항공기기술-항공유취급(2012-교육미디어-910) 1쪽 「유류차량에 유류 로딩작업 중 떨어짐」"
+            }
+          ]
+        },
+        {
+          "id": "T04739",
+          "label": "견인",
+          "procCodes": [
+            "T04739"
+          ],
+          "hazards": [
+            {
+              "concept": "K-COLLISION-50004-01",
+              "harmCode": "COLLISION",
+              "harmLabel": "부딪힘·충돌",
+              "hazard": "히치핀 체결 상태를 확인하지 않고 돌리를 견인하다 분리·이탈한 돌리에 부딪힐 위험",
+              "measures": [
+                "출발하거나 넘겨받을 때 히치핀·보조핀이 걸렸는지 확인하고 잠근다",
+                "바닥이 고르지 않거나 도는 구간에서는 천천히 몬다",
+                "규정속도와 안전거리 준수"
+              ],
+              "severity": 4,
+              "source": "[2025-교육혁신실-1265] 재해사례로 보는 항공 지상조업 안전보건교육 1쪽 「견인 전 체결 상태 미확인」"
+            },
+            {
+              "concept": "K-COLLISION-50004-02",
+              "harmCode": "COLLISION",
+              "harmLabel": "부딪힘·충돌",
+              "hazard": "이탈하는 돌리를 막으려고 비상정지 없이 운행상태로 다가가다 돌리에 부딪힐 위험",
+              "measures": [
+                "이탈 조짐이 보이면 정차하고 비상정지한 뒤 접근",
+                "규정속도·안전거리·서행 등 안전작업절차 준수"
+              ],
+              "severity": 4,
+              "source": "[2025-교육혁신실-1265] 재해사례로 보는 항공 지상조업 안전보건교육 1쪽 「비상정지 등을 하지 않고 운행상태로 접근」"
+            }
+          ]
+        },
+        {
+          "id": "K50004-04",
+          "label": "화물·수하물 탑재/하기",
+          "procCodes": [
+            "K50004-04"
+          ],
+          "hazards": [
+            {
+              "concept": "C-MSD-HEAVY_LOAD-MATERIAL_HANDLING",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "약 20kg 수하물을 벨트로더에 탑재하다 부적절한 자세와 무리한 동작으로 허리를 다칠 위험",
+              "measures": [
+                "들기 전에 짐 무게를 확인한다",
+                "운반 보조 도구를 쓴다",
+                "짐을 몸 가까이 두고 무릎을 굽혀 허리를 편 채 들어 올린다"
+              ],
+              "severity": 2,
+              "source": "[2025-교육혁신실-1265] 재해사례로 보는 항공 지상조업 안전보건교육 2쪽 「약 20kg의 수화물을 벨트로더에 탑재하던 중」"
+            },
+            {
+              "concept": "K-MSD-50004-01",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "항공기에서 수하물을 내리는 하기 작업을 반복하다 어깨 근육이 파열될 위험",
+              "measures": [
+                "무거운 짐은 두 사람이 함께 든다",
+                "팔을 어깨 위로 드는 작업 중간중간 스트레칭으로 근육을 풀어 준다",
+                "무거운 짐을 다루는 올바른 방법을 작업 전에 교육한다"
+              ],
+              "severity": 2,
+              "source": "[2025-교육혁신실-1265] 재해사례로 보는 항공 지상조업 안전보건교육 2쪽 「수하물 하기 작업을 반복하다가」"
+            }
+          ]
+        },
+        {
+          "id": "K50004-05",
+          "label": "항공유 시료채취(밸브박스 출입)",
+          "procCodes": [
+            "K50004-05"
+          ],
+          "hazards": [
+            {
+              "concept": "C-ASPHYXIA-CHEM_SUBST-INSPECTION",
+              "harmCode": "ASPHYXIA",
+              "harmLabel": "질식·산소결핍",
+              "hazard": "지하 밸브박스에 들어가 항공유 시료를 채취하다 산소가 부족해 질식할 위험",
+              "measures": [
+                "들어가기 전에 가연성 가스와 산소 농도를 재어 이상이 없는지 본다",
+                "이상하면 다시 환기한 뒤 다시 잰다",
+                "두 사람이 한 조로 들어가고 밖에 감시자를 둔다"
+              ],
+              "severity": 4,
+              "source": "항공기기술-항공유취급(2012-교육미디어-910) 1쪽 「항공유 밸브박스에서 시료채취 작업 중 질식」"
+            },
+            {
+              "concept": "C-ASPHYXIA-ENVIRONMENT-MAINTENANCE",
+              "harmCode": "ASPHYXIA",
+              "harmLabel": "질식·산소결핍",
+              "hazard": "먼저 내려간 동료를 뒤따라 밸브박스 사다리를 내려가다 산소결핍으로 쓰러져 떨어질 위험",
+              "measures": [
+                "송기마스크나 공기호흡기를 갖춰 둔다",
+                "들어갈 때 구명밧줄이나 안전대를 몸에 건다",
+                "밀폐공간 출입 전 반드시 산소농도 측정"
+              ],
+              "severity": 4,
+              "source": "항공기기술-항공유취급(2012-교육미디어-910) 2쪽 만화 사례 요지: 뒤따라 사다리를 내려가던 동료도 어지러워 떨어짐"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "10303",
+      "label": "비금속광업",
+      "jobs": [
+        {
+          "id": "K10303-01",
+          "label": "채석면 천공",
+          "procCodes": [
+            "K10303-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-FALL_HEIGHT-EXCAVATION-GENERAL",
+              "harmCode": "FALL_HEIGHT",
+              "harmLabel": "떨어짐(추락)",
+              "hazard": "높은 채석면에서 천공하다 발을 디딜 공간이 부족해 작업자가 아래로 추락할 위험",
+              "measures": [
+                "추락 우려가 있는 천공 지점에 작업발판을 설치한다",
+                "작업자가 안전대를 착용하도록 한다"
+              ],
+              "severity": 4,
+              "source": "D-C-6-2025 §5.2.6(5)"
+            },
+            {
+              "concept": "C-CAUGHT_IN-STRUCTURE-OPERATION",
+              "harmCode": "CAUGHT_IN",
+              "harmLabel": "끼임·말림",
+              "hazard": "채석면에 구멍을 뚫다 작업자가 회전 중인 천공기에 접근해 옷이나 몸이 말려들 위험",
+              "measures": [
+                "천공기 가동 구역에 관계자 외 출입을 금지한다",
+                "가동 중인 오거의 회전체에 몸이나 옷이 닿지 않게 한다"
+              ],
+              "severity": 4,
+              "source": "D-C-6-2025 §5.2.6(6)·(8)"
+            }
+          ]
+        },
+        {
+          "id": "K10303-02",
+          "label": "발파구역 통제 및 작업 재개",
+          "procCodes": [
+            "K10303-02"
+          ],
+          "hazards": [
+            {
+              "concept": "C-STRUCK_FALLING-NONE-GENERAL",
+              "harmCode": "STRUCK_FALLING",
+              "harmLabel": "물체에 맞음(낙하·비래)",
+              "hazard": "발파 직후 암반 상태를 확인하러 들어가다 느슨해진 돌이 떨어져 작업자가 맞을 위험",
+              "measures": [
+                "낙석이 우려되는 구간에는 사람의 접근을 금지한다",
+                "작업계획에 낙석과 비래물에 대한 방호 조치를 정한다"
+              ],
+              "severity": 4,
+              "source": "D-C-6-2025 §5.1.1(2)~(3)·§9.2.1(2)"
+            },
+            {
+              "concept": "K-FIRE_EXPLOSION-10303-01",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "발파를 마치고 현장 작업을 재개하다 남아 있던 불발 화약이 뒤늦게 폭발할 위험",
+              "measures": [
+                "발파 전후 뇌관 수량을 대조해 불발 여부를 확인한다",
+                "불발 우려가 남은 구역은 표시하고 접근을 금지한다"
+              ],
+              "severity": null,
+              "source": "D-C-6-2025 §5.1.1(7)·§9.2.1~9.2.2"
+            }
+          ]
+        },
+        {
+          "id": "K10303-03",
+          "label": "전력선 인접 구역 굴착·운반",
+          "procCodes": [
+            "K10303-03"
+          ],
+          "hazards": [
+            {
+              "concept": "C-ELECTRIC-VEHICLE-GENERAL",
+              "harmCode": "ELECTRIC",
+              "harmLabel": "감전",
+              "hazard": "채석장에서 덤프차 적재함을 올린 채 이동하다 가공전선에 접근해 감전될 위험",
+              "measures": [
+                "전선 인근에서 적재함을 올리는 작업은 사전에 위험성을 평가한다",
+                "전선 주변에 경고로프와 울타리를 설치해 차량 접근을 통제한다"
+              ],
+              "severity": 4,
+              "source": "E-66-2012 §6(1)~(2)"
+            },
+            {
+              "concept": "K-ELECTRIC-10303-01",
+              "harmCode": "ELECTRIC",
+              "harmLabel": "감전",
+              "hazard": "채석 구역을 굴착하다 위치를 확인하지 못한 지중 전력케이블을 파손해 감전될 위험",
+              "measures": [
+                "굴착계획에 케이블 경로를 명시하고 현장에서 매설 구역을 확인한다",
+                "케이블의 정확한 위치는 주의 깊게 손으로 굴착해 확인한다"
+              ],
+              "severity": null,
+              "source": "E-66-2012 §6(3)~(5)"
+            }
+          ]
+        },
+        {
+          "id": "T04804",
+          "label": "정비",
+          "procCodes": [
+            "T04804"
+          ],
+          "hazards": [
+            {
+              "concept": "C-ELECTRIC-ELECTRICAL-MAINTENANCE",
+              "harmCode": "ELECTRIC",
+              "harmLabel": "감전",
+              "hazard": "채석장 전기설비를 정비하다 분리하지 않은 다른 전원에서 전기가 흘러 감전될 위험",
+              "measures": [
+                "통전될 수 있는 모든 경로를 확인해 분리하고 재연결을 방지한다",
+                "작업을 시작하기 전 작업 회로의 정전 상태를 시험한다"
+              ],
+              "severity": 4,
+              "source": "E-66-2012 §8(5)~(7)"
+            },
+            {
+              "concept": "C-ELECTRIC-ELECTRICAL-GENERAL",
+              "harmCode": "ELECTRIC",
+              "harmLabel": "감전",
+              "hazard": "습한 채석장 설비 안에서 휴대용 전등으로 점검하다 손상된 케이블을 통해 감전될 위험",
+              "measures": [
+                "습하거나 도전성이 있는 좁은 공간에는 낮은 전압의 핸드램프를 사용한다",
+                "플러그와 소켓 및 케이블을 사용 전에 육안 점검한다"
+              ],
+              "severity": 4,
+              "source": "E-66-2012 §5(1)~(2)·§7(10) 표1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "21901",
+      "label": "금속의제련또는정련업",
+      "jobs": [
+        {
+          "id": "K21901-01",
+          "label": "광석 용련",
+          "procCodes": [
+            "K21901-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-THERMAL_ENV-HOT_SURFACE-GENERAL",
+              "harmCode": "THERMAL_ENV",
+              "harmLabel": "온열·한랭 환경",
+              "hazard": "광석을 열처리하다 용광로의 높은 열에 장시간 노출되어 열경련이나 열사병이 발생할 위험",
+              "measures": [
+                "열 노출을 줄이는 환기장치나 온습도 조절장치를 설치한다",
+                "고열 작업자에게 열 노출 관리방법과 주의사항을 교육한다"
+              ],
+              "severity": 3,
+              "source": "H-192-2021 §5.2.1·§6.1.2"
+            },
+            {
+              "concept": "C-NOISE-HOT_SURFACE-OPERATION",
+              "harmCode": "NOISE",
+              "harmLabel": "소음",
+              "hazard": "용련 설비를 운전하다 용광로와 중장비 소음에 반복 노출되어 청력이 손상될 위험",
+              "measures": [
+                "장비를 교체할 때 저소음 제품을 선정한다",
+                "작업자에게 소음 노출을 줄이는 방법을 정기 교육한다"
+              ],
+              "severity": 2,
+              "source": "H-192-2021 §5.2.2·§6.1.2"
+            }
+          ]
+        },
+        {
+          "id": "T04488",
+          "label": "제강",
+          "procCodes": [
+            "T04488"
+          ],
+          "hazards": [
+            {
+              "concept": "K-FIRE_EXPLOSION-21901-01",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "제강용 용해로에 젖은 고철을 장입하다 고철의 수분이 용탕에 닿아 수증기 폭발이 일어날 위험",
+              "measures": [
+                "물이 들었을 수 있는 파이프와 밀폐용기를 장입 전에 선별한다",
+                "장입재를 용해로에 넣기 전에 충분히 건조한다"
+              ],
+              "severity": 4,
+              "source": "P-143-2014 §4(1)·§6.2(7)"
+            },
+            {
+              "concept": "C-BURN-HOT_SURFACE-CHEM_HANDLING",
+              "harmCode": "BURN",
+              "harmLabel": "화상(고온·저온 접촉)",
+              "hazard": "용해로를 기울여 쇳물을 옮기다 받는 용기가 넘어지거나 용탕이 흘러 화상을 입을 위험",
+              "measures": [
+                "쇳물을 받는 래들을 받침대로 고정한다",
+                "출탕구와 래들의 위치를 확인하고 용해로를 서서히 기울인다"
+              ],
+              "severity": 3,
+              "source": "P-143-2014 §4(3)·§6.1(5)·(7)"
+            }
+          ]
+        },
+        {
+          "id": "T04495",
+          "label": "정비",
+          "procCodes": [
+            "T04495"
+          ],
+          "hazards": [
+            {
+              "concept": "C-ELECTRIC-ELECTRICAL-MAINTENANCE",
+              "harmCode": "ELECTRIC",
+              "harmLabel": "감전",
+              "hazard": "용해로 전원공급장치를 정비하다 콘덴서에 남은 전하에 접촉해 감전될 위험",
+              "measures": [
+                "자격을 갖춘 전기 전문가가 점검한다",
+                "전원 차단 후 콘덴서의 전하를 완전히 방전시킨 뒤 문을 연다"
+              ],
+              "severity": 4,
+              "source": "P-143-2014 §6.1(2)·§7.2(9)"
+            },
+            {
+              "concept": "C-FIRE_EXPLOSION-HOT_SURFACE-GENERAL",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "용해로 내화물을 보수하고 다시 가열하다 남은 수분이 급팽창해 수증기가 폭발할 위험",
+              "measures": [
+                "보수한 내화물은 국부 가열과 급가열을 피하고 완전히 건조한다",
+                "건조한 용해로와 래들을 구분해 작업용수나 빗물이 닿지 않게 보관한다"
+              ],
+              "severity": 4,
+              "source": "P-143-2014 §7.2(6)~(8)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "30001",
+      "label": "전기업",
+      "jobs": [
+        {
+          "id": "K30001-01",
+          "label": "송배전 선로 정전 정비",
+          "procCodes": [
+            "K30001-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-ELECTRIC-ELECTRICAL-MAINTENANCE",
+              "harmCode": "ELECTRIC",
+              "harmLabel": "감전",
+              "hazard": "선로를 차단하고 정비하다 다른 사람이 차단기를 다시 투입해 감전될 위험",
+              "measures": [
+                "차단장치에 잠금장치와 작업 표지를 부착한다",
+                "작업 대상 전로를 검전기로 확인한다"
+              ],
+              "severity": 4,
+              "source": "B-E-10-2026 §4(2)"
+            },
+            {
+              "concept": "K-ELECTRIC-30001-01",
+              "harmCode": "ELECTRIC",
+              "harmLabel": "감전",
+              "hazard": "정전된 선로를 정비하다 인접 선로의 유도전압이나 예비전원의 역송전으로 감전될 위험",
+              "measures": [
+                "전원을 배선도와 대조해 차단하고 잔류전하를 방전한다",
+                "유도전압·역송전이 생길 수 있는 전로는 단락접지기구로 접지해 둔다"
+              ],
+              "severity": 4,
+              "source": "B-E-10-2026 §4(2)"
+            }
+          ]
+        },
+        {
+          "id": "K30001-02",
+          "label": "충전전로 근접 점검",
+          "procCodes": [
+            "K30001-02"
+          ],
+          "hazards": [
+            {
+              "concept": "C-ELECTRIC-ELECTRICAL-MAINTENANCE",
+              "harmCode": "ELECTRIC",
+              "harmLabel": "감전",
+              "hazard": "전압이 걸린 선로 가까이에서 점검하다 몸이나 공구가 충전부에 닿아 감전될 위험",
+              "measures": [
+                "전압에 맞는 접근한계거리를 유지한다",
+                "접촉 우려가 있는 충전부에 절연 방호구를 설치한다"
+              ],
+              "severity": 4,
+              "source": "B-E-11-2026 §4·§6.2.5"
+            },
+            {
+              "concept": "K-BURN-30001-01",
+              "harmCode": "BURN",
+              "harmLabel": "화상(고온·저온 접촉)",
+              "hazard": "활선 설비를 검사하다 공구가 전위가 다른 두 부분을 연결해 아크에 화상을 입을 위험",
+              "measures": [
+                "노출된 충전부에 임시 절연막을 설치한다",
+                "절연 공구를 검사하고 피복이 손상된 공구는 폐기한다"
+              ],
+              "severity": null,
+              "source": "B-E-11-2026 §6.2.5·§7.4(1)"
+            }
+          ]
+        },
+        {
+          "id": "K30001-03",
+          "label": "송전철탑 기초 굴착",
+          "procCodes": [
+            "K30001-03"
+          ],
+          "hazards": [
+            {
+              "concept": "C-FALL_HEIGHT-OPENING_ROOF-EXCAVATION_WORK",
+              "harmCode": "FALL_HEIGHT",
+              "harmLabel": "떨어짐(추락)",
+              "hazard": "철탑 기초를 굴착하려고 굴착공 안으로 내려가다 발을 헛디뎌 바닥으로 추락할 위험",
+              "measures": [
+                "굴착공에 사다리 등 승강설비와 수직지지로프를 설치한다",
+                "승강하는 동안 안전대를 수직지지로프에 체결한다"
+              ],
+              "severity": 4,
+              "source": "C-54-2012 §7.1(2)~(3)"
+            },
+            {
+              "concept": "C-ASPHYXIA-ENVIRONMENT-GENERAL",
+              "harmCode": "ASPHYXIA",
+              "harmLabel": "질식·산소결핍",
+              "hazard": "철탑 기초 굴착공에서 작업하다 내부로 흘러든 엔진 배기가스에 질식할 위험",
+              "measures": [
+                "지상 엔진의 배기가스가 굴착공에 유입되지 않게 한다",
+                "작업 중 송풍기를 계속 가동하고 배출구에서 작동을 확인한다"
+              ],
+              "severity": 4,
+              "source": "C-54-2012 §7.3(4)~(6)"
+            }
+          ]
+        },
+        {
+          "id": "K30001-04",
+          "label": "변전 개폐장치 절연가스 회수·충전",
+          "procCodes": [
+            "K30001-04"
+          ],
+          "hazards": [
+            {
+              "concept": "C-CHEMICAL-PRESSURE_VESSEL-MAINTENANCE",
+              "harmCode": "CHEMICAL",
+              "harmLabel": "화학물질 노출(중독·피부)",
+              "hazard": "옥내 개폐장치에서 사용한 절연가스를 회수하다 독성 분해생성물을 흡입할 위험",
+              "measures": [
+                "작업 공간에 충분한 환기구를 확보한다",
+                "작업 구역의 불화수소 등 주요 분해생성물 농도를 측정한다"
+              ],
+              "severity": 3,
+              "source": "E-123-2012 §7.3.4(1)~(3)"
+            },
+            {
+              "concept": "K-BURN-30001-02",
+              "harmCode": "BURN",
+              "harmLabel": "화상(고온·저온 접촉)",
+              "hazard": "개폐장치에 압축 육불화황을 충전하다 급팽창한 가스가 분사되어 저온 화상을 입을 위험",
+              "measures": [
+                "가스 분사로부터 피부를 보호하는 보호복을 착용한다",
+                "눈을 가리는 보호구를 착용한다"
+              ],
+              "severity": null,
+              "source": "E-123-2012 §4.3.2.3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "90504",
+      "label": "개인및가사서비스업",
+      "jobs": [
+        {
+          "id": "T01085",
+          "label": "입고 분류",
+          "procCodes": [
+            "T01085"
+          ],
+          "hazards": [
+            {
+              "concept": "C-MSD-HEAVY_LOAD-MATERIAL_HANDLING",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "입고된 세탁물을 분류대로 옮기다 무거운 세탁물 꾸러미를 반복해서 들어 허리를 다칠 위험",
+              "measures": [
+                "한 번에 드는 세탁물의 양을 나눈다",
+                "허리를 오래 구부리지 않도록 보조도구를 쓰거나 자세를 바꾼다"
+              ],
+              "severity": 2,
+              "source": "H-104-2012 §4.3.2(1)·§5.3"
+            },
+            {
+              "concept": "C-BIOLOGICAL-PERSON-CHEM_HANDLING",
+              "harmCode": "BIOLOGICAL",
+              "harmLabel": "감염·생물",
+              "hazard": "요양시설에서 받은 세탁물을 분류하다 오염된 침구에 손이나 옷이 닿아 감염될 위험",
+              "measures": [
+                "오염된 세탁물은 일반 세탁물과 따로 분류한다",
+                "고무장갑과 방수 앞치마를 착용하고 처리 후 손을 씻는다"
+              ],
+              "severity": 3,
+              "source": "H-104-2012 §4.3.4(1) / G-28-2016 §5.2(2)"
+            }
+          ]
+        },
+        {
+          "id": "T01086",
+          "label": "전처리",
+          "procCodes": [
+            "T01086"
+          ],
+          "hazards": [
+            {
+              "concept": "C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING",
+              "harmCode": "CHEMICAL",
+              "harmLabel": "화학물질 노출(중독·피부)",
+              "hazard": "세탁물 얼룩을 아세톤으로 제거하다 증기를 들이마셔 코와 목이 자극될 위험",
+              "measures": [
+                "부분 얼룩 제거 작업을 일반 작업 공간과 분리한다",
+                "국소배기장치를 가동하고 후드의 제어풍속을 확인한다"
+              ],
+              "severity": 3,
+              "source": "H-104-2012 §4.3.3 표1·§6.3~6.4.1"
+            },
+            {
+              "concept": "K-CHEMICAL-90504-01",
+              "harmCode": "CHEMICAL",
+              "harmLabel": "화학물질 노출(중독·피부)",
+              "hazard": "세탁물의 얼룩을 지우다 아세톤이 손에 반복해서 묻어 피부염이 생길 위험",
+              "measures": [
+                "얼룩 빼는 약품에 맞는 보호장갑을 낀다",
+                "사용하는 용제의 물질안전보건자료를 비치하고 취급법을 교육한다"
+              ],
+              "severity": 3,
+              "source": "H-104-2012 §4.3.3 표1·§6.1.1·§6.6"
+            }
+          ]
+        },
+        {
+          "id": "T01087",
+          "label": "드라이크리닝",
+          "procCodes": [
+            "T01087"
+          ],
+          "hazards": [
+            {
+              "concept": "C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING",
+              "harmCode": "CHEMICAL",
+              "harmLabel": "화학물질 노출(중독·피부)",
+              "hazard": "드라이클리닝 기계에서 옷을 꺼내다 석유계 용제 증기를 들이마셔 어지럼증이 생길 위험",
+              "measures": [
+                "건조 과정을 단축하지 않고 작업이 끝날 때까지 문을 닫는다",
+                "건조 중 증발하는 용제를 포집하는 회수기를 설치한다"
+              ],
+              "severity": 3,
+              "source": "H-104-2012 §4.3.3 표1·§6.2·§6.5"
+            },
+            {
+              "concept": "C-FIRE_EXPLOSION-CHEM_SUBST-OPERATION",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "드라이클리닝 작업을 하다 작업장에 보관한 가연성 세탁용제에 불이 붙어 화재가 발생할 위험",
+              "measures": [
+                "세탁용제 저장소를 작업장과 분리한다",
+                "사용한 용제 폐기물은 단단히 밀폐되는 용기에 보관한다"
+              ],
+              "severity": 4,
+              "source": "H-104-2012 §4.3.1(1)·§6.1.3"
+            }
+          ]
+        },
+        {
+          "id": "K90504-01",
+          "label": "호이스트를 이용한 환자 이송",
+          "procCodes": [
+            "K90504-01"
+          ],
+          "hazards": [
+            {
+              "concept": "K-CAUGHT_IN-90504-01",
+              "harmCode": "CAUGHT_IN",
+              "harmLabel": "끼임·말림",
+              "hazard": "환자를 호이스트로 들어 올리다 작업자의 옷이나 신체가 침대와 호이스트 사이에 끼일 위험",
+              "measures": [
+                "환자를 들어 올릴 공간을 충분히 확보한다",
+                "슬링과 호이스트의 움직임을 방해하는 장애물을 치운다"
+              ],
+              "severity": null,
+              "source": "G-91-2012 §7.2(1)~(2)"
+            },
+            {
+              "concept": "K-OVERTURN-90504-01",
+              "harmCode": "OVERTURN",
+              "harmLabel": "깔림·뒤집힘(장비 전도)",
+              "hazard": "목욕을 마친 환자를 호이스트로 옮기다 바닥에 흘러내린 물에 호이스트가 넘어질 위험",
+              "measures": [
+                "환자의 몸에서 물기를 제거하고 옷을 입힌 뒤 슬링을 연결한다",
+                "이동 경로의 물기와 장애물을 제거하고 어려우면 경로를 바꾼다"
+              ],
+              "severity": null,
+              "source": "G-91-2012 §7.3(1)~(2)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "90716",
+      "label": "오락·문화및운동관련사업",
+      "jobs": [
+        {
+          "id": "K90716-01",
+          "label": "관람객 입퇴장·무대 앞 질서 관리",
+          "procCodes": [
+            "K90716-01"
+          ],
+          "hazards": [
+            {
+              "concept": "K-SLIP_TRIP-90716-01",
+              "harmCode": "SLIP_TRIP",
+              "harmLabel": "넘어짐(미끄러짐·걸림)",
+              "hazard": "공연장 퇴장을 안내하다 관람객이 한꺼번에 좁은 출구로 몰려 앞사람이 밀려 넘어질 위험",
+              "measures": [
+                "출구 위치와 퇴장 통로를 미리 알린다",
+                "통로에 안내요원을 배치하고 시간대별로 나눠 퇴장을 유도한다"
+              ],
+              "severity": null,
+              "source": "G-53-2013 §4.2(5)·§6.1"
+            },
+            {
+              "concept": "K-COLLAPSE-90716-01",
+              "harmCode": "COLLAPSE",
+              "harmLabel": "무너짐·붕괴",
+              "hazard": "무대 앞 관람객을 안내하다 인파가 밀어 전면 방책이 무너지면서 사람이 다칠 위험",
+              "measures": [
+                "관객 규모와 밀집도에 맞는 강도의 방책을 고정한다",
+                "무대와 방책 사이에 안전요원을 배치해 무단 진입을 통제한다"
+              ],
+              "severity": null,
+              "source": "G-53-2013 §5.2.1~5.2.2"
+            }
+          ]
+        },
+        {
+          "id": "K90716-02",
+          "label": "무대 조명·음향 전원 설치",
+          "procCodes": [
+            "K90716-02"
+          ],
+          "hazards": [
+            {
+              "concept": "C-ELECTRIC-ELECTRICAL-ASSEMBLY",
+              "harmCode": "ELECTRIC",
+              "harmLabel": "감전",
+              "hazard": "옥외 무대에 조명 전원을 설치하다 누전된 조명기기 외함과 지지대에 닿아 감전될 위험",
+              "measures": [
+                "접지식 설비의 노출 금속부를 서로 연결하고 접지극에 접속한다",
+                "접지식 임시 옥외 조명 회로에는 누전차단기를 단다"
+              ],
+              "severity": 4,
+              "source": "E-3-2012 §6.1(1)·§6.2"
+            },
+            {
+              "concept": "K-FIRE_EXPLOSION-90716-01",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "조명과 음향기기를 연결하다 정격이 낮거나 접촉이 불량한 소켓이 과열돼 화재가 발생할 위험",
+              "measures": [
+                "접속기구의 정격이 조명과 음향설비의 부하에 맞는지 확인한다",
+                "플러그와 소켓을 정기 점검하고 접촉 불량이나 손상이 발견되면 교체한다"
+              ],
+              "severity": null,
+              "source": "E-3-2012 §4·§6.4"
+            }
+          ]
+        },
+        {
+          "id": "K90716-03",
+          "label": "옥외 꽃불공연 관람구역 통제",
+          "procCodes": [
+            "K90716-03"
+          ],
+          "hazards": [
+            {
+              "concept": "K-STRUCK_FALLING-90716-01",
+              "harmCode": "STRUCK_FALLING",
+              "harmLabel": "물체에 맞음(낙하·비래)",
+              "hazard": "꽃불공연 관람객을 안내하다 관람객이 낙하 구역에 들어가 떨어지는 잔해에 맞을 위험",
+              "measures": [
+                "개방된 낙하 구역에 관람객과 차량이 들어오지 않게 한다",
+                "울타리와 로프 장벽을 두고 주변에 감시자를 배치한다"
+              ],
+              "severity": null,
+              "source": "P-72-2011 §5.3·§6.1(2)"
+            },
+            {
+              "concept": "K-FIRE_EXPLOSION-90716-02",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "옥외 꽃불공연을 진행하다 강풍에 불티가 날려 주변의 인화성 물질로 불이 번질 위험",
+              "measures": [
+                "공연 중 낙하 구역에서 인화성 물질을 치운다",
+                "강풍 등 악천후로 위험하면 날씨가 개선될 때까지 공연을 연기한다"
+              ],
+              "severity": null,
+              "source": "P-72-2011 §5.3(2)·§6.1(1)·(4)"
+            }
+          ]
+        },
+        {
+          "id": "K90716-04",
+          "label": "행사장 철거·정리",
+          "procCodes": [
+            "K90716-04"
+          ],
+          "hazards": [
+            {
+              "concept": "C-ELECTRIC-ELECTRICAL-ASSEMBLY",
+              "harmCode": "ELECTRIC",
+              "harmLabel": "감전",
+              "hazard": "행사 종료 후 무대 전기설비를 철거하다 작업자가 전기가 흐르는 부분에 닿아 감전될 위험",
+              "measures": [
+                "감독자가 무대 설비 철거 작업을 관리한다",
+                "전기시설의 철거는 자격을 갖춘 작업자가 맡는다"
+              ],
+              "severity": 4,
+              "source": "G-53-2013 §6.2(1)"
+            },
+            {
+              "concept": "C-CUT-NONE-MATERIAL_HANDLING",
+              "harmCode": "CUT",
+              "harmLabel": "베임·찔림",
+              "hazard": "행사장을 정리하며 관람객이 버린 쓰레기를 수거하다 깨진 병이나 찌그러진 캔에 손을 벨 위험",
+              "measures": [
+                "관람객이 버린 폐기물은 종류별로 나누어 수거한다",
+                "깨진 유리병과 파손된 캔을 처리할 때 장갑을 착용한다"
+              ],
+              "severity": 2,
+              "source": "G-53-2013 §6.2(2)"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
