@@ -1,5 +1,5 @@
 {
-  "version": "kosha-industries-2026-12-09b",
+  "version": "kosha-industries-2026-12-09c",
   "note": "KOSHA 기술지침·기술지원규정·교육자료 근거, 두 모델 초안·판정 + 사람 검수(261209). 문장은 원문을 옮기지 않고 다시 썼다. 법 근거는 비워 둔다(가이드 번호는 출처일 뿐 조문이 아니다).",
   "industries": [
     {
@@ -123,6 +123,39 @@
               ],
               "severity": 4,
               "source": "P-64-2012 §5.2.3(1)~(4)"
+            }
+          ]
+        },
+        {
+          "id": "K10306-01",
+          "label": "유정 시추·채유",
+          "procCodes": [
+            "K10306-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-CAUGHT_IN-MACHINE-OPERATION",
+              "harmCode": "CAUGHT_IN",
+              "harmLabel": "끼임·말림",
+              "hazard": "유정 시추봉의 위치를 확인하다 회전하는 봉과 장비 틀 사이에 손이 끼일 위험",
+              "measures": [
+                "회전부에 손이 닿지 않도록 방호덮개를 설치한다",
+                "봉을 조정할 때는 동력을 차단하고 완전히 멈췄는지 확인한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 73 쇄석채취업,토사채굴채취업"
+            },
+            {
+              "concept": "C-NOISE-MACHINE-OPERATION",
+              "harmCode": "NOISE",
+              "harmLabel": "소음",
+              "hazard": "시추기 옆에서 암반을 뚫는 상태를 확인하다 큰 소음에 오래 노출돼 청력이 저하될 위험",
+              "measures": [
+                "조작 위치와 소음원 사이에 차음벽을 설치한다",
+                "시추기 가까이에서 작업할 때는 귀마개나 귀덮개를 착용한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 73 쇄석채취업,토사채굴채취업"
             }
           ]
         }
@@ -1711,6 +1744,27 @@
               "source": "안전보건 실무길잡이 11 보건및사회복지사업"
             }
           ]
+        },
+        {
+          "id": "K90716-07",
+          "label": "놀이시설 운행",
+          "procCodes": [
+            "K90716-07"
+          ],
+          "hazards": [
+            {
+              "concept": "C-FALL_HEIGHT-NONE-OPERATION",
+              "harmCode": "FALL_HEIGHT",
+              "harmLabel": "떨어짐(추락)",
+              "hazard": "놀이기구를 출발시키다 착석과 안전바 잠금을 마치지 못한 탑승자가 기구 밖으로 떨어질 위험",
+              "measures": [
+                "탑승자가 착석하고 안전장치가 잠긴 뒤에만 출발을 허용한다",
+                "승강장 담당자의 확인 신호가 없으면 정지 상태를 유지한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 56 철도궤도 및 삭도운수업"
+            }
+          ]
         }
       ]
     },
@@ -2015,6 +2069,51 @@
               ],
               "severity": 3,
               "source": "안전보건 실무길잡이 41 선재제품제조업"
+            }
+          ]
+        },
+        {
+          "id": "K21819-04",
+          "label": "압출 성형",
+          "procCodes": [
+            "K21819-04"
+          ],
+          "hazards": [
+            {
+              "concept": "C-CAUGHT_IN-MACHINE-OPERATION",
+              "harmCode": "CAUGHT_IN",
+              "harmLabel": "끼임·말림",
+              "hazard": "압출기 가동 상태를 확인하다 노출된 동력전달부에 작업복 소매가 말려 들어갈 위험",
+              "measures": [
+                "동력전달부 전체를 가리는 고정식 덮개를 설치한다",
+                "덮개 안쪽을 확인할 때는 전원을 차단하고 잠금 조치한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 24 고무제품제조업"
+            },
+            {
+              "concept": "C-BURN-HOT_SURFACE-OPERATION",
+              "harmCode": "BURN",
+              "harmLabel": "화상(고온·저온 접촉)",
+              "hazard": "압출기 다이 주변을 정리하다 달궈진 압출기 고온부에 손이 닿아 화상을 입을 위험",
+              "measures": [
+                "손이 닿는 고온부에 단열 덮개를 설치한다",
+                "고온부 주변에 고온 경고 표지를 붙이고 방열 장갑을 착용한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 24 고무제품제조업"
+            },
+            {
+              "concept": "C-ELECTRIC-MACHINE-OPERATION",
+              "harmCode": "ELECTRIC",
+              "harmLabel": "감전",
+              "hazard": "압출기를 운전하다 배선의 절연이 손상된 전동기 외함에 손이 닿아 감전될 위험",
+              "measures": [
+                "전동기 금속 외함을 접지한다",
+                "배선의 절연저항을 주기적으로 측정해 손상된 배선을 교체한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 24 고무제품제조업"
             }
           ]
         }
@@ -2895,6 +2994,418 @@
               ],
               "severity": 2,
               "source": "안전보건 실무길잡이 17 임업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "60003",
+      "label": "기타의임업",
+      "jobs": [
+        {
+          "id": "K60003-01",
+          "label": "숯가마 목재 탄화",
+          "procCodes": [
+            "K60003-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-ASPHYXIA-CHEM_SUBST-GENERAL",
+              "harmCode": "ASPHYXIA",
+              "harmLabel": "질식·산소결핍",
+              "hazard": "탄화가 끝난 뒤 가마 안을 확인하러 들어가다 남아 있던 일산화탄소에 중독될 위험",
+              "measures": [
+                "가마 밖에서 환기한 뒤 산소와 일산화탄소 농도가 안전한지 확인한다",
+                "내부 작업 중에도 환기와 농도 측정을 계속한다",
+                "출입구 밖에 감시인을 배치한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 27 건설업 철근콘크리트작업"
+            },
+            {
+              "concept": "C-THERMAL_ENV-HOT_SURFACE-GENERAL",
+              "harmCode": "THERMAL_ENV",
+              "harmLabel": "온열·한랭 환경",
+              "hazard": "숯가마 앞에서 목재의 탄화 상태를 오래 살피다 가마에서 뿜는 열로 탈진할 위험",
+              "measures": [
+                "가마 가까이에서 상태를 확인하는 시간을 줄이고 서늘한 곳에서 교대로 휴식한다",
+                "작업 위치의 온도를 측정해 고열 노출 시간을 조정한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 19 비금속광물제품제조업(레미콘, 점토벽돌)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "21817",
+      "label": "합금철제조업",
+      "jobs": [
+        {
+          "id": "K21817-01",
+          "label": "전기로 제련",
+          "procCodes": [
+            "K21817-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-FIRE_EXPLOSION-HOT_SURFACE-GENERAL",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "전기로에서 합금을 녹이다 새어 들어온 냉각수가 용탕과 만나 수증기 폭발이 일어날 위험",
+              "measures": [
+                "조업 전에 냉각수 배관의 누수 여부를 확인한다",
+                "물이 노 안으로 유입될 우려가 있으면 조업을 즉시 중단한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 64 제강압연업"
+            },
+            {
+              "concept": "C-BURN-HOT_SURFACE-CHEM_HANDLING",
+              "harmCode": "BURN",
+              "harmLabel": "화상(고온·저온 접촉)",
+              "hazard": "전기로에서 성분 분석용 시료를 채취하다 덜 마른 도구에 닿은 용탕이 튀어 얼굴을 델 위험",
+              "measures": [
+                "채취 도구를 미리 가열해 수분을 제거한다",
+                "시료를 뜰 때는 안면과 팔을 가리는 방열 보호구를 착용한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 25 철강또는비철금속주물제조업"
+            }
+          ]
+        },
+        {
+          "id": "K21817-02",
+          "label": "용탕 출탕·주입",
+          "procCodes": [
+            "K21817-02"
+          ],
+          "hazards": [
+            {
+              "concept": "K-BURN-21817-01",
+              "harmCode": "BURN",
+              "harmLabel": "화상(고온·저온 접촉)",
+              "hazard": "전기로에서 녹인 합금을 래들에 받아 내다 튀어 오른 용탕에 얼굴과 팔을 델 위험",
+              "measures": [
+                "출탕 전에 래들을 충분히 예열해 내부의 수분을 제거한다",
+                "출탕 조작 위치 앞에 용탕이 튀는 것을 막는 방호벽을 설치한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 25 철강또는비철금속주물제조업"
+            },
+            {
+              "concept": "C-STRUCK_FALLING-CRANE-LIFTING",
+              "harmCode": "STRUCK_FALLING",
+              "harmLabel": "물체에 맞음(낙하·비래)",
+              "hazard": "주형에 부을 용탕을 크레인으로 옮기다 손상된 줄걸이가 끊어져 떨어지는 래들에 맞을 위험",
+              "measures": [
+                "래들을 들기 전에 줄걸이의 마모와 변형을 확인하고 손상품을 교체한다",
+                "래들이 지나는 구간 아래로 사람이 들어가지 못하게 통제한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 25 철강또는비철금속주물제조업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "22906",
+      "label": "기타수제품제조업",
+      "jobs": [
+        {
+          "id": "K22906-01",
+          "label": "수제품 부품 손조립",
+          "procCodes": [
+            "K22906-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-MSD-NONE-ASSEMBLY",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "작은 부품을 손으로 끼워 맞추다 손목을 비트는 동작이 반복돼 통증이 생길 위험",
+              "measures": [
+                "부품 고정대를 손목을 곧게 유지할 수 있는 각도로 조정한다",
+                "같은 손동작이 이어지지 않게 작업을 교대한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 09 전기기계기구제조업"
+            },
+            {
+              "concept": "C-CUT-NONE-ASSEMBLY",
+              "harmCode": "CUT",
+              "harmLabel": "베임·찔림",
+              "hazard": "금속 장식을 손으로 눌러 끼우다 장식 가장자리의 날카로운 부분에 손가락이 베일 위험",
+              "measures": [
+                "조립 전에 손이 닿는 금속 모서리의 날카로운 부분을 제거한다",
+                "손으로 부품을 잡을 때는 베임 방지 장갑을 착용한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 67 동력용 전기기계기구 제조업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "50005",
+      "label": "운수부대서비스업",
+      "jobs": [
+        {
+          "id": "K50005-01",
+          "label": "주차장·정류장 차량 유도",
+          "procCodes": [
+            "K50005-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-COLLISION-VEHICLE-GENERAL",
+              "harmCode": "COLLISION",
+              "harmLabel": "부딪힘·충돌",
+              "hazard": "주차 구획으로 들어오는 차를 앞에서 유도하다 운전자가 멈추지 못해 차량에 부딪힐 위험",
+              "measures": [
+                "차량이 들어올 자리를 비워 두고 진행선 바깥의 옆쪽에서 유도한다",
+                "운전자와 정지 신호를 맞춘 뒤 차량을 이동하도록 안내한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 04 건물등의종합관리사업"
+            },
+            {
+              "concept": "C-SLIP_TRIP-STAIR_FLOOR-GENERAL",
+              "harmCode": "SLIP_TRIP",
+              "harmLabel": "넘어짐(미끄러짐·걸림)",
+              "hazard": "정류장에서 진입 버스를 유도하려고 승강장을 따라 이동하다 젖은 바닥에 미끄러질 위험",
+              "measures": [
+                "차량 유도원이 서거나 걷는 구역의 물기를 제거한다",
+                "자주 젖는 이동 구간에는 미끄럼 방지재를 시공한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 04 건물등의종합관리사업"
+            }
+          ]
+        },
+        {
+          "id": "K50005-02",
+          "label": "유료도로 요금소 운영",
+          "procCodes": [
+            "K50005-02"
+          ],
+          "hazards": [
+            {
+              "concept": "C-TRAFFIC-VEHICLE-OPERATION",
+              "harmCode": "TRAFFIC",
+              "harmLabel": "교통사고",
+              "hazard": "유료도로 요금소에서 부스 사이를 이동하다 하이패스 차로를 지나는 차에 치일 위험",
+              "measures": [
+                "부스 사이의 이동 경로를 차량과 분리된 지하통로로 지정한다",
+                "차로 쪽 출입구에 보행 금지와 우회 방향을 표시한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 62 운수부대서비스업(도로및관련시설운영업)"
+            },
+            {
+              "concept": "K-SLIP_TRIP-50005-01",
+              "harmCode": "SLIP_TRIP",
+              "harmLabel": "넘어짐(미끄러짐·걸림)",
+              "hazard": "요금 수납 교대를 하러 지하통로로 내려가다 어두운 계단에서 헛디뎌 넘어질 위험",
+              "measures": [
+                "계단 끝과 단차가 보이도록 통로 조명을 설치한다",
+                "계단에 미끄럼 방지재를 붙이고 놓여 있는 물건을 치우도록 한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 62 운수부대서비스업(도로및관련시설운영업)"
+            }
+          ]
+        },
+        {
+          "id": "K50005-03",
+          "label": "화물 수량·손상 검수",
+          "procCodes": [
+            "K50005-03"
+          ],
+          "hazards": [
+            {
+              "concept": "C-COLLISION-VEHICLE-MATERIAL_HANDLING",
+              "harmCode": "COLLISION",
+              "harmLabel": "부딪힘·충돌",
+              "hazard": "야적장에서 화물 수량을 확인하다 차량 통행로에 들어서서 이동 중인 운반차에 부딪힐 위험",
+              "measures": [
+                "차량 동선 밖에 검수 위치를 지정한다",
+                "검수원이 차량 작업 구역에 들어가야 할 때는 차량을 멈춘 뒤 유도자가 진입을 안내한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 20 항만하역업"
+            },
+            {
+              "concept": "C-COLLAPSE-HEAVY_LOAD-MATERIAL_HANDLING",
+              "harmCode": "COLLAPSE",
+              "harmLabel": "무너짐·붕괴",
+              "hazard": "화물의 파손 여부를 가까이서 확인하다 한쪽으로 기울어진 적재물이 무너져 깔릴 위험",
+              "measures": [
+                "검수 전에 하중이 고르게 실리도록 화물을 다시 쌓아 고정한다",
+                "적재가 불안정한 동안에는 화물 옆으로 접근하지 못하게 통제한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 20 항만하역업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "50107",
+      "label": "기타화물운수업",
+      "jobs": [
+        {
+          "id": "K50107-01",
+          "label": "손수레·우마차 적재·운반",
+          "procCodes": [
+            "K50107-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-STRUCK_FALLING-HEAVY_LOAD-MATERIAL_HANDLING",
+              "harmCode": "STRUCK_FALLING",
+              "harmLabel": "물체에 맞음(낙하·비래)",
+              "hazard": "손수레에 상자를 싣고 고르지 않은 길을 지나다 위에 쌓은 짐이 떨어져 발등을 맞을 위험",
+              "measures": [
+                "무거운 짐은 아래에 놓고 흔들리는 짐은 묶어 고정한다",
+                "출발 전에 바퀴 상태를 점검하고 턱이나 홈이 없는 경로를 선택한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 46 육상화물취급업(이사)"
+            },
+            {
+              "concept": "C-COLLISION-HEAVY_LOAD-MATERIAL_HANDLING",
+              "harmCode": "COLLISION",
+              "harmLabel": "부딪힘·충돌",
+              "hazard": "손수레 위에 상자를 눈높이까지 쌓은 채 밀고 가다 앞을 보지 못해 보행자와 부딪힐 위험",
+              "measures": [
+                "짐은 손수레를 미는 사람이 앞을 볼 수 있는 높이까지만 싣도록 한다",
+                "운반 전에 통로를 정리하고 보행자가 있는지 확인한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 46 육상화물취급업(이사)"
+            },
+            {
+              "concept": "F-ANIMAL_INJURY-ANIMAL-GENERAL",
+              "harmCode": "ANIMAL_INJURY",
+              "harmLabel": "동물에 의한 상해",
+              "hazard": "우마차에 짐을 싣기 위해 말의 바로 뒤로 접근하다 놀란 말의 뒷발에 차일 위험",
+              "measures": [
+                "짐을 나르는 통로는 말의 뒷발이 닿는 범위 밖에 마련한다",
+                "말에 다가갈 때는 말이 사람을 볼 수 있도록 옆에서 접근한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 61 경마장운영업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "50113",
+      "label": "항만운송부대사업",
+      "jobs": [
+        {
+          "id": "K50113-01",
+          "label": "통선 운항·승하선",
+          "procCodes": [
+            "K50113-01"
+          ],
+          "hazards": [
+            {
+              "concept": "F-DROWNING-NONE-GENERAL",
+              "harmCode": "DROWNING",
+              "harmLabel": "빠짐·익사",
+              "hazard": "통선에서 부두로 건너가다 지나가는 배가 만든 물결에 선체가 흔들려 바다에 빠질 위험",
+              "measures": [
+                "배의 흔들림이 가라앉은 뒤에만 승하선을 시작한다",
+                "승하선자는 구명조끼를 착용하고 선내에는 즉시 쓸 구조장비를 비치한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 74 양식어업"
+            },
+            {
+              "concept": "C-COLLISION-VEHICLE-DRIVING",
+              "harmCode": "COLLISION",
+              "harmLabel": "부딪힘·충돌",
+              "hazard": "통선을 몰아 선착장으로 들어가다 출항하는 배를 늦게 발견해 두 선박이 충돌할 위험",
+              "measures": [
+                "선착장에 접근할 때는 주변 선박을 살필 수 있도록 속력을 줄여 운항한다",
+                "전방 시야를 확보하고 레이더와 육안으로 통항 선박을 확인한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 74 양식어업"
+            }
+          ]
+        },
+        {
+          "id": "K50113-02",
+          "label": "부두 계류줄 취급",
+          "procCodes": [
+            "K50113-02"
+          ],
+          "hazards": [
+            {
+              "concept": "K-DROWNING-50113-01",
+              "harmCode": "DROWNING",
+              "harmLabel": "빠짐·익사",
+              "hazard": "부두 끝에서 선박의 계류줄을 당기다 몸의 균형을 잃고 안벽 아래 바다에 빠질 위험",
+              "measures": [
+                "안전블록 안쪽으로 줄을 당기는 위치를 제한한다",
+                "두 사람이 한 조로 일하고 야간에는 발 디딜 곳을 조명으로 비추도록 한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 20 항만하역업"
+            },
+            {
+              "concept": "C-FALL_HEIGHT-VEHICLE-MATERIAL_HANDLING",
+              "harmCode": "FALL_HEIGHT",
+              "harmLabel": "떨어짐(추락)",
+              "hazard": "차량으로 굵은 계류줄을 당기다 견인력이 부족해 차량과 운전자가 안벽 아래로 떨어질 위험",
+              "measures": [
+                "계류줄을 당기는 힘에 맞춰 견인 차량을 선정한다",
+                "한 대의 견인력이 부족하면 적정 견인력을 확보할 수 있도록 차량을 추가한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 20 항만하역업"
+            }
+          ]
+        },
+        {
+          "id": "K50113-03",
+          "label": "선용품 선적·인계",
+          "procCodes": [
+            "K50113-03"
+          ],
+          "hazards": [
+            {
+              "concept": "C-STRUCK_FALLING-CRANE-LIFTING",
+              "harmCode": "STRUCK_FALLING",
+              "harmLabel": "물체에 맞음(낙하·비래)",
+              "hazard": "선박에 보낼 금속 부품을 크레인으로 올리다 줄걸이에서 부품이 빠져 갑판 작업자가 맞을 위험",
+              "measures": [
+                "부품의 형태와 무게에 맞는 줄걸이를 선정하고 손상 여부를 확인한다",
+                "부품을 들어 옮기는 동안 아래쪽 인수 구역의 출입을 통제한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 20 항만하역업"
+            },
+            {
+              "concept": "C-MSD-HEAVY_LOAD-MATERIAL_HANDLING",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "선용품 상자를 갑판 위 인계 장소로 옮기다 무거운 상자를 혼자 들어 허리를 다칠 위험",
+              "measures": [
+                "상자 안의 물품을 나누어 한 번에 드는 무게를 줄이도록 한다",
+                "나누기 어려운 중량물은 운반 장비를 사용한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 74 양식어업"
             }
           ]
         }
