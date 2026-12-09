@@ -14580,7 +14580,8 @@
             "paragraph": "제1항",
             "verified_at": "2026-11-25"
           }
-        ]
+        ],
+        "severity": 4
       },
       "human": {
         "decision": "new",
@@ -15318,7 +15319,8 @@
             "paragraph": "제2항",
             "verified_at": "2026-11-25"
           }
-        ]
+        ],
+        "severity": 3
       },
       "human": {
         "decision": "rewrite",
@@ -17141,7 +17143,8 @@
             "paragraph": "제2항",
             "verified_at": "2026-11-25"
           }
-        ]
+        ],
+        "severity": 4
       },
       "human": {
         "decision": "rewrite",
@@ -440162,7 +440165,8 @@
             "paragraph": "제2항",
             "verified_at": "2026-11-25"
           }
-        ]
+        ],
+        "severity": 3
       },
       "human": {
         "decision": "rewrite",
