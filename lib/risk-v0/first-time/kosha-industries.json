@@ -1,5 +1,5 @@
 {
-  "version": "kosha-industries-2026-12-09",
+  "version": "kosha-industries-2026-12-09b",
   "note": "KOSHA 기술지침·기술지원규정·교육자료 근거, 두 모델 초안·판정 + 사람 검수(261209). 문장은 원문을 옮기지 않고 다시 썼다. 법 근거는 비워 둔다(가이드 번호는 출처일 뿐 조문이 아니다).",
   "industries": [
     {
@@ -526,6 +526,18 @@
               ],
               "severity": 2,
               "source": "[2025-교육혁신실-1265] 재해사례로 보는 항공 지상조업 안전보건교육 2쪽 「약 18kg의 서핑보드를 수하물 벨트에서」"
+            },
+            {
+              "concept": "C-CAUGHT_IN-CONVEYOR-MATERIAL_HANDLING",
+              "harmCode": "CAUGHT_IN",
+              "harmLabel": "끼임·말림",
+              "hazard": "수하물 이송 벨트에 걸린 물건을 빼내다 손이 움직이는 벨트와 롤러에 끼일 위험",
+              "measures": [
+                "걸린 물건을 제거하기 전에 컨베이어를 멈춘다",
+                "기동장치를 잠가 다른 사람이 가동하지 못하게 한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 20 항만하역업"
             }
           ]
         },
@@ -676,6 +688,72 @@
               "source": "항공기기술-항공유취급(2012-교육미디어-910) 2쪽 만화 사례 요지: 뒤따라 사다리를 내려가던 동료도 어지러워 떨어짐"
             }
           ]
+        },
+        {
+          "id": "K50004-06",
+          "label": "항공교통 관제",
+          "procCodes": [
+            "K50004-06"
+          ],
+          "hazards": [
+            {
+              "concept": "C-VISUAL-COMPUTER-GENERAL",
+              "harmCode": "VISUAL",
+              "harmLabel": "시각(조명·눈부심)",
+              "hazard": "관제 화면에서 항공기 위치를 오래 확인하다 눈이 건조해지고 시야가 흐려질 위험",
+              "measures": [
+                "화면과 주변 작업면의 밝기 차이를 줄인다",
+                "교대로 화면 주시를 중단하고 눈을 쉴 시간을 확보한다"
+              ],
+              "severity": 1,
+              "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
+            },
+            {
+              "concept": "C-MSD-COMPUTER-OPERATION",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "관제석에서 화면을 보며 항공기 이동을 확인하다 목을 내민 자세가 지속돼 어깨가 아플 위험",
+              "measures": [
+                "모니터 높이와 의자를 몸에 맞게 조절한다",
+                "교대 시 자세를 바꾸고 목과 어깨를 이완한다"
+              ],
+              "severity": 1,
+              "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
+            }
+          ]
+        },
+        {
+          "id": "K50004-07",
+          "label": "항공기 급유",
+          "procCodes": [
+            "K50004-07"
+          ],
+          "hazards": [
+            {
+              "concept": "C-FIRE_EXPLOSION-CHEM_SUBST-CHEM_HANDLING",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "급유 차량에서 항공유를 이송하다 쌓인 정전기가 방전되면서 유증기에 불이 붙을 위험",
+              "measures": [
+                "연료 이송 전에 급유 장비와 기체를 본딩해 전위차를 없앤다",
+                "급유 구역에서 화기 등 점화원을 통제한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 49 유기화학제품제조업"
+            },
+            {
+              "concept": "C-TRAFFIC-VEHICLE-OPERATION",
+              "harmCode": "TRAFFIC",
+              "harmLabel": "교통사고",
+              "hazard": "항공기 급유 차량을 기체 옆으로 유도하다 차량의 진행 경로에 선 작업자가 치일 위험",
+              "measures": [
+                "급유 위치에 접근할 때에는 유도자의 신호에 따라 서행한다",
+                "작업자는 차량의 전진·후진 경로 밖에 선다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 15 육상및수상운수업(여객,화물운수업)"
+            }
+          ]
         }
       ]
     },
@@ -814,6 +892,39 @@
               "source": "E-66-2012 §5(1)~(2)·§7(10) 표1"
             }
           ]
+        },
+        {
+          "id": "K10303-04",
+          "label": "비금속광물 굴착·채취",
+          "procCodes": [
+            "K10303-04"
+          ],
+          "hazards": [
+            {
+              "concept": "C-COLLAPSE-EXCAVATION-EXCAVATION_WORK",
+              "harmCode": "COLLAPSE",
+              "harmLabel": "무너짐·붕괴",
+              "hazard": "노천 광물을 캐다 굴착면의 균열을 발견하지 못해 무너진 사면에 매몰될 위험",
+              "measures": [
+                "굴착 전 지반의 균열과 물이 솟는 곳을 점검한다",
+                "지반에 맞는 굴착면 기울기를 유지한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 73 쇄석채취업,토사채굴채취업"
+            },
+            {
+              "concept": "C-COLLISION-EXCAVATION-EXCAVATION_WORK",
+              "harmCode": "COLLISION",
+              "harmLabel": "부딪힘·충돌",
+              "hazard": "노천 채취장에서 광물을 굴착하다 장비 회전반경에 들어간 작업자가 붐에 부딪힐 위험",
+              "measures": [
+                "굴착기 작업반경에 보행자 출입을 제한한다",
+                "장비 운행경로를 관계 작업자에게 알린다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 73 쇄석채취업,토사채굴채취업"
+            }
+          ]
         }
       ]
     },
@@ -851,6 +962,18 @@
               ],
               "severity": 2,
               "source": "H-192-2021 §5.2.2·§6.1.2"
+            },
+            {
+              "concept": "C-FIRE_EXPLOSION-HOT_SURFACE-MATERIAL_HANDLING",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "제련한 쇳물을 래들에 받다 용기 안에 남은 수분이 쇳물과 접촉해 폭발할 위험",
+              "measures": [
+                "쇳물을 받기 전에 래들 내부의 수분을 확인한다",
+                "래들에 물이 들어갈 낌새가 보이면 출선을 멈춘다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 64 제강압연업"
             }
           ]
         },
@@ -956,6 +1079,18 @@
               ],
               "severity": 4,
               "source": "B-E-10-2026 §4(2)"
+            },
+            {
+              "concept": "C-FALL_HEIGHT-STRUCTURE-MAINTENANCE",
+              "harmCode": "FALL_HEIGHT",
+              "harmLabel": "떨어짐(추락)",
+              "hazard": "배전 선로를 정비하려 전주에 오르다 발을 헛디뎌 지상으로 떨어질 위험",
+              "measures": [
+                "안전대를 걸 수 있는 지지로프를 설치한다",
+                "주상 안전대를 체결하고 보조 죔줄을 사용한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 56 철도궤도 및 삭도운수업"
             }
           ]
         },
@@ -1055,6 +1190,39 @@
               ],
               "severity": null,
               "source": "E-123-2012 §4.3.2.3"
+            }
+          ]
+        },
+        {
+          "id": "K30001-05",
+          "label": "변전설비 운전·점검",
+          "procCodes": [
+            "K30001-05"
+          ],
+          "hazards": [
+            {
+              "concept": "K-ELECTRIC-30001-02",
+              "harmCode": "ELECTRIC",
+              "harmLabel": "감전",
+              "hazard": "변전설비 배전반의 차단기를 점검하다 금속 공구가 충전부에 닿아 감전될 위험",
+              "measures": [
+                "전원을 차단한 후 점검한다",
+                "차단한 전원에 잠금장치와 조작금지 표지를 설치한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 55 건설업 가설전기공사"
+            },
+            {
+              "concept": "C-ELECTRIC-ELECTRICAL-OPERATION",
+              "harmCode": "ELECTRIC",
+              "harmLabel": "감전",
+              "hazard": "변전설비의 배전반을 조작하다 절연이 손상되어 누전된 금속 외함에 닿아 감전될 위험",
+              "measures": [
+                "배전반 금속 외함을 접지한다",
+                "전선 피복과 접지 연결 상태를 점검한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 55 건설업 가설전기공사"
             }
           ]
         }
@@ -1195,6 +1363,138 @@
               "source": "G-91-2012 §7.3(1)~(2)"
             }
           ]
+        },
+        {
+          "id": "K90504-02",
+          "label": "미용·마사지 시술",
+          "procCodes": [
+            "K90504-02"
+          ],
+          "hazards": [
+            {
+              "concept": "K-MSD-90504-01",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "미용 시술을 하다 손목을 굽힌 채 같은 손동작을 반복해 손과 손목에 통증이 생길 위험",
+              "measures": [
+                "손목을 곧게 펼 수 있게 작업 높이를 맞춘다",
+                "반복 동작 사이에 휴식을 두고 손목을 이완한다"
+              ],
+              "severity": null,
+              "source": "안전보건 실무길잡이 10 도소매및소비자용품수리업"
+            },
+            {
+              "concept": "K-MSD-90504-02",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "미용과 마사지 시술을 선 채로 연이어 하다 다리가 붓고 근육에 피로가 쌓일 위험",
+              "measures": [
+                "시술 사이에 앉아서 쉴 수 있는 의자를 둔다",
+                "장시간 서 있는 작업을 나눠 휴식시간을 둔다"
+              ],
+              "severity": null,
+              "source": "안전보건 실무길잡이 23 출판인쇄업"
+            }
+          ]
+        },
+        {
+          "id": "K90504-03",
+          "label": "가사·돌봄 서비스",
+          "procCodes": [
+            "K90504-03"
+          ],
+          "hazards": [
+            {
+              "concept": "C-SLIP_TRIP-STAIR_FLOOR-GENERAL",
+              "harmCode": "SLIP_TRIP",
+              "harmLabel": "넘어짐(미끄러짐·걸림)",
+              "hazard": "거동이 불편한 사람의 목욕을 돕다 젖은 욕실 바닥에서 미끄러져 넘어질 위험",
+              "measures": [
+                "목욕을 마치면 욕실 바닥을 바로 닦아 말린다",
+                "돌봄 작업자는 미끄럼 방지 신발을 착용한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 11 보건및사회복지사업"
+            },
+            {
+              "concept": "F-MSD-NONE-CARE_TRANSFER",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "목욕을 마친 돌봄 대상자를 혼자 일으켜 세우다 허리에 무리가 가서 다칠 위험",
+              "measures": [
+                "부축은 두 사람이 함께한다",
+                "대상자를 몸에 가까이 붙이고 다리 힘으로 일으킨다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 11 보건및사회복지사업"
+            }
+          ]
+        },
+        {
+          "id": "K90504-04",
+          "label": "장례·묘지 관리",
+          "procCodes": [
+            "K90504-04"
+          ],
+          "hazards": [
+            {
+              "concept": "C-STRUCK_FALLING-HAND_TOOL-CUTTING",
+              "harmCode": "STRUCK_FALLING",
+              "harmLabel": "물체에 맞음(낙하·비래)",
+              "hazard": "묘지의 풀을 예초기로 베다 날이 비석 주변의 돌에 부딪혀 튄 파편에 맞을 위험",
+              "measures": [
+                "작업 전에 돌과 방해물 위치를 확인한다",
+                "얼굴을 가리는 보호구를 착용한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 17 임업"
+            },
+            {
+              "concept": "C-BIOLOGICAL-ANIMAL-GENERAL",
+              "harmCode": "BIOLOGICAL",
+              "harmLabel": "감염·생물",
+              "hazard": "장례 후 묘지를 관리하려 풀숲에서 벌초하다 진드기에 물려 감염될 위험",
+              "measures": [
+                "벌초할 때는 살갗이 드러나지 않게 긴 옷을 입고 진드기 기피제를 바른다",
+                "휴식할 때는 풀밭에 직접 눕지 않는다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 07 위생및유사서비스업"
+            }
+          ]
+        },
+        {
+          "id": "K90504-05",
+          "label": "목욕시설 운영",
+          "procCodes": [
+            "K90504-05"
+          ],
+          "hazards": [
+            {
+              "concept": "K-SLIP_TRIP-90504-01",
+              "harmCode": "SLIP_TRIP",
+              "harmLabel": "넘어짐(미끄러짐·걸림)",
+              "hazard": "목욕시설에서 젖은 바닥을 정리하다 물기를 밟고 미끄러져 넘어질 위험",
+              "measures": [
+                "탕 주변과 통로 바닥을 자주 밀어 물이 고이지 않게 한다",
+                "미끄럼 방지 매트를 설치하고 미끄럼 방지 신발을 착용한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 11 보건및사회복지사업"
+            },
+            {
+              "concept": "K-CHEMICAL-90504-02",
+              "harmCode": "CHEMICAL",
+              "harmLabel": "화학물질 노출(중독·피부)",
+              "hazard": "목욕시설을 청소하다 음료수병에 담긴 세정제를 물로 오인해 마셔 중독될 위험",
+              "measures": [
+                "세정제를 담은 용기에 제품명과 경고표지를 붙인다",
+                "작업자에게 세정제의 위험성과 취급 방법을 교육한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 04 건물등의종합관리사업"
+            }
+          ]
         }
       ]
     },
@@ -1265,6 +1565,18 @@
               ],
               "severity": null,
               "source": "E-3-2012 §4·§6.4"
+            },
+            {
+              "concept": "K-FALL_HEIGHT-90716-01",
+              "harmCode": "FALL_HEIGHT",
+              "harmLabel": "떨어짐(추락)",
+              "hazard": "공연 무대 위쪽의 조명을 설치하다 불안정한 발판에서 균형을 잃고 바닥으로 떨어질 위험",
+              "measures": [
+                "조명 높이에 맞는 안전한 작업발판을 설치한다",
+                "이동식 사다리에서 단독으로 조명을 설치하지 않는다"
+              ],
+              "severity": null,
+              "source": "안전보건 실무길잡이 55 건설업 가설전기공사"
             }
           ]
         },
@@ -1331,6 +1643,1258 @@
               ],
               "severity": 2,
               "source": "G-53-2013 §6.2(2)"
+            }
+          ]
+        },
+        {
+          "id": "K90716-05",
+          "label": "영상 촬영·제작",
+          "procCodes": [
+            "K90716-05"
+          ],
+          "hazards": [
+            {
+              "concept": "K-ELECTRIC-90716-01",
+              "harmCode": "ELECTRIC",
+              "harmLabel": "감전",
+              "hazard": "영상 촬영용 조명을 교체하다 전원을 끄지 않은 소켓의 충전부에 닿아 감전될 위험",
+              "measures": [
+                "등기구를 바꾸기 전에 조명 전원을 내려 전기가 끊겼는지 확인한다",
+                "전구가 깨져도 손이 전기 부분에 닿지 않게 전등에 망 덮개를 씌운다"
+              ],
+              "severity": null,
+              "source": "안전보건 실무길잡이 55 건설업 가설전기공사"
+            },
+            {
+              "concept": "C-VISUAL-COMPUTER-GENERAL",
+              "harmCode": "VISUAL",
+              "harmLabel": "시각(조명·눈부심)",
+              "hazard": "촬영 영상을 화면으로 편집하다 한 장면을 반복해서 확인해 눈에 피로와 통증이 생길 위험",
+              "measures": [
+                "화면과 주변 작업면의 밝기를 비슷하게 맞춘다",
+                "편집 중간에 먼 곳을 보며 눈을 쉬게 한다"
+              ],
+              "severity": 1,
+              "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
+            }
+          ]
+        },
+        {
+          "id": "K90716-06",
+          "label": "문화시설 관람 안내",
+          "procCodes": [
+            "K90716-06"
+          ],
+          "hazards": [
+            {
+              "concept": "C-PSYCHOSOCIAL-PERSON-CUSTOMER_SERVICE",
+              "harmCode": "PSYCHOSOCIAL",
+              "harmLabel": "심리사회(폭언·폭력·스트레스)",
+              "hazard": "전시관에서 관람 동선을 안내하다 항의하는 관람객의 반복된 폭언으로 심한 스트레스를 받을 위험",
+              "measures": [
+                "폭언에 대응하는 절차를 정해 교육한다",
+                "폭언이 계속되면 응대를 중단하고 담당자를 교체한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 61 경마장운영업"
+            },
+            {
+              "concept": "C-SLIP_TRIP-STAIR_FLOOR-CUSTOMER_SERVICE",
+              "harmCode": "SLIP_TRIP",
+              "harmLabel": "넘어짐(미끄러짐·걸림)",
+              "hazard": "문화시설 관람객을 인솔하다 물기가 남은 계단에서 발이 미끄러져 넘어질 위험",
+              "measures": [
+                "계단의 물기를 제거한다",
+                "이동할 때 난간을 잡고 통로의 장애물을 치운다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 11 보건및사회복지사업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "10006",
+      "label": "암석채굴·채취업",
+      "jobs": [
+        {
+          "id": "K10006-01",
+          "label": "암반 천공·발파",
+          "procCodes": [
+            "K10006-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-DUST-DUST_SRC-OPERATION",
+              "harmCode": "DUST",
+              "harmLabel": "분진 노출",
+              "hazard": "채석면에서 암반을 천공하다 돌가루와 먼지를 들이마셔 호흡기질환이 생길 위험",
+              "measures": [
+                "천공할 때 분진 발생 부위에 물을 뿌린다",
+                "작업자에게 방진마스크를 지급하고 착용을 확인한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 73 쇄석채취업,토사채굴채취업"
+            },
+            {
+              "concept": "C-STRUCK_FALLING-EXCAVATION-EXCAVATION_WORK",
+              "harmCode": "STRUCK_FALLING",
+              "harmLabel": "물체에 맞음(낙하·비래)",
+              "hazard": "암반을 발파하다 파편이 작업 구역 밖으로 튀어 주변 작업자가 맞을 위험",
+              "measures": [
+                "비산 우려 구역에 방호 매트를 설치한다",
+                "발파 전 대피 신호를 알리고 작업자 대피를 확인한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 73 쇄석채취업,토사채굴채취업"
+            }
+          ]
+        },
+        {
+          "id": "K10006-02",
+          "label": "채석면 굴착",
+          "procCodes": [
+            "K10006-02"
+          ],
+          "hazards": [
+            {
+              "concept": "K-STRUCK_FALLING-10006-01",
+              "harmCode": "STRUCK_FALLING",
+              "harmLabel": "물체에 맞음(낙하·비래)",
+              "hazard": "채석면 아래에서 굴착기로 원석을 걷어내다 암벽에서 떨어진 돌에 맞을 위험",
+              "measures": [
+                "작업 전 암벽의 균열과 들뜬 돌을 점검한다",
+                "떨어질 우려가 있는 돌을 먼저 제거한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 73 쇄석채취업,토사채굴채취업"
+            },
+            {
+              "concept": "C-COLLISION-EXCAVATION-EXCAVATION_WORK",
+              "harmCode": "COLLISION",
+              "harmLabel": "부딪힘·충돌",
+              "hazard": "굴착기로 채석면의 원석을 모으다 회전하는 붐에 주변 작업자가 부딪힐 위험",
+              "measures": [
+                "굴착기 작업반경에 출입을 제한한다",
+                "장비 이동 경로를 작업자에게 미리 알린다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 73 쇄석채취업,토사채굴채취업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "20603",
+      "label": "출판업및음반제조업",
+      "jobs": [
+        {
+          "id": "K20603-01",
+          "label": "출판 기획·편집·발행",
+          "procCodes": [
+            "K20603-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-VISUAL-COMPUTER-OFFICE",
+              "harmCode": "VISUAL",
+              "harmLabel": "시각(조명·눈부심)",
+              "hazard": "원고와 교정쇄를 대조하다 화면을 오래 주시해 눈이 뻑뻑해지고 시야가 흐려질 위험",
+              "measures": [
+                "화면 밝기를 주변에 맞추고 반사광을 줄인다",
+                "교정 작업 사이에 화면에서 눈을 떼고 쉰다"
+              ],
+              "severity": 1,
+              "source": "안전보건 실무길잡이 23 출판인쇄업"
+            },
+            {
+              "concept": "C-MSD-COMPUTER-OFFICE",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "책의 쪽 구성을 편집하다 낮은 모니터 쪽으로 목을 오래 숙여 목과 어깨에 통증이 생길 위험",
+              "measures": [
+                "모니터 높이를 시선에 맞게 조절한다",
+                "허리와 목을 펴고 연속 편집 작업 사이에 휴식을 둔다"
+              ],
+              "severity": 1,
+              "source": "안전보건 실무길잡이 23 출판인쇄업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "20606",
+      "label": "제본또는인쇄물가공업",
+      "jobs": [
+        {
+          "id": "K20606-01",
+          "label": "인쇄물 접지·제본",
+          "procCodes": [
+            "K20606-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-CAUGHT_IN-MACHINE-OPERATION",
+              "harmCode": "CAUGHT_IN",
+              "harmLabel": "끼임·말림",
+              "hazard": "접지기로 인쇄 내지를 접다 노출된 구동부에 작업복이나 손이 말려들 위험",
+              "measures": [
+                "동력전달부 전체를 가리는 덮개를 설치한다",
+                "접지기를 돌리기 전에 비상정지 버튼을 눌러 기계가 서는지 시험한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 23 출판인쇄업"
+            },
+            {
+              "concept": "C-CAUGHT_IN-MACHINE-MAINTENANCE",
+              "harmCode": "CAUGHT_IN",
+              "harmLabel": "끼임·말림",
+              "hazard": "무선 제본기에 걸린 종이를 제거하다 기계가 다시 움직여 손가락이 눌릴 위험",
+              "measures": [
+                "이물질을 제거하기 전에 기계를 정지한다",
+                "기동장치를 잠그고 열쇠를 따로 관리한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 23 출판인쇄업"
+            },
+            {
+              "concept": "C-NOISE-MACHINE-OPERATION",
+              "harmCode": "NOISE",
+              "harmLabel": "소음",
+              "hazard": "접지기 곁에서 인쇄 내지를 연속으로 접다 소음에 오래 노출돼 청력이 손상될 위험",
+              "measures": [
+                "소음 발생 부위에 차음·흡음 조치를 한다",
+                "소음에 맞는 귀마개를 지급하고 착용한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 23 출판인쇄업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "21818",
+      "label": "철강재제조업",
+      "jobs": [
+        {
+          "id": "K21818-01",
+          "label": "고철 용융·제강",
+          "procCodes": [
+            "K21818-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-FIRE_EXPLOSION-HOT_SURFACE-MATERIAL_HANDLING",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "전기로에서 고철을 녹이다 젖은 고철에 묻은 물이 용탕과 만나 수증기가 폭발할 위험",
+              "measures": [
+                "장입재는 예열해 수분을 제거한다",
+                "원격 장입장치를 사용해 고철을 투입한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 64 제강압연업"
+            },
+            {
+              "concept": "C-BURN-HOT_SURFACE-MATERIAL_HANDLING",
+              "harmCode": "BURN",
+              "harmLabel": "화상(고온·저온 접촉)",
+              "hazard": "전기로에 고철을 한꺼번에 장입하다 튀어 오른 용융금속에 작업자가 화상을 입을 위험",
+              "measures": [
+                "고철은 한 번에 많은 양을 넣지 않는다",
+                "장입 위치에 보호장벽을 설치하고 안전거리를 확보한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 64 제강압연업"
+            }
+          ]
+        },
+        {
+          "id": "K21818-02",
+          "label": "용강 주조",
+          "procCodes": [
+            "K21818-02"
+          ],
+          "hazards": [
+            {
+              "concept": "C-BURN-HOT_SURFACE-MAINTENANCE",
+              "harmCode": "BURN",
+              "harmLabel": "화상(고온·저온 접촉)",
+              "hazard": "연속주조기 주형을 점검하다 안에 남은 용강이 튀어 얼굴과 몸에 화상을 입을 위험",
+              "measures": [
+                "용강 온도에 맞는 방열복과 보안면을 착용한다",
+                "점검 중에는 주변 작업자의 출입을 제한한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 64 제강압연업"
+            },
+            {
+              "concept": "C-CAUGHT_IN-ROLLER-OPERATION",
+              "harmCode": "CAUGHT_IN",
+              "harmLabel": "끼임·말림",
+              "hazard": "연속주조 설비의 롤러를 점검하다 센서가 작동해 손이 구동부에 끼일 위험",
+              "measures": [
+                "점검 전 설비 전원을 차단한다",
+                "기동장치를 잠그고 조작금지 표지를 건다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 64 제강압연업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "21819",
+      "label": "제강압연업",
+      "jobs": [
+        {
+          "id": "K21819-01",
+          "label": "열간압연",
+          "procCodes": [
+            "K21819-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-BURN-HOT_SURFACE-MATERIAL_HANDLING",
+              "harmCode": "BURN",
+              "harmLabel": "화상(고온·저온 접촉)",
+              "hazard": "열간압연기에 가열한 슬래브를 공급하다 뜨거운 금속 표면에 닿아 화상을 입을 위험",
+              "measures": [
+                "제품 온도에 맞는 방열복과 방열장갑을 착용한다",
+                "고온 제품을 취급하는 구역의 출입을 제한한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 64 제강압연업"
+            },
+            {
+              "concept": "C-CAUGHT_IN-CONVEYOR-OPERATION",
+              "harmCode": "CAUGHT_IN",
+              "harmLabel": "끼임·말림",
+              "hazard": "가열한 빌릿을 압연기로 이송하다 노출된 컨베이어 구동부에 작업복이 끼일 위험",
+              "measures": [
+                "끼임 부위에 방호울이나 덮개를 설치한다",
+                "작업 위치에서 조작할 수 있는 비상정지스위치를 설치한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 64 제강압연업"
+            }
+          ]
+        },
+        {
+          "id": "K21819-03",
+          "label": "금속선 신선",
+          "procCodes": [
+            "K21819-03"
+          ],
+          "hazards": [
+            {
+              "concept": "C-CAUGHT_IN-ROLLER-OPERATION",
+              "harmCode": "CAUGHT_IN",
+              "harmLabel": "끼임·말림",
+              "hazard": "신선기로 철선을 가늘게 뽑다 돌아가는 드럼과 철선 사이에 장갑이 말려들 위험",
+              "measures": [
+                "드럼에 연동식 방호덮개를 설치한다",
+                "돌아가는 철선 근처에서는 면장갑을 착용하지 않는다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 41 선재제품제조업"
+            },
+            {
+              "concept": "C-STRUCK_FALLING-MACHINE-OPERATION",
+              "harmCode": "STRUCK_FALLING",
+              "harmLabel": "물체에 맞음(낙하·비래)",
+              "hazard": "신선기에서 금속선을 뽑다 인발부를 통과하며 흔들리는 선재 끝에 작업자가 맞을 위험",
+              "measures": [
+                "신선기 인발부 둘레에 울타리를 친다",
+                "선재가 풀리거나 흔들리는 구역에 작업자가 접근하지 못하게 한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 41 선재제품제조업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "21834",
+      "label": "동력용전기기계기구제조업",
+      "jobs": [
+        {
+          "id": "K21834-01",
+          "label": "전동기·변압기 권선",
+          "procCodes": [
+            "K21834-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-CAUGHT_IN-MACHINE-OPERATION",
+              "harmCode": "CAUGHT_IN",
+              "harmLabel": "끼임·말림",
+              "hazard": "권선기로 도체를 감다 느슨한 장갑이 회전하는 코일에 걸려 손이 말려들 위험",
+              "measures": [
+                "권선을 시작하기 전에 코일에 튀어나오거나 깨진 곳이 없는지 살핀다",
+                "목장갑을 사용하지 않는다",
+                "권선기 앞에서 손을 뻗어 바로 누를 수 있는 곳에 비상정지스위치를 단다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 67 동력용 전기기계기구 제조업"
+            },
+            {
+              "concept": "C-CAUGHT_IN-CRANE-LIFTING",
+              "harmCode": "CAUGHT_IN",
+              "harmLabel": "끼임·말림",
+              "hazard": "크레인으로 권선기에 코일을 거치하다 흔들리는 코일과 기계 사이에 몸이 끼일 위험",
+              "measures": [
+                "코일 무게에 맞는 달기구를 고르고 손상 여부를 점검한다",
+                "훅을 하물 중심에 맞춰 한쪽으로 기울지 않게 한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 67 동력용 전기기계기구 제조업"
+            },
+            {
+              "concept": "C-CUT-MACHINE-CUTTING",
+              "harmCode": "CUT",
+              "harmLabel": "베임·찔림",
+              "hazard": "코일에 감을 절연지를 전단기로 재단하다 투입구 안으로 들어간 손가락이 절단될 위험",
+              "measures": [
+                "전단기 날 앞 투입 쪽을 방호울로 막거나 손이 들어가면 멈추는 광전자식 방호장치를 단다",
+                "전단기를 쓰기 전에 방호장치가 칼날을 멈추게 하는지 시험해 본다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 67 동력용 전기기계기구 제조업"
+            }
+          ]
+        },
+        {
+          "id": "K21834-02",
+          "label": "코일 절연·함침",
+          "procCodes": [
+            "K21834-02"
+          ],
+          "hazards": [
+            {
+              "concept": "C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING",
+              "harmCode": "CHEMICAL",
+              "harmLabel": "화학물질 노출(중독·피부)",
+              "hazard": "코일을 용제형 절연재에 함침하다 증발한 유기용제를 들이마셔 건강이 손상될 위험",
+              "measures": [
+                "함침 작업 전부터 끝난 뒤까지 배기장치를 가동한다",
+                "해당 용제에 맞는 호흡용 보호구를 착용한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 09 전기기계기구제조업"
+            },
+            {
+              "concept": "C-FIRE_EXPLOSION-CHEM_SUBST-CHEM_HANDLING",
+              "harmCode": "FIRE_EXPLOSION",
+              "harmLabel": "화재·폭발",
+              "hazard": "코일을 인화성 용제가 든 절연재에 함침하다 주변 점화원에 증기가 닿아 불이 날 위험",
+              "measures": [
+                "함침 구역의 화기 사용을 금지한다",
+                "인화성 증기가 발생하는 곳에는 방폭형 전기기기를 사용한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 09 전기기계기구제조업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "51001",
+      "label": "통신업",
+      "jobs": [
+        {
+          "id": "K51001-01",
+          "label": "통신선 설치·개통·보수",
+          "procCodes": [
+            "K51001-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-FALL_HEIGHT-STRUCTURE-ASSEMBLY",
+              "harmCode": "FALL_HEIGHT",
+              "harmLabel": "떨어짐(추락)",
+              "hazard": "통신 인입선을 개통하려 전주 위에서 작업하다 발을 헛디뎌 아래로 떨어질 위험",
+              "measures": [
+                "전주에 오르기 전에 전주가 기울거나 고정쇠가 헐거운지 살핀다",
+                "주상 안전대를 착용한다",
+                "비나 눈이 오거나 바람이 세면 전주에 오르지 않는다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 47 통신업"
+            },
+            {
+              "concept": "C-ASPHYXIA-ENVIRONMENT-MAINTENANCE",
+              "harmCode": "ASPHYXIA",
+              "harmLabel": "질식·산소결핍",
+              "hazard": "지하 통신선로를 보수하다 환기가 부족한 맨홀에서 산소 부족으로 질식할 위험",
+              "measures": [
+                "진입 전 외부에서 산소와 유해가스 농도를 측정한다",
+                "환기팬으로 환기한다",
+                "외부에 감시인을 둔다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 47 통신업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "60001",
+      "label": "벌목업",
+      "jobs": [
+        {
+          "id": "K60001-01",
+          "label": "입목 벌도",
+          "procCodes": [
+            "K60001-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-STRUCK_FALLING-HEAVY_LOAD-CUTTING",
+              "harmCode": "STRUCK_FALLING",
+              "harmLabel": "물체에 맞음(낙하·비래)",
+              "hazard": "서 있는 나무를 베다 예상과 다른 방향으로 쓰러지는 나무에 작업자가 맞을 위험",
+              "measures": [
+                "작업 전에 나무가 기운 방향과 대피로를 확인한다",
+                "나무가 쓰러질 위험구역에 다른 사람의 출입을 막는다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 17 임업"
+            },
+            {
+              "concept": "C-CUT-SAW_GRINDER-CUTTING",
+              "harmCode": "CUT",
+              "harmLabel": "베임·찔림",
+              "hazard": "기계톱으로 서 있는 나무를 베다 자세가 흔들려 움직이는 톱날에 다리를 베일 위험",
+              "measures": [
+                "기계톱은 양손으로 단단히 잡는다",
+                "발을 안정되게 딛고 절단 방지 보호복을 착용한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 17 임업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "80004",
+      "label": "농업서비스업",
+      "jobs": [
+        {
+          "id": "K80004-01",
+          "label": "경운·파종",
+          "procCodes": [
+            "K80004-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-CAUGHT_IN-VEHICLE-GENERAL",
+              "harmCode": "CAUGHT_IN",
+              "harmLabel": "끼임·말림",
+              "hazard": "밭을 갈기 위해 경운기를 후진하다 작업자가 핸들과 뒤쪽 장애물 사이에 끼일 위험",
+              "measures": [
+                "후진하기 전에 뒤쪽 장애물을 확인한다",
+                "후진할 때는 부착 작업기를 정지한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 29 농업(작물생산,농업서비스)"
+            },
+            {
+              "concept": "C-CAUGHT_IN-MACHINE-INSPECTION",
+              "harmCode": "CAUGHT_IN",
+              "harmLabel": "끼임·말림",
+              "hazard": "감자를 파종하다 시동을 켜 둔 경운기를 점검해 장갑이 구동 벨트에 말릴 위험",
+              "measures": [
+                "농기계 점검 전에 시동을 끈다",
+                "벨트와 풀리의 방호덮개를 갖춘다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 29 농업(작물생산,농업서비스)"
+            }
+          ]
+        },
+        {
+          "id": "K80004-02",
+          "label": "작물 방제",
+          "procCodes": [
+            "K80004-02"
+          ],
+          "hazards": [
+            {
+              "concept": "C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING",
+              "harmCode": "CHEMICAL",
+              "harmLabel": "화학물질 노출(중독·피부)",
+              "hazard": "작물에 농약을 분무하다 바람에 되돌아온 약액을 들이마셔 중독될 위험",
+              "measures": [
+                "바람을 등지고 농약을 뿌린다",
+                "해당 약제에 맞는 호흡용 보호구를 착용한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 29 농업(작물생산,농업서비스)"
+            },
+            {
+              "concept": "K-CHEMICAL-80004-01",
+              "harmCode": "CHEMICAL",
+              "harmLabel": "화학물질 노출(중독·피부)",
+              "hazard": "방제용 농약을 희석하거나 살포하다 노출된 피부로 약액이 흡수되어 중독될 위험",
+              "measures": [
+                "방수성 방제복과 보호장갑을 착용한다",
+                "제품 포장지에 표시된 희석배수와 살포량을 지킨다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 29 농업(작물생산,농업서비스)"
+            }
+          ]
+        },
+        {
+          "id": "K80004-03",
+          "label": "농작물 수확",
+          "procCodes": [
+            "K80004-03"
+          ],
+          "hazards": [
+            {
+              "concept": "C-MSD-NONE-GENERAL",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "마늘을 손으로 수확하다 허리를 굽힌 자세를 반복해 허리와 무릎을 다칠 위험",
+              "measures": [
+                "이동식 작업의자를 사용한다",
+                "작업 사이에 휴식시간을 두고 스트레칭을 한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 29 농업(작물생산,농업서비스)"
+            },
+            {
+              "concept": "C-CAUGHT_IN-MACHINE-MAINTENANCE",
+              "harmCode": "CAUGHT_IN",
+              "harmLabel": "끼임·말림",
+              "hazard": "벼를 수확하다 콤바인 커터에 뭉친 짚을 제거하는 사이 손이 회전부에 말려들 위험",
+              "measures": [
+                "막힌 짚을 제거하기 전에 엔진을 끈다",
+                "옷소매를 조이고 늘어진 장갑이나 수건을 치운다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 29 농업(작물생산,농업서비스)"
+            }
+          ]
+        },
+        {
+          "id": "K80004-04",
+          "label": "농업용수 공급·관개",
+          "procCodes": [
+            "K80004-04"
+          ],
+          "hazards": [
+            {
+              "concept": "C-ELECTRIC-ELECTRICAL-MATERIAL_HANDLING",
+              "harmCode": "ELECTRIC",
+              "harmLabel": "감전",
+              "hazard": "농업용수 공급시설에서 누전된 전동 양수기를 옮기다 금속 몸체에 닿아 감전될 위험",
+              "measures": [
+                "양수기 전원에 감전 방지용 누전차단기를 사용한다",
+                "사용 전에 절연과 접지 상태를 점검한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 47 통신업"
+            },
+            {
+              "concept": "C-CAUGHT_IN-HEAVY_LOAD-MATERIAL_HANDLING",
+              "harmCode": "CAUGHT_IN",
+              "harmLabel": "끼임·말림",
+              "hazard": "굴착기에 고리를 걸어 용수로 덮개를 옮기다 고리와 덮개 사이에 손가락이 끼일 위험",
+              "measures": [
+                "덮개를 들기 전에 손을 고리에서 뺀다",
+                "굴착기는 정해 둔 유도자의 신호를 받고 움직인다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 29 농업(작물생산,농업서비스)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "80005",
+      "label": "축산업",
+      "jobs": [
+        {
+          "id": "K80005-01",
+          "label": "가축 사육·급이",
+          "procCodes": [
+            "K80005-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-DUST-DUST_SRC-MATERIAL_HANDLING",
+              "harmCode": "DUST",
+              "harmLabel": "분진 노출",
+              "hazard": "축사에서 건초와 배합사료를 나누어 주다 날리는 분진을 들이마셔 호흡기가 상할 위험",
+              "measures": [
+                "축사에 전체환기장치를 설치한다",
+                "사료 분진이 발생하는 작업에서는 방진마스크를 착용한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 72 축산업"
+            },
+            {
+              "concept": "C-MSD-HEAVY_LOAD-MATERIAL_HANDLING",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "가축에게 먹이를 주다 무거운 사료 포대를 반복해 들어 옮겨 허리를 다칠 위험",
+              "measures": [
+                "사료 운반에 대차나 컨베이어를 이용한다",
+                "자동 급여기를 사용해 포대를 드는 횟수를 줄인다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 72 축산업"
+            }
+          ]
+        },
+        {
+          "id": "K80005-02",
+          "label": "축사 청소·방역",
+          "procCodes": [
+            "K80005-02"
+          ],
+          "hazards": [
+            {
+              "concept": "C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING",
+              "harmCode": "CHEMICAL",
+              "harmLabel": "화학물질 노출(중독·피부)",
+              "hazard": "축사 바닥과 우리를 소독하다 튄 소독액이 눈이나 피부에 닿아 손상될 위험",
+              "measures": [
+                "고글과 보호장갑을 착용한다",
+                "소독액이 몸에 묻으면 즉시 물로 씻어낸다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 72 축산업"
+            },
+            {
+              "concept": "C-ELECTRIC-ELECTRICAL-OPERATION",
+              "harmCode": "ELECTRIC",
+              "harmLabel": "감전",
+              "hazard": "돼지우리 바닥의 오물을 고압세척기로 씻다 누전된 세척기에 닿아 감전될 위험",
+              "measures": [
+                "사용 전 케이블과 플러그가 손상됐는지 점검한다",
+                "금속 외함의 접지선 연결 상태를 확인한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 72 축산업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "90702",
+      "label": "법무회계관련서비스업",
+      "jobs": [
+        {
+          "id": "K90702-01",
+          "label": "법률·회계 검토와 서면 작성",
+          "procCodes": [
+            "K90702-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-MSD-COMPUTER-OFFICE",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "법률 의견서와 회계 서면을 작성하다 손목을 꺾은 채 오래 입력해 손목에 통증이 생길 위험",
+              "measures": [
+                "키보드 각도를 조절해 손목을 곧게 편다",
+                "입력 중 손목을 지지할 책상 공간을 확보한다"
+              ],
+              "severity": 1,
+              "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
+            },
+            {
+              "concept": "C-VISUAL-COMPUTER-OFFICE",
+              "harmCode": "VISUAL",
+              "harmLabel": "시각(조명·눈부심)",
+              "hazard": "증빙서류와 화면의 숫자를 대조하다 화면 반사광에 오래 노출돼 눈에 피로가 쌓일 위험",
+              "measures": [
+                "화면에 창문이나 조명이 비치지 않게 위치를 바꾼다",
+                "화면과 주변 작업면의 밝기 차이를 줄인다"
+              ],
+              "severity": 1,
+              "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "90707",
+      "label": "경영컨설팅서비스업",
+      "jobs": [
+        {
+          "id": "K90707-01",
+          "label": "경영 진단·개선안 자문",
+          "procCodes": [
+            "K90707-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-MSD-COMPUTER-OFFICE",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "경영진단 지표를 분석하다 화면을 향해 목을 내민 자세가 이어져 목과 어깨가 아플 위험",
+              "measures": [
+                "모니터 높이와 의자 등받이를 몸에 맞춘다",
+                "분석 작업 중간에 자세를 바꾸고 휴식을 취한다"
+              ],
+              "severity": 1,
+              "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
+            },
+            {
+              "concept": "C-VISUAL-COMPUTER-OFFICE",
+              "harmCode": "VISUAL",
+              "harmLabel": "시각(조명·눈부심)",
+              "hazard": "자문 보고서의 도표를 검토하다 밝은 화면을 오래 주시해 눈이 건조하고 아플 위험",
+              "measures": [
+                "화면 밝기를 작업대 주변 밝기에 맞춘다",
+                "검토 사이에 화면에서 눈을 떼고 먼 곳을 본다"
+              ],
+              "severity": 1,
+              "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "90711",
+      "label": "전문디자인업",
+      "jobs": [
+        {
+          "id": "K90711-01",
+          "label": "디자인 설계·시안 제작",
+          "procCodes": [
+            "K90711-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-MSD-COMPUTER-OFFICE",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "설계 도면과 그래픽 시안을 수정하다 마우스를 반복해서 움직여 손목에 통증이 생길 위험",
+              "measures": [
+                "마우스를 키보드와 같은 높이에 둔다",
+                "손목을 지지할 공간을 두고 중간에 휴식을 취한다"
+              ],
+              "severity": 1,
+              "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
+            },
+            {
+              "concept": "C-VISUAL-COMPUTER-OFFICE",
+              "harmCode": "VISUAL",
+              "harmLabel": "시각(조명·눈부심)",
+              "hazard": "화면에 띄운 디자인 시안의 색과 윤곽을 오래 확인하다 눈이 피로해지고 통증이 생길 위험",
+              "measures": [
+                "조명이나 창의 빛이 화면에 반사되지 않게 한다",
+                "화면의 밝기를 작업면과 비슷하게 맞춘다"
+              ],
+              "severity": 1,
+              "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "90713",
+      "label": "그외기타기술서비스업",
+      "jobs": [
+        {
+          "id": "K90713-01",
+          "label": "통역·번역",
+          "procCodes": [
+            "K90713-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-MSD-COMPUTER-OFFICE",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "원문과 번역문을 반복해서 입력하다 꺾인 손목에 부담이 쌓여 통증이 생길 위험",
+              "measures": [
+                "손목을 편 채 입력할 수 있게 키보드 각도를 조절한다",
+                "원고대를 눈높이에 두고 휴식시간을 둔다"
+              ],
+              "severity": 1,
+              "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
+            },
+            {
+              "concept": "C-VISUAL-COMPUTER-OFFICE",
+              "harmCode": "VISUAL",
+              "harmLabel": "시각(조명·눈부심)",
+              "hazard": "화면에서 원문과 번역문을 오래 대조하다 눈이 건조해지고 글자가 흐려질 위험",
+              "measures": [
+                "화면에 비치는 반사광을 줄인다",
+                "번역문 대조 사이에 화면에서 눈을 떼고 먼 곳을 본다"
+              ],
+              "severity": 1,
+              "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
+            }
+          ]
+        },
+        {
+          "id": "K90713-02",
+          "label": "물품 감정",
+          "procCodes": [
+            "K90713-02"
+          ],
+          "hazards": [
+            {
+              "concept": "C-MSD-HEAVY_LOAD-MATERIAL_HANDLING",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "감정할 골동품의 무게를 가늠하지 않고 작업대로 들어 올리다 허리를 다칠 위험",
+              "measures": [
+                "옮기기 전에 물품의 무게를 확인한다",
+                "무거운 물품은 운반 보조기구로 옮긴다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 38 창고업"
+            }
+          ]
+        },
+        {
+          "id": "K90713-03",
+          "label": "계량·견본 추출",
+          "procCodes": [
+            "K90713-03"
+          ],
+          "hazards": [
+            {
+              "concept": "C-CHEMICAL-CHEM_SUBST-INSPECTION",
+              "harmCode": "CHEMICAL",
+              "harmLabel": "화학물질 노출(중독·피부)",
+              "hazard": "황산 견본을 채취하려 탱크로리 덮개를 열다 잔류 압력으로 황산이 분출돼 화상을 입을 위험",
+              "measures": [
+                "시료 채취 전 탱크 압력을 안전하게 해소하는 작업절차를 마련한다",
+                "내화학 보호복과 보호장갑을 착용한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 15 육상및수상운수업(여객,화물운수업)"
+            },
+            {
+              "concept": "K-MSD-90713-01",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "계량할 물품을 저울 위로 반복해 들어 올리다 무게가 허리에 쏠려 통증이 생길 위험",
+              "measures": [
+                "무거운 물품은 운반 보조기구를 사용한다",
+                "손으로 옮길 때는 몸에 가까이 붙이고 든다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 38 창고업"
+            }
+          ]
+        },
+        {
+          "id": "K90713-04",
+          "label": "기상자료 분석·예보",
+          "procCodes": [
+            "K90713-04"
+          ],
+          "hazards": [
+            {
+              "concept": "K-MSD-90713-02",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "기상 관측자료를 분석하다 화면 쪽으로 고개를 내민 자세가 이어져 목에 통증이 생길 위험",
+              "measures": [
+                "모니터를 정면에 놓고 높이를 맞춘다",
+                "분석 작업 사이에 자세를 바꿀 시간을 둔다"
+              ],
+              "severity": 1,
+              "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
+            },
+            {
+              "concept": "K-VISUAL-90713-01",
+              "harmCode": "VISUAL",
+              "harmLabel": "시각(조명·눈부심)",
+              "hazard": "예보용 기상도 변화를 장시간 확인하다 화면과 주변의 밝기 차이로 눈이 피로해질 위험",
+              "measures": [
+                "모니터 밝기를 주변 밝기에 맞춘다",
+                "조명이 화면에 반사되지 않게 위치를 조절한다"
+              ],
+              "severity": 1,
+              "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "90715",
+      "label": "교육서비스업",
+      "jobs": [
+        {
+          "id": "K90715-01",
+          "label": "온라인 수업·학습 지도",
+          "procCodes": [
+            "K90715-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-VISUAL-COMPUTER-GENERAL",
+              "harmCode": "VISUAL",
+              "harmLabel": "시각(조명·눈부심)",
+              "hazard": "온라인 수업에서 화면을 보며 학생의 과제를 지도하다 눈이 건조하고 아플 위험",
+              "measures": [
+                "강의 화면에 조명이나 창빛이 반사되지 않게 한다",
+                "수업 사이에는 화면에서 눈을 떼고 쉰다"
+              ],
+              "severity": 1,
+              "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
+            },
+            {
+              "concept": "K-MSD-90715-01",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "학생의 온라인 실습을 지도하다 몸을 숙인 자세로 오래 앉아 목과 어깨에 통증이 생길 위험",
+              "measures": [
+                "모니터와 의자 높이를 몸에 맞춘다",
+                "수업 사이에 자리에서 일어나 자세를 바꾼다"
+              ],
+              "severity": null,
+              "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
+            }
+          ]
+        },
+        {
+          "id": "K90715-02",
+          "label": "유아 수업·놀이 지도",
+          "procCodes": [
+            "K90715-02"
+          ],
+          "hazards": [
+            {
+              "concept": "C-COLLISION-PERSON-GENERAL",
+              "harmCode": "COLLISION",
+              "harmLabel": "부딪힘·충돌",
+              "hazard": "유아에게 체조 동작을 지도하다 활동 공간이 좁아 방향을 바꾸던 아이와 부딪힐 위험",
+              "measures": [
+                "체조와 놀이에 필요한 공간을 먼저 확보한다",
+                "시작 전에 아이들에게 동작과 이동 방법을 설명한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 11 보건및사회복지사업"
+            },
+            {
+              "concept": "C-FALL_HEIGHT-STRUCTURE-ASSEMBLY",
+              "harmCode": "FALL_HEIGHT",
+              "harmLabel": "떨어짐(추락)",
+              "hazard": "유아 수업에 쓸 모빌을 높은 곳에 설치하다 바퀴 달린 의자가 밀려 떨어질 위험",
+              "measures": [
+                "모빌은 흔들리지 않는 받침대 위에 올라가 단다",
+                "바퀴가 굴러가는 의자나 놀이기구 위에 올라서지 않는다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 11 보건및사회복지사업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "90717",
+      "label": "골프장및경마장운영업",
+      "jobs": [
+        {
+          "id": "K90717-01",
+          "label": "골프 경기 보조",
+          "procCodes": [
+            "K90717-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-THERMAL_ENV-ENVIRONMENT-GENERAL",
+              "harmCode": "THERMAL_ENV",
+              "harmLabel": "온열·한랭 환경",
+              "hazard": "한여름에 골프 경기를 따라 코스를 오래 걷다 체온이 올라 온열질환이 생길 위험",
+              "measures": [
+                "그늘에서 짧게 자주 쉰다",
+                "경기 보조 중에도 물을 나눠 마실 수 있게 한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 29 농업(작물생산,농업서비스)"
+            },
+            {
+              "concept": "C-BIOLOGICAL-ANIMAL-GENERAL",
+              "harmCode": "BIOLOGICAL",
+              "harmLabel": "감염·생물",
+              "hazard": "경기 보조 중 풀밭에 들어갔다가 진드기에 물려 쯔쯔가무시증에 감염될 위험",
+              "measures": [
+                "긴소매 작업복과 긴 바지를 입는다",
+                "기피제를 사용하고 풀밭에 직접 눕지 않는다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 07 위생및유사서비스업"
+            }
+          ]
+        },
+        {
+          "id": "K90717-02",
+          "label": "잔디·코스 관리",
+          "procCodes": [
+            "K90717-02"
+          ],
+          "hazards": [
+            {
+              "concept": "C-STRUCK_FALLING-HAND_TOOL-CUTTING",
+              "harmCode": "STRUCK_FALLING",
+              "harmLabel": "물체에 맞음(낙하·비래)",
+              "hazard": "골프 코스 가장자리의 풀을 깎다 예초기 날에 부딪혀 튀어 오른 돌에 얼굴을 맞을 위험",
+              "measures": [
+                "작업 전에 돌과 장애물을 확인한다",
+                "안면 보호구를 착용한다",
+                "날접촉 예방장치를 부착한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 17 임업"
+            },
+            {
+              "concept": "C-CUT-HAND_TOOL-CUTTING",
+              "harmCode": "CUT",
+              "harmLabel": "베임·찔림",
+              "hazard": "예초기로 코스 경계의 풀을 베다 가까이 다가온 동료의 다리가 날에 베일 위험",
+              "measures": [
+                "작업반경 안에 다른 사람의 접근을 막는다",
+                "자리를 옮기거나 작업을 멈출 때 엔진을 끈다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 61 경마장운영업"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "91301",
+      "label": "국가및지방자치단체의사업",
+      "jobs": [
+        {
+          "id": "K91301-01",
+          "label": "행정 민원·문서 처리",
+          "procCodes": [
+            "K91301-01"
+          ],
+          "hazards": [
+            {
+              "concept": "C-MSD-COMPUTER-OFFICE",
+              "harmCode": "MSD",
+              "harmLabel": "근골격계 부담",
+              "hazard": "민원 서류를 전산에 등록하다 손목이 꺾인 상태로 반복해서 입력해 손목이 아플 위험",
+              "measures": [
+                "키보드 각도를 조절해 손목을 곧게 편다",
+                "손목을 지지할 공간을 두고 입력 중간에 쉰다"
+              ],
+              "severity": 1,
+              "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
+            },
+            {
+              "concept": "C-VISUAL-COMPUTER-OFFICE",
+              "harmCode": "VISUAL",
+              "harmLabel": "시각(조명·눈부심)",
+              "hazard": "민원 기록과 행정 문서를 화면으로 대조하다 장시간 눈을 쉬지 못해 눈의 통증이 생길 위험",
+              "measures": [
+                "화면과 작업대의 밝기 차이를 줄인다",
+                "대조 작업 사이에 먼 곳을 보며 눈을 쉬게 한다"
+              ],
+              "severity": 1,
+              "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
+            },
+            {
+              "concept": "C-PSYCHOSOCIAL-PERSON-CUSTOMER_SERVICE",
+              "harmCode": "PSYCHOSOCIAL",
+              "harmLabel": "심리사회(폭언·폭력·스트레스)",
+              "hazard": "전화로 행정 민원을 처리하다 민원인의 욕설과 폭언이 반복돼 정신건강이 악화될 위험",
+              "measures": [
+                "폭언이 계속되면 응대를 중단할 수 있게 한다",
+                "피해 직원에게 상담과 휴식시간을 제공한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
+            }
+          ]
+        },
+        {
+          "id": "K91301-02",
+          "label": "거리 청소·폐기물 수거",
+          "procCodes": [
+            "K91301-02"
+          ],
+          "hazards": [
+            {
+              "concept": "C-CUT-NONE-MATERIAL_HANDLING",
+              "harmCode": "CUT",
+              "harmLabel": "베임·찔림",
+              "hazard": "거리에서 쓰레기봉투를 수거하다 안에 든 깨진 유리에 손가락을 베일 위험",
+              "measures": [
+                "봉투는 묶은 윗부분을 잡는다",
+                "베임·찔림을 막는 보호장갑을 착용한다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 07 위생및유사서비스업"
+            },
+            {
+              "concept": "C-TRAFFIC-VEHICLE-OPERATION",
+              "harmCode": "TRAFFIC",
+              "harmLabel": "교통사고",
+              "hazard": "도로변에서 생활폐기물을 수거하다 접근하는 차량을 보지 못하고 치일 위험",
+              "measures": [
+                "야광조끼를 착용한다",
+                "차가 오는 쪽을 살피고 되도록 인도 쪽에서 움직인다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 07 위생및유사서비스업"
+            }
+          ]
+        },
+        {
+          "id": "K91301-03",
+          "label": "공공근로 녹지 정비",
+          "procCodes": [
+            "K91301-03"
+          ],
+          "hazards": [
+            {
+              "concept": "K-TRAFFIC-91301-01",
+              "harmCode": "TRAFFIC",
+              "harmLabel": "교통사고",
+              "hazard": "공공근로로 도로변의 풀을 베다 작업구역 옆을 지나는 차량에 치일 위험",
+              "measures": [
+                "차량을 유도하는 사람을 배치한다",
+                "운전자가 알아볼 수 있도록 야광조끼를 착용한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 07 위생및유사서비스업"
+            },
+            {
+              "concept": "C-STRUCK_FALLING-HAND_TOOL-CUTTING",
+              "harmCode": "STRUCK_FALLING",
+              "harmLabel": "물체에 맞음(낙하·비래)",
+              "hazard": "공공녹지에서 예초기로 풀을 베다 날에 걸려 튀어 오른 돌조각에 얼굴을 맞을 위험",
+              "measures": [
+                "풀 속의 돌과 방해물을 확인한다",
+                "안면 보호구를 착용하고 주변 작업자와 안전거리를 둔다"
+              ],
+              "severity": 2,
+              "source": "안전보건 실무길잡이 17 임업"
             }
           ]
         }
