@@ -1201,7 +1201,7 @@
           ],
           "hazards": [
             {
-              "concept": "C-ELECTRIC-ELECTRICAL-MAINTENANCE",
+              "concept": "K-ELECTRIC-30001-02",
               "harmCode": "ELECTRIC",
               "harmLabel": "감전",
               "hazard": "변전설비 배전반의 차단기를 점검하다 금속 공구가 충전부에 닿아 감전될 위험",
@@ -1372,7 +1372,7 @@
           ],
           "hazards": [
             {
-              "concept": "F-MSD-NONE-BEAUTY",
+              "concept": "K-MSD-90504-01",
               "harmCode": "MSD",
               "harmLabel": "근골격계 부담",
               "hazard": "미용 시술을 하다 손목을 굽힌 채 같은 손동작을 반복해 손과 손목에 통증이 생길 위험",
@@ -1380,11 +1380,11 @@
                 "손목을 곧게 펼 수 있게 작업 높이를 맞춘다",
                 "반복 동작 사이에 휴식을 두고 손목을 이완한다"
               ],
-              "severity": 2,
+              "severity": null,
               "source": "안전보건 실무길잡이 10 도소매및소비자용품수리업"
             },
             {
-              "concept": "K-MSD-90504-01",
+              "concept": "K-MSD-90504-02",
               "harmCode": "MSD",
               "harmLabel": "근골격계 부담",
               "hazard": "미용과 마사지 시술을 선 채로 연이어 하다 다리가 붓고 근육에 피로가 쌓일 위험",
@@ -1392,7 +1392,7 @@
                 "시술 사이에 앉아서 쉴 수 있는 의자를 둔다",
                 "장시간 서 있는 작업을 나눠 휴식시간을 둔다"
               ],
-              "severity": 2,
+              "severity": null,
               "source": "안전보건 실무길잡이 23 출판인쇄업"
             }
           ]
@@ -1471,7 +1471,7 @@
           ],
           "hazards": [
             {
-              "concept": "C-SLIP_TRIP-STAIR_FLOOR-GENERAL",
+              "concept": "K-SLIP_TRIP-90504-01",
               "harmCode": "SLIP_TRIP",
               "harmLabel": "넘어짐(미끄러짐·걸림)",
               "hazard": "목욕시설에서 젖은 바닥을 정리하다 물기를 밟고 미끄러져 넘어질 위험",
@@ -1483,7 +1483,7 @@
               "source": "안전보건 실무길잡이 11 보건및사회복지사업"
             },
             {
-              "concept": "C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING",
+              "concept": "K-CHEMICAL-90504-02",
               "harmCode": "CHEMICAL",
               "harmLabel": "화학물질 노출(중독·피부)",
               "hazard": "목욕시설을 청소하다 음료수병에 담긴 세정제를 물로 오인해 마셔 중독될 위험",
@@ -1567,7 +1567,7 @@
               "source": "E-3-2012 §4·§6.4"
             },
             {
-              "concept": "F-FALL_HEIGHT-LADDER-PERFORMANCE",
+              "concept": "K-FALL_HEIGHT-90716-01",
               "harmCode": "FALL_HEIGHT",
               "harmLabel": "떨어짐(추락)",
               "hazard": "공연 무대 위쪽의 조명을 설치하다 불안정한 발판에서 균형을 잃고 바닥으로 떨어질 위험",
@@ -1575,7 +1575,7 @@
                 "조명 높이에 맞는 안전한 작업발판을 설치한다",
                 "이동식 사다리에서 단독으로 조명을 설치하지 않는다"
               ],
-              "severity": 4,
+              "severity": null,
               "source": "안전보건 실무길잡이 55 건설업 가설전기공사"
             }
           ]
@@ -1654,7 +1654,7 @@
           ],
           "hazards": [
             {
-              "concept": "F-ELECTRIC-ELECTRICAL-PERFORMANCE",
+              "concept": "K-ELECTRIC-90716-01",
               "harmCode": "ELECTRIC",
               "harmLabel": "감전",
               "hazard": "영상 촬영용 조명을 교체하다 전원을 끄지 않은 소켓의 충전부에 닿아 감전될 위험",
@@ -1662,7 +1662,7 @@
                 "등기구를 바꾸기 전에 조명 전원을 내려 전기가 끊겼는지 확인한다",
                 "전구가 깨져도 손이 전기 부분에 닿지 않게 전등에 망 덮개를 씌운다"
               ],
-              "severity": 4,
+              "severity": null,
               "source": "안전보건 실무길잡이 55 건설업 가설전기공사"
             },
             {
@@ -1759,7 +1759,7 @@
           ],
           "hazards": [
             {
-              "concept": "C-STRUCK_FALLING-EXCAVATION-EXCAVATION_WORK",
+              "concept": "K-STRUCK_FALLING-10006-01",
               "harmCode": "STRUCK_FALLING",
               "harmLabel": "물체에 맞음(낙하·비래)",
               "hazard": "채석면 아래에서 굴착기로 원석을 걷어내다 암벽에서 떨어진 돌에 맞을 위험",
@@ -2590,7 +2590,7 @@
               "source": "안전보건 실무길잡이 15 육상및수상운수업(여객,화물운수업)"
             },
             {
-              "concept": "C-MSD-HEAVY_LOAD-MATERIAL_HANDLING",
+              "concept": "K-MSD-90713-01",
               "harmCode": "MSD",
               "harmLabel": "근골격계 부담",
               "hazard": "계량할 물품을 저울 위로 반복해 들어 올리다 무게가 허리에 쏠려 통증이 생길 위험",
@@ -2611,7 +2611,7 @@
           ],
           "hazards": [
             {
-              "concept": "C-MSD-COMPUTER-OFFICE",
+              "concept": "K-MSD-90713-02",
               "harmCode": "MSD",
               "harmLabel": "근골격계 부담",
               "hazard": "기상 관측자료를 분석하다 화면 쪽으로 고개를 내민 자세가 이어져 목에 통증이 생길 위험",
@@ -2623,7 +2623,7 @@
               "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
             },
             {
-              "concept": "C-VISUAL-COMPUTER-OFFICE",
+              "concept": "K-VISUAL-90713-01",
               "harmCode": "VISUAL",
               "harmLabel": "시각(조명·눈부심)",
               "hazard": "예보용 기상도 변화를 장시간 확인하다 화면과 주변의 밝기 차이로 눈이 피로해질 위험",
@@ -2662,7 +2662,7 @@
               "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
             },
             {
-              "concept": "F-MSD-COMPUTER-TEACHING",
+              "concept": "K-MSD-90715-01",
               "harmCode": "MSD",
               "harmLabel": "근골격계 부담",
               "hazard": "학생의 온라인 실습을 지도하다 몸을 숙인 자세로 오래 앉아 목과 어깨에 통증이 생길 위험",
@@ -2670,7 +2670,7 @@
                 "모니터와 의자 높이를 몸에 맞춘다",
                 "수업 사이에 자리에서 일어나 자세를 바꾼다"
               ],
-              "severity": 2,
+              "severity": null,
               "source": "안전보건 실무길잡이 71 콜센터 및 텔레마케팅 서비스업"
             }
           ]
@@ -2873,7 +2873,7 @@
           ],
           "hazards": [
             {
-              "concept": "C-TRAFFIC-VEHICLE-OPERATION",
+              "concept": "K-TRAFFIC-91301-01",
               "harmCode": "TRAFFIC",
               "harmLabel": "교통사고",
               "hazard": "공공근로로 도로변의 풀을 베다 작업구역 옆을 지나는 차량에 치일 위험",
