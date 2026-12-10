@@ -44,8 +44,8 @@ function CategoryCard({ category, initiallyOpen, marks, onMark, disabled }: Mark
   </section>;
 }
 
-export function RiskFirstTimeProposal({ rows, marks, onMark, fieldJobs, customJobs, disabled, guest, onEditJobs, onQuestions, onCreate }: MarkControls & {
-  fieldJobs: number; customJobs: number;
+export function RiskFirstTimeProposal({ rows, marks, onMark, fieldJobs, customJobs, disabled, guest, siteName, onEditJobs, onQuestions, onCreate }: MarkControls & {
+  fieldJobs: number; customJobs: number; siteName?: string;
   rows: PreviewRow[]; guest?: boolean; onEditJobs: () => void; onQuestions: () => void; onCreate: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -72,6 +72,7 @@ export function RiskFirstTimeProposal({ rows, marks, onMark, fieldJobs, customJo
       initiallyOpen={i < 3 || category.rows.some(row => marks[row.key] === "present" || marks[row.key] === "removed")}
       marks={marks} onMark={onMark} disabled={disabled} />)}
     {!canCreate && <p className={f.sub} role="status">{rows.length ? "하나 이상 남겨 주세요." : "제안할 위험이 없어요. 일을 고치거나 질문으로 확인해 주세요."}</p>}
+    {!guest && siteName?.trim() && <p className={f.sub}>{siteName.trim()}에 저장해요</p>}
     <button type="button" className={f.primary} onClick={onCreate} disabled={disabled || !canCreate}>{guest ? "평가표 초안 보기" : "평가표 만들기"}</button>
     <button type="button" className={f.skip} onClick={onQuestions} disabled={disabled}>질문으로 하나씩 확인하기</button>
   </div>;

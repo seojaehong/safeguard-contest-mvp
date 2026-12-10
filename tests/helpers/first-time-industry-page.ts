@@ -33,7 +33,7 @@ function MemberFlow() {
     ? readCarry(sessionStorage, Date.now(), () => true) ?? undefined : undefined);
   return open
     // #noexit = onExit 없이 업종판을 그린다(「이전」 버튼이 없어야 한다)
-    ? createElement(RiskFirstTimeFlow, { ...fixture, resume, onExit: fixture.industries && location.hash !== "#noexit" ? () => { setResume(undefined); setOpen(false); } : undefined })
+    ? createElement(RiskFirstTimeFlow, { ...fixture, siteName: "합성 현장", resume, onExit: fixture.industries && location.hash !== "#noexit" ? () => { setResume(undefined); setOpen(false); } : undefined })
     : createElement("button", { type: "button", onClick: () => setOpen(true) }, "처음 만들어요");
 }
 async function renderPage() {

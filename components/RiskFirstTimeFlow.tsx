@@ -55,9 +55,9 @@ function HarmDetails({ jobs, mode, initial, disabled, onConfirm }: {
   });
   return <div>
     <p className={f.question}>어느 일에서요?</p>
-    <p className={f.sub}>일 이름을 눌러 {mode === "yes" ? "위험이 있는" : "위험이 없는"} 항목만 골라 주세요. 확인하지 않은 항목은 현장에서 확인해요.</p>
+    <p className={f.sub}>일 이름을 눌러 {mode === "yes" ? "위험이 있는" : "위험이 없는"} 것에 체크해 주세요. 체크하지 않은 것은 현장에서 확인해요.</p>
     {jobs.map(job => <details className={f.detailJob} key={job.name}>
-      <summary>{job.name} · {job.rowCount}개</summary>
+      <summary>{job.name} · {job.rowCount}개{(checked => checked ? ` · ${job.items.length}칸 중 ${checked}칸 체크함` : "")(job.items.filter(item => item.keys.every(key => leaves[key] === mode)).length)}</summary>
       {job.items.map(({ keys, text }) => {
         const saved = leaves[keys[0]];
         const uniform = keys.every(key => leaves[key] === saved);
@@ -73,8 +73,8 @@ function HarmDetails({ jobs, mode, initial, disabled, onConfirm }: {
 
 type DraftRow = { job: string; hazard: string; controlMeasure: string; needsCheck: boolean };
 type FlowProps = { industries?: IndustryOption[]; busy: boolean; onExit?: () => void } & (
-  | { guest: true; resume?: never; resumeSiteName?: never; scope?: never; api?: never; onCreated?: never }
-  | { guest?: false; resume?: FirstTimeAnswers; resumeSiteName?: string; scope: Scope; api: Api; onCreated: (cycleId: string, summary: string, next: "fix" | "results" | "finish") => Promise<void> }
+  | { guest: true; siteName?: never; resume?: never; scope?: never; api?: never; onCreated?: never }
+  | { guest?: false; siteName?: string; resume?: FirstTimeAnswers; scope: Scope; api: Api; onCreated: (cycleId: string, summary: string, next: "fix" | "results" | "finish") => Promise<void> }
 );
 
 async function guestApi<T>(method: string, action: string, body?: unknown): Promise<T> {
@@ -89,7 +89,8 @@ async function guestApi<T>(method: string, action: string, body?: unknown): Prom
   return result;
 }
 
-export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreated, industries, onExit, resume, resumeSiteName }: FlowProps) {
+export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy, onCreated, industries, onExit, resume }: FlowProps) {
+  const saveSiteName = guest ? undefined : siteName?.trim();
   const [step, setStep] = useState<Step>(resume ? "proposal" : guest || industries ? "business" : "biz");
   const [draftRows, setDraftRows] = useState<DraftRow[] | null>(null);
   const backFromBusiness = () => guest || industries || (resume && onExit) ? onExit?.() : setStep("biz");
@@ -111,6 +112,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
   const [presence, setPresence] = useState<Record<string, Presence>>(resume?.presence ?? {});
   const [chooseKind, setChooseKind] = useState(false);
   const [detailMode, setDetailMode] = useState<DetailPresence | null>(null);
+  const [emptyDetailNotice, setEmptyDetailNotice] = useState<string | null>(null);
   const [questionPath, setQuestionPath] = useState([{ index: 0, review: false }]);
   const { index: qIndex, review } = questionPath[questionPath.length - 1];
   // 「있어요」를 누른 뒤 「어느 일에서요?」를 고르는 중인 묶음
@@ -274,6 +276,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
   const create = () =>
     guarded(async () => {
       if (!business) return;
+      setEmptyDetailNotice(null);
       // Long questions send only explicitly confirmed leaves. Deferred rows stay in
       // the local answers for navigation and remain omitted in the existing wire format.
       const submitted = questions[0]?.jobs
@@ -300,6 +303,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     });
 
   const goBack = () => {
+    setEmptyDetailNotice(null);
     if (chooseKind) setChooseKind(false);
     else if (detailMode) setDetailMode(null);
     else if (picking) setPicking(null);
@@ -320,7 +324,10 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
     const index = questions.findIndex((q, i) => i >= start && !isAnswered(q));
     return index < 0 ? questions.length : index;
   };
-  const goToQuestion = (index: number, review = false) => setQuestionPath(path => [...path, { index, review }]);
+  const goToQuestion = (index: number, review = false) => {
+    setEmptyDetailNotice(null);
+    setQuestionPath(path => [...path, { index, review }]);
+  };
   const advance = () => goToQuestion(nextUnanswered(qIndex + 1));
 
   const marks: Record<string, ProposalMark> = {};
@@ -355,6 +362,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
   };
   const answer = (p: Presence) => {
     if (!current) return;
+    setEmptyDetailNotice(null);
     if (current.jobs && p !== "unknown") {
       setDetailMode(p);
       return;
@@ -475,10 +483,9 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
         <>
           {showResumeNotice && <div className={styles.bar}>
             <p className={styles.notice} role="status">비회원으로 고른 내용을 이어서 열었어요.</p>
-            {resumeSiteName && <p className={styles.muted}>저장할 사업장: {resumeSiteName}</p>}
             {onExit && <button type="button" onClick={onExit} disabled={disabled}>처음 화면으로</button>}
           </div>}
-          <RiskFirstTimeProposal rows={rows} marks={marks} onMark={onMark} fieldJobs={fieldJobs} customJobs={selection.customJob ? 1 : 0} disabled={disabled} guest={guest}
+          <RiskFirstTimeProposal rows={rows} marks={marks} onMark={onMark} fieldJobs={fieldJobs} customJobs={selection.customJob ? 1 : 0} disabled={disabled} guest={guest} siteName={saveSiteName}
             onEditJobs={editJobs} onQuestions={() => { setQuestionPath([{ index: nextUnanswered(0), review: false }]); setStep("presence"); }}
             onCreate={() => earlier ? setChooseKind(true) : void create()} />
         </>
@@ -496,6 +503,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
             </span></>}
           </div>
 
+          {emptyDetailNotice && !chooseKind && <p className={styles.notice} role="status">고른 것이 없어 현장 확인으로 둘게요: ‘{emptyDetailNotice}’</p>}
           {current && !picking && !detailMode && !chooseKind ? (
             <div>
               <p className={f.question}>{current.text}</p>
@@ -511,7 +519,9 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
                   </button>
                 ))}
               </div>
+              {industries && saveSiteName && <p className={f.sub}>{saveSiteName}에 저장해요</p>}
               {industries ? <button type="button" className={f.skip} disabled={disabled} onClick={() => {
+                setEmptyDetailNotice(null);
                 if (earlier) setChooseKind(true);
                 else void create();
               }}>{guest ? "남은 질문은 모르겠어요로 두고 초안 보기" : "남은 질문은 모르겠어요로 두고 바로 만들기"}</button> :
@@ -524,6 +534,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
           {current?.jobs && detailMode && <HarmDetails key={current.group} jobs={current.jobs} mode={detailMode}
             initial={leaves} disabled={disabled} onConfirm={selected => {
               saveAnswer({ presence: detailMode, leaves: selected });
+              if (!Object.keys(selected).length) setEmptyDetailNotice(current.text);
               setDetailMode(null);
             }} />}
 
@@ -578,11 +589,12 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
                 <div>
                   <p className={f.sub}>이 사업장은 전에 위험성평가를 한 적이 있어요. 이번 평가의 종류를 골라 주세요.</p>
                   <div className={styles.bar}>
-                    <button type="button" aria-pressed={kind === "regular"} onClick={() => setKind("regular")} disabled={disabled}>정기 평가</button>
-                    <button type="button" aria-pressed={kind === "ad_hoc"} onClick={() => setKind("ad_hoc")} disabled={disabled}>수시 평가(작업·설비가 바뀌었을 때)</button>
+                    <button type="button" aria-pressed={kind === "regular"} onClick={() => { setEmptyDetailNotice(null); setKind("regular"); }} disabled={disabled}>정기 평가</button>
+                    <button type="button" aria-pressed={kind === "ad_hoc"} onClick={() => { setEmptyDetailNotice(null); setKind("ad_hoc"); }} disabled={disabled}>수시 평가(작업·설비가 바뀌었을 때)</button>
                   </div>
                 </div>
               ) : null}
+              {saveSiteName && <p className={f.sub}>{saveSiteName}에 저장해요</p>}
               <button type="button" className={f.primary} onClick={() => create()} disabled={disabled || (!industries && rows.length === 0)} data-testid="first-time-create">{guest ? "평가표 초안 보기" : "평가표 만들기"}</button>
             </div>
           ) : null}
@@ -615,6 +627,7 @@ export function RiskFirstTimeFlow({ guest, scope, api = guestApi, busy, onCreate
       {done ? (
         <div className={f.flow} data-industries={industries ? true : undefined} data-testid="first-time-done">
           <p className={f.doneTitle}>평가표 초안이 생겼어요</p>
+          {saveSiteName && <p className={f.sub}>{saveSiteName}에 저장했어요</p>}
           <p className={f.sub}>
             위험 {done.rowCount}개{!industries && done.needsCheck ? ` · 가게에서 확인할 것 ${done.needsCheck}개` : ""}{done.excluded ? ` · 없다고 답한 것 ${done.excluded}개` : ""}
           </p>
