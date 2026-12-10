@@ -44,6 +44,21 @@ function rows(order: string[]) {
 }
 
 describe("짝별 낱말 바꾸기", () => {
+  it("바꾼 뒤 낱말이 같은 업종의 다른 개념과 같으면 그 개념과 한 질문으로 묻는다(같은 문구 두 번 금지)", () => {
+    const natural = { ...item("C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING"), agent: { code: "STRUCTURE", label: "구조물·적재물" } };
+    const byProc = new Map([["T1", [item("C-X"), natural]], ["T3", [item("C-X")]]]);
+    const draft = buildFirstTimeDraft({ business: def.id, jobs: ["T1", "T3"], presence: {} }, byProc,
+      { ...def, jobs: ["T1", "T3"].map(id => ({ id, label: id, procCodes: [id] })) });
+    const groups = new Map<string, Set<string>>();
+    for (const r of draft.rows) groups.set(r.question.group, (groups.get(r.question.group) ?? new Set()).add(r.question.text));
+    // 질문 문구 하나 = 묶음 하나
+    const texts = [...groups.values()].flatMap(s => [...s]);
+    expect(new Set(texts).size).toBe(texts.length);
+    const t1 = draft.rows.filter(r => r.jobId === "T1");
+    expect(t1[0].question.group).toBe(t1[1].question.group);
+    expect(t1[0].question.group).toBe("C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING");
+  });
+
   it.each([[["T1", "T2", "T3", "T4"]], [["T3", "T2", "T1", "T4"]]])("순서 %j 와 관계없이 바꾼 짝은 바꾼 낱말로, 나머지는 라이브러리 낱말로 묻는다", (order) => {
     const q = Object.fromEntries(rows(order).map(r => [r.jobId, r.question]));
     expect(q.T1.text).toBe("운반·적재·하역 · 구조물·적재물 · 무너짐·붕괴 위험");
@@ -59,6 +74,17 @@ describe("짝별 낱말 바꾸기", () => {
     const q = Object.fromEntries(r.map(x => [x.jobId, x.question]));
     expect(q.T5.text).toBe("굴착면·지반 · 무너짐·붕괴 위험");
     expect(q.T5.group).not.toBe(q.T3.group);
+  });
+
+  it("질문이 40개를 넘어 재해별로 묶을 때도 바꾼 재해 코드로 묶는다", async () => {
+    const { firstTimePreview } = await import("@/lib/risk-v0/first-time/assessment");
+    const filler = Array.from({ length: 45 }, (_, i) => ({ ...item(`C-F${i}`), harm: { code: "ELECTRIC", label: "감전" } }));
+    const suggest = async (proc: string) => proc === "T4" ? [item("C-Y"), ...filler] : [];
+    const readIndustry = async () => ({ id: "90001", jobs: [{ id: "T4", label: "T4", procCodes: ["T4"] }] });
+    const preview = await firstTimePreview({ answers: { business: "90001", jobs: [] }, suggest, readIndustry });
+    const row = preview.rows.find(r => r.key === "T4:C-Y")!;
+    expect(row.harmLabel).toBe("감전");
+    expect(row.harmCode).toBe("ELECTRIC");
   });
 
   it("재해를 바꾸면 재해유형 칸도 바뀐다", () => {

@@ -4,6 +4,7 @@ import { MAX_CONCEPT_QUESTIONS } from "./questions";
 import { restaurantDefinition, type ReadFirstTimeIndustry } from "@/lib/risk-v0/first-time/industries";
 import type { HazardSuggestion } from "@/lib/risk-v0/hazard-suggest";
 import { koshaIndustry, koshaSuggestions, withKoshaJobs, type FirstTimeSuggestion } from "./kosha-industries";
+import { resolveFit } from "./fit";
 import {
   buildFirstTimeDraft,
   FirstTimeInputError,
@@ -76,10 +77,17 @@ function previewOf(
 ) {
   const offered = draft.rows.filter(r => !r.placeholder);
   const long = new Set(offered.map(r => r.question.group)).size > MAX_CONCEPT_QUESTIONS;
+  // 행 열쇠(공정:개념)별 재해 코드 — 검수에서 짝의 재해를 바꿨으면 바꾼 코드로 묶는다(재해유형 칸과 같은 값)
   const harmCodes = new Map<string, string | null>();
   if (long) {
-    for (const items of byProc.values()) {
-      for (const item of items) if (item.source !== "safeclaw_taxonomy") harmCodes.set(item.id, item.harm?.code ?? null);
+    for (const job of definition.jobs) {
+      for (const proc of job.procCodes) {
+        for (const item of byProc.get(proc) ?? []) {
+          if (item.source === "safeclaw_taxonomy") continue;
+          const key = `${job.id}:${item.id}`;
+          if (!harmCodes.has(key)) harmCodes.set(key, resolveFit(definition, job.id, item).item.harm?.code ?? null);
+        }
+      }
     }
   }
   const jobLabel = new Map(definition.jobs.map(j => [j.id, j.displayLabel ?? j.label]));
@@ -91,7 +99,7 @@ function previewOf(
     rows: offered.map(r => ({
       key: `${r.jobId}:${r.conceptId}`, job: long ? r.fields.process ?? "" : jobLabel.get(r.jobId) ?? "",
       group: r.question.group, question: r.question.text, hazard: r.fields.hazard ?? "", controlMeasure: r.fields.controlMeasure ?? "",
-      ...(long ? { jobId: r.jobId, harmCode: harmCodes.get(r.conceptId) ?? null, harmLabel: r.fields.accidentType ?? "" } : {})
+      ...(long ? { jobId: r.jobId, harmCode: harmCodes.get(`${r.jobId}:${r.conceptId}`) ?? null, harmLabel: r.fields.accidentType ?? "" } : {})
     }))
   };
 }

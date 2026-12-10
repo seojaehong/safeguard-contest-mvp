@@ -66,7 +66,7 @@ export type DraftRow = {
   pendingFit?: true;
   /** 고른 일에 준비된 질문이 없어 넣은 「현장 확인 필요」 행 — 질문으로 묻지 않는다 */
   placeholder?: boolean;
-  /** 화면 질문 묶음 — 여러 일에 같은 위험이면 한 번만 묻는다. 맞는 문장은 개념 ID, 바꾼 문장은 `harm:<위험 이름>`. 자리 행은 "" */
+  /** 화면 질문 묶음 — 여러 일에 같은 위험이면 한 번만 묻는다. 맞는 문장은 개념 ID(검수에서 낱말을 바꾼 짝은 바뀐 낱말로 만든 `C-재해-원인물-작업`), 바꾼 문장은 `harm:<위험 이름>`. 자리 행은 "" */
   question: { group: string; text: string };
   fields: Partial<Record<LedgerField, string>>;
   origin: FirstTimeOrigin;
@@ -148,14 +148,14 @@ export function buildFirstTimeDraft(
       .filter((entry) => entry.useSentence)
       .map(({ item }) => item.harm?.label ?? "그 밖의")]);
     let offeredInJob = 0;
-    for (const { item, useSentence, reviewed, termsKey } of candidates) {
+    for (const { item, useSentence, reviewed, questionGroup } of candidates) {
       if (seen.has(item.id)) continue;
       seen.add(item.id);
       const unfit = !useSentence;
       const harmLabel = item.harm?.label ?? "그 밖의";
       const question = restaurant
         ? (unfit ? { group: `harm:${harmLabel}`, text: `${harmLabel} 위험` } : { group: item.id, text: item.hazard })
-        : { group: termsKey ? `${item.id}~${termsKey}` : item.id, text: conceptQuestion(item) };
+        : { group: questionGroup ?? item.id, text: conceptQuestion(item) };
       if (unfit && restaurant) {
         if (seenGeneric.has(harmLabel)) continue;
         seenGeneric.add(harmLabel);
