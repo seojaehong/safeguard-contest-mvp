@@ -25,22 +25,25 @@ function fakeClient(tables: Record<string, Array<Record<string, unknown>>>, call
 }
 
 const industries = [
+  { sclsf_cd: "50108", sclsf_nm: "특수화물운수업", unit_cd: null },
   { sclsf_cd: "50107", sclsf_nm: "기타화물운수업", unit_cd: "P00175" },
   { sclsf_cd: "50106", sclsf_nm: "구역화물운수업", unit_cd: null }
 ];
 const processes = [
+  { id: 3, parent_kind: "sclsf", parent_cd: "50108", proc_cd: "T05301", name: "예약/검사", seq: 1 },
+  { id: 4, parent_kind: "sclsf", parent_cd: "50108", proc_cd: "T05302", name: "적기/적재", seq: 2 },
   { id: 1, parent_kind: "unit", parent_cd: "P00175", proc_cd: "T05295", name: "집화", seq: 1 },
   { id: 2, parent_kind: "unit", parent_cd: "P00175", proc_cd: "T05296", name: "간선수송(1차)", seq: 2 }
 ];
 
 describe("운영 조회기 — 공정 빌려 쓰기", () => {
-  it("50106 을 읽으면 KRAS 는 50107 로 조회하고 일 목록이 비지 않는다(업종 코드는 50106 그대로)", async () => {
+  it("50106 을 읽으면 KRAS 는 50108 로 조회하고 일 목록이 비지 않는다(업종 코드는 50106 그대로)", async () => {
     const calls: Call[] = [];
     const reader = supabaseHazardSuggestionReader(fakeClient({ kras_industries: industries, kras_processes: processes }, calls));
     const def = await reader.firstTimeIndustry!("50106");
-    expect(calls.find(c => c.table === "kras_industries" && c.op === "eq")?.args).toEqual(["sclsf_cd", "50107"]);
+    expect(calls.find(c => c.table === "kras_industries" && c.op === "eq")?.args).toEqual(["sclsf_cd", "50108"]);
     expect(def).toBeDefined();
-    expect(def!.jobs.map(job => job.id)).toEqual(["T05295", "T05296"]);
+    expect(def!.jobs.map(job => job.id)).toEqual(["T05301", "T05302"]);
     expect(def!.id).toBe("50106");
   });
 

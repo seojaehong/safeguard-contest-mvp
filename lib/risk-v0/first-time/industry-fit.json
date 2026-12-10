@@ -14581,7 +14581,19 @@
             "verified_at": "2026-11-25"
           }
         ],
-        "severity": 4
+        "severity": 4,
+        "task": {
+          "code": "INSPECTION",
+          "label": "검사·측정"
+        },
+        "agent": {
+          "code": "ELECTRICAL",
+          "label": "전기설비"
+        },
+        "harm": {
+          "code": "ELECTRIC",
+          "label": "감전"
+        }
       },
       "human": {
         "decision": "new",
@@ -31916,7 +31928,15 @@
             "paragraph": "제2항",
             "verified_at": "2026-11-25"
           }
-        ]
+        ],
+        "task": {
+          "code": "MATERIAL_HANDLING",
+          "label": "운반·적재·하역"
+        },
+        "agent": {
+          "code": "HEAVY_LOAD",
+          "label": "중량물"
+        }
       },
       "human": {
         "decision": "new",
@@ -249120,7 +249140,16 @@
             "paragraph": null,
             "verified_at": "2026-11-25"
           }
-        ]
+        ],
+        "task": null,
+        "agent": {
+          "code": "WORK_ORG",
+          "label": "업무 조직·작업량"
+        },
+        "harm": {
+          "code": "FATIGUE",
+          "label": "과로·작업시간"
+        }
       },
       "human": {
         "decision": "new",
@@ -253688,7 +253717,12 @@
             "paragraph": "제2항",
             "verified_at": "2026-11-25"
           }
-        ]
+        ],
+        "task": null,
+        "agent": {
+          "code": "MACHINE",
+          "label": "기계설비(일반)"
+        }
       },
       "human": {
         "decision": "new",
@@ -276114,7 +276148,8 @@
             "paragraph": "제1항",
             "verified_at": "2026-11-25"
           }
-        ]
+        ],
+        "task": null
       },
       "human": {
         "decision": "new",
@@ -278275,7 +278310,8 @@
             "paragraph": "제1항",
             "verified_at": "2026-11-25"
           }
-        ]
+        ],
+        "task": null
       },
       "human": {
         "decision": "new",
@@ -347752,7 +347788,12 @@
             "paragraph": "제1항",
             "verified_at": "2026-11-25"
           }
-        ]
+        ],
+        "task": {
+          "code": "ASSEMBLY",
+          "label": "조립·설치·해체"
+        },
+        "agent": null
       },
       "human": {
         "decision": "new",
@@ -352042,7 +352083,12 @@
             "paragraph": "제1항",
             "verified_at": "2026-11-25"
           }
-        ]
+        ],
+        "task": {
+          "code": "ASSEMBLY",
+          "label": "조립·설치·해체"
+        },
+        "agent": null
       },
       "human": {
         "decision": "new",
@@ -353436,7 +353482,12 @@
             "paragraph": "제1항",
             "verified_at": "2026-11-25"
           }
-        ]
+        ],
+        "task": {
+          "code": "ASSEMBLY",
+          "label": "조립·설치·해체"
+        },
+        "agent": null
       },
       "human": {
         "decision": "new",
@@ -443831,7 +443882,11 @@
             "paragraph": "제2항",
             "verified_at": "2026-11-25"
           }
-        ]
+        ],
+        "agent": {
+          "code": "STRUCTURE",
+          "label": "구조물·적재물"
+        }
       },
       "human": {
         "decision": "new",
@@ -449834,7 +449889,11 @@
             "paragraph": "제2항",
             "verified_at": "2026-11-25"
           }
-        ]
+        ],
+        "agent": {
+          "code": "STRUCTURE",
+          "label": "구조물·적재물"
+        }
       },
       "human": {
         "decision": "new",
@@ -456524,7 +456583,11 @@
             "paragraph": "제2항",
             "verified_at": "2026-11-25"
           }
-        ]
+        ],
+        "agent": {
+          "code": "STRUCTURE",
+          "label": "구조물·적재물"
+        }
       },
       "human": {
         "decision": "new",

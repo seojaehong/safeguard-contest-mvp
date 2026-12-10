@@ -1,5 +1,5 @@
 {
-  "version": "kosha-industries-2026-12-10a",
+  "version": "kosha-industries-2026-12-10b",
   "note": "KOSHA 기술지침·기술지원규정·교육자료 근거, 두 모델 초안·판정 + 사람 검수(261209). 문장은 원문을 옮기지 않고 다시 썼다. 법 근거는 비워 둔다(가이드 번호는 출처일 뿐 조문이 아니다).",
   "industries": [
     {
@@ -1762,6 +1762,54 @@
                 "승강장 담당자의 확인 신호가 없으면 정지 상태를 유지한다"
               ],
               "severity": 4,
+              "source": "안전보건 실무길잡이 56 철도궤도 및 삭도운수업"
+            },
+            {
+              "concept": "C-COLLISION-VEHICLE-OPERATION",
+              "harmCode": "COLLISION",
+              "harmLabel": "부딪힘·충돌",
+              "hazard": "운행 요원이 승강장에서 열차형 놀이기구의 진입을 유도하다 앞칸에 치일 위험",
+              "measures": [
+                "차량이 지나가는 범위 밖에 유도 위치를 지정한다",
+                "유도 요원이 지정 위치에서 무전으로 진입 신호를 보낸 뒤에만 진입을 허용한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 56 철도궤도 및 삭도운수업"
+            },
+            {
+              "concept": "C-FALL_HEIGHT-OPENING_ROOF-OPERATION",
+              "harmCode": "FALL_HEIGHT",
+              "harmLabel": "떨어짐(추락)",
+              "hazard": "운행 요원이 선로에 떨어진 분실물을 회수하다 높은 승강장 끝에서 발을 헛디뎌 추락할 위험",
+              "measures": [
+                "승강장 끝에서 선로로 바로 내려가는 행동을 금지한다",
+                "분실물은 운행을 멈춘 뒤 지정 계단으로 내려가 회수한다"
+              ],
+              "severity": 4,
+              "source": "안전보건 실무길잡이 56 철도궤도 및 삭도운수업"
+            },
+            {
+              "concept": "C-CAUGHT_IN-PERSON-CUSTOMER_SERVICE",
+              "harmCode": "CAUGHT_IN",
+              "harmLabel": "끼임·말림",
+              "hazard": "운행 요원이 하차를 안내하다 탑승객이 밀어 닫는 객차 문과 문틀 사이에 손가락이 끼일 위험",
+              "measures": [
+                "손가락이 들어가는 문틈에 끼임 방지대를 설치한다",
+                "승하차 때는 운행 요원이 손잡이를 잡고 직접 문을 여닫도록 한다"
+              ],
+              "severity": 3,
+              "source": "안전보건 실무길잡이 56 철도궤도 및 삭도운수업"
+            },
+            {
+              "concept": "C-SLIP_TRIP-STAIR_FLOOR-OPERATION",
+              "harmCode": "SLIP_TRIP",
+              "harmLabel": "넘어짐(미끄러짐·걸림)",
+              "hazard": "운행 요원이 첫 운행 전 객차에 올라 좌석을 점검하다 물기 묻은 발판에 미끄러져 넘어질 위험",
+              "measures": [
+                "승차 발판에 미끄럼 방지재를 부착한다",
+                "점검에 들어가기 전 발판에 고인 물을 제거한다"
+              ],
+              "severity": 2,
               "source": "안전보건 실무길잡이 56 철도궤도 및 삭도운수업"
             }
           ]

@@ -21,8 +21,8 @@ function words(text: string): string[] {
 
 const RESTAURANT_IDS = ["korean", "chinese", "other"] as const;
 const accidentAlternatives = new Map<string, string[]>([
-  ["21823", ["21902", "21816"]],
-  ["50105", ["50107"]]
+  ["21823", ["21816"]],
+  ["50105", ["50110"]]
 ]);
 const ksicIndustries = new Map(Object.entries(ksicMap.map));
 

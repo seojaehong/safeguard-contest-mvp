@@ -9,12 +9,12 @@ const rows = [
   { sclsf_cd: "90001", sclsf_nm: "합성 서비스업", unit_cd: "P00001" },
   { sclsf_cd: "C00005", sclsf_nm: "합성 건설업", unit_cd: "P00010" },
   { sclsf_cd: "99998", sclsf_nm: "빈 업종", unit_cd: null },
-  { sclsf_cd: "50107", sclsf_nm: "기타화물운수업", unit_cd: null },
+  { sclsf_cd: "50108", sclsf_nm: "특수화물운수업", unit_cd: null },
   { sclsf_cd: "10301", sclsf_nm: "석회석광업", unit_cd: "P00001" },
   { sclsf_cd: "10309", sclsf_nm: "쇄석채취업", unit_cd: "P00020" }
 ];
 const processes = [
-  { parent_kind: "sclsf", parent_cd: "50107", proc_cd: "T05295", seq: 1, name: "집화" },
+  { parent_kind: "sclsf", parent_cd: "50108", proc_cd: "T05301", seq: 1, name: "예약/검사" },
   { parent_kind: "unit", parent_cd: "P00020", proc_cd: "T00020", seq: 1, name: "쇄석" },
   { parent_kind: "unit", parent_cd: "P00001", proc_cd: "T00001", seq: 1, name: "접수" },
   { parent_kind: "sclsf", parent_cd: "90001", proc_cd: "T00002", seq: 2, name: "이용자의 신청을 접수하고 처리 결과를 전달하는 일" },
@@ -37,7 +37,7 @@ describe("first-time KRAS catalog", () => {
   });
 
   it.each([
-    ["50106", "50107", "T05295"], ["50109", "50107", "T05295"], ["10301", "10309", "T00020"]
+    ["50106", "50108", "T05301"], ["50109", "50108", "T05301"], ["10301", "10309", "T00020"]
   ])("%s keeps its identity and uses %s jobs, reviewed hazards and question count", async (business, source, job) => {
     const option = industryOptions.find(row => row.id === business);
     const donor = industryOptions.find(row => row.id === source);
