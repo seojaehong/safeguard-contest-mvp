@@ -12,27 +12,6 @@ export type Question = { group: string; text: string; items: QuestionItem[]; job
 /** keys = 「어느 일에서요?」에서 고른 행 열쇠(「있어요」일 때만) */
 export type GroupAnswer = { presence: Presence; keys?: string[]; leaves?: Record<string, "yes" | "no"> };
 
-export function initialDetailLeaves(question: Question, mode: "yes" | "no"): Record<string, "yes" | "no"> {
-  return detailInitialLeaves(question, mode, {});
-}
-
-export function detailInitialLeaves(
-  question: Question, mode: "yes" | "no", presence: Readonly<Record<string, Presence | undefined>>,
-): Record<string, "yes" | "no"> {
-  const keys = question.jobs?.flatMap(job => job.items.flatMap(item => item.keys)) ?? [];
-  const startOver = keys.every(key => presence[key] !== undefined && presence[key] !== mode);
-  const leaves: Record<string, "yes" | "no"> = {};
-  for (const key of keys) {
-    const value = startOver ? mode : presence[key] ?? mode;
-    if (value !== "unknown") leaves[key] = value;
-  }
-  return leaves;
-}
-
-export function skipDetailStep(question: Question): boolean {
-  return (question.jobs ?? []).reduce((count, job) => count + job.items.length, 0) <= 1;
-}
-
 export function groupQuestions(rows: readonly QuestionRow[]): Question[] {
   const byGroup = new Map<string, Question>();
   for (const r of rows) {

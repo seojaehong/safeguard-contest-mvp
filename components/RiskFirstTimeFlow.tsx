@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { saveCarry, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/carry";
 import { FIRST_TIME_BUSINESSES, FIRST_TIME_JOBS, GUEST_JOB_LIMIT_MESSAGE, GUEST_MAX_JOBS } from "@/lib/risk-v0/first-time/choices";
-import { detailInitialLeaves, planQuestions, presenceFromGroupAnswers, skipDetailStep, type GroupAnswer, type Presence, type Question } from "@/lib/risk-v0/first-time/questions";
+import { planQuestions, presenceFromGroupAnswers, type GroupAnswer, type Presence, type Question } from "@/lib/risk-v0/first-time/questions";
 import { initialProposalJobs, type PreviewRow, type ProposalMark } from "@/lib/risk-v0/first-time/proposal";
 import { RiskFirstTimeProposal } from "./RiskFirstTimeProposal";
 import { IndustryPicker, JobPicker } from "./RiskFirstTimeIndustryPicker";
@@ -41,10 +41,10 @@ function questionChoice(question: Question, presence: Record<string, Presence>):
 type DetailPresence = "yes" | "no";
 
 function HarmDetails({ jobs, mode, initial, disabled, onConfirm }: {
-  jobs: NonNullable<Question["jobs"]>; mode: DetailPresence; initial: NonNullable<GroupAnswer["leaves"]>; disabled: boolean;
+  jobs: NonNullable<Question["jobs"]>; mode: DetailPresence; initial?: GroupAnswer["leaves"]; disabled: boolean;
   onConfirm: (leaves: NonNullable<GroupAnswer["leaves"]>) => void;
 }) {
-  const [leaves, setLeaves] = useState(initial);
+  const [leaves, setLeaves] = useState(initial ?? {});
   const toggle = (keys: string[], checked: boolean) => setLeaves(previous => {
     const next = { ...previous };
     for (const key of keys) {
@@ -55,9 +55,9 @@ function HarmDetails({ jobs, mode, initial, disabled, onConfirm }: {
   });
   return <div>
     <p className={f.question}>어느 일에서요?</p>
-    <p className={f.sub}>위험이 {mode === "yes" ? "있는" : "없는"} 일만 남기고, 아닌 것은 체크를 풀어 주세요. 체크를 푼 것은 현장에서 확인해요.</p>
+    <p className={f.sub}>일 이름을 눌러 {mode === "yes" ? "위험이 있는" : "위험이 없는"} 것에 체크해 주세요. 체크하지 않은 것은 현장에서 확인해요.</p>
     {jobs.map(job => <details className={f.detailJob} key={job.items[0]?.keys[0] ?? job.name}>
-      <summary>{job.name} · {job.rowCount}개 · 체크 {job.items.filter(item => item.keys.every(key => leaves[key] === mode)).length}/{job.items.length}</summary>
+      <summary>{job.name} · {job.rowCount}개{(checked => checked ? ` · ${checked}칸 체크함` : "")(job.items.filter(item => item.keys.every(key => leaves[key] === mode)).length)}</summary>
       {job.items.map(({ keys, text }) => {
         const saved = leaves[keys[0]];
         const uniform = keys.every(key => leaves[key] === saved);
@@ -344,6 +344,11 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
   });
   const offeredJobs = new Set(rows?.map(row => row.key.split(":", 1)[0]));
   const fieldJobs = jobs.filter(id => !offeredJobs.has(id)).length;
+  const leaves: Record<string, DetailPresence> = {};
+  for (const item of current?.items ?? []) {
+    const value = presence[item.key];
+    if (value === "yes" || value === "no") leaves[item.key] = value;
+  }
   const currentChoice = current && questionChoice(current, presence);
   const saveAnswer = (value: GroupAnswer) => {
     if (!current) return;
@@ -359,15 +364,14 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
     if (!current) return;
     setEmptyDetailNotice(null);
     if (current.jobs && p !== "unknown") {
-      if (skipDetailStep(current)) saveAnswer({ presence: p, leaves: detailInitialLeaves(current, p, presence) });
-      else setDetailMode(p);
+      setDetailMode(p);
       return;
     }
     if (p === "yes" && current.items.length > 1) {
       setPicking(current.items.filter(item => presence[item.key] !== "no").map(item => item.key));
       return;
     }
-    saveAnswer({ presence: p });
+    saveAnswer({ presence: p, leaves: current.jobs ? leaves : undefined });
   };
   const confirmPick = () => {
     if (!current || !picking) return;
@@ -499,7 +503,7 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
             </span></>}
           </div>
 
-          {emptyDetailNotice && !chooseKind && <p className={styles.notice} role="status">‘{emptyDetailNotice}’는 고른 것이 없어 현장 확인으로 둘게요</p>}
+          {emptyDetailNotice && !chooseKind && <p className={styles.notice} role="status">고른 것이 없어 현장 확인으로 둘게요: ‘{emptyDetailNotice}’</p>}
           {current && !picking && !detailMode && !chooseKind ? (
             <div>
               <p className={f.question}>{current.text}</p>
@@ -528,9 +532,9 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
           ) : null}
 
           {current?.jobs && detailMode && <HarmDetails key={current.group} jobs={current.jobs} mode={detailMode}
-            initial={detailInitialLeaves(current, detailMode, presence)} disabled={disabled} onConfirm={selected => {
+            initial={leaves} disabled={disabled} onConfirm={selected => {
               saveAnswer({ presence: detailMode, leaves: selected });
-              if (!Object.keys(selected).length) setEmptyDetailNotice(current.text);
+              if (!Object.values(selected).includes(detailMode)) setEmptyDetailNotice(current.text);
               setDetailMode(null);
             }} />}
 
