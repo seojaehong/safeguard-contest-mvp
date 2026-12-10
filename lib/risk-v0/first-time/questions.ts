@@ -12,6 +12,20 @@ export type Question = { group: string; text: string; items: QuestionItem[]; job
 /** keys = 「어느 일에서요?」에서 고른 행 열쇠(「있어요」일 때만) */
 export type GroupAnswer = { presence: Presence; keys?: string[]; leaves?: Record<string, "yes" | "no"> };
 
+export function initialDetailLeaves(question: Question, mode: "yes" | "no"): Record<string, "yes" | "no"> {
+  const leaves: Record<string, "yes" | "no"> = {};
+  for (const job of question.jobs ?? []) {
+    for (const item of job.items) {
+      for (const key of item.keys) leaves[key] = mode;
+    }
+  }
+  return leaves;
+}
+
+export function skipDetailStep(question: Question): boolean {
+  return (question.jobs ?? []).reduce((count, job) => count + job.items.length, 0) <= 1;
+}
+
 export function groupQuestions(rows: readonly QuestionRow[]): Question[] {
   const byGroup = new Map<string, Question>();
   for (const r of rows) {

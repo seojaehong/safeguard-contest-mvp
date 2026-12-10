@@ -328,5 +328,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "처음 만들어요 업종 목록 데이터의 질문 수를 빌린 공정 기준으로 맞춘다(화면 표시 변화 없음). 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-08"
+  },
+  {
+    "sourceIdentity": "7b6e9f43ee627afa5ea62f97d20fdc8afd16a818e3536b0418fa316cd73815c6",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처음 만들어요 상세 선택과 저장 사업장 표시는 개별 Chromium 흐름으로 확인했고 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-10"
   }
 ]

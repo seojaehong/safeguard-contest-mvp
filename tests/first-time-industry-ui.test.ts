@@ -307,7 +307,7 @@ describe("처음 만들어요 업종 선택 화면", () => {
           presence: { [jobs[0].id + ":C-X"]: "yes", [jobs[1].id + ":C-X"]: "no" } } }]);
     } finally { await page.close(); }
   }, 45000);
-  it("묶음을 다시 열어 있거나 없는 위험만 확인하고 나머지는 현장 확인으로 남긴다", async () => {
+  it("묶음을 다시 열어 답을 바꾸면 이전 선택을 섞지 않고, 남긴 위험만 답하고 나머지는 현장 확인으로 남긴다", async () => {
     const page = await harness.browser.newPage({ viewport: { width: 390, height: 844 } });
     const requests: Record<string, unknown>[] = [];
     const job = jobs[0];
@@ -334,15 +334,21 @@ describe("처음 만들어요 업종 선택 화면", () => {
         expect(await page.locator("summary").allTextContents()).toEqual([`${job.label} · 43개`]);
         await page.locator("summary").click();
         expect(await page.getByRole("checkbox").count()).toBe(41);
-        await page.getByRole("checkbox", { name: `${rows[i].hazard} · 2개 항목`, exact: true }).check();
+        // 처음엔 모두 체크된 채 열린다 — 고른 한 칸만 남기고 나머지는 풀어 현장 확인으로 둔다
+        const target = `${rows[i].hazard} · 2개 항목`;
+        expect(await page.getByRole("checkbox", { checked: true }).count()).toBe(41);
+        for (const box of await page.getByRole("checkbox").all()) {
+          if ((await box.getAttribute("aria-label")) !== target && !(await box.evaluate((el, t) => (el.closest("label")?.textContent ?? "").startsWith(t), target))) await box.uncheck();
+        }
+        expect(await page.getByRole("checkbox", { checked: true }).count()).toBe(1);
         await button("다음 질문").click();
       }
-      await page.getByText("답을 보류해 현장에서 확인할 위험 39개", { exact: true }).waitFor();
+      await page.getByText("답을 보류해 현장에서 확인할 위험 41개", { exact: true }).waitFor();
       await button("평가표 만들기").click();
       await page.getByTestId("first-time-done").waitFor();
       expect(requests).toEqual([{ organizationId: "org", siteId: "site", answers: {
         business: "90101", jobs: [job.id, jobs[1].id], presence: {
-          [rows[0].key]: "yes", [duplicates[0].key]: "yes", [rows[1].key]: "no", [duplicates[1].key]: "no"
+          [rows[1].key]: "no", [duplicates[1].key]: "no"
         }
       } }]);
     } finally { await page.close(); }

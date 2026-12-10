@@ -894,8 +894,9 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   });
 
   const pickingFirstTime = Boolean((industries || startedWithCarry) && entryChoice === "new" && activeStep === "start");
-  const firstTimeFlow = entryChoice === "new" ? <RiskFirstTimeFlow industries={industries} key={`${scope.organizationId}:${scope.siteId}`} scope={scope} resume={resume}
-    resumeSiteName={resume && (orgs?.flatMap((o) => o.sites).length ?? 0) > 1 ? orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name : undefined}
+  const siteName = orgs?.find(o => o.id === scope.organizationId)?.sites.find(s => s.id === scope.siteId)?.name;
+  const firstTimeFlow = entryChoice === "new" ? <RiskFirstTimeFlow industries={industries} key={`${scope.organizationId}:${scope.siteId}`} scope={scope} resume={resume} siteName={siteName}
+    resumeSiteName={resume && (orgs?.flatMap((o) => o.sites).length ?? 0) > 1 ? siteName : undefined}
     api={(method, path, body) => call(method, path, body)} busy={Boolean(busy)} onCreated={openFirstTimeCycle} onExit={() => setEntryChoice(null)} /> : null;
 
   return (
