@@ -1,5 +1,5 @@
 {
-  "version": "kosha-industries-2026-12-09c",
+  "version": "kosha-industries-2026-12-10a",
   "note": "KOSHA 기술지침·기술지원규정·교육자료 근거, 두 모델 초안·판정 + 사람 검수(261209). 문장은 원문을 옮기지 않고 다시 썼다. 법 근거는 비워 둔다(가이드 번호는 출처일 뿐 조문이 아니다).",
   "industries": [
     {
@@ -239,7 +239,7 @@
           ],
           "hazards": [
             {
-              "concept": "C-FIRE_EXPLOSION-HOT_SURFACE-GENERAL",
+              "concept": "K-FIRE_EXPLOSION-21902-06",
               "harmCode": "FIRE_EXPLOSION",
               "harmLabel": "화재·폭발",
               "hazard": "마그네슘을 용융하다 천장에 맺힌 물이나 새어 든 빗물이 용탕에 떨어져 폭발할 위험",
@@ -272,7 +272,7 @@
           ],
           "hazards": [
             {
-              "concept": "C-BURN-HOT_SURFACE-CHEM_HANDLING",
+              "concept": "K-BURN-21902-02",
               "harmCode": "BURN",
               "harmLabel": "화상(고온·저온 접촉)",
               "hazard": "사형 주조를 위해 래들로 마그네슘 용탕을 퍼내다 남은 수분 때문에 금속이 튀어 화상을 입을 위험",
@@ -434,7 +434,7 @@
           ],
           "hazards": [
             {
-              "concept": "C-MSD-HEAVY_LOAD-MATERIAL_HANDLING",
+              "concept": "K-MSD-50003-02",
               "harmCode": "MSD",
               "harmLabel": "근골격계 부담",
               "hazard": "약 20kg 수하물을 벨트로더에 탑재하다 부적절한 자세와 무리한 동작으로 허리를 다칠 위험",
@@ -660,7 +660,7 @@
           ],
           "hazards": [
             {
-              "concept": "C-MSD-HEAVY_LOAD-MATERIAL_HANDLING",
+              "concept": "K-MSD-50004-02",
               "harmCode": "MSD",
               "harmLabel": "근골격계 부담",
               "hazard": "약 20kg 수하물을 벨트로더에 탑재하다 부적절한 자세와 무리한 동작으로 허리를 다칠 위험",
@@ -1135,7 +1135,7 @@
           ],
           "hazards": [
             {
-              "concept": "C-ELECTRIC-ELECTRICAL-MAINTENANCE",
+              "concept": "K-ELECTRIC-30001-03",
               "harmCode": "ELECTRIC",
               "harmLabel": "감전",
               "hazard": "전압이 걸린 선로 가까이에서 점검하다 몸이나 공구가 충전부에 닿아 감전될 위험",
@@ -1339,7 +1339,7 @@
           ],
           "hazards": [
             {
-              "concept": "C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING",
+              "concept": "K-CHEMICAL-90504-03",
               "harmCode": "CHEMICAL",
               "harmLabel": "화학물질 노출(중독·피부)",
               "hazard": "드라이클리닝 기계에서 옷을 꺼내다 석유계 용제 증기를 들이마셔 어지럼증이 생길 위험",
@@ -1654,7 +1654,7 @@
           ],
           "hazards": [
             {
-              "concept": "C-ELECTRIC-ELECTRICAL-ASSEMBLY",
+              "concept": "K-ELECTRIC-90716-02",
               "harmCode": "ELECTRIC",
               "harmLabel": "감전",
               "hazard": "행사 종료 후 무대 전기설비를 철거하다 작업자가 전기가 흐르는 부분에 닿아 감전될 위험",

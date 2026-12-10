@@ -347334,7 +347334,26 @@
           "표시 작업대에서 세척 잔류물을 제거하고 환기한다",
           "인화성 증기가 사라진 것을 확인한 뒤 화기를 허용한다"
         ],
-        "legalBasis": []
+        "legalBasis": [
+          {
+            "law": "산업안전보건기준에 관한 규칙",
+            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제232조",
+            "item": null,
+            "title": "폭발 또는 화재 등의 예방",
+            "article": "제232조",
+            "paragraph": "제1항",
+            "verified_at": "2026-11-25"
+          },
+          {
+            "law": "산업안전보건기준에 관한 규칙",
+            "url": "https://www.law.go.kr/법령/산업안전보건기준에관한규칙/제239조",
+            "item": null,
+            "title": "위험물 등이 있는 장소에서 화기 등의 사용 금지",
+            "article": "제239조",
+            "paragraph": null,
+            "verified_at": "2026-11-25"
+          }
+        ]
       },
       "human": {
         "decision": "new",
