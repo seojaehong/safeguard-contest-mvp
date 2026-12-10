@@ -37,13 +37,13 @@ describe("조회한 업종 추천", () => {
 
   const machinery = { industry: "그 외 기타 일반목적용 기계 제조업", restaurant: false };
   it.each([
-    ["49301", ["50106"]], ["29199", ["21831"]], ["35300", ["30003"]], ["41221", []]
+    ["49301", ["50106"]], ["29199", ["21831"]], ["35300", ["30003"]], ["41221", []], ["20132", ["20901", "20902"]]
   ] as const)("고용 코드 %s의 대응 업종만 추천한다", (ksicCode, expected) => {
     expect(ids({ industry: null, restaurant: false, ksicCode })).toEqual(expected);
   });
 
   it.each([
-    ["21823", ["21902", "21816"]], ["50105", ["50107"]]
+    ["21823", ["21816"]], ["50105", ["50110"]]
   ] as const)("산재 코드 %s의 대체 업종이 고용 대응표보다 앞선다", (industryCode, expected) => {
     expect(ids({ ...machinery, industryCode, ksicCode: "29199" })).toEqual(expected);
   });
@@ -69,8 +69,8 @@ describe("조회한 업종 추천", () => {
   });
 
   it("고용 코드 없이 이름만 음식점이어도 산재 대체표가 먼저다", () => {
-    expect(ids({ industry: "한식 일반 음식점업", restaurant: true, industryCode: "50105" })).toEqual(["50107"]);
-    expect(ids({ industry: "한식 일반 음식점업", restaurant: true, industryCode: "21823" })).toEqual(["21902", "21816"]);
+    expect(ids({ industry: "한식 일반 음식점업", restaurant: true, industryCode: "50105" })).toEqual(["50110"]);
+    expect(ids({ industry: "한식 일반 음식점업", restaurant: true, industryCode: "21823" })).toEqual(["21816"]);
     expect(ids({ industry: "한식 일반 음식점업", restaurant: true, ksicCode: "56111", industryCode: "21823" })[0]).toBe("korean");
   });
 
