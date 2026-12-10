@@ -894,9 +894,12 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   });
 
   const pickingFirstTime = Boolean((industries || startedWithCarry) && entryChoice === "new" && activeStep === "start");
-  const siteName = orgs?.find(o => o.id === scope.organizationId)?.sites.find(s => s.id === scope.siteId)?.name;
-  const firstTimeFlow = entryChoice === "new" ? <RiskFirstTimeFlow industries={industries} key={`${scope.organizationId}:${scope.siteId}`} scope={scope} resume={resume} siteName={siteName}
-    resumeSiteName={resume && (orgs?.flatMap((o) => o.sites).length ?? 0) > 1 ? siteName : undefined}
+  const organization = orgs?.find(o => o.id === scope.organizationId);
+  const siteName = organization?.sites.find(s => s.id === scope.siteId)?.name.trim();
+  const sharedSiteName = siteName && orgs?.some(o => o.sites.some(s =>
+    (o.id !== scope.organizationId || s.id !== scope.siteId) && s.name.trim() === siteName));
+  const saveSiteName = sharedSiteName && organization?.name ? `${organization.name} · ${siteName}` : siteName;
+  const firstTimeFlow = entryChoice === "new" ? <RiskFirstTimeFlow industries={industries} key={`${scope.organizationId}:${scope.siteId}`} scope={scope} resume={resume} siteName={saveSiteName}
     api={(method, path, body) => call(method, path, body)} busy={Boolean(busy)} onCreated={openFirstTimeCycle} onExit={() => setEntryChoice(null)} /> : null;
 
   return (

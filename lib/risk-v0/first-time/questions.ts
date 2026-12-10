@@ -13,11 +13,18 @@ export type Question = { group: string; text: string; items: QuestionItem[]; job
 export type GroupAnswer = { presence: Presence; keys?: string[]; leaves?: Record<string, "yes" | "no"> };
 
 export function initialDetailLeaves(question: Question, mode: "yes" | "no"): Record<string, "yes" | "no"> {
+  return detailInitialLeaves(question, mode, {});
+}
+
+export function detailInitialLeaves(
+  question: Question, mode: "yes" | "no", presence: Readonly<Record<string, Presence | undefined>>,
+): Record<string, "yes" | "no"> {
+  const keys = question.jobs?.flatMap(job => job.items.flatMap(item => item.keys)) ?? [];
+  const startOver = keys.every(key => presence[key] !== undefined && presence[key] !== mode);
   const leaves: Record<string, "yes" | "no"> = {};
-  for (const job of question.jobs ?? []) {
-    for (const item of job.items) {
-      for (const key of item.keys) leaves[key] = mode;
-    }
+  for (const key of keys) {
+    const value = startOver ? mode : presence[key] ?? mode;
+    if (value !== "unknown") leaves[key] = value;
   }
   return leaves;
 }

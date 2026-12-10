@@ -331,7 +331,7 @@ describe("처음 만들어요 업종 선택 화면", () => {
         if (i) await page.getByTestId("first-time-review").getByRole("button").click();
         await button(direction).click();
         expect(await page.getByRole("checkbox").count()).toBe(0);
-        expect(await page.locator("summary").allTextContents()).toEqual([`${job.label} · 43개`]);
+        expect(await page.locator("summary").allTextContents()).toEqual([`${job.label} · 43개 · 체크 41/41`]);
         await page.locator("summary").click();
         expect(await page.getByRole("checkbox").count()).toBe(41);
         // 처음엔 모두 체크된 채 열린다 — 고른 한 칸만 남기고 나머지는 풀어 현장 확인으로 둔다
@@ -343,6 +343,13 @@ describe("처음 만들어요 업종 선택 화면", () => {
         expect(await page.getByRole("checkbox", { checked: true }).count()).toBe(1);
         await button("다음 질문").click();
       }
+      // 같은 답으로 다시 열면 남긴 한 칸만 체크된 채로 돌아온다(풀었던 칸을 다시 채우지 않는다)
+      await page.getByTestId("first-time-review").getByRole("button").click();
+      await button("없어요").click();
+      expect(await page.locator("summary").allTextContents()).toEqual([`${job.label} · 43개 · 체크 1/41`]);
+      await page.locator("summary").click();
+      expect(await page.getByRole("checkbox", { checked: true }).count()).toBe(1);
+      await button("다음 질문").click();
       await page.getByText("답을 보류해 현장에서 확인할 위험 41개", { exact: true }).waitFor();
       await button("평가표 만들기").click();
       await page.getByTestId("first-time-done").waitFor();

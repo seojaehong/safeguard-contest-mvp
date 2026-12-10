@@ -334,5 +334,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "처음 만들어요 상세 선택과 저장 사업장 표시는 개별 Chromium 흐름으로 확인했고 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-10"
+  },
+  {
+    "sourceIdentity": "091ccde2f8ede30c0273303412137ddaf7acecda6b985326f2272c6b2db90231",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처음 만들어요의 행별 답 복원, 체크 수와 저장 사업장 표시를 변경했다. 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-10"
   }
 ]
