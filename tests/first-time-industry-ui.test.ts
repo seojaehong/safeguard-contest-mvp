@@ -327,35 +327,27 @@ describe("처음 만들어요 업종 선택 화면", () => {
       await page.getByRole("checkbox", { name: jobs[1].label, exact: true }).check();
       await button("다음").click();
       await button("질문으로 하나씩 확인하기").click();
+      // 아무것도 체크하지 않고 넘기면 현장 확인으로 둔다고 알리고, 다음 이동에서 안내를 지운다
+      const notice = page.getByText(/^고른 것이 없어 현장 확인으로 둘게요: ‘/);
+      await button("있어요").click();
+      await button("다음 질문").click();
+      await notice.waitFor();
       for (const [i, direction] of ["있어요", "없어요"].entries()) {
-        if (i) await page.getByTestId("first-time-review").getByRole("button").click();
+        await page.getByTestId("first-time-review").getByRole("button").click();
+        expect(await notice.count()).toBe(0);
         await button(direction).click();
         expect(await page.getByRole("checkbox").count()).toBe(0);
         expect(await page.locator("summary").allTextContents()).toEqual([`${job.label} · 43개`]);
         await page.locator("summary").click();
         expect(await page.getByRole("checkbox").count()).toBe(41);
         await page.getByRole("checkbox", { name: `${rows[i].hazard} · 2개 항목`, exact: true }).check();
-        expect(await page.locator("summary").allTextContents()).toEqual([`${job.label} · 43개 · 1칸 체크함`]);
+        expect(await page.locator("summary").allTextContents()).toEqual([`${job.label} · 43개 · 41칸 중 1칸 체크함`]);
         await button("다음 질문").click();
       }
-      // 체크를 모두 풀고 넘기면 현장 확인으로 둔다고 알리고, 다음 이동에서 안내를 지운다
-      const notice = page.getByText(/^고른 것이 없어 현장 확인으로 둘게요/);
-      await page.getByTestId("first-time-review").getByRole("button").click();
-      await button("있어요").click();
-      await page.locator("summary").click();
-      await page.getByRole("checkbox", { name: `${rows[0].hazard} · 2개 항목`, exact: true }).uncheck();
-      await button("다음 질문").click();
-      await notice.waitFor();
-      await page.getByTestId("first-time-review").getByRole("button").click();
-      expect(await notice.count()).toBe(0);
-      await button("있어요").click();
-      await page.locator("summary").click();
-      await page.getByRole("checkbox", { name: `${rows[0].hazard} · 2개 항목`, exact: true }).check();
-      await button("다음 질문").click();
-      expect(await notice.count()).toBe(0);
       await page.getByText("답을 보류해 현장에서 확인할 위험 39개", { exact: true }).waitFor();
       await button("평가표 만들기").click();
       await page.getByTestId("first-time-done").waitFor();
+      expect(await page.getByText("합성 현장에 저장했어요", { exact: true }).count()).toBe(1);
       expect(requests).toEqual([{ organizationId: "org", siteId: "site", answers: {
         business: "90101", jobs: [job.id, jobs[1].id], presence: {
           [rows[0].key]: "yes", [duplicates[0].key]: "yes", [rows[1].key]: "no", [duplicates[1].key]: "no"

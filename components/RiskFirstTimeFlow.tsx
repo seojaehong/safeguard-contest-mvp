@@ -56,8 +56,8 @@ function HarmDetails({ jobs, mode, initial, disabled, onConfirm }: {
   return <div>
     <p className={f.question}>어느 일에서요?</p>
     <p className={f.sub}>일 이름을 눌러 {mode === "yes" ? "위험이 있는" : "위험이 없는"} 것에 체크해 주세요. 체크하지 않은 것은 현장에서 확인해요.</p>
-    {jobs.map(job => <details className={f.detailJob} key={job.items[0]?.keys[0] ?? job.name}>
-      <summary>{job.name} · {job.rowCount}개{(checked => checked ? ` · ${checked}칸 체크함` : "")(job.items.filter(item => item.keys.every(key => leaves[key] === mode)).length)}</summary>
+    {jobs.map(job => <details className={f.detailJob} key={job.name}>
+      <summary>{job.name} · {job.rowCount}개{(checked => checked ? ` · ${job.items.length}칸 중 ${checked}칸 체크함` : "")(job.items.filter(item => item.keys.every(key => leaves[key] === mode)).length)}</summary>
       {job.items.map(({ keys, text }) => {
         const saved = leaves[keys[0]];
         const uniform = keys.every(key => leaves[key] === saved);
@@ -534,7 +534,7 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
           {current?.jobs && detailMode && <HarmDetails key={current.group} jobs={current.jobs} mode={detailMode}
             initial={leaves} disabled={disabled} onConfirm={selected => {
               saveAnswer({ presence: detailMode, leaves: selected });
-              if (!Object.values(selected).includes(detailMode)) setEmptyDetailNotice(current.text);
+              if (!Object.keys(selected).length) setEmptyDetailNotice(current.text);
               setDetailMode(null);
             }} />}
 
@@ -589,8 +589,8 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
                 <div>
                   <p className={f.sub}>이 사업장은 전에 위험성평가를 한 적이 있어요. 이번 평가의 종류를 골라 주세요.</p>
                   <div className={styles.bar}>
-                    <button type="button" aria-pressed={kind === "regular"} onClick={() => setKind("regular")} disabled={disabled}>정기 평가</button>
-                    <button type="button" aria-pressed={kind === "ad_hoc"} onClick={() => setKind("ad_hoc")} disabled={disabled}>수시 평가(작업·설비가 바뀌었을 때)</button>
+                    <button type="button" aria-pressed={kind === "regular"} onClick={() => { setEmptyDetailNotice(null); setKind("regular"); }} disabled={disabled}>정기 평가</button>
+                    <button type="button" aria-pressed={kind === "ad_hoc"} onClick={() => { setEmptyDetailNotice(null); setKind("ad_hoc"); }} disabled={disabled}>수시 평가(작업·설비가 바뀌었을 때)</button>
                   </div>
                 </div>
               ) : null}

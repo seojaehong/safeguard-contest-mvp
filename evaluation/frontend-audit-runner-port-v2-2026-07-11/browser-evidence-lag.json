@@ -330,15 +330,9 @@
     "recordedAt": "2026-12-08"
   },
   {
-    "sourceIdentity": "7b6e9f43ee627afa5ea62f97d20fdc8afd16a818e3536b0418fa316cd73815c6",
+    "sourceIdentity": "43114e133c36ffa04bfb866ca57d938a92b5bb455c212c9677daa94d7dfc4078",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "처음 만들어요 상세 선택과 저장 사업장 표시는 개별 Chromium 흐름으로 확인했고 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
-    "recordedAt": "2026-12-10"
-  },
-  {
-    "sourceIdentity": "091ccde2f8ede30c0273303412137ddaf7acecda6b985326f2272c6b2db90231",
-    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "처음 만들어요의 행별 답 복원, 체크 수와 저장 사업장 표시를 변경했다. 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "reason": "처음 만들어요: 빈 선택 안내·일 줄 체크 칸 수·저장 사업장 표시를 추가했다(처음 체크 상태는 main 과 같다). 바뀐 화면은 tests/first-time-industry-ui.test.ts 의 Chromium 흐름으로 확인하고, 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-10"
   }
 ]

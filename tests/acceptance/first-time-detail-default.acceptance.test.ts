@@ -48,6 +48,16 @@ const simple: Question = {
 const modes = ["yes", "no"] as const;
 
 describe("상세 질문의 답을 행별 결과로 풀기", () => {
+  it.each(modes)("공유 체크칸 하나를 풀면 그 칸의 행들만 빠진다 (%s)", (mode) => {
+    const leaves = { "row-c": mode, "row-d": mode };
+
+    expect(
+      presenceFromGroupAnswers([detailed], {
+        [detailed.group]: { presence: mode, leaves },
+      }),
+    ).toStrictEqual({ "row-c": mode, "row-d": mode });
+  });
+
   it.each(modes)("모든 체크를 풀면 그 질문의 행이 결과에서 빠진다 (%s)", (mode) => {
     expect(
       presenceFromGroupAnswers([detailed], {
