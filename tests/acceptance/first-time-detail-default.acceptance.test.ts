@@ -48,6 +48,14 @@ const simple: Question = {
 const modes = ["yes", "no"] as const;
 
 describe("상세 질문의 답을 행별 결과로 풀기", () => {
+  it("없어요로 확정해도 선택에 남은 있음 값은 그 행에 그대로 저장한다", () => {
+    expect(
+      presenceFromGroupAnswers([detailed], {
+        [detailed.group]: { presence: "no", leaves: { "row-a": "yes", "row-c": "no" } },
+      }),
+    ).toStrictEqual({ "row-a": "yes", "row-c": "no" });
+  });
+
   it.each(modes)("공유 체크칸 하나를 풀면 그 칸의 행들만 빠진다 (%s)", (mode) => {
     const leaves = { "row-c": mode, "row-d": mode };
 

@@ -257,6 +257,17 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     await expect.poll(() => state.previews.length).toBe(1);
   });
 
+  it.each<[string, (typeof org)[], string]>([
+    ["한 사업장", [org], "합성 현장에 저장해요"],
+    ["다른 조직에 같은 이름", [org, { id: "org2", name: "다른 조직", sites: [{ id: "site2", name: " 합성 현장 " }] }], "합성 조직 · 합성 현장에 저장해요"],
+    ["조직 이름이 공백", [{ ...org, name: "   " }, { id: "org2", name: "다른 조직", sites: [{ id: "site2", name: "합성 현장" }] }], "합성 현장에 저장해요"],
+  ])("이어 연 제안본에 저장할 사업장을 보인다(%s)", async (_label, organizations, text) => {
+    await open({ organizations });
+    await proposal();
+    expect(await page.getByText(text, { exact: true }).count()).toBe(1);
+    expect(await page.getByText("저장할 사업장:").count()).toBe(0);
+  });
+
   it("허용되지 않은 업종이면 키를 지우고 시작 화면을 연다", async () => {
     const state = await open({ saved: { ...answers, business: "not-allowed" } });
     await start().waitFor();

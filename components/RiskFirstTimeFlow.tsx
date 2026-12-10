@@ -72,9 +72,9 @@ function HarmDetails({ jobs, mode, initial, disabled, onConfirm }: {
 }
 
 type DraftRow = { job: string; hazard: string; controlMeasure: string; needsCheck: boolean };
-type FlowProps = { industries?: IndustryOption[]; siteName?: string; busy: boolean; onExit?: () => void } & (
-  | { guest: true; resume?: never; scope?: never; api?: never; onCreated?: never }
-  | { guest?: false; resume?: FirstTimeAnswers; scope: Scope; api: Api; onCreated: (cycleId: string, summary: string, next: "fix" | "results" | "finish") => Promise<void> }
+type FlowProps = { industries?: IndustryOption[]; busy: boolean; onExit?: () => void } & (
+  | { guest: true; siteName?: never; resume?: never; scope?: never; api?: never; onCreated?: never }
+  | { guest?: false; siteName?: string; resume?: FirstTimeAnswers; scope: Scope; api: Api; onCreated: (cycleId: string, summary: string, next: "fix" | "results" | "finish") => Promise<void> }
 );
 
 async function guestApi<T>(method: string, action: string, body?: unknown): Promise<T> {

@@ -330,7 +330,7 @@
     "recordedAt": "2026-12-08"
   },
   {
-    "sourceIdentity": "43114e133c36ffa04bfb866ca57d938a92b5bb455c212c9677daa94d7dfc4078",
+    "sourceIdentity": "3865babe139214e1633934fd15245e27edb8b1c0863c675be9e2b1b4dd02c3e5",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "처음 만들어요: 빈 선택 안내·일 줄 체크 칸 수·저장 사업장 표시를 추가했다(처음 체크 상태는 main 과 같다). 바뀐 화면은 tests/first-time-industry-ui.test.ts 의 Chromium 흐름으로 확인하고, 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-10"
