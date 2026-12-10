@@ -4,7 +4,8 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, it } from "vitest";
-import repro from "@/evaluation/first-time-all-industries/repro-all.json";
+// 판정 대기열은 12월 6일 전수 재현(KRAS 공정만, 카탈로그 K 공정 이전)으로 만들었다 — 그 원본에 고정한다
+import repro from "@/evaluation/first-time-all-industries/fit-baselines/repro-all-20261206.json";
 
 const dir = "evaluation/first-time-all-industries";
 const catalog = "lib/risk-v0/first-time/industry-fit.json";

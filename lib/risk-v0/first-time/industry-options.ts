@@ -1,12 +1,5 @@
 import catalog from "./industry-options.json";
-import { processIndustryCode } from "./industry-borrow";
 
-const counts = new Map(catalog.map(option => [option.id, option.questionCount]));
-
-export const industryOptions = catalog.map(option => {
-  const source = processIndustryCode(option.id);
-  if (source === option.id) return option;
-  const questionCount = counts.get(source);
-  if (questionCount === undefined) throw new Error(`공정을 빌려올 업종이 목록에 없습니다(${source})`);
-  return { ...option, questionCount };
-});
+// 질문 수는 업종마다 전수 재현(evaluation/first-time-all-industries/repro-*.json)에서 잰 값이다.
+// 공정을 빌려 쓰는 업종도 자기 값을 쓴다 — 공급 업종 고유의 K 공정은 따라가지 않아 수가 다르다.
+export const industryOptions = catalog;

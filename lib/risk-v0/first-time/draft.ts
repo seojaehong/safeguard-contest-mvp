@@ -148,14 +148,14 @@ export function buildFirstTimeDraft(
       .filter((entry) => entry.useSentence)
       .map(({ item }) => item.harm?.label ?? "그 밖의")]);
     let offeredInJob = 0;
-    for (const { item, useSentence, reviewed } of candidates) {
+    for (const { item, useSentence, reviewed, termsKey } of candidates) {
       if (seen.has(item.id)) continue;
       seen.add(item.id);
       const unfit = !useSentence;
       const harmLabel = item.harm?.label ?? "그 밖의";
       const question = restaurant
         ? (unfit ? { group: `harm:${harmLabel}`, text: `${harmLabel} 위험` } : { group: item.id, text: item.hazard })
-        : { group: item.id, text: conceptQuestion(item) };
+        : { group: termsKey ? `${item.id}~${termsKey}` : item.id, text: conceptQuestion(item) };
       if (unfit && restaurant) {
         if (seenGeneric.has(harmLabel)) continue;
         seenGeneric.add(harmLabel);
