@@ -88,20 +88,22 @@ describe("buildV0WorkbookSpec", () => {
     expect([...V0_SHEET_NAMES]).toEqual(spec.sheets.map((s) => s.name));
   });
 
-  it("본표 열 key 에 hazardId·method·scaleId·acceptable 이 있고 raw 원값은 글자 그대로", () => {
+  it("본표는 번호로 시작하고 척도 ID 없이 방법·허용 여부와 원값을 보인다", () => {
     const main = sheet("3 위험성평가표");
     const keys = main.columns.map((c) => c.key);
-    for (const k of ["hazardId", "method", "scaleId", "acceptable"]) expect(keys).toContain(k);
-    const h2 = main.rows?.find((r) => r.hazardId === "H-002");
+    expect(main.columns[0].header).toBe("번호"); // PR B(261211): 척도 ID 제거·번호 열
+    expect(main.columns.map((c) => c.header)).not.toContain("척도 ID");
+    for (const k of ["method", "acceptable"]) expect(keys).toContain(k);
+    expect(main.rows?.map((r) => r[keys[0]])).toEqual([1, 2, 3]);
+    const h2 = main.rows?.[1];
     expect(h2).toBeDefined();
     const values = Object.values(h2 ?? {});
     expect(values).toContain("상");
     expect(values).toContain("높음 (6)");
-    const h3 = main.rows?.find((r) => r.hazardId === "H-003");
+    const h3 = main.rows?.[2];
     expect(Object.values(h3 ?? {})).toContain("A");
-    expect(h2?.scaleId).toBe("three_level_v1");
     expect(h2?.acceptable).toBe("허용 불가");
-    expect(main.rows?.find((r) => r.hazardId === "H-003")?.acceptable).toBe("미정");
+    expect(h3?.acceptable).toBe("미정");
   });
 
   it("유효성 목록 — 허용 여부·방법·대책 단계 4단이 본표 해당 열에 걸린다", () => {
