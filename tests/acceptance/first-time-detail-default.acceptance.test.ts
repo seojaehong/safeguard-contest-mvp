@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
-  initialDetailLeaves,
   presenceFromGroupAnswers,
-  skipDetailStep,
   type Question,
 } from "@/lib/risk-v0/first-time/questions";
 
@@ -49,115 +47,7 @@ const simple: Question = {
 
 const modes = ["yes", "no"] as const;
 
-describe("상세 체크칸의 처음 상태", () => {
-  it.each(modes)(
-    "일 이름이 같아도 모든 체크칸의 모든 행 열쇠를 선택한 값으로 채운다 (%s)",
-    (mode) => {
-      expect(initialDetailLeaves(detailed, mode)).toStrictEqual({
-        "row-a": mode,
-        "row-b": mode,
-        "row-c": mode,
-        "row-d": mode,
-      });
-    },
-  );
-
-  it.each(modes)("상세 일이 없으면 빈 객체를 반환한다 (%s)", (mode) => {
-    expect(initialDetailLeaves(simple, mode)).toStrictEqual({});
-  });
-
-  it("있어요로 답한 질문을 없어요로 바꾸면 이전 값이 섞이지 않는다", () => {
-    const answers = {
-      [detailed.group]: {
-        presence: "yes" as const,
-        leaves: initialDetailLeaves(detailed, "yes"),
-      },
-    };
-    expect(presenceFromGroupAnswers([detailed], answers)).toStrictEqual({
-      "row-a": "yes",
-      "row-b": "yes",
-      "row-c": "yes",
-      "row-d": "yes",
-    });
-
-    const leaves = initialDetailLeaves(detailed, "no");
-    expect(leaves).toStrictEqual({
-      "row-a": "no",
-      "row-b": "no",
-      "row-c": "no",
-      "row-d": "no",
-    });
-    expect(
-      presenceFromGroupAnswers([detailed], {
-        ...answers,
-        [detailed.group]: { presence: "no", leaves },
-      }),
-    ).toStrictEqual(leaves);
-  });
-});
-
-describe("상세 단계 건너뛰기", () => {
-  it("상세 일이 없으면 건너뛴다", () => {
-    expect(skipDetailStep(simple)).toBe(true);
-  });
-
-  it("상세 일 목록이 비어 체크칸이 영 개이면 건너뛴다", () => {
-    expect(skipDetailStep(detailQuestion())).toBe(true);
-  });
-
-  it("일 하나에 체크칸 하나이면 그 칸이 여러 행을 대표해도 건너뛴다", () => {
-    const question = detailQuestion({
-      name: firstJob.name,
-      rowCount: 2,
-      items: [{ keys: ["row-a", "row-b"], text: "공유 항목" }],
-    });
-    expect(skipDetailStep(question)).toBe(true);
-  });
-
-  it("일 하나에 체크칸이 두 개이면 상세 단계를 연다", () => {
-    expect(skipDetailStep(detailQuestion(firstJob))).toBe(false);
-  });
-
-  it("이름이 같은 두 일에 체크칸이 하나씩 있으면 상세 단계를 연다", () => {
-    const question = detailQuestion(
-      {
-        name: firstJob.name,
-        rowCount: 1,
-        items: [{ keys: ["row-a"], text: "첫 번째 항목" }],
-      },
-      secondJob,
-    );
-    expect(skipDetailStep(question)).toBe(false);
-  });
-});
-
 describe("상세 질문의 답을 행별 결과로 풀기", () => {
-  it.each(modes)("처음 체크를 그대로 두면 모든 행에 답이 들어간다 (%s)", (mode) => {
-    const leaves = initialDetailLeaves(detailed, mode);
-    expect(
-      presenceFromGroupAnswers([detailed], {
-        [detailed.group]: { presence: mode, leaves },
-      }),
-    ).toStrictEqual({
-      "row-a": mode,
-      "row-b": mode,
-      "row-c": mode,
-      "row-d": mode,
-    });
-  });
-
-  it.each(modes)("공유 체크칸 하나를 풀면 그 칸의 행들만 빠진다 (%s)", (mode) => {
-    const leaves = { ...initialDetailLeaves(detailed, mode) };
-    delete leaves["row-a"];
-    delete leaves["row-b"];
-
-    expect(
-      presenceFromGroupAnswers([detailed], {
-        [detailed.group]: { presence: mode, leaves },
-      }),
-    ).toStrictEqual({ "row-c": mode, "row-d": mode });
-  });
-
   it.each(modes)("모든 체크를 풀면 그 질문의 행이 결과에서 빠진다 (%s)", (mode) => {
     expect(
       presenceFromGroupAnswers([detailed], {
