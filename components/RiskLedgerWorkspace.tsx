@@ -772,8 +772,11 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   /** 만료 기준은 요청을 보낸 시각(서명은 그 뒤에 발급되므로 앞당겨 잡는다)에서 30초를 더 뺀다 */
   function openExport(setResult: (result: ReadyDownload) => void, file: ExportDownload, summary: string, requestedAt: number) {
     const seconds = Number.isFinite(file.expiresInSeconds) ? file.expiresInSeconds : 0;
-    setResult({ url: file.url, summary, expiresAt: requestedAt + (seconds - 30) * 1000 });
-    window.location.assign(file.url);
+    const expiresAt = requestedAt + (seconds - 30) * 1000;
+    // 응답을 늦게 처리해(탭 절전 등) 이미 만료됐으면 낡은 주소로 이동하지 않고 만료 안내만 보인다
+    const expired = Date.now() >= expiresAt;
+    setResult({ url: file.url, summary, expiresAt, expired });
+    if (!expired) window.location.assign(file.url);
   }
 
   /** 다시 받기 — 만료 전이면 일반 링크 그대로. 만료됐으면 낡은 주소로 가지 않고 버튼으로 다시 만들라고 안내한다(자동 재생성은 하지 않는다) */
