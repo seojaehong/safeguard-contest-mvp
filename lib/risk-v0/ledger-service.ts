@@ -1454,8 +1454,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         store.listScales(scope, cycle.id),
         prev ? store.listAssessments(scope, prev.id) : Promise.resolve([] as AssessmentRow[]),
         prev ? store.listScales(scope, prev.id) : Promise.resolve([] as ScaleRow[]),
-        store.listBindings(scope, cycle.id),
-        prev ? store.listBindings(scope, prev.id) : Promise.resolve([])
+        broadcast ? Promise.resolve([]) : store.listBindings(scope, cycle.id),
+        prev && !broadcast ? store.listBindings(scope, prev.id) : Promise.resolve([])
       ]);
       if (!rows.length) throw new LedgerServiceError(422, "NO_ROWS", "평가 행이 없는 회차는 회의자료를 만들지 않는다");
       const toV0 = (list: AssessmentRow[], scaleRows: ScaleRow[]) => {
@@ -1463,8 +1463,9 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         return list.map((r) => ledgerRowToV0Row(r, fieldsOf(r), r.scale_id ? (keyOf.get(r.scale_id) ?? null) : null));
       };
       const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
-      // 엑셀 「번호」는 기본 서식 회차에만 붙인다 — 올린 서식 되쓰기 회차는 원본 번호 체계(PR C2 비평)
-      const numbered = { current: bindings.length === 0, prior: Boolean(prev) && prevBindings.length === 0 };
+      // 엑셀 「번호」는 두 회차가 다 기본 서식일 때만(전 회차 없으면 이번만) — 올린 서식이 섞이면 원본 번호·ID 와 섞여 「번호」 열에 ID 가 찍힌다(PR C2 비평 2). 전파본은 번호를 안 쓴다
+      const standard = !broadcast && bindings.length === 0 && (!prev || prevBindings.length === 0);
+      const numbered = { current: standard, prior: standard && Boolean(prev) };
       const snapshot = buildMeetingSnapshot({ ...meetingHead(cycle, kind, site), rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales), numbered });
 
       const artifactId = deps.newId();
