@@ -54,6 +54,13 @@ const answers: Answers = {
 
 const allowed = (id: string) => id === answers.business;
 
+/** (QA 261211 PR A2) 새 저장은 v2 행별 답 — 옛 presence 의 yes/no 는 출처 불명(legacy) 제안본, unknown 은 질문 출처 */
+function asV2(value: Answers) {
+  const { presence, ...rest } = value as Answers & { presence: Record<string, "yes" | "no" | "unknown"> };
+  return { ...rest, rowAnswers: Object.fromEntries(Object.entries(presence).map(([k, v]) =>
+    [k, v === "unknown" ? { value: v, source: "question" } : { value: v, source: "proposal", legacy: true }])) };
+}
+
 function packet(value: unknown, version = 1): string {
   return JSON.stringify({ v: version, savedAt: now, answers: value });
 }
@@ -83,9 +90,9 @@ describe("처음 만들어요 답 이어 쓰기", () => {
     expect(storage.length).toBe(1);
     expect(hasCarry(storage)).toBe(true);
     expect(JSON.parse(storage.getItem(CARRY_KEY)!)).toStrictEqual({
-      v: 1,
+      v: 2,
       savedAt: now,
-      answers,
+      answers: asV2(answers),
     });
   });
 
@@ -96,11 +103,11 @@ describe("처음 만들어요 답 이어 쓰기", () => {
 
     const expected = { ...answers, customJob: prefix };
     expect(JSON.parse(storage.getItem(CARRY_KEY)!)).toStrictEqual({
-      v: 1,
+      v: 2,
       savedAt: now,
-      answers: expected,
+      answers: asV2(expected),
     });
-    expect(readCarry(storage, now, allowed)).toStrictEqual(expected);
+    expect(readCarry(storage, now, allowed)).toStrictEqual(asV2(expected));
   });
 
   it("유효한 답도 한 번 읽으면 지우고 두 번째 읽기에는 돌려주지 않는다", () => {

@@ -1,0 +1,123 @@
+Round 3 — final behavior, starting at d2547428
+Reason: revert cumulative short-question touches after click/cancel regressions. Restore the master member create routes because an empty carried job list can still produce field-check rows.
+Kept: carry failure cleanup/retry, answerOf, normalized v2 fields, long detail and its newly checked row count, output boundary assertions.
+npx.cmd tsc --noEmit -p .
+exit 0
+
+FIRST_TIME_FIT_SNAPSHOT=D:/Users/iceam/dev/_reviews/261206_firsttime_all/kras_snapshot
+npx.cmd vitest run tests/acceptance <expanded tests/first-time* and tests/risk-v0-first-time*> tests/frontend-route-coverage.test.ts --hookTimeout=180000 --maxWorkers=3
+Test Files  34 passed (34)
+Tests  571 passed (571), 0 skipped
+Start at  22:07:37
+Duration  70.86s
+exit 0
+
+git diff -U0 b71e0e25 -- components/RiskFirstTimeProposal.tsx
+Changed guard expressions, guard notices and create button lines: 0
+git diff d2547428 --exit-code -- tests/acceptance
+exit 0
+node scripts/frontend_consistency_audit.mjs
+status=pass, pageFiles=39, componentFiles=46, coverageIssues=0, violationCount=0
+A2 final source identity: 5a7334ee0cfafdd471deb35e17db07b8677d59d5d0c56b59a2ee85fbae9b9486
+Test questions: none.
+
+Round 2 — historical results, 353a7155 / d2547428
+QA d7fdfcb6 updated the four v1 packet assertions to v2.
+tsc: exit 0; acceptance/first-time/risk-v0-first-time: 33 files, 531 passed; frontend-route-coverage: 42 passed.
+The guest carryover acceptance rerun with --hookTimeout=180000 passed 9/9.
+The second critique found the short-picker click/cancel and member empty-job-list regressions.
+
+Round 1 — historical output (includes failures later resolved by QA)
+Base f63e3c84
+npx.cmd tsc --noEmit -p .   exit 0
+
+safeclaw-a2-browser.log
+Test Files  1 passed (1)
+Tests  20 passed (20)
+Duration  37.03s (transform 57ms, setup 0ms, import 550ms, tests 36.08s, environment 0ms)
+
+safeclaw-a2-gate3.log
+Test Files  2 failed | 26 passed (28)
+Tests  4 failed | 441 passed | 1 skipped (446)
+Duration  110.07s (transform 7.30s, setup 0ms, import 32.81s, tests 177.03s, environment 3ms)
+
+safeclaw-a2-output.log
+Test Files  3 passed (3)
+Tests  32 passed (32)
+Duration  8.96s (transform 9.33s, setup 0ms, import 17.24s, tests 136ms, environment 0ms)
+
+safeclaw-a2-industry.log
+Test Files  1 passed (1)
+Tests  25 passed (25)
+Duration  32.72s (transform 162ms, setup 0ms, import 768ms, tests 31.67s, environment 0ms)
+
+Gate 3 old carry assertions (4 failures):
+ FAIL  tests/acceptance/first-time-carry.acceptance.test.ts > 처음 만들어요 답 이어 쓰기 > 공개 키와 유효기간을 사용하고 답과 저장 시각을 한 키에 기록한다
+ FAIL  tests/acceptance/first-time-carry.acceptance.test.ts > 처음 만들어요 답 이어 쓰기 > 직접 적은 일이 서른 자를 넘으면 앞 서른 자만 저장한다
+ FAIL  tests/acceptance/first-time-guest-carryover.acceptance.test.ts > 비회원 초안에서 회원 제안본으로 이어 쓰기 > 비회원 초안에서 이어서 저장하면 현재 답을 탭에 남기고 로그인 문서만 요청한다
+ FAIL  tests/acceptance/first-time-guest-carryover.acceptance.test.ts > 비회원 초안에서 회원 제안본으로 이어 쓰기 > 비회원이 일을 빼고 제안본을 다시 받으면 사라진 행의 표시를 저장하지 않는다
+
+Affected tests selected by node scripts/affected_tests.mjs f63e3c84:
+tests/acceptance/first-time-biz-in-search.acceptance.test.ts
+tests/acceptance/first-time-carry.acceptance.test.ts
+tests/acceptance/first-time-detail-default.acceptance.test.ts
+tests/acceptance/first-time-detail-presence.acceptance.test.ts
+tests/acceptance/first-time-guest-carryover.acceptance.test.ts
+tests/acceptance/first-time-proposal.acceptance.test.ts
+tests/acceptance/launch-ux-c-ui.acceptance.test.ts
+tests/affected-tests-selection.test.ts
+tests/ai-connect-design-contract.test.ts
+tests/ai-connect-production-matrix.test.ts
+tests/document-typography-production-matrix.test.ts
+tests/documents-editor-layout.test.ts
+tests/first-time-carryover-workspace.test.ts
+tests/first-time-industry-ui.test.ts
+tests/first-time-row-answers.test.ts
+tests/font-family-production-matrix.test.ts
+tests/frontend-design-contract.test.ts
+tests/isolated-next-browser-harness.test.ts
+tests/knowledge-mobile-ia-browser.test.ts
+tests/knowledge-review-inbox-browser.test.ts
+tests/mixed-typography-production-matrix.test.ts
+tests/mixed-typography-role-contract.test.ts
+tests/module-shell-design-regression.test.ts
+tests/north-star-document-ux.test.ts
+tests/ontology-typography-production-matrix.test.ts
+tests/ontology-typography-role-contract.test.ts
+tests/reports-design-remediation.test.ts
+tests/risk-v0-first-time-create.test.ts
+tests/risk-v0-proposal.test.ts
+tests/risk-v0-trial-core.test.ts
+tests/risk-v0-workflow.test.ts
+tests/share-recipient-portal-browser.test.ts
+tests/why-mobile-layout.test.ts
+tests/workflow-share-capability-browser.test.ts
+tests/workspace-layout-regression.test.ts
+tests/workspace-share-mobile-browser.test.ts
+tests/workspace-tbm-browser.test.ts
+
+Selected 37 files; final run on D: with three workers:
+FAIL  tests/documents-editor-layout.test.ts > documents editor layout
+FAIL  tests/knowledge-mobile-ia-browser.test.ts > knowledge mobile information architecture
+FAIL  tests/knowledge-review-inbox-browser.test.ts > knowledge review inbox browser
+FAIL  tests/module-shell-design-regression.test.ts > module shell design regression
+FAIL  tests/reports-design-remediation.test.ts > Reports Wave 1 browser design contract
+FAIL  tests/why-mobile-layout.test.ts > why comparison layout
+FAIL  tests/workflow-share-capability-browser.test.ts > workflow share capability browser containment
+FAIL  tests/workspace-layout-regression.test.ts > workspace layout regression
+FAIL  tests/workspace-share-mobile-browser.test.ts > workspace mobile share presentation
+FAIL  tests/documents-editor-layout.test.ts > documents editor layout > renders actual message samples and an empty permit with document-specific structured sections
+FAIL  tests/isolated-next-browser-harness.test.ts > isolated next browser harness > uses unique OS temp dist dirs, cleans them on stop, and releases the same port salt
+FAIL  tests/isolated-next-browser-harness.test.ts > isolated next browser harness > cleans the unique temp dist dir when startup never becomes ready
+FAIL  tests/isolated-next-browser-harness.test.ts > isolated next browser harness > retries with a new port when the probed port is claimed before Next starts
+FAIL  tests/knowledge-mobile-ia-browser.test.ts > knowledge mobile information architecture > enhances to one short panel with six reachable 44px tabs and no hydration errors
+FAIL  tests/acceptance/first-time-carry.acceptance.test.ts > 처음 만들어요 답 이어 쓰기 > 공개 키와 유효기간을 사용하고 답과 저장 시각을 한 키에 기록한다
+FAIL  tests/acceptance/first-time-carry.acceptance.test.ts > 처음 만들어요 답 이어 쓰기 > 직접 적은 일이 서른 자를 넘으면 앞 서른 자만 저장한다
+FAIL  tests/acceptance/first-time-guest-carryover.acceptance.test.ts > 비회원 초안에서 회원 제안본으로 이어 쓰기 > 비회원 초안에서 이어서 저장하면 현재 답을 탭에 남기고 로그인 문서만 요청한다
+FAIL  tests/acceptance/first-time-guest-carryover.acceptance.test.ts > 비회원 초안에서 회원 제안본으로 이어 쓰기 > 비회원이 일을 빼고 제안본을 다시 받으면 사라진 행의 표시를 저장하지 않는다
+Test Files  12 failed | 18 passed | 7 skipped (37)
+Tests  9 failed | 321 passed | 19 skipped (349)
+Duration  356.48s (transform 11.91s, setup 0ms, import 34.67s, tests 1018.19s, environment 4ms)
+
+Baseline f63e3c84: knowledge console error reproduced. Document message assertion passed on baseline and final-code isolated rerun; cleanup EPERM persisted.
+Protected acceptance file diff against f63e3c84: empty.

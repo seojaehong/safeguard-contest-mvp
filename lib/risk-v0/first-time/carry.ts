@@ -1,42 +1,66 @@
 import type { Presence } from "./questions";
+import type { RowAnswer, RowAnswers } from "./row-answers";
 
 export const CARRY_KEY = "safeclaw:first-time-carry";
 export const CARRY_TTL_MS = 10 * 60_000;
 
-export type FirstTimeAnswers = {
+type Selection = {
   business: string;
   jobs: string[];
   customJob?: string;
   customOnly?: boolean;
   customConcept?: string;
-  presence: Record<string, Presence>;
 };
 
-function carryAnswers({ business, jobs, customJob, customOnly, customConcept, presence }: FirstTimeAnswers): FirstTimeAnswers {
+export type FirstTimeAnswers = Selection & ({ presence: Record<string, Presence> } | { rowAnswers: RowAnswers });
+
+function selection({ business, jobs, customJob, customOnly, customConcept }: Selection): Selection {
   return {
-    business, jobs, presence,
+    business, jobs,
     ...(customJob === undefined ? {} : { customJob: [...customJob].slice(0, 30).join("") }),
     ...(customOnly === undefined ? {} : { customOnly }),
     ...(typeof customConcept === "string" && /^[\w.:-]{1,120}$/u.test(customConcept) ? { customConcept } : {}),
   };
 }
 
-export function saveCarry(storage: Pick<Storage, "setItem">, answers: FirstTimeAnswers, now: number): void {
-  storage.setItem(CARRY_KEY, JSON.stringify({ v: 1, savedAt: now, answers: carryAnswers(answers) }));
+export function carryRows(answers: FirstTimeAnswers): RowAnswers {
+  if ("rowAnswers" in answers) return answers.rowAnswers;
+  return Object.fromEntries(Object.entries(answers.presence).map(([key, value]): [string, RowAnswer] =>
+    [key, value === "unknown" ? { value, source: "question" } : { value, source: "proposal", legacy: true }]));
+}
+
+export function saveCarry(storage: Pick<Storage, "setItem" | "removeItem">, answers: FirstTimeAnswers, now: number): void {
+  clearCarry(storage);
+  storage.setItem(CARRY_KEY, JSON.stringify({ v: 2, savedAt: now,
+    answers: { ...selection(answers), rowAnswers: carryRows(answers) } }));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function isAnswers(value: unknown): value is FirstTimeAnswers {
+function isSelection(value: unknown): value is Selection & Record<string, unknown> {
   return isRecord(value) && typeof value.business === "string"
     && Array.isArray(value.jobs) && value.jobs.every(id => typeof id === "string")
     && (value.customJob === undefined || typeof value.customJob === "string")
-    && (value.customOnly === undefined || typeof value.customOnly === "boolean")
-    && isRecord(value.presence) && Object.values(value.presence).every(
-      mark => mark === "yes" || mark === "no" || mark === "unknown",
-    );
+    && (value.customOnly === undefined || typeof value.customOnly === "boolean");
+}
+
+function isPresence(value: unknown): value is Presence {
+  return value === "yes" || value === "no" || value === "unknown";
+}
+
+function readRowAnswer(answer: unknown): RowAnswer | null {
+  if (!isRecord(answer)) return null;
+  const { source, value, legacy } = answer;
+  if (source === "question" && isPresence(value) && legacy === undefined) return { source, value };
+  if (source !== "proposal") return null;
+  if (value === "unanswered" && legacy === undefined) return { source, value };
+  if (value === "yes" || value === "no") {
+    if (legacy === true) return { source, value, legacy };
+    if (legacy === undefined) return { source, value };
+  }
+  return null;
 }
 
 export function clearCarry(storage: Pick<Storage, "removeItem">): void {
@@ -55,10 +79,25 @@ export function readCarry(
   } catch {
     return null;
   }
-  if (!isRecord(packet) || packet.v !== 1 || typeof packet.savedAt !== "number"
+  if (!isRecord(packet) || typeof packet.savedAt !== "number"
     || !Number.isSafeInteger(packet.savedAt) || packet.savedAt > now || now - packet.savedAt >= CARRY_TTL_MS
-    || !isAnswers(packet.answers) || !isAllowedBusiness(packet.answers.business)) return null;
-  return carryAnswers(packet.answers);
+    || !isSelection(packet.answers) || !isAllowedBusiness(packet.answers.business)) return null;
+  const { presence, rowAnswers } = packet.answers;
+  if (packet.v === 1 && isRecord(presence)) {
+    const entries = Object.entries(presence);
+    if (entries.every((entry): entry is [string, Presence] => isPresence(entry[1])))
+      return { ...selection(packet.answers), presence: Object.fromEntries(entries) };
+  }
+  if (packet.v === 2 && isRecord(rowAnswers)) {
+    const entries: [string, RowAnswer][] = [];
+    for (const [key, rawAnswer] of Object.entries(rowAnswers)) {
+      const answer = readRowAnswer(rawAnswer);
+      if (!answer) return null;
+      entries.push([key, answer]);
+    }
+    return { ...selection(packet.answers), rowAnswers: Object.fromEntries(entries) };
+  }
+  return null;
 }
 
 export function hasCarry(storage: Pick<Storage, "getItem">): boolean {

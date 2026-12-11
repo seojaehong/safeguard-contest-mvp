@@ -378,8 +378,12 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     await button("로그인하고 이어서 저장").click();
     await page.waitForURL(origin + "/login?next=/tools/risk-ledger");
     expect(requests).toEqual([page.url()]);
-    expect(JSON.parse((await stored())!).answers).toEqual({
-      ...answers, presence: { [rows[0].key]: "no" },
+    const packet = JSON.parse((await stored())!);
+    expect(packet.v).toBe(2);
+    expect(packet.answers).toEqual({
+      business: answers.business, jobs: answers.jobs, customConcept: answers.customConcept, customJob: answers.customJob,
+      rowAnswers: Object.fromEntries(rows.map(({ key }, i) =>
+        [key, { value: i === 0 ? "no" : "unanswered", source: "proposal" }])),
     });
   });
 });

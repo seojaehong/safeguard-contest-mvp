@@ -1,4 +1,5 @@
 import { FIRST_TIME_JOBS, GUEST_JOB_LIMIT_MESSAGE } from "@/lib/risk-v0/first-time/choices";
+import { CARRY_KEY } from "@/lib/risk-v0/first-time/carry";
 import { resolve } from "node:path";
 import { chromium, type Page } from "playwright";
 import { build } from "vite";
@@ -94,12 +95,28 @@ it("비회원이 처음 만들어요를 누르면 플래그에 따라 로그인 
     expect(requests).toEqual(["/api/risk-v0/usage", "/api/risk-v0/first-time-guest/preview", "/api/risk-v0/first-time-guest/draft"]);
 
     expect(events).toEqual(["landing_view"]);
-    await page.route("**/login?**", route => route.fulfill({ contentType: "text/html", body: "<h1>Login</h1>" }));
-    await page.evaluate(() => {
-      Storage.prototype.setItem = () => { throw new DOMException("Storage is full", "QuotaExceededError"); };
-    });
-    await page.getByRole("button", { name: "로그인하고 이어서 저장" }).click();
+    const login = page.getByRole("button", { name: "로그인하고 이어서 저장" });
+    const draftUrl = page.url();
+    await page.evaluate(key => {
+      sessionStorage.setItem(key, "previous draft");
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (name, value) {
+        if (this === sessionStorage && name === key) {
+          Storage.prototype.setItem = write;
+          throw new DOMException("full", "QuotaExceededError");
+        }
+        write.call(this, name, value);
+      };
+    }, CARRY_KEY);
+    await login.click();
+    await page.getByText("답을 잠시 저장하지 못했어요. 다시 눌러 주세요.", { exact: true }).waitFor();
+    expect(page.url()).toBe(draftUrl);
+    expect(await page.evaluate(key => sessionStorage.getItem(key), CARRY_KEY)).toBeNull();
+    await page.route(origin + "/login?next=/tools/risk-ledger", route => route.fulfill({ contentType: "text/html", body: "<title>로그인</title>" }));
+    await login.click();
     await page.waitForURL(origin + "/login?next=/tools/risk-ledger");
+    const saved = await page.evaluate(key => sessionStorage.getItem(key), CARRY_KEY);
+    expect(JSON.parse(saved ?? "null")).toMatchObject({ v: 2, answers: { business: "korean", jobs: FIRST_TIME_JOBS.map(job => job.id), rowAnswers: { "cooking:C-X": { value: "yes", source: "proposal" } } } });
   });
 }, 120_000);
 

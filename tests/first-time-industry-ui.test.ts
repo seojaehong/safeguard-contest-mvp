@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { FIRST_TIME_JOBS, GUEST_JOB_LIMIT_MESSAGE, GUEST_MAX_JOBS } from "@/lib/risk-v0/first-time/choices";
+import { CARRY_KEY } from "@/lib/risk-v0/first-time/carry";
 import { build } from "vite";
 import type { Page } from "playwright";
 import { connectLocalNextBrowserHarness } from "./helpers/isolated-next-browser-harness";
@@ -298,7 +299,7 @@ describe("처음 만들어요 업종 선택 화면", () => {
       await page.getByText("어느 일에서요?", { exact: true }).waitFor();
       await page.getByRole("button", { name: jobs[1].label, exact: true }).click();
       await page.getByRole("button", { name: "다음 질문" }).click();
-      await page.getByRole("button", { name: /모르겠어요로 두고 바로 만들기/ }).click();
+      await page.getByRole("button", { name: "남은 질문 건너뛰고 바로 만들기" }).click();
       await page.getByRole("button", { name: /수시 평가/ }).click();
       await page.getByRole("button", { name: "평가표 만들기", exact: true }).click();
       await page.getByTestId("first-time-done").waitFor();
@@ -330,15 +331,23 @@ describe("처음 만들어요 업종 선택 화면", () => {
       const notice = page.getByText(/^고른 것이 없어 현장 확인으로 둘게요: ‘/);
       for (const [i, direction] of ["있어요", "없어요"].entries()) {
         if (i) await page.getByTestId("first-time-review").getByRole("button").click();
+        expect(await page.getByText("아직 답하지 않은 위험은 평가표에 남겨요.", { exact: true }).isVisible()).toBe(true);
         await button(direction).click();
+        expect(await page.getByText(`아직 답하지 않은 항목은 「${direction}」로 미리 체크했어요. 전에 고른 답은 그대로예요. 바꿀 항목을 누르고 다음 질문으로 가면 저장해요.`, { exact: true }).isVisible()).toBe(true);
         expect(await page.getByRole("checkbox").count()).toBe(0);
-        expect(await page.locator("summary").allTextContents()).toEqual([`${job.label} · 43개`]);
-        await page.getByText(`일 이름을 눌러 위험이 ${i ? "없는" : "있는"} 것에 체크해 주세요. 체크하지 않은 것은 현장에서 확인해요.`, { exact: true }).waitFor();
+        expect(await page.locator("summary").allTextContents()).toEqual([
+          i ? `${job.label} · 43개` : `${job.label} · 43개 · 41칸 중 41칸 체크함 · 새로 체크 43개`,
+        ]);
         await page.locator("summary").click();
         expect(await page.getByRole("checkbox").count()).toBe(41);
-        await page.getByRole("checkbox", { name: `${rows[i].hazard} · 2개 항목`, exact: true }).check();
-        expect(await page.locator("summary").allTextContents()).toEqual([`${job.label} · 43개 · 41칸 중 1칸 체크함`]);
+        if (!i) {
+          for (const box of (await page.getByRole("checkbox").all()).slice(1)) await box.uncheck();
+        } else {
+          await page.getByRole("checkbox", { name: new RegExp(`^${rows[i].hazard} · 2개 항목`) }).check();
+        }
+        expect(await page.locator("summary").allTextContents()).toEqual([`${job.label} · 43개 · 41칸 중 1칸 체크함${i ? "" : " · 새로 체크 2개"}`]);
         await button("다음 질문").click();
+        if (!i) expect(await page.getByTestId("first-time-review").getByText("있어요 2개 · 없어요 0개 · 현장 확인 41개", { exact: true }).isVisible()).toBe(true);
         expect(await notice.count()).toBe(0);
       }
       // 다른 답(없음)이 남아 있으면 그 행은 그대로 저장되므로 「현장 확인」 안내를 띄우지 않는다
@@ -383,6 +392,8 @@ describe("처음 만들어요 업종 선택 화면", () => {
       await button("질문으로 하나씩 확인하기").click();
       const notice = page.getByText(/^고른 것이 없어 현장 확인으로 둘게요: ‘.+’$/);
       await button("있어요").click();
+      await page.locator("summary").click();
+      for (const box of await page.getByRole("checkbox").all()) await box.uncheck();
       await button("다음 질문").click();
       await notice.waitFor();
       await page.getByTestId("first-time-review").getByRole("button").first().click();
@@ -470,13 +481,47 @@ describe("처음 만들어요 업종 선택 화면", () => {
       await page.getByRole("group", { name: financeRows[2].question }).waitFor();
       expect(await page.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("2");
       expect(await page.getByText("합성 현장에 저장해요", { exact: true }).count()).toBe(guest ? 0 : 1);
-      await page.getByRole("button", { name: /남은 질문은 모르겠어요/ }).click();
+      await page.getByRole("button", { name: /^남은 질문 건너뛰고/ }).click();
       await (guest ? page.getByRole("table", { name: "평가표 초안" }) : page.getByTestId("first-time-done")).waitFor();
       expect(requests).toHaveLength(1);
       expect(requests[0].answers).toEqual({ business: "00001", jobs: ["T00001"],
         presence: { [financeRows[0].key]: "no", [financeRows[1].key]: "yes" } });
     } finally { await page.close(); }
   });
+
+  it("짧은 질문은 없음 이외의 일을 미리 고르고 확정하면 묶음 전체를 질문 답으로 저장한다", async () => {
+    const page = await harness.browser.newPage();
+    const requests: Record<string, unknown>[] = [];
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const rows = ["접수", "정리", "점검"].map((job, i) => ({
+      ...financeRows[0], key: `T0000${i + 1}:C-0`, job,
+    }));
+    const review = page.getByTestId("first-time-review").getByRole("button");
+    try {
+      await open(page, false, requests);
+      await page.route("**/first-time-preview", route => route.fulfill({ json: { rows } }));
+      await page.evaluate(({ key, rows }) => sessionStorage.setItem(key, JSON.stringify({
+        v: 1, savedAt: Date.now(), answers: { business: "00001", jobs: ["T00001", "T00002", "T00003"],
+          presence: { [rows[0].key]: "yes", [rows[1].key]: "no", [rows[2].key]: "unknown" } },
+      })), { key: CARRY_KEY, rows });
+      await page.goto(harness.baseUrl + "/?fixture=carry#resume");
+      await button("질문으로 하나씩 확인하기").click();
+      await review.click();
+      await button("있어요").click();
+      expect(await Promise.all(rows.map(row => button(row.job).getAttribute("aria-pressed")))).toEqual(["true", "false", "true"]);
+      await button("정리").click();
+      await button("이전").click();
+      await button("있어요").click();
+      expect(await button("정리").getAttribute("aria-pressed")).toBe("false");
+      await button("다음 질문").click();
+      expect(await review.textContent()).toContain("있어요 2개 · 없어요 1개 · 현장 확인 0개");
+      await review.click();
+      await page.getByRole("button", { name: /^모르겠어요/ }).click();
+      await button("평가표 만들기").click();
+      await page.getByTestId("first-time-done").waitFor();
+      expect(requests[0].answers).toMatchObject({ presence: { [rows[0].key]: "unknown", [rows[1].key]: "unknown", [rows[2].key]: "unknown" } });
+    } finally { await page.close(); }
+  }, 30000);
 
   it("일부 행만 표시한 짧은 질문은 남은 일의 답만 덮어쓴다", async () => {
     const page = await harness.browser.newPage();
@@ -615,7 +660,7 @@ describe("처음 만들어요 업종 선택 화면", () => {
       await page.getByRole("button", { name: "질문으로 하나씩 확인하기" }).click();
       await page.getByText("넘어짐 위험", { exact: true }).waitFor();
       await capture("question");
-      await page.getByRole("button", { name: /모르겠어요로 두고 바로 만들기/ }).click();
+      await page.getByRole("button", { name: "남은 질문 건너뛰고 바로 만들기" }).click();
       await page.getByText("현장 확인 필요 2행", { exact: true }).waitFor();
       await capture("done");
       expect(requests).toEqual([{ organizationId: "org", siteId: "site", answers: { business: "90101", jobs: jobs.map(j => j.id), customJob: "후드 세척", customConcept: "C-0", presence: {} } }]);
