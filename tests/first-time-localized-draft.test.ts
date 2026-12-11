@@ -48,8 +48,8 @@ it("keeps translated name collisions separate", async () => {
   const answers = presenceFromGroupAnswers([family], { [family.group]: {
     presence: "no", leaves: Object.fromEntries(keys.map(key => [key, "no" as const]))
   } });
-  expect(Object.keys(answers).every(key => key.startsWith("T001:"))).toBe(true);
-  expect(family.jobs![1].items[0].keys.every(key => key.startsWith("T002:"))).toBe(true);
+  expect(Object.keys(answers)).toEqual(Array.from({ length: 41 }, (_, i) => `T001:C-TEST-${i}`));
+  expect(family.jobs![1].items[0].keys).toEqual(Array.from({ length: 41 }, (_, i) => `T002:C-TEST-${i}`));
 });
 
 const fumes =suggestion("C-OTHER-NONE-COOKING", "급식 조리실에서 조리흄을 들이마실 수 있다.");
