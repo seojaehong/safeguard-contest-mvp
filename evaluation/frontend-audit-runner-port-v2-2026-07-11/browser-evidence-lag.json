@@ -358,5 +358,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "짧은 질문 확정과 회원 생성 경로는 A2 전용 시험으로 확인하며 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-11"
+  },
+  {
+    "sourceIdentity": "507731cefe8f454404a32702a2de7b4dcd3776f26afc74db7de5e6a02bc9a4ef",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "「모르겠어요」를 누르기 전에 유지되는 표시 수를 안내하도록 문구를 갱신했고, 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-11"
   }
 ]
