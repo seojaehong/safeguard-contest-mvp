@@ -46,8 +46,8 @@ function CategoryCard({ category, initiallyOpen, answers, onMark, disabled }: Ma
   </section>;
 }
 
-export function RiskFirstTimeProposal({ rows, answers, onMark, fieldJobs, customJobs, canCreate, disabled, guest, siteName, onEditJobs, onQuestions, onCreate }: MarkControls & {
-  fieldJobs: number; customJobs: number; canCreate: boolean; siteName?: string;
+export function RiskFirstTimeProposal({ rows, answers, onMark, fieldJobs, customJobs, disabled, guest, siteName, onEditJobs, onQuestions, onCreate }: MarkControls & {
+  fieldJobs: number; customJobs: number; siteName?: string;
   rows: PreviewRow[]; guest?: boolean; onEditJobs: () => void; onQuestions: () => void; onCreate: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -62,6 +62,7 @@ export function RiskFirstTimeProposal({ rows, answers, onMark, fieldJobs, custom
   const categories = useMemo(() => proposalCategories(rows), [rows]);
   const marks = Object.fromEntries(rows.map(({ key }) => [key, proposalMark(answerOf(answers, key))]));
   const { kept, needsCheck, removed } = proposalSummary(rows, marks);
+  const canCreate = kept + fieldJobs + customJobs > 0;
   return <div className={f.flow}>
     <h3 ref={heading} tabIndex={-1} className={f.question}>위험 {rows.length}개를 제안했어요.</h3>
     <p className={f.sub}>없는 것은 빼고, 있는 것은 표시해 주세요.</p>

@@ -1,23 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { carryRows, readCarry, saveCarry } from "@/lib/risk-v0/first-time/carry";
 import { answerOf, beginDetail, confirmRows, deferRows, reconcileRows, toSubmittedPresence, unanswered } from "@/lib/risk-v0/first-time/row-answers";
-import { canCreateProposal, proposalMark } from "@/lib/risk-v0/first-time/proposal";
+import { proposalMark } from "@/lib/risk-v0/first-time/proposal";
 
 describe("row answers", () => {
   const items = ["a", "b", "c"].map(key => ({ key }));
   const saved = { a: { value: "no", source: "proposal", legacy: true }, b: { value: "unknown", source: "question" } } as const;
   const answers = reconcileRows(items, { ...saved, stale: unanswered });
 
-  it("treats missing keys as unanswered when showing, deferring and counting rows", () => {
+  it("treats missing keys as unanswered when showing and deferring rows", () => {
     expect(answerOf(saved, "c")).toEqual(unanswered);
     expect(proposalMark(undefined)).toBe("suggested");
     expect(beginDetail(items, saved, "no")).toEqual({ c: "no" });
     expect(deferRows(items, saved)).toEqual({ b: "unknown", c: "unknown" });
-    const row = { key: "a", job: "", group: "", question: "", hazard: "", controlMeasure: "" };
-    expect(canCreateProposal([row], {}, 0, 0)).toBe(true);
-    expect(canCreateProposal([row], saved, 0, 0)).toBe(false);
-    expect(canCreateProposal([row], saved, 1, 0)).toBe(true);
-    expect(canCreateProposal([row], saved, 0, 1)).toBe(true);
   });
 
   it("reconciles preview keys and stages defaults without changing the saved answers", () => {

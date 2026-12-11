@@ -489,7 +489,7 @@ describe("처음 만들어요 업종 선택 화면", () => {
     } finally { await page.close(); }
   });
 
-  it("짧은 질문을 다시 열면 직접 누른 일만 바뀌고 이전은 편집을 버린다", async () => {
+  it("짧은 질문은 없음 이외의 일을 미리 고르고 확정하면 묶음 전체를 질문 답으로 저장한다", async () => {
     const page = await harness.browser.newPage();
     const requests: Record<string, unknown>[] = [];
     const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -508,60 +508,20 @@ describe("처음 만들어요 업종 선택 화면", () => {
       await button("질문으로 하나씩 확인하기").click();
       await review.click();
       await button("있어요").click();
-      expect(await Promise.all(rows.map(row => button(row.job).getAttribute("aria-pressed")))).toEqual(["true", "false", "false"]);
+      expect(await Promise.all(rows.map(row => button(row.job).getAttribute("aria-pressed")))).toEqual(["true", "false", "true"]);
       await button("정리").click();
       await button("이전").click();
       await button("있어요").click();
       expect(await button("정리").getAttribute("aria-pressed")).toBe("false");
       await button("다음 질문").click();
-      expect(await review.textContent()).toContain("있어요 1개 · 없어요 1개 · 현장 확인 1개");
-      await button("이전").click();
-      await button("이전").click();
-      await button("이전").click();
-      const restored = page.getByRole("article").filter({ hasText: "이어서 가져온 표시" });
-      expect(await restored.locator("small").allTextContents()).toEqual([
-        "접수 · 있어요 · 이어서 가져온 표시", "정리 · 뺌 · 이어서 가져온 표시",
-      ]);
-      await button("질문으로 하나씩 확인하기").click();
+      expect(await review.textContent()).toContain("있어요 2개 · 없어요 1개 · 현장 확인 0개");
       await review.click();
       await page.getByRole("button", { name: /^모르겠어요/ }).click();
-      expect(await page.getByText("전에 표시한 2개는 그대로예요.", { exact: true }).isVisible()).toBe(true);
-      await review.click();
-      await button("있어요").click();
-      await button("접수").click();
-      await button("다음 질문").click();
-      expect(await review.textContent()).toContain("있어요 1개 · 없어요 1개 · 현장 확인 1개");
-      await review.click();
-      await page.getByRole("button", { name: /^모르겠어요/ }).click();
-      expect(await page.getByText("전에 표시한 1개는 그대로예요.", { exact: true }).isVisible()).toBe(true);
       await button("평가표 만들기").click();
       await page.getByTestId("first-time-done").waitFor();
-      expect(requests[0].answers).toMatchObject({ presence: { [rows[0].key]: "unknown", [rows[1].key]: "no", [rows[2].key]: "unknown" } });
+      expect(requests[0].answers).toMatchObject({ presence: { [rows[0].key]: "unknown", [rows[1].key]: "unknown", [rows[2].key]: "unknown" } });
     } finally { await page.close(); }
   }, 30000);
-
-  it.each([false, true])("모두 뺀 요약과 바로 만들기는 회원만 막고 비회원은 빈 초안을 연다 (guest=%s)", async guest => {
-    const page = await harness.browser.newPage();
-    const requests: Record<string, unknown>[] = [];
-    const button = (name: string) => page.getByRole("button", { name, exact: true });
-    try {
-      await finance(page, requests, guest);
-      await button("질문으로 하나씩 확인하기").click();
-      for (const _row of financeRows) await button("없어요").click();
-      expect(await button(guest ? "평가표 초안 보기" : "평가표 만들기").isDisabled()).toBe(!guest);
-      const warning = page.getByText("하나 이상 남겨 주세요.", { exact: true });
-      expect(await warning.isVisible()).toBe(!guest);
-      await page.getByTestId("first-time-review").getByRole("button").first().click();
-      const skip = button(guest ? "남은 질문 건너뛰고 초안 보기" : "남은 질문 건너뛰고 바로 만들기");
-      expect(await skip.isDisabled()).toBe(!guest);
-      expect(await warning.isVisible()).toBe(!guest);
-      if (guest) {
-        await skip.click();
-        await page.getByText("선택한 답에 따라 초안에 담을 위험이 없어요.", { exact: true }).waitFor();
-      }
-      expect(requests).toHaveLength(guest ? 1 : 0);
-    } finally { await page.close(); }
-  });
 
   it("일부 행만 표시한 짧은 질문은 남은 일의 답만 덮어쓴다", async () => {
     const page = await harness.browser.newPage();

@@ -7,7 +7,7 @@ import { carryRows, saveCarry, type FirstTimeAnswers } from "@/lib/risk-v0/first
 import { answerOf, beginDetail, confirmRows, deferRows, reconcileRows, toSubmittedPresence, unanswered, type PendingAnswers, type RowAnswers } from "@/lib/risk-v0/first-time/row-answers";
 import { FIRST_TIME_BUSINESSES, FIRST_TIME_JOBS, GUEST_JOB_LIMIT_MESSAGE, GUEST_MAX_JOBS } from "@/lib/risk-v0/first-time/choices";
 import { planQuestions, presenceFromGroupAnswers, type GroupAnswer, type Presence, type Question } from "@/lib/risk-v0/first-time/questions";
-import { canCreateProposal, initialProposalJobs, type PreviewRow, type ProposalMark } from "@/lib/risk-v0/first-time/proposal";
+import { initialProposalJobs, type PreviewRow, type ProposalMark } from "@/lib/risk-v0/first-time/proposal";
 import { RiskFirstTimeProposal } from "./RiskFirstTimeProposal";
 import { IndustryPicker, JobPicker } from "./RiskFirstTimeIndustryPicker";
 import { suggestIndustries, type IndustryOption, type JobOption } from "@/lib/risk-v0/first-time/industry-search";
@@ -129,7 +129,7 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
   const [questionPath, setQuestionPath] = useState([{ index: 0, review: false }]);
   const { index: qIndex, review } = questionPath[questionPath.length - 1];
   // 「있어요」를 누른 뒤 「어느 일에서요?」를 고르는 중인 묶음
-  const [picking, setPicking] = useState<{ selected: string[]; touched: ReadonlySet<string> } | null>(null);
+  const [picking, setPicking] = useState<string[] | null>(null);
   const [done, setDone] = useState<{ cycleId: string; summary: string; rowCount: number; needsCheck: number; excluded: number; unreviewedCount?: number } | null>(null);
   // 이미 평가한 회차가 있으면 최초가 아니다 — 정기(기본)·수시를 고른다
   const [earlier, setEarlier] = useState(false);
@@ -351,9 +351,6 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
   });
   const offeredJobs = new Set(rows?.map(row => row.key.split(":", 1)[0]));
   const fieldJobs = jobs.filter(id => !offeredJobs.has(id)).length;
-  const customJobs = selection.customJob ? 1 : 0;
-  const canCreate = canCreateProposal(rows ?? [], answers, fieldJobs, customJobs);
-  const memberNeedsRows = !guest && !canCreate;
   const currentChoice = current && questionChoice(current, answers);
   const saveAnswer = (changed: PendingAnswers) => {
     setAnswers(previous => confirmRows(previous, changed));
@@ -377,20 +374,14 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
       return;
     }
     if (p === "yes" && current.items.length > 1) {
-      const selected = current.items.filter(({ key }) => {
-        const { value } = answerOf(answers, key);
-        return value === "yes" || value === "unanswered";
-      }).map(item => item.key);
-      setPicking({ selected, touched: new Set() });
+      setPicking(current.items.filter(item => answerOf(answers, item.key).value !== "no").map(item => item.key));
       return;
     }
     saveShort({ presence: p });
   };
   const confirmPick = () => {
     if (!current || !picking) return;
-    const changed = presenceFromGroupAnswers([current], { [current.group]: { presence: "yes", keys: picking.selected } });
-    saveAnswer(Object.fromEntries(Object.entries(changed).filter(([key]) =>
-      picking.touched.has(key) || answerOf(answers, key).value === "unanswered")));
+    saveShort({ presence: "yes", keys: picking });
     setPicking(null);
   };
 
@@ -500,7 +491,7 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
             <p className={styles.notice} role="status">비회원으로 고른 내용을 이어서 열었어요.</p>
             {onExit && <button type="button" onClick={onExit} disabled={disabled}>처음 화면으로</button>}
           </div>}
-          <RiskFirstTimeProposal rows={rows} answers={answers} onMark={onMark} fieldJobs={fieldJobs} customJobs={customJobs} canCreate={canCreate} disabled={disabled} guest={guest} siteName={saveSiteName}
+          <RiskFirstTimeProposal rows={rows} answers={answers} onMark={onMark} fieldJobs={fieldJobs} customJobs={selection.customJob ? 1 : 0} disabled={disabled} guest={guest} siteName={saveSiteName}
             onEditJobs={editJobs} onQuestions={() => { setQuestionPath([{ index: nextUnanswered(0), review: false }]); setStep("presence"); }}
             onCreate={() => earlier ? setChooseKind(true) : void create()} />
         </>
@@ -536,8 +527,7 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
               </div>
               {industries && saveSiteName && <p className={f.sub}>{saveSiteName}에 저장해요</p>}
               <p className={f.sub}>아직 답하지 않은 위험은 평가표에 남겨요.</p>
-              {industries && memberNeedsRows && <p className={f.sub} role="status">하나 이상 남겨 주세요.</p>}
-              {industries ? <button type="button" className={f.skip} disabled={disabled || memberNeedsRows} onClick={() => {
+              {industries ? <button type="button" className={f.skip} disabled={disabled} onClick={() => {
                 setEmptyDetailNotice(null);
                 if (earlier) setChooseKind(true);
                 else void create();
@@ -559,18 +549,15 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
           {current && picking ? (
             <div>
               <p className={f.question}>어느 일에서요?</p>
-              <p className={f.sub}>{current.text} — 전에 답한 일은 다시 누를 때만 바뀌어요. 아직 답하지 않았거나 다시 누른 일은 선택하면 「있어요」, 선택을 풀면 「없어요」로 넣어요. 하나도 선택하지 않으면 그 일은 모두 「있어요」로 넣어요.</p>
+              <p className={f.sub}>{current.text} — 고르지 않은 일은 「없음」으로 넣어요. 하나도 안 고르면 모두에 넣어요.</p>
               <div className={f.rows} role="group" aria-label="이 위험이 있는 일">
                 {current.items.map((i) => (
                   <button
                     key={i.key}
                     type="button"
                     className={f.row}
-                    aria-pressed={picking.selected.includes(i.key)}
-                    onClick={() => setPicking(previous => previous && ({
-                      selected: previous.selected.includes(i.key) ? previous.selected.filter(key => key !== i.key) : [...previous.selected, i.key],
-                      touched: new Set(previous.touched).add(i.key),
-                    }))}
+                    aria-pressed={picking.includes(i.key)}
+                    onClick={() => setPicking((all) => (all ? (all.includes(i.key) ? all.filter((k) => k !== i.key) : [...all, i.key]) : all))}
                     disabled={disabled}
                   >
                     {i.job}
@@ -616,8 +603,7 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
                 </div>
               ) : null}
               {saveSiteName && <p className={f.sub}>{saveSiteName}에 저장해요</p>}
-              {memberNeedsRows && <p className={f.sub} role="status">하나 이상 남겨 주세요.</p>}
-              <button type="button" className={f.primary} onClick={() => create()} disabled={disabled || memberNeedsRows} data-testid="first-time-create">{guest ? "평가표 초안 보기" : "평가표 만들기"}</button>
+              <button type="button" className={f.primary} onClick={() => create()} disabled={disabled || (!industries && rows.length === 0)} data-testid="first-time-create">{guest ? "평가표 초안 보기" : "평가표 만들기"}</button>
             </div>
           ) : null}
         </div>
