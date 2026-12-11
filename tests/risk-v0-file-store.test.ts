@@ -60,7 +60,8 @@ describe("Supabase Storage 구현", () => {
     expect(up.url).toContain("/object/upload/sign/");
     const down = await store.signDownload(path, { downloadName: "위험성평가.xlsx" });
     expect(down.method).toBe("GET");
-    expect(calls).toEqual([`upload:${path}`, `download:${path}:600:위험성평가.xlsx`]);
+    expect(calls).toEqual([`upload:${path}`, `download:${path}:600:`]);
+    expect(new URL(down.url).searchParams.get("download")).toBe("위험성평가.xlsx");
     await expect(store.signUpload("../etc/passwd")).rejects.toThrow();
   });
 

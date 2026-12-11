@@ -292,7 +292,7 @@ async function roundTripScenario() {
   await captureStage("03-results");
   await goStep("확정·내려받기");
   await page.getByRole("button", { name: "같은 서식으로 내려받기" }).click();
-  await page.getByRole("link", { name: "내려받기", exact: true }).waitFor();
+  await page.getByRole("link", { name: "엑셀 다시 받기", exact: true }).waitFor();
   await goStep("시작하기");
   const { default: ExcelJS } = await import("exceljs");
   const nextBook = new ExcelJS.Workbook();
@@ -373,7 +373,7 @@ async function roundTripScenario() {
   await page.getByRole("button", { name: "회차 확정(ID 발급)" }).click();
   await page.getByText(/회차를 확정했습니다/).waitFor({ timeout: 60000 });
   await page.getByRole("button", { name: "같은 서식으로 내려받기" }).click();
-  await page.getByRole("link", { name: "내려받기" }).waitFor({ timeout: 90000 });
+  await page.getByRole("link", { name: "엑셀 다시 받기" }).waitFor({ timeout: 90000 });
   await captureStage("05-finish");
   await shoot(page, "03-confirmed-export");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -491,9 +491,9 @@ async function riskScenario() {
   const stored = await api("GET", "assessments", undefined, { ...SCOPE, cycleId });
   out.confirmReason = stored.body.cycle?.confirm_reason ?? null;
   await page.getByRole("button", { name: "같은 서식으로 내려받기" }).click();
-  await page.getByRole("link", { name: "내려받기" }).waitFor({ timeout: 90000 });
+  await page.getByRole("link", { name: "엑셀 다시 받기" }).waitFor({ timeout: 90000 });
   await shoot(page, "15-confirmed-export-risk");
-  const href = await page.getByRole("link", { name: "내려받기" }).getAttribute("href");
+  const href = await page.getByRole("link", { name: "엑셀 다시 받기" }).getAttribute("href");
   const bytes = Buffer.from(await (await fetch(href)).arrayBuffer());
   writeFileSync(join(OUT, "risk-exported.xlsx"), bytes);
   const { default: ExcelJS } = await import("exceljs");

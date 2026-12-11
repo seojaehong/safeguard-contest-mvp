@@ -334,5 +334,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "처음 만들어요: 빈 선택 안내·일 줄 체크 칸 수·저장 사업장 표시를 추가했다(처음 체크 상태는 main 과 같다). 바뀐 화면은 tests/first-time-industry-ui.test.ts 의 Chromium 흐름으로 확인하고, 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-10"
+  },
+  {
+    "sourceIdentity": "f18117f36b15d724e531aef84d90695c72b9df53233abcd9db6149c7d83ba0ec",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "원장 내보내기의 서명 주소 이동과 만료 뒤 다시 받기 안내는 전용 Chromium 수락 시험에서 확인하며, 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-11"
   }
 ]

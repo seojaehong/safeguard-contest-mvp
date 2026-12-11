@@ -75,9 +75,15 @@ export function supabaseRiskFileStore(bucket: () => StorageBucketApi): RiskFileS
     async signDownload(path, options) {
       assertStoragePath(path);
       const expires = options?.expiresInSeconds ?? DEFAULT_EXPIRES;
-      const { data, error } = await bucket().createSignedUrl(path, expires, options?.downloadName ? { download: options.downloadName } : undefined);
+      const { data, error } = await bucket().createSignedUrl(path, expires);
       if (error || !data) throw new Error(`서명 다운로드 URL 발급 실패: ${error?.message ?? "응답 없음"}`);
-      return { url: data.signedUrl, method: "GET", expiresInSeconds: expires };
+      let url = data.signedUrl;
+      if (options?.downloadName) {
+        const signed = new URL(url);
+        signed.searchParams.set("download", options.downloadName);
+        url = signed.href;
+      }
+      return { url, method: "GET", expiresInSeconds: expires };
     }
   };
 }
