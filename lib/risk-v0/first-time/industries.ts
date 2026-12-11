@@ -37,7 +37,7 @@ export function krasSourceDefinition(code: string, industries: readonly Industry
     if (jobs.has(proc.proc_cd)) continue;
     const label = displayProcessName(proc.name);
     const letters = [...label];
-    jobs.set(proc.proc_cd, { id: proc.proc_cd, label, procCodes: [proc.proc_cd],
+    jobs.set(proc.proc_cd, { id: proc.proc_cd, label: proc.name, procCodes: [proc.proc_cd],
       ...(letters.length > 20 ? { displayLabel: letters.slice(0, 19).join("") + "…" } : {}) });
   }
   if (!jobs.size) jobs.set("unlisted", { id: "unlisted", label: rows[0].sclsf_nm + " 현장 확인", procCodes: [] });

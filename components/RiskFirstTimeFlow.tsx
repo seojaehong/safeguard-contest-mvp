@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { saveCarry, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/carry";
 import { FIRST_TIME_BUSINESSES, FIRST_TIME_JOBS, GUEST_JOB_LIMIT_MESSAGE, GUEST_MAX_JOBS } from "@/lib/risk-v0/first-time/choices";
-import { itemLabel, planQuestions, presenceFromGroupAnswers, type GroupAnswer, type Presence, type Question } from "@/lib/risk-v0/first-time/questions";
+import { planQuestions, presenceFromGroupAnswers, type GroupAnswer, type Presence, type Question } from "@/lib/risk-v0/first-time/questions";
 import { initialProposalJobs, type PreviewRow, type ProposalMark } from "@/lib/risk-v0/first-time/proposal";
 import { RiskFirstTimeProposal } from "./RiskFirstTimeProposal";
 import { IndustryPicker, JobPicker } from "./RiskFirstTimeIndustryPicker";
@@ -56,14 +56,14 @@ function HarmDetails({ jobs, mode, initial, disabled, onConfirm }: {
   return <div>
     <p className={f.question}>어느 일에서요?</p>
     <p className={f.sub}>일 이름을 눌러 {mode === "yes" ? "위험이 있는" : "위험이 없는"} 것에 체크해 주세요. 체크하지 않은 것은 현장에서 확인해요.</p>
-    {jobs.map(job => <details className={f.detailJob} key={job.name}>
-      <summary>{job.name} · {job.rowCount}개{(checked => checked ? ` · ${job.items.length}칸 중 ${checked}칸 체크함` : "")(job.items.filter(item => item.keys.every(key => leaves[key] === mode)).length)}</summary>
+    {jobs.map(job => <details className={f.detailJob} key={job.originalName ?? job.name}>
+      <summary>{job.name}{job.originalName && jobs.some(other => other !== job && other.name === job.name) && ` (${job.originalName})`} · {job.rowCount}개{(checked => checked ? ` · ${job.items.length}칸 중 ${checked}칸 체크함` : "")(job.items.filter(item => item.keys.every(key => leaves[key] === mode)).length)}</summary>
       {job.items.map(({ keys, text }) => {
         const saved = leaves[keys[0]];
         const uniform = keys.every(key => leaves[key] === saved);
         return <label className={f.job} key={text}>
           <input type="checkbox" checked={uniform && saved === mode} disabled={disabled} onChange={event => toggle(keys, event.target.checked)} />
-          <span>{itemLabel(text)}{keys.length > 1 && ` · ${keys.length}개 항목`}{!uniform ? <small>일부 확인</small> : saved && <small>{PRESENCE_TEXT[saved]}</small>}</span>
+          <span>{text}{keys.length > 1 && ` · ${keys.length}개 항목`}{!uniform ? <small>일부 확인</small> : saved && <small>{PRESENCE_TEXT[saved]}</small>}</span>
         </label>;
       })}
     </details>)}

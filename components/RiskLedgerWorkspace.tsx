@@ -240,6 +240,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   const [activeStep, setActiveStep] = useState<RiskWorkflowStep>("start");
   const [uploadProgress, setUploadProgress] = useState<string[]>([]);
   const uploadInput = useRef<HTMLInputElement>(null);
+  const loginCta = useRef<HTMLAnchorElement>(null);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const sampleDisclosure = useRef<HTMLDetailsElement>(null);
   const [entry, setEntryChoice] = useState<"upload" | "new" | { resume?: FirstTimeAnswers } | null>(null);
@@ -873,24 +874,25 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
       </div>}
       <div hidden={guestOpen} className={guestOpen ? undefined : `${styles.wrap} ${styles.workflow}`}>
         <RiskWorkflowMenu current="start" steps={steps} />
-        <div id="risk-step-start">
+        <div id="risk-step-start" className={styles.wrap}>
           <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
           <div className={styles.choiceCards}>
-            <button type="button" aria-labelledby="risk-guest-new" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")}>
+            <button type="button" aria-labelledby="risk-guest-new" aria-describedby="risk-guest-new-help" aria-pressed={entryChoice === "new"}
+              onClick={() => { if (guestEnabled) setEntryChoice("new"); else loginCta.current?.focus(); }}>
               <strong id="risk-guest-new">처음 만들어요</strong>
-              <small>업종을 고르면 우리 사업장에서 살펴볼 위험을 제안해요</small>
+              <small id="risk-guest-new-help">업종을 고르면 우리 사업장에서 살펴볼 위험을 제안해요</small>
             </button>
-            <button type="button" aria-labelledby="risk-guest-upload" onClick={() => window.location.assign(loginHref)}>
+            <button type="button" aria-labelledby="risk-guest-upload" aria-describedby="risk-guest-upload-help" onClick={() => window.location.assign(loginHref)}>
               <strong id="risk-guest-upload">쓰던 서식이 있어요</strong>
-              <small>로그인하고 엑셀을 올리면 고칠 칸을 짚어 드려요</small>
+              <small id="risk-guest-upload-help">로그인하고 엑셀을 올리면 고칠 칸을 짚어 드려요</small>
             </button>
           </div>
           <section className={styles.block}>
-            <p className={styles.notice} role="status">
+            <p className={styles.notice}>
               {guestEnabled ? "로그인하면 평가표를 저장하거나 쓰던 서식을 올릴 수 있어요."
                 : industries ? "로그인하면 업종을 고르고 평가표 초안을 만들 수 있어요." : "로그인하면 음식점 종류를 고르고 바로 평가표 초안을 만들 수 있어요."}
             </p>
-            <div className={styles.bar}><a href={loginHref} className={styles.download}>로그인</a></div>
+            <div className={styles.bar}><a ref={loginCta} data-testid="login-cta" href={loginHref} className={styles.download}>로그인</a></div>
           </section>
           <RiskSampleTrial loginHref={loginHref} />
         </div>

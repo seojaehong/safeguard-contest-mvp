@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { findIndustries, industryName, type IndustryOption, type JobOption } from "@/lib/risk-v0/first-time/industry-search";
+import { findIndustries, findJobs, industryName, type IndustryOption, type JobOption } from "@/lib/risk-v0/first-time/industry-search";
 import f from "./RiskFirstTimeFlow.module.css";
 import styles from "./RiskLedgerWorkspace.module.css";
 
@@ -73,7 +73,7 @@ export function JobPicker({ industry, options, selected, onChange, customJob, on
   const noListedJobs = options.every(job => job.id === "unlisted");
   const [editing, setEditing] = useState(noListedJobs || Boolean(customJob));
   const allSelected = options.length > 0 && selected.length >= Math.min(options.length, maxSelectable ?? options.length);
-  const visible = options.filter(job => job.label.replace(/\s/gu, "").includes(query.replace(/\s/gu, "")));
+  const visible = findJobs(options, query);
   return <div className={f.flow}>
     <PickerProgress step={2} onBack={onBack} disabled={disabled} />
     <p className={f.count}>고른 업종 · {industryName(industry)}</p>

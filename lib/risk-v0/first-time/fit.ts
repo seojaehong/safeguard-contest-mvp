@@ -24,9 +24,22 @@ for (const { industry, sourceDefinition } of fitData.reviewedProcessAliases) {
   }
 }
 
+function processAlias(def: IndustryDefinition, job: string) {
+  return processAliases.get(`${def.processSource ?? def.id}:${job}`);
+}
+
+export function isRestaurantJob(def: IndustryDefinition, job: string) {
+  return def.fitGroup === "restaurant" || processAlias(def, job)?.startsWith("restaurant:") === true;
+}
+
+export function kitchenHazard(concept: string, hazard: string, restaurant: boolean): string {
+  return restaurant && (concept === "C-OTHER-NONE-COOKING" || concept === "C-VISUAL-NONE-COOKING")
+    ? hazard.replaceAll("급식 조리실", "주방") : hazard;
+}
+
 export function lookupFitPair(def: IndustryDefinition, job: string, concept: string): FitPair | undefined {
   const source = def.processSource ?? def.id;
-  const alias = processAliases.get(`${source}:${job}`);
+  const alias = processAlias(def, job);
   return pairs.get(`${source}:${job}:${concept}`)
     ?? (def.fitGroup ? pairs.get(`${def.fitGroup}:${job}:${concept}`) : undefined)
     ?? (alias ? pairs.get(`${alias}:${concept}`) : undefined);

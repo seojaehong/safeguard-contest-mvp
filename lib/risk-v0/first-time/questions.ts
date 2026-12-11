@@ -4,28 +4,31 @@ export type Presence = "yes" | "no" | "unknown";
 export const MAX_CONCEPT_QUESTIONS = 40;
 export type QuestionRow = {
   key: string; job: string; group: string; question: string;
-  jobId?: string; harmCode?: string | null; harmLabel?: string; hazard?: string;
+  jobId?: string; originalJob?: string; harmCode?: string | null; harmLabel?: string; hazard?: string;
 };
 type QuestionItem = { key: string; job: string };
-type DetailJob = { name: string; rowCount: number; items: { keys: string[]; text: string }[] };
+type DetailJob = { originalName?: string; name: string; rowCount: number; items: { keys: string[]; text: string }[] };
 export type Question = { group: string; text: string; items: QuestionItem[]; jobs?: DetailJob[] };
 /** keys = 「어느 일에서요?」에서 고른 행 열쇠(「있어요」일 때만) */
 export type GroupAnswer = { presence: Presence; keys?: string[]; leaves?: Record<string, "yes" | "no"> };
 
 export function itemLabel(hazard: string): string {
   const text = hazard.trim();
-  // These hazard nouns also end in rieul, but do not form a predicate before 위험 or 우려.
-  if (/(?:폭발|충돌|추돌|골절|노출|유출|누출|분출|돌출|파열|발열|과열|균열|이탈|매몰|일몰|탈출|유실|손실|물질) (?:위험|우려)\.?$/u.test(text)) return text;
-  return text.replace(/([가-힣]) (?:위험|우려|수 (?:있음|있다|있습니다))\.?$/u, (ending, syllable: string) => {
-    // A Hangul syllable with final rieul (ㄹ) ends in U+11AF in decomposed form.
-    return syllable.normalize("NFD").endsWith("\u11af") ? `${syllable} 수 있어요` : ending;
+  return text.replace(/(\S+)\s+(?:위험(?:이 (?:있음|있다|있습니다))?|우려(?:가 (?:있음|있다|있습니다))?|수 (?:있음|있다|있습니다))\.?$/u, (ending, word: string) => {
+    const predicate = /[을를질될할힐낄길릴칠일델벨튈갈들]$|^날$|마실$/u.test(word);
+    return predicate && word !== "확인할" && !word.endsWith("물질") ? `${word} 수 있어요` : ending;
   });
+}
+
+function questionTitle(text: string): string {
+  const label = itemLabel(text).replace(/수 있어요$/u, "수 있나요?");
+  return label.endsWith("?") ? label : `${label} — 해당되나요?`;
 }
 
 export function groupQuestions(rows: readonly QuestionRow[]): Question[] {
   const byGroup = new Map<string, Question>();
   for (const r of rows) {
-    const q = byGroup.get(r.group) ?? { group: r.group, text: r.question, items: [] };
+    const q = byGroup.get(r.group) ?? { group: r.group, text: questionTitle(r.question), items: [] };
     q.items.push({ key: r.key, job: r.job });
     byGroup.set(r.group, q);
   }
@@ -74,17 +77,18 @@ export function planQuestions(rows: readonly QuestionRow[]): Question[] {
     const group = generic ? `concept:${row.group}` : `harm:${row.harmCode}`;
     let family = families.get(group);
     if (!family) {
-      family = { group, text: generic ? row.question : harmPrompts[row.harmLabel ?? ""] ?? `${row.harmLabel} 위험이 있나요?`, items: [], jobs: [] };
+      family = { group, text: generic ? questionTitle(row.question) : harmPrompts[row.harmLabel ?? ""] ?? `${row.harmLabel} 위험이 있나요?`, items: [], jobs: [] };
       families.set(group, family);
     }
     family.items.push({ key: row.key, job: row.job });
-    let job = family.jobs.find(j => j.name === row.job);
+    const originalName = row.originalJob ?? row.job;
+    let job = family.jobs.find(j => (j.originalName ?? j.name) === originalName);
     if (!job) {
-      job = { name: row.job, rowCount: 0, items: [] };
+      job = { originalName: row.originalJob, name: row.job, rowCount: 0, items: [] };
       family.jobs.push(job);
     }
     job.rowCount++;
-    const text = row.hazard || row.question;
+    const text = itemLabel(row.hazard || row.question);
     const item = job.items.find(detail => detail.text === text);
     if (item) item.keys.push(row.key);
     else job.items.push({ keys: [row.key], text });

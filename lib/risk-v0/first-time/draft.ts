@@ -1,7 +1,8 @@
 import type { FirstTimeSuggestion } from "./kosha-industries";
 import type { LedgerField } from "@/lib/risk-v0/sheet-binding";
 import { restaurantDefinition, type IndustryDefinition } from "@/lib/risk-v0/first-time/industries";
-import { resolveFit } from "@/lib/risk-v0/first-time/fit";
+import { isRestaurantJob, kitchenHazard, resolveFit } from "@/lib/risk-v0/first-time/fit";
+import { displayProcessName } from "./process-names";
 import { parseCustomJob } from "@/lib/risk-v0/first-time/custom-job";
 import { recommendedReason } from "@/lib/risk-v0/recommended-reason";
 
@@ -115,9 +116,9 @@ function legalText(item: FirstTimeSuggestion): string {
 
 // A concept can have a reviewed sentence in one process and none in another.
 // Its shared question uses only the library vocabulary, never process-specific prose.
-function conceptQuestion(item: FirstTimeSuggestion): string {
+function conceptQuestion(item: FirstTimeSuggestion, hazard: string): string {
   // KOSHA rows carry no task·agent labels, so the reviewed sentence is the only thing that tells them apart.
-  if (item.source === "kosha") return item.hazard;
+  if (item.source === "kosha") return hazard;
   const labels = [item.task, item.agent, item.harm]
     .filter((term) => term && !["NONE", "GENERAL", "OTHER", "UNKNOWN"].includes(term.code))
     .map((term) => term?.label?.trim())
@@ -138,6 +139,9 @@ export function buildFirstTimeDraft(
   let excluded = 0;
   for (const job of jobs) {
     const jobId = job.id;
+    const process = displayProcessName(job.label);
+    const localizeProcess = (text: string) => process === job.label ? text : text.replaceAll(job.label.trim(), process);
+    const restaurantJob = isRestaurantJob(def, jobId);
     const candidates = job.procCodes.flatMap((proc) => suggestionsByProc.get(proc) ?? [])
       .filter((item) => item.source !== "safeclaw_taxonomy")
       .map((item) => resolveFit(def, jobId, item));
@@ -153,11 +157,11 @@ export function buildFirstTimeDraft(
       seen.add(item.id);
       const unfit = !useSentence;
       const harmLabel = item.harm?.label ?? "그 밖의";
-      const hazard = restaurant && (item.id === "C-OTHER-NONE-COOKING" || item.id === "C-VISUAL-NONE-COOKING")
-        ? item.hazard.replaceAll("급식 조리실", "주방") : item.hazard;
+      const sentence = kitchenHazard(item.id, item.hazard, restaurantJob);
+      const hazard = localizeProcess(sentence);
       const question = restaurant
         ? (unfit ? { group: `harm:${harmLabel}`, text: `${harmLabel} 위험` } : { group: item.id, text: hazard })
-        : { group: questionGroup ?? item.id, text: conceptQuestion(item) };
+        : { group: questionGroup ?? item.id, text: localizeProcess(conceptQuestion(item, hazard)) };
       if (unfit && restaurant) {
         if (seenGeneric.has(harmLabel)) continue;
         seenGeneric.add(harmLabel);
@@ -173,8 +177,8 @@ export function buildFirstTimeDraft(
       }
       // 맞지 않는 문장의 대책·법령은 다른 현장의 것이라 싣지 않는다
       const fields: Partial<Record<LedgerField, string>> = unfit
-        ? { process: job.label, hazard: `${job.label} 중 ${question.text} — 어떤 상황인지 현장에서 확인해 적어 주세요`, identificationMethod: "체크리스트(정해진 질문)" }
-        : { process: job.label, hazard, controlMeasure: item.measures.join("\n"), identificationMethod: "체크리스트(정해진 질문)" };
+        ? { process, hazard: `${process} 중 ${question.text} — 어떤 상황인지 현장에서 확인해 적어 주세요`, identificationMethod: "체크리스트(정해진 질문)" }
+        : { process, hazard, controlMeasure: item.measures.join("\n"), identificationMethod: "체크리스트(정해진 질문)" };
       if (item.harm?.label) fields.accidentType = item.harm.label;
       const legal = unfit ? "" : legalText(item);
       if (legal) fields.legalRequirement = legal;
@@ -204,7 +208,7 @@ export function buildFirstTimeDraft(
         }
       });
     }
-    if (offeredInJob === 0) rows.push(checkOnlyRow(answers.business, jobId, job.label));
+    if (offeredInJob === 0) rows.push(checkOnlyRow(answers.business, jobId, process));
   }
   if (customJob) rows.push(checkOnlyRow(answers.business, "custom", customJob));
   // 보여 주지 않은 행에 대한 답은 받지 않는다(열쇠 오타로 「없음」이 사라지는 것을 막는다)

@@ -1,7 +1,12 @@
 import ksicMap from "./ksic-map.json";
 
 export type IndustryOption = { id: string; label: string; questionCount: number };
-export type JobOption = { id: string; label: string; displayLabel?: string };
+export type JobOption = { id: string; label: string; displayLabel?: string; originalLabel?: string };
+
+export function findJobs(options: readonly JobOption[], query: string): JobOption[] {
+  const term = query.replace(/\s/gu, "");
+  return options.filter(job => [job.label, job.originalLabel].some(label => label?.replace(/\s/gu, "").includes(term)));
+}
 
 const commonNames: Record<string, string> = {
   "90101": "건물 관리", "91001": "도소매·생활용품 수리", "50006": "창고",
