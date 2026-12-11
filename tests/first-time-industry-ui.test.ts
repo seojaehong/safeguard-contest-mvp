@@ -313,11 +313,9 @@ describe("처음 만들어요 업종 선택 화면", () => {
     const job = jobs[0];
     const rows = Array.from({ length: 41 }, (_, i) => ({
       key: `${job.id}:C-${i}`, jobId: job.id, job: job.label, harmCode: "SLIP", harmLabel: "넘어짐",
-      group: `C-${i}`, question: `질문 ${i}`, hazard: i < 2 ? `구역 ${i}에서 넘어질 수 있어요` : `세부 위험 ${i}`
+      group: `C-${i}`, question: `질문 ${i}`, hazard: `세부 위험 ${i}`
     }));
-    const duplicates = rows.slice(0, 2).map(row => ({
-      ...row, jobId: jobs[1].id, key: `${jobs[1].id}:${row.group}`, hazard: row.hazard.replace("수 있어요", "위험이 있다.")
-    }));
+    const duplicates = rows.slice(0, 2).map(row => ({ ...row, jobId: jobs[1].id, key: `${jobs[1].id}:${row.group}` }));
     rows.push(...duplicates);
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     try {
@@ -615,7 +613,7 @@ describe("처음 만들어요 업종 선택 화면", () => {
       await page.getByRole("button", { name: candidates[0].hazard }).click();
       await page.getByRole("button", { name: "다음", exact: true }).click();
       await page.getByRole("button", { name: "질문으로 하나씩 확인하기" }).click();
-      await page.getByText("넘어짐 위험 — 해당되나요?", { exact: true }).waitFor();
+      await page.getByText("넘어짐 위험", { exact: true }).waitFor();
       await capture("question");
       await page.getByRole("button", { name: /모르겠어요로 두고 바로 만들기/ }).click();
       await page.getByText("현장 확인 필요 2행", { exact: true }).waitFor();

@@ -71,8 +71,8 @@ async function similarHazards(
   customJob: string | undefined, search: FirstTimeInput["searchLibrary"]
 ) {
   if (!customJob || !search) return undefined;
-  const jobs = draft.jobs.filter(id => id !== "custom");
-  const restaurant = definition.fitGroup === "restaurant" || (jobs.length > 0 && jobs.every(id => isRestaurantJob(definition, id)));
+  // 직접 입력한 일은 음식점 업종 정의(fitGroup)일 때만 주방으로 읽는다 — 다른 공정 선택으로 저장 문장이 바뀌지 않게(PR C 비평 2차).
+  const restaurant = definition.fitGroup === "restaurant";
   return (await search(customJob)).map(({ concept, hazard }) => ({ concept, hazard: kitchenHazard(concept, hazard, restaurant) }));
 }
 

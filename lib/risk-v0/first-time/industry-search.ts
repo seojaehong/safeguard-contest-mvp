@@ -4,8 +4,8 @@ export type IndustryOption = { id: string; label: string; questionCount: number 
 export type JobOption = { id: string; label: string; displayLabel?: string; originalLabel?: string };
 
 export function findJobs(options: readonly JobOption[], query: string): JobOption[] {
-  const term = query.replace(/\s/gu, "");
-  return options.filter(job => [job.label, job.originalLabel].some(label => label?.replace(/\s/gu, "").includes(term)));
+  const term = query.replace(/\s/gu, "").normalize("NFKC").toLowerCase();
+  return options.filter(job => [job.label, job.originalLabel].some(label => label?.replace(/\s/gu, "").normalize("NFKC").toLowerCase().includes(term)));
 }
 
 const commonNames: Record<string, string> = {

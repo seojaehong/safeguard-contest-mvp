@@ -12,23 +12,10 @@ export type Question = { group: string; text: string; items: QuestionItem[]; job
 /** keys = 「어느 일에서요?」에서 고른 행 열쇠(「있어요」일 때만) */
 export type GroupAnswer = { presence: Presence; keys?: string[]; leaves?: Record<string, "yes" | "no"> };
 
-export function itemLabel(hazard: string): string {
-  const text = hazard.trim();
-  return text.replace(/(\S+)\s+(?:위험(?:이 (?:있음|있다|있습니다))?|우려(?:가 (?:있음|있다|있습니다))?|수 (?:있음|있다|있습니다))\.?$/u, (ending, word: string) => {
-    const predicate = /[을를질될할힐낄길릴칠일델벨튈갈들]$|^날$|마실$/u.test(word);
-    return predicate && word !== "확인할" && !word.endsWith("물질") ? `${word} 수 있어요` : ending;
-  });
-}
-
-function questionTitle(text: string): string {
-  const label = itemLabel(text).replace(/수 있어요$/u, "수 있나요?");
-  return label.endsWith("?") ? label : `${label} — 해당되나요?`;
-}
-
 export function groupQuestions(rows: readonly QuestionRow[]): Question[] {
   const byGroup = new Map<string, Question>();
   for (const r of rows) {
-    const q = byGroup.get(r.group) ?? { group: r.group, text: questionTitle(r.question), items: [] };
+    const q = byGroup.get(r.group) ?? { group: r.group, text: r.question, items: [] };
     q.items.push({ key: r.key, job: r.job });
     byGroup.set(r.group, q);
   }
@@ -77,7 +64,7 @@ export function planQuestions(rows: readonly QuestionRow[]): Question[] {
     const group = generic ? `concept:${row.group}` : `harm:${row.harmCode}`;
     let family = families.get(group);
     if (!family) {
-      family = { group, text: generic ? questionTitle(row.question) : harmPrompts[row.harmLabel ?? ""] ?? `${row.harmLabel} 위험이 있나요?`, items: [], jobs: [] };
+      family = { group, text: generic ? row.question : harmPrompts[row.harmLabel ?? ""] ?? `${row.harmLabel} 위험이 있나요?`, items: [], jobs: [] };
       families.set(group, family);
     }
     family.items.push({ key: row.key, job: row.job });
@@ -88,7 +75,7 @@ export function planQuestions(rows: readonly QuestionRow[]): Question[] {
       family.jobs.push(job);
     }
     job.rowCount++;
-    const text = itemLabel(row.hazard || row.question);
+    const text = row.hazard || row.question;
     const item = job.items.find(detail => detail.text === text);
     if (item) item.keys.push(row.key);
     else job.items.push({ keys: [row.key], text });

@@ -877,7 +877,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
         <div id="risk-step-start" className={styles.wrap}>
           <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
           <div className={styles.choiceCards}>
-            <button type="button" aria-labelledby="risk-guest-new" aria-describedby="risk-guest-new-help" aria-pressed={entryChoice === "new"}
+            <button type="button" aria-labelledby="risk-guest-new" aria-describedby="risk-guest-new-help" aria-pressed={guestEnabled ? entryChoice === "new" : undefined}
               onClick={() => { if (guestEnabled) setEntryChoice("new"); else loginCta.current?.focus(); }}>
               <strong id="risk-guest-new">처음 만들어요</strong>
               <small id="risk-guest-new-help">업종을 고르면 우리 사업장에서 살펴볼 위험을 제안해요</small>
@@ -888,11 +888,11 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
             </button>
           </div>
           <section className={styles.block}>
-            <p className={styles.notice}>
+            <p id="risk-guest-login-notice" className={styles.notice}>
               {guestEnabled ? "로그인하면 평가표를 저장하거나 쓰던 서식을 올릴 수 있어요."
                 : industries ? "로그인하면 업종을 고르고 평가표 초안을 만들 수 있어요." : "로그인하면 음식점 종류를 고르고 바로 평가표 초안을 만들 수 있어요."}
             </p>
-            <div className={styles.bar}><a ref={loginCta} data-testid="login-cta" href={loginHref} className={styles.download}>로그인</a></div>
+            <div className={styles.bar}><a ref={loginCta} data-testid="login-cta" aria-describedby="risk-guest-login-notice" href={loginHref} className={styles.download}>로그인</a></div>
           </section>
           <RiskSampleTrial loginHref={loginHref} />
         </div>
