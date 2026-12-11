@@ -78,7 +78,7 @@ export function supabaseRiskFileStore(bucket: () => StorageBucketApi): RiskFileS
       const { data, error } = await bucket().createSignedUrl(path, expires);
       if (error || !data) throw new Error(`서명 다운로드 URL 발급 실패: ${error?.message ?? "응답 없음"}`);
       let url = data.signedUrl;
-      if (options?.downloadName !== undefined) {
+      if (options?.downloadName) {
         const signed = new URL(url);
         signed.searchParams.set("download", options.downloadName);
         url = signed.href;

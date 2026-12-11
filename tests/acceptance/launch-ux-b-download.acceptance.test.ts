@@ -312,23 +312,22 @@ describe("회원 작업공간에서 파일 내려받기", { timeout: 30_000 }, (
     ]);
   });
 
-  it("U5 만료 후 엑셀 다시 받기는 한 번 더 만들고 새 주소로만 내려받는다", async () => {
+  // 바꾼 결정(261211, 비평 2차): 만료 뒤 자동 재생성은 TBM 카드 중복 발행·사용량 중복을 낳아 뗐다.
+  // 만료되면 낡은 주소로 이동하지 않고, 다시 만들지도 않고, 버튼으로 다시 만들라고 안내한다.
+  it("U5 만료 후 엑셀 다시 받기는 낡은 주소로 가지 않고 다시 만들라고 안내한다", async () => {
     const file = await stubExport(page, formats[0]);
     const [first] = await Promise.all([page.waitForEvent("download"), page.getByTestId("standard-export").click()]);
     expect(file.signedUrls).toHaveLength(1);
     const [oldUrl] = file.signedUrls;
     expect(first.url()).toBe(oldUrl);
-    expect(file.storageRequests).toEqual([{ url: oldUrl, type: "document" }]);
 
     const retry = page.locator('a[aria-label="엑셀 다시 받기"]');
     await retry.waitFor();
     await page.clock.fastForward((expiresInSeconds + 1) * 1000);
-    const [renewed] = await Promise.all([page.waitForEvent("download"), retry.click()]);
-    expect(file.signedUrls).toHaveLength(2);
-    const newUrl = file.signedUrls[1];
-    expect(newUrl).not.toBe(oldUrl);
-    expect(renewed.url()).toBe(newUrl);
-    expect(renewed.suggestedFilename()).toBe(file.fileName);
-    expect(file.storageRequests).toEqual([{ url: oldUrl, type: "document" }, { url: newUrl, type: "document" }]);
+    await retry.click();
+    await page.getByText("받기 주소가 만료됐어요. 위 버튼으로 다시 만들어 주세요.").waitFor();
+    expect(file.signedUrls).toHaveLength(1);
+    expect(file.storageRequests).toEqual([{ url: oldUrl, type: "document" }]);
+    expect(await page.locator('a[aria-label="엑셀 다시 받기"]').count()).toBe(0);
   });
 });

@@ -66,7 +66,7 @@ const FIRST_TIME_SCALE_NOTE = "처음 만든 평가표는 「위험성 수준 3�
 
 type Assessment = { id: string; hazardId: string | null; anchorRow: number | null; anchorSheet?: string | null; cells?: Record<string, unknown>; scaleId: string | null; ops?: { who?: string; needsImprovement?: "yes" | "no" | null }; acceptable: Acceptable; fields: Record<string, string>; scale: Record<string, unknown>; recommended?: { riskLevel: string; severity: number } | null };
 type ExportDownload = { url: string; fileName: string; expiresInSeconds: number };
-type ReadyDownload = { url: string; summary: string; renewAt: number; renew: () => Promise<void> };
+type ReadyDownload = { url: string; summary: string; expiresAt: number; expired?: boolean };
 type ExportReview = {
   sheet: string;
   changes: { cell: string; before: unknown; after: unknown }[];
@@ -769,32 +769,48 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     setMessage({ tone: "ok", text: summary });
   }
 
-  function openExport(setResult: (result: ReadyDownload) => void, file: ExportDownload, summary: string, renew: () => Promise<void>) {
-    const renewAt = Date.now() + (file.expiresInSeconds - 30) * 1000;
-    setResult({ url: file.url, summary, renewAt, renew });
+  /** 만료 기준은 요청을 보낸 시각(서명은 그 뒤에 발급되므로 앞당겨 잡는다)에서 30초를 더 뺀다 */
+  function openExport(setResult: (result: ReadyDownload) => void, file: ExportDownload, summary: string, requestedAt: number) {
+    const seconds = Number.isFinite(file.expiresInSeconds) ? file.expiresInSeconds : 0;
+    setResult({ url: file.url, summary, expiresAt: requestedAt + (seconds - 30) * 1000 });
     window.location.assign(file.url);
   }
 
-  function retryExport(event: React.MouseEvent<HTMLAnchorElement>, result: ReadyDownload) {
-    if (Date.now() < result.renewAt) return;
+  /** 다시 받기 — 만료 전이면 일반 링크 그대로. 만료됐으면 낡은 주소로 가지 않고 버튼으로 다시 만들라고 안내한다(자동 재생성은 하지 않는다) */
+  function retryExport(event: React.MouseEvent<HTMLAnchorElement>, result: ReadyDownload, setResult: (result: ReadyDownload) => void) {
+    if (busy) {
+      event.preventDefault();
+      return;
+    }
+    if (Date.now() < result.expiresAt) return;
     event.preventDefault();
-    if (!busy) void result.renew();
+    setResult({ ...result, expired: true });
+  }
+
+  function renderRetry(result: ReadyDownload, label: string, setResult: (result: ReadyDownload) => void) {
+    return result.expired ? (
+      <span className={styles.muted}>받기 주소가 만료됐어요. 위 버튼으로 다시 만들어 주세요.</span>
+    ) : (
+      <a href={result.url} aria-label={label} aria-disabled={Boolean(busy)} onClick={(event) => retryExport(event, result, setResult)} className={styles.download}>다시 받기</a>
+    );
   }
 
   /** 올린 서식이 없는 회차(처음 만들어요) — 기본 서식(xlsx)으로 내려받는다 */
   async function exportStandard() {
     if (!scope || !cycleId) return;
     await run("standard-export", async () => {
+      const requestedAt = Date.now();
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
       const data = await call<{ download: ExportDownload; artifact: { edition: string } }>("POST", "standard-exports", { ...scope, cycleId, siteName });
       sendUsage(scope, "export", { rowCount: assessments.length, cycleId });
-      openExport(setDownload, data.download, `기본 서식 · 위험 ${assessments.length}개 · ${data.artifact.edition}`, exportStandard);
+      openExport(setDownload, data.download, `기본 서식 · 위험 ${assessments.length}개 · ${data.artifact.edition}`, requestedAt);
     });
   }
 
   async function exportWorkbook() {
     if (!scope || !cycleId || !exportReview) return;
     await run("export", async () => {
+      const requestedAt = Date.now();
       const started = Date.now();
       const data = await call<{ download: ExportDownload; review: ExportReview; plan: { idColumn: string; counts: { updatedCells: number; idCells: number; newRows: number; missingMarked: number }; conflicts: unknown[] } }>("POST", "exports", { ...scope, cycleId });
       setExportReview(data.review);
@@ -802,7 +818,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
       sendUsage(scope, "export", { durationMs: Date.now() - started, rowCount: assessments.length, cycleId });
       const first = clock.current.firstResult();
       if (first) sendUsage(scope, "first_result", first);
-      openExport(setDownload, data.download, `바뀐 칸 ${c.updatedCells} · ID ${c.idCells}개(${data.plan.idColumn}열) · 새 행 ${c.newRows} · 평가표에 없는 행 표시 ${c.missingMarked} · 충돌 ${data.plan.conflicts.length}`, exportWorkbook);
+      openExport(setDownload, data.download, `바뀐 칸 ${c.updatedCells} · ID ${c.idCells}개(${data.plan.idColumn}열) · 새 행 ${c.newRows} · 평가표에 없는 행 표시 ${c.missingMarked} · 충돌 ${data.plan.conflicts.length}`, requestedAt);
     });
   }
 
@@ -810,11 +826,12 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   async function exportMeeting(kind: "pre" | "final" | "broadcast") {
     if (!scope || !cycleId) return;
     await run(`meeting-${kind}`, async () => {
+      const requestedAt = Date.now();
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
       const data = await call<{ download: ExportDownload; slides?: unknown[]; overflowEstimates?: unknown[] }>("POST", "meeting-exports", { ...scope, cycleId, kind, siteName });
       const over = data.overflowEstimates?.length;
       const label = kind === "pre" ? "회의 전 검토안" : kind === "final" ? "회의 후 확정본" : "회의 결과 전파본";
-      openExport(setMeetingDownload, data.download, `${label}${data.slides ? ` ${data.slides.length}장` : ""}${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}`, () => exportMeeting(kind));
+      openExport(setMeetingDownload, data.download, `${label}${data.slides ? ` ${data.slides.length}장` : ""}${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}`, requestedAt);
     });
   }
 
@@ -822,11 +839,12 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   async function exportTbm() {
     if (!scope || !cycleId || !/^\d{4}-\d{2}-\d{2}$/.test(tbmDate)) return;
     await run("tbm", async () => {
+      const requestedAt = Date.now();
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
       const data = await call<{ artifact: TbmCard; download: ExportDownload; slides: unknown[]; overflowEstimates: unknown[] }>("POST", "tbm-exports", { ...scope, cycleId, workDate: tbmDate, siteName });
       const over = data.overflowEstimates.length;
       setTbmCards((cards) => [data.artifact, ...cards]);
-      openExport(setMeetingDownload, data.download, `TBM 카드 ${data.slides.length}장(작업별)${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}`, exportTbm);
+      openExport(setMeetingDownload, data.download, `TBM 카드 ${data.slides.length}장(작업별)${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}`, requestedAt);
     });
   }
 
@@ -834,10 +852,11 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   async function exportEducation() {
     if (!scope || !cycleId || !/^\d{4}-\d{2}-\d{2}$/.test(tbmDate)) return;
     await run("education", async () => {
+      const requestedAt = Date.now();
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
       const data = await call<{ download: ExportDownload; slides: unknown[]; omitted: string[]; overflowEstimates: unknown[] }>("POST", "education-exports", { ...scope, cycleId, educationDate: tbmDate, course: eduCourse, siteName });
       const over = data.overflowEstimates.length;
-      openExport(setMeetingDownload, data.download, `교육 교안 ${data.slides.length}장${data.omitted.length ? ` · 위험 ${data.omitted.length}건은 평가표에서 확인` : ""}${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}`, exportEducation);
+      openExport(setMeetingDownload, data.download, `교육 교안 ${data.slides.length}장${data.omitted.length ? ` · 위험 ${data.omitted.length}건은 평가표에서 확인` : ""}${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}`, requestedAt);
     });
   }
 
@@ -1485,7 +1504,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                     ) : (
                       <button type="button" onClick={exportWorkbook} disabled={Boolean(busy) || !exportReview}>{busy === "export" ? "만드는 중…" : "같은 서식으로 내려받기"}</button>
                     )}
-                    {download ? <a href={download.url} aria-label="엑셀 다시 받기" onClick={(event) => retryExport(event, download)} className={styles.download}>다시 받기</a> : null}
+                    {download ? renderRetry(download, "엑셀 다시 받기", setDownload) : null}
                     {download ? <span className={styles.muted}>{download.summary}</span> : null}
                   </div>
                 ) : null}
@@ -1504,7 +1523,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                       {Object.entries(COURSE_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                     </select>
                     <button type="button" onClick={() => exportEducation()} disabled={Boolean(busy) || !tbmDate} title="교육일은 위 작업일 칸의 날짜를 쓴다">{busy === "education" ? "만드는 중…" : "교육 교안 PPT"}</button>
-                    {meetingDownload ? <a href={meetingDownload.url} aria-label="PPT 다시 받기" onClick={(event) => retryExport(event, meetingDownload)} className={styles.download}>다시 받기</a> : null}
+                    {meetingDownload ? renderRetry(meetingDownload, "PPT 다시 받기", setMeetingDownload) : null}
                     {meetingDownload ? <span className={styles.muted}>{meetingDownload.summary}</span> : null}
                   </div>
                 ) : null}

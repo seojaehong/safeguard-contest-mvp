@@ -264,7 +264,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
 
   async function signExport(path: string, base: string, label: string, extension: "xlsx" | "pptx") {
     const name = extension === "xlsx" ? `${base}_SafeClaw_${label}.xlsx` : `${base}_${label}_SafeClaw.pptx`;
-    const fileName = name.replace(/[\\/:*?"<>|]/gu, "_");
+    const fileName = name.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/gu, "_");
     const signed = await files.signDownload(path, { downloadName: fileName });
     return { ...signed, fileName };
   }
