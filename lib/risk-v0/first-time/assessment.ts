@@ -37,8 +37,8 @@ async function draftFor(answers: FirstTimeAnswers, suggest: FirstTimeSuggest, re
       return { code, reviewed, needsLibrary: !reviewed.length || !code.startsWith("K") };
     });
     const lookupCodes = processes.filter(proc => proc.needsLibrary).map(proc => proc.code);
-    const batch = await suggest.batch?.(lookupCodes);
-    const lookup = batch ? (code: string) => batch.get(code)! : suggest;
+    const batch = lookupCodes.length ? await suggest.batch?.(lookupCodes) : undefined;
+    const lookup = batch ? (code: string) => batch.get(code) ?? [] : suggest;
     for (const { code, reviewed, needsLibrary } of processes) {
       const library = needsLibrary ? await lookup(code) : [];
       const ids = new Set(reviewed.map(item => item.id));

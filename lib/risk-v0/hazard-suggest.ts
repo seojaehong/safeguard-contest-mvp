@@ -447,7 +447,8 @@ export function supabaseHazardSuggestionReader(typed: SupabaseClient): HazardSug
       if (error) throw new Error(`${table} 조회 실패: ${error.message}`);
       const page = (data ?? []) as T[];
       result.push(...page);
-      if (typeof count === "number") total ??= count;
+      // 「*」 총수는 SDK 가 NaN 으로 준다 — 0 이상 유한 정수만 총수로 믿는다(PR G 2차 비평)
+      if (typeof count === "number" && Number.isInteger(count) && count >= 0) total ??= count;
       if (total === null ? page.length < PAGE : result.length >= total) return result;
       if (!page.length) throw new Error(`${table} 조회 실패: 총 행 수에 도달하기 전에 빈 페이지`);
     }

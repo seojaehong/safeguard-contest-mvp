@@ -377,6 +377,12 @@ describe("first-time batched reference queries", () => {
     expect(db.requests.some(url => url.pathname.endsWith("/safeclaw_hazard_library"))).toBe(false);
   });
 
+  it.each([3, 1000])("treats an unknown total (*) like a missing count — %s links answer 200 like master", async count => {
+    const db = await compareGuest(manyLinks(count), { unknownTotal: true });
+    const result = await db.reader.firstTimeByProcess!(twoJobs, {});
+    expect(result.get(twoJobs[(count - 1) % 2])?.map(r => r.id)).toContain("C-LAST");
+  });
+
   it("calls the batch method with its reader as receiver", async () => {
     const reader = { ...fakeHazardReader({}), result: new Map<string, HazardSuggestion[]>(),
       async firstTimeByProcess() { return this.result; } };

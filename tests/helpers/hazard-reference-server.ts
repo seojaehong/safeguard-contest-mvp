@@ -6,6 +6,8 @@ type Row = Record<string, unknown>;
 type ServerOptions = {
   pageSize?: number;
   omitCount?: boolean;
+  /** 총수를 「*」로 준다(Content-Range: a-b/*) — SDK 는 count 를 NaN 으로 돌려준다 */
+  unknownTotal?: boolean;
   continuation?: "fail" | "empty";
 };
 
@@ -72,7 +74,7 @@ export function referenceServer(data: FakeHazardData, options: ServerOptions = {
       const page = offset && options.continuation === "empty" ? [] : rows.slice(offset, offset + limit);
       const headers = new Headers();
       if (!options.omitCount && req.headers.get("prefer")?.includes("count=exact")) {
-        headers.set("Content-Range", (page.length ? offset + "-" + (offset + page.length - 1) : "*") + "/" + rows.length);
+        headers.set("Content-Range", (page.length ? offset + "-" + (offset + page.length - 1) : "*") + "/" + (options.unknownTotal ? "*" : rows.length));
       }
       return Response.json(page, { headers });
     } }
