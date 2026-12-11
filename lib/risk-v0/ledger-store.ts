@@ -404,7 +404,8 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       return (data ?? []) as AssessmentRow[];
     },
     async listAssessments(scope, cycleId) {
-      const { data, error } = await scoped("ra_assessments", scope).eq("cycle_id", cycleId).order("display_order", { ascending: true, nullsFirst: false }).order("created_at");
+      // 마지막 고유 키(id) — 기본 엑셀 「번호」와 회의자료 PPT 번호가 따로 조회해도 같은 순서(PR C2)
+      const { data, error } = await scoped("ra_assessments", scope).eq("cycle_id", cycleId).order("display_order", { ascending: true, nullsFirst: false }).order("created_at").order("id");
       if (error) fail("평가 행 조회", error);
       return (data ?? []) as AssessmentRow[];
     },

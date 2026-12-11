@@ -138,6 +138,30 @@ describe("회의자료 PPT 내려받기(POST meeting-exports)", () => {
     const res = await ctx.api(USER_B, "POST", "meeting-exports", { ...A, cycleId: c, kind: "pre" });
     expect(res.status).toBe(403);
   });
+
+  it("표시 번호(PR C2) — 두 회차가 다 기본 서식이면 엑셀 번호, 전 회차가 올린 서식이면(혼합) 어느 쪽에도 붙이지 않는다", async () => {
+    type Numbered = { snapshot: { prior: { displayId?: string }[]; hazards: { displayId?: string }[] } };
+    const shown = async (ctx: ReturnType<typeof setup>, cycleId: string) => {
+      const res = await ctx.api(USER_A, "POST", "meeting-exports", { ...A, cycleId, kind: "pre" });
+      expect(res.status).toBe(201);
+      const url = (res.body as unknown as { download: { url: string } }).download.url;
+      const snap = (JSON.parse(new TextDecoder().decode(ctx.mem.get(url))) as Numbered).snapshot;
+      return { prior: snap.prior.map((p) => p.displayId), hazards: snap.hazards.map((h) => h.displayId) };
+    };
+
+    const std = setup();
+    const s1 = await cycleWithRows(std, "2026-10 정기", ["합성 추락", "합성 끼임"]);
+    await confirm(std, s1);
+    const s2 = await cycleWithRows(std, "2026-11 정기", ["합성 추락", "합성 부딪힘", "합성 넘어짐"], s1);
+    expect(await shown(std, s2)).toEqual({ prior: ["1", "2"], hazards: ["1", "2", "3"] });
+
+    const mixed = setup();
+    const m1 = await cycleWithRows(mixed, "2026-10 정기", ["합성 추락"]);
+    (mixed.ledger.tables.bindings as unknown[]).push({ id: "b-1", organization_id: ORG_A, site_id: SITE_A, cycle_id: m1 });
+    await confirm(mixed, m1);
+    const m2 = await cycleWithRows(mixed, "2026-11 정기", ["합성 추락", "합성 부딪힘"], m1);
+    expect(await shown(mixed, m2)).toEqual({ prior: [undefined], hazards: [undefined, undefined] });
+  });
 });
 
 describe("ledgerRowToV0Row — 원장 행 → 스냅숏 입력 행", () => {

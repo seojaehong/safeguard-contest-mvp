@@ -32,9 +32,12 @@ export function isRestaurantJob(def: IndustryDefinition, job: string) {
   return def.fitGroup === "restaurant" || processAlias(def, job)?.startsWith("restaurant:") === true;
 }
 
+/** 학교 급식용 라이브러리 문장 중 음식점에서 「주방」으로 읽을 개념 — C-MSD 는 PR C2(261211 운영 점검에서 발견) */
+const KITCHEN_CONCEPTS = new Set(["C-OTHER-NONE-COOKING", "C-VISUAL-NONE-COOKING", "C-MSD-NONE-COOKING"]);
+
 export function kitchenHazard(concept: string, hazard: string, restaurant: boolean): string {
-  return restaurant && (concept === "C-OTHER-NONE-COOKING" || concept === "C-VISUAL-NONE-COOKING")
-    ? hazard.replaceAll("급식 조리실", "주방") : hazard;
+  return restaurant && KITCHEN_CONCEPTS.has(concept)
+    ? hazard.replaceAll("급식 조리실", "주방").replaceAll("급식 조리장", "주방") : hazard;
 }
 
 export function lookupFitPair(def: IndustryDefinition, job: string, concept: string): FitPair | undefined {
