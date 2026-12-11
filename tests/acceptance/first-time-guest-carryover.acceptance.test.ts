@@ -69,6 +69,13 @@ function expectAnswers(actual: unknown, expected: Answers): void {
   });
 }
 
+/** (QA 261211 PR A2) v2 rowAnswers → presence — 미응답은 빼고 값만 */
+function v2AsPresence(actual: unknown): unknown {
+  const { rowAnswers, ...rest } = object(actual) as { rowAnswers?: Record<string, { value: string }> };
+  const presence = Object.fromEntries(Object.entries(rowAnswers ?? {}).filter(([, a]) => a.value !== "unanswered").map(([k, a]) => [k, a.value]));
+  return { ...rest, presence };
+}
+
 function button(page: Page, name: string) {
   return page.getByRole("button", { name, exact: true });
 }
@@ -275,11 +282,12 @@ describe("비회원 초안에서 회원 제안본으로 이어 쓰기", () => {
     if (raw === null) throw new Error("로그인 문서에 이어 쓸 답이 없습니다.");
     const saved = object(JSON.parse(raw));
     expect(Object.keys(saved).sort()).toStrictEqual(["answers", "savedAt", "v"]);
-    expect(saved.v).toBe(1);
+    // (QA 261211 PR A2) 새 저장은 v2 — 행별 답(값·출처). 답 값은 그대로인지 본다
+    expect(saved.v).toBe(2);
     expect(Number.isSafeInteger(saved.savedAt)).toBe(true);
     expect(saved.savedAt).toBeGreaterThanOrEqual(before);
     expect(saved.savedAt).toBeLessThanOrEqual(await page.evaluate(() => Date.now()));
-    expectAnswers(saved.answers, expected);
+    expectAnswers(v2AsPresence(saved.answers), expected);
   }
 
   async function openResume(page: Page, raw: string): Promise<void> {
