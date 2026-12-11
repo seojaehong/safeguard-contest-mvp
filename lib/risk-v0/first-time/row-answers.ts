@@ -10,18 +10,22 @@ export type PendingAnswers = Readonly<Record<string, Presence>>;
 type Items = readonly { key: string }[];
 export const unanswered: RowAnswer = { value: "unanswered", source: "proposal" };
 
+export function answerOf(answers: RowAnswers, key: string): RowAnswer {
+  return answers[key] ?? unanswered;
+}
+
 export function reconcileRows(items: Items, previous: RowAnswers): RowAnswers {
-  return Object.fromEntries(items.map(({ key }) => [key, previous[key] ?? unanswered]));
+  return Object.fromEntries(items.map(({ key }) => [key, answerOf(previous, key)]));
 }
 
 export function beginDetail(items: Items, answers: RowAnswers, mode: "yes" | "no"): PendingAnswers {
-  return Object.fromEntries(items.filter(({ key }) => answers[key].value === "unanswered")
+  return Object.fromEntries(items.filter(({ key }) => answerOf(answers, key).value === "unanswered")
     .map(({ key }) => [key, mode]));
 }
 
 export function deferRows(items: Items, answers: RowAnswers): PendingAnswers {
   return Object.fromEntries(items.filter(({ key }) => {
-    const answer = answers[key];
+    const answer = answerOf(answers, key);
     return answer.value === "unanswered" || answer.source === "question";
   }).map(({ key }) => [key, "unknown"]));
 }

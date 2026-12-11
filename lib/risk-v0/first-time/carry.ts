@@ -29,7 +29,8 @@ export function carryRows(answers: FirstTimeAnswers): RowAnswers {
     [key, value === "unknown" ? { value, source: "question" } : { value, source: "proposal", legacy: true }]));
 }
 
-export function saveCarry(storage: Pick<Storage, "setItem">, answers: FirstTimeAnswers, now: number): void {
+export function saveCarry(storage: Pick<Storage, "setItem" | "removeItem">, answers: FirstTimeAnswers, now: number): void {
+  clearCarry(storage);
   storage.setItem(CARRY_KEY, JSON.stringify({ v: 2, savedAt: now,
     answers: { ...selection(answers), rowAnswers: carryRows(answers) } }));
 }
@@ -49,11 +50,17 @@ function isPresence(value: unknown): value is Presence {
   return value === "yes" || value === "no" || value === "unknown";
 }
 
-function isRowAnswer(answer: unknown): answer is RowAnswer {
-  if (!isRecord(answer)) return false;
-  if (answer.source === "question") return isPresence(answer.value) && answer.legacy === undefined;
-  return answer.source === "proposal" && (answer.value === "unanswered" ? answer.legacy === undefined :
-    (answer.value === "yes" || answer.value === "no") && (answer.legacy === true || answer.legacy === undefined));
+function readRowAnswer(answer: unknown): RowAnswer | null {
+  if (!isRecord(answer)) return null;
+  const { source, value, legacy } = answer;
+  if (source === "question" && isPresence(value) && legacy === undefined) return { source, value };
+  if (source !== "proposal") return null;
+  if (value === "unanswered" && legacy === undefined) return { source, value };
+  if (value === "yes" || value === "no") {
+    if (legacy === true) return { source, value, legacy };
+    if (legacy === undefined) return { source, value };
+  }
+  return null;
 }
 
 export function clearCarry(storage: Pick<Storage, "removeItem">): void {
@@ -82,9 +89,13 @@ export function readCarry(
       return { ...selection(packet.answers), presence: Object.fromEntries(entries) };
   }
   if (packet.v === 2 && isRecord(rowAnswers)) {
-    const entries = Object.entries(rowAnswers);
-    if (entries.every((entry): entry is [string, RowAnswer] => isRowAnswer(entry[1])))
-      return { ...selection(packet.answers), rowAnswers: Object.fromEntries(entries) };
+    const entries: [string, RowAnswer][] = [];
+    for (const [key, rawAnswer] of Object.entries(rowAnswers)) {
+      const answer = readRowAnswer(rawAnswer);
+      if (!answer) return null;
+      entries.push([key, answer]);
+    }
+    return { ...selection(packet.answers), rowAnswers: Object.fromEntries(entries) };
   }
   return null;
 }

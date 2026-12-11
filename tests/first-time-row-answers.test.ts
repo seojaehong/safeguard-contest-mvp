@@ -1,11 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { carryRows, readCarry, saveCarry } from "@/lib/risk-v0/first-time/carry";
-import { beginDetail, confirmRows, deferRows, reconcileRows, toSubmittedPresence, unanswered } from "@/lib/risk-v0/first-time/row-answers";
+import { answerOf, beginDetail, confirmRows, deferRows, reconcileRows, toSubmittedPresence, unanswered } from "@/lib/risk-v0/first-time/row-answers";
+import { canCreateProposal, proposalMark } from "@/lib/risk-v0/first-time/proposal";
 
 describe("row answers", () => {
   const items = ["a", "b", "c"].map(key => ({ key }));
   const saved = { a: { value: "no", source: "proposal", legacy: true }, b: { value: "unknown", source: "question" } } as const;
   const answers = reconcileRows(items, { ...saved, stale: unanswered });
+
+  it("treats missing keys as unanswered when showing, deferring and counting rows", () => {
+    expect(answerOf(saved, "c")).toEqual(unanswered);
+    expect(proposalMark(undefined)).toBe("suggested");
+    expect(beginDetail(items, saved, "no")).toEqual({ c: "no" });
+    expect(deferRows(items, saved)).toEqual({ b: "unknown", c: "unknown" });
+    const row = { key: "a", job: "", group: "", question: "", hazard: "", controlMeasure: "" };
+    expect(canCreateProposal([row], {}, 0, 0)).toBe(true);
+    expect(canCreateProposal([row], saved, 0, 0)).toBe(false);
+    expect(canCreateProposal([row], saved, 1, 0)).toBe(true);
+    expect(canCreateProposal([row], saved, 0, 1)).toBe(true);
+  });
 
   it("reconciles preview keys and stages defaults without changing the saved answers", () => {
     expect(answers).toEqual({ ...saved, c: unanswered });
@@ -39,6 +52,13 @@ describe("row answers", () => {
     saveCarry(storage, migrated, 101);
     expect(readCarry(storage, 102, () => true)).toEqual(migrated);
     expect(readCarry(storage, 102, () => true)).toBeNull();
+  });
+
+  it("only restores permitted fields on each v2 row", () => {
+    const rowAnswers = Object.fromEntries(Object.entries(answers).map(([key, value]) => [key, { ...value, extra: "old" }]));
+    const raw = JSON.stringify({ v: 2, savedAt: 100, answers: { business: "90101", jobs: [], rowAnswers } });
+    expect(readCarry({ getItem: () => raw, removeItem: () => {} }, 101, () => true))
+      .toStrictEqual({ business: "90101", jobs: [], rowAnswers: answers });
   });
 
   it.each([

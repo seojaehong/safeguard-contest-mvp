@@ -1,4 +1,4 @@
-import type { RowAnswer } from "./row-answers";
+import { answerOf, unanswered, type RowAnswer, type RowAnswers } from "./row-answers";
 
 export const PROPOSAL_DIRECT_MAX_JOBS = 12;
 
@@ -16,10 +16,14 @@ export type PreviewRow = {
 export type ProposalCategory = { id: string; label: string; rows: PreviewRow[] };
 export type ProposalMark = "suggested" | "present" | "removed";
 
-export function proposalMark(answer: RowAnswer): ProposalMark {
+export function proposalMark(answer: RowAnswer = unanswered): ProposalMark {
   if (answer.value === "yes") return "present";
   if (answer.value === "no") return "removed";
   return "suggested";
+}
+
+export function canCreateProposal(rows: PreviewRow[], answers: RowAnswers, fieldJobs: number, customJobs: number): boolean {
+  return fieldJobs + customJobs > 0 || rows.some(({ key }) => answerOf(answers, key).value !== "no");
 }
 
 export function proposalCategories(rows: PreviewRow[]): ProposalCategory[] {

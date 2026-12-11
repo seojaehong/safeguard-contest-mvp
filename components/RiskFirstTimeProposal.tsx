@@ -5,7 +5,7 @@ import {
   proposalCategories, proposalMark, proposalSummary,
   type PreviewRow, type ProposalCategory, type ProposalMark
 } from "@/lib/risk-v0/first-time/proposal";
-import type { RowAnswers } from "@/lib/risk-v0/first-time/row-answers";
+import { answerOf, type RowAnswers } from "@/lib/risk-v0/first-time/row-answers";
 import f from "./RiskFirstTimeFlow.module.css";
 
 type MarkControls = { answers: RowAnswers; onMark: (rows: PreviewRow[], mark: ProposalMark) => void; disabled: boolean };
@@ -28,7 +28,7 @@ function CategoryCard({ category, initiallyOpen, answers, onMark, disabled }: Ma
         <button type="button" disabled={disabled} onClick={() => apply("removed")}>모두 빼기</button>
       </div>
       {category.rows.map(row => {
-        const answer = answers[row.key];
+        const answer = answerOf(answers, row.key);
         const mark = proposalMark(answer);
         const toggle = (value: ProposalMark) => onMark([row], mark === value ? "suggested" : value);
         return <article className={f.proposalRow} key={row.key}>
@@ -46,8 +46,8 @@ function CategoryCard({ category, initiallyOpen, answers, onMark, disabled }: Ma
   </section>;
 }
 
-export function RiskFirstTimeProposal({ rows, answers, onMark, fieldJobs, customJobs, disabled, guest, siteName, onEditJobs, onQuestions, onCreate }: MarkControls & {
-  fieldJobs: number; customJobs: number; siteName?: string;
+export function RiskFirstTimeProposal({ rows, answers, onMark, fieldJobs, customJobs, canCreate, disabled, guest, siteName, onEditJobs, onQuestions, onCreate }: MarkControls & {
+  fieldJobs: number; customJobs: number; canCreate: boolean; siteName?: string;
   rows: PreviewRow[]; guest?: boolean; onEditJobs: () => void; onQuestions: () => void; onCreate: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -60,9 +60,8 @@ export function RiskFirstTimeProposal({ rows, answers, onMark, fieldJobs, custom
     }
   }, []);
   const categories = useMemo(() => proposalCategories(rows), [rows]);
-  const marks = Object.fromEntries(rows.map(({ key }) => [key, proposalMark(answers[key])]));
+  const marks = Object.fromEntries(rows.map(({ key }) => [key, proposalMark(answerOf(answers, key))]));
   const { kept, needsCheck, removed } = proposalSummary(rows, marks);
-  const canCreate = kept + fieldJobs + customJobs > 0;
   return <div className={f.flow}>
     <h3 ref={heading} tabIndex={-1} className={f.question}>위험 {rows.length}개를 제안했어요.</h3>
     <p className={f.sub}>없는 것은 빼고, 있는 것은 표시해 주세요.</p>

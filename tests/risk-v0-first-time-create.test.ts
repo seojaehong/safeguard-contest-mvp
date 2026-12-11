@@ -44,7 +44,7 @@ function setup() {
 const answers = { business: "korean" as const, jobs: ["cooking" as const, "washing" as const], presence: { "cooking:C-C": "yes" as const } };
 
 describe("처음 만들어요 — 답 → 새 최초 회차", () => {
-  it("행별 답으로 만든 비회원 초안과 회원 회차가 같은 위험을 표준 서식에 남긴다", async () => {
+  it.each([false, true])("행별 답으로 만든 비회원 초안과 회원 회차가 같은 위험을 표준 서식에 남긴다 (longQuestions=%s)", async longQuestions => {
     const ctx = setup();
     const suggest = async () => ["keep", "remove", "check", "later"].map(id => item(id, `합성 위험 ${id}`));
     const presence = toSubmittedPresence({
@@ -52,7 +52,9 @@ describe("처음 만들어요 — 답 → 새 최초 회차", () => {
       "cooking:remove": { value: "no", source: "proposal" },
       "cooking:check": { value: "unknown", source: "question" },
       "cooking:later": unanswered,
-    }, false);
+    }, longQuestions);
+    expect(presence).toEqual({ "cooking:keep": "yes", "cooking:remove": "no",
+      ...(longQuestions ? {} : { "cooking:check": "unknown" }) });
     const input = { answers: parseFirstTimeAnswers({ business: "korean", jobs: ["cooking"], presence }), suggest };
     const draft = await firstTimeDraft({ ...input, guest: true });
     const expected = ["keep", "check", "later"].map(id => `합성 위험 ${id}`);
