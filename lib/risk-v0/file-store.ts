@@ -4,14 +4,13 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export type SignedTransfer = { url: string; method: "PUT" | "GET"; expiresInSeconds: number };
-type DownloadOptions = { downloadName?: string; expiresInSeconds?: number };
 
 export interface RiskFileStore {
   readonly kind: "supabase" | "memory";
   /** 새 객체를 올릴 서명 URL(PUT). 같은 경로 덮어쓰기는 하지 않는다. */
   signUpload(path: string): Promise<SignedTransfer>;
   /** 내려받기 서명 URL(GET). downloadName 이 있으면 그 이름으로 내려받게 한다. */
-  signDownload(path: string, nameOrOptions?: string | DownloadOptions): Promise<SignedTransfer>;
+  signDownload(path: string, options?: { downloadName?: string; expiresInSeconds?: number }): Promise<SignedTransfer>;
 }
 
 export type FileScope = { organizationId: string; siteId: string };
@@ -24,10 +23,6 @@ const PATH_PATTERN = new RegExp(`^(${UUID})/(${UUID})/(${UUID})/(sources|artifac
 const UUID_PATTERN = new RegExp(`^${UUID}$`, "u");
 const EXTENSIONS: readonly FileExtension[] = ["xlsx", "pptx"];
 const DEFAULT_EXPIRES = 600;
-
-function downloadOptions(nameOrOptions?: string | DownloadOptions): DownloadOptions {
-  return typeof nameOrOptions === "string" ? { downloadName: nameOrOptions } : nameOrOptions ?? {};
-}
 
 /** 경로 모양을 검사한다. expected 를 주면 그 조직·사업장·회차 밑인지도 본다. */
 export function assertStoragePath(path: string, expected?: FileScope & { cycleId: string }): void {
@@ -77,12 +72,12 @@ export function supabaseRiskFileStore(bucket: () => StorageBucketApi): RiskFileS
       // Supabase 서명 업로드 URL 은 2시간 유효(저장소 고정값)
       return { url: data.signedUrl, method: "PUT", expiresInSeconds: 7200 };
     },
-    async signDownload(path, nameOrOptions) {
+    async signDownload(path, options) {
       assertStoragePath(path);
-      const { downloadName, expiresInSeconds = DEFAULT_EXPIRES } = downloadOptions(nameOrOptions);
-      const { data, error } = await bucket().createSignedUrl(path, expiresInSeconds, downloadName ? { download: downloadName } : undefined);
+      const expires = options?.expiresInSeconds ?? DEFAULT_EXPIRES;
+      const { data, error } = await bucket().createSignedUrl(path, expires, options?.downloadName ? { download: options.downloadName } : undefined);
       if (error || !data) throw new Error(`서명 다운로드 URL 발급 실패: ${error?.message ?? "응답 없음"}`);
-      return { url: data.signedUrl, method: "GET", expiresInSeconds };
+      return { url: data.signedUrl, method: "GET", expiresInSeconds: expires };
     }
   };
 }
@@ -115,10 +110,9 @@ export function memoryRiskFileStore(baseUrl: string, secret = "memory-store-secr
       assertStoragePath(path);
       return { url: `${baseUrl}/mem/${path}?token=${sign("PUT", path)}`, method: "PUT", expiresInSeconds: DEFAULT_EXPIRES };
     },
-    async signDownload(path, nameOrOptions) {
+    async signDownload(path, options) {
       assertStoragePath(path);
-      const { expiresInSeconds = DEFAULT_EXPIRES } = downloadOptions(nameOrOptions);
-      return { url: `${baseUrl}/mem/${path}?token=${sign("GET", path)}`, method: "GET", expiresInSeconds };
+      return { url: `${baseUrl}/mem/${path}?token=${sign("GET", path)}`, method: "GET", expiresInSeconds: options?.expiresInSeconds ?? DEFAULT_EXPIRES };
     }
   };
   return {

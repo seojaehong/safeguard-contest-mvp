@@ -39,10 +39,6 @@ const RAW_KEY_LABELS: Readonly<Record<string, string>> = {
   result: "결과"
 };
 
-function rawKeyLabel(key: string, index: number): string {
-  return Object.hasOwn(RAW_KEY_LABELS, key) ? RAW_KEY_LABELS[key] : `추가 항목 ${index + 1}`;
-}
-
 /** 척도 등록부 표(사양 §1)의 등급 규칙 설명. */
 const SCALE_RULE_TEXT: Readonly<Record<ScaleId, string>> = {
   checklist_v1: "등급 없음(원값 적정·보완·해당없음·적합·부적합이 결과)",
@@ -187,12 +183,14 @@ function criteriaSheet(rows: readonly RiskV0Row[]): XlsxSpecSheet {
     name: V0_SHEET_NAMES[1],
     title: "판단기준·허용수준",
     columns: [
+      { key: "scaleId", header: "척도 ID", width: 16 },
       { key: "method", header: "방법", width: 18 },
       { key: "rule", header: "등급 규칙", width: 40, wrap: true },
       { key: "verification", header: "규칙 검증", width: 12 },
       { key: "acceptableLevel", header: "허용 가능 위험성 수준(사람 기입)", width: 30, wrap: true }
     ],
     rows: used.map((id) => ({
+      scaleId: id,
       method: getScale(id)?.method ?? "",
       rule: SCALE_RULE_TEXT[id],
       verification: getScale(id)?.needsVerification ? "미검증" : "확인",
@@ -206,7 +204,7 @@ function surveySheet(rows: readonly RiskV0Row[]): XlsxSpecSheet {
     name: V0_SHEET_NAMES[2],
     title: "사전조사·유해위험요인 파악",
     columns: [
-      { key: "number", header: "번호", width: 14 },
+      { key: "hazardId", header: "위험요인 ID", width: 14 },
       { key: "location", header: "장소", width: 14 },
       { key: "process", header: "공정", width: 14 },
       { key: "task", header: "작업", width: 16 },
@@ -218,8 +216,8 @@ function surveySheet(rows: readonly RiskV0Row[]): XlsxSpecSheet {
       { key: "identificationMethod", header: "파악 방법", width: 14 },
       { key: "workerReported", header: "근로자 제보", width: 10 }
     ],
-    rows: rows.map((r, index) => ({
-      number: index + 1,
+    rows: rows.map((r) => ({
+      hazardId: r.hazardId ?? null,
       location: r.location,
       process: r.process,
       task: r.task,
@@ -237,14 +235,15 @@ function surveySheet(rows: readonly RiskV0Row[]): XlsxSpecSheet {
 function assessmentSheet(rows: readonly RiskV0Row[]): XlsxSpecSheet {
   const rawKeys = rawKeysOf(rows);
   const columns: XlsxSpecColumn[] = [
-    { key: "number", header: "번호", width: 14 },
+    { key: "hazardId", header: "위험요인 ID", width: 14 },
     { key: "location", header: "장소", width: 12 },
     { key: "process", header: "공정", width: 12 },
     { key: "task", header: "작업", width: 14 },
     { key: "hazard", header: "위험한 상황과 결과", width: 36, wrap: true },
     { key: "currentControls", header: "현재 안전조치", width: 28, wrap: true },
     { key: "method", header: "방법", width: 14 },
-    ...rawKeys.map((k, i) => ({ key: `raw:${k}`, header: rawKeyLabel(k, i), width: 12 })),
+    { key: "scaleId", header: "척도 ID", width: 14 },
+    ...rawKeys.map((k) => ({ key: `raw:${k}`, header: RAW_KEY_LABELS[k] ?? k, width: 12 })),
     { key: "grade", header: "척도 등급(참고)", width: 10 },
     { key: "acceptable", header: "허용 여부", width: 10 },
     { key: "controlMeasure", header: "감소대책", width: 32, wrap: true },
@@ -263,21 +262,22 @@ function assessmentSheet(rows: readonly RiskV0Row[]): XlsxSpecSheet {
       listValidation(
         columns,
         "method",
-        SCALE_IDS.flatMap((id) => getScale(id)?.method ?? []),
+        SCALE_IDS.map((id) => getScale(id)?.method ?? id),
         dataStart,
         rows.length
       ),
       listValidation(columns, "controlStage", Object.values(CONTROL_STAGE_LABELS), dataStart, rows.length)
     ],
-    rows: rows.map((r, index) => {
+    rows: rows.map((r) => {
       const out: Record<string, FillValue | undefined> = {
-        number: index + 1,
+        hazardId: r.hazardId ?? null,
         location: r.location,
         process: r.process,
         task: r.task,
         hazard: r.hazard,
         currentControls: r.currentControls,
         method: r.method,
+        scaleId: r.scaleId,
         grade: gradeOf(r.scaleId, r.raw).grade,
         acceptable: ACCEPTABLE_LABELS[r.acceptable],
         controlMeasure: r.controlMeasure,
@@ -298,20 +298,20 @@ function actionSheet(rows: readonly RiskV0Row[]): XlsxSpecSheet {
     name: V0_SHEET_NAMES[4],
     title: "감소대책 실행",
     columns: [
-      { key: "number", header: "번호", width: 14 },
+      { key: "hazardId", header: "위험요인 ID", width: 14 },
       { key: "controlMeasure", header: "감소대책", width: 32, wrap: true },
       { key: "controlStage", header: "대책 단계", width: 12 },
       { key: "owner", header: "담당", width: 12 },
       { key: "due", header: "예정일", width: 12 },
       { key: "completedDate", header: "완료일", width: 12 },
-      ...residualKeys.map((k, i) => ({ key: `residual:${k}`, header: `개선 후 ${rawKeyLabel(k, i)}`, width: 12 })),
+      ...residualKeys.map((k) => ({ key: `residual:${k}`, header: `개선 후 ${RAW_KEY_LABELS[k] ?? k}`, width: 12 })),
       { key: "verificationChecker", header: "확인자", width: 12 },
       { key: "verificationDate", header: "확인 일자", width: 12 },
       { key: "workerRepConfirmed", header: "근로자대표 확인", width: 12 }
     ],
-    rows: rows.map((r, index) => {
+    rows: rows.map((r) => {
       const out: Record<string, FillValue | undefined> = {
-        number: index + 1,
+        hazardId: r.hazardId ?? null,
         controlMeasure: r.controlMeasure,
         controlStage: r.controlStage ? CONTROL_STAGE_LABELS[r.controlStage] : null,
         owner: r.owner,
@@ -377,7 +377,7 @@ function meetingSheet(): XlsxSpecSheet {
       { key: "date", header: "일자", width: 12 },
       { key: "agenda", header: "안건", width: 28, wrap: true },
       { key: "decision", header: "결정", width: 32, wrap: true },
-      { key: "relatedNumbers", header: "관련 번호", width: 20, wrap: true },
+      { key: "hazardIds", header: "관련 위험요인 ID", width: 20, wrap: true },
       { key: "note", header: "비고", width: 20, wrap: true }
     ]
   });
