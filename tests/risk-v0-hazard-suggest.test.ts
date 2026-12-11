@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { createClient } from "@supabase/supabase-js";
 
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import type { LedgerService } from "@/lib/risk-v0/ledger-service";
-import { hazardSuggestDefaultsFromEnv, parseHazardSuggestQuery, suggestHazards } from "@/lib/risk-v0/hazard-suggest";
+import { createFirstTimeSuggest, hazardSuggestDefaultsFromEnv, parseHazardSuggestQuery, suggestHazards, supabaseHazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
 import { fakeHazardReader, libraryRow, link, taxonomyRow, type FakeHazardData } from "./helpers/hazard-taxonomy-fakes";
 
 /** 정렬·흡수 시험은 비상업 행(OIRA)까지 넣고 본다 — 서버가 명시적으로 허용한 내부 검토 설정 */
@@ -234,6 +235,39 @@ describe("위험요인 제안(suggestHazards) — 화면용 라이브러리", ()
 
   it("조건이 하나도 없으면 400", async () => {
     await expect(suggestHazards(fakeHazardReader({}), {})).rejects.toMatchObject({ status: 400, code: "BAD_INPUT" });
+  });
+});
+
+it("reads each nonempty reference page once and assigns the last link to its own process", async () => {
+  const ids = Array.from({ length: 1001 }, (_, i) => String(i).padStart(4, "0"));
+  const tables: Record<string, unknown[]> = {
+    safeclaw_hazard_taxonomy: ids.slice(0, 1000).map(id => taxonomyRow({ id, kras_proc_cd: "T001", hazard: id })),
+    safeclaw_hazard_library_links: ids.map(id => id === "1000"
+      ? link(id, "kras_std_factor", "factor", "T002") : link(id, "taxonomy", id)),
+    safeclaw_hazard_library: ids.map(id => libraryRow({ concept_id: id, hazard: id }))
+  };
+  const offsets: Record<string, number[]> = {};
+  const client = createClient("https://pages.invalid", "offline-test", {
+    global: { fetch: async (input, init) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      const table = url.pathname.split("/").at(-1)!;
+      const from = Number(url.searchParams.get("offset") ?? 0);
+      expect(url.searchParams.get("limit")).toBe("1000");
+      expect(url.searchParams.get("order")).toBe(table === "safeclaw_hazard_library" ? "concept_id.asc" : "id.asc");
+      (offsets[table] ??= []).push(from);
+      const data = tables[table];
+      const page = data.slice(from, from + 1000);
+      const total = request.headers.get("prefer")?.includes("count=exact") ? data.length : "*";
+      return Response.json(page, { headers: { "Content-Range": `${from}-${from + page.length - 1}/${total}` } });
+    } }
+  });
+  const suggest = createFirstTimeSuggest(supabaseHazardSuggestionReader(client));
+  const results = await suggest.batch!(["T002", "T001"]);
+  expect(results.get("T001")?.map(item => item.id)).toEqual(ids.slice(0, 1000));
+  expect(results.get("T002")?.map(item => item.id)).toEqual(["1000"]);
+  expect(offsets).toEqual({
+    safeclaw_hazard_taxonomy: [0], safeclaw_hazard_library_links: [0, 1000], safeclaw_hazard_library: [0, 1000]
   });
 });
 

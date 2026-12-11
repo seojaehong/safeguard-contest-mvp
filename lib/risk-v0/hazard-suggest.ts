@@ -64,6 +64,7 @@ export type LibraryLinkFilter = { kinds: LibraryLinkKind[]; refs?: string[]; ref
 export type LibraryHarmRow = Pick<HazardLibraryRow, "concept_id" | "harm_code" | "harm_label" | "severity">;
 
 export interface HazardSuggestionReader {
+  firstTimeByProcess?(procCds: string[], defaults: HazardSuggestDefaults): Promise<Map<string, HazardSuggestion[]>>;
   firstTimeKeywordCandidates?(name: string): Promise<Array<{ concept: string; hazard: string }>>;
   libraryLinks(filter: LibraryLinkFilter): Promise<LibraryLinkRow[]>;
   library(conceptIds: string[]): Promise<HazardLibraryRow[]>;
@@ -359,7 +360,9 @@ export function mergeHazardSuggestions(
 export function createFirstTimeSuggest(reader: HazardSuggestionReader, defaults: HazardSuggestDefaults = {}) {
   let constructionBatch: Promise<TaxonomyRow[]> | undefined;
   const readConstruction = () => constructionBatch ??= reader.taxonomy({ batch: CONSTRUCTION_BATCH });
-  return async (procCd: string) => (await suggestHazards(reader, { procCd }, defaults, readConstruction)).items;
+  const suggest = async (procCd: string) => (await suggestHazards(reader, { procCd }, defaults, readConstruction)).items;
+  const batch = reader.firstTimeByProcess;
+  return Object.assign(suggest, { batch: batch && ((procCds: string[]) => batch(procCds, defaults)) });
 }
 
 export async function suggestHazards(
@@ -424,6 +427,20 @@ export function supabaseHazardSuggestionReader(typed: SupabaseClient): HazardSug
     if (error) throw new Error(`${table} 조회 실패: ${error.message}`);
     return (data ?? []) as T[];
   }
+  async function pages<T>(table: string, query: (from: number) => PromiseLike<{
+    data: unknown; error: { message: string } | null; count: number | null
+  }>): Promise<T[]> {
+    const result: T[] = [];
+    let total: number | null = null;
+    for (let from = 0; ; from += PAGE) {
+      const { data, error, count } = await query(from);
+      if (error) throw new Error(`${table} 조회 실패: ${error.message}`);
+      const page = (data ?? []) as T[];
+      result.push(...page);
+      total ??= count;
+      if (page.length < PAGE || (total !== null && result.length >= total)) return result;
+    }
+  }
   // 한 번에 최대 1000행이라 id 순으로 끝까지 넘겨 읽는다
   async function allLinks(filter: LibraryLinkFilter, refs?: string[]): Promise<LibraryLinkRow[]> {
     const out: LibraryLinkRow[] = [];
@@ -437,6 +454,61 @@ export function supabaseHazardSuggestionReader(typed: SupabaseClient): HazardSug
     }
   }
   return {
+    firstTimeByProcess: async (procCds, defaults) => {
+      const groups = new Map<string, { taxonomy: TaxonomyRow[]; links: LibraryLinkRow[] }>(
+        procCds.map(code => [code, { taxonomy: [], links: [] }])
+      );
+      const suggestions = new Map<string, HazardSuggestion[]>();
+      if (!groups.size) return suggestions;
+      const inList = (values: Iterable<string>) => `in.(${Array.from(values, value => JSON.stringify(value)).join(",")})`;
+      const codes = inList(groups.keys());
+      const taxonomyTable = "safeclaw_hazard_taxonomy";
+      const candidates = await pages<TaxonomyRow>(taxonomyTable, from => client.from(taxonomyTable)
+        .select(TAXONOMY_COLUMNS, from === 0 ? { count: "exact" } : {})
+        .or(`kras_proc_cd.${codes},batch.eq.${CONSTRUCTION_BATCH}`).order("id").range(from, from + PAGE - 1));
+      const taxonomyProc = new Map<string, string>();
+      for (const row of candidates) {
+        const proc = row.kras_proc_cd || (row.batch === CONSTRUCTION_BATCH ? parentUnitProcCd(row) : null);
+        if (!proc || !groups.has(proc)) continue;
+        groups.get(proc)!.taxonomy.push(row);
+        taxonomyProc.set(row.id, proc);
+      }
+
+      // For large ID sets, narrow by kind/status and match IDs locally to keep the GET URL bounded.
+      const refs = taxonomyProc.size > IN_CHUNK
+        ? `ref.${codes},link_kind.eq.taxonomy`
+        : `ref.${inList([...groups.keys(), ...taxonomyProc.keys()])}`;
+      const linkTable = "safeclaw_hazard_library_links";
+      const links = await pages<LibraryLinkRow>(linkTable, from => client.from(linkTable)
+        .select(LINK_COLUMNS, from === 0 ? { count: "exact" } : {})
+        .in("link_kind", [...PROCESS_LINKS, "kras_std_factor", "taxonomy"])
+        .or(`${refs},ref2.${codes}`).order("id").range(from, from + PAGE - 1));
+      const conceptIds = new Set<string>();
+      for (const link of links) {
+        const proc = link.link_kind === "taxonomy" ? taxonomyProc.get(link.ref)
+          : link.link_kind === "kras_std_factor" ? link.ref2 : link.ref;
+        const group = proc && groups.get(proc);
+        if (!group) continue;
+        group.links.push(link);
+        conceptIds.add(link.concept_id);
+      }
+      const libraryTable = "safeclaw_hazard_library";
+      const library = conceptIds.size ? await pages<HazardLibraryRow>(libraryTable, from => {
+        let q = client.from(libraryTable).select(LIBRARY_COLUMNS, from === 0 ? { count: "exact" } : {})
+          .in("status", [...VISIBLE_LIBRARY_STATUSES]);
+        if (conceptIds.size <= IN_CHUNK) q = q.in("concept_id", [...conceptIds]);
+        return q.order("concept_id").range(from, from + PAGE - 1);
+      }) : [];
+      const byId = new Map(library.map(row => [row.concept_id, row]));
+      for (const [proc, group] of groups) {
+        const ids = new Set(group.links.map(link => link.concept_id));
+        const rows = Array.from(ids, id => byId.get(id)).filter(row => row !== undefined);
+        suggestions.set(proc, mergeHazardSuggestions(rows, group.links, group.taxonomy, {
+          excludeNoncommercial: defaults.excludeNoncommercial !== false
+        }).items);
+      }
+      return suggestions;
+    },
     firstTimeKeywordCandidates: async (name) => {
       const filter = keywordFilter(name);
       if (!filter) return [];
@@ -485,13 +557,9 @@ export function supabaseHazardSuggestionReader(typed: SupabaseClient): HazardSug
       const industries = await rows<IndustryRow>(client.from("kras_industries").select("sclsf_cd,sclsf_nm,unit_cd").eq("sclsf_cd", source), "kras_industries");
       if (!industries.length) return undefined;
       const parents = [...new Set([source, ...industries.flatMap(row => row.unit_cd ? [row.unit_cd] : [])])];
-      const processes: ProcessRow[] = [];
-      for (let from = 0; ; from += PAGE) {
-        const page = await rows<ProcessRow>(client.from("kras_processes").select("parent_kind,parent_cd,proc_cd,name,seq")
-          .in("parent_cd", parents).order("id").range(from, from + PAGE - 1), "kras_processes");
-        processes.push(...page);
-        if (page.length < PAGE) break;
-      }
+      const processes = await pages<ProcessRow>("kras_processes", from => client.from("kras_processes")
+        .select("parent_kind,parent_cd,proc_cd,name,seq", from === 0 ? { count: "exact" } : {})
+        .in("parent_cd", parents).order("id").range(from, from + PAGE - 1));
       return krasIndustryDefinition(code, industries, processes);
     },
     industryProcesses: async (sclsfCd) => {
