@@ -195,8 +195,9 @@ export function buildMeetingSnapshot(input: MeetingSnapshotInput): MeetingSnapsh
     basisDate: input.basisDate,
     status: input.status.label === "확정" ? { label: "확정", version: input.status.version } : { label: "초안" },
     ...scaleOf(input.rows),
-    prior: prevRows.map(toPrior),
-    hazards: input.rows.map((row) => toHazard(row, kindById.get(rowKey(row)) ?? "new")),
+    // 표시 번호 = 기본 엑셀 「번호」(같은 listAssessments 순서의 index + 1). 전 회차는 그 회차 엑셀 번호
+    prior: prevRows.map((row, index) => ({ ...toPrior(row), displayId: String(index + 1) })),
+    hazards: input.rows.map((row, index) => ({ ...toHazard(row, kindById.get(rowKey(row)) ?? "new"), displayId: String(index + 1) })),
     photos: [],
     opinions: [],
     questions: [],

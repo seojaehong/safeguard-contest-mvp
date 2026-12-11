@@ -43,6 +43,8 @@ export interface MeetingAnchor {
 
 export interface PriorItem {
   id: string;
+  /** 표시 번호 — 이 회차 기본 엑셀의 「번호」(엔진 #400). 짝짓기는 id */
+  displayId?: string;
   hazard: string;
   frequency?: number;
   severity?: number;
@@ -63,6 +65,8 @@ export interface PriorItem {
 
 export interface HazardItem {
   id: string;
+  /** 표시 번호 — 이 회차 기본 엑셀의 「번호」(엔진 #400). 짝짓기는 id */
+  displayId?: string;
   situation: string;
   cause: string;
   consequence: string;

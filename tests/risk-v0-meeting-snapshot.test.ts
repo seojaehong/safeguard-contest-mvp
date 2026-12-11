@@ -207,4 +207,12 @@ describe("buildMeetingSnapshot", () => {
     expect(() => buildMeetingSnapshot(base({ kind: "final" }))).toThrow(/확정/);
     expect(() => buildMeetingSnapshot(base({ rows: [row({ hazardId: "D" }), row({ hazardId: "D" })] }))).toThrow(/중복/);
   });
+
+  it("표시 번호(displayId) = 기본 엑셀 「번호」 — 이번 회차·전 회차 각각 목록 순서 1부터, id 는 그대로(PR C2)", () => {
+    const prev = [row({ hazardId: "B" }), row({ hazardId: "A" })];
+    const next = [row({ hazardId: "A" }), row({ hazardId: "C" }), row({ hazardId: "B" })];
+    const snap = buildMeetingSnapshot(deepFreeze(base({ rows: next, prevRows: prev })));
+    expect(snap.hazards.map((h) => [h.id, h.displayId])).toEqual([["A", "1"], ["C", "2"], ["B", "3"]]);
+    expect(snap.prior.map((p) => [p.id, p.displayId])).toEqual([["B", "1"], ["A", "2"]]);
+  });
 });
