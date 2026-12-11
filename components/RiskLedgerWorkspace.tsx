@@ -65,6 +65,8 @@ type Registered = { sourceFile: { id: string; file_name: string; sha256: string 
 const FIRST_TIME_SCALE_NOTE = "처음 만든 평가표는 「위험성 수준 3단계(상·중·하)」로 시작해요. 회사에서 쓰는 다른 기준(3×3·5×4 등)이 있으면 아래에서 바꿀 수 있어요.";
 
 type Assessment = { id: string; hazardId: string | null; anchorRow: number | null; anchorSheet?: string | null; cells?: Record<string, unknown>; scaleId: string | null; ops?: { who?: string; needsImprovement?: "yes" | "no" | null }; acceptable: Acceptable; fields: Record<string, string>; scale: Record<string, unknown>; recommended?: { riskLevel: string; severity: number } | null };
+type ExportDownload = { url: string; fileName: string; expiresInSeconds: number };
+type ReadyDownload = { url: string; summary: string; renewAt: number; renew: () => Promise<void> };
 type ExportReview = {
   sheet: string;
   changes: { cell: string; before: unknown; after: unknown }[];
@@ -211,8 +213,8 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   const [exportReview, setExportReview] = useState<ExportReview | null>(null);
   const [previewError, setPreviewError] = useState("");
   const [previewAttempt, setPreviewAttempt] = useState(0);
-  const [download, setDownload] = useState<{ url: string; summary: string } | null>(null);
-  const [meetingDownload, setMeetingDownload] = useState<{ url: string; summary: string } | null>(null);
+  const [download, setDownload] = useState<ReadyDownload | null>(null);
+  const [meetingDownload, setMeetingDownload] = useState<ReadyDownload | null>(null);
   const [tbmDate, setTbmDate] = useState("");
   const [eduCourse, setEduCourse] = useState<"regular" | "hire" | "change">("regular");
   const [quality, setQuality] = useState<Quality | null>(null);
@@ -767,14 +769,26 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     setMessage({ tone: "ok", text: summary });
   }
 
+  function openExport(setResult: (result: ReadyDownload) => void, file: ExportDownload, summary: string, renew: () => Promise<void>) {
+    const renewAt = Date.now() + (file.expiresInSeconds - 30) * 1000;
+    setResult({ url: file.url, summary, renewAt, renew });
+    window.location.assign(file.url);
+  }
+
+  function retryExport(event: React.MouseEvent<HTMLAnchorElement>, result: ReadyDownload) {
+    if (Date.now() < result.renewAt) return;
+    event.preventDefault();
+    if (!busy) void result.renew();
+  }
+
   /** 올린 서식이 없는 회차(처음 만들어요) — 기본 서식(xlsx)으로 내려받는다 */
   async function exportStandard() {
     if (!scope || !cycleId) return;
-    await run("export", async () => {
+    await run("standard-export", async () => {
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
-      const data = await call<{ download: { url: string }; artifact: { edition: string } }>("POST", "standard-exports", { ...scope, cycleId, siteName });
+      const data = await call<{ download: ExportDownload; artifact: { edition: string } }>("POST", "standard-exports", { ...scope, cycleId, siteName });
       sendUsage(scope, "export", { rowCount: assessments.length, cycleId });
-      setDownload({ url: data.download.url, summary: `기본 서식 · 위험 ${assessments.length}개 · ${data.artifact.edition}` });
+      openExport(setDownload, data.download, `기본 서식 · 위험 ${assessments.length}개 · ${data.artifact.edition}`, exportStandard);
     });
   }
 
@@ -782,24 +796,25 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     if (!scope || !cycleId || !exportReview) return;
     await run("export", async () => {
       const started = Date.now();
-      const data = await call<{ download: { url: string }; review: ExportReview; plan: { idColumn: string; counts: { updatedCells: number; idCells: number; newRows: number; missingMarked: number }; conflicts: unknown[] } }>("POST", "exports", { ...scope, cycleId });
+      const data = await call<{ download: ExportDownload; review: ExportReview; plan: { idColumn: string; counts: { updatedCells: number; idCells: number; newRows: number; missingMarked: number }; conflicts: unknown[] } }>("POST", "exports", { ...scope, cycleId });
       setExportReview(data.review);
       const c = data.plan.counts;
       sendUsage(scope, "export", { durationMs: Date.now() - started, rowCount: assessments.length, cycleId });
       const first = clock.current.firstResult();
       if (first) sendUsage(scope, "first_result", first);
-      setDownload({ url: data.download.url, summary: `바뀐 칸 ${c.updatedCells} · ID ${c.idCells}개(${data.plan.idColumn}열) · 새 행 ${c.newRows} · 평가표에 없는 행 표시 ${c.missingMarked} · 충돌 ${data.plan.conflicts.length}` });
+      openExport(setDownload, data.download, `바뀐 칸 ${c.updatedCells} · ID ${c.idCells}개(${data.plan.idColumn}열) · 새 행 ${c.newRows} · 평가표에 없는 행 표시 ${c.missingMarked} · 충돌 ${data.plan.conflicts.length}`, exportWorkbook);
     });
   }
 
   /** 회의자료 PPT — pre = 회의 전 검토안, final = 회의 후 확정본(확정 회차만) */
   async function exportMeeting(kind: "pre" | "final" | "broadcast") {
     if (!scope || !cycleId) return;
-    await run("meeting", async () => {
+    await run(`meeting-${kind}`, async () => {
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
-      const data = await call<{ download: { url: string }; slides: unknown[]; overflowEstimates: unknown[] }>("POST", "meeting-exports", { ...scope, cycleId, kind, siteName });
-      const over = data.overflowEstimates.length;
-      setMeetingDownload({ url: data.download.url, summary: `${kind === "pre" ? "회의 전 검토안" : kind === "final" ? "회의 후 확정본" : "회의 결과 전파본"} ${data.slides.length}장${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}` });
+      const data = await call<{ download: ExportDownload; slides?: unknown[]; overflowEstimates?: unknown[] }>("POST", "meeting-exports", { ...scope, cycleId, kind, siteName });
+      const over = data.overflowEstimates?.length;
+      const label = kind === "pre" ? "회의 전 검토안" : kind === "final" ? "회의 후 확정본" : "회의 결과 전파본";
+      openExport(setMeetingDownload, data.download, `${label}${data.slides ? ` ${data.slides.length}장` : ""}${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}`, () => exportMeeting(kind));
     });
   }
 
@@ -808,10 +823,10 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     if (!scope || !cycleId || !/^\d{4}-\d{2}-\d{2}$/.test(tbmDate)) return;
     await run("tbm", async () => {
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
-      const data = await call<{ artifact: TbmCard; download: { url: string }; slides: unknown[]; overflowEstimates: unknown[] }>("POST", "tbm-exports", { ...scope, cycleId, workDate: tbmDate, siteName });
+      const data = await call<{ artifact: TbmCard; download: ExportDownload; slides: unknown[]; overflowEstimates: unknown[] }>("POST", "tbm-exports", { ...scope, cycleId, workDate: tbmDate, siteName });
       const over = data.overflowEstimates.length;
       setTbmCards((cards) => [data.artifact, ...cards]);
-      setMeetingDownload({ url: data.download.url, summary: `TBM 카드 ${data.slides.length}장(작업별)${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}` });
+      openExport(setMeetingDownload, data.download, `TBM 카드 ${data.slides.length}장(작업별)${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}`, exportTbm);
     });
   }
 
@@ -820,9 +835,9 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     if (!scope || !cycleId || !/^\d{4}-\d{2}-\d{2}$/.test(tbmDate)) return;
     await run("education", async () => {
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
-      const data = await call<{ download: { url: string }; slides: unknown[]; omitted: string[]; overflowEstimates: unknown[] }>("POST", "education-exports", { ...scope, cycleId, educationDate: tbmDate, course: eduCourse, siteName });
+      const data = await call<{ download: ExportDownload; slides: unknown[]; omitted: string[]; overflowEstimates: unknown[] }>("POST", "education-exports", { ...scope, cycleId, educationDate: tbmDate, course: eduCourse, siteName });
       const over = data.overflowEstimates.length;
-      setMeetingDownload({ url: data.download.url, summary: `교육 교안 ${data.slides.length}장${data.omitted.length ? ` · 위험 ${data.omitted.length}건은 평가표에서 확인` : ""}${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}` });
+      openExport(setMeetingDownload, data.download, `교육 교안 ${data.slides.length}장${data.omitted.length ? ` · 위험 ${data.omitted.length}건은 평가표에서 확인` : ""}${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}`, exportEducation);
     });
   }
 
@@ -1466,30 +1481,30 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                 {assessments.length > 0 ? (
                   <div className={styles.bar}>
                     {bindings.length === 0 ? (
-                      <button type="button" onClick={exportStandard} disabled={Boolean(busy)} data-testid="standard-export">기본 서식으로 내려받기</button>
+                      <button type="button" onClick={exportStandard} disabled={Boolean(busy)} data-testid="standard-export">{busy === "standard-export" ? "만드는 중…" : "기본 서식으로 내려받기"}</button>
                     ) : (
-                      <button type="button" onClick={exportWorkbook} disabled={Boolean(busy) || !exportReview}>같은 서식으로 내려받기</button>
+                      <button type="button" onClick={exportWorkbook} disabled={Boolean(busy) || !exportReview}>{busy === "export" ? "만드는 중…" : "같은 서식으로 내려받기"}</button>
                     )}
-                    {download ? <a href={download.url} className={styles.download}>내려받기</a> : null}
+                    {download ? <a href={download.url} aria-label="엑셀 다시 받기" onClick={(event) => retryExport(event, download)} className={styles.download}>다시 받기</a> : null}
                     {download ? <span className={styles.muted}>{download.summary}</span> : null}
                   </div>
                 ) : null}
                 {assessments.length > 0 ? (
                   <div className={styles.bar}>
-                    <button type="button" onClick={() => exportMeeting("pre")} disabled={Boolean(busy)}>회의 전 검토안 PPT</button>
+                    <button type="button" onClick={() => exportMeeting("pre")} disabled={Boolean(busy)}>{busy === "meeting-pre" ? "만드는 중…" : "회의 전 검토안 PPT"}</button>
                     {cycles.find((c) => c.id === cycleId)?.status === "confirmed" ? (
                       <>
-                        <button type="button" onClick={() => exportMeeting("final")} disabled={Boolean(busy)}>회의 후 확정본 PPT</button>
-                        <button type="button" onClick={() => exportMeeting("broadcast")} disabled={Boolean(busy)}>회의 결과 전파본 PPT</button>
+                        <button type="button" onClick={() => exportMeeting("final")} disabled={Boolean(busy)}>{busy === "meeting-final" ? "만드는 중…" : "회의 후 확정본 PPT"}</button>
+                        <button type="button" onClick={() => exportMeeting("broadcast")} disabled={Boolean(busy)}>{busy === "meeting-broadcast" ? "만드는 중…" : "회의 결과 전파본 PPT"}</button>
                       </>
                     ) : null}
                     <label className={styles.field}><span>작업일</span><input type="date" value={tbmDate} onChange={(e) => setTbmDate(e.target.value)} /></label>
-                    <button type="button" onClick={() => exportTbm()} disabled={Boolean(busy) || !tbmDate}>TBM 카드 PPT</button>
+                    <button type="button" onClick={() => exportTbm()} disabled={Boolean(busy) || !tbmDate}>{busy === "tbm" ? "만드는 중…" : "TBM 카드 PPT"}</button>
                     <select value={eduCourse} onChange={(e) => setEduCourse(e.target.value as typeof eduCourse)} aria-label="교육 종류">
                       {Object.entries(COURSE_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                     </select>
-                    <button type="button" onClick={() => exportEducation()} disabled={Boolean(busy) || !tbmDate} title="교육일은 위 작업일 칸의 날짜를 쓴다">교육 교안 PPT</button>
-                    {meetingDownload ? <a href={meetingDownload.url} className={styles.download}>PPT 내려받기</a> : null}
+                    <button type="button" onClick={() => exportEducation()} disabled={Boolean(busy) || !tbmDate} title="교육일은 위 작업일 칸의 날짜를 쓴다">{busy === "education" ? "만드는 중…" : "교육 교안 PPT"}</button>
+                    {meetingDownload ? <a href={meetingDownload.url} aria-label="PPT 다시 받기" onClick={(event) => retryExport(event, meetingDownload)} className={styles.download}>다시 받기</a> : null}
                     {meetingDownload ? <span className={styles.muted}>{meetingDownload.summary}</span> : null}
                   </div>
                 ) : null}
