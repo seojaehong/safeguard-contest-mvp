@@ -354,15 +354,9 @@
     "recordedAt": "2026-12-11"
   },
   {
-    "sourceIdentity": "1ea4805f54e306d3699ac56085cb5d930ef21c5538e58661703e3439b2c4ec61",
+    "sourceIdentity": "5a7334ee0cfafdd471deb35e17db07b8677d59d5d0c56b59a2ee85fbae9b9486",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "처음 만들어요의 행별 답과 로그인 복원은 A2 Chromium 수락 시험에서 확인했고 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
-    "recordedAt": "2026-12-11"
-  },
-  {
-    "sourceIdentity": "93e8b023c996bf7ea225656342856b0f104ce49c172234a7931ecd5d8789969e",
-    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "처음 만들어요의 답 재확정, 빈 평가표 생성과 로그인 재시도를 전용 브라우저 시험으로 확인했고 전체 경로 보고서는 이전 실행 기준이에요.",
+    "reason": "짧은 질문 확정과 회원 생성 경로는 A2 전용 시험으로 확인하며 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-11"
   }
 ]
