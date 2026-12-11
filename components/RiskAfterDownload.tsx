@@ -33,7 +33,7 @@ export function RiskAfterDownload({ onEvent }: Props) {
         return;
       }
       await navigator.clipboard.writeText(url);
-      setShared("주소를 복사했습니다. 메신저에 붙여 넣어 보내 주십시오.");
+      setShared("주소를 복사했습니다. 메신저에 붙여 넣어 보내 주세요.");
     } catch {
       setShared(`주소: ${url}`);
     }

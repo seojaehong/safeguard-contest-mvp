@@ -12,6 +12,16 @@ export type Question = { group: string; text: string; items: QuestionItem[]; job
 /** keys = 「어느 일에서요?」에서 고른 행 열쇠(「있어요」일 때만) */
 export type GroupAnswer = { presence: Presence; keys?: string[]; leaves?: Record<string, "yes" | "no"> };
 
+export function itemLabel(hazard: string): string {
+  const text = hazard.trim();
+  // These hazard nouns also end in rieul, but do not form a predicate before 위험 or 우려.
+  if (/(?:폭발|충돌|추돌|골절|노출|유출|누출|분출|돌출|파열|발열|과열|균열|이탈|매몰|일몰|탈출|유실|손실|물질) (?:위험|우려)\.?$/u.test(text)) return text;
+  return text.replace(/([가-힣]) (?:위험|우려|수 (?:있음|있다|있습니다))\.?$/u, (ending, syllable: string) => {
+    // A Hangul syllable with final rieul (ㄹ) ends in U+11AF in decomposed form.
+    return syllable.normalize("NFD").endsWith("\u11af") ? `${syllable} 수 있어요` : ending;
+  });
+}
+
 export function groupQuestions(rows: readonly QuestionRow[]): Question[] {
   const byGroup = new Map<string, Question>();
   for (const r of rows) {

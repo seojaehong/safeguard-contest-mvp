@@ -340,5 +340,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "원장 내보내기의 서명 주소 이동과 만료 뒤 다시 받기 안내는 전용 Chromium 수락 시험에서 확인하며, 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-11"
+  },
+  {
+    "sourceIdentity": "e96ec7038ada9a130ff1703d234ceba1e0c8909c11629901bdb9c57d7870987d",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "비회원 시작 카드와 질문 항목의 문구는 전용 시험으로 확인하며 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-11"
   }
 ]

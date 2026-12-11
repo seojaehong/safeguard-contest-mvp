@@ -39,6 +39,7 @@ export function RiskWorkflowMenu({ current, steps, onStep, busy = false }: {
   busy?: boolean;
 }) {
   const reasons = [...new Set(steps.flatMap((step) => step.reason ? [step.reason] : []))];
+  const reviewLocked = steps.some(step => step.id === "review" && step.reason);
   return (
     <nav aria-label="위험성평가 진행 단계" className={styles.workflowMenu}>
       <ol>
@@ -53,7 +54,7 @@ export function RiskWorkflowMenu({ current, steps, onStep, busy = false }: {
         ))}
       </ol>
       {/* 막힌 이유는 화면에 하나(가장 앞 것)만 보이고, 나머지는 화면 낭독기에만 읽힌다(261201 — 두 줄이 겹쳐 보였다) */}
-      {reasons.map((reason, index) => <small key={reason} id={`risk-step-reason-${index}`} className={index === 0 ? styles.stepHint : styles.srOnly}>{reason}</small>)}
+      {reasons.map((reason, index) => <small key={reason} id={`risk-step-reason-${index}`} className={!reviewLocked && index === 0 ? styles.stepHint : styles.srOnly}>{reason}</small>)}
     </nav>
   );
 }

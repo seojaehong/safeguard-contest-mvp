@@ -153,8 +153,10 @@ export function buildFirstTimeDraft(
       seen.add(item.id);
       const unfit = !useSentence;
       const harmLabel = item.harm?.label ?? "그 밖의";
+      const hazard = restaurant && (item.id === "C-OTHER-NONE-COOKING" || item.id === "C-VISUAL-NONE-COOKING")
+        ? item.hazard.replaceAll("급식 조리실", "주방") : item.hazard;
       const question = restaurant
-        ? (unfit ? { group: `harm:${harmLabel}`, text: `${harmLabel} 위험` } : { group: item.id, text: item.hazard })
+        ? (unfit ? { group: `harm:${harmLabel}`, text: `${harmLabel} 위험` } : { group: item.id, text: hazard })
         : { group: questionGroup ?? item.id, text: conceptQuestion(item) };
       if (unfit && restaurant) {
         if (seenGeneric.has(harmLabel)) continue;
@@ -172,7 +174,7 @@ export function buildFirstTimeDraft(
       // 맞지 않는 문장의 대책·법령은 다른 현장의 것이라 싣지 않는다
       const fields: Partial<Record<LedgerField, string>> = unfit
         ? { process: job.label, hazard: `${job.label} 중 ${question.text} — 어떤 상황인지 현장에서 확인해 적어 주세요`, identificationMethod: "체크리스트(정해진 질문)" }
-        : { process: job.label, hazard: item.hazard, controlMeasure: item.measures.join("\n"), identificationMethod: "체크리스트(정해진 질문)" };
+        : { process: job.label, hazard, controlMeasure: item.measures.join("\n"), identificationMethod: "체크리스트(정해진 질문)" };
       if (item.harm?.label) fields.accidentType = item.harm.label;
       const legal = unfit ? "" : legalText(item);
       if (legal) fields.legalRequirement = legal;

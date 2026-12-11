@@ -634,7 +634,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
         setUploadNext(READ_FAIL_NEXT[reason]);
         sendUsage(scope, "read_fail", { reason, durationMs: Date.now() - started });
         // 작업자 내부 문구(「xlsx.inspect: …」) 대신 쉬운 한 줄 — 할 일은 올리기 칸 아래에 있다
-        throw new ApiError(error instanceof ApiError ? error.status : 500, "READ_FAILED", reason === "login" ? "로그인이 필요합니다." : "서식을 읽지 못했습니다. 올리기 칸 아래 「다음에 할 일」을 확인해 주십시오.");
+        throw new ApiError(error instanceof ApiError ? error.status : 500, "READ_FAILED", reason === "login" ? "로그인이 필요합니다." : "서식을 읽지 못했습니다. 올리기 칸 아래 「다음에 할 일」을 확인해 주세요.");
       }
     });
   }
@@ -659,7 +659,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     if (first) applyProposal(first);
     sendUsage(scope, "read_ok", { formKind: first ? formKindOf(first) : "unknown", rowCount: first?.rows.adopted.length, durationMs: Date.now() - started });
     setUploadProgress((lines) => [...lines, "시트와 열을 읽었습니다."]);
-    setMessage({ tone: "ok", text: `「${file.name}」을 읽었습니다. 시트·영역·열이 맞는지 확인해 주십시오.${data.reusedPreviousBinding ? " 이전 회차에 확정한 열 연결을 불러왔습니다." : ""}` });
+    setMessage({ tone: "ok", text: `「${file.name}」을 읽었습니다. 시트·영역·열이 맞는지 확인해 주세요.${data.reusedPreviousBinding ? " 이전 회차에 확정한 열 연결을 불러왔습니다." : ""}` });
     setActiveStep("review");
   }
 
@@ -700,7 +700,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     if (!scope || !registered || !proposal || saveResult) return;
     await run("save", async () => {
       const undecided = decisions.filter((d) => d.status === "unknown");
-      if (undecided.length) throw new ApiError(400, "UNDECIDED", `시트 분류를 정해 주십시오: ${undecided.map((d) => d.name).join(", ")}`);
+      if (undecided.length) throw new ApiError(400, "UNDECIDED", `시트 분류를 정해 주세요: ${undecided.map((d) => d.name).join(", ")}`);
       const type = reviewType ?? proposal.sourceAssessmentType ?? cycle?.assessment_type;
       if (type && type !== cycle?.assessment_type) {
         const updated = await call<{ cycle: Cycle }>("PATCH", `cycles/${cycleId}`, { ...scope, assessmentType: type });
@@ -876,20 +876,22 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
         <div id="risk-step-start">
           <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
           <div className={styles.choiceCards}>
-            <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")}>
-              <strong>처음 만들어요</strong>
+            <button type="button" aria-labelledby="risk-guest-new" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")}>
+              <strong id="risk-guest-new">처음 만들어요</strong>
               <small>업종을 고르면 우리 사업장에서 살펴볼 위험을 제안해요</small>
             </button>
-            <a href={loginHref}>
-              <strong>쓰던 서식이 있어요</strong>
+            <button type="button" aria-labelledby="risk-guest-upload" onClick={() => window.location.assign(loginHref)}>
+              <strong id="risk-guest-upload">쓰던 서식이 있어요</strong>
               <small>로그인하고 엑셀을 올리면 고칠 칸을 짚어 드려요</small>
-            </a>
+            </button>
           </div>
-          {entryChoice === "new" ? (
+          <section className={styles.block}>
             <p className={styles.notice} role="status">
-              {industries ? "로그인하면 업종을 고르고 평가표 초안을 만들 수 있어요." : "로그인하면 음식점 종류를 고르고 바로 평가표 초안을 만들 수 있어요."} <a href={loginHref}>로그인</a>
+              {guestEnabled ? "로그인하면 평가표를 저장하거나 쓰던 서식을 올릴 수 있어요."
+                : industries ? "로그인하면 업종을 고르고 평가표 초안을 만들 수 있어요." : "로그인하면 음식점 종류를 고르고 바로 평가표 초안을 만들 수 있어요."}
             </p>
-          ) : null}
+            <div className={styles.bar}><a href={loginHref} className={styles.download}>로그인</a></div>
+          </section>
           <RiskSampleTrial loginHref={loginHref} />
         </div>
       </div>
@@ -902,7 +904,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     let carryWaiting = false;
     try { carryWaiting = hasCarry(sessionStorage); } catch { carryWaiting = false; }
     return <>
-      <p className={styles.notice}>소유한 조직·사업장이 없습니다. 작업공간에서 사업장을 먼저 만들어 주십시오.</p>
+      <p className={styles.notice}>소유한 조직·사업장이 없습니다. 작업공간에서 사업장을 먼저 만들어 주세요.</p>
       {carryWaiting && <p className={styles.notice} role="status">고른 내용은 10분 동안 이 창에 보관돼요. 사업장을 만든 뒤 돌아오면 이어서 열려요.</p>}
     </>;
   }
@@ -980,7 +982,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                   <label className={styles.field}>
                     <span>회차</span>
                     <select disabled={Boolean(busy)} value={cycleId} onChange={(e) => void chooseCycle(e.target.value)} data-testid="cycle-select">
-                      <option value="">회차를 고르십시오</option>
+                      <option value="">회차를 골라 주세요</option>
                       {cycles.map((c) => <option key={c.id} value={c.id}>{cycleOptionText(c)}</option>)}
                     </select>
                   </label>
@@ -1331,7 +1333,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                     <label className={styles.field}>
                       <span>대상 행</span>
                       <select value={actionDraft.assessmentId} onChange={(e) => setActionDraft({ ...actionDraft, assessmentId: e.target.value, measure: "", controlStage: "" })}>
-                        <option value="">고르십시오</option>
+                        <option value="">골라 주세요</option>
                         {assessments.map((a, i) => <option key={a.id} value={a.id}>{rowLabel(a.anchorRow, i + 1)} · {cellText(a.fields.hazard)}</option>)}
                       </select>
                     </label>
@@ -1446,7 +1448,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                   {shareDraft.method === "safety_education" && <>
                     <label className={styles.field}><span>실시한 교육 종류</span>
                       <select value={shareDraft.course} onChange={(e) => setShareDraft({ ...shareDraft, course: e.target.value })}>
-                        <option value="">고르십시오</option>
+                        <option value="">골라 주세요</option>
                         {Object.entries(COURSE_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                       </select>
                     </label>
@@ -1496,7 +1498,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                       회차 확정(ID 발급)
                     </button>
                     {quality && quality.summary.required > 0 && quality.policy === "block" ? (
-                      <p className={styles.error}>꼭 고칠 칸 {quality.summary.required}곳이 남아 확정할 수 없습니다. 점검 결과의 칸을 채워 주십시오.</p>
+                      <p className={styles.error}>꼭 고칠 칸 {quality.summary.required}곳이 남아 확정할 수 없습니다. 점검 결과의 칸을 채워 주세요.</p>
                     ) : null}
                   </div>
                 ) : null}
@@ -1563,7 +1565,7 @@ function FormExamples() {
       <ul>
         {FORM_EXAMPLES.map((text) => <li key={text}>{text}</li>)}
       </ul>
-      <p className={styles.muted}>한글·파워포인트에 만든 표는 엑셀에 붙여 넣어 xlsx 로 저장한 뒤 올려 주십시오.</p>
+      <p className={styles.muted}>한글·파워포인트에 만든 표는 엑셀에 붙여 넣어 xlsx 로 저장한 뒤 올려 주세요.</p>
     </details>
   );
 }

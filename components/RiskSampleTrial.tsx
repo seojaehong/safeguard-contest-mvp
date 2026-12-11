@@ -74,7 +74,7 @@ export function RiskSampleTrial({ loginHref, embedded = false, onOwnUpload }: { 
       const first = clock.current.firstResult();
       if (first) sendAnonymousUsage("first_result", first);
     } catch {
-      setError("파일을 만들지 못했습니다. 한 번 더 눌러 주십시오.");
+      setError("파일을 만들지 못했어요. 한 번 더 눌러 주세요.");
     }
   }
 
@@ -85,12 +85,12 @@ export function RiskSampleTrial({ loginHref, embedded = false, onOwnUpload }: { 
   return (
     <div className={`${styles.wrap} ${styles.trial}`} data-testid="risk-sample-trial" onClickCapture={() => clock.current.click()}>
       <section className={styles.block}>
-        <h2>쓰던 서식 그대로 올리면 확인할 곳을 짚어 드립니다</h2>
-        <p className={styles.lead}>로그인 없이 견본 서식으로 먼저 해 보십시오. 올린 서식과 결과는 저장하지 않습니다(이용 횟수만 셉니다).</p>
+        <h2>쓰던 서식 그대로 올리면 확인할 곳을 짚어 드려요</h2>
+        <p className={styles.lead}>로그인 없이 견본 서식으로 먼저 해 보세요. 올린 서식과 결과는 저장하지 않고 이용 횟수만 세어요.</p>
         <ol className={styles.steps}>
-          <li>견본 서식을 올립니다(천장크레인 작업 12행, 교육용 예시).</li>
-          <li>원본 서식 위에서 확인할 곳과 근거 조문을 봅니다.</li>
-          <li>같은 서식에 점검 결과를 붙여 내려받습니다.</li>
+          <li>천장크레인 작업 12행이 담긴 교육용 견본 서식을 올려요.</li>
+          <li>원본 서식 위에서 확인할 곳과 근거 조문을 봐요.</li>
+          <li>같은 서식에 점검 결과를 붙여 내려받아요.</li>
         </ol>
         <div className={styles.bar}>
           <button type="button" onClick={check} data-testid="sample-check">견본 서식 올려 보기</button>

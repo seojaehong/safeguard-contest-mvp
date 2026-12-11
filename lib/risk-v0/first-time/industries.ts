@@ -1,5 +1,6 @@
 import { FIRST_TIME_JOBS } from "@/lib/risk-v0/first-time/choices";
 import { processIndustryCode } from "./industry-borrow";
+import { displayProcessName } from "./process-names";
 import restaurantCatalog from "@/lib/risk-v0/first-time/restaurant-industries.json";
 
 export type IndustryJob = { id: string; label: string; displayLabel?: string; procCodes: readonly string[] };
@@ -34,8 +35,9 @@ export function krasSourceDefinition(code: string, industries: readonly Industry
   const jobs = new Map<string, IndustryJob>();
   for (const proc of ordered) {
     if (jobs.has(proc.proc_cd)) continue;
-    const letters = [...proc.name];
-    jobs.set(proc.proc_cd, { id: proc.proc_cd, label: proc.name, procCodes: [proc.proc_cd],
+    const label = displayProcessName(proc.name);
+    const letters = [...label];
+    jobs.set(proc.proc_cd, { id: proc.proc_cd, label, procCodes: [proc.proc_cd],
       ...(letters.length > 20 ? { displayLabel: letters.slice(0, 19).join("") + "…" } : {}) });
   }
   if (!jobs.size) jobs.set("unlisted", { id: "unlisted", label: rows[0].sclsf_nm + " 현장 확인", procCodes: [] });

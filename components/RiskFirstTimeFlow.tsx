@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { saveCarry, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/carry";
 import { FIRST_TIME_BUSINESSES, FIRST_TIME_JOBS, GUEST_JOB_LIMIT_MESSAGE, GUEST_MAX_JOBS } from "@/lib/risk-v0/first-time/choices";
-import { planQuestions, presenceFromGroupAnswers, type GroupAnswer, type Presence, type Question } from "@/lib/risk-v0/first-time/questions";
+import { itemLabel, planQuestions, presenceFromGroupAnswers, type GroupAnswer, type Presence, type Question } from "@/lib/risk-v0/first-time/questions";
 import { initialProposalJobs, type PreviewRow, type ProposalMark } from "@/lib/risk-v0/first-time/proposal";
 import { RiskFirstTimeProposal } from "./RiskFirstTimeProposal";
 import { IndustryPicker, JobPicker } from "./RiskFirstTimeIndustryPicker";
@@ -63,7 +63,7 @@ function HarmDetails({ jobs, mode, initial, disabled, onConfirm }: {
         const uniform = keys.every(key => leaves[key] === saved);
         return <label className={f.job} key={text}>
           <input type="checkbox" checked={uniform && saved === mode} disabled={disabled} onChange={event => toggle(keys, event.target.checked)} />
-          <span>{text}{keys.length > 1 && ` · ${keys.length}개 항목`}{!uniform ? <small>일부 확인</small> : saved && <small>{PRESENCE_TEXT[saved]}</small>}</span>
+          <span>{itemLabel(text)}{keys.length > 1 && ` · ${keys.length}개 항목`}{!uniform ? <small>일부 확인</small> : saved && <small>{PRESENCE_TEXT[saved]}</small>}</span>
         </label>;
       })}
     </details>)}
