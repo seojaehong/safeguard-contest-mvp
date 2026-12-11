@@ -262,6 +262,11 @@ export function createLedgerService(deps: LedgerServiceDeps) {
   const today = deps.today ?? (() => kstToday());
   const qualityPolicy = deps.qualityPolicy ?? DEFAULT_QUALITY_POLICY;
 
+  async function signExport(path: string, fileName: string) {
+    const signed = await files.signDownload(path, fileName);
+    return { ...signed, fileName };
+  }
+
   /** 회차 원장 전체로 품질 점검(FR-12). 확정 때도 서버가 다시 계산한다(브라우저 결과를 믿지 않는다). */
   async function runQuality(scope: Scope, cycle: CycleRow, codes: ContentCodes = {}): Promise<QualityFinding[]> {
     const [rows, scales, actions, participation, sharing, previous, reference] = await Promise.all([
@@ -1366,7 +1371,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           throw storeErrorToService(error);
         });
       const baseName = source.file_name.replace(/\.xlsx$/iu, "");
-      const download = await files.signDownload(outPath, { downloadName: `${baseName}_SafeClaw_${cycle.status === "confirmed" ? "확정" : "초안"}.xlsx` });
+      const download = await signExport(outPath, `${baseName}_SafeClaw_${cycle.status === "confirmed" ? "확정" : "초안"}.xlsx`);
       return {
         review,
         artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes },
@@ -1424,7 +1429,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         .catch((error) => {
           throw storeErrorToService(error);
         });
-      const download = await files.signDownload(outPath, { downloadName: `${cycle.cycle_label}_SafeClaw_${confirmed ? "확정" : "초안"}.xlsx` });
+      const download = await signExport(outPath, `${cycle.cycle_label}_SafeClaw_${confirmed ? "확정" : "초안"}.xlsx`);
       return { artifact: { id: artifact.id, sha256, edition, sizeBytes: bytes }, download, idsIncluded: confirmed };
     },
 
@@ -1484,7 +1489,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         .catch((error) => {
           throw storeErrorToService(error);
         });
-      const download = await files.signDownload(outPath, { downloadName: `${cycle.cycle_label}_${label}_SafeClaw.pptx` });
+      const download = await signExport(outPath, `${cycle.cycle_label}_${label}_SafeClaw.pptx`);
       return {
         artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes },
         download,
@@ -1544,7 +1549,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         .catch((error) => {
           throw storeErrorToService(error);
         });
-      const download = await files.signDownload(outPath, { downloadName: `${cycle.cycle_label}_TBM카드_${workDate}_SafeClaw.pptx` });
+      const download = await signExport(outPath, `${cycle.cycle_label}_TBM카드_${workDate}_SafeClaw.pptx`);
       return {
         artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes, issued_at: artifact.issued_at },
         download,
@@ -1609,7 +1614,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         .catch((error) => {
           throw storeErrorToService(error);
         });
-      const download = await files.signDownload(outPath, { downloadName: `${cycle.cycle_label}_위험성평가교안_${COURSE_LABEL[course].replace(/ /g, "")}_${educationDate}_SafeClaw.pptx` });
+      const download = await signExport(outPath, `${cycle.cycle_label}_위험성평가교안_${COURSE_LABEL[course].replace(/ /g, "")}_${educationDate}_SafeClaw.pptx`);
       return {
         artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes },
         download,
