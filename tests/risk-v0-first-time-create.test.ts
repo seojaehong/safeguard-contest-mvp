@@ -2,6 +2,8 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { parseFirstTimeAnswers } from "@/lib/risk-v0/first-time/create";
+import { firstTimeDraft } from "@/lib/risk-v0/first-time/assessment";
+import { toSubmittedPresence, unanswered } from "@/lib/risk-v0/first-time/row-answers";
 import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
 import type { HazardSuggestion, HazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
@@ -36,12 +38,34 @@ function setup() {
     procs.push(procCd);
     return LIB[procCd] ?? [];
   };
-  return { service, ledger, procs, suggest };
+  return { service, ledger, procs, suggest, mem };
 }
 
 const answers = { business: "korean" as const, jobs: ["cooking" as const, "washing" as const], presence: { "cooking:C-C": "yes" as const } };
 
 describe("처음 만들어요 — 답 → 새 최초 회차", () => {
+  it("행별 답으로 만든 비회원 초안과 회원 회차가 같은 위험을 표준 서식에 남긴다", async () => {
+    const ctx = setup();
+    const suggest = async () => ["keep", "remove", "check", "later"].map(id => item(id, `합성 위험 ${id}`));
+    const presence = toSubmittedPresence({
+      "cooking:keep": { value: "yes", source: "question" },
+      "cooking:remove": { value: "no", source: "proposal" },
+      "cooking:check": { value: "unknown", source: "question" },
+      "cooking:later": unanswered,
+    }, false);
+    const input = { answers: parseFirstTimeAnswers({ business: "korean", jobs: ["cooking"], presence }), suggest };
+    const draft = await firstTimeDraft({ ...input, guest: true });
+    const expected = ["keep", "check", "later"].map(id => `합성 위험 ${id}`);
+    expect(draft.rows.map(row => row.fields.hazard)).toEqual(expected);
+    const cycle = await ctx.service.createFirstTimeCycle(USER_A, A, input);
+    expect(cycle).toMatchObject({ rowCount: 3, excluded: 1 });
+    const rows = await ctx.ledger.store.listAssessments(A, cycle.cycleId);
+    expect(rows.map(row => row.hazard_text)).toEqual(expected);
+    const { download } = await ctx.service.exportStandardWorkbook(USER_A, A, { cycleId: cycle.cycleId });
+    const workbook = new TextDecoder().decode(ctx.mem.get(download.url));
+    for (const hazard of expected) expect(workbook).toContain(hazard + " 대책");
+    expect(workbook).not.toContain("합성 위험 remove");
+  });
   it("행을 한 번에 넣고 기본 척도를 걸며, 행마다 답 코드·질문 목록 판·개념·라이브러리 판을 남긴다", async () => {
     const ctx = setup();
     const out = await ctx.service.createFirstTimeCycle(USER_A, A, { answers, suggest: ctx.suggest });

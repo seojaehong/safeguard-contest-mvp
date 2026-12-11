@@ -1,3 +1,5 @@
+import type { RowAnswer } from "./row-answers";
+
 export const PROPOSAL_DIRECT_MAX_JOBS = 12;
 
 export function initialProposalJobs(options: readonly { id: string }[]) {
@@ -13,6 +15,12 @@ export type PreviewRow = {
 };
 export type ProposalCategory = { id: string; label: string; rows: PreviewRow[] };
 export type ProposalMark = "suggested" | "present" | "removed";
+
+export function proposalMark(answer: RowAnswer): ProposalMark {
+  if (answer.value === "yes") return "present";
+  if (answer.value === "no") return "removed";
+  return "suggested";
+}
 
 export function proposalCategories(rows: PreviewRow[]): ProposalCategory[] {
   const categories = new Map<string, ProposalCategory>();

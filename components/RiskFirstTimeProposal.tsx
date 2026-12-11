@@ -2,15 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  proposalCategories, proposalSummary,
+  proposalCategories, proposalMark, proposalSummary,
   type PreviewRow, type ProposalCategory, type ProposalMark
 } from "@/lib/risk-v0/first-time/proposal";
+import type { RowAnswers } from "@/lib/risk-v0/first-time/row-answers";
 import f from "./RiskFirstTimeFlow.module.css";
 
-type Marks = Record<string, ProposalMark>;
-type MarkControls = { marks: Marks; onMark: (rows: PreviewRow[], mark: ProposalMark) => void; disabled: boolean };
+type MarkControls = { answers: RowAnswers; onMark: (rows: PreviewRow[], mark: ProposalMark) => void; disabled: boolean };
 
-function CategoryCard({ category, initiallyOpen, marks, onMark, disabled }: MarkControls & {
+function CategoryCard({ category, initiallyOpen, answers, onMark, disabled }: MarkControls & {
   category: ProposalCategory; initiallyOpen: boolean;
 }) {
   const [open, setOpen] = useState(initiallyOpen);
@@ -28,10 +28,12 @@ function CategoryCard({ category, initiallyOpen, marks, onMark, disabled }: Mark
         <button type="button" disabled={disabled} onClick={() => apply("removed")}>모두 빼기</button>
       </div>
       {category.rows.map(row => {
-        const mark = marks[row.key] ?? "suggested";
+        const answer = answers[row.key];
+        const mark = proposalMark(answer);
         const toggle = (value: ProposalMark) => onMark([row], mark === value ? "suggested" : value);
         return <article className={f.proposalRow} key={row.key}>
-          <small>{row.job} · {mark === "removed" ? "뺌" : mark === "present" ? "있어요" : "제안"}</small>
+          <small>{row.job} · {mark === "removed" ? "뺌" : mark === "present" ? "있어요" : answer.value === "unknown" ? "현장 확인" : "제안"}
+            {"legacy" in answer && answer.legacy && " · 이어서 가져온 표시"}</small>
           <p>{row.hazard}</p>
           <details><summary>대책 보기</summary><p>{row.controlMeasure || "현장에서 대책을 확인해 주세요."}</p></details>
           <div className={f.markButtons}>
@@ -44,7 +46,7 @@ function CategoryCard({ category, initiallyOpen, marks, onMark, disabled }: Mark
   </section>;
 }
 
-export function RiskFirstTimeProposal({ rows, marks, onMark, fieldJobs, customJobs, disabled, guest, siteName, onEditJobs, onQuestions, onCreate }: MarkControls & {
+export function RiskFirstTimeProposal({ rows, answers, onMark, fieldJobs, customJobs, disabled, guest, siteName, onEditJobs, onQuestions, onCreate }: MarkControls & {
   fieldJobs: number; customJobs: number; siteName?: string;
   rows: PreviewRow[]; guest?: boolean; onEditJobs: () => void; onQuestions: () => void; onCreate: () => void;
 }) {
@@ -58,6 +60,7 @@ export function RiskFirstTimeProposal({ rows, marks, onMark, fieldJobs, customJo
     }
   }, []);
   const categories = useMemo(() => proposalCategories(rows), [rows]);
+  const marks = Object.fromEntries(rows.map(({ key }) => [key, proposalMark(answers[key])]));
   const { kept, needsCheck, removed } = proposalSummary(rows, marks);
   const canCreate = kept + fieldJobs + customJobs > 0;
   return <div className={f.flow}>
@@ -70,7 +73,7 @@ export function RiskFirstTimeProposal({ rows, marks, onMark, fieldJobs, customJo
     <button type="button" className={f.skip} onClick={onEditJobs} disabled={disabled}>일 고치기</button>
     {categories.map((category, i) => <CategoryCard key={category.id} category={category}
       initiallyOpen={i < 3 || category.rows.some(row => marks[row.key] === "present" || marks[row.key] === "removed")}
-      marks={marks} onMark={onMark} disabled={disabled} />)}
+      answers={answers} onMark={onMark} disabled={disabled} />)}
     {!canCreate && <p className={f.sub} role="status">{rows.length ? "하나 이상 남겨 주세요." : "제안할 위험이 없어요. 일을 고치거나 질문으로 확인해 주세요."}</p>}
     {!guest && siteName?.trim() && <p className={f.sub}>{siteName.trim()}에 저장해요</p>}
     <button type="button" className={f.primary} onClick={onCreate} disabled={disabled || !canCreate}>{guest ? "평가표 초안 보기" : "평가표 만들기"}</button>
