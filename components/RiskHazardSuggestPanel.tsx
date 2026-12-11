@@ -66,7 +66,7 @@ export function RiskHazardSuggestPanel({ fetchSuggestions, disabled }: { fetchSu
       {view ? (
         <>
           <p className={styles.notice}>{view.summary}</p>
-          {view.items.length === 0 ? <p className={styles.muted}>맞는 참고 위험요인이 없습니다. 이름을 줄이거나 다른 갈래로 찾아 보십시오.</p> : null}
+          {view.items.length === 0 ? <p className={styles.muted}>맞는 참고 위험요인이 없습니다. 이름을 줄이거나 다른 갈래로 찾아 보세요.</p> : null}
           <ul className={styles.findings}>
             {view.items.map((item) => (
               <li key={item.key} className={styles.suggestion}>

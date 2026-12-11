@@ -56,8 +56,8 @@ function HarmDetails({ jobs, mode, initial, disabled, onConfirm }: {
   return <div>
     <p className={f.question}>어느 일에서요?</p>
     <p className={f.sub}>일 이름을 눌러 {mode === "yes" ? "위험이 있는" : "위험이 없는"} 것에 체크해 주세요. 체크하지 않은 것은 현장에서 확인해요.</p>
-    {jobs.map(job => <details className={f.detailJob} key={job.name}>
-      <summary>{job.name} · {job.rowCount}개{(checked => checked ? ` · ${job.items.length}칸 중 ${checked}칸 체크함` : "")(job.items.filter(item => item.keys.every(key => leaves[key] === mode)).length)}</summary>
+    {jobs.map(job => <details className={f.detailJob} key={job.originalName ?? job.name}>
+      <summary>{job.name}{job.originalName && jobs.some(other => other !== job && other.name === job.name) && ` (${job.originalName})`} · {job.rowCount}개{(checked => checked ? ` · ${job.items.length}칸 중 ${checked}칸 체크함` : "")(job.items.filter(item => item.keys.every(key => leaves[key] === mode)).length)}</summary>
       {job.items.map(({ keys, text }) => {
         const saved = leaves[keys[0]];
         const uniform = keys.every(key => leaves[key] === saved);

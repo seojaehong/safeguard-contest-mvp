@@ -118,7 +118,7 @@ export function ScalePicker(props: { label: string; options: ScaleOptions | null
       <label className={styles.field}>
         <span>{props.label}</span>
         <select value={value} onChange={(e) => choose(e.target.value)}>
-          {props.allowNone ? <option value="none">미등록 — 원값만 보존(회차 비교 보류)</option> : <option value="">척도를 고르십시오</option>}
+          {props.allowNone ? <option value="none">미등록 — 원값만 보존(회차 비교 보류)</option> : <option value="">척도를 골라 주세요</option>}
           <optgroup label="매뉴얼 방법(내장)">
             {(options?.builtins ?? []).map((s) => (
               <option key={s.key} value={`builtin:${s.key}`}>
@@ -415,7 +415,7 @@ export function ControlStageInput({ source, value, onStage, onProposal }: {
   return <>
     <label className={styles.field}><span>대책 단계</span>
       <select value={value} onChange={(event) => onStage(event.target.value)}>
-        <option value="">고르십시오</option>
+        <option value="">골라 주세요</option>
         {CONTROL_STAGES.map((stage) => <option key={stage} value={stage}>{CONTROL_STAGE_LABELS[stage]}</option>)}
       </select>
     </label>

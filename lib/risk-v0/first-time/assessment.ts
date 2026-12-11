@@ -4,7 +4,8 @@ import { MAX_CONCEPT_QUESTIONS } from "./questions";
 import { restaurantDefinition, type ReadFirstTimeIndustry } from "@/lib/risk-v0/first-time/industries";
 import type { HazardSuggestion } from "@/lib/risk-v0/hazard-suggest";
 import { koshaIndustry, koshaSuggestions, withKoshaJobs, type FirstTimeSuggestion } from "./kosha-industries";
-import { resolveFit } from "./fit";
+import { isRestaurantJob, kitchenHazard, resolveFit } from "./fit";
+import { displayProcessName } from "./process-names";
 import {
   buildFirstTimeDraft,
   FirstTimeInputError,
@@ -51,7 +52,10 @@ export async function firstTimeJobs(code: string, readIndustry?: ReadFirstTimeIn
     koshaIndustry(code)
   );
   if (!definition || definition.id !== code) throw new LedgerServiceError(400, "BAD_INPUT", "업종을 다시 골라 주세요.");
-  return definition.jobs.map(({ id, label, displayLabel }) => ({ id, label, displayLabel }));
+  return definition.jobs.map(({ id, label: original, displayLabel }) => {
+    const label = displayProcessName(original);
+    return { id, label, displayLabel, ...(label !== original ? { originalLabel: original } : {}) };
+  });
 }
 
 export type FirstTimeInput = {
@@ -62,12 +66,21 @@ export type FirstTimeInput = {
   searchLibrary?: (term: string) => Promise<Array<{ concept: string; hazard: string }>>;
 };
 
+async function similarHazards(
+  { draft, definition }: Awaited<ReturnType<typeof draftFor>>,
+  customJob: string | undefined, search: FirstTimeInput["searchLibrary"]
+) {
+  if (!customJob || !search) return undefined;
+  // 직접 입력한 일은 음식점 업종 정의(fitGroup)일 때만 주방으로 읽는다 — 다른 공정 선택으로 저장 문장이 바뀌지 않게(PR C 비평 2차).
+  const restaurant = definition.fitGroup === "restaurant";
+  return (await search(customJob)).map(({ concept, hazard }) => ({ concept, hazard: kitchenHazard(concept, hazard, restaurant) }));
+}
+
 export async function firstTimePreview(input: Omit<FirstTimeInput, "answers"> & {
   answers: Pick<FirstTimeAnswers, "business" | "jobs" | "customJob" | "customOnly">;
 }) {
   const source = await draftFor({ ...input.answers, presence: {} }, input.suggest, input.readIndustry, input.guest);
-  const customJobCandidates = input.answers.customJob && input.searchLibrary
-    ? await input.searchLibrary(input.answers.customJob) : undefined;
+  const customJobCandidates = await similarHazards(source, input.answers.customJob, input.searchLibrary);
   return previewOf(source, customJobCandidates);
 }
 
@@ -90,24 +103,30 @@ function previewOf(
       }
     }
   }
-  const jobLabel = new Map(definition.jobs.map(j => [j.id, j.displayLabel ?? j.label]));
+  const jobs = new Map(definition.jobs.map(j => [j.id, j]));
   return {
     qsetVersion: draft.qsetVersion,
     ...(customJobCandidates ? { customJobCandidates } : {}),
     /** 이미 평가한 회차가 있으면 화면이 정기·수시를 묻는다(최초가 아니다) */
     hasEarlierCycles: false,
-    rows: offered.map(r => ({
-      key: `${r.jobId}:${r.conceptId}`, job: long ? r.fields.process ?? "" : jobLabel.get(r.jobId) ?? "",
-      group: r.question.group, question: r.question.text, hazard: r.fields.hazard ?? "", controlMeasure: r.fields.controlMeasure ?? "",
-      ...(long ? { jobId: r.jobId, harmCode: harmCodes.get(`${r.jobId}:${r.conceptId}`) ?? null, harmLabel: r.fields.accidentType ?? "" } : {})
-    }))
+    rows: offered.map(r => {
+      const job = jobs.get(r.jobId);
+      const name = r.fields.process ?? "";
+      return {
+        key: `${r.jobId}:${r.conceptId}`, job: long ? name : job?.displayLabel ?? name,
+        ...(job && job.label !== name ? { originalJob: job.label } : {}),
+        group: r.question.group, question: r.question.text, hazard: r.fields.hazard ?? "", controlMeasure: r.fields.controlMeasure ?? "",
+        ...(long ? { jobId: r.jobId, harmCode: harmCodes.get(`${r.jobId}:${r.conceptId}`) ?? null, harmLabel: r.fields.accidentType ?? "" } : {})
+      };
+    })
   };
 }
 
 export async function firstTimeDraft(input: FirstTimeInput) {
-  const { draft } = await draftFor(input.answers, input.suggest, input.readIndustry, input.guest);
+  const source = await draftFor(input.answers, input.suggest, input.readIndustry, input.guest);
+  const { draft } = source;
   if (input.answers.customConcept) {
-    const candidates = input.answers.customJob && await input.searchLibrary?.(input.answers.customJob);
+    const candidates = await similarHazards(source, input.answers.customJob, input.searchLibrary);
     const chosen = candidates && candidates.slice(0, 5).find(item => item.concept === input.answers.customConcept);
     const row = draft.rows.find(item => item.jobId === "custom");
     if (!row || !chosen) throw new LedgerServiceError(400, "BAD_INPUT", "비슷한 위험이 바뀌었어요. 일을 다시 확인해 주세요.");

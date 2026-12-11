@@ -4,10 +4,10 @@ export type Presence = "yes" | "no" | "unknown";
 export const MAX_CONCEPT_QUESTIONS = 40;
 export type QuestionRow = {
   key: string; job: string; group: string; question: string;
-  jobId?: string; harmCode?: string | null; harmLabel?: string; hazard?: string;
+  jobId?: string; originalJob?: string; harmCode?: string | null; harmLabel?: string; hazard?: string;
 };
 type QuestionItem = { key: string; job: string };
-type DetailJob = { name: string; rowCount: number; items: { keys: string[]; text: string }[] };
+type DetailJob = { originalName?: string; name: string; rowCount: number; items: { keys: string[]; text: string }[] };
 export type Question = { group: string; text: string; items: QuestionItem[]; jobs?: DetailJob[] };
 /** keys = 「어느 일에서요?」에서 고른 행 열쇠(「있어요」일 때만) */
 export type GroupAnswer = { presence: Presence; keys?: string[]; leaves?: Record<string, "yes" | "no"> };
@@ -68,9 +68,10 @@ export function planQuestions(rows: readonly QuestionRow[]): Question[] {
       families.set(group, family);
     }
     family.items.push({ key: row.key, job: row.job });
-    let job = family.jobs.find(j => j.name === row.job);
+    const originalName = row.originalJob ?? row.job;
+    let job = family.jobs.find(j => (j.originalName ?? j.name) === originalName);
     if (!job) {
-      job = { name: row.job, rowCount: 0, items: [] };
+      job = { originalName: row.originalJob, name: row.job, rowCount: 0, items: [] };
       family.jobs.push(job);
     }
     job.rowCount++;

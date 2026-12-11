@@ -56,8 +56,16 @@ it("비회원이 처음 만들어요를 누르면 플래그에 따라 로그인 
       return route.abort();
     });
     await page.goto(origin + "/?flag=off");
-    await page.getByRole("button", { name: /^처음 만들어요/ }).click();
-    expect(await page.getByRole("status").filter({ hasText: "로그인하면" }).isVisible()).toBe(true);
+    const start = page.locator("#risk-step-start");
+    const create = start.getByRole("button", { name: "처음 만들어요", exact: true });
+    const upload = start.getByRole("button", { name: "쓰던 서식이 있어요", exact: true });
+    for (const button of [create, upload]) {
+      expect(await button.evaluate(el => document.getElementById(el.getAttribute("aria-describedby") ?? "") === el.querySelector("small"))).toBe(true);
+    }
+    await create.click();
+    expect(await start.getByText(/로그인하면/).isVisible()).toBe(true);
+    expect(await start.getByRole("status").filter({ hasText: "로그인하면" }).count()).toBe(0);
+    expect(await start.getByTestId("login-cta").evaluate(link => link === document.activeElement)).toBe(true);
     expect(requests).toEqual(["/api/risk-v0/usage"]);
     requests.length = 0;
     events.length = 0;
