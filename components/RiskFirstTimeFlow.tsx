@@ -359,6 +359,8 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
   const saveShort = (value: GroupAnswer) => {
     if (current) saveAnswer(presenceFromGroupAnswers([current], { [current.group]: value }));
   };
+  // 「모르겠어요」를 눌러도 그대로 남을 제안본 표시 수 — 누르기 전에 범위를 알린다(PR A2 3차 비평)
+  const keptOnDefer = current ? current.items.length - Object.keys(deferRows(current.items, answers)).length : 0;
   const answer = (p: Presence) => {
     if (!current) return;
     setEmptyDetailNotice(null);
@@ -520,7 +522,7 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
                   <button key={p} type="button" className={f.row} aria-pressed={currentChoice === p} onClick={() => answer(p)} disabled={disabled}>
                     <span>
                       {PRESENCE_TEXT[p]}
-                      {p === "unknown" ? <small>평가표에 넣고 {industries ? "현장" : "가게"}에서 확인할 곳으로 알려 드려요</small> : null}
+                      {p === "unknown" ? <small>평가표에 넣고 {industries ? "현장" : "가게"}에서 확인할 곳으로 알려 드려요{keptOnDefer ? `. 전에 표시한 ${keptOnDefer}개는 그대로 둬요` : ""}</small> : null}
                     </span>
                   </button>
                 ))}
