@@ -1449,11 +1449,13 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const cycle = await cycleIn(scope, input.cycleId);
       if (kind === "final" && cycle.status !== "confirmed") throw new LedgerServiceError(409, "NOT_CONFIRMED", broadcast ? "회의 결과 전파본은 확정된 회차에서만 만든다" : "회의 후 확정본은 확정된 회차에서만 만든다");
       const prev = cycle.previous_cycle_id ? await cycleIn(scope, cycle.previous_cycle_id) : null;
-      const [rows, scales, prevRows, prevScales] = await Promise.all([
+      const [rows, scales, prevRows, prevScales, bindings, prevBindings] = await Promise.all([
         store.listAssessments(scope, cycle.id),
         store.listScales(scope, cycle.id),
         prev ? store.listAssessments(scope, prev.id) : Promise.resolve([] as AssessmentRow[]),
-        prev ? store.listScales(scope, prev.id) : Promise.resolve([] as ScaleRow[])
+        prev ? store.listScales(scope, prev.id) : Promise.resolve([] as ScaleRow[]),
+        store.listBindings(scope, cycle.id),
+        prev ? store.listBindings(scope, prev.id) : Promise.resolve([])
       ]);
       if (!rows.length) throw new LedgerServiceError(422, "NO_ROWS", "평가 행이 없는 회차는 회의자료를 만들지 않는다");
       const toV0 = (list: AssessmentRow[], scaleRows: ScaleRow[]) => {
@@ -1461,7 +1463,9 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         return list.map((r) => ledgerRowToV0Row(r, fieldsOf(r), r.scale_id ? (keyOf.get(r.scale_id) ?? null) : null));
       };
       const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
-      const snapshot = buildMeetingSnapshot({ ...meetingHead(cycle, kind, site), rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales) });
+      // 엑셀 「번호」는 기본 서식 회차에만 붙인다 — 올린 서식 되쓰기 회차는 원본 번호 체계(PR C2 비평)
+      const numbered = { current: bindings.length === 0, prior: Boolean(prev) && prevBindings.length === 0 };
+      const snapshot = buildMeetingSnapshot({ ...meetingHead(cycle, kind, site), rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales), numbered });
 
       const artifactId = deps.newId();
       const outPath = artifactPath(scope, cycle.id, artifactId, "pptx");

@@ -32,6 +32,8 @@ export type MeetingSnapshotInput = {
   status: MeetingStatus;
   /** 이번 회차 행 */
   rows: readonly RiskV0Row[];
+  /** 표시 번호(displayId = 기본 엑셀 「번호」)를 붙일지 — 기본 서식 회차만. 올린 서식 되쓰기 회차는 원본 번호 체계라 붙이지 않는다 */
+  numbered?: { current: boolean; prior: boolean };
   /** 전 회차 행(없으면 전부 신규) */
   prevRows?: readonly RiskV0Row[];
 };
@@ -196,8 +198,8 @@ export function buildMeetingSnapshot(input: MeetingSnapshotInput): MeetingSnapsh
     status: input.status.label === "확정" ? { label: "확정", version: input.status.version } : { label: "초안" },
     ...scaleOf(input.rows),
     // 표시 번호 = 기본 엑셀 「번호」(같은 listAssessments 순서의 index + 1). 전 회차는 그 회차 엑셀 번호
-    prior: prevRows.map((row, index) => ({ ...toPrior(row), displayId: String(index + 1) })),
-    hazards: input.rows.map((row, index) => ({ ...toHazard(row, kindById.get(rowKey(row)) ?? "new"), displayId: String(index + 1) })),
+    prior: prevRows.map((row, index) => (input.numbered?.prior ? { ...toPrior(row), displayId: String(index + 1) } : toPrior(row))),
+    hazards: input.rows.map((row, index) => (input.numbered?.current ? { ...toHazard(row, kindById.get(rowKey(row)) ?? "new"), displayId: String(index + 1) } : toHazard(row, kindById.get(rowKey(row)) ?? "new"))),
     photos: [],
     opinions: [],
     questions: [],
