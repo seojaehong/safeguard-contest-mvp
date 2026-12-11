@@ -1,0 +1,180 @@
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/sc-a2-qa
+
+stdout | tests/acceptance/first-time-batch-lookup.acceptance.test.ts > G1 공정 1·7·23·40개에서 preview·draft의 기본 SELECT가 12회 이하다
+1/preview { total: 7, base: 7, extra: 0 }
+1/draft { total: 7, base: 7, extra: 0 }
+7/preview { total: 29, base: 29, extra: 0 }
+7/draft { total: 29, base: 29, extra: 0 }
+23/preview { total: 95, base: 95, extra: 0 }
+23/draft { total: 95, base: 95, extra: 0 }
+40/preview { total: 163, base: 163, extra: 0 }
+40/draft { total: 163, base: 163, extra: 0 }
+
+ × tests/acceptance/first-time-batch-lookup.acceptance.test.ts > G1 공정 1·7·23·40개에서 preview·draft의 기본 SELECT가 12회 이하다 992ms
+   → 7/preview: expected 29 to be less than or equal to 12
+   → 7/draft: expected 29 to be less than or equal to 12
+   → 23/preview: expected 95 to be less than or equal to 12
+   → 23/draft: expected 95 to be less than or equal to 12
+   → 40/preview: expected 163 to be less than or equal to 12
+   → 40/draft: expected 163 to be less than or equal to 12
+stdout | tests/acceptance/first-time-batch-lookup.acceptance.test.ts > G3 요청 안에서 같은 표·조건·페이지를 두 번 읽지 않는다
+1/preview { duplicateSelects: 0 }
+1/draft { duplicateSelects: 0 }
+7/preview { duplicateSelects: 0 }
+7/draft { duplicateSelects: 0 }
+23/preview { duplicateSelects: 0 }
+23/draft { duplicateSelects: 0 }
+40/preview { duplicateSelects: 4 }
+40/draft { duplicateSelects: 4 }
+
+ ✓ tests/acceptance/first-time-batch-lookup.acceptance.test.ts > G2 여섯 표본의 비회원 응답과 회원 원장·엑셀 입력이 master 바이트와 같다 1503ms
+stderr | tests/acceptance/first-time-batch-lookup.acceptance.test.ts > G4 참고표 SELECT 하나가 실패하면 preview·draft 모두 부분 행 없이 같은 500 응답을 낸다
+Guest first-time reference lookup failed { action: 'preview', name: 'Error' }
+
+stderr | tests/acceptance/first-time-batch-lookup.acceptance.test.ts > G4 참고표 SELECT 하나가 실패하면 preview·draft 모두 부분 행 없이 같은 500 응답을 낸다
+Guest first-time reference lookup failed { action: 'draft', name: 'Error' }
+
+ × tests/acceptance/first-time-batch-lookup.acceptance.test.ts > G3 요청 안에서 같은 표·조건·페이지를 두 번 읽지 않는다 927ms
+   → 40/preview: expected [ 'safeclaw_hazard_library', …(3) ] to deeply equal []
+   → 40/draft: expected [ 'safeclaw_hazard_library', …(3) ] to deeply equal []
+ ✓ tests/acceptance/first-time-batch-lookup.acceptance.test.ts > G4 참고표 SELECT 하나가 실패하면 preview·draft 모두 부분 행 없이 같은 500 응답을 낸다 569ms
+stdout | tests/acceptance/first-time-batch-lookup.acceptance.test.ts > G5 실제 CSS로 렌더한 390×844 최종 초안과 문서에 가로 넘침이 없다
+390px {
+  viewport: [ 390, 844 ],
+  area: [ 324, 324 ],
+  document: [ 390, 390 ],
+  sampleRows: 43,
+  hazardCharacters: 104
+}
+
+ ✓ tests/acceptance/first-time-batch-lookup.acceptance.test.ts > G5 실제 CSS로 렌더한 390×844 최종 초안과 문서에 가로 넘침이 없다 1800ms
+ ✓ tests/acceptance/first-time-batch-lookup.acceptance.test.ts > G6 비회원 IP·동시 요청·본문·수신·선택 제한과 no-store를 유지한다 517ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/acceptance/first-time-batch-lookup.acceptance.test.ts > G1 공정 1·7·23·40개에서 preview·draft의 기본 SELECT가 12회 이하다
+AssertionError: 7/preview: expected 29 to be less than or equal to 12
+ ❯ tests/acceptance/first-time-batch-lookup.acceptance.test.ts:33:38
+     31|     expect.soft(row.invalidPages, row.label).toEqual([]);
+     32|     expect.soft(row.overBudget, row.label).toEqual([]);
+     33|     expect.soft(row.base, row.label).toBeLessThanOrEqual(12);
+       |                                      ^
+     34|   }
+     35| }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  tests/acceptance/first-time-batch-lookup.acceptance.test.ts > G1 공정 1·7·23·40개에서 preview·draft의 기본 SELECT가 12회 이하다
+AssertionError: 7/draft: expected 29 to be less than or equal to 12
+ ❯ tests/acceptance/first-time-batch-lookup.acceptance.test.ts:33:38
+     31|     expect.soft(row.invalidPages, row.label).toEqual([]);
+     32|     expect.soft(row.overBudget, row.label).toEqual([]);
+     33|     expect.soft(row.base, row.label).toBeLessThanOrEqual(12);
+       |                                      ^
+     34|   }
+     35| }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  tests/acceptance/first-time-batch-lookup.acceptance.test.ts > G1 공정 1·7·23·40개에서 preview·draft의 기본 SELECT가 12회 이하다
+AssertionError: 23/preview: expected 95 to be less than or equal to 12
+ ❯ tests/acceptance/first-time-batch-lookup.acceptance.test.ts:33:38
+     31|     expect.soft(row.invalidPages, row.label).toEqual([]);
+     32|     expect.soft(row.overBudget, row.label).toEqual([]);
+     33|     expect.soft(row.base, row.label).toBeLessThanOrEqual(12);
+       |                                      ^
+     34|   }
+     35| }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  tests/acceptance/first-time-batch-lookup.acceptance.test.ts > G1 공정 1·7·23·40개에서 preview·draft의 기본 SELECT가 12회 이하다
+AssertionError: 23/draft: expected 95 to be less than or equal to 12
+ ❯ tests/acceptance/first-time-batch-lookup.acceptance.test.ts:33:38
+     31|     expect.soft(row.invalidPages, row.label).toEqual([]);
+     32|     expect.soft(row.overBudget, row.label).toEqual([]);
+     33|     expect.soft(row.base, row.label).toBeLessThanOrEqual(12);
+       |                                      ^
+     34|   }
+     35| }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  tests/acceptance/first-time-batch-lookup.acceptance.test.ts > G1 공정 1·7·23·40개에서 preview·draft의 기본 SELECT가 12회 이하다
+AssertionError: 40/preview: expected 163 to be less than or equal to 12
+ ❯ tests/acceptance/first-time-batch-lookup.acceptance.test.ts:33:38
+     31|     expect.soft(row.invalidPages, row.label).toEqual([]);
+     32|     expect.soft(row.overBudget, row.label).toEqual([]);
+     33|     expect.soft(row.base, row.label).toBeLessThanOrEqual(12);
+       |                                      ^
+     34|   }
+     35| }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  tests/acceptance/first-time-batch-lookup.acceptance.test.ts > G1 공정 1·7·23·40개에서 preview·draft의 기본 SELECT가 12회 이하다
+AssertionError: 40/draft: expected 163 to be less than or equal to 12
+ ❯ tests/acceptance/first-time-batch-lookup.acceptance.test.ts:33:38
+     31|     expect.soft(row.invalidPages, row.label).toEqual([]);
+     32|     expect.soft(row.overBudget, row.label).toEqual([]);
+     33|     expect.soft(row.base, row.label).toBeLessThanOrEqual(12);
+       |                                      ^
+     34|   }
+     35| }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  tests/acceptance/first-time-batch-lookup.acceptance.test.ts > G3 요청 안에서 같은 표·조건·페이지를 두 번 읽지 않는다
+AssertionError: 40/preview: expected [ 'safeclaw_hazard_library', …(3) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "safeclaw_hazard_library",
++   "safeclaw_hazard_library",
++   "safeclaw_hazard_library",
++   "safeclaw_hazard_library",
++ ]
+
+ ❯ tests/acceptance/first-time-batch-lookup.acceptance.test.ts:55:44
+     53|   for (const row of await measure()) {
+     54|     console.info(row.label, { duplicateSelects: row.duplicates.length …
+     55|     expect.soft(row.duplicates, row.label).toEqual([]);
+       |                                            ^
+     56|   }
+     57| }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  tests/acceptance/first-time-batch-lookup.acceptance.test.ts > G3 요청 안에서 같은 표·조건·페이지를 두 번 읽지 않는다
+AssertionError: 40/draft: expected [ 'safeclaw_hazard_library', …(3) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "safeclaw_hazard_library",
++   "safeclaw_hazard_library",
++   "safeclaw_hazard_library",
++   "safeclaw_hazard_library",
++ ]
+
+ ❯ tests/acceptance/first-time-batch-lookup.acceptance.test.ts:55:44
+     53|   for (const row of await measure()) {
+     54|     console.info(row.label, { duplicateSelects: row.duplicates.length …
+     55|     expect.soft(row.duplicates, row.label).toEqual([]);
+       |                                            ^
+     56|   }
+     57| }, 60_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 4 passed (6)
+   Start at  23:32:18
+   Duration  11.88s (transform 3.04s, setup 0ms, import 5.41s, tests 6.31s, environment 0ms)
