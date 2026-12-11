@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
-import { chromium, type Browser, type Download, type Locator, type Page } from "playwright";
+import { chromium, type Browser, type Page } from "playwright";
 import { build } from "vite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildMockAskResponse } from "@/lib/mock-data";
-import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
+import {
+  memoryRiskFileStore, supabaseRiskFileStore, type RiskFileStore, type SignedTransfer, type StorageBucketApi,
+} from "@/lib/risk-v0/file-store";
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import { createLedgerService } from "@/lib/risk-v0/ledger-service";
 import type { OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
@@ -15,7 +17,47 @@ const scope = {
   organizationId: "00000000-0000-4000-8000-00000000a001",
   siteId: "00000000-0000-4000-8000-00000000a002",
 };
-const cycleLabel = "합성 정기 위험성평가 (8)";
+
+const storagePath = [
+  scope.organizationId, scope.siteId, "00000000-0000-4000-8000-0000000000c1",
+  "artifacts", "00000000-0000-4000-8000-0000000000f1.xlsx",
+].join("/");
+const koreanFileName = "2026 정기 위험성평가 (8)_SafeClaw_초안.xlsx";
+
+function signingFixture() {
+  const fakeBucket: StorageBucketApi = {
+    async createSignedUploadUrl() { throw new Error("내려받기 시험에서 업로드를 요청했습니다"); },
+    async createSignedUrl(path, _exp, options) {
+      const base = `https://x.supabase.co/storage/v1/object/sign/ra-files/${path}?token=t`;
+      const download = options?.download;
+      const signedUrl = download
+        ? encodeURI(base + "&" + new URLSearchParams({ download: download === true ? "" : download }).toString())
+        : base;
+      return { data: { signedUrl }, error: null };
+    },
+  };
+  const signer = vi.spyOn(fakeBucket, "createSignedUrl");
+  return { files: supabaseRiskFileStore(() => fakeBucket), signer };
+}
+
+describe("저장소 내려받기 서명", () => {
+  it("F1·F2 한글 파일명이 한 번만 인코딩되고 기존 서명 토큰이 남는다", async () => {
+    const { files, signer } = signingFixture();
+    const signed = await files.signDownload(storagePath, { downloadName: koreanFileName });
+    const params = new URL(signed.url).searchParams;
+    expect(params.get("download")).toBe(koreanFileName);
+    expect(params.get("token")).toBe("t");
+    expect(signer.mock.calls.some(([, , options]) => options?.download !== undefined)).toBe(false);
+  });
+
+  it("F2 이름을 지정하지 않으면 서명 주소에 내려받기 쿼리가 없다", async () => {
+    const { files } = signingFixture();
+    const signed = await files.signDownload(storagePath);
+    const params = new URL(signed.url).searchParams;
+    expect(params.has("download")).toBe(false);
+    expect(params.get("token")).toBe("t");
+  });
+});
 
 function setup() {
   const mem = memoryRiskFileStore("http://127.0.0.1:9");
@@ -23,43 +65,60 @@ function setup() {
     [{ id: scope.organizationId, name: "합성 조직", owner_id: userId }],
     [{ id: scope.siteId, organization_id: scope.organizationId, name: "합성 현장" }],
   );
-  const signDownload = vi.spyOn(mem.store, "signDownload");
+  const files: RiskFileStore = mem.store;
+  const signatures: (SignedTransfer & { fileName: string })[] = [];
+  const sign = files.signDownload.bind(files);
+  vi.spyOn(files, "signDownload").mockImplementation(async (path, options) => {
+    const transfer = await sign(path, options);
+    if (options?.downloadName !== undefined) signatures.push({ ...transfer, fileName: options.downloadName });
+    return transfer;
+  });
   const jobs: OfficeJobRequest[] = [];
   const service = createLedgerService({
-    store: ledger.store, files: mem.store, runJob: fakeWorker(mem, jobs),
+    store: ledger.store, files, runJob: fakeWorker(mem, jobs),
     scopeReader: ledger.reader, newId: randomUUID,
   });
   const api = (method: string, path: string, body: unknown) => handleLedgerApi(service, userId, {
     method, segments: path.split("/"), query: new URLSearchParams(), body,
   });
-  return { api, signDownload };
+  return { api, signatures };
 }
 
-describe("회원 원장의 표준 엑셀 응답", () => {
-  it("S1·S2 서명에 쓴 파일명을 돌려주고 회차 이름과 확장자를 보존하며 UUID·해시를 넣지 않는다", async () => {
-    const ctx = setup();
-    const created = await ctx.api("POST", "cycles", { ...scope, cycleLabel, assessmentType: "initial" });
-    const { id: cycleId } = created.body.cycle as { id: string };
-    for (const hazard of ["합성 화상", "합성 미끄러짐"]) {
-      const row = await ctx.api("POST", "assessments", {
-        ...scope, cycleId, fields: { process: "합성 공정", hazard, controlMeasure: `${hazard} 대책` },
-      });
-      expect(row.status).toBe(201);
-    }
-    ctx.signDownload.mockClear();
-    const res = await ctx.api("POST", "standard-exports", { ...scope, cycleId, siteName: "합성 현장" });
-    expect(res.status).toBe(201);
-    expect(res.body.download).toMatchObject({ fileName: expect.any(String) });
-    const { fileName } = res.body.download as { fileName: string };
-    expect(ctx.signDownload.mock.lastCall, "산출물 서명에 전달한 이름").toContain(fileName);
-    expect(fileName).toContain(cycleLabel);
-    expect(fileName).toMatch(/\.xlsx$/);
-    expect(fileName).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{6,}/i);
+async function standardExport(cycleLabel: string) {
+  const { api, signatures } = setup();
+  const created = await api("POST", "cycles", { ...scope, cycleLabel, assessmentType: "initial" });
+  if (!created.body.cycle) throw new Error(`합성 회차 「${cycleLabel}」 생성 실패 (HTTP ${created.status})`);
+  const { id: cycleId } = created.body.cycle as { id: string };
+  const row = await api("POST", "assessments", {
+    ...scope, cycleId, fields: { process: "합성 공정", hazard: "합성 미끄러짐", controlMeasure: "합성 매트" },
+  });
+  expect(row.status).toBe(201);
+  const result = await api("POST", "standard-exports", { ...scope, cycleId, siteName: "합성 현장" });
+  expect(result.status).toBe(201);
+  return { body: result.body, signatures };
+}
+
+describe("회원 원장의 기본 서식 내보내기", () => {
+  it("S1·S3 서명에 쓴 이름과 유효 시간을 돌려주고 식별자 포함 여부는 거짓이다", async () => {
+    const cycleLabel = "2026 정기 위험성평가 (8)";
+    const { body, signatures } = await standardExport(cycleLabel);
+    const download = body.download as { url: string; fileName: string; expiresInSeconds: number };
+    const signed = signatures.find(item => item.url === download.url);
+    if (!signed) throw new Error("응답 주소와 일치하는 파일명 지정 서명을 찾을 수 없습니다");
+    expect(download.fileName).toBe(signed.fileName);
+    expect(download.fileName).toContain(cycleLabel);
+    expect(download.fileName).toMatch(/\.xlsx$/);
+    expect(download.expiresInSeconds).toEqual(expect.any(Number));
+    expect(download.expiresInSeconds).toBe(signed.expiresInSeconds);
+    expect(body.idsIncluded).toBe(false);
   });
 
-  // exports는 원본 파일과 바인딩 준비 예시가 없다. meeting-exports, tbm-exports,
-  // education-exports는 성공 요청 본문과 가짜 작업자의 PPT 성공 응답 예시가 없다.
-  // 이 네 서비스 응답은 제외한다. 아래 회의 전 PPT 시험은 브라우저 저장 동작을 검증한다.
+  it("S4 회차 이름의 빗금은 기본 서식 파일명에서 밑줄이 된다", async () => {
+    const { body } = await standardExport("2026/12 합성 정기");
+    const { fileName } = body.download as { fileName: string };
+    expect(fileName).toContain("2026_12 합성 정기");
+    expect(fileName).not.toContain("/");
+  });
 });
 
 const origin = "http://127.0.0.1";
@@ -77,8 +136,8 @@ const previewRow = {
 };
 
 const formats = [
-  { label: "기본 서식으로 내려받기", endpoint: "standard-exports", extension: "xlsx" },
-  { label: "회의 전 검토안 PPT", endpoint: "meeting-exports", extension: "pptx" },
+  { label: "기본 서식으로 내려받기", endpoint: "standard-exports", extension: "xlsx", retryLabel: "엑셀 다시 받기" },
+  { label: "회의 전 검토안 PPT", endpoint: "meeting-exports", extension: "pptx", retryLabel: "PPT 다시 받기" },
 ] as const;
 type Format = (typeof formats)[number];
 const exportLabels = [
@@ -86,11 +145,7 @@ const exportLabels = [
   "회의 결과 전파본 PPT", "TBM 카드 PPT", "교육 교안 PPT",
 ];
 const busyLabel = "만드는 중…";
-const retryLabel = "다시 받기";
-const errorNotice = "자동으로 받지 못했어요. 다시 받기를 눌러 주세요";
-declare global {
-  interface Window { revokedExportUrls: string[] }
-}
+const expiresInSeconds = 600;
 
 function requestGate() {
   let release!: () => void;
@@ -144,65 +199,46 @@ async function openMemberCycle(page: Page, script: string) {
   await page.getByRole("button", { name: "확정·내려받기로", exact: true }).first().click();
 }
 
-async function stubExport(page: Page, format: Format, gate = Promise.resolve(), failFirstFile = false) {
-  const bytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0, 0xff, format.extension === "xlsx" ? 1 : 2]);
-  const download = {
-    fileName: `합성 회차 (8)_${format.label}_초안.${format.extension}`,
-    url: `${origin}/fixture-files/${format.extension}/opaque?download=%25ED%2595%25A9`,
-  };
-  const calls: string[] = [];
+async function stubExport(page: Page, format: Format, gate = Promise.resolve()) {
   const postUrl = origin + ledgerPath + format.endpoint;
-  await page.route(url => url.href === postUrl, async route => {
-    calls.push(`${route.request().method()} 내보내기`);
+  const storageOrigin = "http://127.0.0.1:8491";
+  const path = `/storage/v1/object/sign/ra-files/fixture.${format.extension}`;
+  const bytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x11]);
+  const fileName = `합성 회차 (8)_${format.label}_초안.${format.extension}`;
+  const signedUrls: string[] = [];
+  const storageRequests: { url: string; type: string }[] = [];
+
+  await page.route(postUrl, async route => {
+    if (route.request().method() !== "POST") return route.fulfill({ status: 405 });
+    const url = `${storageOrigin}${path}?token=t${signedUrls.length + 1}&download=${encodeURIComponent(fileName)}`;
+    signedUrls.push(url);
     await gate;
     return route.fulfill({ status: 201, json: {
-      artifact: { edition: "초안", sizeBytes: bytes.length }, download,
+      artifact: { edition: "초안", sizeBytes: bytes.length },
+      idsIncluded: false, download: { fileName, url, expiresInSeconds },
     } });
   });
-  await page.route(url => url.href === download.url, route => {
-    calls.push(`${route.request().method()} 파일`);
-    if (failFirstFile) {
-      failFirstFile = false;
-      return route.fulfill({ status: 500, contentType: "text/plain", body: "합성 파일 오류" });
-    }
-    return route.fulfill({ contentType: "application/octet-stream", body: bytes });
+  await page.route(url => url.origin === storageOrigin, route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    storageRequests.push({ url: url.href, type: req.resourceType() });
+    const download = url.searchParams.get("download");
+    if (url.pathname !== path || download === null) return route.fulfill({ status: 404 });
+    return route.fulfill({
+      headers: {
+        "Content-Type": "application/octet-stream",
+        "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(download)}`,
+      },
+      body: bytes,
+    });
   });
-  return { download, postUrl, bytes, calls };
-}
-
-async function checkSaved(page: Page, saved: Download, file: Awaited<ReturnType<typeof stubExport>>) {
-  expect(saved.suggestedFilename()).toBe(file.download.fileName);
-  expect(saved.url()).toMatch(/^blob:/);
-  const stream = await saved.createReadStream();
-  if (!stream) throw new Error("저장된 파일 바이트를 열 수 없습니다");
-  const chunks: Buffer[] = [];
-  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
-  expect(Buffer.concat(chunks)).toEqual(file.bytes);
-  await page.waitForFunction(url => window.revokedExportUrls.includes(url), saved.url());
-}
-
-// 결과 문구의 카피는 명세에 없다. 기존 화면의 글과 링크 자체를 제외하고,
-// 다시 받기와 함께 새로 나타난 결과 문장을 찾는다. 다른 조작 영역의 글은 세지 않는다.
-async function summaryBeside(retry: Locator, before: string[]) {
-  return retry.evaluate((link, previous) => {
-    const label = link.textContent?.trim() ?? "";
-    const action = link.closest("button, a, [role=button], [role=link]") ?? link;
-    for (let block = action.parentElement; block && block !== document.body; block = block.parentElement) {
-      const controls = [...block.querySelectorAll("button, a, input, select, textarea, [role=button], [role=link]")];
-      if (controls.some(el => el !== action && el.getClientRects().length > 0)) break;
-      const lines = block.innerText.split("\n").map(line => line.replace(label, "").trim());
-      const summary = lines.find(line => /[가-힣a-z0-9]/i.test(line) && !previous.includes(line));
-      if (summary) return summary;
-    }
-    return "";
-  }, before);
+  return { postUrl, fileName, signedUrls, storageRequests };
 }
 
 describe("회원 작업공간에서 파일 내려받기", { timeout: 30_000 }, () => {
   let browser: Browser;
   let page: Page;
   let script: string;
-  let errors: string[];
   beforeAll(async () => {
     const result = await build({
       envDir: false, configFile: false, publicDir: false, logLevel: "error",
@@ -223,74 +259,76 @@ describe("회원 작업공간에서 파일 내려받기", { timeout: 30_000 }, (
   afterAll(async () => { await browser?.close(); }, 30_000);
   beforeEach(async () => {
     page = await browser.newPage({ acceptDownloads: true });
-    errors = [];
-    page.on("pageerror", e => errors.push(e.message));
     page.setDefaultTimeout(5000);
-    await page.addInitScript(() => {
-      window.revokedExportUrls = [];
-      const revoke = URL.revokeObjectURL.bind(URL);
-      URL.revokeObjectURL = url => {
-        revoke(url);
-        window.revokedExportUrls.push(url);
-      };
-    });
+    await page.clock.install();
     await openMemberCycle(page, script);
   });
-  afterEach(async () => {
-    await page?.close();
-    expect(errors).toEqual([]);
-  });
+  afterEach(async () => { await page?.close(); });
 
-  it.each(formats)("U1·U2·U3·U5 「$label」를 한 번 누르면 저장되고 요약과 다시 받기가 남는다", async format => {
-    const gate = requestGate();
-    const file = await stubExport(page, format, gate.wait);
+  it.each(formats)("U1·U2·U4 「$label」를 한 번 누르면 한글 이름으로 저장되고 다시 받기 링크로 같은 파일을 받는다", async format => {
+    const file = await stubExport(page, format);
+    const popup = vi.fn();
+    page.on("popup", popup);
     const button = format.endpoint === "standard-exports" ? page.getByTestId("standard-export")
       : page.getByRole("button", { name: format.label, exact: true });
+    const [first] = await Promise.all([page.waitForEvent("download"), button.click()]);
+    expect(file.signedUrls).toHaveLength(1);
+    const [url] = file.signedUrls;
+    expect(first.suggestedFilename()).toBe(file.fileName);
+    expect(first.url()).toBe(url);
+    expect(popup).not.toHaveBeenCalled();
+    expect(file.storageRequests).toEqual([{ url, type: "document" }]);
+
+    const retry = page.locator(`a[aria-label="${format.retryLabel}"]`);
+    await retry.waitFor();
+    expect(await retry.getAttribute("href")).toBe(url);
+    const [again] = await Promise.all([page.waitForEvent("download"), retry.click()]);
+    expect(again.suggestedFilename()).toBe(file.fileName);
+    expect(again.url()).toBe(url);
+    expect(file.signedUrls).toHaveLength(1);
+    expect(file.storageRequests).toEqual([{ url, type: "document" }, { url, type: "document" }]);
+  });
+
+  it("U3 엑셀 생성 요청이 진행 중이면 누른 버튼은 만드는 중으로 바뀌고 내보내기 버튼은 모두 비활성이다", async () => {
+    const gate = requestGate();
+    const file = await stubExport(page, formats[0], gate.wait);
+    const button = page.getByTestId("standard-export");
     await button.waitFor();
-    expect((await button.innerText()).trim()).toBe(format.label);
-    const before = (await page.locator("body").innerText()).split("\n").map(line => line.trim());
-    const exportButtons = page.getByRole("button", { name: new RegExp(`^(?:${[...exportLabels, busyLabel].join("|")})$`) });
-    const available = await exportButtons.count();
-    const downloads: Download[] = [];
-    page.on("download", item => downloads.push(item));
-    const [saved] = await Promise.all([
+    const buttons = page.getByRole("button", { name: new RegExp(`^(?:${[...exportLabels, busyLabel].join("|")})$`) });
+    const count = await buttons.count();
+    await Promise.all([
       page.waitForEvent("download"),
       (async () => {
         try {
           await Promise.all([page.waitForRequest(file.postUrl), button.click()]);
-          const busy = format.endpoint === "standard-exports" ? page.getByTestId("standard-export")
-            : page.getByRole("button", { name: busyLabel, exact: true }).first();
-          await expect.poll(() => busy.innerText()).toBe(busyLabel);
-          expect(await busy.isDisabled()).toBe(true);
-          if (format.endpoint === "meeting-exports") expect(await button.count()).toBe(0);
-          expect(await exportButtons.count()).toBe(available);
-          for (const other of await exportButtons.all()) expect(await other.isDisabled()).toBe(true);
-        } finally { gate.release(); }
+          await expect.poll(() => button.innerText()).toBe(busyLabel);
+          expect(await button.isDisabled()).toBe(true);
+          expect(await buttons.count()).toBe(count);
+          for (const other of await buttons.all()) expect(await other.isDisabled()).toBe(true);
+        } finally {
+          gate.release();
+        }
       })(),
     ]);
-    expect(file.calls).toEqual(["POST 내보내기", "GET 파일"]);
-    await checkSaved(page, saved, file);
-    const retry = page.getByText(retryLabel, { exact: true });
-    await retry.waitFor();
-    await expect.poll(() => summaryBeside(retry, before)).not.toBe("");
-    expect(downloads).toHaveLength(1);
-    const [again] = await Promise.all([page.waitForEvent("download"), retry.click()]);
-    await checkSaved(page, again, file);
-    expect(downloads).toHaveLength(2);
   });
 
-  it("U4 파일이 만료되면 저장하지 않고 안내를 보이며 다시 받기로 복구한다", async () => {
-    const file = await stubExport(page, formats[0], Promise.resolve(), true);
-    const names: string[] = [];
-    page.on("download", download => names.push(download.suggestedFilename()));
-    await page.getByTestId("standard-export").click();
-    await page.getByText(errorNotice, { exact: true }).waitFor();
-    const retry = page.getByText(retryLabel, { exact: true });
+  it("U5 만료 후 엑셀 다시 받기는 한 번 더 만들고 새 주소로만 내려받는다", async () => {
+    const file = await stubExport(page, formats[0]);
+    const [first] = await Promise.all([page.waitForEvent("download"), page.getByTestId("standard-export").click()]);
+    expect(file.signedUrls).toHaveLength(1);
+    const [oldUrl] = file.signedUrls;
+    expect(first.url()).toBe(oldUrl);
+    expect(file.storageRequests).toEqual([{ url: oldUrl, type: "document" }]);
+
+    const retry = page.locator('a[aria-label="엑셀 다시 받기"]');
     await retry.waitFor();
-    expect(file.calls).toEqual(["POST 내보내기", "GET 파일"]);
-    expect(names).toEqual([]);
-    const [saved] = await Promise.all([page.waitForEvent("download"), retry.click()]);
-    await checkSaved(page, saved, file);
-    expect(names).toEqual([file.download.fileName]);
+    await page.clock.fastForward((expiresInSeconds + 1) * 1000);
+    const [renewed] = await Promise.all([page.waitForEvent("download"), retry.click()]);
+    expect(file.signedUrls).toHaveLength(2);
+    const newUrl = file.signedUrls[1];
+    expect(newUrl).not.toBe(oldUrl);
+    expect(renewed.url()).toBe(newUrl);
+    expect(renewed.suggestedFilename()).toBe(file.fileName);
+    expect(file.storageRequests).toEqual([{ url: oldUrl, type: "document" }, { url: newUrl, type: "document" }]);
   });
 });

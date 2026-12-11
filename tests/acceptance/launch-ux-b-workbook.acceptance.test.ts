@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ledgerRowToV0Row } from "@/lib/risk-v0/meeting-export";
 import type { XlsxSpecSheet } from "@/lib/risk-v0/office-contract";
 import type { RiskV0Row } from "@/lib/risk-v0/row";
 import { getScale, SCALE_IDS } from "@/lib/risk-v0/scale-registry";
@@ -143,5 +144,91 @@ describe("기본 서식 엑셀", () => {
     expect(stages).toHaveLength(4);
     expect(new Set(stages).size).toBe(4);
     for (const r of main.rows ?? []) expect(stages).toContain(r.controlStage);
+  });
+
+  it("B8 원장 행의 등록 척도는 기준표·평가표·방법 목록에서 같은 이름이고 미등록 척도는 행의 방법을 쓴다", () => {
+    const cases = [
+      { scaleKey: "three_level_v1", method: "3단계 판단법" },
+      { scaleKey: "kosha_3x3_v1", method: "빈도·강도법" },
+      { scaleKey: "fixture_custom", method: "합성 현장 판단법" },
+    ];
+    const input = cases.map(({ scaleKey, method }, i) => {
+      const hazard = `합성 원장 위험 ${i + 1}`;
+      return ledgerRowToV0Row({
+        id: `0000000${i + 1}-0000-4000-8000-000000000001`,
+        organization_id: "00000000-0000-4000-8000-000000000010",
+        site_id: "00000000-0000-4000-8000-000000000020",
+        cycle_id: "00000000-0000-4000-8000-000000000030",
+        scale_id: `00000000-0000-4000-8000-00000000004${i}`,
+        hazard_id: null, source_file_id: null, anchor_sha256: null, anchor_sheet: null,
+        anchor_row: null, anchor_cell: null, display_order: i + 1,
+        location: "", process: "", task: "", equipment: "", hazard_category: "", cause: "",
+        accident_type: "", hazard_text: hazard, current_controls: "", method, acceptable: "unknown",
+        raw_values: { scale: { likelihood: 2, severity: 3, riskLevel: "상" } }, residual_raw: null,
+      }, { hazard }, scaleKey);
+    });
+    const { sheets } = buildV0WorkbookSpec(meta, input);
+    const criteria = sheet(sheets, "1 판단기준·허용수준");
+    const criteriaMethods = criteria.rows?.map(row => row[criteria.columns[0].key]);
+    const main = sheet(sheets, "3 위험성평가표");
+    const methodIndex = main.columns.findIndex(col => col.key === "method");
+    expect(methodIndex).toBeGreaterThanOrEqual(0);
+    const letter = columnLetter(methodIndex);
+
+    for (const [i, { scaleKey, method }] of cases.entries()) {
+      const cell = main.rows?.[i]?.[main.columns[methodIndex].key];
+      const registered = getScale(scaleKey);
+      if (scaleKey === "fixture_custom") {
+        expect(cell).toBe(method);
+        continue;
+      }
+      if (!registered) throw new Error(`등록 척도가 필요합니다: ${scaleKey}`);
+      expect(cell).toBe(registered.method);
+      expect(criteriaMethods).toContain(cell);
+      const rowNumber = firstDataRow(main) + i;
+      const rule = main.validations?.find(({ range }) => {
+        const m = /^\$?([A-Z]+)\$?(\d+):\$?([A-Z]+)\$?(\d+)$/.exec(range);
+        return m && m[1] === letter && m[3] === letter
+          && Number(m[2]) <= rowNumber && Number(m[4]) >= rowNumber;
+      });
+      expect(rule?.list, `${letter}${rowNumber} 방법 목록`).toContain(cell);
+    }
+  });
+
+  it("B9 개선 전후 원값의 키 순서와 행이 달라도 같은 추가 항목 번호를 쓰고 1부터 빈틈없이 붙인다", () => {
+    const { sheets } = buildV0WorkbookSpec(meta, [
+      {
+        ...rows[0],
+        raw: { result: "A", fixtureTin: "전 가", fixtureOak: "전 나", fixtureAsh: "전 다" },
+        residualRaw: { fixtureOak: "후 나", result: "B", fixtureTin: "후 가", fixtureElm: "후 라" },
+      },
+      {
+        ...rows[1],
+        raw: { level: "중", fixtureElm: "전 라", fixtureBeech: "개선 전 전용" },
+        residualRaw: { level: "하", fixtureAsh: "후 다", fixturePine: "개선 후 전용" },
+      },
+    ]);
+    const before = sheet(sheets, "3 위험성평가표");
+    const after = sheet(sheets, "4 감소대책 실행");
+    // 셀 값으로 원래 키를 추적해 열 순서와 내부 열 key 에 의존하지 않는다.
+    function headerFor(s: XlsxSpecSheet, value: string) {
+      const cols = s.columns.filter(col => s.rows?.some(row => row[col.key] === value));
+      expect(cols, `${s.name} / ${value}`).toHaveLength(1);
+      return cols[0].header;
+    }
+    function numberFor(s: XlsxSpecSheet, value: string) {
+      const header = headerFor(s, value);
+      const pattern = s === after ? /^개선 후 추가 항목 ([1-9]\d*)$/ : /^추가 항목 ([1-9]\d*)$/;
+      const match = pattern.exec(header);
+      if (!match) throw new Error(`${s.name} / ${value}의 추가 항목 머리: ${header}`);
+      return Number(match[1]);
+    }
+    const numbers = ["가", "나", "다", "라"].map(tag => {
+      const n = numberFor(before, `전 ${tag}`);
+      expect(numberFor(after, `후 ${tag}`)).toBe(n);
+      return n;
+    });
+    numbers.push(numberFor(before, "개선 전 전용"), numberFor(after, "개선 후 전용"));
+    expect(numbers.sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 });
