@@ -1,0 +1,474 @@
+{
+  "base": "607c9ec8",
+  "start": "ac8b4ce0",
+  "candidate": "a51e67c8",
+  "affectedCheckout": "c0c1755e",
+  "red": {
+    "files": 4,
+    "failedFiles": 4,
+    "total": 45,
+    "passed": 33,
+    "failed": 12,
+    "skipped": 0,
+    "todo": 0
+  },
+  "redUI": {
+    "files": 1,
+    "failedFiles": 1,
+    "total": 8,
+    "passed": 5,
+    "failed": 3,
+    "skipped": 0,
+    "todo": 0
+  },
+  "redHint": {
+    "files": 1,
+    "failedFiles": 1,
+    "total": 8,
+    "passed": 7,
+    "failed": 1,
+    "skipped": 0,
+    "todo": 0
+  },
+  "direct": {
+    "files": 5,
+    "failedFiles": 0,
+    "total": 55,
+    "passed": 55,
+    "failed": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "routeAudit": {
+    "files": 1,
+    "failedFiles": 0,
+    "total": 42,
+    "passed": 42,
+    "failed": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "acceptance": [
+    {
+      "file": "tests/acceptance/launch-ux-d-finish.acceptance.test.ts",
+      "files": 1,
+      "failedFiles": 0,
+      "total": 35,
+      "passed": 35,
+      "failed": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "file": "tests/acceptance/launch-ux-d2-records.acceptance.test.ts",
+      "files": 1,
+      "failedFiles": 1,
+      "total": 31,
+      "passed": 23,
+      "failed": 4,
+      "skipped": 4,
+      "todo": 0
+    }
+  ],
+  "acceptanceFailures": [
+    {
+      "file": "tests/acceptance/launch-ux-d2-records.acceptance.test.ts",
+      "test": "회원 회차에서 받은 자료로 기록하기 D13 전파본에서 공유일까지 이어 쓰고 재클릭·재시도 뒤 경고 해소",
+      "base": [
+        "failed"
+      ],
+      "error": "AssertionError: expected [ { timing: 'after', …(14) }, …(1) ] to have a length of 1 but got 2"
+    },
+    {
+      "file": "tests/acceptance/launch-ux-d2-records.acceptance.test.ts",
+      "test": "회원 회차에서 받은 자료로 기록하기 D14 채용 시 교안에서 날짜·종류·자료를 재입력하지 않고 교육 저장",
+      "base": [
+        "failed"
+      ],
+      "error": "AssertionError: expected [ { timing: 'after', …(14) }, …(1) ] to have a length of 1 but got 2"
+    },
+    {
+      "file": "tests/acceptance/launch-ux-d2-records.acceptance.test.ts",
+      "test": "회원 회차에서 받은 자료로 기록하기 D15 작업명 '하역' 카드의 날짜·선정된 위험만 일지에 승계",
+      "base": [
+        "failed"
+      ],
+      "error": "Error: expected 2 to be 1 // Object.is equality"
+    },
+    {
+      "file": "tests/acceptance/launch-ux-d2-records.acceptance.test.ts",
+      "test": "회원 회차에서 받은 자료로 기록하기 D15 작업명 '' 카드의 날짜·선정된 위험만 일지에 승계",
+      "base": [
+        "failed"
+      ],
+      "error": "Error: expected 2 to be 1 // Object.is equality"
+    }
+  ],
+  "selectionCount": 53,
+  "affected": {
+    "files": 53,
+    "failedFiles": 13,
+    "total": 535,
+    "passed": 402,
+    "failed": 7,
+    "skipped": 126,
+    "todo": 0
+  },
+  "affectedFailures": [
+    {
+      "file": "tests/isolated-next-browser-harness.test.ts",
+      "test": "isolated next browser harness uses unique OS temp dist dirs, cleans them on stop, and releases the same port salt",
+      "base": [
+        "failed"
+      ],
+      "error": "Error: ENOTEMPTY, Directory not empty: \\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-build-d3-affected-temp\\safeclaw-isolated-harness-success-VThe09 '\\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-build-d3-affected-temp\\safeclaw-isolated-harness-success-VThe09'"
+    },
+    {
+      "file": "tests/isolated-next-browser-harness.test.ts",
+      "test": "isolated next browser harness cleans the unique temp dist dir when startup never becomes ready",
+      "base": [
+        "failed"
+      ],
+      "error": "Error: EPERM, Permission denied: \\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-build-d3-affected-temp\\safeclaw-isolated-harness-failure-Ab4qgn '\\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-build-d3-affected-temp\\safeclaw-isolated-harness-failure-Ab4qgn'"
+    },
+    {
+      "file": "tests/isolated-next-browser-harness.test.ts",
+      "test": "isolated next browser harness retries with a new port when the probed port is claimed before Next starts",
+      "base": [
+        "failed"
+      ],
+      "error": "Error: EPERM, Permission denied: \\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-build-d3-affected-temp\\safeclaw-isolated-harness-port-race-eKDd8U '\\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-build-d3-affected-temp\\safeclaw-isolated-harness-port-race-eKDd8U'"
+    },
+    {
+      "file": "tests/acceptance/launch-ux-c-ui.acceptance.test.ts",
+      "test": "C1 비로그인 위험성평가표 시작 화면 C1-1 안내 카드의 로그인 링크가 문장 끝에 붙지 않는다",
+      "base": [
+        "passed"
+      ],
+      "error": "locator.waitFor: Timeout 12000ms exceeded."
+    },
+    {
+      "file": "tests/acceptance/launch-ux-c-ui.acceptance.test.ts",
+      "test": "C1 비로그인 위험성평가표 시작 화면 C1-2 두 시작 카드 모두 보이는 선택 문구로 버튼을 찾을 수 있다",
+      "base": [
+        "passed"
+      ],
+      "error": "locator.waitFor: Timeout 12000ms exceeded."
+    },
+    {
+      "file": "tests/acceptance/launch-ux-c-ui.acceptance.test.ts",
+      "test": "C1 비로그인 위험성평가표 시작 화면 C1-3 견본 상자가 해요체로 체험과 저장·집계 범위를 설명한다",
+      "base": [
+        "passed"
+      ],
+      "error": "locator.waitFor: Timeout 12000ms exceeded."
+    },
+    {
+      "file": "tests/acceptance/launch-ux-c-ui.acceptance.test.ts",
+      "test": "C1 비로그인 위험성평가표 시작 화면 C1-4 빈 시작 화면에서 안내는 보이지 않고 평가표 확인은 잠겨 있다",
+      "base": [
+        "passed"
+      ],
+      "error": "locator.waitFor: Timeout 12000ms exceeded."
+    }
+  ],
+  "affectedSuiteErrors": [
+    {
+      "file": "tests/documents-editor-layout.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/knowledge-mobile-ia-browser.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/knowledge-review-inbox-browser.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/module-shell-design-regression.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/north-star-document-ux.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/reports-design-remediation.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/share-recipient-portal-browser.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/why-mobile-layout.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/workflow-share-capability-browser.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/workspace-layout-regression.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/workspace-share-mobile-browser.test.ts",
+      "error": "setup or cleanup error; see log"
+    }
+  ],
+  "selectedInFull": {
+    "files": 53,
+    "failedFiles": 12,
+    "total": 535,
+    "passed": 406,
+    "failed": 3,
+    "skipped": 126,
+    "todo": 0
+  },
+  "baseFull": {
+    "files": 447,
+    "failedFiles": 21,
+    "total": 5640,
+    "passed": 5445,
+    "failed": 47,
+    "skipped": 138,
+    "todo": 10
+  },
+  "full": {
+    "files": 450,
+    "failedFiles": 19,
+    "total": 5661,
+    "passed": 5494,
+    "failed": 15,
+    "skipped": 142,
+    "todo": 10
+  },
+  "transitions": {
+    "passed -> passed": 5436,
+    "skipped -> skipped": 138,
+    "failed -> failed": 15,
+    "passed -> absent": 9,
+    "failed -> passed": 27,
+    "todo -> todo": 10,
+    "failed -> absent": 4,
+    "failed -> skipped": 1,
+    "absent -> passed": 31,
+    "absent -> skipped": 3
+  },
+  "fullFailures": [
+    {
+      "file": "tests/commercial-harness.test.ts",
+      "test": "runAsk DB harness mode keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence",
+      "base": [
+        "failed"
+      ],
+      "error": "AssertionError: expected 0 to be greater than 0"
+    },
+    {
+      "file": "tests/engine-runtime-readiness-policy.test.ts",
+      "test": "engine runtime readiness policy documents the complete local runtime contract without credential values",
+      "base": [
+        "failed"
+      ],
+      "error": "Error: Environment file access disabled for local QA"
+    },
+    {
+      "file": "tests/hermes-engine-adapter.test.ts",
+      "test": "experimental Hermes EngineAdapter blocks planner on production Harness 'empty searches'",
+      "base": [
+        "failed"
+      ],
+      "error": "Error: STACK_TRACE_ERROR"
+    },
+    {
+      "file": "tests/hermes-engine-adapter.test.ts",
+      "test": "experimental Hermes EngineAdapter blocks planner on production Harness 'failed searches'",
+      "base": [
+        "failed"
+      ],
+      "error": "Error: STACK_TRACE_ERROR"
+    },
+    {
+      "file": "tests/isolated-next-browser-harness.test.ts",
+      "test": "isolated next browser harness uses unique OS temp dist dirs, cleans them on stop, and releases the same port salt",
+      "base": [
+        "failed"
+      ],
+      "error": "Error: EPERM, Permission denied: \\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-isolated-harness-success-aT8C2r '\\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-isolated-harness-success-aT8C2r'"
+    },
+    {
+      "file": "tests/isolated-next-browser-harness.test.ts",
+      "test": "isolated next browser harness cleans the unique temp dist dir when startup never becomes ready",
+      "base": [
+        "failed"
+      ],
+      "error": "Error: EPERM, Permission denied: \\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-isolated-harness-failure-1RtZQD '\\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-isolated-harness-failure-1RtZQD'"
+    },
+    {
+      "file": "tests/isolated-next-browser-harness.test.ts",
+      "test": "isolated next browser harness retries with a new port when the probed port is claimed before Next starts",
+      "base": [
+        "failed"
+      ],
+      "error": "Error: EPERM, Permission denied: \\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-isolated-harness-port-race-22OWWw '\\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-isolated-harness-port-race-22OWWw'"
+    },
+    {
+      "file": "tests/kosha-guide-corpus-audit.test.ts",
+      "test": "KOSHA GUIDE read-only runner contract fails closed on an over-budget ZIP directory before provider or database work",
+      "base": [
+        "failed"
+      ],
+      "error": "Error: ENOENT: no such file or directory, open 'C:\\Users\\iceam\\AppData\\Local\\Temp\\kosha-bounded-audit-pycE9Z\\output\\audit.log'"
+    },
+    {
+      "file": "tests/sif-embedding-preflight.test.ts",
+      "test": "SIF embedding approval preflight loads an explicit env file for execution-readiness checks without changing the approval hold",
+      "base": [
+        "failed"
+      ],
+      "error": "Error: Command failed: C:\\Program Files\\nodejs\\node.exe scripts/sif_embedding_approval_preflight.mjs --no-env-file --env-file C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-sif-preflight-env-LIwk4U\\.env.local --require-execution-env --output C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-sif-preflight-env-LIwk4U\\approval-preflight-report.json"
+    },
+    {
+      "file": "tests/sif-embedding-preflight.test.ts",
+      "test": "SIF embedding approval preflight blocks vector retrieval enablement before upload count is verified",
+      "base": [
+        "failed"
+      ],
+      "error": "SyntaxError: Unexpected end of JSON input"
+    },
+    {
+      "file": "tests/stream-cancel-catch-contract.test.ts",
+      "test": "기다리지 않는 스트림 cancel 은 .catch 로 끝난다 (/correct 261027, #124) 저장소 전체에 하나도 없다(그리고 실제로 훑었다)",
+      "base": [
+        "failed"
+      ],
+      "error": "Error: STACK_TRACE_ERROR"
+    },
+    {
+      "file": "tests/acceptance/launch-ux-d2-records.acceptance.test.ts",
+      "test": "회원 회차에서 받은 자료로 기록하기 D13 전파본에서 공유일까지 이어 쓰고 재클릭·재시도 뒤 경고 해소",
+      "base": [
+        "failed"
+      ],
+      "error": "AssertionError: expected [ { timing: 'after', …(14) }, …(1) ] to have a length of 1 but got 2"
+    },
+    {
+      "file": "tests/acceptance/launch-ux-d2-records.acceptance.test.ts",
+      "test": "회원 회차에서 받은 자료로 기록하기 D14 채용 시 교안에서 날짜·종류·자료를 재입력하지 않고 교육 저장",
+      "base": [
+        "failed"
+      ],
+      "error": "AssertionError: expected [ { timing: 'after', …(14) }, …(1) ] to have a length of 1 but got 2"
+    },
+    {
+      "file": "tests/acceptance/launch-ux-d2-records.acceptance.test.ts",
+      "test": "회원 회차에서 받은 자료로 기록하기 D15 작업명 '하역' 카드의 날짜·선정된 위험만 일지에 승계",
+      "base": [
+        "failed"
+      ],
+      "error": "Error: expected 2 to be 1 // Object.is equality"
+    },
+    {
+      "file": "tests/acceptance/launch-ux-d2-records.acceptance.test.ts",
+      "test": "회원 회차에서 받은 자료로 기록하기 D15 작업명 '' 카드의 날짜·선정된 위험만 일지에 승계",
+      "base": [
+        "failed"
+      ],
+      "error": "Error: expected 2 to be 1 // Object.is equality"
+    }
+  ],
+  "suiteErrors": [
+    {
+      "file": "tests/documents-editor-layout.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/knowledge-mobile-ia-browser.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/knowledge-review-inbox-browser.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/module-shell-design-regression.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/north-star-document-ux.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/reports-design-remediation.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/share-recipient-portal-browser.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/why-mobile-layout.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/workflow-share-capability-browser.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/workspace-layout-regression.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/workspace-share-mobile-browser.test.ts",
+      "error": "setup or cleanup error; see log"
+    }
+  ],
+  "baseSuiteErrors": [
+    {
+      "file": "tests/documents-editor-layout.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/knowledge-mobile-ia-browser.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/knowledge-review-inbox-browser.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/module-shell-design-regression.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/north-star-document-ux.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/reports-design-remediation.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/share-recipient-portal-browser.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/why-mobile-layout.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/workflow-share-capability-browser.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/workspace-layout-regression.test.ts",
+      "error": "setup or cleanup error; see log"
+    },
+    {
+      "file": "tests/workspace-share-mobile-browser.test.ts",
+      "error": "setup or cleanup error; see log"
+    }
+  ]
+}
