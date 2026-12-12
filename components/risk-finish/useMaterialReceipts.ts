@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { COURSE_LABEL } from "@/lib/risk-v0/legal-records";
+import type { CardRisk } from "../RiskTbmJournal";
 import type { MaterialReceipt } from "./SharingForm";
 
 type MaterialKind = "pre" | "final" | "broadcast" | "education" | "tbm";
-type Receipt = MaterialReceipt & { shownAssessmentIds?: string[] };
+type Receipt = MaterialReceipt & { shownAssessmentIds?: string[]; shownRisks?: CardRisk[] };
 type Issued = Receipt & { kind: MaterialKind };
 const kinds = ["pre", "final", "broadcast", "education", "tbm"];
 const empty: Issued[] = [];
@@ -14,6 +15,8 @@ function read(key: string): Issued[] {
     if (!Array.isArray(raw)) return [];
     return raw.filter((item): item is Issued => Boolean(item && kinds.includes(item.kind)
       && typeof item.id === "string" && typeof item.fileName === "string" && typeof item.date === "string"
+      && (item.shownRisks === undefined || (Array.isArray(item.shownRisks) && item.shownRisks.every(
+        (risk: Partial<CardRisk> | null) => risk && typeof risk.id === "string" && typeof risk.task === "string" && typeof risk.hazard === "string")))
       && (item.kind !== "education" || Object.hasOwn(COURSE_LABEL, item.course))
       && (item.kind !== "tbm" || (Array.isArray(item.shownAssessmentIds) && item.shownAssessmentIds.every((id: unknown) => typeof id === "string")))));
   } catch (error) {

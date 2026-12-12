@@ -1,7 +1,7 @@
 // TBM 카드 PPT 내려받기 — 원장 → TBM 스냅숏 → 작업자 pptx.tbm → 산출물·서명 URL. 합성 값만 쓴다.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { TbmCalendar } from "@/components/RiskTbmJournal";
+import { RiskTbmJournal, TbmCalendar } from "@/components/RiskTbmJournal";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
@@ -200,4 +200,17 @@ describe("작업 전 안전회의 일지", () => {
     expect(await findings()).not.toContain("RQ-S02");
     expect(await findings()).toContain("RQ-S01");
   });
+});
+
+it("keeps the printed hazard text and disables a changed assessment in an issued card", () => {
+  const card = { id: "card", date: "2026-12-12", shownAssessmentIds: ["r1"],
+    shownRisks: [{ id: "r1", task: "하역", hazard: "발행 당시 위험" }] };
+  const html = renderToStaticMarkup(createElement(RiskTbmJournal, {
+    today: card.date, busy: false, records: [], received: card, cards: [],
+    rows: [{ id: "r1", fields: { process: "하역", hazard: "수정된 위험" } }],
+    onSave: async () => true,
+  }));
+  expect(html).toMatch(/<option[^>]*disabled[^>]*>하역 — 발행 당시 위험/u);
+  expect(html).not.toContain("수정된 위험");
+  expect(html).toContain("새 카드를 받아 주세요");
 });

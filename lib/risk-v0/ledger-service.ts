@@ -1567,11 +1567,11 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
       const head = meetingHead(cycle, "pre", site);
       const cardRows = toV0(rows, scales);
-      const assessmentIdByKey = new Map<string, string>();
+      const riskByKey = new Map<string, { id: string; task: string; hazard: string }>();
       cardRows.forEach((row, index) => {
         // Display IDs on cards are shortened. Keep two rows with the same prefix distinguishable.
-        if (assessmentIdByKey.has(rowKey(row))) row.hazardId = rows[index].id;
-        assessmentIdByKey.set(rowKey(row), rows[index].id);
+        if (riskByKey.has(rowKey(row))) row.hazardId = rows[index].id;
+        riskByKey.set(rowKey(row), { id: rows[index].id, task: tbmTaskLabel(row.process, row.task) || "작업 미기재", hazard: row.hazard.trim() });
       });
       const snapshot = buildTbmSnapshot({ site, workDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: cardRows, prevRows: toV0(prevRows, prevScales) });
       if (!snapshot.tasks.length) throw new LedgerServiceError(422, "NO_ROWS", "위험요인이 적힌 평가 행이 없는 회차는 TBM 카드를 만들지 않는다");
@@ -1581,10 +1581,10 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const outputUrl = await files.signUpload(outPath);
       const made = await runJob<{ slides: unknown[]; picks: { taskId: string; shown: string[]; omitted: string[] }[]; overflowEstimates: unknown[] }>({ op: "pptx.tbm", outputUrl: outputUrl.url, args: { snapshot } });
       if (!made.output) throw new LedgerServiceError(502, "WORKER_NO_OUTPUT", "작업자가 결과 파일을 올리지 않았다");
-      const shownAssessmentIds = made.data.picks.flatMap(pick => pick.shown.map(key => {
-        const assessmentId = assessmentIdByKey.get(key);
-        if (!assessmentId) throw new LedgerServiceError(502, "WORKER_BAD_OUTPUT", "카드에 실린 위험을 평가 행과 연결하지 못했습니다.");
-        return assessmentId;
+      const shownRisks = made.data.picks.flatMap(pick => pick.shown.map(key => {
+        const risk = riskByKey.get(key);
+        if (!risk) throw new LedgerServiceError(502, "WORKER_BAD_OUTPUT", "카드에 실린 위험을 평가 행과 연결하지 못했어요.");
+        return risk;
       }));
 
       const edition = `${cycle.cycle_label} r${cycle.revision_no} TBM 카드 ${workDate}`;
@@ -1610,7 +1610,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes, issued_at: artifact.issued_at },
         download,
         workDate,
-        shownAssessmentIds,
+        shownRisks,
+        shownAssessmentIds: shownRisks.map(risk => risk.id),
         slides: made.data.slides,
         picks: made.data.picks,
         overflowEstimates: made.data.overflowEstimates,

@@ -5,7 +5,8 @@ import styles from "./RiskLedgerWorkspace.module.css";
 
 type RecordItem = { id: string; method: string; method_detail?: string; shared_at: string; audience: string; audience_count: number | null; note?: string };
 type Assessment = { id: string; fields: Record<string, string> };
-type Card = { id: string; edition: string; issued_at: string; shownAssessmentIds?: string[] };
+export type CardRisk = { id: string; task: string; hazard: string };
+type Card = { id: string; edition: string; issued_at: string; shownAssessmentIds?: string[]; shownRisks?: CardRisk[] };
 type Entry = { artifactId?: string; assessmentId: string; workDate: string; taskLabel: string; hazard: string; facilitator: string; principalCount: number; contractorCount: number; confirmed: boolean };
 const kstDay = (date: string) => new Date(date).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 
@@ -38,7 +39,7 @@ export function TbmCalendar({ month, records }: { month: string; records: Record
 }
 
 export function RiskTbmJournal({ rows, records, cards, received, today, busy, onSave }: {
-  received?: { id: string; date: string; shownAssessmentIds?: string[] };
+  received?: { id: string; date: string; shownAssessmentIds?: string[]; shownRisks?: CardRisk[] };
   rows: Assessment[]; records: RecordItem[]; cards: Card[]; today: string; busy: boolean; onSave: (entry: Entry) => Promise<boolean>;
 }) {
   const [month, setMonth] = useState((received?.date ?? today).slice(0, 7));
@@ -50,10 +51,16 @@ export function RiskTbmJournal({ rows, records, cards, received, today, busy, on
   const [contractor, setContractor] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const selectedCard = cards.find(card => card.id === cardId);
-  const shown = cardId && received?.id === cardId ? received.shownAssessmentIds : selectedCard?.shownAssessmentIds;
-  const choices = rows.filter(row => !shown || shown.includes(row.id)).map((row) => ({ id: row.id, task: tbmTaskLabel(row.fields.process ?? "", row.fields.task ?? "", row.fields.taskDetail ?? "") || "작업 미기재", hazard: row.fields.hazard?.trim() }))
+  const receipt = cardId && received?.id === cardId ? received : selectedCard;
+  const shown = receipt?.shownAssessmentIds;
+  const currentChoices = rows.filter(row => !shown || shown.includes(row.id)).map((row) => ({ id: row.id, task: tbmTaskLabel(row.fields.process ?? "", row.fields.task ?? "", row.fields.taskDetail ?? "") || "작업 미기재", hazard: row.fields.hazard?.trim() }))
     .filter((row) => row.task && row.hazard);
-  const row = choices.find((r) => r.id === selected);
+  const currentById = new Map(currentChoices.map(item => [item.id, item]));
+  const choices = receipt?.shownRisks?.map(printed => {
+    const current = currentById.get(printed.id);
+    return { ...printed, changed: printed.task !== current?.task || printed.hazard !== current?.hazard };
+  }) ?? currentChoices.map(item => ({ ...item, changed: false }));
+  const row = choices.find(item => item.id === selected && !item.changed);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -71,7 +78,7 @@ export function RiskTbmJournal({ rows, records, cards, received, today, busy, on
       <fieldset disabled={busy}><legend>작업 전에 공유한 평가 결과</legend>
         <label className={styles.field}>작업일<input type="date" value={date} required onChange={(e) => { setDate(e.target.value); setCardId(""); setSelected(""); }} /></label>
         <label className={styles.field}>공유한 작업과 위험<select value={selected} required onChange={(e) => setSelected(e.target.value)}>
-          <option value="">평가표에서 선택</option>{choices.map((r) => <option key={r.id} value={r.id}>{r.task} — {r.hazard}</option>)}
+          <option value="">평가표에서 선택</option>{choices.map((r) => <option key={r.id} value={r.id} disabled={r.changed}>{r.task} — {r.hazard}{r.changed && " (평가표가 바뀌었어요)"}</option>)}
         </select></label>
         <label className={styles.field}>사용한 카드<select value={cardId} onChange={(e) => { setCardId(e.target.value); setSelected(""); }}>
           <option value="">카드 연결 안 함</option>
@@ -79,6 +86,7 @@ export function RiskTbmJournal({ rows, records, cards, received, today, busy, on
             {card.edition} · {new Date(card.issued_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} 발행
           </option>)}
         </select></label>
+        {choices.some(item => item.changed) && <p>카드를 받은 뒤 평가표가 바뀌었어요. 바뀐 위험을 공유하려면 새 카드를 받아 주세요.</p>}
         {cardId && !shown && <p>이전에 받은 카드예요. 원본 카드를 열어 실제로 함께 본 위험을 골라 주세요.</p>}
         <label className={styles.field}>진행 역할<input value={role} required maxLength={100} placeholder="예: 현장 반장" onChange={(e) => setRole(e.target.value)} /></label>
         <label className={styles.field}>도급인 참석 인원<input type="number" min={0} required value={principal} onChange={(e) => setPrincipal(e.target.value)} /></label>

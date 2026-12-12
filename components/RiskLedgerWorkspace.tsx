@@ -20,7 +20,7 @@ import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
 
 import { useMaterialReceipts } from "./risk-finish/useMaterialReceipts";
 import { SharingRecord, type SharingInput } from "./risk-finish/SharingForm";
-import { RiskTbmJournal } from "./RiskTbmJournal";
+import { RiskTbmJournal, type CardRisk } from "./RiskTbmJournal";
 import { RiskAfterDownload } from "./RiskAfterDownload";
 import type { IndustryOption } from "@/lib/risk-v0/first-time/industry-search";
 import { FIRST_TIME_BUSINESSES } from "@/lib/risk-v0/first-time/choices";
@@ -885,10 +885,10 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     await run("tbm", async () => {
       const requestedAt = Date.now();
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
-      const data = await call<{ artifact: TbmCard; shownAssessmentIds: string[]; download: ExportDownload; slides: unknown[]; overflowEstimates: unknown[] }>("POST", "tbm-exports", { ...scope, cycleId, workDate: tbmDate, siteName });
+      const data = await call<{ artifact: TbmCard; shownRisks: CardRisk[]; shownAssessmentIds: string[]; download: ExportDownload; slides: unknown[]; overflowEstimates: unknown[] }>("POST", "tbm-exports", { ...scope, cycleId, workDate: tbmDate, siteName });
       setTbmCards((cards) => [data.artifact, ...cards]);
       if (openExport(setMeetingDownload, data.download, "작업 전 점검 자료", requestedAt)) {
-        remember("tbm", { id: data.artifact.id, fileName: data.download.fileName, date: tbmDate, shownAssessmentIds: data.shownAssessmentIds ?? [] });
+        remember("tbm", { id: data.artifact.id, fileName: data.download.fileName, date: tbmDate, shownAssessmentIds: data.shownAssessmentIds ?? [], shownRisks: data.shownRisks });
       }
     });
   }
@@ -1560,7 +1560,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                       <label className={styles.field}>작업일<input type="date" value={tbmDate} onChange={e => setTbmDate(e.target.value)} /></label>
                       <button type="button" disabled={Boolean(busy) || !tbmDate} onClick={exportTbm}>작업 전 점검(TBM) 자료 받기</button>
                     </div>
-                <RiskTbmJournal key={receipts.tbm?.id ?? cycle.id} received={receipts.tbm} rows={assessments} cards={tbmCards.map(card => ({ ...card, shownAssessmentIds: issuedMaterials.find(item => item.kind === "tbm" && item.id === card.id)?.shownAssessmentIds }))} records={sharing} today={kstToday()} busy={Boolean(busy)}
+                <RiskTbmJournal key={receipts.tbm?.id ?? cycle.id} received={receipts.tbm} rows={assessments} cards={tbmCards.map(card => ({ ...card, ...issuedMaterials.find(item => item.kind === "tbm" && item.id === card.id) }))} records={sharing} today={kstToday()} busy={Boolean(busy)}
                   onSave={async (entry) => {
                     if (!scope) return false;
                     const saved = await run("tbm-log", async () => {
