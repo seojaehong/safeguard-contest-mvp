@@ -352,9 +352,9 @@ describe("회원 회차 마지막 화면", { timeout: 20_000 }, () => {
   });
 });
 
-it("D9 기준 커밋 대비 서버 API·DB·문서 생성기 변경 없음", () => {
-  const paths = ["app/api", "supabase", "lib/risk-v0/ledger-*", "lib/risk-v0/office-*", "lib/risk-v0/*export*",
-    "lib/risk-v0/*snapshot*", "lib/risk-v0/workbook-spec.ts", "lib/risk-v0/writeback.ts", "lib/risk-v0/file-store.ts", "lib/xlsx-builder.ts"];
+// 갱신 261212 — D-2(기록 이어 쓰기)는 서버 API·스냅숏 변경을 허용한다(명세 「순서」). DB·엑셀 생성기만 고정.
+it("D9 기준 커밋 대비 DB·엑셀 생성기 변경 없음", () => {
+  const paths = ["supabase", "lib/risk-v0/workbook-spec.ts", "lib/risk-v0/writeback.ts", "lib/xlsx-builder.ts"];
   const git = (args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
   const base = "ee5c56f096b4459bff64c396642618973e2e6366";
   expect(git(["diff", "--name-only", base, "--", ...paths])).toBe("");
