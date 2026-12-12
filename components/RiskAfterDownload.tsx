@@ -29,11 +29,11 @@ export function RiskAfterDownload({ onEvent }: Props) {
     try {
       if (navigator.share) {
         await navigator.share({ title: "위험성평가 서식 점검", url });
-        setShared("보냈습니다.");
+        setShared("보냈어요.");
         return;
       }
       await navigator.clipboard.writeText(url);
-      setShared("주소를 복사했습니다. 메신저에 붙여 넣어 보내 주세요.");
+      setShared("주소를 복사했어요. 메신저에 붙여 넣어 보내 주세요.");
     } catch {
       setShared(`주소: ${url}`);
     }
@@ -43,7 +43,7 @@ export function RiskAfterDownload({ onEvent }: Props) {
     <div className={styles.after} data-testid="risk-after-download">
       {survey === "open" ? (
         <fieldset className={styles.survey}>
-          <legend>지난 위험성평가 서식을 채우는 데 몇 시간 걸리셨습니까? (답하지 않아도 됩니다)</legend>
+          <legend>지난번 평가표를 작성할 때 얼마나 걸렸나요?</legend>
           <div className={styles.bar}>
             {TIME_CHOICES.map((c) => (
               <button key={c.key} type="button" className={styles.quiet} onClick={() => { onEvent("time_survey", { timeBand: c.key }); setSurvey("answered"); }}>
@@ -54,15 +54,15 @@ export function RiskAfterDownload({ onEvent }: Props) {
           </div>
         </fieldset>
       ) : survey === "answered" ? (
-        <p className={styles.muted}>답해 주셔서 고맙습니다.</p>
+        <p className={styles.muted}>답해 주셔서 고마워요.</p>
       ) : null}
       <div className={styles.bar}>
         <button type="button" className={styles.quiet} onClick={() => { if (!paid) onEvent("intent_paid_alert"); setPaid(true); }} disabled={paid}>
-          {paid ? "의향을 셌습니다" : "유료가 되어도 쓰겠습니다"}
+          {paid ? "의견을 남겼어요" : "유료여도 쓰고 싶어요"}
         </button>
         <button type="button" className={styles.quiet} onClick={() => void sharePeer()}>동료에게 보내기</button>
       </div>
-      {paid ? <p className={styles.muted}>누른 수만 셉니다. 결제·연락처는 받지 않습니다.</p> : null}
+      {paid ? <p className={styles.muted}>의견만 기록해요. 결제나 연락처 입력은 없어요.</p> : null}
       {shared ? <p className={styles.muted} role="status">{shared}</p> : null}
     </div>
   );

@@ -327,7 +327,10 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     try {
       return await task();
     } catch (error) {
-      setMessage({ tone: "error", text: error instanceof Error ? error.message : "알 수 없는 오류가 났습니다." });
+      const text = error instanceof Error ? error.message : "요청을 마치지 못했어요.";
+      const unavailable = activeStep === "finish" && error instanceof ApiError;
+      setMessage({ tone: "error", text: unavailable && error.code === "NOT_CONFIRMED" ? "평가를 확정하면 받을 수 있어요."
+        : unavailable && error.code === "NO_ROWS" ? "자료에 넣을 위험요인이 없어요. 평가표를 먼저 확인해 주세요." : text });
       return undefined;
     } finally {
       setBusy("");
@@ -344,7 +347,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
       const session = await authClient?.auth.getSession();
       setUserId(session?.data.session?.user.id ?? "");
       const metadata = session?.data.session?.user.user_metadata;
-      memberName.current = [metadata?.full_name, metadata?.name, metadata?.display_name].find(value => typeof value === "string" && value.trim()) ?? "";
+      memberName.current = [metadata?.full_name, metadata?.name, metadata?.display_name].find((value: unknown): value is string => typeof value === "string" && Boolean(value.trim())) ?? "";
       setConfirmName(memberName.current);
       const data = await call<{ organizations: Org[] }>("GET", "context");
       setOrgs(data.organizations);
@@ -1614,7 +1617,6 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   );
 }
 
-// 원장에 저장된 원본 칸 값으로 그리는 서식 미리보기 — 행이 가장 많은 시트 하나(파일을 다시 읽지 않는다)
 function finishFindingText(message: string) {
   return message.replace(/비어 있습니다\. 확인 필요$/u, "비어 있어요.")
     .replace(/없습니다\. 확인 필요$/u, "없어요.")
@@ -1622,6 +1624,7 @@ function finishFindingText(message: string) {
     .replace(/기록되지 않았습니다\. 확인 필요$/u, "기록되지 않았어요.");
 }
 
+// 원장에 저장된 원본 칸 값으로 그리는 서식 미리보기 — 행이 가장 많은 시트 하나(파일을 다시 읽지 않는다)
 function previewOf(bindings: readonly BindingView[], assessments: readonly Assessment[]) {
   const anchored = assessments.filter((a) => a.anchorRow);
   const counts = new Map<string, number>();

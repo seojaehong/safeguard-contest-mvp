@@ -1,16 +1,19 @@
 import { chromium } from "playwright";
 import { expect, it } from "vitest";
-import { button, memberBundle, openCycle, today } from "./acceptance/helpers/launch-ux-d-page";
+import { button, disclosure, memberBundle, openCycle, scope, today } from "./acceptance/helpers/launch-ux-d-page";
 
 it("restores this tab's education receipt after a reload and keeps manual sharing available after a download", async () => {
   const assets = await memberBundle();
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ acceptDownloads: true });
-    await openCycle(page, assets, { confirmed: true });
-    await page.getByLabel("교육 종류", { exact: true }).selectOption("hire");
-    await Promise.all([page.waitForEvent("download"), button(page, "교육 교안 PPT 받기").click()]);
     const writes = await openCycle(page, assets, { confirmed: true });
+    await page.getByRole("combobox", { name: "교육 종류", exact: true }).selectOption("hire");
+    await Promise.all([page.waitForEvent("download"), button(page, "교육 교안 PPT 받기").click()]);
+    await page.reload();
+    await disclosure(page, /^저장한 평가표 열기$/).click();
+    await page.getByRole("combobox", { name: "회차", exact: true }).selectOption(scope.cycleId);
+    await page.getByRole("button", { name: /^확정·내려받기 / }).click();
     const education = page.getByRole("heading", { name: "이 교안으로 교육했어요" }).locator("..");
     await education.waitFor();
     expect(await education.getByLabel("교육한 날").inputValue()).toBe(today);
