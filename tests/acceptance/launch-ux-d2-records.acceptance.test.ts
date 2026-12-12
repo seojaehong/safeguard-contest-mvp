@@ -156,7 +156,8 @@ describe("회원 회차에서 받은 자료로 기록하기", { timeout: 30_000 
     const posts = postBodies(f, path);
     expect(posts.length).toBeGreaterThan(0);
     for (const body of posts) expect(body).toMatchObject({ ...scope, ...expected });
-    await replay(f, path, posts[0]);
+    // 갱신 261213 — 서버 쪽 재전송 멱등은 루프 정지로 다음 판. 화면의 연속 클릭(doubleSubmit)만 한 건이어야 한다.
+    expect(posts).toHaveLength(1);
     expect(f.tables.sharing).toHaveLength(1);
     expect(f.tables.sharing[0].cycle_id).toBe(scope.cycleId);
     return posts[0];
