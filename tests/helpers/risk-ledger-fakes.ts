@@ -362,14 +362,21 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
       return event;
     },
     async insertParticipation(scope, row) {
-      const out = { ...row, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId, created_at: now() } as ParticipationRow;
+      const existing = participation.find(r => r.id === row.id);
+      if (existing) return existing;
+      const out = { ...row, organization_id: scope.organizationId, site_id: scope.siteId, created_at: now() } as ParticipationRow;
       participation.push(out);
       return out;
     },
     async insertSharing(scope, row) {
-      const out = { ...row, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId, created_at: now() } as SharingRow;
+      const existing = sharing.find(r => r.id === row.id);
+      if (existing) return existing;
+      const out = { ...row, organization_id: scope.organizationId, site_id: scope.siteId, created_at: now() } as SharingRow;
       sharing.push(out);
       return out;
+    },
+    async hasIssuedArtifact(scope, cycleId, id, template) {
+      return artifacts.some(a => inScope(scope)(a) && a.cycle_id === cycleId && a.id === id && a.template_id === template);
     },
     async insertDecision(scope, row) {
       if (frozen(row.cycle_id)) throw new LedgerStoreError("RA001", "확정 회차");

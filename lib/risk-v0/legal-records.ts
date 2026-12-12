@@ -39,7 +39,11 @@ const keys = <T extends readonly { key: string }[]>(list: T) => list.map((x) => 
 export type RecordError = { field: string; message: string };
 
 function dateTime(value: unknown): string | null {
-  const text = String(value ?? "").trim();
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  const day = text.slice(0, 10);
+  const instant = new Date(day + "T00:00:00Z");
+  if (!Number.isFinite(instant.getTime()) || instant.toISOString().slice(0, 10) !== day) return null;
   if (/^\d{4}-\d{2}-\d{2}$/u.test(text)) return `${text}T00:00:00+09:00`;
   if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/u.test(text) && !Number.isNaN(Date.parse(text))) return text;
   return null;
@@ -47,6 +51,7 @@ function dateTime(value: unknown): string | null {
 
 function count(value: unknown, required: boolean): number | null | undefined {
   if (value === undefined || value === null || value === "") return required ? undefined : null;
+  if (typeof value !== "number" && (typeof value !== "string" || !/^\d+$/u.test(value.trim()))) return undefined;
   const n = Number(value);
   return Number.isInteger(n) && n >= 0 && n <= 100000 ? n : undefined;
 }
@@ -145,13 +150,13 @@ export type SharingInput = {
   note: string;
 };
 
-export function parseSharing(body: Record<string, unknown>): { value: SharingInput } | { errors: RecordError[] } {
+export function parseSharing(body: Record<string, unknown>, educationRecord = false): { value: SharingInput } | { errors: RecordError[] } {
   const errors: RecordError[] = [];
-  if (!keys(SHARING_TIMINGS).includes(String(body.timing))) errors.push({ field: "timing", message: "공유 시점은 before(실시 전)·after(실시 후)" });
-  if (!keys(SHARING_METHODS).includes(String(body.method))) errors.push({ field: "method", message: "공유 방법은 고시 제17조① 일곱 가지 중 하나" });
+  if (typeof body.timing !== "string" || !keys(SHARING_TIMINGS).includes(body.timing)) errors.push({ field: "timing", message: "공유 시점은 실시 전·실시 후 중 하나입니다." });
+  if (typeof body.method !== "string" || !keys(SHARING_METHODS).includes(body.method)) errors.push({ field: "method", message: "공유 방법은 고시 제17조① 일곱 가지 중 하나" });
   const sharedAt = dateTime(body.sharedAt);
   if (!sharedAt) errors.push({ field: "sharedAt", message: "일시는 YYYY-MM-DD 또는 시간대가 붙은 ISO 시각" });
-  const audience = short(body.audience, 200);
+  const audience = typeof body.audience === "string" ? short(body.audience, 200) : "";
   if (!audience) errors.push({ field: "audience", message: "대상(직무·부서 등, 이름 아님)이 필요하다" });
   const audienceCount = count(body.audienceCount, false);
   if (audienceCount === undefined) errors.push({ field: "audienceCount", message: "대상 인원은 0 이상 정수" });
@@ -159,7 +164,7 @@ export function parseSharing(body: Record<string, unknown>): { value: SharingInp
   let note = short(body.note, 2000);
   if (body.method === "other_explicit" && !detail) errors.push({ field: "methodDetail", message: "그 밖의 방법이면 방법을 적는다" });
   const evidence = Array.isArray(body.evidenceRefs) ? body.evidenceRefs.map((v) => String(v ?? "").trim()).filter(Boolean) : [];
-  if (body.course !== undefined || body.instructorRole !== undefined || body.materialId !== undefined) {
+  if (educationRecord || body.course !== undefined || body.instructorRole !== undefined || body.materialId !== undefined) {
     const course = body.course;
     if (body.method !== "safety_education" || typeof course !== "string" || !Object.hasOwn(COURSE_LABEL, course)) {
       errors.push({ field: "course", message: "안전보건교육의 교육 종류를 골라 주세요." });
@@ -169,6 +174,12 @@ export function parseSharing(body: Record<string, unknown>): { value: SharingInp
     note = `교육자 역할 · ${role}`;
     if (!audienceCount) errors.push({ field: "audienceCount", message: "교육을 받은 인원을 1명 이상 적어 주세요." });
     if (typeof body.materialId === "string" && body.materialId.trim()) evidence.push(`사용 교안 · ${body.materialId.trim()}`);
+    else errors.push({ field: "materialId", message: "이 회차에서 받은 교육 교안을 골라 주세요." });
+  }
+  if (body.artifactId !== undefined) {
+    if (body.timing !== "after" || body.method === "safety_education" || typeof body.artifactId !== "string" || !body.artifactId.trim())
+      errors.push({ field: "artifactId", message: "결과 공유 기록에 사용할 전파본을 골라 주세요." });
+    else evidence.push(`사용 전파본 · ${body.artifactId.trim()}`);
   }
   if (evidence.length > 10 || evidence.some((v) => v.length > 500)) errors.push({ field: "evidenceRefs", message: "증빙은 10개, 각 500자 이내" });
   if (errors.length) return { errors };
@@ -188,6 +199,11 @@ export function parseSharing(body: Record<string, unknown>): { value: SharingInp
 }
 
 export const TBM_LOG_LABEL = "작업 전 안전회의 일지";
+
+export function isResultSharingMethod(record: { method: string; method_detail?: string }): boolean {
+  return record.method !== "safety_education"
+    && !(record.method === "periodic_meeting" && record.method_detail === TBM_LOG_LABEL);
+}
 
 export function parseTbmLog(body: Record<string, unknown>, task: string, hazard: string): ReturnType<typeof parseSharing> {
   const invalid = (field: string, message: string) => ({ errors: [{ field, message }] });

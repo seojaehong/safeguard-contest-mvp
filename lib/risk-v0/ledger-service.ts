@@ -7,9 +7,10 @@
 // ★ 저장 경로·sha256·크기는 서버(DB id)·작업자 응답에서만 온다. 브라우저 값은 쓰지 않는다.
 // ★ 사이트 AI 호출 0. 바인딩 후보는 머리글 사전, 확정은 사람.
 import { ACTION_TRANSITIONS, CONTROL_STAGES, transitionError } from "@/lib/risk-v0/action-status";
+import { createHash } from "node:crypto";
 import { artifactPath, assertStoragePath, sourcePath, type RiskFileStore } from "@/lib/risk-v0/file-store";
 import { matchHazardIds, type IdMatchResult } from "@/lib/risk-v0/id-match";
-import { COURSE_LABEL, nameKeysIn, parseParticipation, parseSharing, parseTbmLog, TBM_LOG_LABEL } from "@/lib/risk-v0/legal-records";
+import { COURSE_LABEL, isResultSharingMethod, nameKeysIn, parseParticipation, parseSharing, parseTbmLog, TBM_LOG_LABEL } from "@/lib/risk-v0/legal-records";
 import { assertLedgerScope, LedgerScopeError, type LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
 import { LedgerStoreError, type AssessmentRow, type BindingRow, type ActionRow, type CycleRow, type DecisionRow, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
 import type { ExtractXlsxRowsResult, FillHiddenColumns, FillXlsxData, InspectXlsxData, XlsxRaw, XlsxSheetInfo, XlsxSpec } from "@/lib/risk-v0/office-contract";
@@ -50,7 +51,7 @@ import { planWriteback, writebackIntendedCells, type WritebackRow } from "@/lib/
 import { ledgerRowToV0Row, meetingHead } from "@/lib/risk-v0/meeting-export";
 import { buildMeetingSnapshot } from "@/lib/risk-v0/meeting-snapshot";
 import { buildTbmSnapshot, tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
-import { RISK_V0_ACCEPTABLE } from "@/lib/risk-v0/row";
+import { RISK_V0_ACCEPTABLE, rowKey } from "@/lib/risk-v0/row";
 import { SCALE_IDS, isScaleId } from "@/lib/risk-v0/scale-registry";
 import { boundaryGrades, type GradeManagement, type ScaleBoundary, applyRiskInput, BUILTIN_SPECS, shapeOf, specFromRow, validateCustomScale, viewOf, type CustomScaleInput, type ScaleSpec, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import type { Json } from "@/lib/supabase-admin";
@@ -79,6 +80,17 @@ export function kstToday(now: number = Date.now()): string {
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/u;
+const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu;
+
+// A UUIDv8 derived from the normalized confirmation makes the primary key the concurrency guard.
+function recordId(scope: Scope, cycleId: string, kind: "participation" | "sharing" | "tbm", record: object): string {
+  const payload = JSON.stringify([scope.organizationId, scope.siteId, cycleId, kind, record]);
+  const bytes = createHash("sha256").update(payload).digest();
+  bytes[6] = (bytes[6] & 0x0f) | 0x80;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.subarray(0, 16).toString("hex");
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+}
 
 export { LedgerServiceError } from "@/lib/risk-v0/ledger-error";
 
@@ -299,7 +311,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       }),
       actions: actions.map((a) => ({ id: a.id, assessmentId: a.assessment_id, measure: a.measure, controlStage: a.control_stage, owner: a.owner, dueOn: a.due_on, status: a.status })),
       participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested, participantCount: p.participant_count })),
-      sharing: sharing.map((s) => ({ timing: s.timing, forNewOrChangedWorkers: s.for_new_or_changed_workers })),
+      sharing: sharing.map((s) => ({ timing: s.timing, resultSharingMethod: isResultSharingMethod(s), forNewOrChangedWorkers: s.for_new_or_changed_workers })),
       today: today(),
       content: { reference, previousRows }
     });
@@ -1282,7 +1294,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const parsed = parseParticipation(body);
       if ("errors" in parsed) throw new LedgerServiceError(400, "BAD_INPUT", parsed.errors.map((e) => e.message).join(" · "), { errors: parsed.errors });
       const participation = await store
-        .insertParticipation(scope, { ...parsed.value, cycle_id: cycleId, created_by: userId } as Parameters<LedgerStore["insertParticipation"]>[1])
+        .insertParticipation(scope, { ...parsed.value, id: recordId(scope, cycleId, "participation", parsed.value), cycle_id: cycleId, created_by: userId } as Parameters<LedgerStore["insertParticipation"]>[1])
         .catch((error) => {
           throw storeErrorToService(error);
         });
@@ -1298,21 +1310,44 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       if (kind === "tbm") {
         const row = await store.getAssessment(scope, String(body.assessmentId ?? ""));
         if (!row || row.cycle_id !== cycleId) return notFound("평가 행");
-        parsed = parseTbmLog(body, tbmTaskLabel(row.process, row.task, fieldsOf(row).taskDetail ?? ""), row.hazard_text.trim());
+        parsed = parseTbmLog(body, tbmTaskLabel(row.process, row.task, fieldsOf(row).taskDetail ?? "") || "작업 미기재", row.hazard_text.trim());
       } else {
-        parsed = parseSharing(body);
+        parsed = parseSharing(body, body.method === "safety_education");
         if ("value" in parsed && parsed.value.method_detail === TBM_LOG_LABEL)
           throw new LedgerServiceError(400, "BAD_INPUT", "작업 전 안전회의 일지에서 실제 공유한 위험을 골라 주세요.");
       }
       if ("errors" in parsed) throw new LedgerServiceError(400, "BAD_INPUT", parsed.errors.map((e) => e.message).join(" · "), { errors: parsed.errors });
+      if (kind === "sharing" && (body.method === "safety_education" || body.artifactId !== undefined)) {
+        const education = body.method === "safety_education";
+        const id = String(education ? body.materialId : body.artifactId).trim();
+        if (!UUID.test(id)
+            || !await store.hasIssuedArtifact(scope, cycleId, id, education ? "education" : "broadcast"))
+          throw new LedgerServiceError(400, "BAD_INPUT", education ? "이 회차에서 발행한 교육 교안을 골라 주세요." : "이 회차에서 발행한 전파본을 골라 주세요.");
+      }
       if (kind === "tbm" && body.artifactId !== undefined) {
         const cards = await store.listTbmCards(scope, cycleId);
         const card = cards.find((item) => item.id === body.artifactId && item.edition.endsWith(` TBM 카드 ${body.workDate}`));
         if (!card) throw new LedgerServiceError(400, "BAD_INPUT", "같은 회차와 작업일에 발행한 카드를 골라 주세요.");
         parsed.value.evidence_refs.push(`사용 카드 ${card.id}`);
       }
+      const day = kstToday(Date.parse(parsed.value.shared_at));
+      const material = body.materialId ?? body.artifactId;
+      // The same session can be retried with edited evidence or headcounts. Keep the original.
+      let id: string;
+      if (kind === "tbm") {
+        id = recordId(scope, cycleId, kind, [material ?? null, day, body.assessmentId,
+          Number(body.principalCount) > 0, Number(body.contractorCount) > 0]);
+      } else if (typeof material === "string") {
+        id = recordId(scope, cycleId, kind, [material.trim().toLowerCase(), day, parsed.value.audience]);
+      } else if (body.requestId !== undefined) {
+        if (typeof body.requestId !== "string" || !UUID.test(body.requestId))
+          throw new LedgerServiceError(400, "BAD_INPUT", "저장 요청 번호가 올바르지 않습니다.");
+        id = recordId(scope, cycleId, kind, ["manual", body.requestId.toLowerCase()]);
+      } else {
+        id = deps.newId();
+      }
       const sharing = await store
-        .insertSharing(scope, { ...parsed.value, evidence_refs: parsed.value.evidence_refs as unknown as Json, cycle_id: cycleId, created_by: userId } as Parameters<LedgerStore["insertSharing"]>[1])
+        .insertSharing(scope, { ...parsed.value, id, cycle_id: cycleId, created_by: userId } as Parameters<LedgerStore["insertSharing"]>[1])
         .catch((error) => {
           throw storeErrorToService(error);
         });
@@ -1325,7 +1360,9 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const [participation, sharing, tbmCards] = await Promise.all([
         store.listParticipation(scope, cycleId), store.listSharing(scope, cycleId), store.listTbmCards(scope, cycleId)
       ]);
-      return { participation: participation.map(withoutRoster), sharing, tbmCards };
+      return { participation: participation.map(withoutRoster), sharing, tbmCards: tbmCards.map(card => ({
+        ...card, workDate: / TBM 카드 (\d{4}-\d{2}-\d{2})$/u.exec(card.edition)?.[1] ?? null
+      })) };
     },
 
     async listDecisions(userId: string, scope: Scope, cycleId: string) {
@@ -1529,14 +1566,26 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       };
       const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
       const head = meetingHead(cycle, "pre", site);
-      const snapshot = buildTbmSnapshot({ site, workDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales) });
+      const cardRows = toV0(rows, scales);
+      const assessmentIdByKey = new Map<string, string>();
+      cardRows.forEach((row, index) => {
+        // Display IDs on cards are shortened. Keep two rows with the same prefix distinguishable.
+        if (assessmentIdByKey.has(rowKey(row))) row.hazardId = rows[index].id;
+        assessmentIdByKey.set(rowKey(row), rows[index].id);
+      });
+      const snapshot = buildTbmSnapshot({ site, workDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: cardRows, prevRows: toV0(prevRows, prevScales) });
       if (!snapshot.tasks.length) throw new LedgerServiceError(422, "NO_ROWS", "위험요인이 적힌 평가 행이 없는 회차는 TBM 카드를 만들지 않는다");
 
       const artifactId = deps.newId();
       const outPath = artifactPath(scope, cycle.id, artifactId, "pptx");
       const outputUrl = await files.signUpload(outPath);
-      const made = await runJob<{ slides: unknown[]; picks: unknown[]; overflowEstimates: unknown[] }>({ op: "pptx.tbm", outputUrl: outputUrl.url, args: { snapshot } });
+      const made = await runJob<{ slides: unknown[]; picks: { taskId: string; shown: string[]; omitted: string[] }[]; overflowEstimates: unknown[] }>({ op: "pptx.tbm", outputUrl: outputUrl.url, args: { snapshot } });
       if (!made.output) throw new LedgerServiceError(502, "WORKER_NO_OUTPUT", "작업자가 결과 파일을 올리지 않았다");
+      const shownAssessmentIds = made.data.picks.flatMap(pick => pick.shown.map(key => {
+        const assessmentId = assessmentIdByKey.get(key);
+        if (!assessmentId) throw new LedgerServiceError(502, "WORKER_BAD_OUTPUT", "카드에 실린 위험을 평가 행과 연결하지 못했습니다.");
+        return assessmentId;
+      }));
 
       const edition = `${cycle.cycle_label} r${cycle.revision_no} TBM 카드 ${workDate}`;
       const artifact = await store
@@ -1560,6 +1609,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       return {
         artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes, issued_at: artifact.issued_at },
         download,
+        workDate,
+        shownAssessmentIds,
         slides: made.data.slides,
         picks: made.data.picks,
         overflowEstimates: made.data.overflowEstimates,

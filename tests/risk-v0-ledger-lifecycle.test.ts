@@ -463,20 +463,67 @@ describe("법정 기록(FR-13) — 참여·공유, 역할·인원수만", () => 
 });
 
 describe("B7 교육 실시 기록", () => {
+  it("직접 입력한 공유는 저장 요청 번호가 있을 때만 재시도를 한 건으로 묶는다", async () => {
+    const ctx = setup();
+    const cycleId = await newCycle(ctx, "합성 회차");
+    const body = { ...A, cycleId, timing: "after", method: "posting", sharedAt: "2026-11-25", audience: "하역반" };
+    const send = (extra: Record<string, unknown>) => ctx.api(USER_A, "POST", "sharing", { ...body, ...extra });
+    const requestId = randomUUID();
+    expect((await send({ requestId: "wrong" })).status).toBe(400);
+    const posts = await Promise.all([send({ requestId }), send({ requestId }), send({}), send({})]);
+    expect(posts.map(result => result.status)).toEqual([201, 201, 201, 201]);
+    expect(posts[0].body.sharing).toEqual(posts[1].body.sharing);
+    expect(ctx.ledger.tables.sharing).toHaveLength(3);
+  });
+
+  it("동시에 들어온 실시 확인은 같은 기록을 돌려주고 다른 날짜와 대상은 따로 저장한다", async () => {
+    const ctx = setup();
+    const cycleId = await confirmedCycleWithRows(ctx);
+    const scope = { ...A, cycleId };
+    const issued = await ctx.api(USER_A, "POST", "meeting-exports", { ...scope, kind: "broadcast" });
+    expect(issued.status).toBe(201);
+    const artifactId = (issued.body.artifact as { id: string }).id;
+    const body = { ...scope, timing: "after", method: "posting", sharedAt: "2026-11-25", audience: "운반반", audienceCount: 3, artifactId };
+    const send = (record: Record<string, unknown>) => ctx.api(USER_A, "POST", "sharing", record);
+    const responses = await Promise.all([send(body), send(body), send({ ...body, sharedAt: "2026-11-26" }), send({ ...body, audience: "조립반" })]);
+    expect(responses.map(r => r.status)).toEqual([201, 201, 201, 201]);
+    expect(responses[0].body.sharing).toEqual(responses[1].body.sharing);
+    const amended = await send({ ...body, sharedAt: "2026-11-24T16:03:00Z", audienceCount: 5, evidenceRefs: ["두 번째 입력"] });
+    expect(amended.body.sharing).toEqual(responses[0].body.sharing);
+    expect(ctx.ledger.tables.sharing).toHaveLength(3);
+    for (const row of ctx.ledger.tables.sharing) expect(row.evidence_refs).toContain(`사용 전파본 · ${artifactId}`);
+  });
+
   it("교육일·종류·대상·인원·교육자·교안을 회차에서 다시 읽고 신규 근로자 공유를 점검한다", async () => {
     const ctx = setup();
     const cycleId = await newCycle(ctx, "합성 회차");
     const query = `${QA}&cycleId=${cycleId}`;
+    await addRow(ctx, cycleId, { hazard: "합성 위험" });
+    const issued = await ctx.api(USER_A, "POST", "education-exports", { ...A, cycleId, course: "hire", educationDate: "2026-11-25" });
+    expect(issued.status).toBe(201);
+    const materialId = (issued.body.artifact as { id: string }).id;
     const body = { ...A, cycleId, timing: "before", method: "safety_education", sharedAt: "2026-11-25",
-      course: "hire", instructorRole: "교육 담당", materialId: "합성-교안-01", audience: "설비 작업자",
+      course: "hire", instructorRole: "교육 담당", materialId, audience: "설비 작업자",
       audienceCount: 3, forNewOrChangedWorkers: true, evidenceRefs: ["합성 실시 일지"] };
     expect((await ctx.api(USER_A, "POST", "sharing", { ...body, instructorRole: " " })).status).toBe(400);
+    const otherMaterial = await ctx.api(USER_A, "POST", "tbm-exports", { ...A, cycleId, workDate: "2026-11-25" });
+    expect(otherMaterial.status).toBe(201);
+    for (const patch of [{ materialId: (otherMaterial.body.artifact as { id: string }).id }, { materialId: randomUUID() },
+      { sharedAt: "2026-02-30" }, { audienceCount: true }, { audience: {} }, { method: ["safety_education"] }]) {
+      expect((await ctx.api(USER_A, "POST", "sharing", { ...body, ...patch })).status).toBe(400);
+    }
+    expect(ctx.ledger.tables.sharing).toHaveLength(0);
     expect((await ctx.api(USER_A, "POST", "sharing", body)).status).toBe(201);
     expect((await ctx.api(USER_A, "GET", "records", {}, query)).body.sharing).toMatchObject([{
       cycle_id: cycleId, method_detail: "채용 시 교육", shared_at: expect.stringContaining("2026-11-25"),
       audience: "설비 작업자", audience_count: 3, note: "교육자 역할 · 교육 담당", for_new_or_changed_workers: true,
-      evidence_refs: ["합성 실시 일지", "사용 교안 · 합성-교안-01"]
+      evidence_refs: ["합성 실시 일지", `사용 교안 · ${materialId}`]
     }]);
     expect(ruleIds((await ctx.api(USER_A, "GET", "quality", {}, query)).body).has("RQ-S03")).toBe(false);
+    expect((await ctx.api(USER_A, "POST", "sharing", { ...body, timing: "after", sharedAt: "2026-11-26" })).status).toBe(201);
+    const afterEducation = ruleIds((await ctx.api(USER_A, "GET", "quality", {}, query)).body);
+    expect(afterEducation.has("RQ-S01")).toBe(false);
+    expect(afterEducation.has("RQ-S02")).toBe(true);
+    expect(afterEducation.has("RQ-S03")).toBe(false);
   });
 });

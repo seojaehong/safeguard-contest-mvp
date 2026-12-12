@@ -149,7 +149,7 @@ describe("위험성평가 교육 교안 PPT 내려받기(POST education-exports)
 });
 
 describe("작업 전 안전회의 일지", () => {
-  it("실제 공유를 확인한 한 건만 같은 회차에 고정하고 결과 공유 점검에 반영한다", async () => {
+  it("실제 공유를 확인한 일지를 같은 회차에 고정하고 별도의 결과 공유를 확인한다", async () => {
     const { api } = setup();
     const create = async (label: string) => {
       const response = await api(USER_A, "POST", "cycles", { ...A, cycleLabel: label, assessmentType: "continuous" });
@@ -192,6 +192,11 @@ describe("작업 전 안전회의 일지", () => {
     expect(records[0].note).toContain(entry.taskLabel);
     expect(records[0].note).toContain(entry.facilitator);
     expect(records[0].note).not.toContain("수정된 위험");
+    expect(await findings()).toContain("RQ-S02");
+    const shared = await api(USER_A, "POST", "sharing", {
+      ...scope, timing: "after", method: "periodic_meeting", sharedAt: entry.workDate, audience: "운반반", methodDetail: "주간 결과 공유 회의"
+    });
+    expect(shared.status).toBe(201);
     expect(await findings()).not.toContain("RQ-S02");
     expect(await findings()).toContain("RQ-S01");
   });
