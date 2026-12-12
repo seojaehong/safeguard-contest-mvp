@@ -1468,14 +1468,11 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const numbered = { current: standard, prior: standard && Boolean(prev) };
       const current = toV0(rows, scales);
       const records = kind === "final" ? await Promise.all([
-        store.listDecisions(scope, cycle.id), store.listActions(scope, cycle.id), store.listParticipation(scope, cycle.id)
+        store.listDecisions(scope, cycle.id), store.listParticipation(scope, cycle.id)
       ]) : null;
       const snapshot = buildMeetingSnapshot({
         ...meetingHead(cycle, kind, site), rows: current, prevRows: toV0(prevRows, prevScales), numbered,
-        finalFacts: records ? {
-          decisions: records[0], actions: records[1], participation: records[2],
-          byAssessment: new Map(rows.map((row, i) => [row.id, current[i]]))
-        } : undefined
+        finalFacts: records ? { decisions: records[0], participation: records[1] } : undefined
       });
 
       const artifactId = deps.newId();

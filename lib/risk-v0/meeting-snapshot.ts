@@ -1,7 +1,7 @@
 // 회의 스냅숏 — k-labor make_meeting_pptx_bytes 에 넘길 MeetingSnapshot 만 만든다(사양 §4). 덱은 여기서 만들지 않는다.
 // 비교는 compareRevisions 결과를 따른다. 엔진 P8 은 「같은 id · prior.scaleId === snapshot.scaleId · 양쪽 숫자」일 때
 // 스스로 곱의 증감을 내므로, 그 조건이 compareRevisions 가 수치 비교한 항목에서만 참이 되게 짠다.
-import type { ActionRow, DecisionRow, ParticipationRow } from "@/lib/risk-v0/ledger-store";
+import type { DecisionRow, ParticipationRow } from "@/lib/risk-v0/ledger-store";
 import { compareRevisions } from "@/lib/risk-v0/compare";
 import type {
   HazardItem,
@@ -38,10 +38,8 @@ export type MeetingSnapshotInput = {
   /** 전 회차 행(없으면 전부 신규) */
   prevRows?: readonly RiskV0Row[];
   finalFacts?: {
-    decisions: readonly DecisionRow[];
-    actions: readonly ActionRow[];
+    decisions: readonly Pick<DecisionRow, "meeting_kind" | "meeting_on">[];
     participation: readonly ParticipationRow[];
-    byAssessment: ReadonlyMap<string, RiskV0Row>;
   };
 };
 
@@ -162,7 +160,7 @@ function scaleOf(rows: readonly RiskV0Row[]): { scaleId: string; scaleName: stri
 }
 
 /** 확정본 — 허용 여부(사람이 정한 값)로 결정·조치·보류를 나눈다. 대책이 빈 허용 불가 행은 조치가 아니라 보류. */
-function finalLists(rows: readonly RiskV0Row[]) {
+function finalLists(rows: readonly RiskV0Row[]): Pick<MeetingSnapshot, "decisions" | "actions" | "deferred"> {
   const decisions: MeetingDecision[] = [];
   const actions: MeetingAction[] = [];
   const deferred: MeetingDeferred[] = [];
@@ -191,10 +189,6 @@ function finalLists(rows: readonly RiskV0Row[]) {
   return { decisions, actions, deferred };
 }
 
-const decisionLabels: Record<DecisionRow["status"], string> = {
-  adopted: "채택", modified: "수정 채택", deferred: "다음 회의로 미룸", rejected: "기각"
-};
-
 const seoulDay = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit"
 });
@@ -211,103 +205,44 @@ function attendanceDay(value: string): string | null {
   return Number.isFinite(time) ? seoulDay.format(time) : null;
 }
 
-function finalAttendance(records: readonly ParticipationRow[]) {
-  let latest = "";
-  let count = 0;
-  let hasRecords = false;
-  let anyRepresentative = false;
-  let allAbsent = true;
-  const roles = new Set<string>();
-  for (const record of records) {
+function finalAttendance(facts: MeetingSnapshotInput["finalFacts"]) {
+  let meetingDay = "";
+  for (const decision of facts?.decisions ?? []) {
+    if (decision.meeting_kind === "final" && decision.meeting_on && decision.meeting_on > meetingDay) {
+      meetingDay = decision.meeting_on;
+    }
+  }
+
+  const present: ParticipationRow[] = [];
+  for (const record of facts?.participation ?? []) {
     if (record.meeting_kind !== "final") continue;
     const day = attendanceDay(record.held_at);
-    if (!day) continue;
-    if (day > latest) latest = day;
-    hasRecords = true;
+    if (!day || day < meetingDay) continue;
+    if (day > meetingDay) {
+      meetingDay = day;
+      present.length = 0;
+    }
+    present.push(record);
+  }
+
+  let count = 0;
+  const roles = new Set<string>();
+  for (const record of present) {
     count += record.participant_count;
     for (const role of record.participant_roles.split(/[,，·;\n]/u)) {
       if (role.trim()) roles.add(role.trim());
     }
-    anyRepresentative ||= record.worker_rep_participated === true;
-    allAbsent &&= record.worker_rep_participated === false;
   }
+  const representative = present.some(record => record.worker_rep_participated === true)
+    ? true
+    : present.length && present.every(record => record.worker_rep_participated === false) ? false : null;
   return {
-    latest,
+    actualMeetingDate: meetingDay || "미기재",
     attendees: {
-      actual: hasRecords ? [{ role: [...roles].sort().join(", ") || "역할 미기재", participantCount: count }] : [],
-      workerRepresentativeParticipated: anyRepresentative ? true : hasRecords && allAbsent ? false : null
+      actual: present.length ? [{ role: [...roles].sort().join(", ") || "역할 미기재", participantCount: count }] : [],
+      workerRepresentativeParticipated: representative
     }
   };
-}
-
-// Each list has its own ID namespace. Reserve row keys so supplemental facts cannot steal an anchor.
-function supplementalIds(rowKeys: readonly string[]) {
-  const taken = new Set(rowKeys);
-  let fallback = 0;
-  return (uuid: string) => {
-    let id = uuid.slice(0, 8);
-    while (taken.has(id)) id = (++fallback).toString(16).padStart(8, "0");
-    taken.add(id);
-    return id;
-  };
-}
-
-function actionKey(action: Omit<MeetingAction, "id">): string {
-  return JSON.stringify([action.targetId, action.measure.trim(), action.owner?.trim() || "", action.due?.trim() || ""]);
-}
-
-function finalMeetingFacts(rows: readonly RiskV0Row[], facts: MeetingSnapshotInput["finalFacts"]) {
-  const lists = finalLists(rows);
-  const { latest, attendees } = finalAttendance(facts?.participation ?? []);
-  let meetingDay = latest;
-  if (facts) {
-    const keys = rows.map(rowKey);
-    const decisionId = supplementalIds(keys);
-    const actionId = supplementalIds(keys);
-    const baseDecisions = new Map(lists.decisions.map(d => [d.id, d]));
-    const written = new Set<string>();
-    const deferred = new Map(lists.deferred.map(d => [d.id, d]));
-    for (const saved of facts.decisions) {
-      if (saved.meeting_kind !== "final") continue;
-      if (saved.meeting_on && saved.meeting_on > meetingDay) meetingDay = saved.meeting_on;
-      const row = saved.assessment_id ? facts.byAssessment.get(saved.assessment_id) : undefined;
-      const key = row && rowKey(row);
-      const id = key && !written.has(key) ? key : decisionId(saved.id);
-      written.add(id);
-      const decision = [decisionLabels[saved.status], saved.decision.trim()].filter(Boolean).join(" · ");
-      const item = { id, decision, reason: saved.basis, ...(row && key ? { targetIds: [key], ...anchorsOf(row) } : {}) };
-      const base = baseDecisions.get(id);
-      if (base) Object.assign(base, item);
-      else lists.decisions.push(item);
-      if (saved.status === "deferred") {
-        const reason = saved.basis.trim() || decision;
-        const existing = key ? deferred.get(key) : undefined;
-        if (existing) existing.reason += ` · ${reason}`;
-        else {
-          const entry = { id: key ?? id, hazard: row?.hazard ?? "회차 전체", reason, ...(row && anchorsOf(row)) };
-          lists.deferred.push(entry);
-          deferred.set(entry.id, entry);
-        }
-      }
-    }
-    const baseActions = new Set(lists.actions.map(actionKey));
-    const usedActionRows = new Set(lists.actions.map(a => a.id));
-    for (const saved of facts.actions) {
-      const row = facts.byAssessment.get(saved.assessment_id);
-      const key = row && rowKey(row);
-      const item: Omit<MeetingAction, "id"> = {
-        measure: saved.measure, hazard: row?.hazard ?? "회차 전체",
-        ...optional("owner", saved.owner), ...optional("due", saved.due_on ?? ""),
-        ...optional("verifier", saved.effect_checked_by ?? ""),
-        ...(row && key ? { targetId: key, ...anchorsOf(row) } : {})
-      };
-      if (baseActions.has(actionKey(item))) continue;
-      const id = key && !usedActionRows.has(key) ? key : actionId(saved.id);
-      usedActionRows.add(id);
-      lists.actions.push({ id, ...item });
-    }
-  }
-  return { ...lists, attendees, actualMeetingDate: meetingDay || "미기재" };
 }
 
 /** 회의 전/후 덱 스냅숏을 만든다. 입력은 읽기만 한다. */
@@ -343,6 +278,6 @@ export function buildMeetingSnapshot(input: MeetingSnapshotInput): MeetingSnapsh
   if (input.meetingDate !== undefined) snapshot.meetingDate = input.meetingDate;
   if (input.revision !== undefined) snapshot.revision = input.revision;
   if (input.author !== undefined) snapshot.author = input.author;
-  if (input.kind === "final") Object.assign(snapshot, finalMeetingFacts(input.rows, input.finalFacts));
+  if (input.kind === "final") Object.assign(snapshot, finalLists(input.rows), finalAttendance(input.finalFacts));
   return snapshot;
 }

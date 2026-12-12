@@ -65,7 +65,7 @@ export function nameKeysIn(body: Record<string, unknown>): string[] {
 }
 
 export type ParticipationInput = {
-  meeting_kind: "pre" | "final" | null;
+  meeting_kind?: "pre" | "final";
   stage: string;
   method: string;
   method_detail: string;
@@ -122,7 +122,7 @@ export function parseParticipation(body: Record<string, unknown>): { value: Part
   if (errors.length) return { errors };
   return {
     value: {
-      meeting_kind: meetingKind,
+      ...(meetingKind ? { meeting_kind: meetingKind } : {}),
       stage: String(body.stage),
       method: String(body.method),
       method_detail: detail,

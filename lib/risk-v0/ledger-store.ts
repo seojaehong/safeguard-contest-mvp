@@ -228,7 +228,7 @@ export interface LedgerStore {
   getAction(scope: Scope, id: string): Promise<ActionRow | null>;
   listActionEvents(scope: Scope, cycleId: string): Promise<ActionEventRow[]>;
   insertActionEvent(scope: Scope, row: Omit<ActionEventRow, "id" | "occurred_at">): Promise<ActionEventRow>;
-  insertParticipation(scope: Scope, row: CycleInsert<ParticipationRow> & { created_by: string }): Promise<ParticipationRow>;
+  insertParticipation(scope: Scope, row: CycleInsert<Omit<ParticipationRow, "meeting_kind">> & { meeting_kind?: "pre" | "final"; created_by: string }): Promise<ParticipationRow>;
   insertSharing(scope: Scope, row: CycleInsert<SharingRow> & { created_by: string }): Promise<SharingRow>;
   insertDecision(scope: Scope, row: Omit<DecisionRow, "id" | "decided_at">): Promise<DecisionRow>;
   listDecisions(scope: Scope, cycleId: string): Promise<DecisionRow[]>;
@@ -280,20 +280,26 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
   const scoped = (table: string, scope: Scope, count?: "exact") =>
     client.from(table).select("*", { count }).eq("organization_id", scope.organizationId).eq("site_id", scope.siteId);
   const cycleRecords = async <T>(table: string, scope: Scope, cycleId: string, order: string, label: string): Promise<T[]> => {
-    const records: T[] = [];
     const pageSize = 500;
-    let total: number | null = null;
-    for (;;) {
-      const offset = records.length;
-      const { data, error, count } = await scoped(table, scope, offset === 0 ? "exact" : undefined).eq("cycle_id", cycleId)
-        .order(order).order("id").range(offset, offset + pageSize - 1);
-      if (error) fail(label, error);
-      const page = (data ?? []) as T[];
-      records.push(...page);
-      if (count !== null && Number.isInteger(count) && count >= 0) total = count;
-      if (total === null ? page.length < pageSize : records.length >= total) return records;
-      if (!page.length) fail(label, { message: "전체 건수에 도달하기 전에 빈 페이지" });
+    // These ledgers are append-only. A changed count invalidates the offset from the previous page.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const records: T[] = [];
+      let total: number | null = null;
+      for (;;) {
+        const offset = records.length;
+        const { data, error, count } = await scoped(table, scope, "exact").eq("cycle_id", cycleId)
+          .order(order).order("id").range(offset, offset + pageSize - 1);
+        if (error) fail(label, error);
+        if (count === null) fail(label, { message: "전체 건수를 확인할 수 없습니다" });
+        if (total !== null && count !== total) break;
+        total = count;
+        const page = (data ?? []) as T[];
+        records.push(...page);
+        if (records.length === total) return records;
+        if (!page.length || records.length > total) fail(label, { message: "조회한 행 수가 전체 건수와 다릅니다" });
+      }
     }
+    return fail(label, { message: "조회 중 전체 건수가 계속 바뀌었습니다" });
   };
   const withScope = <T extends object>(scope: Scope, row: T) => ({ ...row, organization_id: scope.organizationId, site_id: scope.siteId });
 
@@ -370,7 +376,9 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       return (data ?? []).length;
     },
     async listActions(scope, cycleId) {
-      return cycleRecords<ActionRow>("ra_actions", scope, cycleId, "created_at", "조치 조회");
+      const { data, error } = await scoped("ra_actions", scope).eq("cycle_id", cycleId).order("created_at");
+      if (error) fail("조치 조회", error);
+      return (data ?? []) as ActionRow[];
     },
     async listParticipation(scope, cycleId) {
       return cycleRecords<ParticipationRow>("ra_participation", scope, cycleId, "held_at", "참여 기록 조회");
