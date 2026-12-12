@@ -1,0 +1,373 @@
+{
+  "base": "607c9ec8",
+  "reviewed": "502ca7a5",
+  "candidate": "5e930c49",
+  "protected": {
+    "base": {
+      "Total": 66,
+      "Passed": 32,
+      "Failed": 34,
+      "Pending": 0,
+      "Todo": 0,
+      "files": 2,
+      "failedFiles": 2
+    },
+    "candidate": {
+      "Total": 66,
+      "Passed": 59,
+      "Failed": 7,
+      "Pending": 0,
+      "Todo": 0,
+      "files": 2,
+      "failedFiles": 2
+    },
+    "changes": {
+      "failed -> passed": 29,
+      "passed -> passed": 30,
+      "passed -> failed": 2,
+      "failed -> failed": 5
+    }
+  },
+  "full": {
+    "Total": 5656,
+    "Passed": 5482,
+    "Failed": 19,
+    "Pending": 145,
+    "Todo": 10,
+    "files": 450,
+    "failedFiles": 20
+  },
+  "failureCounts": {
+    "failed at baseline": 11,
+    "passed in isolated candidate": 1,
+    "changed requirement": 6,
+    "D-1 pending": 1
+  },
+  "assertions": [
+    {
+      "file": "tests/commercial-harness.test.ts",
+      "test": "runAsk DB harness mode keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence",
+      "baseline": "failed",
+      "candidateReplay": null,
+      "classification": "failed at baseline"
+    },
+    {
+      "file": "tests/engine-runtime-readiness-policy.test.ts",
+      "test": "engine runtime readiness policy documents the complete local runtime contract without credential values",
+      "baseline": "failed",
+      "candidateReplay": null,
+      "classification": "failed at baseline"
+    },
+    {
+      "file": "tests/hermes-engine-adapter.test.ts",
+      "test": "experimental Hermes EngineAdapter blocks planner on production Harness 'empty searches'",
+      "baseline": "failed",
+      "candidateReplay": null,
+      "classification": "failed at baseline"
+    },
+    {
+      "file": "tests/hermes-engine-adapter.test.ts",
+      "test": "experimental Hermes EngineAdapter blocks planner on production Harness 'failed searches'",
+      "baseline": "failed",
+      "candidateReplay": null,
+      "classification": "failed at baseline"
+    },
+    {
+      "file": "tests/isolated-next-browser-harness.test.ts",
+      "test": "isolated next browser harness uses unique OS temp dist dirs, cleans them on stop, and releases the same port salt",
+      "baseline": "failed",
+      "candidateReplay": "failed",
+      "classification": "failed at baseline"
+    },
+    {
+      "file": "tests/isolated-next-browser-harness.test.ts",
+      "test": "isolated next browser harness cleans the unique temp dist dir when startup never becomes ready",
+      "baseline": "failed",
+      "candidateReplay": "failed",
+      "classification": "failed at baseline"
+    },
+    {
+      "file": "tests/isolated-next-browser-harness.test.ts",
+      "test": "isolated next browser harness retries with a new port when the probed port is claimed before Next starts",
+      "baseline": "failed",
+      "candidateReplay": "failed",
+      "classification": "failed at baseline"
+    },
+    {
+      "file": "tests/kosha-guide-corpus-audit.test.ts",
+      "test": "KOSHA GUIDE read-only runner contract fails closed on an over-budget ZIP directory before provider or database work",
+      "baseline": "failed",
+      "candidateReplay": null,
+      "classification": "failed at baseline"
+    },
+    {
+      "file": "tests/sif-embedding-preflight.test.ts",
+      "test": "SIF embedding approval preflight loads an explicit env file for execution-readiness checks without changing the approval hold",
+      "baseline": "failed",
+      "candidateReplay": null,
+      "classification": "failed at baseline"
+    },
+    {
+      "file": "tests/sif-embedding-preflight.test.ts",
+      "test": "SIF embedding approval preflight blocks vector retrieval enablement before upload count is verified",
+      "baseline": "failed",
+      "candidateReplay": null,
+      "classification": "failed at baseline"
+    },
+    {
+      "file": "tests/stream-cancel-catch-contract.test.ts",
+      "test": "기다리지 않는 스트림 cancel 은 .catch 로 끝난다 (/correct 261027, #124) 저장소 전체에 하나도 없다(그리고 실제로 훑었다)",
+      "baseline": "failed",
+      "candidateReplay": null,
+      "classification": "failed at baseline"
+    },
+    {
+      "file": "tests/stream-cancel-unhandled-rejection.test.ts",
+      "test": "abort 중 스트림 읽기 취소가 미처리 거부를 남기지 않는다 remote-hermes-runtime 응답 본문(readRemoteHermesResponseBody)",
+      "baseline": "passed",
+      "candidateReplay": "passed",
+      "classification": "passed in isolated candidate"
+    },
+    {
+      "file": "tests/acceptance/launch-ux-d-finish.acceptance.test.ts",
+      "test": "회원 회차 마지막 화면 D7 원본 서식 유무(true)에 맞는 엑셀·다시 받기·설문·충돌과 원본 위치",
+      "baseline": "passed",
+      "candidateReplay": null,
+      "classification": "changed requirement"
+    },
+    {
+      "file": "tests/acceptance/launch-ux-d-finish.acceptance.test.ts",
+      "test": "회원 회차 마지막 화면 D7 원본 충돌을 대조하는 동안 먼저 눌러도 파일을 발급하지 않는다",
+      "baseline": "passed",
+      "candidateReplay": null,
+      "classification": "changed requirement"
+    },
+    {
+      "file": "tests/acceptance/launch-ux-d2-records.acceptance.test.ts",
+      "test": "원장 API D14 필수값 누락 거절 · materialId",
+      "baseline": "failed",
+      "candidateReplay": null,
+      "classification": "changed requirement"
+    },
+    {
+      "file": "tests/acceptance/launch-ux-d2-records.acceptance.test.ts",
+      "test": "원장 API D13 broadcast 같은 실시 확인 본문 재전송은 원장 한 건",
+      "baseline": "failed",
+      "candidateReplay": null,
+      "classification": "changed requirement"
+    },
+    {
+      "file": "tests/acceptance/launch-ux-d2-records.acceptance.test.ts",
+      "test": "원장 API D14 education 같은 실시 확인 본문 재전송은 원장 한 건",
+      "baseline": "failed",
+      "candidateReplay": null,
+      "classification": "changed requirement"
+    },
+    {
+      "file": "tests/acceptance/launch-ux-d2-records.acceptance.test.ts",
+      "test": "원장 API D15 tbm 같은 실시 확인 본문 재전송은 원장 한 건",
+      "baseline": "failed",
+      "candidateReplay": null,
+      "classification": "changed requirement"
+    },
+    {
+      "file": "tests/acceptance/launch-ux-d2-records.acceptance.test.ts",
+      "test": "회원 회차에서 받은 자료로 기록하기 D16 역할·인원 한 번 입력 → 참여 한 건 및 검토안·확정본의 참석 값",
+      "baseline": "failed",
+      "candidateReplay": null,
+      "classification": "D-1 pending"
+    }
+  ],
+  "suiteErrors": [
+    {
+      "file": "tests/documents-editor-layout.test.ts",
+      "diagnostic": [
+        "Error: Hook timed out in 90000ms."
+      ],
+      "baseline": [
+        "Error: EPERM, Permission denied: \\\\?\\D:\\Users\\iceam\\dev\\_wt\\safeclaw-ft-proposal\\.next-browser-tests\\prd-gates\\temp\\safeclaw-next-documents-editor-layout-8OyBml '\\\\?\\D:\\Users\\iceam\\dev\\_wt\\safeclaw-ft"
+      ],
+      "candidateIsolatedPass": false,
+      "pending": 47
+    },
+    {
+      "file": "tests/knowledge-mobile-ia-browser.test.ts",
+      "diagnostic": [
+        "Error: EPERM, Permission denied: \\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-next-knowledge-mobile-ia-LNEIQr '\\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-next-knowledge-mobile-ia-LNEIQr'"
+      ],
+      "baseline": [
+        "Error: EPERM, Permission denied: \\\\?\\D:\\Users\\iceam\\dev\\_wt\\safeclaw-ft-proposal\\.next-browser-tests\\prd-gates\\temp\\safeclaw-next-knowledge-mobile-ia-WcsKoN '\\\\?\\D:\\Users\\iceam\\dev\\_wt\\safeclaw-ft-pro"
+      ],
+      "candidateIsolatedPass": false,
+      "pending": 4
+    },
+    {
+      "file": "tests/knowledge-page-layout.test.ts",
+      "diagnostic": [
+        "suite setup or cleanup error; see full log"
+      ],
+      "baseline": null,
+      "candidateIsolatedPass": true,
+      "pending": 7
+    },
+    {
+      "file": "tests/knowledge-review-inbox-browser.test.ts",
+      "diagnostic": [
+        "Error: EPERM, Permission denied: \\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-next-knowledge-review-inbox-9G2TJz '\\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-next-knowledge-review-inbox-9G2TJz'"
+      ],
+      "baseline": [
+        "Error: EPERM, Permission denied: \\\\?\\D:\\Users\\iceam\\dev\\_wt\\safeclaw-ft-proposal\\.next-browser-tests\\prd-gates\\temp\\safeclaw-next-knowledge-review-inbox-Uqmv3p '\\\\?\\D:\\Users\\iceam\\dev\\_wt\\safeclaw-ft-"
+      ],
+      "candidateIsolatedPass": false,
+      "pending": 2
+    },
+    {
+      "file": "tests/module-shell-design-regression.test.ts",
+      "diagnostic": [
+        "Error: Hook timed out in 90000ms."
+      ],
+      "baseline": [
+        "Error: EPERM, Permission denied: \\\\?\\D:\\Users\\iceam\\dev\\_wt\\safeclaw-ft-proposal\\.next-browser-tests\\prd-gates\\temp\\safeclaw-next-module-shell-design-Twm7lu '\\\\?\\D:\\Users\\iceam\\dev\\_wt\\safeclaw-ft-pro"
+      ],
+      "candidateIsolatedPass": false,
+      "pending": 4
+    },
+    {
+      "file": "tests/reports-design-remediation.test.ts",
+      "diagnostic": [
+        "Error: Hook timed out in 90000ms."
+      ],
+      "baseline": [
+        "Error: EPERM, Permission denied: \\\\?\\D:\\Users\\iceam\\dev\\_wt\\safeclaw-ft-proposal\\.next-browser-tests\\prd-gates\\temp\\safeclaw-next-reports-design-wave-1-7DqdKw '\\\\?\\D:\\Users\\iceam\\dev\\_wt\\safeclaw-ft-p"
+      ],
+      "candidateIsolatedPass": false,
+      "pending": 6
+    },
+    {
+      "file": "tests/why-mobile-layout.test.ts",
+      "diagnostic": [
+        "Error: EPERM, Permission denied: \\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-next-why-mobile-layout-8db0Lu '\\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-next-why-mobile-layout-8db0Lu'"
+      ],
+      "baseline": [
+        "Error: EPERM, Permission denied: \\\\?\\D:\\Users\\iceam\\dev\\_wt\\safeclaw-ft-proposal\\.next-browser-tests\\prd-gates\\temp\\safeclaw-next-why-mobile-layout-V8uFpT '\\\\?\\D:\\Users\\iceam\\dev\\_wt\\safeclaw-ft-propo"
+      ],
+      "candidateIsolatedPass": false,
+      "pending": 4
+    },
+    {
+      "file": "tests/workflow-share-capability-browser.test.ts",
+      "diagnostic": [
+        "Error: Hook timed out in 90000ms."
+      ],
+      "baseline": [
+        "Error: EPERM, Permission denied: \\\\?\\D:\\Users\\iceam\\dev\\_wt\\safeclaw-ft-proposal\\.next-browser-tests\\prd-gates\\temp\\safeclaw-next-workflow-share-capability-Orr8jL '\\\\?\\D:\\Users\\iceam\\dev\\_wt\\safeclaw-"
+      ],
+      "candidateIsolatedPass": false,
+      "pending": 3
+    },
+    {
+      "file": "tests/workspace-layout-regression.test.ts",
+      "diagnostic": [
+        "Error: Hook timed out in 90000ms."
+      ],
+      "baseline": [
+        "Error: EPERM, Permission denied: \\\\?\\D:\\Users\\iceam\\dev\\_wt\\safeclaw-ft-proposal\\.next-browser-tests\\prd-gates\\temp\\safeclaw-next-workspace-layout-ALmbgJ '\\\\?\\D:\\Users\\iceam\\dev\\_wt\\safeclaw-ft-propos"
+      ],
+      "candidateIsolatedPass": false,
+      "pending": 33
+    },
+    {
+      "file": "tests/workspace-share-mobile-browser.test.ts",
+      "diagnostic": [
+        "Error: Hook timed out in 90000ms."
+      ],
+      "baseline": [
+        "Error: EPERM, Permission denied: \\\\?\\D:\\Users\\iceam\\dev\\_wt\\safeclaw-ft-proposal\\.next-browser-tests\\prd-gates\\temp\\safeclaw-next-workspace-share-mobile-p1-AjmGSp '\\\\?\\D:\\Users\\iceam\\dev\\_wt\\safeclaw-"
+      ],
+      "candidateIsolatedPass": false,
+      "pending": 4
+    }
+  ],
+  "affected": {
+    "Total": 622,
+    "Passed": 479,
+    "Failed": 7,
+    "Pending": 126,
+    "Todo": 10,
+    "files": 54,
+    "failedFiles": 11
+  },
+  "affectedFailures": [
+    {
+      "file": "tests/isolated-next-browser-harness.test.ts",
+      "test": "isolated next browser harness uses unique OS temp dist dirs, cleans them on stop, and releases the same port salt",
+      "full": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "tests/isolated-next-browser-harness.test.ts",
+      "test": "isolated next browser harness cleans the unique temp dist dir when startup never becomes ready",
+      "full": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "tests/isolated-next-browser-harness.test.ts",
+      "test": "isolated next browser harness retries with a new port when the probed port is claimed before Next starts",
+      "full": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "tests/acceptance/launch-ux-c-ui.acceptance.test.ts",
+      "test": "C1 비로그인 위험성평가표 시작 화면 C1-1 안내 카드의 로그인 링크가 문장 끝에 붙지 않는다",
+      "full": "passed",
+      "base": null
+    },
+    {
+      "file": "tests/acceptance/launch-ux-c-ui.acceptance.test.ts",
+      "test": "C1 비로그인 위험성평가표 시작 화면 C1-2 두 시작 카드 모두 보이는 선택 문구로 버튼을 찾을 수 있다",
+      "full": "passed",
+      "base": null
+    },
+    {
+      "file": "tests/acceptance/launch-ux-c-ui.acceptance.test.ts",
+      "test": "C1 비로그인 위험성평가표 시작 화면 C1-3 견본 상자가 해요체로 체험과 저장·집계 범위를 설명한다",
+      "full": "passed",
+      "base": null
+    },
+    {
+      "file": "tests/acceptance/launch-ux-c-ui.acceptance.test.ts",
+      "test": "C1 비로그인 위험성평가표 시작 화면 C1-4 빈 시작 화면에서 안내는 보이지 않고 평가표 확인은 잠겨 있다",
+      "full": "passed",
+      "base": null
+    }
+  ],
+  "affectedSuiteErrors": {
+    "tests/documents-editor-layout.test.ts": [
+      "Error: Hook timed out in 90000ms."
+    ],
+    "tests/knowledge-mobile-ia-browser.test.ts": [
+      "Error: EPERM, Permission denied: \\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-next-knowledge-mobile-ia-i3YKN0 '\\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-next-knowledge-mobile-ia-i3YKN0'"
+    ],
+    "tests/knowledge-review-inbox-browser.test.ts": [
+      "Error: EPERM, Permission denied: \\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-next-knowledge-review-inbox-hUBTw3 '\\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-next-knowledge-review-inbox-hUBTw3'"
+    ],
+    "tests/module-shell-design-regression.test.ts": [
+      "Error: Hook timed out in 90000ms."
+    ],
+    "tests/reports-design-remediation.test.ts": [
+      "Error: Hook timed out in 90000ms."
+    ],
+    "tests/why-mobile-layout.test.ts": [
+      "Error: EPERM, Permission denied: \\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-next-why-mobile-layout-qiQCsG '\\\\?\\C:\\Users\\iceam\\AppData\\Local\\Temp\\safeclaw-next-why-mobile-layout-qiQCsG'"
+    ],
+    "tests/workflow-share-capability-browser.test.ts": [
+      "Error: Hook timed out in 90000ms."
+    ],
+    "tests/workspace-layout-regression.test.ts": [
+      "Error: Hook timed out in 90000ms."
+    ],
+    "tests/workspace-share-mobile-browser.test.ts": [
+      "Error: Hook timed out in 90000ms."
+    ]
+  }
+}
