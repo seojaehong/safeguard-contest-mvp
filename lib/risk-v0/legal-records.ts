@@ -65,7 +65,6 @@ export function nameKeysIn(body: Record<string, unknown>): string[] {
 }
 
 export type ParticipationInput = {
-  meeting_kind?: "pre" | "final";
   stage: string;
   method: string;
   method_detail: string;
@@ -97,10 +96,6 @@ export function parseContractAssessmentMode(value: unknown): { value: ContractAs
 
 export function parseParticipation(body: Record<string, unknown>): { value: ParticipationInput } | { errors: RecordError[] } {
   const errors: RecordError[] = [];
-  const meetingKind = body.meetingKind ?? null;
-  if (meetingKind !== null && meetingKind !== "pre" && meetingKind !== "final") {
-    return { errors: [{ field: "meetingKind", message: "참석 회의는 pre·final 또는 미지정" }] };
-  }
   if (!keys(PARTICIPATION_STAGES).includes(String(body.stage))) errors.push({ field: "stage", message: "참여 단계는 고시 제6조① 네 단계 중 하나" });
   if (!keys(PARTICIPATION_METHODS).includes(String(body.method))) errors.push({ field: "method", message: "참여 방법은 순회 점검·설문조사·면담·그 밖의 방법" });
   const heldAt = dateTime(body.heldAt);
@@ -122,7 +117,6 @@ export function parseParticipation(body: Record<string, unknown>): { value: Part
   if (errors.length) return { errors };
   return {
     value: {
-      ...(meetingKind ? { meeting_kind: meetingKind } : {}),
       stage: String(body.stage),
       method: String(body.method),
       method_detail: detail,

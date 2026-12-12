@@ -65,7 +65,6 @@ export type ParticipationRow = {
   organization_id: string;
   site_id: string;
   cycle_id: string;
-  meeting_kind: "pre" | "final" | null;
   stage: "hazard_identification" | "risk_determination" | "control_planning" | "post_control_check";
   method: "site_walkthrough" | "survey" | "interview" | "other";
   method_detail: string;
@@ -228,7 +227,7 @@ export interface LedgerStore {
   getAction(scope: Scope, id: string): Promise<ActionRow | null>;
   listActionEvents(scope: Scope, cycleId: string): Promise<ActionEventRow[]>;
   insertActionEvent(scope: Scope, row: Omit<ActionEventRow, "id" | "occurred_at">): Promise<ActionEventRow>;
-  insertParticipation(scope: Scope, row: CycleInsert<Omit<ParticipationRow, "meeting_kind">> & { meeting_kind?: "pre" | "final"; created_by: string }): Promise<ParticipationRow>;
+  insertParticipation(scope: Scope, row: CycleInsert<ParticipationRow> & { created_by: string }): Promise<ParticipationRow>;
   insertSharing(scope: Scope, row: CycleInsert<SharingRow> & { created_by: string }): Promise<SharingRow>;
   insertDecision(scope: Scope, row: Omit<DecisionRow, "id" | "decided_at">): Promise<DecisionRow>;
   listDecisions(scope: Scope, cycleId: string): Promise<DecisionRow[]>;
@@ -277,30 +276,8 @@ function fail(what: string, error: PgError): never {
 /** Supabase(service_role) 구현. ra_ 표는 WorkspaceDatabase 타입 밖이라 타입 없는 클라이언트로 부른다. */
 export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
   const client = typed as unknown as SupabaseClient;
-  const scoped = (table: string, scope: Scope, count?: "exact") =>
-    client.from(table).select("*", { count }).eq("organization_id", scope.organizationId).eq("site_id", scope.siteId);
-  const cycleRecords = async <T>(table: string, scope: Scope, cycleId: string, order: string, label: string): Promise<T[]> => {
-    const pageSize = 500;
-    // These ledgers are append-only. A changed count invalidates the offset from the previous page.
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const records: T[] = [];
-      let total: number | null = null;
-      for (;;) {
-        const offset = records.length;
-        const { data, error, count } = await scoped(table, scope, "exact").eq("cycle_id", cycleId)
-          .order(order).order("id").range(offset, offset + pageSize - 1);
-        if (error) fail(label, error);
-        if (count === null) fail(label, { message: "전체 건수를 확인할 수 없습니다" });
-        if (total !== null && count !== total) break;
-        total = count;
-        const page = (data ?? []) as T[];
-        records.push(...page);
-        if (records.length === total) return records;
-        if (!page.length || records.length > total) fail(label, { message: "조회한 행 수가 전체 건수와 다릅니다" });
-      }
-    }
-    return fail(label, { message: "조회 중 전체 건수가 계속 바뀌었습니다" });
-  };
+  const scoped = (table: string, scope: Scope) =>
+    client.from(table).select("*").eq("organization_id", scope.organizationId).eq("site_id", scope.siteId);
   const withScope = <T extends object>(scope: Scope, row: T) => ({ ...row, organization_id: scope.organizationId, site_id: scope.siteId });
 
   return {
@@ -381,7 +358,9 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       return (data ?? []) as ActionRow[];
     },
     async listParticipation(scope, cycleId) {
-      return cycleRecords<ParticipationRow>("ra_participation", scope, cycleId, "held_at", "참여 기록 조회");
+      const { data, error } = await scoped("ra_participation", scope).eq("cycle_id", cycleId).order("held_at");
+      if (error) fail("참여 기록 조회", error);
+      return (data ?? []) as ParticipationRow[];
     },
     async listSharing(scope, cycleId) {
       const { data, error } = await scoped("ra_sharing", scope).eq("cycle_id", cycleId).order("shared_at");
@@ -524,7 +503,9 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       return data as DecisionRow;
     },
     async listDecisions(scope, cycleId) {
-      return cycleRecords<DecisionRow>("ra_decisions", scope, cycleId, "decided_at", "결정 조회");
+      const { data, error } = await scoped("ra_decisions", scope).eq("cycle_id", cycleId).order("decided_at");
+      if (error) fail("결정 조회", error);
+      return (data ?? []) as DecisionRow[];
     }
   };
 }

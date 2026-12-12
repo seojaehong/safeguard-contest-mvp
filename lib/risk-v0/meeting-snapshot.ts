@@ -1,7 +1,6 @@
 // 회의 스냅숏 — k-labor make_meeting_pptx_bytes 에 넘길 MeetingSnapshot 만 만든다(사양 §4). 덱은 여기서 만들지 않는다.
 // 비교는 compareRevisions 결과를 따른다. 엔진 P8 은 「같은 id · prior.scaleId === snapshot.scaleId · 양쪽 숫자」일 때
 // 스스로 곱의 증감을 내므로, 그 조건이 compareRevisions 가 수치 비교한 항목에서만 참이 되게 짠다.
-import type { DecisionRow, ParticipationRow } from "@/lib/risk-v0/ledger-store";
 import { compareRevisions } from "@/lib/risk-v0/compare";
 import type {
   HazardItem,
@@ -37,10 +36,6 @@ export type MeetingSnapshotInput = {
   numbered?: { current: boolean; prior: boolean };
   /** 전 회차 행(없으면 전부 신규) */
   prevRows?: readonly RiskV0Row[];
-  finalFacts?: {
-    decisions: readonly Pick<DecisionRow, "meeting_kind" | "meeting_on">[];
-    participation: readonly ParticipationRow[];
-  };
 };
 
 const ACCEPTABLE_DECISION: Readonly<Record<Exclude<RiskV0Acceptable, "unknown">, string>> = {
@@ -97,7 +92,7 @@ function measuresOf(row: RiskV0Row): HazardItem["measures"] | undefined {
   }
 }
 
-function toHazard(row: RiskV0Row, kind: string, pre: boolean): HazardItem {
+function toHazard(row: RiskV0Row, kind: string): HazardItem {
   const item: HazardItem = {
     id: rowKey(row),
     situation: row.hazard,
@@ -110,13 +105,43 @@ function toHazard(row: RiskV0Row, kind: string, pre: boolean): HazardItem {
   if (row.hazardCategory.trim()) item.tags = [row.hazardCategory];
   const measures = measuresOf(row);
   if (measures) item.measures = measures;
-  if (pre) {
-    if (!measures && row.controlMeasure.trim()) item.measures = { unclassified: row.controlMeasure.trim() };
-    if (row.owner.trim()) item.owner = row.owner.trim();
-    if (row.due.trim()) item.due = row.due.trim();
-  }
   if (row.identificationMethod.trim()) item.sourceType = row.identificationMethod;
   return item;
+}
+
+const PRE_CELL_CHARS = 200;
+const PRE_EXTRA_BYTES = 500_000;
+
+function preCell(value: string): string {
+  const text = value.trim();
+  if (text.length <= PRE_CELL_CHARS) return text;
+  // Inspect only a prefix. A Unicode code point occupies at most two UTF-16 units.
+  const chars = Array.from(text.slice(0, 2 * (PRE_CELL_CHARS + 1)));
+  return chars.length > PRE_CELL_CHARS ? chars.slice(0, PRE_CELL_CHARS - 1).join("") + "…" : text;
+}
+
+function withPreFields(hazards: HazardItem[], rows: readonly RiskV0Row[]): HazardItem[] {
+  const enriched: HazardItem[] = [];
+  let extraBytes = 0;
+  for (const [index, hazard] of hazards.entries()) {
+    const row = rows[index];
+    const fields: Pick<HazardItem, "measures" | "owner" | "due"> = {};
+    const measure = hazard.measures ? "" : preCell(row.controlMeasure);
+    const owner = preCell(row.owner);
+    const due = preCell(row.due);
+    if (measure) fields.measures = { unclassified: measure };
+    if (owner) fields.owner = owner;
+    if (due) fields.due = due;
+    if (measure || owner || due) {
+      // Appending to a nonempty JSON object replaces the two braces with one comma.
+      extraBytes += Buffer.byteLength(JSON.stringify(fields), "utf8") - 1;
+      if (extraBytes > PRE_EXTRA_BYTES) return hazards;
+      enriched.push({ ...hazard, ...fields });
+    } else {
+      enriched.push(hazard);
+    }
+  }
+  return enriched;
 }
 
 function optional<K extends string>(key: K, value: string): Partial<Record<K, string>> {
@@ -189,62 +214,6 @@ function finalLists(rows: readonly RiskV0Row[]): Pick<MeetingSnapshot, "decision
   return { decisions, actions, deferred };
 }
 
-const seoulDay = new Intl.DateTimeFormat("sv-SE", {
-  timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit"
-});
-
-// PostgreSQL timestamptz and date-only records. Date.parse alone normalizes February 30 and accepts "0".
-function attendanceDay(value: string): string | null {
-  const date = /^(\d{4}-\d{2}-\d{2})(?:[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?))?$/u.exec(value);
-  if (!date) return null;
-  const midnight = Date.parse(date[1]);
-  if (!Number.isFinite(midnight) || new Date(midnight).toISOString().slice(0, 10) !== date[1]) return null;
-  if (value === date[1]) return value;
-  const timestamp = value.replace(" ", "T").replace(/([+-]\d{2})$/u, "$1:00");
-  const time = Date.parse(timestamp);
-  return Number.isFinite(time) ? seoulDay.format(time) : null;
-}
-
-function finalAttendance(facts: MeetingSnapshotInput["finalFacts"]) {
-  let meetingDay = "";
-  for (const decision of facts?.decisions ?? []) {
-    if (decision.meeting_kind === "final" && decision.meeting_on && decision.meeting_on > meetingDay) {
-      meetingDay = decision.meeting_on;
-    }
-  }
-
-  const present: ParticipationRow[] = [];
-  for (const record of facts?.participation ?? []) {
-    if (record.meeting_kind !== "final") continue;
-    const day = attendanceDay(record.held_at);
-    if (!day || day < meetingDay) continue;
-    if (day > meetingDay) {
-      meetingDay = day;
-      present.length = 0;
-    }
-    present.push(record);
-  }
-
-  let count = 0;
-  const roles = new Set<string>();
-  for (const record of present) {
-    count += record.participant_count;
-    for (const role of record.participant_roles.split(/[,，·;\n]/u)) {
-      if (role.trim()) roles.add(role.trim());
-    }
-  }
-  const representative = present.some(record => record.worker_rep_participated === true)
-    ? true
-    : present.length && present.every(record => record.worker_rep_participated === false) ? false : null;
-  return {
-    actualMeetingDate: meetingDay || "미기재",
-    attendees: {
-      actual: present.length ? [{ role: [...roles].sort().join(", ") || "역할 미기재", participantCount: count }] : [],
-      workerRepresentativeParticipated: representative
-    }
-  };
-}
-
 /** 회의 전/후 덱 스냅숏을 만든다. 입력은 읽기만 한다. */
 export function buildMeetingSnapshot(input: MeetingSnapshotInput): MeetingSnapshot {
   if (input.kind === "final" && input.status.label !== "확정") {
@@ -265,11 +234,7 @@ export function buildMeetingSnapshot(input: MeetingSnapshotInput): MeetingSnapsh
     ...scaleOf(input.rows),
     // 표시 번호 = 기본 엑셀 「번호」(같은 listAssessments 순서의 index + 1). 전 회차는 그 회차 엑셀 번호
     prior: prevRows.map((row, index) => (input.numbered?.prior ? { ...toPrior(row), displayId: String(index + 1) } : toPrior(row))),
-    hazards: input.rows.map((row, index) => {
-      const hazard = toHazard(row, kindById.get(rowKey(row)) ?? "new", input.kind === "pre");
-      if (input.numbered?.current) hazard.displayId = String(index + 1);
-      return hazard;
-    }),
+    hazards: input.rows.map((row, index) => (input.numbered?.current ? { ...toHazard(row, kindById.get(rowKey(row)) ?? "new"), displayId: String(index + 1) } : toHazard(row, kindById.get(rowKey(row)) ?? "new"))),
     photos: [],
     opinions: [],
     questions: [],
@@ -278,6 +243,7 @@ export function buildMeetingSnapshot(input: MeetingSnapshotInput): MeetingSnapsh
   if (input.meetingDate !== undefined) snapshot.meetingDate = input.meetingDate;
   if (input.revision !== undefined) snapshot.revision = input.revision;
   if (input.author !== undefined) snapshot.author = input.author;
-  if (input.kind === "final") Object.assign(snapshot, finalLists(input.rows), finalAttendance(input.finalFacts));
+  if (input.kind === "final") Object.assign(snapshot, finalLists(input.rows));
+  if (input.kind === "pre") snapshot.hazards = withPreFields(snapshot.hazards, input.rows);
   return snapshot;
 }

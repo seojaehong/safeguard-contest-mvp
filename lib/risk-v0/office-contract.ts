@@ -108,7 +108,6 @@ export interface MeetingQuestion {
 }
 
 export interface MeetingAttendee {
-  participantCount?: number;
   role: string;
   name?: string;
   /** 근로자대표 여부. 없으면 role 에 「근로자대표」 가 있는지로 본다 */
@@ -170,7 +169,7 @@ export interface MeetingSnapshot {
   photos: MeetingPhoto[];
   opinions: MeetingOpinion[];
   questions: MeetingQuestion[];
-  attendees?: { planned?: MeetingAttendee[]; actual?: MeetingAttendee[]; workerRepresentativeParticipated?: boolean | null };
+  attendees?: { planned?: MeetingAttendee[]; actual?: MeetingAttendee[] };
   anchors: MeetingAnchor[];
   /** 확정본: 실제 회의일 · 다음 적용기간 */
   actualMeetingDate?: string;
