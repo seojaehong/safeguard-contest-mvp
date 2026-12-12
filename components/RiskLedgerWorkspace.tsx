@@ -602,7 +602,15 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     await call("POST", "participation", { ...scope, cycleId, ...partDraft, participantCount: Number(partDraft.participantCount), workerRepParticipated: rep === "" ? null : rep === "true", workerRepRequested: partDraft.workerRepRequested || null });
     // 참여 인원 「수」만(이름·직책 없음)
     sendUsage(scope, "participation", { personCount: Number(partDraft.participantCount) || 0, cycleId });
-    await refreshLifecycle();
+    // 저장이 끝나면 인원·역할·메모를 비워 같은 기록을 다시 누르지 않게 한다(날짜·단계·방법은 유지)
+    setPartDraft(draft => ({ ...draft, participantCount: "", participantRoles: "", workerRepParticipated: "", note: "", workerRepRequested: "", methodDetail: "" }));
+    await refreshAfterSave();
+  }
+
+  // 저장은 끝났는데 목록만 못 불러온 경우 — 실패로 알리면 같은 기록을 다시 내게 된다
+  async function refreshAfterSave() {
+    try { await refreshLifecycle(); }
+    catch { setMessage({ tone: "error", text: "기록은 저장했어요. 목록을 다시 불러오지 못했으니 새로고침해 주세요." }); }
   }
 
   async function addParticipation() {
@@ -619,7 +627,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
       return Boolean(await run("sharing", async () => {
         await call("POST", "sharing", { ...scope, cycleId, ...input });
         sendUsage(scope, "share", { personCount: input.audienceCount ?? undefined, cycleId });
-        await refreshLifecycle();
+        await refreshAfterSave();
         return true;
       }));
     } finally {
