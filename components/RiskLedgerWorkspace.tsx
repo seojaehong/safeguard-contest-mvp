@@ -1590,11 +1590,15 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                     </div>
                 <RiskTbmJournal key={receipts.tbm?.id ?? cycle.id} received={receipts.tbm} rows={assessments} cards={tbmCards.map(card => ({ ...card, ...issuedMaterials.find(item => item.kind === "tbm" && item.id === card.id) }))} records={sharing} today={kstToday()} busy={Boolean(busy)}
                   onSave={async (entry) => {
-                    if (!scope) return false;
-                    const saved = await run("tbm-log", async () => {
-                      await call("POST", "tbm-logs", { ...scope, cycleId, ...entry });
-                      return true;
-                    });
+                    if (!scope || recordRequest.current) return false;
+                    recordRequest.current = true;
+                    let saved: boolean | undefined;
+                    try {
+                      saved = await run("tbm-log", async () => {
+                        await call("POST", "tbm-logs", { ...scope, cycleId, ...entry });
+                        return true;
+                      });
+                    } finally { recordRequest.current = false; }
                     if (saved) {
                       await run("records", () => refreshLifecycle());
                     }
