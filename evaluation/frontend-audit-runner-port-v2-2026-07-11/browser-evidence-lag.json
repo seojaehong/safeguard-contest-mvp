@@ -364,5 +364,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "「모르겠어요」를 누르기 전에 유지되는 표시 수를 안내하도록 문구를 갱신했고, 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-11"
+  },
+  {
+    "sourceIdentity": "c4803adcca729a42d61f39133947fbea19dfe7ed264d4c103d884923bf7eadc3",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "회원 마지막 단계는 390·1280 화면과 수락 시험으로 확인했고 전체 브라우저 보고서는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-12"
   }
 ]

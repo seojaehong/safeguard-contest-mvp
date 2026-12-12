@@ -136,13 +136,13 @@ const previewRow = {
 };
 
 const formats = [
-  { label: "기본 서식으로 내려받기", endpoint: "standard-exports", extension: "xlsx", retryLabel: "엑셀 다시 받기" },
-  { label: "회의 전 검토안 PPT", endpoint: "meeting-exports", extension: "pptx", retryLabel: "PPT 다시 받기" },
+  { label: "엑셀 받기", endpoint: "standard-exports", extension: "xlsx", retryLabel: "엑셀 다시 받기" },
+  { label: "회의 전 검토안 PPT 받기", endpoint: "meeting-exports", extension: "pptx", retryLabel: "PPT 다시 받기" },
 ] as const;
 type Format = (typeof formats)[number];
 const exportLabels = [
-  ...formats.map(f => f.label), "같은 서식으로 내려받기", "회의 후 확정본 PPT",
-  "회의 결과 전파본 PPT", "TBM 카드 PPT", "교육 교안 PPT",
+  ...formats.map(f => f.label), "회의 후 확정본 받기",
+  "회의 결과 전파본 받기", "작업 전 점검(TBM) 자료 받기", "교육 교안 PPT 받기",
 ];
 const busyLabel = "만드는 중…";
 const expiresInSeconds = 600;
@@ -294,7 +294,7 @@ describe("회원 작업공간에서 파일 내려받기", { timeout: 30_000 }, (
     const file = await stubExport(page, formats[0], gate.wait);
     const button = page.getByTestId("standard-export");
     await button.waitFor();
-    const buttons = page.getByRole("button", { name: new RegExp(`^(?:${[...exportLabels, busyLabel].join("|")})$`) });
+    const buttons = page.getByRole("button", { name: new RegExp(`^(?:${[...exportLabels, busyLabel].map(value => value.replace(/[()]/gu, "\\$&")).join("|")})$`) });
     const count = await buttons.count();
     await Promise.all([
       page.waitForEvent("download"),

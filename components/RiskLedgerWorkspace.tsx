@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { CONTROL_STAGE_LABELS, type ControlStage, ACTION_STATUS_LABELS, type ActionStatus } from "@/lib/risk-v0/action-status";
-import { COURSE_LABEL, PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
+import { COURSE_LABEL, TBM_LOG_LABEL, PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
 import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
 import { ASSESSMENT_TYPE_LABEL, ASSESSMENT_TYPES, buildResultCards, cycleLabelPlaceholder, cycleOptionText, DEFAULT_ASSESSMENT_TYPE, defaultCycleLabel, newCycleRequest, placeOf, readingChecks, remainingOf, resultSummary, TARGET_LABEL, usageWarningCount, type AssessmentType } from "@/lib/risk-v0/result-view";
 import { isNonRoutineTask, TARGET_KEYS, type TargetKey } from "@/lib/risk-v0/sheet-binding";
@@ -18,6 +18,8 @@ import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-clie
 
 import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
 
+import { useMaterialReceipts } from "./risk-finish/useMaterialReceipts";
+import { SharingRecord, type SharingInput } from "./risk-finish/SharingForm";
 import { RiskTbmJournal } from "./RiskTbmJournal";
 import { RiskAfterDownload } from "./RiskAfterDownload";
 import type { IndustryOption } from "@/lib/risk-v0/first-time/industry-search";
@@ -96,9 +98,7 @@ const MEETING_KINDS = [
   { key: "final", label: "최종 회의" }
 ] as const;
 
-const EMPTY_SHARE = { timing: SHARING_TIMINGS[0].key as string, method: SHARING_METHODS[0].key as string, sharedAt: "", audience: "", audienceCount: "", evidence: "", forNewOrChangedWorkers: false, methodDetail: "", course: "", instructorRole: "", materialId: "" };
-
-const labelOf = (list: readonly { key: string; label: string }[], key: string) => list.find((x) => x.key === key)?.label ?? key;
+const labelOf = (list: readonly { key: string; label: string }[], key: string) => list.find((x) => x.key === key)?.label ?? "기타";
 // 저장된 시각(UTC)을 KST 날짜로 보인다 — 날짜만 넣은 값은 KST 0시로 저장된다
 const kstToday = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 // 회차 첫 점검의 남은 확인 수(「처음 N곳 → 지금 M곳」의 N) — 이 브라우저에만 남긴다(서버 칸은 결정 필요: 명세 8절 2번). 읽기·쓰기 실패는 무시
@@ -209,13 +209,23 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     return i < 0 ? null : i + 1;
   };
   const [confirmName, setConfirmName] = useState("");
-  const [completedOn, setCompletedOn] = useState("");
+  const [completedOn, setCompletedOn] = useState(kstToday);
+  const memberName = useRef("");
   const [exportReview, setExportReview] = useState<ExportReview | null>(null);
   const [previewError, setPreviewError] = useState("");
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const [download, setDownload] = useState<ReadyDownload | null>(null);
   const [meetingDownload, setMeetingDownload] = useState<ReadyDownload | null>(null);
-  const [tbmDate, setTbmDate] = useState("");
+  const [tbmDate, setTbmDate] = useState(kstToday);
+  const [educationDate, setEducationDate] = useState(kstToday);
+  const [format, setFormat] = useState<"source" | "standard">("source");
+  const [showReason, setShowReason] = useState(false);
+  const [userId, setUserId] = useState("");
+  const { receipts, items: issuedMaterials, remember } = useMaterialReceipts(userId, scope?.organizationId, scope?.siteId, cycleId);
+  const recordRequest = useRef(false);
+  const [receivedExcel, setReceivedExcel] = useState(false);
+  const savedParticipation = useRef("");
+  const participantPanel = useRef<HTMLDetailsElement>(null);
   const [eduCourse, setEduCourse] = useState<"regular" | "hire" | "change">("regular");
   const [quality, setQuality] = useState<Quality | null>(null);
   const [overrideReason, setOverrideReason] = useState("");
@@ -225,8 +235,8 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   const [participation, setParticipation] = useState<ParticipationItem[]>([]);
   const [tbmCards, setTbmCards] = useState<TbmCard[]>([]);
   const [sharing, setSharing] = useState<SharingItem[]>([]);
-  const [partDraft, setPartDraft] = useState({ stage: PARTICIPATION_STAGES[0].key as string, method: PARTICIPATION_METHODS[0].key as string, heldAt: "", participantCount: "", participantRoles: "", workerRepParticipated: "", note: "", workerRepRequested: "", methodDetail: "" });
-  const [shareDraft, setShareDraft] = useState(EMPTY_SHARE);
+  const [partDraft, setPartDraft] = useState({ stage: PARTICIPATION_STAGES[0].key as string, method: PARTICIPATION_METHODS[0].key as string, heldAt: kstToday(), participantCount: "", participantRoles: "", workerRepParticipated: "", note: "", workerRepRequested: "", methodDetail: "" });
+
   // 확정 전 기록 칸 — 실시 시기·담당자(시행규칙 제37조의4제1항제1호). 저장은 PATCH cycles(빈 칸 = 지움이라 회차 값을 먼저 채워 둔다)
   const [recordDraft, setRecordDraft] = useState({ conductedFrom: "", conductedTo: "", personInCharge: "" });
   const [decisionList, setDecisionList] = useState<DecisionItem[]>([]);
@@ -331,6 +341,11 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
         setNeedsLogin(true);
         return;
       }
+      const session = await authClient?.auth.getSession();
+      setUserId(session?.data.session?.user.id ?? "");
+      const metadata = session?.data.session?.user.user_metadata;
+      memberName.current = [metadata?.full_name, metadata?.name, metadata?.display_name].find(value => typeof value === "string" && value.trim()) ?? "";
+      setConfirmName(memberName.current);
       const data = await call<{ organizations: Org[] }>("GET", "context");
       setOrgs(data.organizations);
       const org = data.organizations.find((o) => o.sites.length > 0);
@@ -454,21 +469,25 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   function resetResult() {
     setQuality(null);
     setDownload(null);
+    setReceivedExcel(false);
+    savedParticipation.current = "";
     setExportReview(null);
     setMeetingDownload(null);
     setBaseline(null);
     setFocus(null);
     jumpRow.current = null;
     setOverrideReason("");
-    setConfirmName("");
-    setCompletedOn("");
-    setTbmDate("");
+    setConfirmName(memberName.current);
+    setCompletedOn(kstToday());
+    setTbmDate(kstToday());
+    setEducationDate(kstToday());
+    setShowReason(false);
+    setFormat("source");
     setEduCourse("regular");
     setActionDraft({ assessmentId: "", measure: "", controlStage: "", owner: "", dueOn: "" });
     setEventDraft({ evidence: "", checkedBy: "", checkedOn: "" });
     setDecisionDraft({ meetingKind: "final", meetingOn: "", assessmentId: "", status: "adopted", decision: "", confirmedByName: "", basis: "" });
-    setPartDraft({ stage: PARTICIPATION_STAGES[0].key, method: PARTICIPATION_METHODS[0].key, heldAt: "", participantCount: "", participantRoles: "", workerRepParticipated: "", note: "", workerRepRequested: "", methodDetail: "" });
-    setShareDraft(EMPTY_SHARE);
+    setPartDraft({ stage: PARTICIPATION_STAGES[0].key, method: PARTICIPATION_METHODS[0].key, heldAt: kstToday(), participantCount: "", participantRoles: "", workerRepParticipated: "", note: "", workerRepRequested: "", methodDetail: "" });
     setDraftVersion((version) => version + 1);
   }
 
@@ -562,27 +581,35 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     });
   }
 
-  async function addParticipation() {
+  async function saveParticipation() {
     if (!scope || !cycleId) return;
-    await run("participation", async () => {
-      const rep = partDraft.workerRepParticipated;
-      await call("POST", "participation", { ...scope, cycleId, ...partDraft, participantCount: Number(partDraft.participantCount), workerRepParticipated: rep === "" ? null : rep === "true", workerRepRequested: partDraft.workerRepRequested || null });
-      // 참여 인원 「수」만(이름·직책 없음)
-      sendUsage(scope, "participation", { personCount: Number(partDraft.participantCount) || 0, cycleId });
-      await refreshLifecycle();
-    });
+    const rep = partDraft.workerRepParticipated;
+    await call("POST", "participation", { ...scope, cycleId, ...partDraft, participantCount: Number(partDraft.participantCount), workerRepParticipated: rep === "" ? null : rep === "true", workerRepRequested: partDraft.workerRepRequested || null });
+    savedParticipation.current = JSON.stringify(partDraft);
+    // 참여 인원 「수」만(이름·직책 없음)
+    sendUsage(scope, "participation", { personCount: Number(partDraft.participantCount) || 0, cycleId });
+    await refreshLifecycle();
   }
 
-  async function addSharing() {
-    if (!scope || !cycleId) return;
-    await run("sharing", async () => {
-      const { course, instructorRole, materialId, ...record } = shareDraft;
-      const education = record.method === "safety_education" ? { course, instructorRole, materialId } : {};
-      await call("POST", "sharing", { ...scope, cycleId, ...record, ...education, evidenceRefs: shareDraft.evidence.split(",").map((entry) => entry.trim()).filter(Boolean), audienceCount: shareDraft.audienceCount === "" ? null : Number(shareDraft.audienceCount) });
-      setShareDraft(EMPTY_SHARE);
-      sendUsage(scope, "share", { personCount: shareDraft.audienceCount === "" ? undefined : Number(shareDraft.audienceCount), cycleId });
-      await refreshLifecycle();
-    });
+  async function addParticipation() {
+    if (recordRequest.current) return;
+    recordRequest.current = true;
+    try { await run("participation", saveParticipation); }
+    finally { recordRequest.current = false; }
+  }
+
+  async function addSharing(input: SharingInput) {
+    if (!scope || !cycleId || recordRequest.current) return;
+    recordRequest.current = true;
+    try {
+      await run("sharing", async () => {
+        await call("POST", "sharing", { ...scope, cycleId, ...input });
+        sendUsage(scope, "share", { personCount: input.audienceCount ?? undefined, cycleId });
+        await refreshLifecycle();
+      });
+    } finally {
+      recordRequest.current = false;
+    }
   }
 
   function applyProposal(next: Proposal) {
@@ -738,10 +765,10 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   async function confirmCycle() {
     if (!scope || !cycleId || !quality) return;
     await run("confirm", async () => {
-      const data = await call<{ cycle: Cycle; issued: number }>("POST", "confirm", { ...scope, cycleId, measuresCompletedOn: completedOn, confirmedByName: confirmName, overrideReason: overrideReason.trim() || undefined });
+      const data = await call<{ cycle: Cycle; issued: number }>("POST", "confirm", { ...scope, cycleId, measuresCompletedOn: completedOn, confirmedByName: confirmName, overrideReason: quality.summary.required && quality.policy === "reason" && showReason ? overrideReason.trim() || undefined : undefined });
       setDownload(null);
       setCycles((all) => all.map((c) => (c.id === cycleId ? { ...c, status: data.cycle.status } : c)));
-      setMessage({ tone: "ok", text: `회차를 확정했습니다. 위험요인 ID ${data.issued}개를 새로 발급했습니다.` });
+      setMessage({ tone: "ok", text: "평가를 확정했어요." });
       await refreshAssessments();
       await refreshLifecycle();
     });
@@ -778,6 +805,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     const expired = Date.now() >= expiresAt;
     setResult({ url: file.url, summary, expiresAt, expired });
     if (!expired) window.location.assign(file.url);
+    return !expired;
   }
 
   /** 다시 받기 — 만료 전이면 일반 링크 그대로. 만료됐으면 낡은 주소로 가지 않고 버튼으로 다시 만들라고 안내한다(자동 재생성은 하지 않는다) */
@@ -807,7 +835,8 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
       const data = await call<{ download: ExportDownload; artifact: { edition: string } }>("POST", "standard-exports", { ...scope, cycleId, siteName });
       sendUsage(scope, "export", { rowCount: assessments.length, cycleId });
-      openExport(setDownload, data.download, `기본 서식 · 위험 ${assessments.length}개 · ${data.artifact.edition}`, requestedAt);
+      const startedDownload = openExport(setDownload, data.download, `기본 서식 · 위험 ${assessments.length}개 · ${data.artifact.edition}`, requestedAt);
+      if (startedDownload) setReceivedExcel(true);
     });
   }
 
@@ -822,7 +851,8 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
       sendUsage(scope, "export", { durationMs: Date.now() - started, rowCount: assessments.length, cycleId });
       const first = clock.current.firstResult();
       if (first) sendUsage(scope, "first_result", first);
-      openExport(setDownload, data.download, `바뀐 칸 ${c.updatedCells} · ID ${c.idCells}개(${data.plan.idColumn}열) · 새 행 ${c.newRows} · 평가표에 없는 행 표시 ${c.missingMarked} · 충돌 ${data.plan.conflicts.length}`, requestedAt);
+      const startedDownload = openExport(setDownload, data.download, `바뀐 칸 ${c.updatedCells} · ID ${c.idCells}개(${data.plan.idColumn}열) · 새 행 ${c.newRows} · 평가표에 없는 행 표시 ${c.missingMarked} · 충돌 ${data.plan.conflicts.length}`, requestedAt);
+      if (startedDownload) setReceivedExcel(true);
     });
   }
 
@@ -832,10 +862,17 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     await run(`meeting-${kind}`, async () => {
       const requestedAt = Date.now();
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
-      const data = await call<{ download: ExportDownload; slides?: unknown[]; overflowEstimates?: unknown[] }>("POST", "meeting-exports", { ...scope, cycleId, kind, siteName });
-      const over = data.overflowEstimates?.length;
+      if (kind !== "broadcast" && (partDraft.participantCount !== "" || partDraft.participantRoles.trim())
+        && savedParticipation.current !== JSON.stringify(partDraft)) {
+        if (participantPanel.current) participantPanel.current.open = true;
+        throw new Error("입력한 참석 정보를 먼저 저장해 주세요. 저장한 내용으로 회의자료를 만들어요.");
+      }
+      const data = await call<{ download: ExportDownload; artifact: { id: string }; slides?: unknown[]; overflowEstimates?: unknown[] }>("POST", "meeting-exports", { ...scope, cycleId, kind, siteName });
       const label = kind === "pre" ? "회의 전 검토안" : kind === "final" ? "회의 후 확정본" : "회의 결과 전파본";
-      openExport(setMeetingDownload, data.download, `${label}${data.slides ? ` ${data.slides.length}장` : ""}${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}`, requestedAt);
+      if (openExport(setMeetingDownload, data.download, label, requestedAt)) {
+        remember(kind, { id: data.artifact.id, fileName: data.download.fileName, date: kstToday() });
+        if (kind !== "broadcast" && !partDraft.note && !savedParticipation.current) setPartDraft(draft => ({ ...draft, note: data.download.fileName }));
+      }
     });
   }
 
@@ -845,22 +882,24 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     await run("tbm", async () => {
       const requestedAt = Date.now();
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
-      const data = await call<{ artifact: TbmCard; download: ExportDownload; slides: unknown[]; overflowEstimates: unknown[] }>("POST", "tbm-exports", { ...scope, cycleId, workDate: tbmDate, siteName });
-      const over = data.overflowEstimates.length;
+      const data = await call<{ artifact: TbmCard; shownAssessmentIds: string[]; download: ExportDownload; slides: unknown[]; overflowEstimates: unknown[] }>("POST", "tbm-exports", { ...scope, cycleId, workDate: tbmDate, siteName });
       setTbmCards((cards) => [data.artifact, ...cards]);
-      openExport(setMeetingDownload, data.download, `TBM 카드 ${data.slides.length}장(작업별)${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}`, requestedAt);
+      if (openExport(setMeetingDownload, data.download, "작업 전 점검 자료", requestedAt)) {
+        remember("tbm", { id: data.artifact.id, fileName: data.download.fileName, date: tbmDate, shownAssessmentIds: data.shownAssessmentIds ?? [] });
+      }
     });
   }
 
   /** 위험성평가 교육 교안 PPT — 규칙 별표 5 제1호(정기·채용 시·작업내용 변경 시). 날짜는 작업일 칸을 같이 쓴다 */
   async function exportEducation() {
-    if (!scope || !cycleId || !/^\d{4}-\d{2}-\d{2}$/.test(tbmDate)) return;
+    if (!scope || !cycleId || !/^\d{4}-\d{2}-\d{2}$/.test(educationDate)) return;
     await run("education", async () => {
       const requestedAt = Date.now();
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
-      const data = await call<{ download: ExportDownload; slides: unknown[]; omitted: string[]; overflowEstimates: unknown[] }>("POST", "education-exports", { ...scope, cycleId, educationDate: tbmDate, course: eduCourse, siteName });
-      const over = data.overflowEstimates.length;
-      openExport(setMeetingDownload, data.download, `교육 교안 ${data.slides.length}장${data.omitted.length ? ` · 위험 ${data.omitted.length}건은 평가표에서 확인` : ""}${over ? ` · 글이 넘칠 수 있는 칸 ${over}곳` : ""}`, requestedAt);
+      const data = await call<{ artifact: { id: string }; download: ExportDownload; slides: unknown[]; omitted: string[]; overflowEstimates: unknown[] }>("POST", "education-exports", { ...scope, cycleId, educationDate: educationDate, course: eduCourse, siteName });
+      if (openExport(setMeetingDownload, data.download, "교육 교안", requestedAt)) {
+        remember("education", { id: data.artifact.id, fileName: data.download.fileName, date: educationDate, course: eduCourse });
+      }
     });
   }
 
@@ -944,12 +983,48 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   const firstTimeFlow = entryChoice === "new" ? <RiskFirstTimeFlow industries={industries} key={`${scope.organizationId}:${scope.siteId}`} scope={scope} resume={resume} siteName={saveSiteName}
     api={(method, path, body) => call(method, path, body)} busy={Boolean(busy)} onCreated={openFirstTimeCycle} onExit={() => setEntryChoice(null)} /> : null;
 
+  const useSource = bindings.length > 0 && format === "source";
+  const educated = sharing.filter(item => item.method === "safety_education");
+  const isJournal = (item: SharingItem) => item.method === "periodic_meeting" && item.method_detail === TBM_LOG_LABEL;
+  const shared = sharing.filter(item => item.method !== "safety_education" && !isJournal(item));
+  const done = [participation.length > 0, shared.some(item => item.timing === "after"), educated.length > 0];
+  const required = quality?.summary.required ?? 0;
+  const pendingRows = new Set(quality?.findings.filter(item => item.level === "required" && item.target.kind !== "cycle")
+    .map(item => item.target.kind !== "cycle" ? item.target.assessmentId : "")).size;
+  const badge = (recorded: boolean, received: boolean) => <span className={styles.finishBadge} data-done={recorded}>{recorded ? "기록 남김" : received ? "자료 받음" : "안 함"}</span>;
+  const finishSteps = steps.map(item => item.id === "fix"
+    ? { ...item, status: pendingRows ? "정할 것 " + pendingRows + "행" : required ? "기록 확인" : "끝남" } : item);
+  const firstSheet = preview ? { ...preview, rows: preview.rows.slice(0, 8) } : {
+    sheet: cycle?.cycle_label ?? "평가표",
+    columns: [{ col: "A", header: "작업" }, { col: "B", header: "위험요인" }, { col: "C", header: "대책" }],
+    rows: assessments.slice(0, 8).map((row, i) => ({
+      row: i + 1, cells: { A: row.fields.task || row.fields.process, B: row.fields.hazard, C: row.fields.controlMeasure },
+    })),
+  };
+  const sheetPreview = activeStep === "finish" && <div className={styles.finishSheet}>
+    <p>{siteName}</p><strong>{cycle?.cycle_label}</strong><RiskSheetPreview {...firstSheet} focus={null} />
+  </div>;
+  function recordTrace(kind: "participation" | "sharing") {
+    return bindings.map(binding => {
+      const scan = binding.rowClassification;
+      const trace = scan?.recordTraces?.find(item => item.kind === kind);
+      return <p key={binding.sheet} className={styles.muted}>원본 {kind === "participation" ? "참여" : "공유"} 기록 · {trace ? [trace.sheet, trace.cell, trace.text].filter(Boolean).join(" ") : "원본에서 위치를 확인해 주세요."}{scan?.recordScanLimited && " 일부 시트만 확인했어요."}</p>;
+    });
+  }
+  function recordWarnings(prefix: string) {
+    return quality?.findings.filter(item => item.ruleId.startsWith(prefix)).map(item =>
+      <p key={item.ruleId + item.message} className={styles.muted}>{finishFindingText(item.message)}</p>);
+  }
+  function recordHistory(records: SharingItem[]) {
+    return records.map(item => <p key={item.id}>{kstDate(item.shared_at)} · {labelOf(SHARING_METHODS, item.method)} · {labelOf(SHARING_TIMINGS, item.timing)} · {item.audience} {item.audience_count != null && item.audience_count + "명"} {item.method_detail} {item.note} {item.for_new_or_changed_workers && "새로 오거나 작업이 바뀐 사람에게 공유했어요"} {item.evidence_refs?.filter(ref => !/^사용 (?:교안 · |전파본 · |카드 )/u.test(ref)).join(", ")}</p>);
+  }
+
   return (
     <div className={styles.wrap} data-testid="risk-ledger" onClickCapture={() => clock.current.click()}>
       {message ? <p className={message.tone === "error" ? styles.error : styles.ok} role="status">{message.text}</p> : null}
-      {busy ? <p className={styles.notice}>처리 중입니다…</p> : null}
+      {busy ? <p className={styles.notice}>{activeStep === "finish" ? "처리하고 있어요…" : "처리 중입니다…"}</p> : null}
       <div className={pickingFirstTime ? undefined : styles.workflow}>
-        {!pickingFirstTime && <RiskWorkflowMenu current={activeStep} steps={steps} onStep={setActiveStep} busy={Boolean(busy)} />}
+        {!pickingFirstTime && <RiskWorkflowMenu current={activeStep} steps={activeStep === "finish" ? finishSteps : steps} onStep={setActiveStep} busy={Boolean(busy)} />}
         <div>
           <div id="risk-step-start" hidden={activeStep !== "start"}>
             {pickingFirstTime ? firstTimeFlow : <section className={styles.block} data-testid="risk-start">
@@ -1374,33 +1449,48 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
             <button type="button" onClick={() => setActiveStep("finish")} disabled={Boolean(busy)}>확정·내려받기로</button>
           </div>
           <div id="risk-step-finish" hidden={activeStep !== "finish"}>
-            <h2 className={styles.stepTitle} tabIndex={-1} ref={activeStep === "finish" ? stepHeading : undefined}>확정·내려받기</h2>
-            {cycle ? (
-              <section className={styles.block} data-testid="risk-records">
-                <h2>근로자 참여·공유 기록</h2>
-                <RiskTbmJournal key={cycle.id} rows={assessments} cards={tbmCards} records={sharing} today={kstToday()} busy={Boolean(busy)}
-                  onSave={async (entry) => {
-                    if (!scope) return false;
-                    const saved = await run("tbm-log", async () => {
-                      await call("POST", "tbm-logs", { ...scope, cycleId, ...entry });
-                      return true;
-                    });
-                    if (saved) {
-                      await run("records", () => refreshLifecycle());
-                    }
-                    return Boolean(saved);
-                  }} />
-                {bindings.map((binding) => {
-                  const scan = binding.rowClassification;
-                  if (!scan?.recordTraces) return <p key={binding.sheet}>이전에 저장한 평가표입니다. 원본에서 참여·공유 기록 위치를 확인해 주세요.</p>;
-                  return <ul key={binding.sheet}>{(["participation", "sharing"] as const).map((kind) => {
-                    const trace = scan.recordTraces?.find((item) => item.kind === kind);
-                    return <li key={kind}>원본 {kind === "participation" ? "참여" : "공유"} 기록 · {trace ? `${trace.sheet} ${trace.cell ?? ""} 「${trace.text}」 · 증빙 내용 확인 필요` : "판독한 범위에서 기록 위치를 찾지 못했습니다."}</li>;
-                  })}{scan.recordScanLimited ? <li>일부 시트는 판독 범위 밖입니다.</li> : null}</ul>;
-                })}
-                {quality ? <ul>{quality.findings.filter((item) => /^(?:RQ-P|RQ-S)/u.test(item.ruleId)).map((item) => <li key={item.ruleId + item.message}>{item.message}</li>)}</ul> : null}
-                <p>참여 기록 {participation.length}건 · 공유 기록 {sharing.length}건</p>
-                <p className={styles.muted}>역할과 인원수만 적습니다. 이름은 받지 않습니다.</p>
+            {cycle && <section key={cycle.id} className={styles.finish}>
+              <header className={styles.finishHead}>
+                <div><p>{siteName} · {cycle.cycle_label}</p>
+                  <h2 tabIndex={-1} ref={activeStep === "finish" ? stepHeading : undefined}>평가표가 준비됐어요</h2>
+                </div>
+                <div className={styles.bar}>
+                  {bindings.length > 0 && <label className={styles.field}>엑셀 서식<select value={format} onChange={e => setFormat(e.target.value === "standard" ? "standard" : "source")}>
+                    <option value="source">같은 서식</option><option value="standard">기본 서식</option>
+                  </select></label>}
+                  <button type="button" className={styles.finishPrimary} data-testid={useSource ? undefined : "standard-export"}
+                    disabled={!hasRows || Boolean(busy) || (useSource && !exportReview)} onClick={useSource ? exportWorkbook : exportStandard}>
+                    {busy === "standard-export" || busy === "export" ? "만드는 중…" : "엑셀 받기"}
+                  </button>
+                  {download && renderRetry(download, "엑셀 다시 받기", setDownload)}
+                </div>
+                {useSource && Boolean(exportReview?.conflicts.length) && <p className={styles.finishConflict}>
+                  원본에서 바꿀 수 없는 칸이 있어요. <a href="#finish-changes">변경 내용 보기</a>
+                </p>}
+              </header>
+              <section className={styles.finishProgress} aria-label="기록 진행">
+                <strong>법에서 남기라는 기록 3가지 중 {done.filter(Boolean).length}가지 끝</strong>
+                <div>{["근로자 참여", "결과 공유", "교육"].map((name, i) => <span key={name} data-complete={done[i]}>{done[i] && <span aria-hidden="true">✓ </span>}{name}<small className={styles.srOnly}>{done[i] ? " 완료" : " 미완료"}</small></span>)}</div>
+              </section>
+              <div className={styles.finishGrid}>
+                <section className={styles.finishPaper}>
+                  <h3>평가표 첫 장</h3>
+                  <div className={styles.desktopPaper}>{sheetPreview}</div>
+                  <details className={styles.mobilePaper}><summary>첫 장 미리보기 · 크게 보기</summary>{sheetPreview}</details>
+                </section>
+                <section data-testid="risk-records" aria-label="근로자 참여·공유 기록" className={styles.finishRecords}>
+                  <h3>이 문서로 할 수 있는 일</h3>
+                  <article>
+                    <div className={styles.finishRowHead}><h4>근로자 참여</h4>{badge(done[0], Boolean(receipts.pre || receipts.final))}</div>
+                    <div className={styles.bar}>
+                      <button type="button" disabled={Boolean(busy)} onClick={() => exportMeeting("pre")}>회의 전 검토안 PPT 받기</button>
+                      <button type="button" disabled={Boolean(busy) || !confirmed} onClick={() => exportMeeting("final")}>회의 후 확정본 받기</button>
+                    </div>
+                    {!confirmed && <p>평가를 확정하면 받을 수 있어요</p>}
+                    {recordTrace("participation")}
+                    {recordWarnings("RQ-P")}
+                    <details ref={participantPanel}><summary>근로자 참여 기록하기</summary>
+                      <p>참석한 사람의 역할과 인원만 적어 주세요.</p>
                 <div className={styles.bar}>
                   <label className={styles.field}>
                     <span>참여 단계</span>
@@ -1414,9 +1504,9 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                       {PARTICIPATION_METHODS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                     </select>
                   </label>
-                  <label className={styles.field}><span>일자</span><input type="date" value={partDraft.heldAt} onChange={(e) => setPartDraft({ ...partDraft, heldAt: e.target.value })} /></label>
-                  <label className={styles.field}><span>인원</span><input type="number" min={0} value={partDraft.participantCount} onChange={(e) => setPartDraft({ ...partDraft, participantCount: e.target.value })} /></label>
-                  <label className={styles.field}><span>역할(예: 지게차 운전원)</span><input value={partDraft.participantRoles} onChange={(e) => setPartDraft({ ...partDraft, participantRoles: e.target.value })} /></label>
+                  <label className={styles.field}><span>참여한 날</span><input type="date" value={partDraft.heldAt} onChange={(e) => setPartDraft({ ...partDraft, heldAt: e.target.value })} /></label>
+                  <label className={styles.field}><span>참석 인원</span><input type="number" min={0} value={partDraft.participantCount} onChange={(e) => setPartDraft({ ...partDraft, participantCount: e.target.value })} /></label>
+                  <label className={styles.field}><span>참석 역할</span><input value={partDraft.participantRoles} onChange={(e) => setPartDraft({ ...partDraft, participantRoles: e.target.value })} /></label>
                   <label className={styles.field}>
                     <span>근로자대표 참여</span>
                     <select value={partDraft.workerRepParticipated} onChange={(e) => setPartDraft({ ...partDraft, workerRepParticipated: e.target.value })}>
@@ -1431,113 +1521,92 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                     </select>
                   </label>
                   {partDraft.method === "other" ? <label className={styles.field}><span>참여 방법 설명</span><input value={partDraft.methodDetail} onChange={(e) => setPartDraft({ ...partDraft, methodDetail: e.target.value })} /></label> : null}
-                  <label className={styles.field}><span>참여 증빙 위치(회의록 등)</span><input value={partDraft.note} maxLength={2000} onChange={(e) => setPartDraft({ ...partDraft, note: e.target.value })} /></label>
+                  <details><summary>증빙 위치 바꾸기</summary><label className={styles.field}><span>참여 증빙 위치(회의록 등)</span><input value={partDraft.note} maxLength={2000} onChange={(e) => setPartDraft({ ...partDraft, note: e.target.value })} /></label></details>
                   <button type="button" onClick={addParticipation} disabled={!partDraft.heldAt || partDraft.participantCount === "" || Boolean(busy)}>참여 기록 추가</button>
                 </div>
-                <div className={styles.bar}>
-                  <label className={styles.field}>
-                    <span>공유 시점</span>
-                    <select value={shareDraft.timing} onChange={(e) => setShareDraft({ ...shareDraft, timing: e.target.value })}>
-                      {SHARING_TIMINGS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-                    </select>
-                  </label>
-                  <label className={styles.field}>
-                    <span>공유 방법</span>
-                    <select value={shareDraft.method} onChange={(e) => setShareDraft({ ...shareDraft, method: e.target.value })}>
-                      {SHARING_METHODS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-                    </select>
-                  </label>
-                  {shareDraft.method === "safety_education" && <>
-                    <label className={styles.field}><span>실시한 교육 종류</span>
-                      <select value={shareDraft.course} onChange={(e) => setShareDraft({ ...shareDraft, course: e.target.value })}>
-                        <option value="">골라 주세요</option>
-                        {Object.entries(COURSE_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-                      </select>
-                    </label>
-                    <label className={styles.field}><span>교육자 역할</span><input maxLength={200} value={shareDraft.instructorRole} onChange={(e) => setShareDraft({ ...shareDraft, instructorRole: e.target.value })} /></label>
-                    <label className={styles.field}><span>사용 교안 파일 ID</span><input maxLength={480} value={shareDraft.materialId} onChange={(e) => setShareDraft({ ...shareDraft, materialId: e.target.value })} /></label>
-                  </>}
-                  <label className={styles.field}><span>{shareDraft.method === "safety_education" ? "교육일" : "공유일"}</span><input type="date" value={shareDraft.sharedAt} onChange={(e) => setShareDraft({ ...shareDraft, sharedAt: e.target.value })} /></label>
-                  <label className={styles.field}><span>대상(직무·부서)</span><input value={shareDraft.audience} onChange={(e) => setShareDraft({ ...shareDraft, audience: e.target.value })} /></label>
-                  <label className={styles.field}><span>인원</span><input type="number" min={0} value={shareDraft.audienceCount} onChange={(e) => setShareDraft({ ...shareDraft, audienceCount: e.target.value })} /></label>
-                  <label className={styles.field}><span>공유 증빙 위치(쉼표로 구분)</span><input value={shareDraft.evidence} onChange={(e) => setShareDraft({ ...shareDraft, evidence: e.target.value })} /></label>
-                  {shareDraft.method === "other_explicit" ? <label className={styles.field}><span>공유 방법 설명</span><input value={shareDraft.methodDetail} onChange={(e) => setShareDraft({ ...shareDraft, methodDetail: e.target.value })} /></label> : null}
-                  <label><input type="checkbox" checked={shareDraft.forNewOrChangedWorkers} onChange={(e) => setShareDraft({ ...shareDraft, forNewOrChangedWorkers: e.target.checked })} /> 신규 채용·작업 변경 근로자에게 공유함</label>
-                  <button type="button" onClick={addSharing} disabled={!shareDraft.sharedAt || !shareDraft.audience.trim() || (shareDraft.method === "safety_education" && (!shareDraft.course || !shareDraft.instructorRole.trim() || Number(shareDraft.audienceCount) < 1)) || Boolean(busy)}>{shareDraft.method === "safety_education" ? "교육 실시 기록 추가" : "공유 기록 추가"}</button>
-                </div>
-                <ul className={styles.findings}>
-                  {participation.map((p) => <li key={p.id}>참여 · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {kstDate(p.held_at)} · {p.participant_count}명 {p.participant_roles} · {p.note || "증빙 위치 미기재"}</li>)}
-                  {sharing.map((s) => <li key={s.id}>공유 · {labelOf(SHARING_TIMINGS, s.timing)} · {labelOf(SHARING_METHODS, s.method)} · {s.method_detail && <>{s.method_detail} · </>}{kstDate(s.shared_at)} · {s.audience} {s.audience_count ?? "-"}명{s.note && ` · ${s.note}`}{s.for_new_or_changed_workers && " · 신규 채용·작업 변경 근로자 공유"} · {s.evidence_refs?.join(", ") || "증빙 위치 미기재"}</li>)}
-                </ul>
-              </section>
-            ) : null}
-
-            {bindings.length ? <section className={styles.block}>
+                      {participation.map(p => <p key={p.id}>{kstDate(p.held_at)} · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {p.participant_roles} {p.participant_count}명 {p.note}</p>)}
+                    </details>
+                  </article>
+                  <article>
+                    <div className={styles.finishRowHead}><h4>결과 공유</h4>{badge(done[1], Boolean(receipts.broadcast))}</div>
+                    <button type="button" disabled={Boolean(busy) || !confirmed} onClick={() => exportMeeting("broadcast")}>회의 결과 전파본 받기</button>
+                    {!confirmed && <p>전파본은 평가를 확정한 뒤에 받을 수 있어요.</p>}
+                    {recordTrace("sharing")}
+                    {recordWarnings("RQ-S")}
+                    <details key={receipts.broadcast?.id ?? "manual"} open={receipts.broadcast ? true : undefined}>
+                      <summary>결과 공유 기록하기</summary>
+                      <SharingRecord materials={issuedMaterials.filter(item => item.kind === "broadcast")} today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
+                      {recordHistory(shared)}
+                    </details>
+                  </article>
+                  <article>
+                    <div className={styles.finishRowHead}><h4>교육</h4>{badge(done[2], Boolean(receipts.education || receipts.tbm))}</div>
+                    <div className={styles.bar}>
+                      <label className={styles.field}>교육 종류<select value={eduCourse} onChange={e => setEduCourse(e.target.value as typeof eduCourse)}>
+                        {Object.entries(COURSE_LABEL).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+                      </select></label>
+                      <label className={styles.field}>교안에 넣을 날짜<input type="date" value={educationDate} onChange={e => setEducationDate(e.target.value)} /></label>
+                      <button type="button" disabled={Boolean(busy) || !educationDate} onClick={exportEducation}>교육 교안 PPT 받기</button>
+                    </div>
+                    <details key={receipts.education?.id ?? "education"} open={receipts.education ? true : undefined}>
+                      <summary>교육 기록하기</summary>
+                      <SharingRecord materials={issuedMaterials.filter(item => item.kind === "education")} education today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
+                      {recordHistory(educated)}
+                    </details>
+                    <div className={styles.bar}>
+                      <label className={styles.field}>작업일<input type="date" value={tbmDate} onChange={e => setTbmDate(e.target.value)} /></label>
+                      <button type="button" disabled={Boolean(busy) || !tbmDate} onClick={exportTbm}>작업 전 점검(TBM) 자료 받기</button>
+                    </div>
+                <RiskTbmJournal key={receipts.tbm?.id ?? cycle.id} received={receipts.tbm} rows={assessments} cards={tbmCards.map(card => ({ ...card, shownAssessmentIds: issuedMaterials.find(item => item.kind === "tbm" && item.id === card.id)?.shownAssessmentIds }))} records={sharing} today={kstToday()} busy={Boolean(busy)}
+                  onSave={async (entry) => {
+                    if (!scope) return false;
+                    const saved = await run("tbm-log", async () => {
+                      await call("POST", "tbm-logs", { ...scope, cycleId, ...entry });
+                      return true;
+                    });
+                    if (saved) {
+                      await run("records", () => refreshLifecycle());
+                    }
+                    return Boolean(saved);
+                  }} />
+                  </article>
+                  {meetingDownload && <div className={styles.bar}>{meetingDownload.summary} {renderRetry(meetingDownload, "PPT 다시 받기", setMeetingDownload)}</div>}
+                </section>
+              </div>
+            {bindings.length ? <section id="finish-changes" className={styles.block}>
               <h3>내려받기 전 변경 확인</h3>
               {exportReview ? <>
-                <p>{exportReview.sheet} · 수정 {exportReview.counts.updatedCells}칸 · 새 행 {exportReview.counts.newRows}개 · 충돌 {exportReview.conflicts.length}칸 · 관리용 ID {exportReview.idColumn}열</p>
+                <p>{exportReview.sheet} · 수정 {exportReview.counts.updatedCells}칸 · 새 행 {exportReview.counts.newRows}개 · 충돌 {exportReview.conflicts.length}칸 · 관리 번호 {exportReview.idColumn}열</p>
                 <ul>{exportReview.changes.map((change) => <li key={change.cell}>{change.cell} · {cellText(change.before) || "(빈칸)"} → {cellText(change.after) || "(빈칸)"}</li>)}</ul>
                 <ul>{exportReview.conflicts.map((item) => <li key={item.col + item.row}>{item.col}{item.row} · {item.reason}</li>)}</ul>
-              </> : previewError ? <p role="alert">{previewError} <button type="button" onClick={() => setPreviewAttempt((attempt) => attempt + 1)}>다시 확인</button></p> : <p>원본과 변경 칸을 대조하고 있습니다.</p>}
+              </> : previewError ? <p role="alert">{previewError} <button type="button" onClick={() => setPreviewAttempt((attempt) => attempt + 1)}>다시 확인</button></p> : <p>원본과 바뀐 칸을 확인하고 있어요.</p>}
             </section> : null}
-            {cycle ? (
-              <section className={styles.block}>
-                {cycle.status !== "confirmed" && assessments.length > 0 ? (
+              <details className={styles.finishConfirm}>
+                <summary>평가 확정 {confirmed ? "완료" : pendingRows ? "· 정할 것 " + pendingRows + "행" : required ? "· 기록 확인" : ""}</summary>
+                {confirmed ? <p>평가를 확정했어요.</p> : <>
                   <div className={styles.bar}>
-                    <label className={styles.field}><span>감소대책 완료일</span><input type="date" value={completedOn} onChange={(e) => setCompletedOn(e.target.value)} /></label>
-                    <label className={styles.field}><span>확정자</span><input value={confirmName} onChange={(e) => setConfirmName(e.target.value)} /></label>
-                    {quality && quality.summary.required > 0 && quality.policy === "reason" ? (
-                      <label className={styles.field}>
-                        <span>꼭 고칠 칸 {quality.summary.required}곳을 남긴 채 확정하는 사유</span>
-                        <textarea className={styles.textarea} value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} rows={2} />
-                      </label>
-                    ) : null}
-                    <button
-                      type="button"
-                      onClick={confirmCycle}
-                      disabled={!completedOn || !confirmName.trim() || Boolean(busy) || (!quality || (quality.summary.required > 0 && (quality.policy === "block" || !overrideReason.trim())))}
-                    >
-                      회차 확정(ID 발급)
-                    </button>
-                    {quality && quality.summary.required > 0 && quality.policy === "block" ? (
-                      <p className={styles.error}>꼭 고칠 칸 {quality.summary.required}곳이 남아 확정할 수 없습니다. 점검 결과의 칸을 채워 주세요.</p>
-                    ) : null}
+                    <label className={styles.field}>감소대책 완료일<input type="date" value={completedOn} onChange={e => setCompletedOn(e.target.value)} /></label>
+                    <label className={styles.field}>확정한 사람<input value={confirmName} onChange={e => setConfirmName(e.target.value)} /></label>
                   </div>
-                ) : null}
-                {assessments.length > 0 ? (
-                  <div className={styles.bar}>
-                    {bindings.length === 0 ? (
-                      <button type="button" onClick={exportStandard} disabled={Boolean(busy)} data-testid="standard-export">{busy === "standard-export" ? "만드는 중…" : "기본 서식으로 내려받기"}</button>
-                    ) : (
-                      <button type="button" onClick={exportWorkbook} disabled={Boolean(busy) || !exportReview}>{busy === "export" ? "만드는 중…" : "같은 서식으로 내려받기"}</button>
-                    )}
-                    {download ? renderRetry(download, "엑셀 다시 받기", setDownload) : null}
-                    {download ? <span className={styles.muted}>{download.summary}</span> : null}
-                  </div>
-                ) : null}
-                {assessments.length > 0 ? (
-                  <div className={styles.bar}>
-                    <button type="button" onClick={() => exportMeeting("pre")} disabled={Boolean(busy)}>{busy === "meeting-pre" ? "만드는 중…" : "회의 전 검토안 PPT"}</button>
-                    {cycles.find((c) => c.id === cycleId)?.status === "confirmed" ? (
-                      <>
-                        <button type="button" onClick={() => exportMeeting("final")} disabled={Boolean(busy)}>{busy === "meeting-final" ? "만드는 중…" : "회의 후 확정본 PPT"}</button>
-                        <button type="button" onClick={() => exportMeeting("broadcast")} disabled={Boolean(busy)}>{busy === "meeting-broadcast" ? "만드는 중…" : "회의 결과 전파본 PPT"}</button>
-                      </>
-                    ) : null}
-                    <label className={styles.field}><span>작업일</span><input type="date" value={tbmDate} onChange={(e) => setTbmDate(e.target.value)} /></label>
-                    <button type="button" onClick={() => exportTbm()} disabled={Boolean(busy) || !tbmDate}>{busy === "tbm" ? "만드는 중…" : "TBM 카드 PPT"}</button>
-                    <select value={eduCourse} onChange={(e) => setEduCourse(e.target.value as typeof eduCourse)} aria-label="교육 종류">
-                      {Object.entries(COURSE_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-                    </select>
-                    <button type="button" onClick={() => exportEducation()} disabled={Boolean(busy) || !tbmDate} title="교육일은 위 작업일 칸의 날짜를 쓴다">{busy === "education" ? "만드는 중…" : "교육 교안 PPT"}</button>
-                    {meetingDownload ? renderRetry(meetingDownload, "PPT 다시 받기", setMeetingDownload) : null}
-                    {meetingDownload ? <span className={styles.muted}>{meetingDownload.summary}</span> : null}
-                  </div>
-                ) : null}
-                {download ? <RiskAfterDownload onEvent={(event, payload) => sendUsage(scope, event, { ...payload, cycleId })} /> : null}
-              </section>
-            ) : null}
-
+                  {quality?.findings.filter(item => item.level === "required" && item.target.kind === "cycle").map(item => <p key={item.ruleId}>{finishFindingText(item.message)}</p>)}
+                  {required > 0 && <div className={styles.bar}>
+                    <button type="button" onClick={() => {
+                      if (!pendingRows && quality?.findings.filter(item => item.level === "required").every(item => item.ruleId === "RQ-P01") && participantPanel.current) {
+                        participantPanel.current.open = true;
+                        participantPanel.current.querySelector("input")?.focus();
+                      } else setActiveStep("fix");
+                    }}>고치러 가기</button>
+                    {quality?.policy === "reason" && <button type="button" aria-expanded={showReason} onClick={() => setShowReason(!showReason)}>그래도 지금 확정할래요</button>}
+                  </div>}
+                  {required > 0 && showReason && quality?.policy === "reason" && <label className={styles.field}>{pendingRows ? "정할 것 " + pendingRows + "행이 남은 이유" : "아직 기록을 채우지 못한 이유"}
+                    <textarea value={overrideReason} onChange={e => setOverrideReason(e.target.value)} />
+                  </label>}
+                  {(!required || (showReason && quality?.policy === "reason")) && <button className={styles.finishPrimary} type="button" onClick={confirmCycle}
+                    disabled={!quality || !completedOn || !confirmName.trim() || Boolean(busy) || (required > 0 && !overrideReason.trim())}>평가 확정하기</button>}
+                </>}
+              </details>
+              {receivedExcel && <RiskAfterDownload onEvent={(event, payload) => sendUsage(scope, event, { ...payload, cycleId })} />}
+            </section>}
           </div>
         </div>
       </div>
@@ -1546,6 +1615,13 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
 }
 
 // 원장에 저장된 원본 칸 값으로 그리는 서식 미리보기 — 행이 가장 많은 시트 하나(파일을 다시 읽지 않는다)
+function finishFindingText(message: string) {
+  return message.replace(/비어 있습니다\. 확인 필요$/u, "비어 있어요.")
+    .replace(/없습니다\. 확인 필요$/u, "없어요.")
+    .replace(/없습니다\(해당자가 없으면 무시\)\. 확인 필요$/u, "없어요. 해당자가 있을 때 기록해 주세요.")
+    .replace(/기록되지 않았습니다\. 확인 필요$/u, "기록되지 않았어요.");
+}
+
 function previewOf(bindings: readonly BindingView[], assessments: readonly Assessment[]) {
   const anchored = assessments.filter((a) => a.anchorRow);
   const counts = new Map<string, number>();
