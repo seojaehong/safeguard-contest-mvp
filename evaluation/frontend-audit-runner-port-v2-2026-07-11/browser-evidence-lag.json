@@ -382,5 +382,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "참석 초안이 있는 검토안 다운로드, 새 탭의 증빙 파일명, 옛 카드 안내를 로컬 Chromium에서 확인했다. 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-13"
+  },
+  {
+    "sourceIdentity": "ddaef356210e170576567a983f22cafe9453b813c6443e955d6bc244f026ae01",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "TBM 일지 연속 클릭 가드와 저장 뒤 조회 실패 안내를 수락 시험(로컬 Chromium)에서 확인했다. 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-13"
   }
 ]
