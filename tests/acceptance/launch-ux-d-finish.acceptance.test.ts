@@ -224,7 +224,7 @@ describe("회원 회차 마지막 화면", { timeout: 20_000 }, () => {
     const survey = button(page, "건너뛰기");
     expect(await survey.isVisible()).toBe(false);
     if (uploaded) {
-      await page.getByText(/C6.*수식 칸이라 쓰지 않음/).waitFor();
+      await page.getByText(/C6.*계산식이 들어 있는 칸이라 그대로 둬요/).waitFor();
       for (const text of [/회의록.*B7/, /전파대장.*D9/]) expect(await page.locator("body").innerText()).toMatch(text);
       expect(posts(path)).toEqual([]);
     }
@@ -252,7 +252,7 @@ describe("회원 회차 마지막 화면", { timeout: 20_000 }, () => {
     const premature: string[] = [];
     try {
       const posts = await openCycle(page, assets, { uploaded: true, previewGate });
-      const conflict = page.getByText(/C6.*수식 칸이라 쓰지 않음/);
+      const conflict = page.getByText(/C6.*계산식이 들어 있는 칸이라 그대로 둬요/);
       await page.route("**/api/risk-v0/ledger/exports", async route => {
         if (!await conflict.isVisible()) premature.push(route.request().method());
         await route.fallback();
