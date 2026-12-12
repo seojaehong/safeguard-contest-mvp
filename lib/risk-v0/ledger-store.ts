@@ -65,6 +65,7 @@ export type ParticipationRow = {
   organization_id: string;
   site_id: string;
   cycle_id: string;
+  meeting_kind: "pre" | "final" | null;
   stage: "hazard_identification" | "risk_determination" | "control_planning" | "post_control_check";
   method: "site_walkthrough" | "survey" | "interview" | "other";
   method_detail: string;
@@ -276,8 +277,24 @@ function fail(what: string, error: PgError): never {
 /** Supabase(service_role) 구현. ra_ 표는 WorkspaceDatabase 타입 밖이라 타입 없는 클라이언트로 부른다. */
 export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
   const client = typed as unknown as SupabaseClient;
-  const scoped = (table: string, scope: Scope) =>
-    client.from(table).select("*").eq("organization_id", scope.organizationId).eq("site_id", scope.siteId);
+  const scoped = (table: string, scope: Scope, count?: "exact") =>
+    client.from(table).select("*", { count }).eq("organization_id", scope.organizationId).eq("site_id", scope.siteId);
+  const cycleRecords = async <T>(table: string, scope: Scope, cycleId: string, order: string, label: string): Promise<T[]> => {
+    const records: T[] = [];
+    const pageSize = 500;
+    let total: number | null = null;
+    for (;;) {
+      const offset = records.length;
+      const { data, error, count } = await scoped(table, scope, offset === 0 ? "exact" : undefined).eq("cycle_id", cycleId)
+        .order(order).order("id").range(offset, offset + pageSize - 1);
+      if (error) fail(label, error);
+      const page = (data ?? []) as T[];
+      records.push(...page);
+      if (count !== null && Number.isInteger(count) && count >= 0) total = count;
+      if (total === null ? page.length < pageSize : records.length >= total) return records;
+      if (!page.length) fail(label, { message: "전체 건수에 도달하기 전에 빈 페이지" });
+    }
+  };
   const withScope = <T extends object>(scope: Scope, row: T) => ({ ...row, organization_id: scope.organizationId, site_id: scope.siteId });
 
   return {
@@ -353,14 +370,10 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       return (data ?? []).length;
     },
     async listActions(scope, cycleId) {
-      const { data, error } = await scoped("ra_actions", scope).eq("cycle_id", cycleId).order("created_at");
-      if (error) fail("조치 조회", error);
-      return (data ?? []) as ActionRow[];
+      return cycleRecords<ActionRow>("ra_actions", scope, cycleId, "created_at", "조치 조회");
     },
     async listParticipation(scope, cycleId) {
-      const { data, error } = await scoped("ra_participation", scope).eq("cycle_id", cycleId).order("held_at");
-      if (error) fail("참여 기록 조회", error);
-      return (data ?? []) as ParticipationRow[];
+      return cycleRecords<ParticipationRow>("ra_participation", scope, cycleId, "held_at", "참여 기록 조회");
     },
     async listSharing(scope, cycleId) {
       const { data, error } = await scoped("ra_sharing", scope).eq("cycle_id", cycleId).order("shared_at");
@@ -503,9 +516,7 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       return data as DecisionRow;
     },
     async listDecisions(scope, cycleId) {
-      const { data, error } = await scoped("ra_decisions", scope).eq("cycle_id", cycleId).order("decided_at");
-      if (error) fail("결정 조회", error);
-      return (data ?? []) as DecisionRow[];
+      return cycleRecords<DecisionRow>("ra_decisions", scope, cycleId, "decided_at", "결정 조회");
     }
   };
 }

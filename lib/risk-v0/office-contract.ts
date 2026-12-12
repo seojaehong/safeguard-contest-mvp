@@ -71,7 +71,9 @@ export interface HazardItem {
   cause: string;
   consequence: string;
   tags?: string[];
-  measures?: { technical?: string; education?: string; management?: string };
+  measures?: { technical?: string; education?: string; management?: string; unclassified?: string };
+  owner?: string;
+  due?: string;
   frequency?: number;
   severity?: number;
   grade?: string;
@@ -106,6 +108,7 @@ export interface MeetingQuestion {
 }
 
 export interface MeetingAttendee {
+  participantCount?: number;
   role: string;
   name?: string;
   /** 근로자대표 여부. 없으면 role 에 「근로자대표」 가 있는지로 본다 */
@@ -167,7 +170,7 @@ export interface MeetingSnapshot {
   photos: MeetingPhoto[];
   opinions: MeetingOpinion[];
   questions: MeetingQuestion[];
-  attendees?: { planned?: MeetingAttendee[]; actual?: MeetingAttendee[] };
+  attendees?: { planned?: MeetingAttendee[]; actual?: MeetingAttendee[]; workerRepresentativeParticipated?: boolean | null };
   anchors: MeetingAnchor[];
   /** 확정본: 실제 회의일 · 다음 적용기간 */
   actualMeetingDate?: string;

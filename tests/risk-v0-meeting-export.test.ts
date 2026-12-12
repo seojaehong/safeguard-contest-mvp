@@ -1,16 +1,15 @@
 // 회의자료 PPT 내려받기 — 원장 → 스냅숏 → 작업자 pptx.meeting → 산출물·서명 URL. 합성 값만 쓴다.
 import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
+import JSZip from "jszip";
+import type { MeetingSnapshot } from "@/lib/risk-v0/office-contract";
 import { describe, expect, it } from "vitest";
 import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import { createLedgerService } from "@/lib/risk-v0/ledger-service";
-import type { AssessmentRow } from "@/lib/risk-v0/ledger-store";
+import { createClient } from "@supabase/supabase-js";
+import { supabaseLedgerStore, type AssessmentRow } from "@/lib/risk-v0/ledger-store";
 import { ledgerRowToV0Row } from "@/lib/risk-v0/meeting-export";
-import { existsSync } from "node:fs";
-import { createRequire } from "node:module";
-import { resolve } from "node:path";
-import JSZip from "jszip";
-import type { MeetingSnapshot } from "@/lib/risk-v0/office-contract";
 import type { OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
 import { fakeWorker, memoryLedger } from "./helpers/risk-ledger-fakes";
 
@@ -171,134 +170,251 @@ describe("회의자료 PPT 내려받기(POST meeting-exports)", () => {
 
 async function exportSnapshot(ctx: ReturnType<typeof setup>, cycleId: string, kind: "pre" | "final" | "broadcast") {
   const res = await ctx.api(USER_A, "POST", "meeting-exports", { ...A, cycleId, kind });
-  expect(res.status).toBe(201);
+  expect(res.status, JSON.stringify(res.body)).toBe(201);
   const { url } = res.body.download as { url: string };
   return (JSON.parse(new TextDecoder().decode(ctx.mem.get(url))) as { snapshot: MeetingSnapshot }).snapshot;
 }
 
-async function meetingFixture(representative: boolean | null = true, date: string | null = "2026-11-19") {
+async function factsFixture() {
   const ctx = setup();
-  const previous = await cycleWithRows(ctx, "전회", ["전회 위험"]);
-  const record = async (path: string, body: Record<string, unknown>) => {
-    const result = await ctx.api(USER_A, "POST", path, { ...A, ...body });
-    expect(result.status, JSON.stringify(result.body)).toBe(201);
-  };
-  const attendance = (cycleId: string, heldAt: string, participantRoles: string, rep: boolean | null) =>
-    record("participation", { cycleId, heldAt, method: "other", methodDetail: "확정 회의", stage: "risk_determination",
-      participantCount: 4, participantRoles, workerRepParticipated: rep });
-  await attendance(previous, "2026-11-19", "전회 참석자", true);
-  await confirm(ctx, previous);
   const cycleId = await cycleWithRows(ctx, "이번 회차", []);
-  await record("assessments", { cycleId, fields: { hazard: "합성 끼임", controlMeasure: "검토할 덮개", owner: "정비 담당", due: "2026-12-11" } });
-  const assessmentId = ctx.ledger.tables.assessments.find(row => row.cycle_id === cycleId)!.id;
-  await attendance(cycleId, "2026-11-17", "다른 날 참석자", true);
-  // At midnight in Seoul the database may return a UTC timestamp on the preceding day.
-  await attendance(cycleId, "2026-11-18T15:00:00Z", "운전원", representative);
-  await record("participation", { cycleId, heldAt: "2026-11-19", method: "survey", stage: "risk_determination",
-    participantCount: 30, participantRoles: "같은 날 설문자", workerRepParticipated: true });
-  await record("decisions", { cycleId, assessmentId, meetingKind: "final", meetingOn: "2026-11-17", status: "adopted", decision: "이전 확정 회의", basis: "이전 근거", confirmedByName: "확인자" });
-  await record("decisions", { cycleId, assessmentId, meetingKind: "pre", meetingOn: "2026-11-17", status: "adopted", decision: "사전 회의 문장", basis: "사전 근거", confirmedByName: "확인자" });
-  await record("decisions", { cycleId, assessmentId, meetingKind: "final", meetingOn: date, status: "adopted", decision: "회의에서 정한 문장", basis: "현장 확인 근거", confirmedByName: "확인자" });
-  await record("actions", { assessmentId, measure: "고정식 덮개 설치", owner: "설비 담당", dueOn: "2026-12-21" });
-  await confirm(ctx, cycleId);
-  return { ctx, cycleId };
+  const post = (path: string, body: Record<string, unknown>) =>
+    ctx.api(USER_A, "POST", path, { ...A, cycleId, ...body });
+  await post("assessments", { fields: { hazard: "끼임", controlMeasure: "덮개 설치", owner: "설비팀", due: "2026-12-31" } });
+  const row = ctx.ledger.tables.assessments[0];
+  row.acceptable = "unacceptable";
+  row.anchor_sha256 = "b".repeat(64);
+  row.anchor_sheet = "평가표";
+  row.anchor_row = 2;
+  const attend = (extra: Record<string, unknown>) => post("participation", {
+    method: "site_walkthrough", stage: "control_planning", heldAt: "2026-12-08T15:00:00Z",
+    participantRoles: "근로자대표, 운전원", participantCount: 4, ...extra
+  });
+  const decide = (extra: Record<string, unknown>) => post("decisions", {
+    meetingKind: "final", assessmentId: row.id, status: "adopted", decision: "덮개 점검", basis: "현장 확인",
+    confirmedByName: "합성 담당", ...extra
+  });
+  return { ctx, cycleId, row, post, attend, decide };
 }
 
-describe("D-1 원장 사실과 발행 스냅숏", () => {
-  it.each([true, false, null])("10. 같은 회의의 역할·인원·대표 참여 %s", async rep => {
-    const { ctx, cycleId } = await meetingFixture(rep);
-    const { attendees } = await exportSnapshot(ctx, cycleId, "final");
-    expect(attendees?.actual).toHaveLength(1);
-    expect(attendees?.actual?.[0].role).toBe("운전원");
-    expect(attendees?.actual?.[0].name).toContain("4명");
-    expect(attendees?.actual?.[0].workerRepresentative).toBe(rep ?? undefined);
-    if (rep === null) expect(attendees?.actual?.[0].name).toContain("미확인");
+describe("D-1 발행 스냅숏", () => {
+  it("Supabase stores meeting_kind and reads every scoped page with stable ordering", async () => {
+    const cycleId = randomUUID();
+    const reads: URL[] = [];
+    let total = 1001;
+    let serverLimit = 500;
+    const writes: unknown[] = [];
+    const client = createClient("https://fixture.invalid", "synthetic", {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: async (input, init) => {
+        if (init?.method === "POST") {
+          const row: unknown = JSON.parse(String(init.body));
+          writes.push(row);
+          return Response.json(row);
+        }
+        const url = new URL(String(input));
+        reads.push(url);
+        const offset = Number(url.searchParams.get("offset") ?? 0);
+        const limit = Number(url.searchParams.get("limit"));
+        expect(offset).toBeLessThan(total);
+        const size = Math.min(serverLimit, limit, total - offset);
+        const exact = new Headers(init?.headers).get("prefer")?.includes("count=exact");
+        return Response.json(Array.from({ length: size }, (_, i) => ({ id: String(offset + i), meeting_kind: "final" })), {
+          headers: { "Content-Range": `${offset}-${offset + size - 1}/${exact ? total : "*"}` }
+        });
+      } }
+    });
+    const store = supabaseLedgerStore(client);
+    const { ctx, attend } = await factsFixture();
+    await attend({ meetingKind: "final" });
+    await store.insertParticipation(A, { ...ctx.ledger.tables.participation[0], cycle_id: cycleId, created_by: USER_A });
+    expect(writes).toEqual([expect.objectContaining({ meeting_kind: "final", organization_id: ORG_A, site_id: SITE_A })]);
+    const result = await store.listParticipation(A, cycleId);
+    expect(result).toHaveLength(1001);
+    expect(result.at(-1)).toEqual({ id: "1000", meeting_kind: "final" });
+    expect(reads.map(url => url.searchParams.get("offset"))).toEqual(["0", "500", "1000"]);
+    for (const url of reads) {
+      expect(url.searchParams.get("cycle_id")).toBe(`eq.${cycleId}`);
+      expect(url.searchParams.get("site_id")).toBe(`eq.${SITE_A}`);
+      expect(url.searchParams.get("organization_id")).toBe(`eq.${ORG_A}`);
+      expect(url.searchParams.get("order")).toBe("held_at.asc,id.asc");
+    }
+    total = 1000;
+    reads.length = 0;
+    expect(await store.listParticipation(A, cycleId)).toHaveLength(total);
+    expect(reads).toHaveLength(2);
+    serverLimit = 250;
+    reads.length = 0;
+    expect(await store.listParticipation(A, cycleId)).toHaveLength(total);
+    expect(reads).toHaveLength(4);
   });
 
-  it("10. 같은 날 구분할 수 없는 참석 기록은 합산하지 않는다", async () => {
-    const { ctx, cycleId } = await meetingFixture();
-    const saved = ctx.ledger.tables.participation.find(p => p.cycle_id === cycleId && p.participant_roles === "운전원")!;
-    ctx.ledger.tables.participation.push({ ...saved, id: randomUUID(), participant_roles: "다른 회의 운전원" });
-    expect((await exportSnapshot(ctx, cycleId, "final")).attendees?.actual).toEqual([]);
+  it("참석 종류는 선택 입력이며 pre·final·null만 저장한다", async () => {
+    const { ctx, attend } = await factsFixture();
+    for (const kind of [undefined, null, "pre", "final"]) {
+      const result = await attend(kind === undefined ? {} : { meetingKind: kind });
+      expect(result.status).toBe(201);
+      expect(result.body.participation).toMatchObject({ meeting_kind: kind ?? null });
+    }
+    for (const kind of ["", "FINAL", "other", 1, {}]) expect((await attend({ meetingKind: kind })).status).toBe(400);
+    expect(ctx.ledger.tables.participation).toHaveLength(4);
   });
 
-  it.each(["final", "broadcast"] as const)("11. %s 회의일과 미기재는 기준일과 독립", async kind => {
-    for (const date of ["2026-11-19", null]) {
-      const { ctx, cycleId } = await meetingFixture(true, date);
-      const snap = await exportSnapshot(ctx, cycleId, kind);
-      expect(snap.basisDate).toBe("2026-11-20");
-      expect(snap.actualMeetingDate).toBe(date ?? "미기재");
-      if (!date) expect(snap.attendees?.actual ?? []).toEqual([]);
+  it.each([
+    [false, false, false], [false, null, null], [null, null, null], [null, true, true], [true, false, true]
+  ])("같은 날 참석 합산, 대표 참여 %s + %s → %s", async (first, second, expected) => {
+    const { ctx, cycleId, attend } = await factsFixture();
+    await confirm(ctx, cycleId);
+    for (const meetingKind of [null, "pre"]) {
+      await attend({ meetingKind, method: "other", methodDetail: "확정 회의", participantRoles: "제외", heldAt: "2026-12-31" });
+    }
+    await attend({ meetingKind: "final", workerRepParticipated: first });
+    await attend({ meetingKind: "final", method: "interview", participantRoles: "운전원, 설비팀", participantCount: 2, workerRepParticipated: second });
+    const other = await cycleWithRows(ctx, "다른 회차", []);
+    await attend({ cycleId: other, meetingKind: "final", participantRoles: "다른 현장", workerRepParticipated: true });
+    for (const held_at of ["not-a-date", "0", "2026-02-30T12:00:00Z"]) {
+      ctx.ledger.tables.participation.push({ ...ctx.ledger.tables.participation[2], id: randomUUID(), held_at, worker_rep_participated: true });
+    }
+    const snap = await exportSnapshot(ctx, cycleId, "final");
+    expect(snap.actualMeetingDate).toBe("2026-12-09");
+    expect(snap.attendees).toEqual({
+      actual: [{ role: "근로자대표, 설비팀, 운전원", participantCount: 6 }], workerRepresentativeParticipated: expected
+    });
+    if (expected === null) expect(JSON.stringify(snap)).not.toMatch(/예|아니오/u);
+  });
+
+  it("누적 참석은 날짜별로 잘리지 않고 한국 날짜의 최댓값을 쓴다", async () => {
+    const { ctx, cycleId, attend } = await factsFixture();
+    await attend({ meetingKind: "final", heldAt: "2026-12-11T15:00:00Z", participantCount: 0 });
+    await attend({ meetingKind: "final", participantCount: 3, participantRoles: "정비원" });
+    ctx.ledger.tables.participation[0].held_at = "2026-12-11 15:00:00+00";
+    await confirm(ctx, cycleId);
+    for (let i = 0; i < 2; i++) {
+      const snap = await exportSnapshot(ctx, cycleId, "broadcast");
+      expect(snap.actualMeetingDate).toBe("2026-12-12");
+      expect(snap.attendees?.actual).toEqual([{ participantCount: 3, role: "근로자대표, 운전원, 정비원" }]);
+      ctx.ledger.tables.participation.reverse();
     }
   });
 
-  it("12. 검토안에 미분류 행 대책·담당·기한", async () => {
-    const { ctx, cycleId } = await meetingFixture();
-    const snap = await exportSnapshot(ctx, cycleId, "pre");
-    const question = snap.questions.find(q => q.targetIds?.includes(snap.hazards[0].id))?.question;
-    for (const fact of ["검토할 덮개", "정비 담당", "2026-12-11"]) expect(question).toContain(fact);
-    expect(snap.hazards[0].measures).toBeUndefined();
+  it("같은 행 보류의 번호·앵커는 이월되고 회차 안건의 8자리 번호 충돌도 해결한다", async () => {
+    const { ctx, cycleId, row, decide } = await factsFixture();
+    row.acceptable = "unknown";
+    await decide({ status: "deferred" });
+    await decide({ status: "deferred", assessmentId: null });
+    await decide({ status: "deferred", assessmentId: null });
+    const decisions = ctx.ledger.tables.decisions;
+    decisions[1].id = "cccccccc-0000-4000-8000-000000000001";
+    decisions[2].id = "cccccccc-0000-4000-8000-000000000002";
+    await confirm(ctx, cycleId);
+    const snap = await exportSnapshot(ctx, cycleId, "final");
+    const hazard = snap.hazards[0];
+    expect(snap.deferred?.[0]).toEqual({ id: hazard.id, hazard: "끼임", anchors: hazard.anchors, reason: "허용 여부 미정 · 현장 확인" });
+    const ids = snap.deferred?.map(d => d.id);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids).toEqual(snap.decisions?.map(d => d.id));
+    expect(ids?.slice(1).every(id => id.length === 8)).toBe(true);
   });
 
-  it.each(["final", "broadcast"] as const)("12. %s 저장 결정·근거·조치를 원래 행에 연결", async kind => {
-    const { ctx, cycleId } = await meetingFixture();
+  it.each(["final", "broadcast"] as const)("%s 별도 기록 없는 일반 회차는 master의 행 대책·판정·담당·기한·앵커", async kind => {
+    const { ctx, cycleId } = await factsFixture();
+    await confirm(ctx, cycleId);
     const snap = await exportSnapshot(ctx, cycleId, kind);
-    const target = snap.hazards[0].id;
-    expect(snap.decisions).toHaveLength(1);
-    expect(snap.decisions?.[0]).toMatchObject({ targetIds: [target], decision: "회의에서 정한 문장", reason: "현장 확인 근거" });
-    expect(snap.actions).toHaveLength(1);
-    expect(snap.actions?.[0]).toMatchObject({ targetId: target, hazard: "합성 끼임", measure: "고정식 덮개 설치", owner: "설비 담당", due: "2026-12-21" });
-    expect(snap.deferred ?? []).toEqual([]);
+    const id = snap.hazards[0].id;
+    const anchors = ["bbbbbbbbbbbb:평가표!R2"];
+    expect(snap.decisions).toEqual([{ id, targetIds: [id], decision: "허용 불가", anchors }]);
+    expect(snap.actions).toEqual([{ id, targetId: id, hazard: "끼임", measure: "덮개 설치", owner: "설비팀", due: "2026-12-31", anchors }]);
+    expect(snap.deferred).toEqual([]);
+    expect(snap.actualMeetingDate).toBe("미기재");
+    expect(snap.attendees).toEqual({ actual: [], workerRepresentativeParticipated: null });
+    expect(JSON.stringify(snap)).not.toMatch(/예|아니오/u);
+  });
+
+  it.each(["final", "broadcast"] as const)("%s 여러 날짜·무일자 결정과 조회 누락 조치를 보존", async kind => {
+    const { ctx, cycleId, row, post, decide, attend } = await factsFixture();
+    await decide({ status: "rejected", meetingOn: "2026-12-12" });
+    await decide({ status: "modified", meetingOn: "2026-12-02", decision: "다시 점검" });
+    await decide({ status: "deferred", assessmentId: null, decision: "   " });
+    await decide({ meetingKind: "pre", meetingOn: "2026-12-31", decision: "사전 안건" });
+    await decide({ meetingKind: null, meetingOn: "2026-12-31", decision: "미지정 안건" });
+    await decide({ decision: "누락 행 결정" });
+    ctx.ledger.tables.decisions.at(-1)!.assessment_id = randomUUID();
+    await attend({ meetingKind: "final" });
+    await post("actions", { assessmentId: row.id, measure: "덮개 설치", owner: "설비팀", dueOn: "2026-12-31" });
+    await post("actions", { assessmentId: row.id, measure: "추가 조치", owner: "정비팀" });
+    await post("actions", { assessmentId: row.id, measure: "누락 행 조치", owner: "작업팀" });
+    ctx.ledger.tables.actions.at(-1)!.assessment_id = randomUUID();
+    await confirm(ctx, cycleId);
+    for (const date of ["2026-12-12", "2026-12-13"]) {
+      const snap = await exportSnapshot(ctx, cycleId, kind);
+      expect(snap.actualMeetingDate).toBe(date);
+      const id = snap.hazards[0].id;
+      expect(snap.decisions?.map(d => d.decision).sort()).toEqual(
+        ["기각 · 덮개 점검", "수정 채택 · 다시 점검", "다음 회의로 미룸", "채택 · 누락 행 결정"].sort());
+      expect(snap.decisions?.filter(d => d.targetIds)).toHaveLength(2);
+      for (const d of snap.decisions ?? []) {
+        expect(d.reason).toBe("현장 확인");
+        if (d.targetIds) {
+          expect(d.targetIds).toEqual([id]);
+          expect(d.anchors).toEqual(snap.hazards[0].anchors);
+        }
+      }
+      expect(snap.decisions?.find(d => d.id === id)?.targetIds).toEqual([id]);
+      expect(snap.actions?.map(a => a.measure)).toEqual(["덮개 설치", "추가 조치", "누락 행 조치"]);
+      expect(snap.actions?.[1]).toMatchObject({ targetId: id, owner: "정비팀" });
+      expect(snap.actions?.[2].targetId).toBeUndefined();
+      expect(snap.deferred).toEqual([{ id: snap.decisions?.find(d => d.decision === "다음 회의로 미룸")?.id, hazard: "회차 전체", reason: "현장 확인" }]);
+      for (const list of [snap.decisions, snap.actions, snap.deferred]) {
+        const ids = list?.map(item => item.id) ?? [];
+        expect(new Set(ids).size).toBe(ids.length);
+      }
+      expect(JSON.stringify(snap)).not.toMatch(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/iu);
+      ctx.ledger.tables.decisions.reverse();
+      expect((await exportSnapshot(ctx, cycleId, kind)).actualMeetingDate).toBe(date);
+      ctx.ledger.tables.participation[0].held_at = "2026-12-12T15:00:00Z";
+    }
   });
 });
 
-const enginePptx = resolve(process.env.D1_ENGINE_ROOT ?? "../../labor-law-guide", "src/lib/office/pptx");
-function hasLocalEngine(): boolean {
-  if (!["meeting.ts", "broadcast.ts"].every(file => existsSync(resolve(enginePptx, file)))) return false;
-  try {
-    createRequire(resolve(enginePptx, "meeting.ts")).resolve("pptxgenjs");
-    return true;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "MODULE_NOT_FOUND") return false;
-    throw error;
-  }
+type RenderDeck = (snapshot: MeetingSnapshot) => Promise<{ ok: boolean; bytes: Uint8Array; errors?: string[] }>;
+const engine = process.env.D1_ENGINE_ROOT;
+async function slides(snapshot: MeetingSnapshot, broadcast = false) {
+  const folder = resolve(engine!, "src/lib/office/pptx");
+  const render: RenderDeck = broadcast
+    ? (await import(/* @vite-ignore */ resolve(folder, "broadcast.ts"))).makeBroadcastPptx
+    : (await import(/* @vite-ignore */ resolve(folder, "meeting.ts"))).makeMeetingPptx;
+  const result = await render(snapshot);
+  expect(result.ok, result.errors?.join(", ")).toBe(true);
+  const zip = await JSZip.loadAsync(result.bytes);
+  return (await Promise.all(zip.file(/^ppt\/slides\/slide\d+\.xml$/u).map(f => f.async("string")))).join(" ").replace(/<[^>]*>/gu, " ");
 }
 
-type RenderDeck = (snapshot: MeetingSnapshot) => Promise<{ ok: boolean; bytes: Uint8Array; errors?: string[] }>;
+it.skipIf(!engine)("D-1 로컬 PPTX 일반 회차 행 대책과 검토안 건수 (D1_ENGINE_ROOT 필요)", async () => {
+  const { ctx, cycleId } = await factsFixture();
+  await confirm(ctx, cycleId);
+  for (const kind of ["final", "broadcast"] as const) {
+    const body = await slides(await exportSnapshot(ctx, cycleId, kind), kind === "broadcast");
+    expect(body).toContain("덮개 설치");
+    expect(body).not.toMatch(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/iu);
+  }
+  expect(await slides(await exportSnapshot(ctx, cycleId, "pre"))).toMatch(/결정 필요\s*0건/u);
+}, 30_000);
 
-it.skipIf(!hasLocalEngine())(
-  "D-1 로컬 엔진의 검토안·확정본·전파본 PPTX 본문", async () => {
-    const { makeMeetingPptx } = await import(/* @vite-ignore */ resolve(enginePptx, "meeting.ts")) as { makeMeetingPptx: RenderDeck };
-    const { makeBroadcastPptx } = await import(/* @vite-ignore */ resolve(enginePptx, "broadcast.ts")) as { makeBroadcastPptx: RenderDeck };
-    const { ctx, cycleId } = await meetingFixture();
-    async function body(snapshot: MeetingSnapshot, render: RenderDeck) {
-      const result = await render(snapshot);
-      expect(result.ok, result.errors?.join(", ")).toBe(true);
-      const zip = await JSZip.loadAsync(result.bytes);
-      const slides = await Promise.all(zip.file(/^ppt\/slides\/slide\d+\.xml$/).map(file => file.async("string")));
-      return slides.join("\n").replace(/<[^>]*>/gu, " ");
-    }
-    const pre = await body(await exportSnapshot(ctx, cycleId, "pre"), makeMeetingPptx);
-    for (const fact of ["검토할 덮개", "정비 담당", "2026-12-11"]) expect(pre).toContain(fact);
-    for (const kind of ["final", "broadcast"] as const) {
-      const render = kind === "final" ? makeMeetingPptx : makeBroadcastPptx;
-      const document = await body(await exportSnapshot(ctx, cycleId, kind), render);
-      for (const fact of ["2026-11-19", "고정식 덮개 설치", "설비 담당", "2026-12-21"]) expect(document).toContain(fact);
-      if (kind === "final") {
-        for (const fact of ["회의에서 정한 문장", "현장 확인 근거", "운전원", "4명", "근로자대표 참여: 예"]) expect(document).toContain(fact);
-        expect(document).not.toContain("다른 날 참석자");
-      }
-      const missing = await meetingFixture(null, null);
-      const unknown = await body(await exportSnapshot(missing.ctx, missing.cycleId, kind), render);
-      expect(unknown).toContain("미기재");
-      expect(unknown).not.toMatch(/(?:실제 회의일|회의)\s+2026-11-20/u);
-    }
-    for (const rep of [false, null]) {
-      const fixture = await meetingFixture(rep);
-      const doc = await body(await exportSnapshot(fixture.ctx, fixture.cycleId, "final"), makeMeetingPptx);
-      expect(doc).toContain(rep === false ? "근로자대표 참여: 아니오" : "대표 참여 미확인");
-    }
-  }, 30_000);
+it.skipIf(!engine || process.env.D1_ENGINE_V2 !== "1")("D-1 엔진 PR 적용 후 F2·B4·검토 카드 본문 (D1_ENGINE_V2=1)", async () => {
+  const { ctx, cycleId, attend, decide } = await factsFixture();
+  await attend({ meetingKind: "final" });
+  await decide({ decision: "현장 결정 문장" });
+  await decide({ assessmentId: null, decision: "회차 전체 결정" });
+  await confirm(ctx, cycleId);
+  const final = await slides(await exportSnapshot(ctx, cycleId, "final"));
+  expect(final).toContain("4명");
+  expect(final).toMatch(/근로자대표 참여\s*:\s*미확인/u);
+  expect(final).not.toMatch(/근로자대표 참여\s*:\s*(예|아니오)/u);
+  const broadcast = await slides(await exportSnapshot(ctx, cycleId, "broadcast"), true);
+  for (const fact of ["현장 결정 문장", "회차 전체 결정", "현장 확인"]) expect(broadcast).toContain(fact);
+  const pre = await slides(await exportSnapshot(ctx, cycleId, "pre"));
+  for (const fact of ["덮개 설치", "설비팀", "2026-12-31"]) expect(pre).toContain(fact);
+}, 30_000);
 
 describe("ledgerRowToV0Row — 원장 행 → 스냅숏 입력 행", () => {
   const base: AssessmentRow = {

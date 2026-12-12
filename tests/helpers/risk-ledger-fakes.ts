@@ -362,7 +362,7 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
       return event;
     },
     async insertParticipation(scope, row) {
-      const out = { ...row, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId, created_at: now() } as ParticipationRow;
+      const out = { ...row, meeting_kind: row.meeting_kind ?? null, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId, created_at: now() } as ParticipationRow;
       participation.push(out);
       return out;
     },

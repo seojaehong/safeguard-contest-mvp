@@ -47,7 +47,7 @@ import { toExtractResult } from "@/lib/risk-v0/extract-mapping";
 import { findRecordTraces, type RecordTrace } from "@/lib/risk-v0/trial-records";
 import { decideSheets, proposeFromExtract, type SheetDecision, type SheetProposal } from "@/lib/risk-v0/proposal";
 import { planWriteback, writebackIntendedCells, type WritebackRow } from "@/lib/risk-v0/writeback";
-import { finalMeetingFacts, ledgerRowToV0Row, meetingHead } from "@/lib/risk-v0/meeting-export";
+import { ledgerRowToV0Row, meetingHead } from "@/lib/risk-v0/meeting-export";
 import { buildMeetingSnapshot } from "@/lib/risk-v0/meeting-snapshot";
 import { buildTbmSnapshot, tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
 import { RISK_V0_ACCEPTABLE } from "@/lib/risk-v0/row";
@@ -1472,7 +1472,10 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       ]) : null;
       const snapshot = buildMeetingSnapshot({
         ...meetingHead(cycle, kind, site), rows: current, prevRows: toV0(prevRows, prevScales), numbered,
-        ...(records ? { finalFacts: finalMeetingFacts(...records, new Map(rows.map((row, i) => [row.id, current[i]]))) } : {})
+        finalFacts: records ? {
+          decisions: records[0], actions: records[1], participation: records[2],
+          byAssessment: new Map(rows.map((row, i) => [row.id, current[i]]))
+        } : undefined
       });
 
       const artifactId = deps.newId();
