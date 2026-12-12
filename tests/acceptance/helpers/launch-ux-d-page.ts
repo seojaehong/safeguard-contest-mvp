@@ -13,6 +13,9 @@ export type Options = {
   uploaded?: boolean; confirmed?: boolean; required?: number; policy?: "block" | "reason";
   participation?: number; shared?: number; educated?: number;
   previewGate?: Promise<void>;
+  // Install a service-backed route after the static fixture, before initial navigation.
+  connectLedger?: (page: Page) => Promise<void>;
+  selectedCycleId?: string;
 };
 
 export async function memberBundle() {
@@ -111,9 +114,10 @@ export async function openCycle(page: Page, assets: Awaited<ReturnType<typeof me
     else if (path !== "tbm-logs") return route.fulfill({ status: 404, json: { message: "Unknown fixture route: " + path } });
     return route.fulfill({ status: 201, json: { id: "saved" } });
   });
+  await opt.connectLedger?.(page);
   await page.goto(origin + "/#workspace-resume");
   await disclosure(page, /^저장한 평가표 열기$/).click();
-  await page.getByRole("combobox", { name: "회차", exact: true }).selectOption(scope.cycleId);
+  await page.getByRole("combobox", { name: "회차", exact: true }).selectOption(opt.selectedCycleId ?? scope.cycleId);
   await page.getByRole("navigation", { name: "위험성평가 진행 단계" }).getByRole("button", { name: /^확정·내려받기/ }).click();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   return (path: string) => writes.filter(w => w.path === path).map(w => w.body);
