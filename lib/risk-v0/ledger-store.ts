@@ -215,8 +215,6 @@ export type RecordArtifact = Pick<ArtifactRow, "id" | "edition" | "issued_at"> &
 export interface LedgerStore {
   listRecordArtifacts(scope: Scope, cycleId: string): Promise<RecordArtifact[]>;
   getRecordArtifact(scope: Scope, cycleId: string, id: string, template: RecordArtifact["template_id"]): Promise<RecordArtifact | null>;
-  getParticipation(scope: Scope, cycleId: string, id: string): Promise<ParticipationRow | null>;
-  getSharing(scope: Scope, cycleId: string, id: string): Promise<SharingRow | null>;
   organizationsOwnedBy(userId: string): Promise<{ id: string; name: string }[]>;
   sitesOf(organizationIds: string[]): Promise<{ id: string; organization_id: string; name: string }[]>;
   listCycles(scope: Scope): Promise<CycleRow[]>;
@@ -234,8 +232,8 @@ export interface LedgerStore {
   getAction(scope: Scope, id: string): Promise<ActionRow | null>;
   listActionEvents(scope: Scope, cycleId: string): Promise<ActionEventRow[]>;
   insertActionEvent(scope: Scope, row: Omit<ActionEventRow, "id" | "occurred_at">): Promise<ActionEventRow>;
-  insertParticipation(scope: Scope, row: CycleInsert<ParticipationRow> & { id: string; created_by: string }): Promise<ParticipationRow>;
-  insertSharing(scope: Scope, row: CycleInsert<SharingRow> & { id: string; created_by: string }): Promise<SharingRow>;
+  insertParticipation(scope: Scope, row: CycleInsert<ParticipationRow> & { created_by: string }): Promise<ParticipationRow>;
+  insertSharing(scope: Scope, row: CycleInsert<SharingRow> & { created_by: string }): Promise<SharingRow>;
   insertDecision(scope: Scope, row: Omit<DecisionRow, "id" | "decided_at">): Promise<DecisionRow>;
   listDecisions(scope: Scope, cycleId: string): Promise<DecisionRow[]>;
   /** 초안 회차의 기록 칸(실시 시기·담당자). 확정 회차는 DB 가 거부한다(RA001). */
@@ -286,14 +284,6 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
   const scoped = (table: string, scope: Scope) =>
     client.from(table).select("*").eq("organization_id", scope.organizationId).eq("site_id", scope.siteId);
   const withScope = <T extends object>(scope: Scope, row: T) => ({ ...row, organization_id: scope.organizationId, site_id: scope.siteId });
-  async function insertRecord(table: "ra_participation" | "ra_sharing", scope: Scope, row: { id: string; cycle_id: string }) {
-    const { data, error } = await client.from(table).insert(withScope(scope, row)).select("*").single();
-    if (!error) return data;
-    if (error.code !== "23505") fail("기록 저장", error);
-    const existing = await scoped(table, scope).eq("cycle_id", row.cycle_id).eq("id", row.id).single();
-    if (existing.error) fail("기존 기록 조회", existing.error);
-    return existing.data;
-  }
 
   return {
     async organizationsOwnedBy(userId) {
@@ -460,11 +450,14 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       return ((data ?? []) as { id: string }[]).map((r) => r.id);
     },
     async listRecordArtifacts(scope, cycleId) {
-      const { data, error } = await client.from("ra_artifacts").select("id,edition,issued_at,template_id,template_version")
-        .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)
-        .eq("cycle_id", cycleId).in("template_id", ["tbm", "education", "broadcast"]).order("issued_at", { ascending: false });
-      if (error) fail("작업 전 안전회의 카드 조회", error);
-      return (data ?? []) as RecordArtifact[];
+      const groups = await Promise.all((["tbm", "education", "broadcast"] as const).map(async template => {
+        const { data, error } = await client.from("ra_artifacts").select("id,edition,issued_at,template_id,template_version")
+          .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)
+          .eq("cycle_id", cycleId).eq("template_id", template).order("issued_at", { ascending: false });
+        if (error) fail("발행 자료 조회", error);
+        return (data ?? []) as RecordArtifact[];
+      }));
+      return groups.flat();
     },
     async insertArtifact(scope, row) {
       const { data, error } = await client.from("ra_artifacts").insert(withScope(scope, row)).select("*").single();
@@ -503,20 +496,14 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       return data as ActionEventRow;
     },
     async insertParticipation(scope, row) {
-      return await insertRecord("ra_participation", scope, row) as ParticipationRow;
+      const { data, error } = await client.from("ra_participation").insert(withScope(scope, row)).select("*").single();
+      if (error) fail("참여 기록 저장", error);
+      return data as ParticipationRow;
     },
     async insertSharing(scope, row) {
-      return await insertRecord("ra_sharing", scope, row) as SharingRow;
-    },
-    async getParticipation(scope, cycleId, id) {
-      const { data, error } = await scoped("ra_participation", scope).eq("cycle_id", cycleId).eq("id", id).maybeSingle();
-      if (error) fail("참여 기록 조회", error);
-      return data as ParticipationRow | null;
-    },
-    async getSharing(scope, cycleId, id) {
-      const { data, error } = await scoped("ra_sharing", scope).eq("cycle_id", cycleId).eq("id", id).maybeSingle();
-      if (error) fail("공유 기록 조회", error);
-      return data as SharingRow | null;
+      const { data, error } = await client.from("ra_sharing").insert(withScope(scope, row)).select("*").single();
+      if (error) fail("공유 기록 저장", error);
+      return data as SharingRow;
     },
     async getRecordArtifact(scope, cycleId, id, template) {
       const { data, error } = await client.from("ra_artifacts").select("id,edition,issued_at,template_id,template_version")

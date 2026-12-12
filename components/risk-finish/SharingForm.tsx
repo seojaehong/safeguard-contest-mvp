@@ -19,7 +19,6 @@ export type SharingInput = {
   forNewOrChangedWorkers: boolean;
   methodDetail: string;
   evidenceRefs: string[];
-  requestId?: string;
   artifactId?: string;
   materialId?: string;
   course?: keyof typeof COURSE_LABEL;
@@ -36,7 +35,6 @@ function SharingForm({ receipt, education, today, busy, onSave }: {
   const [manualCourse, setManualCourse] = useState<keyof typeof COURSE_LABEL>("regular");
   const course = receipt?.course ?? (education ? manualCourse : undefined);
   const busyHint = useId();
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [day, setDay] = useState(receipt?.date ?? today);
   const [target, setTarget] = useState("");
   const [count, setCount] = useState("");
@@ -51,7 +49,7 @@ function SharingForm({ receipt, education, today, busy, onSave }: {
   async function submit(event: FormEvent) {
     event.preventDefault();
     const input: SharingInput = {
-      requestId, sharedAt: day, audience: target.trim(), audienceCount: count === "" ? null : Number(count),
+      sharedAt: day, audience: target.trim(), audienceCount: count === "" ? null : Number(count),
       timing: receipt || education ? "after" : timing, method: course ? "safety_education" : method,
       methodDetail: method === "other_explicit" ? detail : "", forNewOrChangedWorkers: newWorkers,
       evidenceRefs: evidence.split("\n").map(value => value.trim()).filter(Boolean),
@@ -61,7 +59,6 @@ function SharingForm({ receipt, education, today, busy, onSave }: {
     if (await onSave(input)) {
       setTarget("");
       setCount("");
-      setRequestId(crypto.randomUUID());
     }
   }
 

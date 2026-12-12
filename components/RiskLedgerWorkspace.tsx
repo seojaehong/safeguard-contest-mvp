@@ -236,12 +236,6 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   const recordRequest = useRef(false);
   const [lastExcel, setLastExcel] = useState("");
   const [recordMaterials, setRecordMaterials] = useState<(MaterialReceipt & { kind: "broadcast" | "education" })[]>([]);
-  const [sharingOpening, setSharingOpening] = useState(0);
-  const [educationOpening, setEducationOpening] = useState(0);
-  const participationKey = useRef("");
-  const savedParticipationKey = useRef("");
-  const newParticipation = () => { participationKey.current = crypto.randomUUID(); };
-  const savedParticipation = useRef("");
   const participantPanel = useRef<HTMLDetailsElement>(null);
   const [eduCourse, setEduCourse] = useState<"regular" | "hire" | "change">("regular");
   const [quality, setQuality] = useState<Quality | null>(null);
@@ -491,8 +485,6 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     setDownload(null);
     setLastExcel("");
     setRecordMaterials([]);
-    newParticipation();
-    savedParticipation.current = "";
     setExportReview(null);
     setMeetingDownload(null);
     setBaseline(null);
@@ -606,11 +598,8 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
 
   async function saveParticipation() {
     if (!scope || !cycleId) return;
-    if (!participationKey.current) newParticipation();
     const rep = partDraft.workerRepParticipated;
-    await call("POST", "participation", { ...scope, cycleId, requestId: participationKey.current, ...partDraft, participantCount: Number(partDraft.participantCount), workerRepParticipated: rep === "" ? null : rep === "true", workerRepRequested: partDraft.workerRepRequested || null });
-    savedParticipation.current = JSON.stringify(partDraft);
-    savedParticipationKey.current = participationKey.current;
+    await call("POST", "participation", { ...scope, cycleId, ...partDraft, participantCount: Number(partDraft.participantCount), workerRepParticipated: rep === "" ? null : rep === "true", workerRepRequested: partDraft.workerRepRequested || null });
     // 참여 인원 「수」만(이름·직책 없음)
     sendUsage(scope, "participation", { personCount: Number(partDraft.participantCount) || 0, cycleId });
     await refreshLifecycle();
@@ -888,16 +877,11 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     await run(`meeting-${kind}`, async () => {
       const requestedAt = Date.now();
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
-      if (kind !== "broadcast" && (partDraft.participantCount !== "" || partDraft.participantRoles.trim())
-        && savedParticipation.current !== JSON.stringify(partDraft)) {
-        if (participantPanel.current) participantPanel.current.open = true;
-        throw new Error("입력한 참석 정보를 먼저 저장해 주세요. 저장한 내용으로 회의자료를 만들어요.");
-      }
       const data = await call<{ download: ExportDownload; artifact: { id: string; issued_at?: string }; slides?: unknown[]; overflowEstimates?: unknown[] }>("POST", "meeting-exports", { ...scope, cycleId, kind, siteName });
       const label = kind === "pre" ? "회의 전 검토안" : kind === "final" ? "회의 후 확정본" : "회의 결과 전파본";
       if (openExport(setMeetingDownload, data.download, label, requestedAt)) {
         remember(kind, { id: data.artifact.id, issuedAt: data.artifact.issued_at ?? new Date().toISOString(), fileName: data.download.fileName, date: kstToday() });
-        if (kind !== "broadcast" && !partDraft.note && !savedParticipation.current) setPartDraft(draft => ({ ...draft, note: data.download.fileName }));
+        if (kind !== "broadcast" && !partDraft.note) setPartDraft(draft => ({ ...draft, note: data.download.fileName }));
       }
     });
   }
@@ -1533,8 +1517,8 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                     {!confirmed && <p id="final-hint">평가를 확정하면 받을 수 있어요</p>}
                     {recordTrace("participation")}
                     {recordWarnings("RQ-P")}
-                    <details ref={participantPanel} onChangeCapture={() => { if (participationKey.current === savedParticipationKey.current) newParticipation(); }} onToggle={e => { if (e.target === e.currentTarget && e.currentTarget.open) newParticipation(); }}><summary>근로자 참여 기록하기</summary>
-                      <p>참석한 사람의 역할과 인원만 적어 주세요.</p>
+                    <details ref={participantPanel}><summary>근로자 참여 기록하기</summary>
+                      <p>참석한 사람의 역할과 인원을 저장하면 참여 기록에 남아요. 회의자료에는 아직 표시되지 않아요.</p>
                 <div className={styles.bar}>
                   <label className={styles.field}>
                     <span>참여 단계</span>
@@ -1578,9 +1562,9 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                     {!confirmed && <p id="broadcast-hint">전파본은 평가를 확정한 뒤에 받을 수 있어요.</p>}
                     {recordTrace("sharing")}
                     {recordWarnings("RQ-S")}
-                    <details key={receipts.broadcast?.id ?? "manual"} open={receipts.broadcast ? true : undefined} onToggle={e => { if (e.target === e.currentTarget && e.currentTarget.open) setSharingOpening(n => n + 1); }}>
+                    <details key={receipts.broadcast?.id ?? "manual"} open={receipts.broadcast ? true : undefined}>
                       <summary>결과 공유 기록하기</summary>
-                      <SharingRecord key={sharingOpening} materials={materialsFor("broadcast")} today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
+                      <SharingRecord materials={materialsFor("broadcast")} today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
                       {recordHistory(shared)}
                     </details>
                   </article>
@@ -1594,9 +1578,9 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                       <button type="button" aria-describedby={!educationDate ? "edu-hint" : busyHint} disabled={Boolean(busy) || !educationDate} onClick={exportEducation}>교육 교안 PPT 받기</button>
                       {!educationDate && <p id="edu-hint">교안에 넣을 날짜를 골라 주세요.</p>}
                     </div>
-                    <details key={receipts.education?.id ?? "education"} open={receipts.education ? true : undefined} onToggle={e => { if (e.target === e.currentTarget && e.currentTarget.open) setEducationOpening(n => n + 1); }}>
+                    <details key={receipts.education?.id ?? "education"} open={receipts.education ? true : undefined}>
                       <summary>교육 기록하기</summary>
-                      <SharingRecord key={educationOpening} materials={materialsFor("education")} education today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
+                      <SharingRecord materials={materialsFor("education")} education today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
                       {recordHistory(educated)}
                     </details>
                     <div className={styles.bar}>

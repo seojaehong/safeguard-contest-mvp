@@ -22,7 +22,7 @@ afterAll(async () => { await browser?.close(); });
 beforeEach(async () => { page = await browser.newPage({ acceptDownloads: true }); page.setDefaultTimeout(4000); });
 afterEach(async () => { await page?.close(); });
 
-it("reuses a lost-response request key, then records an identical walkthrough after reopening", async () => {
+it("records each submitted walkthrough even after a lost response", async () => {
   const f = ledgerFixture();
   const scope = await f.seed();
   await openCycle(page, assets, { selectedCycleId: scope.cycleId, connectLedger: p => f.connect(p) });
@@ -44,24 +44,24 @@ it("reuses a lost-response request key, then records an identical walkthrough af
   await expect.poll(() => f.tables.participation.length).toBe(1);
   await save.click();
   await expect.poll(() => f.posts.filter(p => p.path === "participation").length).toBe(1);
-  expect(originalKey).toEqual(expect.stringMatching(/^[a-f0-9-]{36}$/));
-  expect(f.posts.find(p => p.path === "participation")?.body.requestId).toBe(originalKey);
-  expect(f.tables.participation).toHaveLength(1);
-  await toggle.click();
-  await toggle.click();
-  await save.click();
-  await expect.poll(() => f.tables.participation.length).toBe(2);
-  expect(f.posts.filter(p => p.path === "participation")[1].body.requestId).not.toBe(originalKey);
+  expect(originalKey).toBeUndefined();
+  expect(f.posts[0].body).not.toHaveProperty("requestId");
+  expect(f.tables.participation).toHaveLength(2);
 }, 30_000);
 
 it("opens a previous handout and card in a fresh tab using only issuance history", async () => {
   const f = ledgerFixture();
   const scope = await f.seed();
-  const handout = await issue(f, scope, "education");
+  const issued = await f.api("POST", "education-exports", { ...scope, course: "hire", educationDate: date });
+  expect(issued.status).toBe(201);
+  const handout = (issued.body.artifact as { id: string }).id;
+  const { fileName } = issued.body.download as { fileName: string };
   const card = await issue(f, scope, "tbm");
   await openCycle(page, assets, { selectedCycleId: scope.cycleId, connectLedger: p => f.connect(p) });
   await page.locator("summary").filter({ hasText: "교육 기록하기" }).click();
   expect(await page.getByLabel("기록에 쓸 자료").inputValue()).toBe(handout);
+  const education = page.getByRole("heading", { name: "이 교안으로 교육했어요" }).locator("..");
+  expect(await education.getByLabel("증빙 위치(한 줄에 하나)").inputValue()).toBe(fileName);
   await page.locator("summary").filter({ hasText: "작업 전 점검 기록" }).click();
   await page.getByLabel("작업일", { exact: true }).last().fill(date);
   expect(await page.getByLabel("사용한 카드").inputValue()).toBe(card);
@@ -93,4 +93,27 @@ it("explains preserved formulas and the column linking each hazard to its row", 
   await openCycle(page, assets, { uploaded: true });
   await page.getByText(/C6.*계산식이 들어 있는 칸이라 그대로 둬요/).waitFor();
   expect(await page.getByText(/J열.*위험요인.*번호/).count()).toBe(1);
+}, 30_000);
+
+it("downloads the review deck with an unsaved attendance draft", async () => {
+  const writes = await openCycle(page, assets);
+  await page.locator("summary").filter({ hasText: "근로자 참여 기록하기" }).click();
+  const role = page.getByRole("textbox", { name: /^(참석\s*)?역할/ });
+  await role.fill("운전원");
+  const [download] = await Promise.all([page.waitForEvent("download", { timeout: 4000 }), button(page, "회의 전 검토안 PPT 받기").click()]);
+  expect(await download.failure()).toBeNull();
+  expect(writes("participation")).toHaveLength(0);
+  expect(await role.inputValue()).toBe("운전원");
+}, 30_000);
+
+it("asks users to check the original legacy card and shows all current hazards", async () => {
+  const f = ledgerFixture();
+  const scope = await f.seed();
+  await issue(f, scope, "tbm");
+  f.tables.artifacts[0].template_version = null;
+  await openCycle(page, assets, { selectedCycleId: scope.cycleId, connectLedger: p => f.connect(p) });
+  await page.locator("summary").filter({ hasText: "작업 전 점검 기록" }).click();
+  await page.getByLabel("작업일", { exact: true }).last().fill(date);
+  expect(await page.getByText(/원본 카드를 열어 실제로 함께 본 위험/).isVisible()).toBe(true);
+  expect(await page.getByLabel("공유한 작업과 위험").locator("option").count()).toBe(f.tables.assessments.length + 1);
 }, 30_000);

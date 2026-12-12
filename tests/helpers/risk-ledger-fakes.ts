@@ -365,24 +365,14 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
       return event;
     },
     async insertParticipation(scope, row) {
-      const existing = participation.find(r => r.id === row.id);
-      if (existing) return existing;
-      const out = { ...row, organization_id: scope.organizationId, site_id: scope.siteId, created_at: now() } as ParticipationRow;
+      const out = { ...row, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId, created_at: now() } as ParticipationRow;
       participation.push(out);
       return out;
     },
     async insertSharing(scope, row) {
-      const existing = sharing.find(r => r.id === row.id);
-      if (existing) return existing;
-      const out = { ...row, organization_id: scope.organizationId, site_id: scope.siteId, created_at: now() } as SharingRow;
+      const out = { ...row, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId, created_at: now() } as SharingRow;
       sharing.push(out);
       return out;
-    },
-    async getParticipation(scope, cycleId, id) {
-      return participation.find(r => inScope(scope)(r) && r.cycle_id === cycleId && r.id === id) ?? null;
-    },
-    async getSharing(scope, cycleId, id) {
-      return sharing.find(r => inScope(scope)(r) && r.cycle_id === cycleId && r.id === id) ?? null;
     },
     async getRecordArtifact(scope, cycleId, id, template) {
       const artifact = artifacts.find(a => inScope(scope)(a) && a.cycle_id === cycleId && a.id === id && a.template_id === template);

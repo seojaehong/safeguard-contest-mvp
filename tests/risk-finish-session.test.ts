@@ -24,7 +24,8 @@ it("restores this tab's education receipt after a reload and keeps manual sharin
     const form = page.locator("form").filter({ has: page.getByLabel("공유 시점") });
     await form.getByLabel("대상(직무·부서)").fill("생산팀");
     await form.getByRole("button", { name: "공유 기록 저장" }).click();
-    await expect.poll(() => writes("sharing")).toMatchObject([{ timing: "before", audience: "생산팀", requestId: expect.any(String) }]);
+    await expect.poll(() => writes("sharing")).toMatchObject([{ timing: "before", audience: "생산팀" }]);
+    expect(writes("sharing")[0]).not.toHaveProperty("requestId");
     expect(writes("sharing")[0]).not.toHaveProperty("artifactId");
   } finally {
     await browser.close();

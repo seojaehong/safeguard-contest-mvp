@@ -463,20 +463,20 @@ describe("법정 기록(FR-13) — 참여·공유, 역할·인원수만", () => 
 });
 
 describe("B7 교육 실시 기록", () => {
-  it("직접 입력한 공유는 저장 요청 번호가 있을 때만 재시도를 한 건으로 묶는다", async () => {
+  it("직접 입력한 공유는 추가 입력 필드와 무관하게 매번 저장한다", async () => {
     const ctx = setup();
     const cycleId = await newCycle(ctx, "합성 회차");
     const body = { ...A, cycleId, timing: "after", method: "posting", sharedAt: "2026-11-25", audience: "하역반" };
     const send = (extra: Record<string, unknown>) => ctx.api(USER_A, "POST", "sharing", { ...body, ...extra });
     const requestId = randomUUID();
-    expect((await send({ requestId: "wrong" })).status).toBe(400);
+    expect((await send({ requestId: "wrong" })).status).toBe(201);
     const posts = await Promise.all([send({ requestId }), send({ requestId }), send({}), send({})]);
     expect(posts.map(result => result.status)).toEqual([201, 201, 201, 201]);
-    expect(posts[0].body.sharing).toEqual(posts[1].body.sharing);
-    expect(ctx.ledger.tables.sharing).toHaveLength(3);
+    expect(posts[0].body.sharing).not.toEqual(posts[1].body.sharing);
+    expect(ctx.ledger.tables.sharing).toHaveLength(5);
   });
 
-  it("동시에 들어온 실시 확인은 같은 기록을 돌려주고 다른 날짜와 대상은 따로 저장한다", async () => {
+  it("같은 전파본의 동시 실시 확인과 이후 실시 확인을 모두 따로 저장한다", async () => {
     const ctx = setup();
     const cycleId = await confirmedCycleWithRows(ctx);
     const scope = { ...A, cycleId };
@@ -487,10 +487,10 @@ describe("B7 교육 실시 기록", () => {
     const send = (record: Record<string, unknown>) => ctx.api(USER_A, "POST", "sharing", record);
     const responses = await Promise.all([send(body), send(body), send({ ...body, requestId: randomUUID(), sharedAt: "2026-11-26" }), send({ ...body, requestId: randomUUID(), audience: "조립반" })]);
     expect(responses.map(r => r.status)).toEqual([201, 201, 201, 201]);
-    expect(responses[0].body.sharing).toEqual(responses[1].body.sharing);
+    expect(responses[0].body.sharing).not.toEqual(responses[1].body.sharing);
     const amended = await send({ ...body, sharedAt: "2026-11-24T16:03:00Z", audienceCount: 5, evidenceRefs: ["두 번째 입력"] });
-    expect(amended.body.sharing).toEqual(responses[0].body.sharing);
-    expect(ctx.ledger.tables.sharing).toHaveLength(3);
+    expect(amended.body.sharing).toMatchObject({ audience_count: 5 });
+    expect(ctx.ledger.tables.sharing).toHaveLength(5);
     for (const row of ctx.ledger.tables.sharing) expect(row.evidence_refs).toContain(`사용 전파본 · ${artifactId}`);
   });
 

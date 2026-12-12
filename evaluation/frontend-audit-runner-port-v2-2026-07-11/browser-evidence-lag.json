@@ -376,5 +376,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "기록 폼과 엑셀 서식 전환은 로컬 브라우저 시험에서 확인했어요. 전체 화면 매트릭스는 이전 실행 기준이에요.",
     "recordedAt": "2026-12-13"
+  },
+  {
+    "sourceIdentity": "2fe12a497a8509d2272de8ed2f52bb11362fad582daff276ca93bb5ab7238984",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "참석 초안이 있는 검토안 다운로드, 새 탭의 증빙 파일명, 옛 카드 안내를 로컬 Chromium에서 확인했다. 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-13"
   }
 ]

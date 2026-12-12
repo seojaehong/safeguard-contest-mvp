@@ -7,7 +7,6 @@
 // ★ 저장 경로·sha256·크기는 서버(DB id)·작업자 응답에서만 온다. 브라우저 값은 쓰지 않는다.
 // ★ 사이트 AI 호출 0. 바인딩 후보는 머리글 사전, 확정은 사람.
 import { ACTION_TRANSITIONS, CONTROL_STAGES, transitionError } from "@/lib/risk-v0/action-status";
-import { createHash } from "node:crypto";
 import { artifactPath, assertStoragePath, sourcePath, type RiskFileStore } from "@/lib/risk-v0/file-store";
 import { matchHazardIds, type IdMatchResult } from "@/lib/risk-v0/id-match";
 import { COURSE_LABEL, isResultSharingMethod, nameKeysIn, parseParticipation, parseSharing, parseTbmLog, TBM_LOG_LABEL } from "@/lib/risk-v0/legal-records";
@@ -82,18 +81,6 @@ export function kstToday(now: number = Date.now()): string {
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/u;
 const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu;
 
-// Keep the original keyed sharing namespace so retries from older clients still resolve.
-function requestRecordId(scope: Scope, cycleId: string, table: "participation" | "sharing", key: unknown): string | undefined {
-  if (key === undefined) return undefined;
-  if (typeof key !== "string" || !UUID.test(key)) throw new LedgerServiceError(400, "BAD_INPUT", "저장 요청 번호를 확인해 주세요.");
-  const payload = JSON.stringify([scope.organizationId, scope.siteId, cycleId, table, ["manual", key.toLowerCase()]]);
-  const bytes = createHash("sha256").update(payload).digest();
-  bytes[6] = (bytes[6] & 0x0f) | 0x80;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = bytes.subarray(0, 16).toString("hex");
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
-}
-
 const CARD_MANIFEST = "tbm-v1:";
 type PrintedRisk = { id: string; task: string; hazard: string };
 
@@ -112,10 +99,19 @@ function cardDetails(card: RecordArtifact): Pick<RecordArtifact, "id" | "edition
   return { ...base, shownRisks, shownAssessmentIds: shownRisks.map(risk => risk.id) };
 }
 
+function exportFileName(base: string, label: string, extension: "xlsx" | "pptx") {
+  const name = extension === "xlsx" ? `${base}_SafeClaw_${label}.xlsx` : `${base}_${label}_SafeClaw.pptx`;
+  return name.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/gu, "_");
+}
+
+function educationFileLabel(course: keyof typeof COURSE_LABEL, date: string) {
+  return `위험성평가교안_${COURSE_LABEL[course].replace(/ /g, "")}_${date}`;
+}
+
 function educationEdition(edition: string) {
   for (const [course, label] of Object.entries(COURSE_LABEL)) {
     const date = edition.slice(-10);
-    if (ISO_DATE.test(date) && edition.endsWith(` 교안(${label}) ${date}`)) return { course, date };
+    if (ISO_DATE.test(date) && edition.endsWith(` 교안(${label}) ${date}`)) return { course: course as keyof typeof COURSE_LABEL, date };
   }
   return null;
 }
@@ -303,8 +299,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
   const qualityPolicy = deps.qualityPolicy ?? DEFAULT_QUALITY_POLICY;
 
   async function signExport(path: string, base: string, label: string, extension: "xlsx" | "pptx") {
-    const name = extension === "xlsx" ? `${base}_SafeClaw_${label}.xlsx` : `${base}_${label}_SafeClaw.pptx`;
-    const fileName = name.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/gu, "_");
+    const fileName = exportFileName(base, label, extension);
     const signed = await files.signDownload(path, { downloadName: fileName });
     return { ...signed, fileName };
   }
@@ -1319,13 +1314,10 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       await guard(userId, scope);
       await cycleIn(scope, cycleId);
       refuseNames(body);
-      const id = requestRecordId(scope, cycleId, "participation", body.requestId);
-      const existing = id && await store.getParticipation(scope, cycleId, id);
-      if (existing) return { participation: withoutRoster(existing) };
       const parsed = parseParticipation(body);
       if ("errors" in parsed) throw new LedgerServiceError(400, "BAD_INPUT", parsed.errors.map((e) => e.message).join(" · "), { errors: parsed.errors });
       const participation = await store
-        .insertParticipation(scope, { ...parsed.value, id: id ?? deps.newId(), cycle_id: cycleId, created_by: userId } as Parameters<LedgerStore["insertParticipation"]>[1])
+        .insertParticipation(scope, { ...parsed.value, cycle_id: cycleId, created_by: userId } as Parameters<LedgerStore["insertParticipation"]>[1])
         .catch((error) => {
           throw storeErrorToService(error);
         });
@@ -1337,9 +1329,6 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       await guard(userId, scope);
       await cycleIn(scope, cycleId);
       refuseNames(body);
-      const id = requestRecordId(scope, cycleId, "sharing", body.requestId);
-      const existing = id && await store.getSharing(scope, cycleId, id);
-      if (existing) return { sharing: existing };
       let parsed: ReturnType<typeof parseSharing>;
       if (kind === "tbm") {
         const row = await store.getAssessment(scope, String(body.assessmentId ?? ""));
@@ -1367,7 +1356,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         parsed.value.evidence_refs.push(`사용 카드 ${card.id}`);
       }
       const sharing = await store
-        .insertSharing(scope, { ...parsed.value, id: id ?? deps.newId(), cycle_id: cycleId, created_by: userId } as Parameters<LedgerStore["insertSharing"]>[1])
+        .insertSharing(scope, { ...parsed.value, cycle_id: cycleId, created_by: userId } as Parameters<LedgerStore["insertSharing"]>[1])
         .catch((error) => {
           throw storeErrorToService(error);
         });
@@ -1383,7 +1372,10 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const materials = artifacts.filter(a => a.template_id !== "tbm").flatMap(a => {
         const education = a.template_id === "education" ? educationEdition(a.edition) : null;
         if (a.template_id === "education" && !education) return [];
-        return [{ kind: a.template_id, id: a.id, fileName: a.edition, issuedAt: a.issued_at,
+        const label = education ? educationFileLabel(education.course, education.date) : "회의 결과 전파본";
+        const suffix = education ? `교안(${COURSE_LABEL[education.course]}) ${education.date}` : label;
+        const base = a.edition.slice(0, -(suffix.length + 1)).replace(/ r\d+$/u, "");
+        return [{ kind: a.template_id, id: a.id, fileName: exportFileName(base, label, "pptx"), issuedAt: a.issued_at,
           date: kstToday(Date.parse(a.issued_at)), ...education }];
       });
       return { participation: participation.map(withoutRoster), sharing, materials,
@@ -1698,7 +1690,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         .catch((error) => {
           throw storeErrorToService(error);
         });
-      const download = await signExport(outPath, cycle.cycle_label, `위험성평가교안_${COURSE_LABEL[course].replace(/ /g, "")}_${educationDate}`, "pptx");
+      const download = await signExport(outPath, cycle.cycle_label, educationFileLabel(course, educationDate), "pptx");
       return {
         artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes, issued_at: artifact.issued_at },
         download,

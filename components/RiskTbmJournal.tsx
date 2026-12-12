@@ -7,7 +7,7 @@ type RecordItem = { id: string; method: string; method_detail?: string; shared_a
 type Assessment = { id: string; fields: Record<string, string> };
 export type CardRisk = { id: string; task: string; hazard: string };
 type Card = { id: string; edition: string; issued_at: string; shownAssessmentIds?: string[]; shownRisks?: CardRisk[] };
-type Entry = { requestId: string; artifactId?: string; assessmentId: string; workDate: string; taskLabel: string; hazard: string; facilitator: string; principalCount: number; contractorCount: number; confirmed: boolean };
+type Entry = { artifactId?: string; assessmentId: string; workDate: string; taskLabel: string; hazard: string; facilitator: string; principalCount: number; contractorCount: number; confirmed: boolean };
 const kstDay = (date: string) => new Date(date).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 
 export function TbmCalendar({ month, records }: { month: string; records: RecordItem[] }) {
@@ -42,7 +42,6 @@ export function RiskTbmJournal({ rows, records, cards, received, today, busy, on
   received?: { id: string; date: string; shownAssessmentIds?: string[]; shownRisks?: CardRisk[] };
   rows: Assessment[]; records: RecordItem[]; cards: Card[]; today: string; busy: boolean; onSave: (entry: Entry) => Promise<boolean>;
 }) {
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [month, setMonth] = useState((received?.date ?? today).slice(0, 7));
   const [date, setDate] = useState(received?.date ?? today);
   const [selected, setSelected] = useState("");
@@ -69,15 +68,14 @@ export function RiskTbmJournal({ rows, records, cards, received, today, busy, on
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!row?.hazard || !confirmed) return;
-    if (await onSave({ requestId, ...(cardId ? { artifactId: cardId } : {}), workDate: date, assessmentId: row.id, taskLabel: row.task, hazard: row.hazard, facilitator: role,
+    if (await onSave({ ...(cardId ? { artifactId: cardId } : {}), workDate: date, assessmentId: row.id, taskLabel: row.task, hazard: row.hazard, facilitator: role,
       principalCount: Number(principal), contractorCount: Number(contractor), confirmed })) {
-      setRequestId(crypto.randomUUID());
       setMonth(date.slice(0, 7));
       setConfirmed(false);
       setSelected("");
     }
   }
-  return <details className={styles.block} onToggle={e => { if (e.target === e.currentTarget && e.currentTarget.open) setRequestId(crypto.randomUUID()); }}>
+  return <details className={styles.block}>
     <summary>작업 전 점검 기록 {records.filter(item => item.method === "periodic_meeting" && item.method_detail === TBM_LOG_LABEL).length}건</summary>
     <form onSubmit={save} onChange={() => setConfirmed(false)}>
       <fieldset disabled={busy}><legend>작업 전에 공유한 평가 결과</legend>
