@@ -28,6 +28,7 @@ it("records each submitted walkthrough even after a lost response", async () => 
   await openCycle(page, assets, { selectedCycleId: scope.cycleId, connectLedger: p => f.connect(p) });
   const toggle = page.locator("summary").filter({ hasText: "근로자 참여 기록하기" });
   await toggle.click();
+  expect(await page.locator("#part-save-hint").innerText()).not.toContain("닫았다가 다시 열어");
   await page.getByRole("textbox", { name: /^(참석\s*)?역할/ }).fill("운전원");
   await page.getByRole("spinbutton", { name: /^(참석\s*)?인원/ }).fill("3");
   const save = button(page, "참여 기록 추가");

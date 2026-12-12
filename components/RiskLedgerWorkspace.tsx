@@ -1552,7 +1552,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                   <details><summary aria-label="근로자 참여 기록 증빙 위치 바꾸기">증빙 위치 바꾸기</summary><label className={styles.field}><span>참여 증빙 위치(회의록 등)</span><input value={partDraft.note} maxLength={2000} onChange={(e) => setPartDraft({ ...partDraft, note: e.target.value })} /></label></details>
                   <button type="button" onClick={addParticipation} aria-describedby="part-save-hint" disabled={!partDraft.heldAt || partDraft.participantCount === "" || Boolean(busy)}>참여 기록 추가</button>
                 </div>
-                      <p id="part-save-hint">참여한 날과 인원을 적은 뒤 저장해 주세요. 다른 참여를 기록하려면 입력란을 닫았다가 다시 열어 주세요.</p>
+                      <p id="part-save-hint">참여한 날과 인원을 적은 뒤 저장해 주세요. 저장할 때마다 참여 기록이 하나씩 추가돼요.</p>
                       {participation.map(p => <p key={p.id}>{kstDate(p.held_at)} · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {p.participant_roles} {p.participant_count}명 {p.note}</p>)}
                     </details>
                   </article>
