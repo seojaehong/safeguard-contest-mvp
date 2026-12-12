@@ -13,9 +13,12 @@ import {
   type FirstTimeAnswers
 } from "@/lib/risk-v0/first-time/draft";
 
-export type FirstTimeSuggest = (procCd: string) => Promise<HazardSuggestion[]>;
+export type FirstTimeSuggest = {
+  (procCd: string): Promise<HazardSuggestion[]>;
+  batch?(procCds: string[]): Promise<Map<string, HazardSuggestion[]>>;
+};
 
-/** 답 → 초안. 공정마다 한 번, 순서 고정(재현). 입력 오류는 400 */
+/** Build the draft in the original process order. Input errors become HTTP 400. */
 async function draftFor(answers: FirstTimeAnswers, suggest: FirstTimeSuggest, readIndustry?: ReadFirstTimeIndustry, guest = false) {
   try {
     const industry = koshaIndustry(answers.business);
@@ -28,16 +31,18 @@ async function draftFor(answers: FirstTimeAnswers, suggest: FirstTimeSuggest, re
       }
     }
     const byProc = new Map<string, FirstTimeSuggestion[]>();
-    for (const procCd of procCodesForAnswers(answers, definition)) {
-      const job = industry?.jobs.find(job => job.id === procCd);
-      if (!job?.hazards.length) {
-        byProc.set(procCd, await suggest(procCd));
-        continue;
-      }
-      const reviewed = koshaSuggestions(job);
-      const library = procCd.startsWith("K") ? [] : await suggest(procCd);
+    const processes = procCodesForAnswers(answers, definition).map(code => {
+      const job = industry?.jobs.find(job => job.id === code);
+      const reviewed = job ? koshaSuggestions(job) : [];
+      return { code, reviewed, needsLibrary: !reviewed.length || !code.startsWith("K") };
+    });
+    const lookupCodes = processes.filter(proc => proc.needsLibrary).map(proc => proc.code);
+    const batch = lookupCodes.length ? await suggest.batch?.(lookupCodes) : undefined;
+    const lookup = batch ? (code: string) => batch.get(code) ?? [] : suggest;
+    for (const { code, reviewed, needsLibrary } of processes) {
+      const library = needsLibrary ? await lookup(code) : [];
       const ids = new Set(reviewed.map(item => item.id));
-      byProc.set(procCd, [...reviewed, ...library.filter(item => !ids.has(item.id))]);
+      byProc.set(code, [...reviewed, ...library.filter(item => !ids.has(item.id))]);
     }
     return { draft: buildFirstTimeDraft(answers, byProc, definition), definition, byProc };
   } catch (error) {

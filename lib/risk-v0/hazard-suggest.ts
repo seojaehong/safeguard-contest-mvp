@@ -64,6 +64,7 @@ export type LibraryLinkFilter = { kinds: LibraryLinkKind[]; refs?: string[]; ref
 export type LibraryHarmRow = Pick<HazardLibraryRow, "concept_id" | "harm_code" | "harm_label" | "severity">;
 
 export interface HazardSuggestionReader {
+  firstTimeByProcess?(procCds: string[], defaults: HazardSuggestDefaults): Promise<Map<string, HazardSuggestion[]>>;
   firstTimeKeywordCandidates?(name: string): Promise<Array<{ concept: string; hazard: string }>>;
   libraryLinks(filter: LibraryLinkFilter): Promise<LibraryLinkRow[]>;
   library(conceptIds: string[]): Promise<HazardLibraryRow[]>;
@@ -359,7 +360,10 @@ export function mergeHazardSuggestions(
 export function createFirstTimeSuggest(reader: HazardSuggestionReader, defaults: HazardSuggestDefaults = {}) {
   let constructionBatch: Promise<TaxonomyRow[]> | undefined;
   const readConstruction = () => constructionBatch ??= reader.taxonomy({ batch: CONSTRUCTION_BATCH });
-  return async (procCd: string) => (await suggestHazards(reader, { procCd }, defaults, readConstruction)).items;
+  const suggest = async (procCd: string) => (await suggestHazards(reader, { procCd }, defaults, readConstruction)).items;
+  return Object.assign(suggest, {
+    batch: reader.firstTimeByProcess && ((procCds: string[]) => reader.firstTimeByProcess!(procCds, defaults))
+  });
 }
 
 export async function suggestHazards(
@@ -409,6 +413,15 @@ const LIBRARY_COLUMNS =
 const LINK_COLUMNS = "concept_id,link_kind,ref,ref2,weight";
 const IN_CHUNK = 200;
 const PAGE = 1000;
+const TAXONOMY_LIMIT = 1000;
+const MAX_BATCH_URL_BYTES = 6000;
+
+function inList(values: Iterable<string>): string {
+  // Only quote reserved characters, whitespace and empty values in PostgREST lists.
+  const quote = (value: string) => !value || /[,():"\\\s]/u.test(value)
+    ? `"${value.replace(/["\\]/gu, "\\$&")}"` : value;
+  return `in.(${Array.from(values, quote).join(",")})`;
+}
 
 function chunks<T>(values: T[], size: number): T[][] {
   const out: T[][] = [];
@@ -424,6 +437,45 @@ export function supabaseHazardSuggestionReader(typed: SupabaseClient): HazardSug
     if (error) throw new Error(`${table} 조회 실패: ${error.message}`);
     return (data ?? []) as T[];
   }
+  async function pages<T>(table: string, query: (from: number) => PromiseLike<{
+    data: unknown; error: { message: string } | null; count?: number | null
+  }>): Promise<T[]> {
+    const result: T[] = [];
+    let total: number | null = null;
+    for (;;) {
+      const { data, error, count } = await query(result.length);
+      if (error) throw new Error(`${table} 조회 실패: ${error.message}`);
+      const page = (data ?? []) as T[];
+      result.push(...page);
+      // 「*」 총수는 SDK 가 NaN 으로 준다 — 0 이상 유한 정수만 총수로 믿는다(PR G 2차 비평)
+      if (typeof count === "number" && Number.isInteger(count) && count >= 0) total ??= count;
+      if (total === null ? page.length < PAGE : result.length >= total) return result;
+      if (!page.length) throw new Error(`${table} 조회 실패: 총 행 수에 도달하기 전에 빈 페이지`);
+    }
+  }
+  function batchPages<T>(
+    table: string, columns: string, order: string, filters: Record<string, string>,
+    key: string, alternatives: string[]
+  ): Promise<T[]> {
+    const source = client.from(table);
+    const params = source.url.searchParams;
+    for (const [name, value] of Object.entries(filters)) params.set(name, value);
+    params.set("select", columns);
+    params.set("order", `${order}.asc`);
+    params.set("limit", String(PAGE));
+    // Reserve the widest offset so every continuation keeps the same filter.
+    params.set("offset", String(Number.MAX_SAFE_INTEGER));
+    for (const value of alternatives) {
+      params.set(key, value);
+      if (Buffer.byteLength(source.url.href) <= MAX_BATCH_URL_BYTES) break;
+      params.delete(key);
+    }
+    if (Buffer.byteLength(source.url.href) > MAX_BATCH_URL_BYTES) throw new Error(`${table} 조회 실패: URL 길이 초과`);
+    return pages<T>(table, from => {
+      params.set("offset", String(from));
+      return source.select(columns, from === 0 ? { count: "exact" } : {});
+    });
+  }
   // 한 번에 최대 1000행이라 id 순으로 끝까지 넘겨 읽는다
   async function allLinks(filter: LibraryLinkFilter, refs?: string[]): Promise<LibraryLinkRow[]> {
     const out: LibraryLinkRow[] = [];
@@ -437,6 +489,57 @@ export function supabaseHazardSuggestionReader(typed: SupabaseClient): HazardSug
     }
   }
   return {
+    firstTimeByProcess: async (procCds, defaults) => {
+      const groups = new Map<string, { directCount: number; taxonomy: TaxonomyRow[]; links: LibraryLinkRow[] }>(
+        procCds.map(code => [code, { directCount: 0, taxonomy: [], links: [] }])
+      );
+      const suggestions = new Map<string, HazardSuggestion[]>();
+      if (!groups.size) return suggestions;
+      const codes = inList(groups.keys());
+      const taxonomyTable = "safeclaw_hazard_taxonomy";
+      const candidates = await batchPages<TaxonomyRow>(taxonomyTable, TAXONOMY_COLUMNS, "id", {},
+        "or", [`(kras_proc_cd.${codes},batch.eq.${CONSTRUCTION_BATCH})`]);
+      const taxonomyProc = new Map<string, string>();
+      let constructionCount = 0;
+      for (const row of candidates) {
+        // The legacy batch limit counts all construction rows before matching parent_unit.
+        const construction = row.batch === CONSTRUCTION_BATCH && ++constructionCount <= TAXONOMY_LIMIT;
+        const proc = row.kras_proc_cd || (construction ? parentUnitProcCd(row) : null);
+        if (!proc) continue;
+        const group = groups.get(proc);
+        if (!group || (row.kras_proc_cd && ++group.directCount > TAXONOMY_LIMIT)) continue;
+        group.taxonomy.push(row);
+        taxonomyProc.set(row.id, proc);
+      }
+
+      // For large ID sets, narrow by kind/status and match IDs locally to keep the GET URL bounded.
+      const refs = inList([...groups.keys(), ...taxonomyProc.keys()]);
+      const linkTable = "safeclaw_hazard_library_links";
+      const links = await batchPages<LibraryLinkRow>(linkTable, LINK_COLUMNS, "id",
+        { link_kind: inList([...PROCESS_LINKS, "kras_std_factor", "taxonomy"]) },
+        "or", [`(ref.${refs},ref2.${codes})`, `(ref.${codes},ref2.${codes},link_kind.eq.taxonomy)`]);
+      const conceptIds = new Set<string>();
+      for (const link of links) {
+        const proc = link.link_kind === "taxonomy" ? taxonomyProc.get(link.ref)
+          : link.link_kind === "kras_std_factor" ? link.ref2 : link.ref;
+        const group = proc && groups.get(proc);
+        if (!group) continue;
+        group.links.push(link);
+        conceptIds.add(link.concept_id);
+      }
+      const libraryTable = "safeclaw_hazard_library";
+      const library = conceptIds.size ? await batchPages<HazardLibraryRow>(libraryTable, LIBRARY_COLUMNS, "concept_id",
+        { status: inList(VISIBLE_LIBRARY_STATUSES) }, "concept_id", [inList(conceptIds)]) : [];
+      const byId = new Map(library.map(row => [row.concept_id, row]));
+      for (const [proc, group] of groups) {
+        const ids = new Set(group.links.map(link => link.concept_id));
+        const rows = Array.from(ids, id => byId.get(id)).filter(row => row !== undefined);
+        suggestions.set(proc, mergeHazardSuggestions(rows, group.links, group.taxonomy, {
+          excludeNoncommercial: defaults.excludeNoncommercial !== false
+        }).items);
+      }
+      return suggestions;
+    },
     firstTimeKeywordCandidates: async (name) => {
       const filter = keywordFilter(name);
       if (!filter) return [];
@@ -485,13 +588,9 @@ export function supabaseHazardSuggestionReader(typed: SupabaseClient): HazardSug
       const industries = await rows<IndustryRow>(client.from("kras_industries").select("sclsf_cd,sclsf_nm,unit_cd").eq("sclsf_cd", source), "kras_industries");
       if (!industries.length) return undefined;
       const parents = [...new Set([source, ...industries.flatMap(row => row.unit_cd ? [row.unit_cd] : [])])];
-      const processes: ProcessRow[] = [];
-      for (let from = 0; ; from += PAGE) {
-        const page = await rows<ProcessRow>(client.from("kras_processes").select("parent_kind,parent_cd,proc_cd,name,seq")
-          .in("parent_cd", parents).order("id").range(from, from + PAGE - 1), "kras_processes");
-        processes.push(...page);
-        if (page.length < PAGE) break;
-      }
+      const processes = await pages<ProcessRow>("kras_processes", from => client.from("kras_processes")
+        .select("parent_kind,parent_cd,proc_cd,name,seq", from === 0 ? { count: "exact" } : {})
+        .in("parent_cd", parents).order("id").range(from, from + PAGE - 1));
       return krasIndustryDefinition(code, industries, processes);
     },
     industryProcesses: async (sclsfCd) => {
@@ -503,7 +602,7 @@ export function supabaseHazardSuggestionReader(typed: SupabaseClient): HazardSug
       if (filter.procCd !== undefined) q = q.eq("kras_proc_cd", filter.procCd);
       if (filter.sclsfCd !== undefined) q = q.eq("kras_sclsf_cd", filter.sclsfCd);
       if (filter.batch !== undefined) q = q.eq("batch", filter.batch);
-      return rows<TaxonomyRow>(q.order("id").limit(1000), "safeclaw_hazard_taxonomy");
+      return rows<TaxonomyRow>(q.order("id").limit(TAXONOMY_LIMIT), "safeclaw_hazard_taxonomy");
     }
   };
 }

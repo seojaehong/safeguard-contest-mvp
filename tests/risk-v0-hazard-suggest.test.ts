@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { handleGuestFirstTime } from "@/lib/risk-v0/first-time/guest";
+import { firstTimePreview } from "@/lib/risk-v0/first-time/assessment";
 
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import type { LedgerService } from "@/lib/risk-v0/ledger-service";
-import { hazardSuggestDefaultsFromEnv, parseHazardSuggestQuery, suggestHazards } from "@/lib/risk-v0/hazard-suggest";
+import { createFirstTimeSuggest, hazardSuggestDefaultsFromEnv, parseHazardSuggestQuery, suggestHazards, type HazardSuggestion, type HazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
+import { referenceServer } from "./helpers/hazard-reference-server";
 import { fakeHazardReader, libraryRow, link, taxonomyRow, type FakeHazardData } from "./helpers/hazard-taxonomy-fakes";
 
 /** 정렬·흡수 시험은 비상업 행(OIRA)까지 넣고 본다 — 서버가 명시적으로 허용한 내부 검토 설정 */
@@ -234,6 +237,156 @@ describe("위험요인 제안(suggestHazards) — 화면용 라이브러리", ()
 
   it("조건이 하나도 없으면 400", async () => {
     await expect(suggestHazards(fakeHazardReader({}), {})).rejects.toMatchObject({ status: 400, code: "BAD_INPUT" });
+  });
+});
+
+const twoJobs = ["T01061", "T01062"];
+
+function industry(codes: string[]) {
+  return { id: "90101", jobs: codes.map(id => ({ id, label: id, procCodes: [id] })) };
+}
+
+function guestResponse(reader: HazardSuggestionReader, action: string) {
+  return handleGuestFirstTime({
+    method: "POST", action, body: { answers: { business: "90101", jobs: twoJobs, presence: {} } }, clientKey: action
+  }, { enabled: true, allIndustries: true, hazards: { ...reader, firstTimeIndustry: async () => industry(twoJobs) } });
+}
+
+async function compareGuest(data: FakeHazardData, options?: Parameters<typeof referenceServer>[1]) {
+  const batch = referenceServer(data, options);
+  const legacy = { ...referenceServer(data, options).reader, firstTimeByProcess: undefined };
+  for (const action of ["preview", "draft"]) {
+    const expected = await guestResponse(legacy, action);
+    const actual = await guestResponse(batch.reader, action);
+    expect(expected.status).toBe(200);
+    expect(actual.status).toBe(expected.status);
+    expect(Buffer.from(JSON.stringify(actual.body))).toEqual(Buffer.from(JSON.stringify(expected.body)));
+  }
+  return batch;
+}
+
+describe("first-time batched reference queries", () => {
+  it.each(["direct", "construction"])("matches master responses at the 1001st %s taxonomy row", async mode => {
+    const taxonomy = Array.from({ length: 1001 }, (_, i) => taxonomyRow({
+      id: "A" + String(i).padStart(4, "0"), hazard: "분류",
+      batch: mode === "direct" ? "direct" : "phase2_construction",
+      kras_proc_cd: mode === "direct" ? twoJobs[0] : null,
+      target: { parent_unit: "건설 > " + (i === 1000 ? twoJobs[0] : "T99999") }
+    }));
+    // A second process still gets its own first direct row, even after the global construction cutoff.
+    taxonomy.push(taxonomyRow({ id: "Z", kras_proc_cd: twoJobs[1], hazard: "직접 분류" }));
+    const data = {
+      taxonomy: taxonomy.reverse(),
+      links: [link("C-LAST", "taxonomy", "A1000"), link("C-KEEP", "taxonomy", "Z")],
+      library: [libraryRow({ concept_id: "C-LAST", hazard: "상한 밖" }), libraryRow({ concept_id: "C-KEEP", hazard: "다른 공정" })]
+    };
+    const db = await compareGuest(data);
+    const items = await db.reader.firstTimeByProcess!(twoJobs, {});
+    expect(items.get(twoJobs[0])).toEqual([]);
+    expect(items.get(twoJobs[1])?.map(row => row.id)).toEqual(["C-KEEP"]);
+  });
+
+  it("keeps long encoded concept URLs under 6000 bytes and preserves shared and unrelated concepts", async () => {
+    const ids = Array.from({ length: 200 }, (_, i) => "C-" + "MATERIAL-HANDLING-".repeat(2) + i);
+    const data = {
+      links: [...ids.map((id, i) => link(id, "kras_process", twoJobs[i % 2])),
+        link(ids[0], "kras_std_factor", "factor", twoJobs[1], 0.7), link("C-OTHER", "kras_process", "T99999")],
+      library: [...ids, "C-OTHER"].map(id => libraryRow({ concept_id: id, hazard: id }))
+    };
+    const db = await compareGuest(data);
+    const library = db.requests.find(url => url.pathname.endsWith("/safeclaw_hazard_library"))!;
+    expect(library.searchParams.has("concept_id")).toBe(false);
+    const over = new URL(library);
+    over.searchParams.set("concept_id", "in.(" + ids.join(",") + ")");
+    expect(Buffer.byteLength(over.href)).toBeGreaterThan(6000);
+    expect(Math.max(...db.requests.map(url => Buffer.byteLength(url.href)))).toBeLessThanOrEqual(6000);
+  });
+
+  it.each([350, 700])("bounds ref/ref2 and taxonomy URLs in member preview with %i processes", async size => {
+    const codes = Array.from({ length: size }, (_, i) => "T" + String(i).padStart(5, "0"));
+    const data = {
+      taxonomy: [taxonomyRow({ id: "A", hazard: "분류", kras_proc_cd: codes[0] })],
+      links: [link("C-SHARED", "kras_process", codes[0]), link("C-SHARED", "kras_std_factor", "x", codes.at(-1)),
+        link("C-TAX", "taxonomy", "A"), link("C-OTHER", "kras_process", "T99999")],
+      library: ["C-SHARED", "C-TAX", "C-OTHER"].map(id => libraryRow({ concept_id: id, hazard: id }))
+    };
+    const db = referenceServer(data);
+    const preview = (reader: HazardSuggestionReader) => firstTimePreview({ suggest: createFirstTimeSuggest(reader),
+      answers: { business: "90101", jobs: codes }, readIndustry: async () => industry(codes) });
+    const expected = await preview({ ...referenceServer(data).reader, firstTimeByProcess: undefined });
+    expect(expected.rows).toHaveLength(3);
+    expect(JSON.stringify(await preview(db.reader))).toBe(JSON.stringify(expected));
+    expect(db.requests).toHaveLength(3);
+    expect(Math.max(...db.requests.map(url => Buffer.byteLength(url.href)))).toBeLessThanOrEqual(6000);
+    expect(db.requests[0].searchParams.has("or")).toBe(size === 350);
+    expect(db.requests[1].searchParams.has("or")).toBe(false);
+  }, 30_000);
+
+  it("quotes only reserved list values and preserves escaped quotes and backslashes", async () => {
+    const id = 'C,"(x)\\z';
+    const db = referenceServer({ links: [link(id, "kras_process", twoJobs[0])], library: [libraryRow({ concept_id: id, hazard: id })] });
+    const result = await db.reader.firstTimeByProcess!(twoJobs, {});
+    expect(result.get(twoJobs[0])?.map(row => row.id)).toEqual([id]);
+    expect(db.requests[1].searchParams.get("or")).toBe("(ref.in.(T01061,T01062),ref2.in.(T01061,T01062))");
+    expect(db.requests[2].searchParams.get("concept_id")).toBe('in.("C,\\"(x)\\\\z")');
+  });
+
+  function manyLinks(count: number) {
+    return {
+      links: Array.from({ length: count }, (_, i) => link(i === count - 1 ? "C-LAST" : "C-COMMON", "kras_std_factor", String(i), twoJobs[i % 2])),
+      library: ["C-COMMON", "C-LAST"].map(id => libraryRow({ concept_id: id, hazard: id }))
+    };
+  }
+
+  it("orders and reads every nonempty taxonomy, link and library page exactly once", async () => {
+    const ids = Array.from({ length: 1001 }, (_, i) => String(i).padStart(4, "0"));
+    const db = referenceServer({
+      taxonomy: ids.map((id, i) => taxonomyRow({ id, hazard: id, kras_proc_cd: twoJobs[i % 2] })),
+      links: ids.map(id => link(id, "taxonomy", id)),
+      library: ids.map(id => libraryRow({ concept_id: id, hazard: id }))
+    });
+    const result = await db.reader.firstTimeByProcess!(twoJobs, {});
+    for (const [index, code] of twoJobs.entries()) {
+      expect(result.get(code)?.map(item => item.id)).toEqual(ids.filter((_, i) => i % 2 === index));
+    }
+    expect(db.requests.map(url => [url.pathname.split("/").at(-1), ...["order", "offset", "limit"].map(k => url.searchParams.get(k))]))
+      .toEqual(["safeclaw_hazard_taxonomy", "safeclaw_hazard_library_links", "safeclaw_hazard_library"].flatMap(table =>
+        ["0", "1000"].map(offset => [table, table.endsWith("_library") ? "concept_id.asc" : "id.asc", offset, "1000"])));
+  });
+
+  it.each([
+    { count: 501, pageSize: 500, omitCount: false, offsets: [0, 500] },
+    { count: 1000, pageSize: 1000, omitCount: false, offsets: [0] },
+    { count: 1001, pageSize: 1000, omitCount: true, offsets: [0, 1000] }
+  ])("reads $count links with page size $pageSize and omitCount=$omitCount", async ({ count, offsets, ...options }) => {
+    const db = await compareGuest(manyLinks(count), options);
+    const links = db.requests.filter(url => url.pathname.endsWith("_links"));
+    expect(links.map(url => Number(url.searchParams.get("offset")))).toEqual([...offsets, ...offsets]);
+    const result = await db.reader.firstTimeByProcess!(twoJobs, {});
+    expect(result.get(twoJobs[(count - 1) % 2])?.map(r => r.id)).toContain("C-LAST");
+  });
+
+  it.each(["fail", "empty"] as const)("returns only the general error when continuation is %s", async continuation => {
+    const db = referenceServer(manyLinks(501), { pageSize: 500, continuation });
+    for (const action of ["preview", "draft"]) {
+      expect(await guestResponse(db.reader, action)).toEqual({ status: 500, body: {
+        ok: false, code: "INTERNAL", message: "위험요인 참고표를 읽지 못했어요. 다시 시도해 주세요."
+      } });
+    }
+    expect(db.requests.filter(url => url.searchParams.get("offset") === "500")).toHaveLength(2);
+    expect(db.requests.some(url => url.pathname.endsWith("/safeclaw_hazard_library"))).toBe(false);
+  });
+
+  it.each([3, 1000])("treats an unknown total (*) like a missing count — %s links answer 200 like master", async count => {
+    const db = await compareGuest(manyLinks(count), { unknownTotal: true });
+    const result = await db.reader.firstTimeByProcess!(twoJobs, {});
+    expect(result.get(twoJobs[(count - 1) % 2])?.map(r => r.id)).toContain("C-LAST");
+  });
+
+  it("calls the batch method with its reader as receiver", async () => {
+    const reader = { ...fakeHazardReader({}), result: new Map<string, HazardSuggestion[]>(),
+      async firstTimeByProcess() { return this.result; } };
+    expect(await createFirstTimeSuggest(reader).batch!(twoJobs)).toBe(reader.result);
   });
 });
 
