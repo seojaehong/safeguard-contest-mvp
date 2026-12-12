@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { chromium, type Browser, type Page } from "playwright";
 import { beforeAll, afterAll, beforeEach, afterEach, expect, it } from "vitest";
 import { SharingRecord } from "@/components/risk-finish/SharingForm";
+import { date, issue, ledgerFixture } from "./acceptance/helpers/launch-ux-d2-ledger";
 import { button, memberBundle, openCycle, today } from "./acceptance/helpers/launch-ux-d-page";
 
 it("shows KST issue times and selects the newest revision of a named file", () => {
@@ -20,6 +21,54 @@ beforeAll(async () => { assets = await memberBundle(); browser = await chromium.
 afterAll(async () => { await browser?.close(); });
 beforeEach(async () => { page = await browser.newPage({ acceptDownloads: true }); page.setDefaultTimeout(4000); });
 afterEach(async () => { await page?.close(); });
+
+it("reuses a lost-response request key, then records an identical walkthrough after reopening", async () => {
+  const f = ledgerFixture();
+  const scope = await f.seed();
+  await openCycle(page, assets, { selectedCycleId: scope.cycleId, connectLedger: p => f.connect(p) });
+  const toggle = page.locator("summary").filter({ hasText: "근로자 참여 기록하기" });
+  await toggle.click();
+  await page.getByRole("textbox", { name: /^(참석\s*)?역할/ }).fill("운전원");
+  await page.getByRole("spinbutton", { name: /^(참석\s*)?인원/ }).fill("3");
+  const save = button(page, "참여 기록 추가");
+  const path = "**/api/risk-v0/ledger/participation";
+  let originalKey: unknown;
+  await page.route(path, async route => {
+    const body = route.request().postDataJSON();
+    const response = await f.api("POST", "participation", body);
+    expect(response.status).toBe(201);
+    originalKey = body.requestId;
+    await route.abort();
+  }, { times: 1 });
+  await save.click();
+  await expect.poll(() => f.tables.participation.length).toBe(1);
+  await save.click();
+  await expect.poll(() => f.posts.filter(p => p.path === "participation").length).toBe(1);
+  expect(originalKey).toEqual(expect.stringMatching(/^[a-f0-9-]{36}$/));
+  expect(f.posts.find(p => p.path === "participation")?.body.requestId).toBe(originalKey);
+  expect(f.tables.participation).toHaveLength(1);
+  await toggle.click();
+  await toggle.click();
+  await save.click();
+  await expect.poll(() => f.tables.participation.length).toBe(2);
+  expect(f.posts.filter(p => p.path === "participation")[1].body.requestId).not.toBe(originalKey);
+}, 30_000);
+
+it("opens a previous handout and card in a fresh tab using only issuance history", async () => {
+  const f = ledgerFixture();
+  const scope = await f.seed();
+  const handout = await issue(f, scope, "education");
+  const card = await issue(f, scope, "tbm");
+  await openCycle(page, assets, { selectedCycleId: scope.cycleId, connectLedger: p => f.connect(p) });
+  await page.locator("summary").filter({ hasText: "교육 기록하기" }).click();
+  expect(await page.getByLabel("기록에 쓸 자료").inputValue()).toBe(handout);
+  await page.locator("summary").filter({ hasText: "작업 전 점검 기록" }).click();
+  await page.getByLabel("작업일", { exact: true }).last().fill(date);
+  expect(await page.getByLabel("사용한 카드").inputValue()).toBe(card);
+  const choices = await page.getByLabel("공유한 작업과 위험").locator("option").allTextContents();
+  expect(choices).toHaveLength(4);
+  expect(choices.join(" ")).not.toContain(f.tables.assessments[0].hazard_text);
+}, 30_000);
 
 it("removes the previous workbook link and retains the last format and KST time", async () => {
   await openCycle(page, assets, { uploaded: true });
