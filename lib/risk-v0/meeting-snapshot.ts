@@ -109,6 +109,41 @@ function toHazard(row: RiskV0Row, kind: string): HazardItem {
   return item;
 }
 
+const PRE_CELL_CHARS = 200;
+const PRE_EXTRA_BYTES = 500_000;
+
+function preCell(value: string): string {
+  const text = value.trim();
+  if (text.length <= PRE_CELL_CHARS) return text;
+  // Inspect only a prefix. A Unicode code point occupies at most two UTF-16 units.
+  const chars = Array.from(text.slice(0, 2 * (PRE_CELL_CHARS + 1)));
+  return chars.length > PRE_CELL_CHARS ? chars.slice(0, PRE_CELL_CHARS - 1).join("") + "…" : text;
+}
+
+function withPreFields(hazards: HazardItem[], rows: readonly RiskV0Row[]): HazardItem[] {
+  const enriched: HazardItem[] = [];
+  let extraBytes = 0;
+  for (const [index, hazard] of hazards.entries()) {
+    const row = rows[index];
+    const fields: Pick<HazardItem, "measures" | "owner" | "due"> = {};
+    const measure = hazard.measures ? "" : preCell(row.controlMeasure);
+    const owner = preCell(row.owner);
+    const due = preCell(row.due);
+    if (measure) fields.measures = { unclassified: measure };
+    if (owner) fields.owner = owner;
+    if (due) fields.due = due;
+    if (measure || owner || due) {
+      // Appending to a nonempty JSON object replaces the two braces with one comma.
+      extraBytes += Buffer.byteLength(JSON.stringify(fields), "utf8") - 1;
+      if (extraBytes > PRE_EXTRA_BYTES) return hazards;
+      enriched.push({ ...hazard, ...fields });
+    } else {
+      enriched.push(hazard);
+    }
+  }
+  return enriched;
+}
+
 function optional<K extends string>(key: K, value: string): Partial<Record<K, string>> {
   return value.trim() ? ({ [key]: value } as Record<K, string>) : {};
 }
@@ -209,5 +244,6 @@ export function buildMeetingSnapshot(input: MeetingSnapshotInput): MeetingSnapsh
   if (input.revision !== undefined) snapshot.revision = input.revision;
   if (input.author !== undefined) snapshot.author = input.author;
   if (input.kind === "final") Object.assign(snapshot, finalLists(input.rows));
+  if (input.kind === "pre") snapshot.hazards = withPreFields(snapshot.hazards, input.rows);
   return snapshot;
 }

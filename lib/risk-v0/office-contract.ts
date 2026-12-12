@@ -71,7 +71,9 @@ export interface HazardItem {
   cause: string;
   consequence: string;
   tags?: string[];
-  measures?: { technical?: string; education?: string; management?: string };
+  measures?: { technical?: string; education?: string; management?: string; unclassified?: string };
+  owner?: string;
+  due?: string;
   frequency?: number;
   severity?: number;
   grade?: string;
