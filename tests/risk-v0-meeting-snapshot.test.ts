@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
+import JSZip from "jszip";
 import { compareRevisions } from "@/lib/risk-v0/compare";
 import { MIXED_SCALE_ID, buildMeetingSnapshot, type MeetingSnapshotInput } from "@/lib/risk-v0/meeting-snapshot";
 import type { MeetingSnapshot } from "@/lib/risk-v0/office-contract";
@@ -55,6 +58,48 @@ function base(overrides: Partial<MeetingSnapshotInput> = {}): MeetingSnapshotInp
     ...overrides
   };
 }
+
+type DeckResult = {
+  ok: boolean; errors?: string[]; bytes: Uint8Array; slides: { code: string; no: number }[];
+};
+
+async function slideBodies(engine: string, snapshot: MeetingSnapshot, design?: "editorial") {
+  const entry = resolve(engine, "src/lib/office/pptx/meeting.ts");
+  const { makeMeetingPptx } = await import(/* @vite-ignore */ entry) as {
+    makeMeetingPptx: (snapshot: MeetingSnapshot, options: { design?: "editorial" }) => Promise<DeckResult>
+  };
+  const result = await makeMeetingPptx(snapshot, { design });
+  expect(result.ok, result.errors?.join(", ")).toBe(true);
+  const zip = await JSZip.loadAsync(result.bytes);
+  return Promise.all(result.slides.map(async ({ code, no }) => {
+    const xml = await zip.file(`ppt/slides/slide${no}.xml`)!.async("string");
+    return { code, text: [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/gu)].map(m => m[1]) };
+  }));
+}
+
+// Set D1_LEGACY_ENGINE_ROOT to a clean ca1c0791 checkout for the offline cross-repository gate.
+const legacyEngine = process.env.D1_LEGACY_ENGINE_ROOT;
+describe.runIf(legacyEngine)("pre PPTX engine compatibility", () => {
+  it.each([undefined, "editorial"] as const)("prints the master slide text on ca1c0791 and the new P9 cells on the updated engine (%s)", async design => {
+    const engine = resolve(legacyEngine!);
+    const git = ["-c", `safe.directory=${engine.replaceAll("\\", "/")}`, "-C", engine];
+    expect(execFileSync("git", [...git, "rev-parse", "HEAD"], { encoding: "utf8" }).trim())
+      .toBe("ca1c0791ec920411053cbe0b42dbd1b066f46844");
+    execFileSync("git", [...git, "diff", "--quiet", "HEAD", "--", "src/lib/office/pptx"]);
+    const hazard = row({ hazardId: "A" });
+    const master = buildMeetingSnapshot(base({ rows: [hazard] }));
+    const enriched = buildMeetingSnapshot(base({ rows: [{ ...hazard, controlMeasure: "덮개 설치", owner: "설비팀", due: "2026-12-31" }] }));
+    expect(enriched.hazards[0]).toMatchObject({ measures: { unclassified: "덮개 설치" }, owner: "설비팀", due: "2026-12-31" });
+    expect(enriched.questions).toEqual(master.questions);
+    const original = await slideBodies(engine, master, design);
+    expect(original.length).toBeGreaterThan(0);
+    expect(await slideBodies(engine, enriched, design)).toEqual(original);
+    const current = await slideBodies(process.env.D1_ENGINE_ROOT ?? "../llg-d1", enriched, design);
+    const p9 = current.filter(s => s.code === "P9").map(s => s.text.join(" "));
+    expect(p9.some(s => /합성 위험요인.*덮개 설치.*설비팀.*2026-12-31/u.test(s))).toBe(true);
+    expect(p9.some(s => s.includes("결정 필요 사항 없음"))).toBe(true);
+  }, 30_000);
+});
 
 /** 엔진 P8(meeting.ts 495~501행)이 스스로 수치 증감을 내는 쌍 — 같은 id · scaleId 일치 · 양쪽 숫자. */
 function engineNumericPairs(snapshot: MeetingSnapshot): string[] {
@@ -194,6 +239,55 @@ describe("buildMeetingSnapshot", () => {
     const snap = buildMeetingSnapshot(base({ kind: "final", status: { label: "확정", version: 1 }, rows }));
     expect(snap.actions).toEqual([]);
     expect(snap.deferred).toEqual([{ id: "X", hazard: "합성 위험요인", reason: "감소대책 미정" }]);
+  });
+
+  it("pre keeps the master question count for unchanged completed rows and trims current card fields", () => {
+    const completed = row({ hazardId: "A", acceptable: "acceptable", completedDate: "2026-12-01",
+      controlMeasure: "  덮개 설치 ", owner: " 설비팀 ", due: " 2026-12-31 " });
+    const blank = row({ hazardId: "B", controlMeasure: "  ", owner: "  ", due: " " });
+    const snap = buildMeetingSnapshot(base({ rows: [completed, blank], prevRows: [completed, blank] }));
+    expect(snap.questions).toEqual([]);
+    expect(snap.hazards[0]).toMatchObject({ kind: "unchanged", owner: "설비팀", due: "2026-12-31" });
+    expect(snap.hazards[0].measures).toEqual({ unclassified: "덮개 설치" });
+    for (const key of ["measures", "owner", "due"]) expect(snap.hazards[1]).not.toHaveProperty(key);
+    expect(snap.prior[0]).not.toHaveProperty("measures");
+  });
+
+  it("limits only the new cells to 200 code points including the ellipsis", () => {
+    const exact = "🙂".repeat(200);
+    const long = exact + "가";
+    const rows = [
+      row({ hazardId: "A", controlMeasure: long, owner: long, due: ` ${exact} ` }),
+      row({ hazardId: "B", controlMeasure: long, controlStage: "engineering", due: long })
+    ];
+    const snap = buildMeetingSnapshot(base({ rows, prevRows: rows }));
+    const shortened = "🙂".repeat(199) + "…";
+    expect(snap.hazards[0]).toMatchObject({ measures: { unclassified: shortened }, owner: shortened, due: exact });
+    expect(snap.hazards[1].measures).toEqual({ technical: long });
+    expect(snap.hazards[1].due).toBe(shortened);
+    expect(snap.prior[0].measure).toBe(long);
+  });
+
+  it("keeps all pre fields at +500,000 UTF-8 JSON bytes and restores master at +500,001", () => {
+    const limit = 500_000;
+    const detail = '한"\\🙂'.repeat(50);
+    const fields = { measures: { unclassified: detail }, owner: detail, due: detail };
+    const perRow = Buffer.byteLength(JSON.stringify(fields)) - 1;
+    const rows = Array.from({ length: Math.floor(limit / perRow) }, (_, i) =>
+      row({ hazardId: String(i), controlMeasure: detail, owner: detail, due: detail }));
+    let remaining = limit % perRow;
+    const overhead = Buffer.byteLength(',"owner":""');
+    while (remaining > 200 + overhead) {
+      rows.push(row({ hazardId: String(rows.length), owner: "a".repeat(180) }));
+      remaining -= 180 + overhead;
+    }
+    rows.push(row({ hazardId: "last", owner: "a".repeat(remaining - overhead) }));
+    const master = JSON.stringify(buildMeetingSnapshot(base({ rows: rows.map(r =>
+      ({ ...r, controlMeasure: "", owner: "", due: "" })) })));
+    const snapshot = () => JSON.stringify(buildMeetingSnapshot(base({ rows })));
+    expect(Buffer.byteLength(snapshot()) - Buffer.byteLength(master)).toBe(limit);
+    rows[rows.length - 1].owner += "a";
+    expect(snapshot()).toBe(master);
   });
 
   it("pre 이면 decisions·actions·deferred 키가 없다", () => {

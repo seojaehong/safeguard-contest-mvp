@@ -1,5 +1,6 @@
 // 회의자료 PPT 내려받기 — 원장 → 스냅숏 → 작업자 pptx.meeting → 산출물·서명 URL. 합성 값만 쓴다.
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
@@ -54,6 +55,32 @@ async function confirm(ctx: ReturnType<typeof setup>, cycleId: string) {
 type Uploaded = { kind: string; snapshot: { kind: string; site: string; cycle: string; status: { label: string; version?: number }; prior: { id: string; hazard: string }[]; hazards: { id: string; situation: string }[] } };
 
 describe("회의자료 PPT 내려받기(POST meeting-exports)", () => {
+  it.each(["final", "broadcast"] as const)("%s worker snapshot matches ee5c56f0 byte for byte", async kind => {
+    const ctx = setup();
+    const cycleId = await cycleWithRows(ctx, "이번 회차", ["끼임", "추락"]);
+    const [first, second] = ctx.ledger.tables.assessments;
+    first.acceptable = "unacceptable";
+    first.anchor_sha256 = "b".repeat(64);
+    first.anchor_sheet = "평가표";
+    first.anchor_row = 2;
+    const post = (path: string, body: Record<string, unknown>) =>
+      ctx.api(USER_A, "POST", path, { ...A, cycleId, ...body });
+    expect((await post("decisions", { meetingKind: "final", meetingOn: "2026-12-09", assessmentId: first.id,
+      status: "adopted", decision: "덮개 점검", basis: "현장 확인", confirmedByName: "합성 담당" })).status).toBe(201);
+    for (const [heldAt, participantCount] of [["2026-12-08", 4], ["2026-12-12", 0]] as const) {
+      expect((await post("participation", { method: "site_walkthrough", stage: "control_planning", heldAt,
+        participantRoles: "운전원", participantCount, workerRepParticipated: participantCount === 0 })).status).toBe(201);
+    }
+    await confirm(ctx, cycleId);
+    first.hazard_id = "11111111-0000-4000-8000-000000000001";
+    second.hazard_id = "22222222-0000-4000-8000-000000000002";
+    expect((await post("meeting-exports", { kind })).status).toBe(201);
+    const job = ctx.jobs.at(-1)!;
+    expect(job.op).toBe(kind === "broadcast" ? "pptx.broadcast" : "pptx.meeting");
+    const master = readFileSync(new URL(`./fixtures/meeting-ee5c56f0/${kind}.json`, import.meta.url));
+    expect(Buffer.from(JSON.stringify(job.args?.snapshot), "utf8")).toEqual(master);
+  });
+
   it("회의 전 검토안 — 이번 회차 행 + 전 회차 행, 입력 파일 없이 작업자 pptx.meeting, 산출물 meeting_pptx", async () => {
     const ctx = setup();
     const c1 = await cycleWithRows(ctx, "2026-10 정기", ["합성 추락", "합성 끼임"]);

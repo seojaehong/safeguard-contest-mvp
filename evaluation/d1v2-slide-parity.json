@@ -1,0 +1,57 @@
+{
+  "baseline": "ee5c56f0",
+  "fixture": "일반 확정 회차, 허용 불가 1행과 보류 1행, 별도 결정·조치·참석 없음",
+  "rowListsAndQuestionsEqual": true,
+  "slides": {
+    "B3": {
+      "sameText": false,
+      "textChanges": [
+        {
+          "before": [
+            "위험성평가 회의 결과 안내  ·  정기  ·  회의 2026-11-20"
+          ],
+          "after": [
+            "위험성평가 회의 결과 안내  ·  정기  ·  회의 미기재"
+          ]
+        }
+      ]
+    },
+    "B6": {
+      "sameText": false,
+      "textChanges": [
+        {
+          "before": [
+            "위험성평가 회의 결과 안내  ·  정기  ·  회의 2026-11-20"
+          ],
+          "after": [
+            "위험성평가 회의 결과 안내  ·  정기  ·  회의 미기재"
+          ]
+        }
+      ]
+    },
+    "F3": {
+      "sameText": true,
+      "textChanges": []
+    },
+    "F4": {
+      "sameText": true,
+      "textChanges": []
+    },
+    "F5": {
+      "sameText": true,
+      "textChanges": []
+    },
+    "F7": {
+      "sameText": true,
+      "textChanges": []
+    },
+    "P3": {
+      "sameText": true,
+      "textChanges": []
+    },
+    "P9": {
+      "sameText": true,
+      "textChanges": []
+    }
+  }
+}

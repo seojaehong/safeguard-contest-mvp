@@ -8,6 +8,7 @@
 
 | 규칙 | 막는 장치 | 근거 |
 |---|---|---|
+| 확정본·전파본 스냅숏은 ee5c56f0의 발행 바이트를 유지한다. 검토안의 이번 회차 미분류 대책·담당·기한은 칸당 200자로 제한하고, JSON 증가분이 500,000바이트를 넘으면 세 칸을 전 행에서 생략한다 | `tests/risk-v0-meeting-export.test.ts` · `tests/risk-v0-meeting-snapshot.test.ts`(두 발행본 전체 바이트, 검토안 상한, 구·신 엔진 본문) | D-1 4차 루프 정지 |
 | 처음 만들어요 분류는 공정별·건설 배치 전체별 id순 첫 1,000행을 사용한다. 배치 GET은 인코딩된 URL 6,000바이트 이내로 보내고, 총수가 있으면 마지막 행까지 읽는다 | `tests/risk-v0-hazard-suggest.test.ts`(단건 응답 바이트·실제 GET·후속 페이지 오류 대조) | PR G 2차 경계 시험 |
 | 공정이 비거나 업종과 무관한 업종은 KRAS 원본을 고치지 않고 industry-borrow 설정으로 다른 업종 공정을 빌린다 | `tests/risk-first-time-industry-catalog.test.ts` · `tests/first-time-industry-borrow-reader.test.ts`(운영 조회기) | 50106·50109 화물운수업, 10301 석회석광업 |
 | 사업자번호 조회 추천은 공단 코드 먼저(표준산업분류 10차·산재 코드 정확 일치), 업종명 낱말 맞추기는 하지 않는다(코드 없으면 글자 그대로 같은 이름만, 아니면 빈 추천) | `tests/first-time-industry-suggest.test.ts` · `tests/risk-v0-first-time-workplace.test.ts` · `tests/first-time-industry-ui.test.ts` | #181 음식점에 제조업을 추천한 사례 |
