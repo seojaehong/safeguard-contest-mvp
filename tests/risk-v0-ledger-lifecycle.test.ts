@@ -483,9 +483,9 @@ describe("B7 교육 실시 기록", () => {
     const issued = await ctx.api(USER_A, "POST", "meeting-exports", { ...scope, kind: "broadcast" });
     expect(issued.status).toBe(201);
     const artifactId = (issued.body.artifact as { id: string }).id;
-    const body = { ...scope, timing: "after", method: "posting", sharedAt: "2026-11-25", audience: "운반반", audienceCount: 3, artifactId };
+    const body = { ...scope, timing: "after", method: "posting", sharedAt: "2026-11-25", audience: "운반반", audienceCount: 3, artifactId, requestId: randomUUID() };
     const send = (record: Record<string, unknown>) => ctx.api(USER_A, "POST", "sharing", record);
-    const responses = await Promise.all([send(body), send(body), send({ ...body, sharedAt: "2026-11-26" }), send({ ...body, audience: "조립반" })]);
+    const responses = await Promise.all([send(body), send(body), send({ ...body, requestId: randomUUID(), sharedAt: "2026-11-26" }), send({ ...body, requestId: randomUUID(), audience: "조립반" })]);
     expect(responses.map(r => r.status)).toEqual([201, 201, 201, 201]);
     expect(responses[0].body.sharing).toEqual(responses[1].body.sharing);
     const amended = await send({ ...body, sharedAt: "2026-11-24T16:03:00Z", audienceCount: 5, evidenceRefs: ["두 번째 입력"] });

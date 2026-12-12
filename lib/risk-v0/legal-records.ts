@@ -174,7 +174,7 @@ export function parseSharing(body: Record<string, unknown>, educationRecord = fa
     note = `교육자 역할 · ${role}`;
     if (!audienceCount) errors.push({ field: "audienceCount", message: "교육을 받은 인원을 1명 이상 적어 주세요." });
     if (typeof body.materialId === "string" && body.materialId.trim()) evidence.push(`사용 교안 · ${body.materialId.trim()}`);
-    else errors.push({ field: "materialId", message: "이 회차에서 받은 교육 교안을 골라 주세요." });
+    else if (body.materialId != null && typeof body.materialId !== "string") errors.push({ field: "materialId", message: "교육 교안을 다시 골라 주세요." });
   }
   if (body.artifactId !== undefined) {
     if (body.timing !== "after" || body.method === "safety_education" || typeof body.artifactId !== "string" || !body.artifactId.trim())

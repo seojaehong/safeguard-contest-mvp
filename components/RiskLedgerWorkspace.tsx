@@ -19,7 +19,7 @@ import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-clie
 import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
 
 import { useMaterialReceipts } from "./risk-finish/useMaterialReceipts";
-import { SharingRecord, type SharingInput } from "./risk-finish/SharingForm";
+import { SharingRecord, issueTime, type MaterialReceipt, type SharingInput } from "./risk-finish/SharingForm";
 import { RiskTbmJournal, type CardRisk } from "./RiskTbmJournal";
 import { RiskAfterDownload } from "./RiskAfterDownload";
 import type { IndustryOption } from "@/lib/risk-v0/first-time/industry-search";
@@ -100,6 +100,17 @@ const MEETING_KINDS = [
 
 const labelOf = (list: readonly { key: string; label: string }[], key: string) => list.find((x) => x.key === key)?.label ?? "기타";
 // 저장된 시각(UTC)을 KST 날짜로 보인다 — 날짜만 넣은 값은 KST 0시로 저장된다
+function explainPreservedCell(reason: string) {
+  if (reason.includes("수식 칸")) return "계산식이 들어 있는 칸이라 그대로 둬요.";
+  const merged = /병합 칸\(([^)]+)\)/u.exec(reason);
+  if (merged) return `${merged[1]}과 합쳐진 칸이라 그대로 둬요.`;
+  const option = /「([^」]+)」/u.exec(reason);
+  if (option) return `원래 서식에 ‘${option[1]}’을 표시할 곳이 없어 그대로 둬요.`;
+  if (reason.includes("등급")) return "숫자와 등급이 함께 적혀 있어요. 등급을 확인할 수 없어 그대로 둬요.";
+  if (reason.includes("값이 비어")) return "한 칸에 합쳐 적는 값 중 비어 있는 값이 있어 그대로 둬요.";
+  return "원래 값을 그대로 둬요. 내려받은 파일에서 확인해 주세요.";
+}
+
 const kstToday = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 // 회차 첫 점검의 남은 확인 수(「처음 N곳 → 지금 M곳」의 N) — 이 브라우저에만 남긴다(서버 칸은 결정 필요: 명세 8절 2번). 읽기·쓰기 실패는 무시
 // 261128 결과 화면부터 카드 수(반복 묶음은 한 장, result-view.remainingOf)로 센다 — 뜻이 바뀌어 키를 바꿨다(예전 건수와 섞이지 않게)
@@ -223,7 +234,13 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   const [userId, setUserId] = useState("");
   const { receipts, items: issuedMaterials, remember } = useMaterialReceipts(userId, scope?.organizationId, scope?.siteId, cycleId);
   const recordRequest = useRef(false);
-  const [receivedExcel, setReceivedExcel] = useState(false);
+  const [lastExcel, setLastExcel] = useState("");
+  const [recordMaterials, setRecordMaterials] = useState<(MaterialReceipt & { kind: "broadcast" | "education" })[]>([]);
+  const [sharingOpening, setSharingOpening] = useState(0);
+  const [educationOpening, setEducationOpening] = useState(0);
+  const participationKey = useRef("");
+  const savedParticipationKey = useRef("");
+  const newParticipation = () => { participationKey.current = crypto.randomUUID(); };
   const savedParticipation = useRef("");
   const participantPanel = useRef<HTMLDetailsElement>(null);
   const [eduCourse, setEduCourse] = useState<"regular" | "hire" | "change">("regular");
@@ -472,7 +489,9 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   function resetResult() {
     setQuality(null);
     setDownload(null);
-    setReceivedExcel(false);
+    setLastExcel("");
+    setRecordMaterials([]);
+    newParticipation();
     savedParticipation.current = "";
     setExportReview(null);
     setMeetingDownload(null);
@@ -554,7 +573,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     const [qual, act, rec, dec] = await Promise.all([
       call<Quality>("GET", "quality", undefined, q),
       call<{ actions: ActionItem[] }>("GET", "actions", undefined, q),
-      call<{ participation: ParticipationItem[]; sharing: SharingItem[]; tbmCards: TbmCard[] }>("GET", "records", undefined, q),
+      call<{ participation: ParticipationItem[]; sharing: SharingItem[]; tbmCards: TbmCard[]; materials?: typeof recordMaterials }>("GET", "records", undefined, q),
       call<{ decisions: DecisionItem[] }>("GET", "decisions", undefined, q)
     ]);
     acceptQuality(id, qual);
@@ -563,6 +582,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     setParticipation(rec.participation);
     setSharing(rec.sharing);
     setTbmCards(rec.tbmCards);
+    setRecordMaterials(rec.materials ?? []);
     return qual;
   }
 
@@ -586,9 +606,11 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
 
   async function saveParticipation() {
     if (!scope || !cycleId) return;
+    if (!participationKey.current) newParticipation();
     const rep = partDraft.workerRepParticipated;
-    await call("POST", "participation", { ...scope, cycleId, ...partDraft, participantCount: Number(partDraft.participantCount), workerRepParticipated: rep === "" ? null : rep === "true", workerRepRequested: partDraft.workerRepRequested || null });
+    await call("POST", "participation", { ...scope, cycleId, requestId: participationKey.current, ...partDraft, participantCount: Number(partDraft.participantCount), workerRepParticipated: rep === "" ? null : rep === "true", workerRepRequested: partDraft.workerRepRequested || null });
     savedParticipation.current = JSON.stringify(partDraft);
+    savedParticipationKey.current = participationKey.current;
     // 참여 인원 「수」만(이름·직책 없음)
     sendUsage(scope, "participation", { personCount: Number(partDraft.participantCount) || 0, cycleId });
     await refreshLifecycle();
@@ -602,14 +624,15 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   }
 
   async function addSharing(input: SharingInput) {
-    if (!scope || !cycleId || recordRequest.current) return;
+    if (!scope || !cycleId || recordRequest.current) return false;
     recordRequest.current = true;
     try {
-      await run("sharing", async () => {
+      return Boolean(await run("sharing", async () => {
         await call("POST", "sharing", { ...scope, cycleId, ...input });
         sendUsage(scope, "share", { personCount: input.audienceCount ?? undefined, cycleId });
         await refreshLifecycle();
-      });
+        return true;
+      }));
     } finally {
       recordRequest.current = false;
     }
@@ -839,7 +862,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
       const data = await call<{ download: ExportDownload; artifact: { edition: string } }>("POST", "standard-exports", { ...scope, cycleId, siteName });
       sendUsage(scope, "export", { rowCount: assessments.length, cycleId });
       const startedDownload = openExport(setDownload, data.download, `기본 서식 · 위험 ${assessments.length}개 · ${data.artifact.edition}`, requestedAt);
-      if (startedDownload) setReceivedExcel(true);
+      if (startedDownload) setLastExcel(`기본 서식 · ${issueTime(new Date().toISOString())}`);
     });
   }
 
@@ -855,7 +878,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
       const first = clock.current.firstResult();
       if (first) sendUsage(scope, "first_result", first);
       const startedDownload = openExport(setDownload, data.download, `바뀐 칸 ${c.updatedCells} · ID ${c.idCells}개(${data.plan.idColumn}열) · 새 행 ${c.newRows} · 평가표에 없는 행 표시 ${c.missingMarked} · 충돌 ${data.plan.conflicts.length}`, requestedAt);
-      if (startedDownload) setReceivedExcel(true);
+      if (startedDownload) setLastExcel(`같은 서식 · ${issueTime(new Date().toISOString())}`);
     });
   }
 
@@ -870,10 +893,10 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
         if (participantPanel.current) participantPanel.current.open = true;
         throw new Error("입력한 참석 정보를 먼저 저장해 주세요. 저장한 내용으로 회의자료를 만들어요.");
       }
-      const data = await call<{ download: ExportDownload; artifact: { id: string }; slides?: unknown[]; overflowEstimates?: unknown[] }>("POST", "meeting-exports", { ...scope, cycleId, kind, siteName });
+      const data = await call<{ download: ExportDownload; artifact: { id: string; issued_at?: string }; slides?: unknown[]; overflowEstimates?: unknown[] }>("POST", "meeting-exports", { ...scope, cycleId, kind, siteName });
       const label = kind === "pre" ? "회의 전 검토안" : kind === "final" ? "회의 후 확정본" : "회의 결과 전파본";
       if (openExport(setMeetingDownload, data.download, label, requestedAt)) {
-        remember(kind, { id: data.artifact.id, fileName: data.download.fileName, date: kstToday() });
+        remember(kind, { id: data.artifact.id, issuedAt: data.artifact.issued_at ?? new Date().toISOString(), fileName: data.download.fileName, date: kstToday() });
         if (kind !== "broadcast" && !partDraft.note && !savedParticipation.current) setPartDraft(draft => ({ ...draft, note: data.download.fileName }));
       }
     });
@@ -899,9 +922,9 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     await run("education", async () => {
       const requestedAt = Date.now();
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
-      const data = await call<{ artifact: { id: string }; download: ExportDownload; slides: unknown[]; omitted: string[]; overflowEstimates: unknown[] }>("POST", "education-exports", { ...scope, cycleId, educationDate: educationDate, course: eduCourse, siteName });
+      const data = await call<{ artifact: { id: string; issued_at?: string }; download: ExportDownload; slides: unknown[]; omitted: string[]; overflowEstimates: unknown[] }>("POST", "education-exports", { ...scope, cycleId, educationDate: educationDate, course: eduCourse, siteName });
       if (openExport(setMeetingDownload, data.download, "교육 교안", requestedAt)) {
-        remember("education", { id: data.artifact.id, fileName: data.download.fileName, date: educationDate, course: eduCourse });
+        remember("education", { id: data.artifact.id, issuedAt: data.artifact.issued_at ?? new Date().toISOString(), fileName: data.download.fileName, date: educationDate, course: eduCourse });
       }
     });
   }
@@ -1018,8 +1041,20 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     return quality?.findings.filter(item => item.ruleId.startsWith(prefix)).map(item =>
       <p key={item.ruleId + item.message} className={styles.muted}>{finishFindingText(item.message)}</p>);
   }
+  const busyHint = busy ? "finish-busy" : undefined;
+  function materialsFor(kind: "education" | "broadcast") {
+    const local = issuedMaterials.filter(item => item.kind === kind);
+    const issued = recordMaterials.filter(item => item.kind === kind);
+    const merged = new Map(issued.map(item => [item.id, item as MaterialReceipt]));
+    for (const item of local) merged.set(item.id, { ...item, issuedAt: merged.get(item.id)?.issuedAt ?? item.issuedAt });
+    return [...merged.values()];
+  }
+
   function recordHistory(records: SharingItem[]) {
-    return records.map(item => <p key={item.id}>{kstDate(item.shared_at)} · {labelOf(SHARING_METHODS, item.method)} · {labelOf(SHARING_TIMINGS, item.timing)} · {item.audience} {item.audience_count != null && item.audience_count + "명"} {item.method_detail} {item.note} {item.for_new_or_changed_workers && "새로 오거나 작업이 바뀐 사람에게 공유했어요"} {item.evidence_refs?.filter(ref => !/^사용 (?:교안 · |전파본 · |카드 )/u.test(ref)).join(", ")}</p>);
+    return records.map(item => <p key={item.id}>{kstDate(item.shared_at)} · {labelOf(SHARING_METHODS, item.method)} · {labelOf(SHARING_TIMINGS, item.timing)} · {item.audience} {item.audience_count != null && item.audience_count + "명"} {item.method_detail} {item.note} {item.for_new_or_changed_workers && "새로 오거나 작업이 바뀐 사람에게 공유했어요"} {item.evidence_refs?.map(ref => {
+      const linked = recordMaterials.find(material => ref === `사용 교안 · ${material.id}` || ref === `사용 전파본 · ${material.id}`);
+      return linked ? linked.fileName : ref;
+    }).join(", ")}</p>);
   }
 
   return (
@@ -1458,14 +1493,20 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                   <h2 tabIndex={-1} ref={activeStep === "finish" ? stepHeading : undefined}>평가표가 준비됐어요</h2>
                 </div>
                 <div className={styles.bar}>
-                  {bindings.length > 0 && <label className={styles.field}>엑셀 서식<select value={format} onChange={e => setFormat(e.target.value === "standard" ? "standard" : "source")}>
+                  {bindings.length > 0 && <label className={styles.field}>엑셀 서식<select value={format} disabled={Boolean(busy)} onChange={e => {
+                    setFormat(e.target.value === "standard" ? "standard" : "source");
+                    setDownload(null);
+                  }}>
                     <option value="source">같은 서식</option><option value="standard">기본 서식</option>
                   </select></label>}
                   <button type="button" className={styles.finishPrimary} data-testid={useSource ? undefined : "standard-export"}
-                    disabled={!hasRows || Boolean(busy) || (useSource && !exportReview)} onClick={useSource ? exportWorkbook : exportStandard}>
+                    aria-describedby={!hasRows || (useSource && !exportReview) ? "excel-hint" : busyHint} disabled={!hasRows || Boolean(busy) || (useSource && !exportReview)} onClick={useSource ? exportWorkbook : exportStandard}>
                     {busy === "standard-export" || busy === "export" ? "만드는 중…" : "엑셀 받기"}
                   </button>
+                  {busy && <span className={styles.srOnly} id="finish-busy">앞선 요청을 처리하고 있어요.</span>}
                   {download && renderRetry(download, "엑셀 다시 받기", setDownload)}
+                  {(!hasRows || (useSource && !exportReview)) && <p id="excel-hint">{!hasRows ? "평가 행을 먼저 추가해 주세요." : "원본과 바뀐 칸을 먼저 확인해요."}</p>}
+                  {lastExcel && <p>마지막으로 받은 파일 · {lastExcel} (한국 시각)</p>}
                 </div>
                 {useSource && Boolean(exportReview?.conflicts.length) && <p className={styles.finishConflict}>
                   원본에서 바꿀 수 없는 칸이 있어요. <a href="#finish-changes">변경 내용 보기</a>
@@ -1486,13 +1527,13 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                   <article>
                     <div className={styles.finishRowHead}><h4>근로자 참여</h4>{badge(done[0], Boolean(receipts.pre || receipts.final))}</div>
                     <div className={styles.bar}>
-                      <button type="button" disabled={Boolean(busy)} onClick={() => exportMeeting("pre")}>회의 전 검토안 PPT 받기</button>
-                      <button type="button" disabled={Boolean(busy) || !confirmed} onClick={() => exportMeeting("final")}>회의 후 확정본 받기</button>
+                      <button type="button" aria-describedby={busyHint} disabled={Boolean(busy)} onClick={() => exportMeeting("pre")}>회의 전 검토안 PPT 받기</button>
+                      <button type="button" aria-describedby={!confirmed ? "final-hint" : busyHint} disabled={Boolean(busy) || !confirmed} onClick={() => exportMeeting("final")}>회의 후 확정본 받기</button>
                     </div>
-                    {!confirmed && <p>평가를 확정하면 받을 수 있어요</p>}
+                    {!confirmed && <p id="final-hint">평가를 확정하면 받을 수 있어요</p>}
                     {recordTrace("participation")}
                     {recordWarnings("RQ-P")}
-                    <details ref={participantPanel}><summary>근로자 참여 기록하기</summary>
+                    <details ref={participantPanel} onChangeCapture={() => { if (participationKey.current === savedParticipationKey.current) newParticipation(); }} onToggle={e => { if (e.target === e.currentTarget && e.currentTarget.open) newParticipation(); }}><summary>근로자 참여 기록하기</summary>
                       <p>참석한 사람의 역할과 인원만 적어 주세요.</p>
                 <div className={styles.bar}>
                   <label className={styles.field}>
@@ -1524,21 +1565,22 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                     </select>
                   </label>
                   {partDraft.method === "other" ? <label className={styles.field}><span>참여 방법 설명</span><input value={partDraft.methodDetail} onChange={(e) => setPartDraft({ ...partDraft, methodDetail: e.target.value })} /></label> : null}
-                  <details><summary>증빙 위치 바꾸기</summary><label className={styles.field}><span>참여 증빙 위치(회의록 등)</span><input value={partDraft.note} maxLength={2000} onChange={(e) => setPartDraft({ ...partDraft, note: e.target.value })} /></label></details>
-                  <button type="button" onClick={addParticipation} disabled={!partDraft.heldAt || partDraft.participantCount === "" || Boolean(busy)}>참여 기록 추가</button>
+                  <details><summary aria-label="근로자 참여 기록 증빙 위치 바꾸기">증빙 위치 바꾸기</summary><label className={styles.field}><span>참여 증빙 위치(회의록 등)</span><input value={partDraft.note} maxLength={2000} onChange={(e) => setPartDraft({ ...partDraft, note: e.target.value })} /></label></details>
+                  <button type="button" onClick={addParticipation} aria-describedby="part-save-hint" disabled={!partDraft.heldAt || partDraft.participantCount === "" || Boolean(busy)}>참여 기록 추가</button>
                 </div>
+                      <p id="part-save-hint">참여한 날과 인원을 적은 뒤 저장해 주세요. 다른 참여를 기록하려면 입력란을 닫았다가 다시 열어 주세요.</p>
                       {participation.map(p => <p key={p.id}>{kstDate(p.held_at)} · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {p.participant_roles} {p.participant_count}명 {p.note}</p>)}
                     </details>
                   </article>
                   <article>
                     <div className={styles.finishRowHead}><h4>결과 공유</h4>{badge(done[1], Boolean(receipts.broadcast))}</div>
-                    <button type="button" disabled={Boolean(busy) || !confirmed} onClick={() => exportMeeting("broadcast")}>회의 결과 전파본 받기</button>
-                    {!confirmed && <p>전파본은 평가를 확정한 뒤에 받을 수 있어요.</p>}
+                    <button type="button" aria-describedby={!confirmed ? "broadcast-hint" : busyHint} disabled={Boolean(busy) || !confirmed} onClick={() => exportMeeting("broadcast")}>회의 결과 전파본 받기</button>
+                    {!confirmed && <p id="broadcast-hint">전파본은 평가를 확정한 뒤에 받을 수 있어요.</p>}
                     {recordTrace("sharing")}
                     {recordWarnings("RQ-S")}
-                    <details key={receipts.broadcast?.id ?? "manual"} open={receipts.broadcast ? true : undefined}>
+                    <details key={receipts.broadcast?.id ?? "manual"} open={receipts.broadcast ? true : undefined} onToggle={e => { if (e.target === e.currentTarget && e.currentTarget.open) setSharingOpening(n => n + 1); }}>
                       <summary>결과 공유 기록하기</summary>
-                      <SharingRecord materials={issuedMaterials.filter(item => item.kind === "broadcast")} today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
+                      <SharingRecord key={sharingOpening} materials={materialsFor("broadcast")} today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
                       {recordHistory(shared)}
                     </details>
                   </article>
@@ -1549,16 +1591,18 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                         {Object.entries(COURSE_LABEL).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
                       </select></label>
                       <label className={styles.field}>교안에 넣을 날짜<input type="date" value={educationDate} onChange={e => setEducationDate(e.target.value)} /></label>
-                      <button type="button" disabled={Boolean(busy) || !educationDate} onClick={exportEducation}>교육 교안 PPT 받기</button>
+                      <button type="button" aria-describedby={!educationDate ? "edu-hint" : busyHint} disabled={Boolean(busy) || !educationDate} onClick={exportEducation}>교육 교안 PPT 받기</button>
+                      {!educationDate && <p id="edu-hint">교안에 넣을 날짜를 골라 주세요.</p>}
                     </div>
-                    <details key={receipts.education?.id ?? "education"} open={receipts.education ? true : undefined}>
+                    <details key={receipts.education?.id ?? "education"} open={receipts.education ? true : undefined} onToggle={e => { if (e.target === e.currentTarget && e.currentTarget.open) setEducationOpening(n => n + 1); }}>
                       <summary>교육 기록하기</summary>
-                      <SharingRecord materials={issuedMaterials.filter(item => item.kind === "education")} education today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
+                      <SharingRecord key={educationOpening} materials={materialsFor("education")} education today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
                       {recordHistory(educated)}
                     </details>
                     <div className={styles.bar}>
                       <label className={styles.field}>작업일<input type="date" value={tbmDate} onChange={e => setTbmDate(e.target.value)} /></label>
-                      <button type="button" disabled={Boolean(busy) || !tbmDate} onClick={exportTbm}>작업 전 점검(TBM) 자료 받기</button>
+                      <button type="button" aria-describedby={!tbmDate ? "card-hint" : busyHint} disabled={Boolean(busy) || !tbmDate} onClick={exportTbm}>작업 전 점검(TBM) 자료 받기</button>
+                      {!tbmDate && <p id="card-hint">작업일을 골라 주세요.</p>}
                     </div>
                 <RiskTbmJournal key={receipts.tbm?.id ?? cycle.id} received={receipts.tbm} rows={assessments} cards={tbmCards.map(card => ({ ...card, ...issuedMaterials.find(item => item.kind === "tbm" && item.id === card.id) }))} records={sharing} today={kstToday()} busy={Boolean(busy)}
                   onSave={async (entry) => {
@@ -1579,9 +1623,9 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
             {bindings.length ? <section id="finish-changes" className={styles.block}>
               <h3>내려받기 전 변경 확인</h3>
               {exportReview ? <>
-                <p>{exportReview.sheet} · 수정 {exportReview.counts.updatedCells}칸 · 새 행 {exportReview.counts.newRows}개 · 충돌 {exportReview.conflicts.length}칸 · 관리 번호 {exportReview.idColumn}열</p>
+                <p>{exportReview.sheet}에서 {exportReview.counts.updatedCells}칸을 바꾸고 새 행 {exportReview.counts.newRows}개를 추가해요. 원래대로 두는 칸은 {exportReview.conflicts.length}개예요. {exportReview.idColumn}열에는 다음에 같은 위험요인을 찾는 번호를 넣어요.</p>
                 <ul>{exportReview.changes.map((change) => <li key={change.cell}>{change.cell} · {cellText(change.before) || "(빈칸)"} → {cellText(change.after) || "(빈칸)"}</li>)}</ul>
-                <ul>{exportReview.conflicts.map((item) => <li key={item.col + item.row}>{item.col}{item.row} · {item.reason}</li>)}</ul>
+                <ul>{exportReview.conflicts.map((item) => <li key={item.col + item.row}>{item.col}{item.row}은 {explainPreservedCell(item.reason)}</li>)}</ul>
               </> : previewError ? <p role="alert">{previewError} <button type="button" onClick={() => setPreviewAttempt((attempt) => attempt + 1)}>다시 확인</button></p> : <p>원본과 바뀐 칸을 확인하고 있어요.</p>}
             </section> : null}
               <details className={styles.finishConfirm}>
@@ -1605,10 +1649,11 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                     <textarea value={overrideReason} onChange={e => setOverrideReason(e.target.value)} />
                   </label>}
                   {(!required || (showReason && quality?.policy === "reason")) && <button className={styles.finishPrimary} type="button" onClick={confirmCycle}
-                    disabled={!quality || !completedOn || !confirmName.trim() || Boolean(busy) || (required > 0 && !overrideReason.trim())}>평가 확정하기</button>}
+                    aria-describedby={busyHint ?? "confirm-hint"} disabled={!quality || !completedOn || !confirmName.trim() || Boolean(busy) || (required > 0 && !overrideReason.trim())}>평가 확정하기</button>}
+                  <p id="confirm-hint">점검 결과를 확인하고 완료일과 확정한 사람을 적어 주세요.{showReason && " 남은 항목이 있으면 사유도 적어 주세요."}</p>
                 </>}
               </details>
-              {receivedExcel && <RiskAfterDownload onEvent={(event, payload) => sendUsage(scope, event, { ...payload, cycleId })} />}
+              {lastExcel && <RiskAfterDownload onEvent={(event, payload) => sendUsage(scope, event, { ...payload, cycleId })} />}
             </section>}
           </div>
         </div>

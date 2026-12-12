@@ -2,7 +2,8 @@
 // 가짜 「파일」 = JSON({sheets, extracts}). 작업자 fill 은 칸 값을 그 JSON 에 적어 새 「파일」로 올린다.
 import { createHash, randomUUID } from "node:crypto";
 import type { LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
-import type { ActionEventRow, ActionRow, ArtifactRow, AssessmentRow, BindingRow, CycleRow, DecisionRow, LedgerStore, ParticipationRow, ScaleRow, Scope, SharingRow, SourceFileRow } from "@/lib/risk-v0/ledger-store";
+import type { TbmSnapshot } from "@/lib/risk-v0/tbm-snapshot";
+import type { RecordArtifact, ActionEventRow, ActionRow, ArtifactRow, AssessmentRow, BindingRow, CycleRow, DecisionRow, LedgerStore, ParticipationRow, ScaleRow, Scope, SharingRow, SourceFileRow } from "@/lib/risk-v0/ledger-store";
 import { LedgerStoreError } from "@/lib/risk-v0/ledger-store";
 import type { ExtractXlsxRowsResult, FillCell, FillRows, XlsxSheetInfo } from "@/lib/risk-v0/office-contract";
 import type { MemoryRiskFileStore } from "@/lib/risk-v0/file-store";
@@ -129,13 +130,16 @@ export function fakeWorker(mem: MemoryRiskFileStore, log: OfficeJobRequest[] = [
       };
     }
     if (request.op === "pptx.tbm") {
+      const snapshot = request.args?.snapshot as TbmSnapshot;
+      const picks = snapshot.tasks.map(task => ({ taskId: task.id,
+        shown: task.hazards.slice(0, 3).map(hazard => hazard.id), omitted: task.hazards.slice(3).map(hazard => hazard.id) }));
       // 덱 대신 받은 스냅숏을 그대로 올린다(시험이 내용을 읽을 수 있게)
       const out = new TextEncoder().encode(JSON.stringify({ snapshot: request.args?.snapshot }));
       mem.put(request.outputUrl!, out);
       return {
         ok: true,
         op: request.op,
-        data: { slides: [{ no: 1, code: "T1", title: "작업", anchors: [] }], picks: [], overflowEstimates: [] } as T,
+        data: { slides: [{ no: 1, code: "T1", title: "작업", anchors: [] }], picks, overflowEstimates: [] } as T,
         warnings: [],
         output: { sha256: sha(out), bytes: out.length, contentType: "application/vnd.openxmlformats-officedocument.presentationml.presentation" },
         meta
@@ -297,9 +301,8 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
       hazards.push(...ids.map((id) => ({ id, organization_id: scope.organizationId, site_id: scope.siteId })));
       return ids;
     },
-    async listTbmCards(scope, cycleId) {
-      return artifacts.filter(inScope(scope)).filter((a) => a.cycle_id === cycleId && a.template_id === "tbm")
-        .map(({ id, edition, issued_at }) => ({ id, edition, issued_at }));
+    async listRecordArtifacts(scope, cycleId) {
+      return artifacts.filter(inScope(scope)).filter((a) => a.cycle_id === cycleId && ["tbm", "education", "broadcast"].includes(a.template_id ?? "")) as RecordArtifact[];
     },
     async insertArtifact(scope, row) {
       const artifact = { ...row, organization_id: scope.organizationId, site_id: scope.siteId, issued_at: now() } as unknown as ArtifactRow & { template_id: string | null };
@@ -375,8 +378,15 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
       sharing.push(out);
       return out;
     },
-    async hasIssuedArtifact(scope, cycleId, id, template) {
-      return artifacts.some(a => inScope(scope)(a) && a.cycle_id === cycleId && a.id === id && a.template_id === template);
+    async getParticipation(scope, cycleId, id) {
+      return participation.find(r => inScope(scope)(r) && r.cycle_id === cycleId && r.id === id) ?? null;
+    },
+    async getSharing(scope, cycleId, id) {
+      return sharing.find(r => inScope(scope)(r) && r.cycle_id === cycleId && r.id === id) ?? null;
+    },
+    async getRecordArtifact(scope, cycleId, id, template) {
+      const artifact = artifacts.find(a => inScope(scope)(a) && a.cycle_id === cycleId && a.id === id && a.template_id === template);
+      return artifact ? artifact as RecordArtifact : null;
     },
     async insertDecision(scope, row) {
       if (frozen(row.cycle_id)) throw new LedgerStoreError("RA001", "확정 회차");

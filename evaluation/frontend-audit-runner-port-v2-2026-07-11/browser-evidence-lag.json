@@ -370,5 +370,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "회원 마지막 단계는 390·1280 화면과 수락 시험으로 확인했고 전체 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-12"
+  },
+  {
+    "sourceIdentity": "15f29e9faee4e0decd29dfd1b3d06d7990f5496cb22b9e2bbcaa237d5e1fce4e",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "기록 폼과 엑셀 서식 전환은 로컬 브라우저 시험에서 확인했어요. 전체 화면 매트릭스는 이전 실행 기준이에요.",
+    "recordedAt": "2026-12-13"
   }
 ]

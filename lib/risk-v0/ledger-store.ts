@@ -200,16 +200,23 @@ export type ArtifactRow = {
   sha256: string;
   storage_path: string;
   size_bytes: number | null;
+  template_version: string | null;
   engine_version: string | null;
   issued_at: string;
 };
 
 type ScopedInsert<T> = Omit<T, "id" | "organization_id" | "site_id" | "created_at"> & { id?: string };
 
-export type TbmCard = Pick<ArtifactRow, "id" | "edition" | "issued_at">;
+export type RecordArtifact = Pick<ArtifactRow, "id" | "edition" | "issued_at"> & {
+  template_id: "tbm" | "education" | "broadcast";
+  template_version: string | null;
+};
 
 export interface LedgerStore {
-  listTbmCards(scope: Scope, cycleId: string): Promise<TbmCard[]>;
+  listRecordArtifacts(scope: Scope, cycleId: string): Promise<RecordArtifact[]>;
+  getRecordArtifact(scope: Scope, cycleId: string, id: string, template: RecordArtifact["template_id"]): Promise<RecordArtifact | null>;
+  getParticipation(scope: Scope, cycleId: string, id: string): Promise<ParticipationRow | null>;
+  getSharing(scope: Scope, cycleId: string, id: string): Promise<SharingRow | null>;
   organizationsOwnedBy(userId: string): Promise<{ id: string; name: string }[]>;
   sitesOf(organizationIds: string[]): Promise<{ id: string; organization_id: string; name: string }[]>;
   listCycles(scope: Scope): Promise<CycleRow[]>;
@@ -229,7 +236,6 @@ export interface LedgerStore {
   insertActionEvent(scope: Scope, row: Omit<ActionEventRow, "id" | "occurred_at">): Promise<ActionEventRow>;
   insertParticipation(scope: Scope, row: CycleInsert<ParticipationRow> & { id: string; created_by: string }): Promise<ParticipationRow>;
   insertSharing(scope: Scope, row: CycleInsert<SharingRow> & { id: string; created_by: string }): Promise<SharingRow>;
-  hasIssuedArtifact(scope: Scope, cycleId: string, id: string, template: "broadcast" | "education"): Promise<boolean>;
   insertDecision(scope: Scope, row: Omit<DecisionRow, "id" | "decided_at">): Promise<DecisionRow>;
   listDecisions(scope: Scope, cycleId: string): Promise<DecisionRow[]>;
   /** 초안 회차의 기록 칸(실시 시기·담당자). 확정 회차는 DB 가 거부한다(RA001). */
@@ -453,12 +459,12 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       if (error) fail("위험요인 발급", error);
       return ((data ?? []) as { id: string }[]).map((r) => r.id);
     },
-    async listTbmCards(scope, cycleId) {
-      const { data, error } = await client.from("ra_artifacts").select("id,edition,issued_at")
+    async listRecordArtifacts(scope, cycleId) {
+      const { data, error } = await client.from("ra_artifacts").select("id,edition,issued_at,template_id,template_version")
         .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)
-        .eq("cycle_id", cycleId).eq("template_id", "tbm").order("issued_at", { ascending: false });
+        .eq("cycle_id", cycleId).in("template_id", ["tbm", "education", "broadcast"]).order("issued_at", { ascending: false });
       if (error) fail("작업 전 안전회의 카드 조회", error);
-      return (data ?? []) as TbmCard[];
+      return (data ?? []) as RecordArtifact[];
     },
     async insertArtifact(scope, row) {
       const { data, error } = await client.from("ra_artifacts").insert(withScope(scope, row)).select("*").single();
@@ -502,12 +508,22 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
     async insertSharing(scope, row) {
       return await insertRecord("ra_sharing", scope, row) as SharingRow;
     },
-    async hasIssuedArtifact(scope, cycleId, id, template) {
-      const { data, error } = await client.from("ra_artifacts").select("id")
+    async getParticipation(scope, cycleId, id) {
+      const { data, error } = await scoped("ra_participation", scope).eq("cycle_id", cycleId).eq("id", id).maybeSingle();
+      if (error) fail("참여 기록 조회", error);
+      return data as ParticipationRow | null;
+    },
+    async getSharing(scope, cycleId, id) {
+      const { data, error } = await scoped("ra_sharing", scope).eq("cycle_id", cycleId).eq("id", id).maybeSingle();
+      if (error) fail("공유 기록 조회", error);
+      return data as SharingRow | null;
+    },
+    async getRecordArtifact(scope, cycleId, id, template) {
+      const { data, error } = await client.from("ra_artifacts").select("id,edition,issued_at,template_id,template_version")
         .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)
         .eq("cycle_id", cycleId).eq("template_id", template).eq("id", id).maybeSingle();
       if (error) fail("발행 자료 조회", error);
-      return data !== null;
+      return data as RecordArtifact | null;
     },
     async insertDecision(scope, row) {
       const { data, error } = await client.from("ra_decisions").insert(withScope(scope, row)).select("*").single();

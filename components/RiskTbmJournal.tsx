@@ -7,7 +7,7 @@ type RecordItem = { id: string; method: string; method_detail?: string; shared_a
 type Assessment = { id: string; fields: Record<string, string> };
 export type CardRisk = { id: string; task: string; hazard: string };
 type Card = { id: string; edition: string; issued_at: string; shownAssessmentIds?: string[]; shownRisks?: CardRisk[] };
-type Entry = { artifactId?: string; assessmentId: string; workDate: string; taskLabel: string; hazard: string; facilitator: string; principalCount: number; contractorCount: number; confirmed: boolean };
+type Entry = { requestId: string; artifactId?: string; assessmentId: string; workDate: string; taskLabel: string; hazard: string; facilitator: string; principalCount: number; contractorCount: number; confirmed: boolean };
 const kstDay = (date: string) => new Date(date).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 
 export function TbmCalendar({ month, records }: { month: string; records: RecordItem[] }) {
@@ -42,10 +42,14 @@ export function RiskTbmJournal({ rows, records, cards, received, today, busy, on
   received?: { id: string; date: string; shownAssessmentIds?: string[]; shownRisks?: CardRisk[] };
   rows: Assessment[]; records: RecordItem[]; cards: Card[]; today: string; busy: boolean; onSave: (entry: Entry) => Promise<boolean>;
 }) {
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [month, setMonth] = useState((received?.date ?? today).slice(0, 7));
   const [date, setDate] = useState(received?.date ?? today);
   const [selected, setSelected] = useState("");
-  const [cardId, setCardId] = useState(received?.id ?? "");
+  const [chosenCard, setCardId] = useState<string | undefined>(received?.id);
+  const datedCards = cards.filter(card => (card.id === received?.id && received.date === date) || card.edition.endsWith(` TBM 카드 ${date}`))
+    .sort((a, b) => Date.parse(b.issued_at) - Date.parse(a.issued_at));
+  const cardId = chosenCard ?? datedCards[0]?.id ?? "";
   const [role, setRole] = useState("");
   const [principal, setPrincipal] = useState("");
   const [contractor, setContractor] = useState("");
@@ -65,25 +69,26 @@ export function RiskTbmJournal({ rows, records, cards, received, today, busy, on
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!row?.hazard || !confirmed) return;
-    if (await onSave({ ...(cardId ? { artifactId: cardId } : {}), workDate: date, assessmentId: row.id, taskLabel: row.task, hazard: row.hazard, facilitator: role,
+    if (await onSave({ requestId, ...(cardId ? { artifactId: cardId } : {}), workDate: date, assessmentId: row.id, taskLabel: row.task, hazard: row.hazard, facilitator: role,
       principalCount: Number(principal), contractorCount: Number(contractor), confirmed })) {
+      setRequestId(crypto.randomUUID());
       setMonth(date.slice(0, 7));
       setConfirmed(false);
       setSelected("");
     }
   }
-  return <details className={styles.block}>
+  return <details className={styles.block} onToggle={e => { if (e.target === e.currentTarget && e.currentTarget.open) setRequestId(crypto.randomUUID()); }}>
     <summary>작업 전 점검 기록 {records.filter(item => item.method === "periodic_meeting" && item.method_detail === TBM_LOG_LABEL).length}건</summary>
     <form onSubmit={save} onChange={() => setConfirmed(false)}>
       <fieldset disabled={busy}><legend>작업 전에 공유한 평가 결과</legend>
-        <label className={styles.field}>작업일<input type="date" value={date} required onChange={(e) => { setDate(e.target.value); setCardId(""); setSelected(""); }} /></label>
+        <label className={styles.field}>작업일<input type="date" value={date} required onChange={(e) => { setDate(e.target.value); setCardId(undefined); setSelected(""); }} /></label>
         <label className={styles.field}>공유한 작업과 위험<select value={selected} required onChange={(e) => setSelected(e.target.value)}>
           <option value="">평가표에서 선택</option>{choices.map((r) => <option key={r.id} value={r.id} disabled={r.changed}>{r.task} — {r.hazard}{r.changed && " (평가표가 바뀌었어요)"}</option>)}
         </select></label>
         <label className={styles.field}>사용한 카드<select value={cardId} onChange={(e) => { setCardId(e.target.value); setSelected(""); }}>
           <option value="">카드 연결 안 함</option>
-          {cards.filter((card) => (card.id === received?.id && received.date === date) || card.edition.endsWith(` TBM 카드 ${date}`)).map((card) => <option key={card.id} value={card.id}>
-            {card.edition} · {new Date(card.issued_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} 발행
+          {datedCards.map((card, i) => <option key={card.id} value={card.id}>
+            {card.edition} · {new Date(card.issued_at).toLocaleTimeString("en-GB", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit" })} 발행 · {datedCards.length - i}번째
           </option>)}
         </select></label>
         {choices.some(item => item.changed) && <p>카드를 받은 뒤 평가표가 바뀌었어요. 바뀐 위험을 공유하려면 새 카드를 받아 주세요.</p>}
@@ -92,7 +97,8 @@ export function RiskTbmJournal({ rows, records, cards, received, today, busy, on
         <label className={styles.field}>도급인 참석 인원<input type="number" min={0} required value={principal} onChange={(e) => setPrincipal(e.target.value)} /></label>
         <label className={styles.field}>수급인 참석 인원<input type="number" min={0} required value={contractor} onChange={(e) => setContractor(e.target.value)} /></label>
         <label><input type="checkbox" required checked={confirmed} onChange={(e) => { e.stopPropagation(); setConfirmed(e.target.checked); }} /> 표시한 위험을 참석자에게 공유했어요</label>
-        <button type="submit" disabled={!confirmed || !row || !role.trim() || Number(principal) + Number(contractor) < 1}>일지 저장</button>
+        <p id="tbm-save-hint">{busy ? "앞선 요청을 처리하고 있어요." : "위험과 진행 역할, 참석 인원을 적고 실제로 공유했는지 확인해 주세요."}</p>
+        <button type="submit" aria-describedby="tbm-save-hint" disabled={!confirmed || !row || !role.trim() || Number(principal) + Number(contractor) < 1}>일지 저장</button>
       </fieldset>
     </form>
     <label className={styles.field}>달력에서 볼 달<input type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></label>
