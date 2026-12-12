@@ -1,8 +1,9 @@
 // 원장 평가 행(ra_assessments) → 회의 스냅숏 입력 행(RiskV0Row). 덱은 엔진(pptx.meeting)이 만든다.
 // 원값은 원장에 저장된 그대로 넘긴다 — 「높음 (6)」 같은 문자는 숫자로 바꾸지 않는다(스냅숏이 숫자일 때만 점수를 싣는다).
-import type { AssessmentRow, CycleRow } from "@/lib/risk-v0/ledger-store";
+import type { ActionRow, AssessmentRow, CycleRow, DecisionRow, ParticipationRow } from "@/lib/risk-v0/ledger-store";
+import type { MeetingAttendee } from "@/lib/risk-v0/office-contract";
 import type { MeetingSnapshotInput } from "@/lib/risk-v0/meeting-snapshot";
-import type { RiskV0Row } from "@/lib/risk-v0/row";
+import { rowKey, type RiskV0Row } from "@/lib/risk-v0/row";
 import { tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
 import type { ScaleId } from "@/lib/risk-v0/scale-registry";
 import type { LedgerField } from "@/lib/risk-v0/sheet-binding";
@@ -75,5 +76,63 @@ export function meetingHead(cycle: CycleRow, kind: "pre" | "final", site: string
     basisDate,
     revision: `r${cycle.revision_no}`,
     status: cycle.status === "confirmed" ? { label: "확정", version: cycle.revision_no } : { label: "초안" }
+  };
+}
+
+const seoulDay = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit"
+});
+const decisionStatus = { adopted: "채택", modified: "수정", deferred: "보류", rejected: "미채택" } as const;
+
+function actualAttendees(day: string | null, participation: ParticipationRow[]): MeetingAttendee[] {
+  if (!day) return [];
+  // A date alone cannot distinguish surveys or interviews from final meeting attendance.
+  const records = participation.filter(p => p.method === "other"
+    && /^(?:위험성평가\s*)?확정\s*회의$/u.test(p.method_detail.trim())
+    && seoulDay.format(new Date(p.held_at)) === day);
+  // The form also accepts date-only entries: even identical timestamps do not link two records.
+  if (records.length !== 1) return [];
+  const [p] = records;
+  return [{
+    role: p.participant_roles || "역할 미기재",
+    name: `${p.participant_count}명${p.worker_rep_participated === null ? " · 대표 참여 미확인" : ""}`,
+    ...(p.worker_rep_participated === null ? {} : { workerRepresentative: p.worker_rep_participated })
+  }];
+}
+
+/** listDecisions returns the recording order. An undated final decision must not borrow an older date. */
+export function finalMeetingFacts(
+  decisions: DecisionRow[], actions: ActionRow[], participation: ParticipationRow[],
+  byAssessment: ReadonlyMap<string, RiskV0Row>
+): NonNullable<MeetingSnapshotInput["finalFacts"]> {
+  const final = decisions.filter(d => d.meeting_kind === "final");
+  const day = final.at(-1)?.meeting_on ?? null;
+  const meeting = final.filter(d => d.meeting_on === day);
+  const targetOf = (d: DecisionRow) => d.assessment_id ? byAssessment.get(d.assessment_id) : undefined;
+  return {
+    actualMeetingDate: day ?? "미기재",
+    attendees: { actual: actualAttendees(day, participation) },
+    decisions: meeting.map(d => {
+      const target = targetOf(d);
+      return {
+        id: d.id,
+        ...(target ? { targetIds: [rowKey(target)] } : {}),
+        decision: d.decision || decisionStatus[d.status],
+        reason: d.basis
+      };
+    }),
+    actions: actions.map(a => {
+      const target = byAssessment.get(a.assessment_id);
+      if (!target) throw new Error(`조치 대상 평가 행을 찾을 수 없습니다 (${a.id})`);
+      return {
+        id: a.id, targetId: rowKey(target), hazard: target.hazard, measure: a.measure,
+        ...(a.owner ? { owner: a.owner } : {}),
+        ...(a.due_on ? { due: a.due_on } : {}),
+        ...(a.effect_checked_by ? { verifier: a.effect_checked_by } : {})
+      };
+    }),
+    deferred: meeting.filter(d => d.status === "deferred").map(d => ({
+      id: d.id, hazard: targetOf(d)?.hazard, reason: d.basis
+    }))
   };
 }

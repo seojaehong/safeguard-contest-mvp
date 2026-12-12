@@ -4,15 +4,12 @@
 import { compareRevisions } from "@/lib/risk-v0/compare";
 import type {
   HazardItem,
-  MeetingAction,
   MeetingAnchor,
-  MeetingDecision,
-  MeetingDeferred,
   MeetingSnapshot,
   MeetingStatus,
   PriorItem
 } from "@/lib/risk-v0/office-contract";
-import { anchorText, rowKey, type RiskV0Acceptable, type RiskV0Row } from "@/lib/risk-v0/row";
+import { anchorText, rowKey, type RiskV0Row } from "@/lib/risk-v0/row";
 import { getScale, gradeOf } from "@/lib/risk-v0/scale-registry";
 
 /** 한 revision 에 척도가 둘 이상일 때의 표식. 등록부 6개에 없는 값이라 엔진이 어떤 prior 와도 수치 비교하지 않는다. */
@@ -27,6 +24,7 @@ export type MeetingSnapshotInput = {
   cycle: string;
   basisDate: string;
   meetingDate?: string;
+  finalFacts?: Pick<MeetingSnapshot, "actualMeetingDate" | "attendees" | "decisions" | "actions" | "deferred">;
   revision?: string;
   author?: string;
   status: MeetingStatus;
@@ -36,12 +34,6 @@ export type MeetingSnapshotInput = {
   numbered?: { current: boolean; prior: boolean };
   /** 전 회차 행(없으면 전부 신규) */
   prevRows?: readonly RiskV0Row[];
-};
-
-const ACCEPTABLE_DECISION: Readonly<Record<Exclude<RiskV0Acceptable, "unknown">, string>> = {
-  acceptable: "허용 가능",
-  unacceptable: "허용 불가",
-  conditional: "조건부 허용"
 };
 
 // anchorText 는 row.ts 로 옮겼다. 기존 import 경로를 깨지 않게 다시 내보낸다.
@@ -149,34 +141,17 @@ function scaleOf(rows: readonly RiskV0Row[]): { scaleId: string; scaleName: stri
   return { scaleId: ids[0], scaleName: getScale(ids[0])?.method ?? ids[0] };
 }
 
-/** 확정본 — 허용 여부(사람이 정한 값)로 결정·조치·보류를 나눈다. 대책이 빈 허용 불가 행은 조치가 아니라 보류. */
-function finalLists(rows: readonly RiskV0Row[]): Pick<MeetingSnapshot, "decisions" | "actions" | "deferred"> {
-  const decisions: MeetingDecision[] = [];
-  const actions: MeetingAction[] = [];
-  const deferred: MeetingDeferred[] = [];
-  for (const row of rows) {
-    if (row.acceptable === "unknown") {
-      deferred.push({ id: rowKey(row), hazard: row.hazard, reason: "허용 여부 미정", ...anchorsOf(row) });
-      continue;
-    }
-    decisions.push({ id: rowKey(row), targetIds: [rowKey(row)], decision: ACCEPTABLE_DECISION[row.acceptable], ...anchorsOf(row) });
-    if (row.acceptable !== "unacceptable") continue;
-    if (!row.controlMeasure.trim()) {
-      deferred.push({ id: rowKey(row), hazard: row.hazard, reason: "감소대책 미정", ...anchorsOf(row) });
-      continue;
-    }
-    actions.push({
-      id: rowKey(row),
-      targetId: rowKey(row),
-      hazard: row.hazard,
-      measure: row.controlMeasure,
-      ...optional("owner", row.owner),
-      ...optional("due", row.due),
-      ...optional("verifier", row.verificationChecker),
-      ...anchorsOf(row)
-    });
-  }
-  return { decisions, actions, deferred };
+// The review list includes unchanged rows and does not assign a stage to unclassified controls.
+function reviewQuestions(rows: readonly RiskV0Row[]): MeetingSnapshot["questions"] {
+  return rows.flatMap(row => {
+    const facts = [
+      row.controlMeasure && `대책 ${row.controlMeasure}`,
+      row.owner && `담당 ${row.owner}`,
+      row.due && `기한 ${row.due}`
+    ].filter(Boolean);
+    const id = rowKey(row);
+    return facts.length ? [{ id, question: `${facts.join(" · ")} — 이대로 진행할까요?`, targetIds: [id], ...anchorsOf(row) }] : [];
+  });
 }
 
 /** 회의 전/후 덱 스냅숏을 만든다. 입력은 읽기만 한다. */
@@ -202,12 +177,12 @@ export function buildMeetingSnapshot(input: MeetingSnapshotInput): MeetingSnapsh
     hazards: input.rows.map((row, index) => (input.numbered?.current ? { ...toHazard(row, kindById.get(rowKey(row)) ?? "new"), displayId: String(index + 1) } : toHazard(row, kindById.get(rowKey(row)) ?? "new"))),
     photos: [],
     opinions: [],
-    questions: [],
+    questions: input.kind === "pre" ? reviewQuestions(input.rows) : [],
     anchors: collectAnchors([...prevRows, ...input.rows])
   };
   if (input.meetingDate !== undefined) snapshot.meetingDate = input.meetingDate;
   if (input.revision !== undefined) snapshot.revision = input.revision;
   if (input.author !== undefined) snapshot.author = input.author;
-  if (input.kind === "final") Object.assign(snapshot, finalLists(input.rows));
+  if (input.kind === "final") Object.assign(snapshot, { actualMeetingDate: "미기재", decisions: [], actions: [], deferred: [] }, input.finalFacts);
   return snapshot;
 }

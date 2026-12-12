@@ -47,7 +47,7 @@ import { toExtractResult } from "@/lib/risk-v0/extract-mapping";
 import { findRecordTraces, type RecordTrace } from "@/lib/risk-v0/trial-records";
 import { decideSheets, proposeFromExtract, type SheetDecision, type SheetProposal } from "@/lib/risk-v0/proposal";
 import { planWriteback, writebackIntendedCells, type WritebackRow } from "@/lib/risk-v0/writeback";
-import { ledgerRowToV0Row, meetingHead } from "@/lib/risk-v0/meeting-export";
+import { finalMeetingFacts, ledgerRowToV0Row, meetingHead } from "@/lib/risk-v0/meeting-export";
 import { buildMeetingSnapshot } from "@/lib/risk-v0/meeting-snapshot";
 import { buildTbmSnapshot, tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
 import { RISK_V0_ACCEPTABLE } from "@/lib/risk-v0/row";
@@ -1438,7 +1438,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     /**
      * 회의자료 PPT(회의 전 검토안 pre / 회의 후 확정본 final / 회의 결과 전파본 broadcast) — 원장 행 → 스냅숏 → 작업자 pptx.meeting·pptx.broadcast(입력 파일 없음).
      * 올린 서식이 없어도 만든다. 전 회차 행은 회차의 previous_cycle_id 에서. 확정본은 확정 회차에서만.
-     * 조치 원장 상태·사진·근로자 의견은 아직 싣지 않는다(설계 docs/risk-v0/회의·전파_덱_설계_261127.md §5).
+     * 사진·근로자 의견은 아직 싣지 않는다(설계 docs/risk-v0/회의·전파_덱_설계_261127.md §5).
      */
     async exportMeeting(userId: string, scope: Scope, input: { cycleId: string; kind: unknown; siteName?: string }) {
       await guard(userId, scope);
@@ -1466,7 +1466,14 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       // 엑셀 「번호」는 두 회차가 다 기본 서식일 때만(전 회차 없으면 이번만) — 올린 서식이 섞이면 원본 번호·ID 와 섞여 「번호」 열에 ID 가 찍힌다(PR C2 비평 2). 전파본은 번호를 안 쓴다
       const standard = !broadcast && bindings.length === 0 && (!prev || prevBindings.length === 0);
       const numbered = { current: standard, prior: standard && Boolean(prev) };
-      const snapshot = buildMeetingSnapshot({ ...meetingHead(cycle, kind, site), rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales), numbered });
+      const current = toV0(rows, scales);
+      const records = kind === "final" ? await Promise.all([
+        store.listDecisions(scope, cycle.id), store.listActions(scope, cycle.id), store.listParticipation(scope, cycle.id)
+      ]) : null;
+      const snapshot = buildMeetingSnapshot({
+        ...meetingHead(cycle, kind, site), rows: current, prevRows: toV0(prevRows, prevScales), numbered,
+        ...(records ? { finalFacts: finalMeetingFacts(...records, new Map(rows.map((row, i) => [row.id, current[i]]))) } : {})
+      });
 
       const artifactId = deps.newId();
       const outPath = artifactPath(scope, cycle.id, artifactId, "pptx");

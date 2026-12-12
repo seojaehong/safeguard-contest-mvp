@@ -168,32 +168,15 @@ describe("buildMeetingSnapshot", () => {
     expect(buildMeetingSnapshot(base({ status: { label: "확정", version: 2 } })).status).toEqual({ label: "확정", version: 2 });
   });
 
-  it("kind final 이면 decisions·actions·deferred 를 채운다", () => {
+  it("회의 원장이 비면 행 판정으로 결정·조치·보류를 만들지 않는다", () => {
     const rows = [
-      row({ hazardId: "BAD", acceptable: "unacceptable", controlMeasure: "방호덮개 설치", controlStage: "engineering", owner: "설비팀", due: "2026-12-31", verificationChecker: "안전관리자" }),
+      row({ hazardId: "BAD", acceptable: "unacceptable", controlMeasure: "행 대책" }),
+      row({ hazardId: "EMPTY", acceptable: "unacceptable" }),
       row({ hazardId: "OK", acceptable: "acceptable" }),
       row({ hazardId: "TBD", acceptable: "unknown" })
     ];
     const snap = buildMeetingSnapshot(deepFreeze(base({ kind: "final", status: { label: "확정", version: 1 }, rows })));
-    expect(snap.kind).toBe("final");
-    expect(snap.decisions?.length).toBeGreaterThanOrEqual(1);
-    expect(snap.decisions?.find((d) => d.targetIds?.includes("BAD"))?.decision).toBe("허용 불가");
-    expect(snap.actions).toEqual([
-      { id: "BAD", targetId: "BAD", hazard: "합성 위험요인", measure: "방호덮개 설치", owner: "설비팀", due: "2026-12-31", verifier: "안전관리자" }
-    ]);
-    expect(snap.deferred?.map((d) => d.id)).toEqual(["TBD"]);
-    // 엔진 validate 에 걸리지 않는다: measure·reason 공백 없음, id 중복 없음
-    for (const a of snap.actions ?? []) expect(a.measure.trim()).not.toBe("");
-    for (const d of snap.deferred ?? []) expect(d.reason.trim()).not.toBe("");
-    const ids = (list: { id: string }[] | undefined) => (list ?? []).map((x) => x.id);
-    for (const list of [ids(snap.decisions), ids(snap.actions), ids(snap.deferred)]) expect(new Set(list).size).toBe(list.length);
-  });
-
-  it("허용 불가인데 대책이 비면 action 이 아니라 deferred(감소대책 미정)", () => {
-    const rows = [row({ hazardId: "X", acceptable: "unacceptable", controlMeasure: "  " })];
-    const snap = buildMeetingSnapshot(base({ kind: "final", status: { label: "확정", version: 1 }, rows }));
-    expect(snap.actions).toEqual([]);
-    expect(snap.deferred).toEqual([{ id: "X", hazard: "합성 위험요인", reason: "감소대책 미정" }]);
+    expect(snap).toMatchObject({ actualMeetingDate: "미기재", decisions: [], actions: [], deferred: [] });
   });
 
   it("pre 이면 decisions·actions·deferred 키가 없다", () => {
