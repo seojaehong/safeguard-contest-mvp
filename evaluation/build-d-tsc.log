@@ -1,0 +1,1 @@
+npx.cmd tsc --noEmit: exit 0

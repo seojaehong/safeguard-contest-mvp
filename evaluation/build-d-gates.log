@@ -1,0 +1,53 @@
+[build-d-all.log]
+Test Files  19 failed | 416 passed | 12 skipped (447)
+Tests  14 failed | 5480 passed | 138 skipped | 10 todo (5642)
+Start at  22:42:40
+Duration  2508.31s (transform 61.00s, setup 0ms, import 614.25s, tests 4746.90s, environment 254ms)
+
+[build-d-retry.log]
+Test Files  21 failed | 415 passed | 12 skipped (448)
+Tests  26 failed | 5572 passed | 36 skipped | 10 todo (5644)
+Start at  23:27:50
+Duration  2625.48s (transform 43.70s, setup 0ms, import 338.40s, tests 4685.28s, environment 107ms)
+
+[build-d-baseline.log]
+Test Files  15 failed | 5 passed (20)
+Tests  14 failed | 383 passed | 1 skipped (398)
+Start at  00:11:38
+Duration  588.91s (transform 3.82s, setup 0ms, import 20.94s, tests 1147.59s, environment 4ms)
+
+[build-d-acceptance.log]
+Test Files  1 failed | 1 passed (2)
+Tests  1 failed | 65 passed (66)
+Start at  00:22:26
+Duration  103.73s (transform 6.03s, setup 0ms, import 10.71s, tests 92.23s, environment 0ms)
+
+[build-d-isolated.log]
+Test Files  3 failed | 4 passed (7)
+Tests  1 failed | 8 passed | 212 skipped (221)
+Start at  00:24:11
+Duration  376.20s (transform 1.85s, setup 0ms, import 7.74s, tests 364.86s, environment 2ms)
+
+[build-d-local-drive.log]
+Test Files  3 failed (3)
+Tests  1 failed | 3 passed | 189 skipped (193)
+Start at  00:30:33
+Duration  215.21s (transform 4.50s, setup 0ms, import 12.62s, tests 198.40s, environment 1ms)
+
+[build-d-checkout.log]
+Test Files  1 failed (1)
+Tests  1 failed | 111 skipped (112)
+Start at  00:34:15
+Duration  64.86s (transform 893ms, setup 0ms, import 1.13s, tests 62.97s, environment 0ms)
+
+[build-d-kosha-base.log]
+Test Files  1 failed (1)
+Tests  1 failed | 111 skipped (112)
+Start at  00:38:26
+Duration  66.25s (transform 2.43s, setup 0ms, import 3.13s, tests 61.43s, environment 0ms)
+
+[build-d-shell.log]
+Test Files  1 failed (1)
+Tests  4 passed (4)
+Start at  00:35:51
+Duration  147.98s (transform 369ms, setup 0ms, import 1.84s, tests 145.15s, environment 0ms)
