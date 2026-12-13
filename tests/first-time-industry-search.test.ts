@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import RiskLedgerPage from "@/app/tools/risk-ledger/page";
+import { RiskLedgerWorkspace } from "@/components/RiskLedgerWorkspace";
 import { industryOptions as options } from "@/lib/risk-v0/first-time/industry-options";
 import rawCatalog from "@/lib/risk-v0/first-time/industry-options.json";
 import { findIndustries } from "@/lib/risk-v0/first-time/industry-search";
@@ -11,7 +12,9 @@ describe("업종 제안", () => {
       vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "true");
       for (const value of [undefined, "false", "1", "true"]) {
         vi.stubEnv("SAFECLAW_FIRST_TIME_ALL_INDUSTRIES", value);
-        expect(RiskLedgerPage().props.children.props.industries).toBe(value === "true" ? options : undefined);
+        // 261213 — 화면 아래에 안내·FAQ가 붙어 자식이 여럿이므로 작업 화면을 찾아 읽는다.
+        const workspace = [RiskLedgerPage().props.children].flat().find(child => child?.type === RiskLedgerWorkspace);
+        expect(workspace.props.industries).toBe(value === "true" ? options : undefined);
       }
     } finally { vi.unstubAllEnvs(); }
   });
