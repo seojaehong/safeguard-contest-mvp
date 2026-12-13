@@ -7,9 +7,6 @@
 ## 도구
 
 - [위험성평가표 만들기·점검](https://www.safeclaw.kr/tools/risk-ledger): 쓰던 xlsx 점검, 업종별 제안본, 저장·회차 관리
-- [연차 일수 계산](https://www.safeclaw.kr/tools/leave): 이름·입사일을 붙여넣어 입사일 기준 연차 발생일수 일괄 계산(근로기준법 제60조), 대장 값 대조
-- [퇴직 연차 정산](https://www.safeclaw.kr/tools/leave/settlement)
-- [연차 사용단위·사용촉진](https://www.safeclaw.kr/tools/leave/advanced)
 
 ## 소개
 

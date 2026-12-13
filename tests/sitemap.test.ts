@@ -7,9 +7,6 @@ import sitemap from "@/app/sitemap";
 const REQUIRED_PATHS = [
   "/",
   "/tools/risk-ledger",
-  "/tools/leave",
-  "/tools/leave/settlement",
-  "/tools/leave/advanced",
   "/about",
   "/privacy",
   "/login",

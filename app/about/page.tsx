@@ -46,7 +46,7 @@ export default function AboutPage() {
           회차로 이어 써요.
         </p>
         <p>
-          <a href="/tools/risk-ledger">위험성평가표 시작하기</a> · <a href="/tools/leave">연차 일수 계산</a>
+          <a href="/tools/risk-ledger">위험성평가표 시작하기</a>
         </p>
       </section>
 
