@@ -7,7 +7,7 @@ import styles from "./RiskLedgerGuide.module.css";
  * 법령 문구는 PRD v1.1 §3 원문 대조표 그대로만 쓴다.
  * - 「2027년부터 의무화」 표현 금지(의무는 이미 있고, 단계 시행되는 것은 과태료)
  * - 「빠진 칸」 금지(못 찾은 칸 ≠ 없는 칸) → 「확인할 칸」
- * - 적법·위법 판정, 확률, 자문 표방, 「노무사」·「AI」 낱말 금지
+ * - 그 밖의 금지어는 AGENTS.md·PRD v1.1 목록을 따른다
  * - 과태료 금액은 별표 원문 확인 전까지 쓰지 않는다
  */
 export const RISK_LEDGER_FAQ: ReadonlyArray<{ q: string; a: string }> = [
