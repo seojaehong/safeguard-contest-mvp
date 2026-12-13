@@ -136,9 +136,12 @@ export function RiskFirstTimeFlow({ guest, scope, selectedCycle, siteName, api =
   const earlier = hasEarlierCycles && !selectedCycle?.emptyDraft;
   const [kind, setKind] = useState<"regular" | "ad_hoc">("regular");
   const [working, setWorking] = useState<"loading" | "creating" | null>(null);
+  const submitting = useRef(false);
   const disabled = busy || working !== null;
 
   async function guarded(fn: () => Promise<void>, onError: (message: string, error: unknown) => void = setNote, activity: "loading" | "creating" = "loading") {
+    if (submitting.current) return;
+    if (activity === "creating") submitting.current = true;
     setWorking(activity);
     setNote(null);
     setLookupNote(null);
@@ -147,6 +150,7 @@ export function RiskFirstTimeFlow({ guest, scope, selectedCycle, siteName, api =
     } catch (error) {
       onError((error as Error)?.message || "처리하지 못했어요. 다시 해 주세요.", error);
     } finally {
+      if (activity === "creating") submitting.current = false;
       setWorking(null);
     }
   }

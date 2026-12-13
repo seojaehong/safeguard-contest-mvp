@@ -394,5 +394,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "회원 회차 연결과 공유·교육 기록 파일명은 로컬 Chromium에서 확인했다. 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-13"
+  },
+  {
+    "sourceIdentity": "f0211fd688007d0d8f1bed9d98ac0f9f3e6fee3bce74b97280645772473c1633",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "초안 연속 클릭과 동명 발행물 표시는 로컬 Chromium 시험으로 검증한다. 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-13"
   }
 ]

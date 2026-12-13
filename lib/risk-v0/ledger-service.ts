@@ -151,6 +151,16 @@ function notFound(what: string): never {
   throw new LedgerServiceError(404, "NOT_FOUND", `${what}이(가) 없거나 이 사업장의 것이 아니다`);
 }
 
+function firstTimeConflict(): never {
+  throw new LedgerServiceError(409, "FIRST_TIME_CONFLICT", "이미 이 회차에 평가표가 만들어지고 있어요");
+}
+
+function firstTimeWriteError(error: unknown): never {
+  const mapped = storeErrorToService(error);
+  if (mapped instanceof LedgerServiceError && mapped.code === "DUPLICATE") firstTimeConflict();
+  throw mapped;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -573,6 +583,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       await guard(userId, scope);
       const cycles = await store.listCycles(scope);
       const selected = input.cycleId === undefined ? null : cycles.find(c => c.id === input.cycleId) ?? notFound("회차");
+      const selectedEmpty = selected?.status === "draft" && !(await store.listAssessments(scope, selected.id)).length;
       const draft = await firstTimeDraft(input);
       if (draft.rows.length === 0) {
         throw new LedgerServiceError(
@@ -583,20 +594,23 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       }
       // 이미 평가한 회차(행이 있거나 확정)가 있으면 최초가 아니다 — 정기(기본)·수시(사용자 선택)로 만든다
       const used = await usedCycles(scope, cycles);
-      const type: "initial" | "regular" | "ad_hoc" = used.length === 0 ? "initial" : input.assessmentType === "ad_hoc" ? "ad_hoc" : "regular";
+      if (selectedEmpty && used.includes(selected)) firstTimeConflict();
+      const requested = input.assessmentType ?? (selectedEmpty ? selected.assessment_type : undefined);
+      const type = used.length === 0 ? "initial" : requested === "ad_hoc" ? "ad_hoc" : "regular";
       const base = `${today().slice(0, 4)} ${type === "initial" ? "최초" : type === "regular" ? "정기" : "수시"} 위험성평가`;
       const previous = used.filter((c) => c.status === "confirmed").sort((a, b) => (b.confirmed_at ?? "").localeCompare(a.confirmed_at ?? ""))[0] ?? null;
-      let cycle = cycles.find(c => c.status === "draft" && !used.includes(c) &&
-        (selected ? c.id === selected.id : c.cycle_label === base && c.assessment_type === type));
+      // A previous cycle reserves the draft for carry-forward. An uploaded source
+      // reserves it for sheet binding, even before the first assessment exists.
+      let cycle = cycles.find(c => c.status === "draft" && !used.includes(c) && !c.previous_cycle_id &&
+        c.assessment_type === type && (selected ? c.id === selected.id : c.cycle_label === base));
+      if (cycle && (await store.listSourceFiles(scope, cycle.id)).length) cycle = undefined;
       if (!cycle) {
         const taken = new Set(cycles.map((c) => c.cycle_label));
         let label = base;
         for (let n = 2; taken.has(label); n += 1) label = `${base} (${n})`;
-        cycle = await store.insertCycle(scope, { cycle_label: label, assessment_type: type, previous_cycle_id: previous?.id ?? null, created_by: userId }).catch((error) => {
-          throw storeErrorToService(error);
-        });
+        cycle = await store.insertCycle(scope, { cycle_label: label, assessment_type: type, previous_cycle_id: previous?.id ?? null, created_by: userId }).catch(firstTimeWriteError);
       }
-      const scale = await resolveScale(scope, cycle.id, { kind: "builtin", id: FIRST_TIME_SCALE });
+      const scale = await resolveScale(scope, cycle.id, { kind: "builtin", id: FIRST_TIME_SCALE }).catch(firstTimeWriteError);
       const method = scale ? scale.spec.method || scale.spec.name : "";
       const cycleId = cycle.id;
       await store
@@ -638,9 +652,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
               }) as Omit<AssessmentRow, "id" | "organization_id" | "site_id">
           )
         )
-        .catch((error) => {
-          throw storeErrorToService(error);
-        });
+        .catch(firstTimeWriteError);
       return {
         cycleId,
         cycleLabel: cycle.cycle_label,

@@ -160,6 +160,18 @@ export type AssessmentRow = {
   carried_from_assessment_id?: string | null;
 };
 
+type AssessmentInsert = Omit<AssessmentRow, "id" | "organization_id" | "site_id">;
+
+// Only first-time creation inserts a batch with raw_values.origin. Use the cycle UUID
+// for its first row so the existing assessment PK arbitrates the entire INSERT,
+// even if the scale already exists. A failed INSERT leaves no separate lock behind.
+export function assessmentBatch(rows: AssessmentInsert[]): (AssessmentInsert & { id?: string })[] {
+  const raw = rows[0]?.raw_values;
+  if (!raw || typeof raw !== "object" || !("origin" in raw) || !raw.origin) return rows;
+  // PostgREST bulk inserts need the same columns on every row.
+  return rows.map((row, i) => ({ ...row, id: i === 0 ? row.cycle_id : crypto.randomUUID() }));
+}
+
 export type ActionEventRow = {
   id: string;
   cycle_id: string;
@@ -252,7 +264,7 @@ export interface LedgerStore {
   insertBinding(scope: Scope, row: ScopedInsert<BindingRow> & { created_by: string }): Promise<BindingRow>;
   listBindings(scope: Scope, cycleId: string): Promise<BindingRow[]>;
   insertScale(scope: Scope, row: { cycle_id: string; scale_key: string; name: string; method: string; formula: "product" | "sum" | "matrix" | null; axes: Json }): Promise<{ id: string }>;
-  insertAssessments(scope: Scope, rows: Omit<AssessmentRow, "id" | "organization_id" | "site_id">[]): Promise<AssessmentRow[]>;
+  insertAssessments(scope: Scope, rows: AssessmentInsert[]): Promise<AssessmentRow[]>;
   listAssessments(scope: Scope, cycleId: string): Promise<AssessmentRow[]>;
   getAssessment(scope: Scope, id: string): Promise<AssessmentRow | null>;
   updateAssessment(scope: Scope, id: string, patch: Partial<Omit<AssessmentRow, "id" | "organization_id" | "site_id" | "cycle_id">>): Promise<AssessmentRow>;
@@ -404,7 +416,7 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
     },
     async insertAssessments(scope, rows) {
       if (rows.length === 0) return [];
-      const { data, error } = await client.from("ra_assessments").insert(rows.map((r) => withScope(scope, r))).select("*");
+      const { data, error } = await client.from("ra_assessments").insert(assessmentBatch(rows).map((r) => withScope(scope, r))).select("*");
       if (error) fail("평가 행 저장", error);
       return (data ?? []) as AssessmentRow[];
     },

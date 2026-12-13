@@ -4,7 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
 import type { TbmSnapshot } from "@/lib/risk-v0/tbm-snapshot";
 import type { RecordArtifact, ActionEventRow, ActionRow, ArtifactRow, AssessmentRow, BindingRow, CycleRow, DecisionRow, LedgerStore, ParticipationRow, ScaleRow, Scope, SharingRow, SourceFileRow } from "@/lib/risk-v0/ledger-store";
-import { LedgerStoreError } from "@/lib/risk-v0/ledger-store";
+import { assessmentBatch, LedgerStoreError } from "@/lib/risk-v0/ledger-store";
 import type { ExtractXlsxRowsResult, FillCell, FillRows, XlsxSheetInfo } from "@/lib/risk-v0/office-contract";
 import type { MemoryRiskFileStore } from "@/lib/risk-v0/file-store";
 import type { OfficeJobRequest, OfficeJobSuccess, OfficeJobWarning } from "@/lib/risk-v0/office-worker-client";
@@ -271,8 +271,11 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
       return { id: scale.id };
     },
     async insertAssessments(scope, rows) {
-      const out = rows.map((r) => ({ ...r, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId }) as AssessmentRow);
+      const out = assessmentBatch(rows).map((r) => ({ ...r, id: r.id ?? randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId }));
+      const ids = new Set(assessments.map(row => row.id));
       for (const row of out) {
+        if (ids.has(row.id)) throw new LedgerStoreError("23505", "ra_assessments_pkey");
+        ids.add(row.id);
         if (frozen(row.cycle_id)) throw new LedgerStoreError("RA001", "확정 회차");
         if (row.hazard_id && !hazards.some((h) => h.id === row.hazard_id && inScope(scope)(h))) throw new LedgerStoreError("23503", "FK");
         if (row.hazard_id && [...assessments, ...out].some((a) => a !== row && a.cycle_id === row.cycle_id && a.hazard_id === row.hazard_id)) throw new LedgerStoreError("23505", "(cycle_id, hazard_id)");

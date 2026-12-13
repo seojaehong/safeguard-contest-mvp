@@ -14,7 +14,6 @@ import type {
 } from "@/lib/risk-v0/office-contract";
 import { anchorText, rowKey, type RiskV0Acceptable, type RiskV0Row } from "@/lib/risk-v0/row";
 import { getScale, gradeOf } from "@/lib/risk-v0/scale-registry";
-import { tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
 
 /** 한 revision 에 척도가 둘 이상일 때의 표식. 등록부 6개에 없는 값이라 엔진이 어떤 prior 와도 수치 비교하지 않는다. */
 export const MIXED_SCALE_ID = "mixed";
@@ -122,26 +121,11 @@ function preCell(value: string): string {
 }
 
 function withPreFields(hazards: HazardItem[], rows: readonly RiskV0Row[]): HazardItem[] {
-  // The meeting engine has a situation cell but no separate job field.
-  const jobs = new Map<string, Set<string>>();
-  const labels = rows.map(row => {
-    const label = tbmTaskLabel(row.process, row.task);
-    const key = row.hazard.trim();
-    if (!jobs.has(key)) jobs.set(key, new Set());
-    jobs.get(key)?.add(label);
-    return label;
-  });
   const enriched: HazardItem[] = [];
   let extraBytes = 0;
   for (const [index, hazard] of hazards.entries()) {
     const row = rows[index];
-    const fields: Partial<Pick<HazardItem, "situation" | "measures" | "owner" | "due">> = {};
-    const label = labels[index];
-    if (label && (jobs.get(row.hazard.trim())?.size ?? 0) > 1) {
-      const prefix = `[${preCell(label)}] `;
-      fields.situation = prefix + hazard.situation;
-      extraBytes += Buffer.byteLength(JSON.stringify(prefix), "utf8") - 2;
-    }
+    const fields: Pick<HazardItem, "measures" | "owner" | "due"> = {};
     const measure = hazard.measures ? "" : preCell(row.controlMeasure);
     const owner = preCell(row.owner);
     const due = preCell(row.due);
@@ -149,11 +133,13 @@ function withPreFields(hazards: HazardItem[], rows: readonly RiskV0Row[]): Hazar
     if (owner) fields.owner = owner;
     if (due) fields.due = due;
     if (measure || owner || due) {
-      // Only new properties need a comma. The situation prefix was counted above.
-      extraBytes += Buffer.byteLength(JSON.stringify({ measures: fields.measures, owner: fields.owner, due: fields.due }), "utf8") - 1;
+      // Appending to a nonempty JSON object replaces the two braces with one comma.
+      extraBytes += Buffer.byteLength(JSON.stringify(fields), "utf8") - 1;
+      if (extraBytes > PRE_EXTRA_BYTES) return hazards;
+      enriched.push({ ...hazard, ...fields });
+    } else {
+      enriched.push(hazard);
     }
-    if (extraBytes > PRE_EXTRA_BYTES) return hazards;
-    enriched.push({ ...hazard, ...fields });
   }
   return enriched;
 }

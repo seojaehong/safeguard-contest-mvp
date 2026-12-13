@@ -1044,12 +1044,18 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   }
 
   function evidenceText(item: SharingItem) {
-    const names = new Set(item.evidence_refs?.map(ref => {
+    const files = new Map<string, string>();
+    const other = new Set<string>();
+    for (const ref of item.evidence_refs ?? []) {
       const linked = recordMaterials.find(material => ref === `사용 교안 · ${material.id}` || ref === `사용 전파본 · ${material.id}`);
-      return linked ? linked.fileName : ref;
-    }));
-    if (item.note) names.delete(item.note.trim());
-    return [...names].join(", ");
+      if (linked) files.set(linked.id, linked.fileName);
+      else other.add(ref);
+    }
+    for (const name of files.values()) other.delete(name);
+    const names = [...files.values(), ...other];
+    const noteIndex = names.indexOf(item.note?.trim() ?? "");
+    if (noteIndex >= 0) names.splice(noteIndex, 1);
+    return names.join(", ");
   }
 
   function recordHistory(records: SharingItem[]) {

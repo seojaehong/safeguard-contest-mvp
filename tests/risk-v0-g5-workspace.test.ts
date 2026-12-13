@@ -44,7 +44,7 @@ const sharing = materials.map(({ id, kind, fileName }) => {
   return { id, ...parsed.value };
 });
 
-async function open(mode: "reuse" | "new" | "records") {
+async function open(mode: "reuse" | "new" | "records", options: { doubleClick?: boolean; sameName?: boolean } = {}) {
   const page = await browser.newPage();
   page.setDefaultTimeout(5000);
   const selected = { id: "selected", cycle_label: "지정 회차", status: "draft", assessment_type: "ad_hoc" };
@@ -74,7 +74,15 @@ async function open(mode: "reuse" | "new" | "records") {
         ] : [], bindings: [], scales: [] });
       case "actions": return json({ actions: [] });
       case "decisions": return json({ decisions: [] });
-      case "records": return json({ participation: [], sharing, materials, tbmCards: [] });
+      case "records": {
+        const copy = { ...materials[0], id: "second-edition" };
+        const record = { ...sharing[0], evidence_refs: [
+          ...sharing[0].evidence_refs, "사용 전파본 · a", "사용 전파본 · second-edition",
+        ] };
+        return json({ participation: [], tbmCards: [],
+          materials: options.sameName ? [...materials, copy] : materials,
+          sharing: options.sameName ? [record] : sharing });
+      }
       case "quality": return json({ policy: "reason", summary: { required: 0, warning: 0 }, findings: [] });
       case "scales": return json({ builtins: [], registered: [] });
       case "usage": return json({});
@@ -96,10 +104,33 @@ async function open(mode: "reuse" | "new" | "records") {
   }
   await page.getByRole("button", { name: /^처음 만들어요/ }).click();
   await page.getByRole("button", { name: /건물 관리/ }).click();
-  await page.getByRole("button", { name: "평가표 만들기", exact: true }).click();
+  const submit = page.getByRole("button", { name: "평가표 만들기", exact: true });
+  if (options.doubleClick) {
+    await submit.evaluate(button => {
+      if (!(button instanceof HTMLButtonElement)) throw new Error("Missing submit button");
+      button.click();
+      button.click();
+    });
+  } else await submit.click();
   await page.getByTestId("first-time-done").waitFor();
   return { page, requests, reads };
 }
+
+it("submits once for two clicks in the same turn", async () => {
+  const { page, requests } = await open("reuse", { doubleClick: true });
+  expect(requests).toHaveLength(1);
+  await page.close();
+}, 20_000);
+
+it("lists two distinct editions with the same filename once per publication ID", async () => {
+  const { page } = await open("records", { sameName: true });
+  await page.getByRole("button", { name: /^직원과 함께 보고/ }).click();
+  const name = materials[0].fileName;
+  const text = await page.getByTestId("risk-records").locator("p").filter({ hasText: name }).textContent();
+  expect(text?.split(name)).toHaveLength(3);
+  expect(text).toContain("별도 증빙");
+  await page.close();
+}, 20_000);
 
 it("posts the chosen cycle and rereads its newly created rows", async () => {
   const { page, requests, reads } = await open("reuse");
