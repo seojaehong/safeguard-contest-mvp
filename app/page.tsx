@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { PublicHomeAccountLink } from "@/components/PublicHomeAccountLink";
 import { SafeClawLanding } from "@/components/SafeClawLanding";
 import { LAUNCH_HOME } from "@/lib/launch-home";
+import { SAFECLAW_OG_IMAGE } from "@/lib/og-image";
 import { RISK_LEDGER_FAQ } from "@/lib/risk-ledger-faq";
 import { riskLedgerEnabled } from "@/lib/risk-v0/ledger-enabled";
 
@@ -33,7 +34,14 @@ const landingMetadata: Metadata = {
     url: "/",
     type: "website",
     locale: "ko_KR",
-    siteName: "SafeClaw"
+    siteName: "SafeClaw",
+    images: [SAFECLAW_OG_IMAGE]
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE,
+    description: DESCRIPTION,
+    images: [SAFECLAW_OG_IMAGE.url]
   },
   robots: {
     index: true,
