@@ -1042,11 +1042,23 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     return [...merged.values()];
   }
 
-  function recordHistory(records: SharingItem[]) {
-    return records.map(item => <p key={item.id}>{kstDate(item.shared_at)} · {labelOf(SHARING_METHODS, item.method)} · {labelOf(SHARING_TIMINGS, item.timing)} · {item.audience} {item.audience_count != null && item.audience_count + "명"} {item.method_detail} {item.note} {item.for_new_or_changed_workers && "새로 오거나 작업이 바뀐 사람에게 공유했어요"} {item.evidence_refs?.map(ref => {
+  function evidenceText(item: SharingItem) {
+    const files = new Map<string, string>();
+    const other = new Set<string>();
+    for (const ref of item.evidence_refs ?? []) {
       const linked = recordMaterials.find(material => ref === `사용 교안 · ${material.id}` || ref === `사용 전파본 · ${material.id}`);
-      return linked ? linked.fileName : ref;
-    }).join(", ")}</p>);
+      if (linked) files.set(linked.id, linked.fileName);
+      else other.add(ref);
+    }
+    for (const name of files.values()) other.delete(name);
+    const names = [...files.values(), ...other];
+    const noteIndex = names.indexOf(item.note?.trim() ?? "");
+    if (noteIndex >= 0) names.splice(noteIndex, 1);
+    return names.join(", ");
+  }
+
+  function recordHistory(records: SharingItem[]) {
+    return records.map(item => <p key={item.id}>{kstDate(item.shared_at)} · {labelOf(SHARING_METHODS, item.method)} · {labelOf(SHARING_TIMINGS, item.timing)} · {item.audience} {item.audience_count != null && item.audience_count + "명"} {item.method_detail} {item.note} {item.for_new_or_changed_workers && "새로 오거나 작업이 바뀐 사람에게 공유했어요"} {evidenceText(item)}</p>);
   }
 
   return (
