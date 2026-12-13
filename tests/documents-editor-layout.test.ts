@@ -8,6 +8,9 @@ import type { Browser, Download, Page } from "playwright";
 import { buildStoredCurrentWorkpack, CURRENT_WORKPACK_STORAGE_KEY } from "@/lib/current-workpack";
 import { buildSampleWorkpack } from "@/lib/sample-workpack";
 import { serializeRiskAssessmentRowsToDraft } from "@/components/workpack-editor-structure";
+import { gridMarks, placeOf, resultTier } from "@/lib/risk-v0/result-view";
+import { numberToCol } from "@/lib/risk-v0/sheet-binding";
+import { runTrialSheets } from "@/lib/risk-v0/trial-core";
 import {
   startIsolatedNextBrowserHarness,
   type IsolatedNextBrowserHarness
@@ -140,6 +143,7 @@ describe("documents editor layout", () => {
   beforeAll(async () => {
     harness = await startIsolatedNextBrowserHarness({
       slug: "documents-editor-layout",
+      environment: { SAFECLAW_RISK_LEDGER_ENABLED: "false" },
       initialPath: "/documents",
       portSalt: 3228,
       mode: process.env.SAFECLAW_BROWSER_TEST_MODE === "prod" ? "prod" : "dev"
@@ -2072,23 +2076,69 @@ describe("documents editor layout", () => {
     expect(metrics.firstHazardBottom).toBeLessThanOrEqual(723);
   }, 90_000);
 
+  it("keeps mobile column headers and marks the same sample cells as the trial engine", async () => {
+    if (!browser) throw new Error("Browser was not started");
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(baseUrl + "/");
+    const table = page.getByRole("table", { name: "위험성평가표 합성 예시" });
+    const headers = await table.getByRole("columnheader").allTextContents();
+    expect(headers).toEqual(["작업", "위험요인", "위험성", "감소대책", "담당", "기한"]);
+    const date = await page.locator(".sheet-meta").innerText();
+    const today = date.match(/\d{4}\.\d{2}\.\d{2}/)?.[0].replaceAll(".", "-");
+    if (!today) throw new Error("Missing sample assessment date");
+    const sample = await table.locator("tbody tr").evaluateAll(rows => rows.map(row =>
+      Array.from(row.querySelectorAll("td"), cell => {
+        const mark = cell.querySelector(".mark-badge")?.textContent;
+        const copy = cell.cloneNode(true) as HTMLElement;
+        copy.querySelectorAll(".mark-row, .mark-badge, .check-dash").forEach(node => node.remove());
+        return { label: cell.dataset.label, raw: copy.textContent.trim() || null, mark };
+      })
+    ));
+    expect(sample).toHaveLength(3);
+    const displayed: Record<string, string> = {};
+    const rows = sample.map((row, i) => {
+      expect(row.map(cell => cell.label)).toEqual(headers);
+      const rowNumber = i + 2;
+      const cells = Object.fromEntries(row.map(({ raw, mark }, j) => {
+        const cell = numberToCol(j + 1) + rowNumber;
+        if (mark) displayed[cell] = mark;
+        return [headers[j], { cell, raw }];
+      }));
+      return { rowNumber, cells };
+    });
+    const info = { name: "평가표", dims: "A1:F4", merges: [] };
+    const extract = { ok: true, sheet: info.name, headers, rows, warnings: [] };
+    const result = runTrialSheets([{ info, extract }], today).adopted?.result;
+    if (!result) throw new Error("Trial did not adopt the sample sheet");
+    expect(result.rowCount).toBe(3);
+    const findings = [...result.rowFindings, ...result.contentFindings];
+    const marks = gridMarks(findings.flatMap(finding => {
+      const place = placeOf(finding, [result.binding], result.sheet);
+      // Only findings with a bound column can highlight a cell.
+      return place?.col ? [{ tier: resultTier(finding), places: [place] }] : [];
+    }));
+    expect(marks).toEqual({ D3: "check", F4: "fix" });
+    expect(displayed).toEqual(Object.fromEntries(Object.entries(marks).map(([cell, tier]) =>
+      [cell, tier === "fix" ? "확인할 칸" : "보완"]
+    )));
+  }, 90_000);
+
   it("renders every landing light-grid label at AA text contrast", async () => {
     if (!browser) throw new Error("Browser was not started");
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
-
-    // UX PR-1(첫 화면 입력 폼) 뒤 랜딩의 라벨 격자는 「어떻게 만들어지나」 4단계 하나다.
-    // 구조 = .safeclaw-home-steps > li > article.safeclaw-home-step > span(①~④), 선택자 패턴은 `${selector} > * > span`.
     const grids = [
-      [".safeclaw-home-steps > li", 4],
+      ["/", ".public-home .features-grid > li", 4],
+      ["/", ".public-home .flow-list > li", 3],
+      ["/?composer=1", ".safeclaw-home-steps > li", 4],
     ] as const;
 
-    for (const [selector, expectedLabels] of grids) {
+    for (const [route, selector, expectedLabels] of grids) {
+      if (page.url() !== baseUrl + route) await page.goto(baseUrl + route, { waitUntil: "networkidle" });
       const labels = page.locator(`${selector} > * > span`);
       await expect.poll(() => labels.count(), { message: selector }).toBe(expectedLabels);
       const colors = await labels.evaluateAll((elements) => elements.map((element) => {
         const foreground = getComputedStyle(element).color;
-        let surface: Element | null = element.parentElement;
+        let surface: Element | null = element;
         let background = "";
         while (surface) {
           const candidate = getComputedStyle(surface).backgroundColor;
