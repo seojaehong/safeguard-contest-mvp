@@ -15,7 +15,3 @@
 
 - [SafeClaw 소개](https://www.safeclaw.kr/about): 만든 사람과 수상 이력
 - [개인정보 처리방침](https://www.safeclaw.kr/privacy)
-
-## AI 에이전트용
-
-- MCP 서버(Streamable HTTP): https://www.safeclaw.kr/api/mcp/mcp — 토큰 없이 공개 도구(안전보건 지식 조회, 근거 대조, 위험성평가 template 모드) 사용 가능, IP당 분당 20회
