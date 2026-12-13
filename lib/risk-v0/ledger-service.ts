@@ -566,12 +566,13 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     },
 
     /**
-     * 처음 만들어요 — 답 → 초안 → 새 최초 회차. 범위 확인을 먼저 하고, 행은 한 번에 넣는다(반쪽 회차 방지).
-     * 같은 이름의 빈 초안 회차(지난번 실패)가 있으면 그것을 다시 쓰고, 행이 있으면 「(2)」처럼 이름을 늘린다.
+     * Fill an explicitly selected empty draft. Only implicit retries may reuse an automatic label.
      * 행마다 raw_values.origin 에 답 코드·질문 목록 판·개념·라이브러리 판을 남긴다(재현 기록).
      */
-    async createFirstTimeCycle(userId: string, scope: Scope, input: FirstTimeInput & { assessmentType?: unknown }) {
+    async createFirstTimeCycle(userId: string, scope: Scope, input: FirstTimeInput & { cycleId?: unknown; assessmentType?: unknown }) {
       await guard(userId, scope);
+      const cycles = await store.listCycles(scope);
+      const selected = input.cycleId === undefined ? null : cycles.find(c => c.id === input.cycleId) ?? notFound("회차");
       const draft = await firstTimeDraft(input);
       if (draft.rows.length === 0) {
         throw new LedgerServiceError(
@@ -581,13 +582,12 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         );
       }
       // 이미 평가한 회차(행이 있거나 확정)가 있으면 최초가 아니다 — 정기(기본)·수시(사용자 선택)로 만든다
-      const cycles = await store.listCycles(scope);
       const used = await usedCycles(scope, cycles);
       const type: "initial" | "regular" | "ad_hoc" = used.length === 0 ? "initial" : input.assessmentType === "ad_hoc" ? "ad_hoc" : "regular";
       const base = `${today().slice(0, 4)} ${type === "initial" ? "최초" : type === "regular" ? "정기" : "수시"} 위험성평가`;
       const previous = used.filter((c) => c.status === "confirmed").sort((a, b) => (b.confirmed_at ?? "").localeCompare(a.confirmed_at ?? ""))[0] ?? null;
-      // 지난번 실패로 남은 같은 이름·종류의 빈 초안 회차는 다시 쓴다
-      let cycle: CycleRow | null = cycles.find((c) => c.cycle_label === base && c.status === "draft" && c.assessment_type === type && !used.includes(c)) ?? null;
+      let cycle = cycles.find(c => c.status === "draft" && !used.includes(c) &&
+        (selected ? c.id === selected.id : c.cycle_label === base && c.assessment_type === type));
       if (!cycle) {
         const taken = new Set(cycles.map((c) => c.cycle_label));
         let label = base;

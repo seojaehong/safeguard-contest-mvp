@@ -801,8 +801,8 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   async function openFirstTimeCycle(id: string, summary: string, next: "fix" | "results" | "finish" = "results") {
     if (!scope) return;
     const refreshCycleList = async () => setCycles((await call<{ cycles: Cycle[] }>("GET", "cycles", undefined, scope)).cycles);
-    if (startedWithCarry) {
-      setEntryChoice({});
+    if (startedWithCarry || id === cycleId) {
+      if (startedWithCarry) setEntryChoice({});
       setBusy("assessments");
       try {
         await refreshCycleList();
@@ -999,6 +999,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   const organizationName = organization?.name.trim();
   const saveSiteName = sharedSiteName && organizationName ? `${organizationName} · ${siteName}` : siteName;
   const firstTimeFlow = entryChoice === "new" ? <RiskFirstTimeFlow industries={industries} key={`${scope.organizationId}:${scope.siteId}`} scope={scope} resume={resume} siteName={saveSiteName}
+    selectedCycle={cycle ? { id: cycle.id, emptyDraft: cycle.status === "draft" && !assessments.length } : undefined}
     api={(method, path, body) => call(method, path, body)} busy={Boolean(busy)} onCreated={openFirstTimeCycle} onExit={() => setEntryChoice(null)} /> : null;
 
   const useSource = bindings.length > 0 && format === "source";
@@ -1042,11 +1043,17 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     return [...merged.values()];
   }
 
-  function recordHistory(records: SharingItem[]) {
-    return records.map(item => <p key={item.id}>{kstDate(item.shared_at)} · {labelOf(SHARING_METHODS, item.method)} · {labelOf(SHARING_TIMINGS, item.timing)} · {item.audience} {item.audience_count != null && item.audience_count + "명"} {item.method_detail} {item.note} {item.for_new_or_changed_workers && "새로 오거나 작업이 바뀐 사람에게 공유했어요"} {item.evidence_refs?.map(ref => {
+  function evidenceText(item: SharingItem) {
+    const names = new Set(item.evidence_refs?.map(ref => {
       const linked = recordMaterials.find(material => ref === `사용 교안 · ${material.id}` || ref === `사용 전파본 · ${material.id}`);
       return linked ? linked.fileName : ref;
-    }).join(", ")}</p>);
+    }));
+    if (item.note) names.delete(item.note.trim());
+    return [...names].join(", ");
+  }
+
+  function recordHistory(records: SharingItem[]) {
+    return records.map(item => <p key={item.id}>{kstDate(item.shared_at)} · {labelOf(SHARING_METHODS, item.method)} · {labelOf(SHARING_TIMINGS, item.timing)} · {item.audience} {item.audience_count != null && item.audience_count + "명"} {item.method_detail} {item.note} {item.for_new_or_changed_workers && "새로 오거나 작업이 바뀐 사람에게 공유했어요"} {evidenceText(item)}</p>);
   }
 
   return (

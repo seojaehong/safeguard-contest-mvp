@@ -85,8 +85,8 @@ function HarmDetails({ jobs, items, mode, answers, disabled, onConfirm }: {
 
 type DraftRow = { job: string; hazard: string; controlMeasure: string; needsCheck: boolean };
 type FlowProps = { industries?: IndustryOption[]; busy: boolean; onExit?: () => void } & (
-  | { guest: true; siteName?: never; resume?: never; scope?: never; api?: never; onCreated?: never }
-  | { guest?: false; siteName?: string; resume?: FirstTimeAnswers; scope: Scope; api: Api; onCreated: (cycleId: string, summary: string, next: "fix" | "results" | "finish") => Promise<void> }
+  | { guest: true; selectedCycle?: never; siteName?: never; resume?: never; scope?: never; api?: never; onCreated?: never }
+  | { guest?: false; selectedCycle?: { id: string; emptyDraft: boolean }; siteName?: string; resume?: FirstTimeAnswers; scope: Scope; api: Api; onCreated: (cycleId: string, summary: string, next: "fix" | "results" | "finish") => Promise<void> }
 );
 
 async function guestApi<T>(method: string, action: string, body?: unknown): Promise<T> {
@@ -101,7 +101,7 @@ async function guestApi<T>(method: string, action: string, body?: unknown): Prom
   return result;
 }
 
-export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy, onCreated, industries, onExit, resume }: FlowProps) {
+export function RiskFirstTimeFlow({ guest, scope, selectedCycle, siteName, api = guestApi, busy, onCreated, industries, onExit, resume }: FlowProps) {
   const saveSiteName = guest ? undefined : siteName?.trim();
   const [step, setStep] = useState<Step>(resume ? "proposal" : guest || industries ? "business" : "biz");
   const [draftRows, setDraftRows] = useState<DraftRow[] | null>(null);
@@ -130,9 +130,10 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
   const { index: qIndex, review } = questionPath[questionPath.length - 1];
   // 「있어요」를 누른 뒤 「어느 일에서요?」를 고르는 중인 묶음
   const [picking, setPicking] = useState<string[] | null>(null);
-  const [done, setDone] = useState<{ cycleId: string; summary: string; rowCount: number; needsCheck: number; excluded: number; unreviewedCount?: number } | null>(null);
+  const [done, setDone] = useState<{ cycleId: string; summary: string; notice?: string; rowCount: number; needsCheck: number; excluded: number; unreviewedCount?: number } | null>(null);
   // 이미 평가한 회차가 있으면 최초가 아니다 — 정기(기본)·수시를 고른다
-  const [earlier, setEarlier] = useState(false);
+  const [hasEarlierCycles, setHasEarlierCycles] = useState(false);
+  const earlier = hasEarlierCycles && !selectedCycle?.emptyDraft;
   const [kind, setKind] = useState<"regular" | "ad_hoc">("regular");
   const [working, setWorking] = useState<"loading" | "creating" | null>(null);
   const disabled = busy || working !== null;
@@ -237,7 +238,7 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
     setShowResumeNotice(false);
     const res = await api<{ rows: PreviewRow[]; hasEarlierCycles?: boolean; customJobCandidates?: { concept: string; hazard: string }[] }>("POST", guest ? "preview" : "first-time-preview", { ...scope, answers: selected });
     setRows(res.rows);
-    setEarlier(Boolean(res.hasEarlierCycles));
+    setHasEarlierCycles(Boolean(res.hasEarlierCycles));
     setAnswers(previous => reconcileRows(res.rows, previous));
     setQuestionPath([{ index: 0, review: false }]);
     setChooseKind(false);
@@ -301,11 +302,14 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
       }
       const res = await api<{ cycleId: string; cycleLabel: string; rowCount: number; needsCheck: number; excluded: number; unreviewedCount?: number }>("POST", "first-time", {
         ...scope,
+        ...(selectedCycle ? { cycleId: selectedCycle.id } : {}),
         answers: finalAnswers,
         ...(earlier ? { assessmentType: kind } : {})
       });
       const check = res.needsCheck ? ` · 현장에서 확인할 위험 ${res.needsCheck}개` : "";
-      setDone({ ...res, summary: `「${res.cycleLabel}」 초안을 만들었어요 — 위험 ${res.rowCount}개${check}.` });
+      const notice = selectedCycle && selectedCycle.id !== res.cycleId ? `새 회차 「${res.cycleLabel}」을 만들었어요` : undefined;
+      const saved = notice ?? `「${res.cycleLabel}」 초안을 만들었어요`;
+      setDone({ ...res, notice, summary: `${saved} — 위험 ${res.rowCount}개${check}.` });
     }, setNote, "creating");
 
   /** 완성 체크리스트에서 고른 다음 할 일로 원장 화면을 연다 */
@@ -640,6 +644,7 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
       {done ? (
         <div className={f.flow} data-industries={industries ? true : undefined} data-testid="first-time-done">
           <p className={f.doneTitle}>평가표 초안이 생겼어요</p>
+          {done.notice && <p className={f.sub}>{done.notice}</p>}
           {saveSiteName && <p className={f.sub}>{saveSiteName}에 저장했어요</p>}
           <p className={f.sub}>
             위험 {done.rowCount}개{!industries && done.needsCheck ? ` · 가게에서 확인할 것 ${done.needsCheck}개` : ""}{done.excluded ? ` · 없다고 답한 것 ${done.excluded}개` : ""}

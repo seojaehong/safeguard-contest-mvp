@@ -10,6 +10,7 @@ import {
   buildFirstTimeDraft,
   FirstTimeInputError,
   procCodesForAnswers,
+  type DraftRow,
   type FirstTimeAnswers
 } from "@/lib/risk-v0/first-time/draft";
 
@@ -127,6 +128,31 @@ function previewOf(
   };
 }
 
+// Merge only after applying all per-key answers. Preview and guest drafts keep every key.
+function mergeJobHazards(rows: DraftRow[]): DraftRow[] {
+  const unique = new Map<string, DraftRow>();
+  for (const row of rows) {
+    // Generic field-check prompts can stand for unrelated hazards.
+    const key = JSON.stringify([row.jobId, row.fields.hazard?.trim(), row.origin.fieldCheck ? row.conceptId : null]);
+    const first = unique.get(key);
+    if (!first) {
+      unique.set(key, row);
+      continue;
+    }
+    (first.origin.mergedOrigins ??= [{ ...first.origin }]).push(row.origin);
+    for (const field of ["controlMeasure", "legalRequirement", "accidentType"] as const) {
+      const extra = row.fields[field];
+      if (!extra || extra === first.fields[field]) continue;
+      const lines = [first.fields[field], extra].flatMap(value => value?.split("\n") ?? []);
+      first.fields[field] = [...new Set(lines)].join("\n");
+    }
+    if (row.origin.presence === "unknown") first.origin.presence = "unknown";
+    first.needsCheck ||= row.needsCheck;
+    if ((row.recommended?.severity ?? 0) > (first.recommended?.severity ?? 0)) first.recommended = row.recommended;
+  }
+  return [...unique.values()];
+}
+
 export async function firstTimeDraft(input: FirstTimeInput) {
   const source = await draftFor(input.answers, input.suggest, input.readIndustry, input.guest);
   const { draft } = source;
@@ -139,5 +165,5 @@ export async function firstTimeDraft(input: FirstTimeInput) {
     row.origin.conceptId = chosen.concept;
     row.fields.hazard = chosen.hazard;
   }
-  return draft;
+  return input.guest ? draft : { ...draft, rows: mergeJobHazards(draft.rows) };
 }

@@ -388,5 +388,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "TBM 일지 연속 클릭 가드와 저장 뒤 조회 실패 안내를 수락 시험(로컬 Chromium)에서 확인했다. 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-13"
+  },
+  {
+    "sourceIdentity": "5d4b94076ebd96f15a3dc1edfa0daa72d56860f60ddb0b2ee62f4189db603b2a",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "회원 회차 연결과 공유·교육 기록 파일명은 로컬 Chromium에서 확인했다. 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-13"
   }
 ]
