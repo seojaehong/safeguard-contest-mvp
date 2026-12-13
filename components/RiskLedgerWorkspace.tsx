@@ -801,8 +801,8 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   async function openFirstTimeCycle(id: string, summary: string, next: "fix" | "results" | "finish" = "results") {
     if (!scope) return;
     const refreshCycleList = async () => setCycles((await call<{ cycles: Cycle[] }>("GET", "cycles", undefined, scope)).cycles);
-    if (startedWithCarry || id === cycleId) {
-      if (startedWithCarry) setEntryChoice({});
+    if (startedWithCarry) {
+      setEntryChoice({});
       setBusy("assessments");
       try {
         await refreshCycleList();
@@ -999,7 +999,6 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   const organizationName = organization?.name.trim();
   const saveSiteName = sharedSiteName && organizationName ? `${organizationName} · ${siteName}` : siteName;
   const firstTimeFlow = entryChoice === "new" ? <RiskFirstTimeFlow industries={industries} key={`${scope.organizationId}:${scope.siteId}`} scope={scope} resume={resume} siteName={saveSiteName}
-    selectedCycle={cycle ? { id: cycle.id, emptyDraft: cycle.status === "draft" && !assessments.length } : undefined}
     api={(method, path, body) => call(method, path, body)} busy={Boolean(busy)} onCreated={openFirstTimeCycle} onExit={() => setEntryChoice(null)} /> : null;
 
   const useSource = bindings.length > 0 && format === "source";

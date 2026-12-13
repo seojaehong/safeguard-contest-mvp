@@ -116,11 +116,8 @@ async function open(mode: "reuse" | "new" | "records", options: { doubleClick?: 
   return { page, requests, reads };
 }
 
-it("submits once for two clicks in the same turn", async () => {
-  const { page, requests } = await open("reuse", { doubleClick: true });
-  expect(requests).toHaveLength(1);
-  await page.close();
-}, 20_000);
+// 261213 루프 정지 — 고른 회차 연결(1번)은 삼각검수 2바퀴 연속 새 P1 로 이번 판에서 뺐다. 다음 판에서 회차 단위 설계와 함께.
+it.todo("다음 판: 고른 빈 회차 연결 — 두 번 눌러도 한 번만 보낸다");
 
 it("lists two distinct editions with the same filename once per publication ID", async () => {
   const { page } = await open("records", { sameName: true });
@@ -132,23 +129,8 @@ it("lists two distinct editions with the same filename once per publication ID",
   await page.close();
 }, 20_000);
 
-it("posts the chosen cycle and rereads its newly created rows", async () => {
-  const { page, requests, reads } = await open("reuse");
-  expect.soft(requests).toMatchObject([{ cycleId: "selected" }]);
-  await page.getByRole("button", { name: /^평가표 고치기/ }).click();
-  await page.getByRole("heading", { name: "고치기", exact: true }).waitFor();
-  expect(reads).toEqual(["selected", "selected"]);
-  await page.getByRole("heading", { name: "평가표(1행)", exact: true }).waitFor();
-  await page.close();
-}, 20_000);
-
-it("names the new cycle immediately if the selected one could no longer be filled", async () => {
-  const { page } = await open("new");
-  const done = await page.getByTestId("first-time-done").innerText();
-  expect(done).toContain("새 회차");
-  expect(done).toContain("정기 평가");
-  await page.close();
-}, 20_000);
+it.todo("다음 판: 고른 빈 회차 연결 — 고른 회차를 보내고 새로 만든 행을 다시 읽는다");
+it.todo("다음 판: 고른 빈 회차 연결 — 못 채우면 새 회차 이름을 바로 알린다");
 
 it("renders each linked file once, preserving evidence and instructor in existing records", async () => {
   const { page, requests } = await open("records");
