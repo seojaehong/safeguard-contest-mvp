@@ -2,14 +2,28 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { LaunchShell } from "@/components/LaunchShell";
+import { RiskLedgerGuide } from "@/components/RiskLedgerGuide";
 import { industryOptions } from "@/lib/risk-v0/first-time/industry-options";
 import { RiskLedgerWorkspace } from "@/components/RiskLedgerWorkspace";
 import { riskLedgerEnabled } from "@/lib/risk-v0/ledger-api";
 
+const DESCRIPTION =
+  "쓰던 위험성평가표(xlsx)를 올리면 확인할 칸부터 짚어 드리고, 처음이면 업종에 맞는 제안본을 보여 드려요. 지금은 무료예요.";
+
+// 261213 — 런칭 첫 화면이므로 검색에 연다(예전엔 기능 플래그 뒤라 noindex 였다).
 export const metadata: Metadata = {
-  title: "위험성평가표 | SafeClaw",
-  description: "회사 위험성평가 서식(xlsx)을 올려 평가표에 묶고, 같은 서식으로 다시 내려받습니다.",
-  robots: { index: false, follow: false }
+  title: "위험성평가표 만들기·점검 | SafeClaw",
+  description: DESCRIPTION,
+  alternates: { canonical: "https://www.safeclaw.kr/tools/risk-ledger" },
+  openGraph: {
+    title: "위험성평가표 만들기·점검 | SafeClaw",
+    description: DESCRIPTION,
+    url: "https://www.safeclaw.kr/tools/risk-ledger",
+    siteName: "SafeClaw",
+    locale: "ko_KR",
+    type: "website"
+  },
+  twitter: { card: "summary", title: "위험성평가표 만들기·점검 | SafeClaw", description: DESCRIPTION }
 };
 
 // 기능 플래그(SAFECLAW_RISK_LEDGER_ENABLED=true) 뒤 화면. 꺼져 있으면 경로가 없는 것과 같다.
@@ -23,6 +37,7 @@ export default function RiskLedgerPage() {
       description="업종에 맞는 초안을 보거나, 쓰던 서식(xlsx)을 올려 고칠 칸을 점검받습니다."
     >
       <RiskLedgerWorkspace guestEnabled={process.env.SAFECLAW_FIRST_TIME_GUEST === "true"} industries={process.env.SAFECLAW_FIRST_TIME_ALL_INDUSTRIES === "true" ? industryOptions : undefined} />
+      <RiskLedgerGuide />
     </LaunchShell>
   );
 }

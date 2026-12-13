@@ -1,12 +1,12 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-12T23:54:15.117Z",
-  "sourceSha": "d53a9284bee6feafe4b6df6867f7e55a78f369c4",
-  "sourceIdentity": "ddaef356210e170576567a983f22cafe9453b813c6443e955d6bc244f026ae01",
+  "generatedAt": "2026-12-13T07:02:06.308Z",
+  "sourceSha": "6eefc589b215dbfaaea724b7ab50a5ed0911ffff",
+  "sourceIdentity": "06803f7c0771b04c2342fc72dc7ec4ff97ada4d73a032d35474eb7c7950afe06",
   "status": "pass",
   "counts": {
-    "pageFiles": 39,
-    "componentFiles": 47,
+    "pageFiles": 40,
+    "componentFiles": 48,
     "cssLines": 25179,
     "importantDeclarations": 0
   },
@@ -82,6 +82,7 @@
       "/workspace"
     ],
     "standaloneRoutes": [
+      "/about",
       "/privacy",
       "/tools/leave",
       "/tools/leave/advanced",
