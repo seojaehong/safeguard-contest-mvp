@@ -25369,7 +25369,7 @@ button.safeclaw-home-submit:hover {
   left: 8px;
   right: 8px;
   bottom: -8px;
-  height: 5px;
+  height: 6px;
   background-color: var(--paper);
   border: 1px solid var(--rule);
   border-top: 0;
@@ -25694,7 +25694,7 @@ button.safeclaw-home-submit:hover {
     white-space: normal;
   }
   .public-home .assessment-table tbody td::before {
-    content: attr(data-label);
+    content: attr(data-label) / "";
     display: block;
     margin-bottom: 4px;
     color: var(--ink-3);
