@@ -1,0 +1,308 @@
+{
+  "base": "607c9ec8",
+  "candidate": "f35e18f6",
+  "full": {
+    "files": {
+      "passed": 415,
+      "skipped": 12,
+      "failed": 21
+    },
+    "testFiles": 448,
+    "tests": {
+      "Total": 5644,
+      "Passed": 5572,
+      "Failed": 26,
+      "Pending": 36,
+      "Todo": 10
+    }
+  },
+  "baselineFailedFilesRerun": {
+    "files": {
+      "failed": 15,
+      "passed": 5
+    },
+    "testFiles": 20,
+    "tests": {
+      "Total": 398,
+      "Passed": 383,
+      "Failed": 14,
+      "Pending": 1,
+      "Todo": 0
+    }
+  },
+  "isolatedReplay": {
+    "recheck": {
+      "files": {
+        "failed": 3,
+        "passed": 4
+      },
+      "testFiles": 7,
+      "tests": {
+        "Total": 221,
+        "Passed": 8,
+        "Failed": 1,
+        "Pending": 212,
+        "Todo": 0
+      }
+    },
+    "local-drive": {
+      "files": {
+        "failed": 3
+      },
+      "testFiles": 3,
+      "tests": {
+        "Total": 193,
+        "Passed": 3,
+        "Failed": 1,
+        "Pending": 189,
+        "Todo": 0
+      }
+    },
+    "checkout": {
+      "files": {
+        "failed": 1
+      },
+      "testFiles": 1,
+      "tests": {
+        "Total": 112,
+        "Passed": 0,
+        "Failed": 1,
+        "Pending": 111,
+        "Todo": 0
+      }
+    }
+  },
+  "pairedBaseline": {
+    "files": {
+      "failed": 1
+    },
+    "testFiles": 1,
+    "tests": {
+      "Total": 112,
+      "Passed": 0,
+      "Failed": 1,
+      "Pending": 111,
+      "Todo": 0
+    }
+  },
+  "moduleShellReplay": {
+    "files": {
+      "failed": 1
+    },
+    "testFiles": 1,
+    "tests": {
+      "Total": 4,
+      "Passed": 4,
+      "Failed": 0,
+      "Pending": 0,
+      "Todo": 0
+    }
+  },
+  "protected": {
+    "files": {
+      "passed": 1,
+      "failed": 1
+    },
+    "testFiles": 2,
+    "tests": {
+      "Total": 66,
+      "Passed": 65,
+      "Failed": 1,
+      "Pending": 0,
+      "Todo": 0
+    }
+  },
+  "assertionCounts": {
+    "reproduced at base": 14,
+    "passed on isolated replay": 11,
+    "D-1 snapshot": 1
+  },
+  "assertions": [
+    {
+      "file": "tests/commercial-harness.test.ts",
+      "test": "runAsk DB harness mode keeps deterministic rows when unparented KOSHA support coexists with direct and SIF evidence",
+      "result": "reproduced at base"
+    },
+    {
+      "file": "tests/documents-editor-layout.test.ts",
+      "test": "documents editor layout keeps document selection and risk inputs usable at 1024px",
+      "result": "passed on isolated replay"
+    },
+    {
+      "file": "tests/documents-editor-layout.test.ts",
+      "test": "documents editor layout bounds the default documents route editor as a viewport-first cockpit",
+      "result": "reproduced at base"
+    },
+    {
+      "file": "tests/engine-runtime-readiness-policy.test.ts",
+      "test": "engine runtime readiness policy documents the complete local runtime contract without credential values",
+      "result": "reproduced at base"
+    },
+    {
+      "file": "tests/frontend-audit-bundle-contract.test.ts",
+      "test": "frontend audit bundle contract emits a safe build directory without local usernames or worktree paths",
+      "result": "passed on isolated replay"
+    },
+    {
+      "file": "tests/hermes-engine-adapter.test.ts",
+      "test": "experimental Hermes EngineAdapter blocks planner on production Harness 'empty searches'",
+      "result": "reproduced at base"
+    },
+    {
+      "file": "tests/hermes-engine-adapter.test.ts",
+      "test": "experimental Hermes EngineAdapter blocks planner on production Harness 'failed searches'",
+      "result": "reproduced at base"
+    },
+    {
+      "file": "tests/isolated-next-browser-harness.test.ts",
+      "test": "isolated next browser harness uses unique OS temp dist dirs, cleans them on stop, and releases the same port salt",
+      "result": "reproduced at base"
+    },
+    {
+      "file": "tests/isolated-next-browser-harness.test.ts",
+      "test": "isolated next browser harness cleans the unique temp dist dir when startup never becomes ready",
+      "result": "reproduced at base"
+    },
+    {
+      "file": "tests/isolated-next-browser-harness.test.ts",
+      "test": "isolated next browser harness retries with a new port when the probed port is claimed before Next starts",
+      "result": "reproduced at base"
+    },
+    {
+      "file": "tests/knowledge-mobile-ia-browser.test.ts",
+      "test": "knowledge mobile information architecture enhances to one short panel with six reachable 44px tabs and no hydration errors",
+      "result": "reproduced at base"
+    },
+    {
+      "file": "tests/kosha-guide-corpus-audit.test.ts",
+      "test": "KOSHA GUIDE read-only runner contract fails closed on an over-budget ZIP directory before provider or database work",
+      "result": "reproduced at base"
+    },
+    {
+      "file": "tests/product-module-shell.test.ts",
+      "test": "product module shell keeps the shared shell bounded and operable on desktop",
+      "result": "passed on isolated replay"
+    },
+    {
+      "file": "tests/product-module-shell.test.ts",
+      "test": "product module shell keeps the shared shell bounded and operable on mobile",
+      "result": "passed on isolated replay"
+    },
+    {
+      "file": "tests/reports-wave1-publish-support.test.ts",
+      "test": "Reports Wave 1 publish support rejects stale builds after isolated dependency, public asset, and API route commits",
+      "result": "passed on isolated replay"
+    },
+    {
+      "file": "tests/share-exact-session-boundary-runner.test.ts",
+      "test": "share exact session boundary runner keeps exact saved Share missing when no concrete URL is provided",
+      "result": "passed on isolated replay"
+    },
+    {
+      "file": "tests/share-exact-session-boundary-runner.test.ts",
+      "test": "share exact session boundary runner measures a provided exact saved recipient URL without mutation requests",
+      "result": "passed on isolated replay"
+    },
+    {
+      "file": "tests/share-exact-session-boundary-runner.test.ts",
+      "test": "share exact session boundary runner rejects non-recipient share surfaces as exact saved session evidence",
+      "result": "passed on isolated replay"
+    },
+    {
+      "file": "tests/share-exact-session-boundary-runner.test.ts",
+      "test": "share exact session boundary runner rejects exact saved recipient geometry when the page issues share-session mutation requests",
+      "result": "passed on isolated replay"
+    },
+    {
+      "file": "tests/sif-embedding-preflight.test.ts",
+      "test": "SIF embedding approval preflight loads an explicit env file for execution-readiness checks without changing the approval hold",
+      "result": "reproduced at base"
+    },
+    {
+      "file": "tests/sif-embedding-preflight.test.ts",
+      "test": "SIF embedding approval preflight blocks vector retrieval enablement before upload count is verified",
+      "result": "reproduced at base"
+    },
+    {
+      "file": "tests/stream-cancel-catch-contract.test.ts",
+      "test": "기다리지 않는 스트림 cancel 은 .catch 로 끝난다 (/correct 261027, #124) 저장소 전체에 하나도 없다(그리고 실제로 훑었다)",
+      "result": "reproduced at base"
+    },
+    {
+      "file": "tests/workspace-layout-regression.test.ts",
+      "test": "workspace layout regression keeps Day and Night workspace geometry identical while preserving distinct theme colors",
+      "result": "passed on isolated replay"
+    },
+    {
+      "file": "tests/workspace-layout-regression.test.ts",
+      "test": "workspace layout regression opens the document library from the 1440 'day' workspace header",
+      "result": "passed on isolated replay"
+    },
+    {
+      "file": "tests/workspace-layout-regression.test.ts",
+      "test": "workspace layout regression keeps the mobile day composer action inside the first viewport",
+      "result": "reproduced at base"
+    },
+    {
+      "file": "tests/acceptance/launch-ux-d2-records.acceptance.test.ts",
+      "test": "회원 회차에서 받은 자료로 기록하기 D16 역할·인원 한 번 입력 → 참여 한 건 및 검토안·확정본의 참석 값",
+      "result": "D-1 snapshot"
+    }
+  ],
+  "suiteErrors": [
+    {
+      "file": "tests/documents-editor-layout.test.ts",
+      "candidate": "Windows temporary directory cleanup (EPERM)",
+      "baseline": "Windows temporary directory cleanup (EPERM)",
+      "replay": "Error: Hook timed out in 90000ms."
+    },
+    {
+      "file": "tests/knowledge-mobile-ia-browser.test.ts",
+      "candidate": "Windows temporary directory cleanup (EPERM)",
+      "baseline": "Windows temporary directory cleanup (EPERM)",
+      "replay": null
+    },
+    {
+      "file": "tests/knowledge-review-inbox-browser.test.ts",
+      "candidate": "Windows temporary directory cleanup (EPERM)",
+      "baseline": "Windows temporary directory cleanup (EPERM)",
+      "replay": null
+    },
+    {
+      "file": "tests/module-shell-design-regression.test.ts",
+      "candidate": "Windows temporary directory cleanup (EPERM)",
+      "baseline": "Windows temporary directory cleanup (EPERM)",
+      "replay": null
+    },
+    {
+      "file": "tests/reports-design-remediation.test.ts",
+      "candidate": "Windows temporary directory cleanup (EPERM)",
+      "baseline": "Windows temporary directory cleanup (EPERM)",
+      "replay": null
+    },
+    {
+      "file": "tests/why-mobile-layout.test.ts",
+      "candidate": "Windows temporary directory cleanup (EPERM)",
+      "baseline": "Windows temporary directory cleanup (EPERM)",
+      "replay": null
+    },
+    {
+      "file": "tests/workflow-share-capability-browser.test.ts",
+      "candidate": "Windows temporary directory cleanup (EPERM)",
+      "baseline": "Windows temporary directory cleanup (EPERM)",
+      "replay": null
+    },
+    {
+      "file": "tests/workspace-layout-regression.test.ts",
+      "candidate": "Windows temporary directory cleanup (EPERM)",
+      "baseline": "Windows temporary directory cleanup (EPERM)",
+      "replay": "Error: Hook timed out in 90000ms."
+    },
+    {
+      "file": "tests/workspace-share-mobile-browser.test.ts",
+      "candidate": "Windows temporary directory cleanup (EPERM)",
+      "baseline": "Windows temporary directory cleanup (EPERM)",
+      "replay": null
+    }
+  ]
+}

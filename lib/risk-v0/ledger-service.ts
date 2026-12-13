@@ -9,9 +9,9 @@
 import { ACTION_TRANSITIONS, CONTROL_STAGES, transitionError } from "@/lib/risk-v0/action-status";
 import { artifactPath, assertStoragePath, sourcePath, type RiskFileStore } from "@/lib/risk-v0/file-store";
 import { matchHazardIds, type IdMatchResult } from "@/lib/risk-v0/id-match";
-import { COURSE_LABEL, nameKeysIn, parseParticipation, parseSharing, parseTbmLog, TBM_LOG_LABEL } from "@/lib/risk-v0/legal-records";
+import { COURSE_LABEL, isResultSharingMethod, nameKeysIn, parseParticipation, parseSharing, parseTbmLog, TBM_LOG_LABEL } from "@/lib/risk-v0/legal-records";
 import { assertLedgerScope, LedgerScopeError, type LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
-import { LedgerStoreError, type AssessmentRow, type BindingRow, type ActionRow, type CycleRow, type DecisionRow, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
+import { LedgerStoreError, type AssessmentRow, type BindingRow, type ActionRow, type CycleRow, type DecisionRow, type RecordArtifact, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
 import type { ExtractXlsxRowsResult, FillHiddenColumns, FillXlsxData, InspectXlsxData, XlsxRaw, XlsxSheetInfo, XlsxSpec } from "@/lib/risk-v0/office-contract";
 import { buildV0WorkbookSpec } from "@/lib/risk-v0/workbook-spec";
 import type { ReadFirstTimeIndustry } from "@/lib/risk-v0/first-time/industries";
@@ -50,7 +50,7 @@ import { planWriteback, writebackIntendedCells, type WritebackRow } from "@/lib/
 import { ledgerRowToV0Row, meetingHead } from "@/lib/risk-v0/meeting-export";
 import { buildMeetingSnapshot } from "@/lib/risk-v0/meeting-snapshot";
 import { buildTbmSnapshot, tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
-import { RISK_V0_ACCEPTABLE } from "@/lib/risk-v0/row";
+import { RISK_V0_ACCEPTABLE, rowKey } from "@/lib/risk-v0/row";
 import { SCALE_IDS, isScaleId } from "@/lib/risk-v0/scale-registry";
 import { boundaryGrades, type GradeManagement, type ScaleBoundary, applyRiskInput, BUILTIN_SPECS, shapeOf, specFromRow, validateCustomScale, viewOf, type CustomScaleInput, type ScaleSpec, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import type { Json } from "@/lib/supabase-admin";
@@ -79,6 +79,42 @@ export function kstToday(now: number = Date.now()): string {
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/u;
+const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu;
+
+const CARD_MANIFEST = "tbm-v1:";
+type PrintedRisk = { id: string; task: string; hazard: string };
+
+function cardDetails(card: RecordArtifact): Pick<RecordArtifact, "id" | "edition" | "issued_at"> & {
+  workDate: string | null; shownRisks?: PrintedRisk[]; shownAssessmentIds?: string[];
+} {
+  const base = { id: card.id, edition: card.edition, issued_at: card.issued_at,
+    workDate: / TBM 카드 (\d{4}-\d{2}-\d{2})$/u.exec(card.edition)?.[1] ?? null };
+  if (!card.template_version?.startsWith(CARD_MANIFEST)) return base;
+  const risks: unknown = JSON.parse(card.template_version.slice(CARD_MANIFEST.length));
+  if (!Array.isArray(risks) || !risks.every((risk: Partial<PrintedRisk> | null) =>
+    risk && typeof risk.id === "string" && typeof risk.task === "string" && typeof risk.hazard === "string")) {
+    throw new LedgerServiceError(500, "BAD_CARD", "발행한 카드의 위험 목록을 확인할 수 없어요.");
+  }
+  const shownRisks: PrintedRisk[] = risks;
+  return { ...base, shownRisks, shownAssessmentIds: shownRisks.map(risk => risk.id) };
+}
+
+function exportFileName(base: string, label: string, extension: "xlsx" | "pptx") {
+  const name = extension === "xlsx" ? `${base}_SafeClaw_${label}.xlsx` : `${base}_${label}_SafeClaw.pptx`;
+  return name.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/gu, "_");
+}
+
+function educationFileLabel(course: keyof typeof COURSE_LABEL, date: string) {
+  return `위험성평가교안_${COURSE_LABEL[course].replace(/ /g, "")}_${date}`;
+}
+
+function educationEdition(edition: string) {
+  for (const [course, label] of Object.entries(COURSE_LABEL)) {
+    const date = edition.slice(-10);
+    if (ISO_DATE.test(date) && edition.endsWith(` 교안(${label}) ${date}`)) return { course: course as keyof typeof COURSE_LABEL, date };
+  }
+  return null;
+}
 
 export { LedgerServiceError } from "@/lib/risk-v0/ledger-error";
 
@@ -263,8 +299,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
   const qualityPolicy = deps.qualityPolicy ?? DEFAULT_QUALITY_POLICY;
 
   async function signExport(path: string, base: string, label: string, extension: "xlsx" | "pptx") {
-    const name = extension === "xlsx" ? `${base}_SafeClaw_${label}.xlsx` : `${base}_${label}_SafeClaw.pptx`;
-    const fileName = name.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/gu, "_");
+    const fileName = exportFileName(base, label, extension);
     const signed = await files.signDownload(path, { downloadName: fileName });
     return { ...signed, fileName };
   }
@@ -299,7 +334,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       }),
       actions: actions.map((a) => ({ id: a.id, assessmentId: a.assessment_id, measure: a.measure, controlStage: a.control_stage, owner: a.owner, dueOn: a.due_on, status: a.status })),
       participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested, participantCount: p.participant_count })),
-      sharing: sharing.map((s) => ({ timing: s.timing, forNewOrChangedWorkers: s.for_new_or_changed_workers })),
+      sharing: sharing.map((s) => ({ timing: s.timing, resultSharingMethod: isResultSharingMethod(s), forNewOrChangedWorkers: s.for_new_or_changed_workers })),
       today: today(),
       content: { reference, previousRows }
     });
@@ -1298,21 +1333,30 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       if (kind === "tbm") {
         const row = await store.getAssessment(scope, String(body.assessmentId ?? ""));
         if (!row || row.cycle_id !== cycleId) return notFound("평가 행");
-        parsed = parseTbmLog(body, tbmTaskLabel(row.process, row.task, fieldsOf(row).taskDetail ?? ""), row.hazard_text.trim());
+        parsed = parseTbmLog(body, tbmTaskLabel(row.process, row.task, fieldsOf(row).taskDetail ?? "") || "작업 미기재", row.hazard_text.trim());
       } else {
-        parsed = parseSharing(body);
+        parsed = parseSharing(body, body.method === "safety_education");
         if ("value" in parsed && parsed.value.method_detail === TBM_LOG_LABEL)
           throw new LedgerServiceError(400, "BAD_INPUT", "작업 전 안전회의 일지에서 실제 공유한 위험을 골라 주세요.");
       }
       if ("errors" in parsed) throw new LedgerServiceError(400, "BAD_INPUT", parsed.errors.map((e) => e.message).join(" · "), { errors: parsed.errors });
+      const education = body.method === "safety_education";
+      const materialId = education ? body.materialId : body.artifactId;
+      if (kind === "sharing" && typeof materialId === "string" && materialId.trim()) {
+        const artifact = UUID.test(materialId.trim()) && await store.getRecordArtifact(scope, cycleId, materialId.trim(), education ? "education" : "broadcast");
+        if (!artifact || (education && educationEdition(artifact.edition)?.course !== body.course))
+          throw new LedgerServiceError(400, "BAD_INPUT", education ? "이 회차에서 같은 교육 종류로 발행한 교안을 골라 주세요." : "이 회차에서 발행한 전파본을 골라 주세요.");
+      }
       if (kind === "tbm" && body.artifactId !== undefined) {
-        const cards = await store.listTbmCards(scope, cycleId);
-        const card = cards.find((item) => item.id === body.artifactId && item.edition.endsWith(` TBM 카드 ${body.workDate}`));
-        if (!card) throw new LedgerServiceError(400, "BAD_INPUT", "같은 회차와 작업일에 발행한 카드를 골라 주세요.");
+        const artifact = typeof body.artifactId === "string" && UUID.test(body.artifactId) && await store.getRecordArtifact(scope, cycleId, body.artifactId, "tbm");
+        const card = artifact && cardDetails(artifact);
+        if (!card || card.workDate !== body.workDate) throw new LedgerServiceError(400, "BAD_INPUT", "같은 회차와 작업일에 발행한 카드를 골라 주세요.");
+        if (card.shownRisks && !card.shownRisks.some(risk => risk.id === body.assessmentId && risk.task === body.taskLabel && risk.hazard === body.hazard))
+          throw new LedgerServiceError(400, "BAD_INPUT", "카드에 실린 작업과 위험을 골라 주세요.");
         parsed.value.evidence_refs.push(`사용 카드 ${card.id}`);
       }
       const sharing = await store
-        .insertSharing(scope, { ...parsed.value, evidence_refs: parsed.value.evidence_refs as unknown as Json, cycle_id: cycleId, created_by: userId } as Parameters<LedgerStore["insertSharing"]>[1])
+        .insertSharing(scope, { ...parsed.value, cycle_id: cycleId, created_by: userId } as Parameters<LedgerStore["insertSharing"]>[1])
         .catch((error) => {
           throw storeErrorToService(error);
         });
@@ -1322,10 +1366,20 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     async listRecords(userId: string, scope: Scope, cycleId: string) {
       await guard(userId, scope);
       await cycleIn(scope, cycleId);
-      const [participation, sharing, tbmCards] = await Promise.all([
-        store.listParticipation(scope, cycleId), store.listSharing(scope, cycleId), store.listTbmCards(scope, cycleId)
+      const [participation, sharing, artifacts] = await Promise.all([
+        store.listParticipation(scope, cycleId), store.listSharing(scope, cycleId), store.listRecordArtifacts(scope, cycleId)
       ]);
-      return { participation: participation.map(withoutRoster), sharing, tbmCards };
+      const materials = artifacts.filter(a => a.template_id !== "tbm").flatMap(a => {
+        const education = a.template_id === "education" ? educationEdition(a.edition) : null;
+        if (a.template_id === "education" && !education) return [];
+        const label = education ? educationFileLabel(education.course, education.date) : "회의 결과 전파본";
+        const suffix = education ? `교안(${COURSE_LABEL[education.course]}) ${education.date}` : label;
+        const base = a.edition.slice(0, -(suffix.length + 1)).replace(/ r\d+$/u, "");
+        return [{ kind: a.template_id, id: a.id, fileName: exportFileName(base, label, "pptx"), issuedAt: a.issued_at,
+          date: kstToday(Date.parse(a.issued_at)), ...education }];
+      });
+      return { participation: participation.map(withoutRoster), sharing, materials,
+        tbmCards: artifacts.filter(a => a.template_id === "tbm").map(cardDetails) };
     },
 
     async listDecisions(userId: string, scope: Scope, cycleId: string) {
@@ -1498,7 +1552,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         });
       const download = await signExport(outPath, cycle.cycle_label, label, "pptx");
       return {
-        artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes },
+        artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes, issued_at: artifact.issued_at },
         download,
         slides: made.data.slides,
         overflowEstimates: made.data.overflowEstimates,
@@ -1529,14 +1583,26 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       };
       const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
       const head = meetingHead(cycle, "pre", site);
-      const snapshot = buildTbmSnapshot({ site, workDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales) });
+      const cardRows = toV0(rows, scales);
+      const riskByKey = new Map<string, { id: string; task: string; hazard: string }>();
+      cardRows.forEach((row, index) => {
+        // Display IDs on cards are shortened. Keep two rows with the same prefix distinguishable.
+        if (riskByKey.has(rowKey(row))) row.hazardId = rows[index].id;
+        riskByKey.set(rowKey(row), { id: rows[index].id, task: tbmTaskLabel(row.process, row.task) || "작업 미기재", hazard: row.hazard.trim() });
+      });
+      const snapshot = buildTbmSnapshot({ site, workDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: cardRows, prevRows: toV0(prevRows, prevScales) });
       if (!snapshot.tasks.length) throw new LedgerServiceError(422, "NO_ROWS", "위험요인이 적힌 평가 행이 없는 회차는 TBM 카드를 만들지 않는다");
 
       const artifactId = deps.newId();
       const outPath = artifactPath(scope, cycle.id, artifactId, "pptx");
       const outputUrl = await files.signUpload(outPath);
-      const made = await runJob<{ slides: unknown[]; picks: unknown[]; overflowEstimates: unknown[] }>({ op: "pptx.tbm", outputUrl: outputUrl.url, args: { snapshot } });
+      const made = await runJob<{ slides: unknown[]; picks: { taskId: string; shown: string[]; omitted: string[] }[]; overflowEstimates: unknown[] }>({ op: "pptx.tbm", outputUrl: outputUrl.url, args: { snapshot } });
       if (!made.output) throw new LedgerServiceError(502, "WORKER_NO_OUTPUT", "작업자가 결과 파일을 올리지 않았다");
+      const shownRisks = made.data.picks.flatMap(pick => pick.shown.map(key => {
+        const risk = riskByKey.get(key);
+        if (!risk) throw new LedgerServiceError(502, "WORKER_BAD_OUTPUT", "카드에 실린 위험을 평가 행과 연결하지 못했어요.");
+        return risk;
+      }));
 
       const edition = `${cycle.cycle_label} r${cycle.revision_no} TBM 카드 ${workDate}`;
       const artifact = await store
@@ -1549,7 +1615,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           storage_path: outPath,
           size_bytes: made.output.bytes,
           template_id: "tbm",
-          template_version: null,
+          template_version: CARD_MANIFEST + JSON.stringify(shownRisks),
           engine_version: made.meta.engine ? `${made.meta.engine.name}@${made.meta.engine.version}+${made.meta.engine.commit.slice(0, 12)}${made.meta.engine.dirty ? "-dirty" : ""}` : null,
           issued_by: userId
         } as Parameters<LedgerStore["insertArtifact"]>[1])
@@ -1560,6 +1626,9 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       return {
         artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes, issued_at: artifact.issued_at },
         download,
+        workDate,
+        shownRisks,
+        shownAssessmentIds: shownRisks.map(risk => risk.id),
         slides: made.data.slides,
         picks: made.data.picks,
         overflowEstimates: made.data.overflowEstimates,
@@ -1621,9 +1690,9 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         .catch((error) => {
           throw storeErrorToService(error);
         });
-      const download = await signExport(outPath, cycle.cycle_label, `위험성평가교안_${COURSE_LABEL[course].replace(/ /g, "")}_${educationDate}`, "pptx");
+      const download = await signExport(outPath, cycle.cycle_label, educationFileLabel(course, educationDate), "pptx");
       return {
-        artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes },
+        artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes, issued_at: artifact.issued_at },
         download,
         slides: made.data.slides,
         summary: made.data.summary,
