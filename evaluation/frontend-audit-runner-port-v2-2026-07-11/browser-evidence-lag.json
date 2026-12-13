@@ -400,5 +400,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "검색 기초(marketing/seo-foundation) — 위험성평가 화면 아래 서버 렌더 안내·FAQ(RiskLedgerGuide) 추가, /about 소개 화면 신설(standaloneToolRoutes 등록), 메타데이터만 변경. 브라우저 매트릭스 미재생성 — 병합 전 재생성 또는 운영 G5 드라이런으로 확인",
     "recordedAt": "2026-12-13"
+  },
+  {
+    "sourceIdentity": "580c91a90912ec54483a11d9a451fe9af74e82c6a525dee586c72852dfb4666a",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "공개 랜딩 v3 — 루트 1440×900·390×844는 별도 캡처로 확인하고 전체 경로 브라우저 매트릭스 갱신은 보류",
+    "recordedAt": "2026-12-13"
   }
 ]

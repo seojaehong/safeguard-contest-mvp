@@ -2077,10 +2077,10 @@ describe("documents editor layout", () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
 
-    // UX PR-1(첫 화면 입력 폼) 뒤 랜딩의 라벨 격자는 「어떻게 만들어지나」 4단계 하나다.
-    // 구조 = .safeclaw-home-steps > li > article.safeclaw-home-step > span(①~④), 선택자 패턴은 `${selector} > * > span`.
+    // 261213 PR #200: 루트 = 공개 랜딩
     const grids = [
-      [".safeclaw-home-steps > li", 4],
+      [".public-home .features-grid > li", 4],
+      [".public-home .flow-list > li", 3],
     ] as const;
 
     for (const [selector, expectedLabels] of grids) {
@@ -2088,7 +2088,7 @@ describe("documents editor layout", () => {
       await expect.poll(() => labels.count(), { message: selector }).toBe(expectedLabels);
       const colors = await labels.evaluateAll((elements) => elements.map((element) => {
         const foreground = getComputedStyle(element).color;
-        let surface: Element | null = element.parentElement;
+        let surface: Element | null = element;
         let background = "";
         while (surface) {
           const candidate = getComputedStyle(surface).backgroundColor;

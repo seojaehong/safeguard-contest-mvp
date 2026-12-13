@@ -1,7 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import HomePage, { metadata } from "@/app/page";
+import { RiskLedgerGuide } from "@/components/RiskLedgerGuide";
+import { RISK_LEDGER_FAQ } from "@/lib/risk-ledger-faq";
 import { LAUNCH_HOME } from "@/lib/launch-home";
 import { resolveSafeNextPath } from "@/lib/auth-callback";
 import { getModuleNavModel } from "@/lib/module-navigation";
@@ -30,10 +35,56 @@ describe("런칭 화면만 남기기", () => {
     expect(read("components/AdminLoginPanel.tsx")).not.toMatch(/useState\("\/workspace"\)/u);
   });
 
-  it("첫 화면(/)은 플래그가 켜져 있으면 위험성평가표로 보낸다", () => {
-    const page = read("app/page.tsx");
-    expect(page).toContain("riskLedgerEnabled(process.env)");
-    expect(page).toContain("redirect(LAUNCH_HOME)");
+  // 261213 PR #200: 루트 = 공개 랜딩
+  describe("공개 랜딩", () => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it.each([
+      ["true", LAUNCH_HOME, "/login"],
+      ["false", "/?composer=1", "/login?next=%2F%3Fcomposer%3D1"]
+    ])("플래그 %s에서 상단·본문·하단 링크를 모두 연결한다", async (flag, href, login) => {
+      vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", flag);
+      const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({}) }));
+      expect(html).toContain('class="public-home"');
+      expect(html).toContain("쓰던 평가표 그대로, 확인할 칸부터 짚어 드립니다");
+      expect(html).not.toMatch(/빠진|빠짐|교체 필요|내 평가표 열기/);
+      expect(html).toContain(`href="${login}">로그인</a>`);
+      const links = [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>위험성평가표( 시작하기)?<\/a>/g)];
+      expect(links.map(match => match[1])).toEqual([href, href, href, href]);
+      expect(links.filter(match => match[2])).toHaveLength(2);
+      if (flag === "false") {
+        expect(html).not.toContain(LAUNCH_HOME);
+        const page = await HomePage({ searchParams: Promise.resolve({ composer: "1" }) });
+        const fallback = renderToStaticMarkup(page);
+        expect(fallback).toContain('class="safeclaw-landing"');
+        expect(fallback).toContain('action="/workspace"');
+      }
+    });
+
+    it("공통 여섯 문항을 표시하고 FAQPage는 평가표에만 둔다", async () => {
+      const home = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({}) }));
+      const guide = renderToStaticMarkup(createElement(RiskLedgerGuide));
+      expect(RISK_LEDGER_FAQ).toHaveLength(6);
+      for (const html of [home, guide]) {
+        const entries = [...html.matchAll(/<summary[^>]*>(.*?)<\/summary><p[^>]*>(.*?)<\/p>/g)];
+        expect(entries.map(([, q, a]) => ({ q, a }))).toEqual(RISK_LEDGER_FAQ);
+      }
+      expect(home.match(/application\/ld\+json/g)).toHaveLength(1);
+      expect(home).toContain('"@type":"WebSite"');
+      expect(home).not.toMatch(/FAQPage|Organization/);
+      expect(guide).toContain('"@type":"FAQPage"');
+      expect(metadata.alternates?.canonical).toBe("/");
+      expect(metadata.robots).toEqual({ index: true, follow: true });
+    });
+
+    it.each([{ q: "작업 A&B" }, { scenario: "example" }, { q: "a", scenario: "b" }])(
+      "검색어와 시나리오를 작업공간에 전달한다 %o", async (params) => {
+        const query = new URLSearchParams(Object.entries(params));
+        await expect(HomePage({ searchParams: Promise.resolve(params) })).rejects.toMatchObject({
+          digest: expect.stringContaining(`;/workspace?${query};`)
+        });
+      }
+    );
   });
 
   it("로그인·콜백 화면에 예전 화면 링크가 없다", () => {
