@@ -3,13 +3,11 @@ import { describe, expect, it } from "vitest";
 import sitemap from "@/app/sitemap";
 
 // 261201 런칭 — 위험성평가표만 남기고 예전 공개 화면은 사이트맵에서 뺐다(주소는 살아 있음)
-// 261213 — 도구 화면과 소개 화면을 검색에 알린다
+// 261213 — 위험성평가표와 소개 화면을 검색에 알린다
+//          연차 도구는 261201 런칭 결정대로 넣지 않는다(재홍님 261213 확인)
 const REQUIRED_PATHS = [
   "/",
   "/tools/risk-ledger",
-  "/tools/leave",
-  "/tools/leave/settlement",
-  "/tools/leave/advanced",
   "/about",
   "/privacy",
   "/login",
