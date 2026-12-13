@@ -18,10 +18,10 @@ const WEBSITE_JSON_LD = {
   "@context": "https://schema.org",
   "@type": "WebSite",
   name: "SafeClaw",
-  url: "https://www.safeclaw.kr/"
+  url: "https://www.safeclaw.kr"
 };
 
-export const metadata: Metadata = {
+const landingMetadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: {
@@ -40,6 +40,17 @@ export const metadata: Metadata = {
     follow: true
   }
 };
+
+type HomeProps = { searchParams: Promise<{ q?: string; scenario?: string; composer?: string }> };
+
+function showComposer(enabled: boolean, composer?: string) {
+  return !enabled && composer === "1";
+}
+
+export async function generateMetadata({ searchParams }: HomeProps): Promise<Metadata> {
+  // The legacy composer inherits the original document metadata from app/layout.tsx.
+  return showComposer(riskLedgerEnabled(process.env), (await searchParams).composer) ? {} : landingMetadata;
+}
 
 const FEATURES = [
   {
@@ -136,7 +147,7 @@ function AssessmentSample() {
               <th scope="col" className="col-center">위험성</th>
               <th scope="col">감소대책</th>
               <th scope="col" className="col-center">담당</th>
-              <th scope="col" className="col-center">완료일</th>
+              <th scope="col" className="col-center">기한</th>
             </tr>
           </thead>
           <tbody>
@@ -151,7 +162,7 @@ function AssessmentSample() {
               </td>
               <td data-label="감소대책">보행 통로 분리 및 후진 <span className="keep-dot">경광등·</span>유도자 배치</td>
               <td data-label="담당" className="cell-owner">입고담당</td>
-              <td data-label="완료일" className="cell-date">12.15</td>
+              <td data-label="기한" className="cell-date">2026.<wbr />12.15</td>
             </tr>
             <tr>
               <td data-label="작업">
@@ -170,7 +181,7 @@ function AssessmentSample() {
                 </span>
               </td>
               <td data-label="담당" className="cell-owner">포장담당</td>
-              <td data-label="완료일" className="cell-date">12.18</td>
+              <td data-label="기한" className="cell-date">2026.<wbr />12.18</td>
             </tr>
             <tr>
               <td data-label="작업">
@@ -183,7 +194,7 @@ function AssessmentSample() {
               </td>
               <td data-label="감소대책">고임목 설치 및 안전모 착용 확인</td>
               <td data-label="담당" className="cell-owner">출고담당</td>
-              <td data-label="완료일" className="cell-check">
+              <td data-label="기한" className="cell-check">
                 <span className="mark-badge mark-badge-check">확인할 칸</span>
                 <span className="check-dash">미기재</span>
               </td>
@@ -209,7 +220,7 @@ function AssessmentSample() {
   );
 }
 
-export default async function HomePage({ searchParams }: { searchParams: Promise<{ q?: string; scenario?: string; composer?: string }> }) {
+export default async function HomePage({ searchParams }: HomeProps) {
   const params = await searchParams;
   if (params.q || params.scenario) {
     const query = new URLSearchParams();
@@ -219,7 +230,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   }
 
   const enabled = riskLedgerEnabled(process.env);
-  if (!enabled && params.composer === "1") return <SafeClawLanding />;
+  if (showComposer(enabled, params.composer)) return <SafeClawLanding />;
 
   const assessmentHref = enabled ? LAUNCH_HOME : "/?composer=1";
   const startLink = <Link className="btn-primary" href={assessmentHref}>위험성평가표 시작하기</Link>;
@@ -254,11 +265,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </div>
         </section>
 
-        <aside className="legal-note" aria-label="위험성평가 제도 안내">
+        <section className="legal-note" aria-label="위험성평가 제도 안내">
           <div className="landing-container">
             <p>위험성평가는 이미 산업안전보건법 제36조에 따른 사업주의 의무입니다. 과태료는 상시근로자 50명 이상(건설업 공사금액 50억 원 이상) 2027년 1월 1일, 50명 미만 2028년 1월 1일부터 적용됩니다. <span>— 출처: 고용노동부 「2027 제도 개편을 반영한 위험성평가 안내서」(2026.12.) 7쪽</span></p>
           </div>
-        </aside>
+        </section>
 
         <section className="landing-section" aria-labelledby="features-heading">
           <div className="landing-container">

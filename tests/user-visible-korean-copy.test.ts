@@ -25,6 +25,7 @@ const forbiddenUserFacingCopy: Record<string, readonly string[]> = {
   "components/ClawChat.tsx": ["전문가 자문", "안전관리자"],
   // UX PR-1(2026-10-27): HeroConsoleReplay 는 삭제됐고 첫 화면(SafeClawLanding)이 같은 금지를 잇는다.
   "components/SafeClawLanding.tsx": ["안전관리자", "문서팩 보기"],
+  "app/page.tsx": ["안전관리자", "문서팩 보기", "빠진", "빠짐", "교체 필요"],
   "components/AiConnectPanel.tsx": [
     "AI 안전관리자",
     "SIF Embedding Gate",

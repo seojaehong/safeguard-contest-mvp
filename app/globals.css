@@ -25191,7 +25191,7 @@ button.safeclaw-home-submit:hover {
 }
 
 .public-home p, .public-home ul, .public-home ol { margin: 0; }
-.public-home ul, .public-home ol { list-style: none; padding: 0; }
+.public-home ul, .public-home ol { list-style: none; padding: 0; line-height: var(--leading-body); }
 .public-home img, .public-home svg { display: block; max-width: 100%; }
 .public-home .landing-container { width: calc(100% - 64px); max-width: 1200px; margin-inline: auto; }
 .public-home .hero-title {
@@ -25253,6 +25253,7 @@ button.safeclaw-home-submit:hover {
   letter-spacing: var(--tracking-body);
 }
 .public-home .safeclaw-faq-button {
+  list-style: none;
   width: 100%;
   border: 0;
   background: var(--paper);
@@ -25262,13 +25263,15 @@ button.safeclaw-home-submit:hover {
   line-height: var(--leading-body);
   letter-spacing: var(--tracking-body);
 }
+.public-home .safeclaw-faq-button::-webkit-details-marker { display: none; }
 .public-home .safeclaw-faq-button:focus-visible { outline-offset: -3px; }
 .public-home .safeclaw-faq-item[open] > .safeclaw-faq-button { font-weight: 600; }
 .public-home .safeclaw-faq-button::after { content: "+"; color: var(--ink-3); }
 .public-home .safeclaw-faq-item[open] > .safeclaw-faq-button::after { content: "−"; }
 .public-home .skip-link {
   position: absolute;
-  left: -9999px;
+  left: 16px;
+  transform: translateY(-100%);
   top: 0;
   z-index: 100;
   padding: 12px 16px;
@@ -25276,7 +25279,7 @@ button.safeclaw-home-submit:hover {
   color: var(--ink);
   border: 1px solid var(--sign-blue);
 }
-.public-home .skip-link:focus { left: 16px; top: 12px; }
+.public-home .skip-link:focus { transform: none; top: 12px; }
 
 .public-home .site-header { background-color: var(--desk); border-bottom: 1px solid var(--rule-soft); }
 .public-home .header-inner {
@@ -25329,7 +25332,7 @@ button.safeclaw-home-submit:hover {
 .public-home .btn-primary:hover { background-color: var(--sign-blue-hover); border-color: var(--sign-blue-hover); }
 .public-home .btn-primary:active { background-color: var(--sign-blue-hover); }
 
-.public-home .landing-hero { padding: 56px 0 68px; border-bottom: 1px solid var(--rule-soft); }
+.public-home .landing-hero { padding: 48px 0 64px; border-bottom: 1px solid var(--rule-soft); }
 .public-home .hero-grid {
   display: grid;
   grid-template-columns: minmax(0, 448px) minmax(0, 1fr);
@@ -25365,7 +25368,7 @@ button.safeclaw-home-submit:hover {
   position: absolute;
   left: 8px;
   right: 8px;
-  bottom: -6px;
+  bottom: -8px;
   height: 5px;
   background-color: var(--paper);
   border: 1px solid var(--rule);
@@ -25387,7 +25390,7 @@ button.safeclaw-home-submit:hover {
 .public-home .sheet-title { color: var(--ink); }
 .public-home .sheet-sample-tag {
   display: inline-block;
-  padding: 2px 8px;
+  padding: 4px 8px;
   border: 1px solid var(--rule-soft);
   border-radius: 2px;
   background-color: var(--desk);
@@ -25411,7 +25414,7 @@ button.safeclaw-home-submit:hover {
 }
 .public-home .sign-box-col + .sign-box-col { border-left: 1px solid var(--rule); }
 .public-home .sign-box-label {
-  padding: 2px 4px;
+  padding: 4px;
   background-color: var(--desk);
   border-bottom: 1px solid var(--rule-soft);
 }
@@ -25431,7 +25434,7 @@ button.safeclaw-home-submit:hover {
 .public-home .assessment-table col.col-owner { width: 10.5%; }
 .public-home .assessment-table col.col-due { width: 11.5%; }
 .public-home .assessment-table thead th {
-  padding: 6px 4px;
+  padding: 8px 4px;
   background-color: var(--desk);
   border: 1px solid var(--rule);
   color: var(--ink);
@@ -25440,14 +25443,14 @@ button.safeclaw-home-submit:hover {
 }
 .public-home .assessment-table thead th.col-center { text-align: center; }
 .public-home .assessment-table tbody td {
-  padding: 6px;
+  padding: 8px 4px;
   border: 1px solid var(--rule-soft);
   background-color: var(--paper);
   vertical-align: top;
   color: var(--ink);
 }
 .public-home .cell-task-main { display: block; font-weight: 600; color: var(--ink); }
-.public-home .cell-task-sub { display: block; margin-top: 2px; color: var(--ink-2); }
+.public-home .cell-task-sub { display: block; margin-top: 4px; color: var(--ink-2); }
 .public-home .cell-num { text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .public-home .risk-calc {
   display: inline-block;
@@ -25461,7 +25464,7 @@ button.safeclaw-home-submit:hover {
   text-align: center;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  white-space: normal;
 }
 .public-home .assessment-table tbody td.cell-revise {
   background-color: var(--sign-yellow-soft);
@@ -25479,7 +25482,7 @@ button.safeclaw-home-submit:hover {
 .public-home .mark-badge {
   display: inline-flex;
   align-items: center;
-  padding: 1px 6px;
+  padding: 0 4px;
   border-radius: 2px;
   white-space: nowrap;
 }
@@ -25515,9 +25518,9 @@ button.safeclaw-home-submit:hover {
 }
 .public-home .legal-note span { display: block; margin-top: 4px; color: var(--ink-3); }
 .public-home .footer-meta a { color: var(--sign-blue); text-decoration: underline; }
-.public-home .landing-section { padding: 76px 0; }
+.public-home .landing-section { padding: 80px 0; }
 .public-home .landing-section + .landing-section { border-top: 1px solid var(--rule-soft); }
-.public-home .section-heading { margin-bottom: 28px; color: var(--ink); text-wrap: balance; }
+.public-home .section-heading { margin-bottom: 24px; color: var(--ink); text-wrap: balance; }
 
 .public-home .features-grid {
   display: grid;
@@ -25599,7 +25602,7 @@ button.safeclaw-home-submit:hover {
 .public-home .site-footer {
   background-color: var(--paper);
   border-top: 1px solid var(--rule-soft);
-  padding: 48px 0 52px;
+  padding: 48px 0;
 }
 .public-home .footer-top {
   display: flex;
@@ -25615,7 +25618,7 @@ button.safeclaw-home-submit:hover {
 .public-home .footer-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); }
 .public-home .footer-link:hover { color: var(--sign-blue); }
 .public-home .footer-meta {
-  margin-top: 28px;
+  margin-top: 24px;
   padding-top: 24px;
   border-top: 1px solid var(--rule-soft);
   display: flex;
@@ -25630,7 +25633,7 @@ button.safeclaw-home-submit:hover {
 }
 
 @media (max-width: 1080px) {
-  .public-home .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .public-home .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .public-home .hero-desc { max-width: 54ch; }
 
   .public-home .faq-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
@@ -25655,8 +25658,8 @@ button.safeclaw-home-submit:hover {
   .public-home .nav-link { padding: 0 8px; }
   .public-home .nav-link-login { padding: 0 12px; }
 
-  .public-home .landing-hero { padding: 24px 0 44px; }
-  .public-home .hero-grid { gap: 28px; }
+  .public-home .landing-hero { padding: 24px 0 40px; }
+  .public-home .hero-grid { gap: 24px; }
   .public-home .hero-tag { margin-bottom: 12px; }
   .public-home .hero-title { margin-bottom: 16px; padding-block: 0; }
   .public-home .hero-desc { margin-bottom: 24px; }
@@ -25665,8 +25668,15 @@ button.safeclaw-home-submit:hover {
   .public-home .sign-box { grid-template-columns: repeat(2, 44px); }
   .public-home .assessment-table,
   .public-home .assessment-table tbody { display: block; border: 0; }
-  .public-home .assessment-table colgroup,
-  .public-home .assessment-table thead { display: none; }
+  .public-home .assessment-table colgroup { display: none; }
+  .public-home .assessment-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .public-home .assessment-table tbody tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -25716,7 +25726,7 @@ button.safeclaw-home-submit:hover {
     margin-left: 8px;
   }
 
-  .public-home .landing-section { padding: 52px 0; }
+  .public-home .landing-section { padding: 48px 0; }
   .public-home .section-heading { margin-bottom: 20px; }
 
   .public-home .features-grid { grid-template-columns: minmax(0, 1fr); }
@@ -25725,10 +25735,10 @@ button.safeclaw-home-submit:hover {
 
   .public-home .flow-list { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .public-home .flow-step { padding-top: 20px; }
-  .public-home .flow-cta { margin-top: 28px; padding-top: 24px; }
+  .public-home .flow-cta { margin-top: 24px; padding-top: 24px; }
   .public-home .safeclaw-faq-button { padding: 16px 20px; }
   .public-home .safeclaw-faq-panel { padding: 0 20px 20px; }
 
-  .public-home .site-footer { padding: 36px 0 40px; }
+  .public-home .site-footer { padding: 32px 0 40px; }
   .public-home .footer-nav { gap: 20px; }
 }

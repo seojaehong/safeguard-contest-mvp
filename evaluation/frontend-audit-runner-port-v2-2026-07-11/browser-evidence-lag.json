@@ -406,5 +406,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "공개 랜딩 v3 — 루트 1440×900·390×844는 별도 캡처로 확인하고 전체 경로 브라우저 매트릭스 갱신은 보류",
     "recordedAt": "2026-12-13"
+  },
+  {
+    "sourceIdentity": "f99b0715a9a07a86a9f74e6b70881553d9c3c95a72bfc24f040693052926635e",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "공개 랜딩 검수 수정은 루트 두 화면 크기와 대체 화면을 별도 검증하고 전체 경로 매트릭스 갱신은 보류",
+    "recordedAt": "2026-12-14"
   }
 ]

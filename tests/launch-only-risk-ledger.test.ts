@@ -4,12 +4,23 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import HomePage, { metadata } from "@/app/page";
+import HomePage, { generateMetadata } from "@/app/page";
+import sitemap from "@/app/sitemap";
 import { RiskLedgerGuide } from "@/components/RiskLedgerGuide";
 import { RISK_LEDGER_FAQ } from "@/lib/risk-ledger-faq";
 import { LAUNCH_HOME } from "@/lib/launch-home";
 import { resolveSafeNextPath } from "@/lib/auth-callback";
 import { getModuleNavModel } from "@/lib/module-navigation";
+import { subscribeToPublicHomeAccount } from "@/lib/public-home-account";
+
+const auth = vi.hoisted(() => {
+  type Listener = (event: string, session: { user: { is_anonymous: boolean } } | null) => void;
+  const onAuthStateChange = vi.fn((_listener: Listener) => ({
+    data: { subscription: { unsubscribe: vi.fn() } }
+  }));
+  return { onAuthStateChange, create: vi.fn(() => ({ auth: { onAuthStateChange } })) };
+});
+vi.mock("@/lib/supabase-browser-client", () => ({ createSafeClawBrowserSupabaseClient: auth.create }));
 
 // 261201 재홍님 결정 — 런칭 화면(위험성평가표)만 남긴다. 예전 화면은 메뉴에서만 숨기고 주소는 살려 둔다.
 const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file), "utf8");
@@ -39,6 +50,29 @@ describe("런칭 화면만 남기기", () => {
   describe("공개 랜딩", () => {
     afterEach(() => vi.unstubAllEnvs());
 
+    it("회원·익명·로그아웃을 구분하고 다시 구독할 때 클라이언트만 재사용한다", () => {
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.invalid");
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "test");
+      const changed = vi.fn();
+      const unmount = subscribeToPublicHomeAccount(changed);
+      const [notify] = auth.onAuthStateChange.mock.calls[0];
+      const member = { user: { is_anonymous: false } };
+      notify("INITIAL_SESSION", member);
+      notify("SIGNED_IN", { user: { is_anonymous: true } });
+      notify("SIGNED_IN", member);
+      notify("SIGNED_OUT", null);
+      expect(changed.mock.calls).toEqual([[true], [false], [true], [false]]);
+      unmount?.();
+      const remountCleanup = subscribeToPublicHomeAccount(changed);
+      expect(auth.create).toHaveBeenCalledTimes(1);
+      expect(auth.onAuthStateChange).toHaveBeenCalledTimes(2);
+      const [first, second] = auth.onAuthStateChange.mock.results;
+      expect(first.value.data.subscription.unsubscribe).toHaveBeenCalledTimes(1);
+      expect(second.value.data.subscription.unsubscribe).not.toHaveBeenCalled();
+      remountCleanup?.();
+      expect(second.value.data.subscription.unsubscribe).toHaveBeenCalledTimes(1);
+    });
+
     it.each([
       ["true", LAUNCH_HOME, "/login"],
       ["false", "/?composer=1", "/login?next=%2F%3Fcomposer%3D1"]
@@ -52,10 +86,16 @@ describe("런칭 화면만 남기기", () => {
       const links = [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>위험성평가표( 시작하기)?<\/a>/g)];
       expect(links.map(match => match[1])).toEqual([href, href, href, href]);
       expect(links.filter(match => match[2])).toHaveLength(2);
+      const composer = { searchParams: Promise.resolve({ composer: "1" }) };
+      const landing = await generateMetadata({ searchParams: Promise.resolve({}) });
+      expect(landing.alternates?.canonical).toBe("/");
+      expect(landing.robots).toEqual({ index: true, follow: true });
+      expect(await generateMetadata(composer)).toEqual(flag === "false" ? {} : landing);
       if (flag === "false") {
         expect(html).not.toContain(LAUNCH_HOME);
-        const page = await HomePage({ searchParams: Promise.resolve({ composer: "1" }) });
+        const page = await HomePage(composer);
         const fallback = renderToStaticMarkup(page);
+        expect(fallback).not.toContain("application/ld+json");
         expect(fallback).toContain('class="safeclaw-landing"');
         expect(fallback).toContain('action="/workspace"');
       }
@@ -73,8 +113,7 @@ describe("런칭 화면만 남기기", () => {
       expect(home).toContain('"@type":"WebSite"');
       expect(home).not.toMatch(/FAQPage|Organization/);
       expect(guide).toContain('"@type":"FAQPage"');
-      expect(metadata.alternates?.canonical).toBe("/");
-      expect(metadata.robots).toEqual({ index: true, follow: true });
+      expect(home).toContain('"url":"' + sitemap()[0].url + '"');
     });
 
     it.each([{ q: "작업 A&B" }, { scenario: "example" }, { q: "a", scenario: "b" }])(
