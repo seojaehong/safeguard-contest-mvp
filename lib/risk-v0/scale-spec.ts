@@ -498,17 +498,29 @@ function axesFrom(raw: unknown): ScaleAxisSpec[] {
 
 export function specFromRow(row: ScaleRowLike): ScaleSpec {
   const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+  const axes = axesFrom(row.axes);
+  let boundary = isRecord(row.acceptable_boundary) ? (row.acceptable_boundary as ScaleSpec["acceptableBoundary"]) : null;
+  // MOEL guide pp. 36–37: extend older built-in axes in memory. Respect edited boundaries.
+  if (row.scale_key === "checklist_v1") {
+    const level = axes.find(axis => axis.key === "riskLevel");
+    if (level) {
+      if (!level.values.includes("O") && boundary?.acceptableGrades?.includes("○") && !boundary.conditionalGrades?.includes("O")) {
+        boundary = { ...boundary, acceptableGrades: [...new Set([...boundary.acceptableGrades, "O"])] };
+      }
+      level.values = [...new Set([...level.values, "O", "미흡"])];
+    }
+  }
   return {
     id: row.id,
     key: row.scale_key,
     name: row.name,
     method: row.method ?? "",
     formula: row.formula,
-    axes: axesFrom(row.axes),
+    axes,
     bands: Array.isArray(row.bands) ? (row.bands as ScaleBand[]) : [],
     matrix: isRecord(row.matrix) ? (row.matrix as Record<string, Record<string, string>>) : null,
     gradeLabels: row.grade_labels ?? [],
-    acceptableBoundary: isRecord(row.acceptable_boundary) ? (row.acceptable_boundary as ScaleSpec["acceptableBoundary"]) : null
+    acceptableBoundary: boundary
   };
 }
 

@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { applyRiskInput, BUILTIN_SPECS, suggestScale, withinBoundary } from "@/lib/risk-v0/scale-spec";
+import { applyRiskInput, BUILTIN_SPECS, specFromRow, suggestScale, withinBoundary } from "@/lib/risk-v0/scale-spec";
+import { isResultSharingMethod, parseParticipation, parseSharing, PARTICIPATION_STAGES, recordProgress, SHARING_METHODS } from "@/lib/risk-v0/legal-records";
+import { exportNotices } from "@/components/risk-finish/export-notices";
 import { suggestTarget } from "@/lib/risk-v0/sheet-binding";
 import { evaluateQuality, type QualityInput } from "@/lib/risk-v0/quality";
 
@@ -40,8 +42,6 @@ it("안내서 61쪽 보존은 이행일과 구분한 수립 완료 다음 날부
   expect(workspace).toContain("measuresCompletedOn: completedOn");
 });
 
-import { parseParticipation } from "@/lib/risk-v0/legal-records";
-
 it("안내서 28~29쪽 대표 요구 후 불참·미확인 경고와 협의 기록", () => {
   const x = sample();
   for (const requested of [true, false]) {
@@ -58,8 +58,6 @@ it("안내서 28~29쪽 대표 요구 후 불참·미확인 경고와 협의 기�
   expect(parsed).toMatchObject({ value: { note: expect.stringContaining(input.note) } });
   expect(parseParticipation({ ...input, note: "가".repeat(2000) })).toHaveProperty("errors");
 });
-
-import { isResultSharingMethod, parseSharing, SHARING_METHODS } from "@/lib/risk-v0/legal-records";
 
 it("안내서 27·58~60쪽 일정만 알리면 신규·변경 결과 경고 유지, 일곱 방법은 네 항목 확인 후 인정", () => {
   const x = sample();
@@ -102,8 +100,6 @@ it("안내서 53~55쪽 잠정조치 및 이행 후 감소 확인은 경고만 �
   expect(suggestTarget("이행 확인 / 확인 일자")).toBe("field:verificationDate");
 });
 
-import { PARTICIPATION_STAGES, recordProgress } from "@/lib/risk-v0/legal-records";
-
 it("안내서 61쪽 보존 기록 다섯 묶음은 빈 값·0명·일부 단계·예정만으로 채워지지 않는다", () => {
   const [row] = sample().rows;
   const people = PARTICIPATION_STAGES.map(({ key }) => ({ stage: key, participant_count: 1, participant_roles: "조립반",
@@ -125,12 +121,26 @@ it("안내서 61쪽 보존 기록 다섯 묶음은 빈 값·0명·일부 단계�
   expect(workspace).toContain("명단·서명부");
 });
 
-import { exportNotices } from "@/components/risk-finish/export-notices";
-
 it("안내서 58~60쪽 자료에서 빠진 항목·넘침·작업자 경고는 지우지 않는다", () => {
   expect(exportNotices({})).toEqual([]);
   const text = exportNotices({ omitted: ["누락1"], picks: [{ omitted: ["누락2"] }],
     overflowEstimates: [{ slide: 2, ref: "대상", field: "measures" }], warnings: ["직접 확인"] }).join(" ");
   for (const item of ["누락1", "누락2", "2", "대상", "대책", "직접 확인"]) expect(text).toContain(item);
   expect(workspace).toContain("exportNotices(");
+});
+
+it("안내서 36~37쪽 이전 회차 내장 체크리스트도 새 표기를 받되 자체 경계를 보존한다", () => {
+  const stored = { id: "s", scale_key: "checklist_v1", name: "이전 체크리스트", formula: null,
+    axes: [{ key: "riskLevel", label: "결과", values: ["적정", "보완", "○", "X"] }],
+    acceptable_boundary: { acceptableGrades: ["적정", "○"] } };
+  const spec = specFromRow(stored);
+  const x = sample();
+  x.scales[0] = { ...x.scales[0], axes: stored.axes, spec };
+  expect(applyRiskInput(spec, { riskLevel: "미흡" }, {}).errors).toEqual([]);
+  expect(evaluateQuality(x).some(f => f.ruleId === "RQ-R05")).toBe(false);
+  expect(withinBoundary(spec, { level: "O" })).toBe(true);
+  const own = specFromRow({ ...stored, acceptable_boundary: { acceptableGrades: ["적정"] } });
+  expect(withinBoundary(own, { level: "O" })).toBe(false);
+  expect(specFromRow({ ...stored, scale_key: "custom" }).axes).toEqual(stored.axes);
+  expect(stored.axes[0].values).not.toContain("미흡");
 });
