@@ -118,3 +118,41 @@ it("asks users to check the original legacy card and shows all current hazards",
   expect(await page.getByText(/원본 카드를 열어 실제로 함께 본 위험/).isVisible()).toBe(true);
   expect(await page.getByLabel("공유한 작업과 위험").locator("option").count()).toBe(f.tables.assessments.length + 1);
 }, 30_000);
+
+it.each([390, 1280])("안내서 61쪽 %i 화면은 일부 단계·교육 이력을 보존 완료로 표시하지 않는다", async width => {
+  await page.setViewportSize({ width, height: 844 });
+  await openCycle(page, assets, { participation: 2, educated: 1 });
+  const text = await page.getByRole("region", { name: "기록 진행" }).innerText();
+  for (const label of ["실시 시기·담당자", "참여 노동자·노동자대표", "개선대책 수립 내용·이행 결과"]) {
+    expect(text).toContain(label + " · 확인 필요");
+  }
+  expect(text).toContain("유해·위험 요인 · 입력됨");
+  expect(text).toContain("위험성 수준 결정 결과 · 입력됨");
+  expect(text).not.toContain("교육");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+}, 30_000);
+
+it("안내서 27·58~60쪽 일정 저장과 네 항목 확인, 자료의 제외·넘침 경고 표시", async () => {
+  const posts = await openCycle(page, assets);
+  await page.locator("summary").filter({ hasText: "결과 공유 기록하기" }).click();
+  const timing = page.getByRole("combobox", { name: "공유 시점" });
+  await timing.selectOption("before");
+  expect(await page.getByRole("checkbox", { name: /모두 공유했어요/ }).count()).toBe(0);
+  const audience = page.getByRole("textbox", { name: "대상(직무·부서)" });
+  await audience.fill("생산팀");
+  await button(page, "공유 기록 저장").click();
+  await expect.poll(() => posts("sharing")).toMatchObject([{ timing: "before", resultConfirmed: false, forNewOrChangedWorkers: false }]);
+  await timing.selectOption("after");
+  await audience.fill("생산팀");
+  await page.getByRole("checkbox", { name: /모두 공유했어요/ }).check();
+  await page.getByRole("checkbox", { name: /새로 오거나/ }).check();
+  await button(page, "공유 기록 저장").click();
+  await expect.poll(() => posts("sharing")[1]).toMatchObject({ timing: "after", resultConfirmed: true, forNewOrChangedWorkers: true });
+  await page.route("**/ledger/education-exports", route => route.fulfill({ json: {
+    artifact: { id: "issue" }, download: { url: "http://127.0.0.1/file?name=sample.pptx", fileName: "sample.pptx", expiresInSeconds: 600 },
+    omitted: ["접촉"], overflowEstimates: [{ slide: 2, field: "measures" }], warnings: [{ code: "E", message: "글자 확인" }]
+  } }));
+  await Promise.all([page.waitForEvent("download"), button(page, "교육 교안 PPT 받기").click()]);
+  const alert = await page.getByRole("alert").filter({ hasText: "공유 전 확인" }).innerText();
+  for (const part of ["제외", "접촉", "2쪽", "대책", "글자 확인"]) expect(alert).toContain(part);
+}, 30_000);
