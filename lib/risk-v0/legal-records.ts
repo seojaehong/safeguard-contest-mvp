@@ -117,6 +117,10 @@ export function parseParticipation(body: Record<string, unknown>): { value: Part
   const participated = tri(body.workerRepParticipated);
   if (requested === undefined) errors.push({ field: "workerRepRequested", message: "근로자대표 요구 여부는 true·false·빈칸" });
   if (participated === undefined) errors.push({ field: "workerRepParticipated", message: "근로자대표 참여 여부는 true·false·빈칸" });
+  // MOEL guide pp. 28–29: preserve the evidence reference alongside the consultation.
+  const consultation = String(body.consultation ?? "").trim();
+  const note = [String(body.note ?? "").trim(), consultation && `대표 협의(일정·범위·방법) · ${consultation}`].filter(Boolean).join("\n");
+  if (note.length > 2000) errors.push({ field: "note", message: "참여 증빙 위치와 대표 협의 기록을 합쳐 2000자 이내로 적어 주세요." });
   const detail = short(body.methodDetail, 500);
   if (body.method === "other" && !detail) errors.push({ field: "methodDetail", message: "그 밖의 방법이면 방법을 적는다" });
   if (errors.length) return { errors };
@@ -133,7 +137,7 @@ export function parseParticipation(body: Record<string, unknown>): { value: Part
       ...(typeof contractor === "number" ? { contractor_worker_count: contractor } : {}),
       worker_rep_requested: requested as boolean | null,
       worker_rep_participated: participated as boolean | null,
-      note: short(body.note, 2000)
+      note
     }
   };
 }

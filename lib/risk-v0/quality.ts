@@ -72,7 +72,7 @@ export type QualityActionInput = {
   status: string;
 };
 /** participantCount 0 인 기록은 참여로 세지 않는다(없으면 옛 호출 — 센다) */
-export type QualityParticipationInput = { stage: string; method: string; walkthroughExceptionReason: string | null; workerRepRequested: boolean | null; participantCount?: number };
+export type QualityParticipationInput = { stage: string; method: string; walkthroughExceptionReason: string | null; workerRepRequested: boolean | null; workerRepParticipated?: boolean | null; participantCount?: number };
 export type QualitySharingInput = { timing: string; forNewOrChangedWorkers: boolean; resultSharingMethod?: boolean };
 
 export type QualityInput = {
@@ -337,6 +337,10 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     if (!walk && !excused) add("RQ-P03", "warning", cycle, "사업장 순회 점검 참여 기록도, 순회 점검을 못 한 사정도 없습니다. 확인 필요", [B.walkthrough37_2]);
     if (participation.every((p) => p.workerRepRequested === null)) add("RQ-P04", "warning", cycle, "근로자대표의 참여 요구 여부가 기록되지 않았습니다. 확인 필요", [B.workerRep36_3, B.record37_4]);
   }
+
+  // MOEL guide pp. 28–29: a representative's request is independent of the worker headcount.
+  if (input.participation.some(p => p.workerRepRequested && p.workerRepParticipated !== true))
+    add("RQ-P04", "warning", cycle, "노동자대표가 참여를 요구했으나 참여가 확인되지 않았습니다. 참여와 일정·범위·방법 협의 증빙 확인 필요", [B.workerRep36_3]);
 
   // ── 공유 ──
   if (!input.sharing.some((s) => s.timing === "before")) add("RQ-S01", "warning", cycle, "실시 전 공유(일정) 기록이 없습니다. 확인 필요", [B.share37_3Before, B.share17]);

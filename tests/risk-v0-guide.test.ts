@@ -39,3 +39,22 @@ it("안내서 61쪽 보존은 이행일과 구분한 수립 완료 다음 날부
   expect(workspace).not.toContain("감소대책 완료일");
   expect(workspace).toContain("measuresCompletedOn: completedOn");
 });
+
+import { parseParticipation } from "@/lib/risk-v0/legal-records";
+
+it("안내서 28~29쪽 대표 요구 후 불참·미확인 경고와 협의 기록", () => {
+  const x = sample();
+  for (const requested of [true, false]) {
+    for (const participated of [false, null, true]) {
+      x.participation = [{ stage: "risk_determination", method: "survey", walkthroughExceptionReason: null,
+        workerRepRequested: requested, workerRepParticipated: participated, participantCount: 2 }];
+      expect(evaluateQuality(x).some(f => f.ruleId === "RQ-P04" && f.level === "warning")).toBe(requested && !participated);
+    }
+  }
+  const input = { stage: "risk_determination", method: "survey", heldAt: x.today, participantCount: 2,
+    workerRepRequested: true, consultation: "오전 / 포장 / 면담", note: "회의록" };
+  const parsed = parseParticipation(input);
+  expect(parsed).toMatchObject({ value: { note: expect.stringContaining(input.consultation) } });
+  expect(parsed).toMatchObject({ value: { note: expect.stringContaining(input.note) } });
+  expect(parseParticipation({ ...input, note: "가".repeat(2000) })).toHaveProperty("errors");
+});
