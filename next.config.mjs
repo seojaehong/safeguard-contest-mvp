@@ -1,4 +1,5 @@
 import { execSync } from "node:child_process";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -153,4 +154,12 @@ const nextConfig = {
   }
 };
 
-export default nextConfig;
+// 소스맵 올리기는 SENTRY_AUTH_TOKEN 이 있는 빌드에서만 한다(토큰은 Vercel 환경변수, 레포에 넣지 않음).
+export default withSentryConfig(nextConfig, {
+  org: "safeclaw",
+  project: "safeclaw-web",
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
+  widenClientFileUpload: true,
+  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN }
+});

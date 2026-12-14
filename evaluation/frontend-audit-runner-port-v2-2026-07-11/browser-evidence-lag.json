@@ -466,5 +466,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "PR-B 축소판(#203 위 리베이스): 마무리 화면 안내 문구·확정 칸 이름·공유 방법 이름만 변경",
     "recordedAt": "2026-12-14"
+  },
+  {
+    "sourceIdentity": "3729579a4c842ba7c08634e43b103456051e6c17d83a347a1bd36eac47c5f957",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "Sentry 오류 감시 연결: 전역 오류 화면에 오류 전송 한 줄만 추가(화면 변화 없음)",
+    "recordedAt": "2026-12-14"
   }
 ]
