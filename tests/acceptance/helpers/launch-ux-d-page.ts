@@ -11,7 +11,7 @@ export const label = "겨울 정기평가";
 type Json = Record<string, unknown>;
 export type Options = {
   uploaded?: boolean; confirmed?: boolean; required?: number; policy?: "block" | "reason";
-  participation?: number; shared?: number; educated?: number;
+  participation?: number; shared?: number; educated?: number; legacy?: boolean;
   previewGate?: Promise<void>;
   // Install a service-backed route after the static fixture, before initial navigation.
   connectLedger?: (page: Page) => Promise<void>;
@@ -61,11 +61,20 @@ export async function openCycle(page: Page, assets: Awaited<ReturnType<typeof me
       { kind: "participation", sheet: "회의록", cell: "B7", text: "참석 역할" },
       { kind: "sharing", sheet: "전파대장", cell: "D9", text: "공유 서명" },
     ] } };
+  // 갱신 261214 — 안내서 61쪽: 참여 기록은 네 단계와 노동자대표 요구 여부까지, 결과 공유는 네 항목 확인 줄이 있어야 「기록 남김」이다.
+  // legacy = 그 이전 형태(한 단계만·확인 줄 없음)로 저장된 기록.
+  const stages = opt.legacy ? ["risk_determination"] : ["hazard_identification", "risk_determination", "control_planning", "post_control_check"];
   const participation: Json[] = Array.from({ length: opt.participation ?? 0 }, (_, i) => ({
-    id: "p" + i, held_at: today, stage: "risk_determination", method: "interview", participant_count: 2, participant_roles: "반장", note: "",
+    id: "p" + i, held_at: today, stage: stages[i % stages.length], method: "interview", participant_count: 2, participant_roles: "반장", note: "",
+    ...(opt.legacy ? {} : { worker_rep_requested: false, worker_rep_participated: null }),
   }));
+  if (!opt.legacy && participation.length) for (const stage of stages.slice(participation.length)) participation.push({
+    id: "p-" + stage, held_at: today, stage, method: "interview", participant_count: 2, participant_roles: "반장", note: "",
+    worker_rep_requested: false, worker_rep_participated: null,
+  });
+  const resultNote = opt.legacy ? "" : "결과 공유 확인 · 유해·위험 요인, 위험성 수준, 개선대책, 이행 결과";
   const sharing: Json[] = [...Array<string>(opt.shared ?? 0).fill("posting"), ...Array<string>(opt.educated ?? 0).fill("safety_education")].map((method, i) => ({
-    id: "s" + i, method, shared_at: today, timing: "after", audience: "작업자", audience_count: 2, evidence_refs: [],
+    id: "s" + i, method, shared_at: today, timing: "after", audience: "작업자", audience_count: 2, evidence_refs: [], note: resultNote,
   }));
   await page.clock.setFixedTime(new Date("2026-12-12T16:30:00Z"));
   await page.route("**/*", async route => {

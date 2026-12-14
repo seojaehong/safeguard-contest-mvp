@@ -6,7 +6,8 @@ import { button, disclosure, label, member, memberBundle, openCycle, scope, site
 const excel = "엑셀 받기";
 const confirm = "평가 확정하기";
 const reasonLink = /^그래도 지금 확정할래요$/;
-const progress = (n: number) => new RegExp(`법에서 남기라는 기록\\s*3가지 중\\s*${n}가지 끝`);
+// 갱신 261214 — 노동부 안내서(2026.12.) 61쪽: 진행 표시는 「참여·공유·교육 3가지」가 아니라 보존할 평가 기록 다섯 항목이다(오각검수 P0). 회차별 자료 줄의 기록 남김·안 함 배지는 그대로 검사한다.
+const progress = (_n?: number) => /보존할 평가 기록\s*·\s*\d개 항목 입력 확인/;
 const resources = [
   ["회의 전 검토안 PPT 받기", "회의 전 검토안 PPT", "meeting-exports", { kind: "pre" }],
   ["회의 후 확정본 받기", "회의 후 확정본 PPT", "meeting-exports", { kind: "final" }],
@@ -156,15 +157,21 @@ describe("회원 회차 마지막 화면", { timeout: 20_000 }, () => {
   });
 
   it.each([
-    [0, 0, 0, 0], [2, 0, 0, 1], [0, 2, 0, 1], [0, 0, 2, 1], [1, 0, 1, 2], [2, 2, 2, 3],
+    // 갱신 261214 — 안내서 27·58~60쪽: 안전보건교육도 결과 공유 방법이라, 교육 기록은 「결과 공유」 줄도 채운다.
+    [0, 0, 0, 0], [2, 0, 0, 1], [0, 2, 0, 1], [0, 0, 2, 2], [1, 0, 1, 3], [2, 2, 2, 3],
   ])("D5 참여 %i·공유 %i·교육 %i개일 때 완료 종류 %i개", async (participation, shared, educated, n) => {
     await openCycle(page, assets, { participation, shared, educated });
     expect(await page.locator("body").innerText()).toMatch(progress(n));
     expect(await page.getByText("기록 남김", { exact: true }).count()).toBe(n);
     expect(await page.getByText("안 함", { exact: true }).count()).toBe(3 - n);
-    for (const [index, record, count] of [[0, "근로자 참여", participation], [2, "결과 공유", shared], [3, "교육", educated]] as const) {
+    for (const [index, record, count] of [[0, "근로자 참여", participation], [2, "결과 공유", shared + educated], [3, "교육", educated]] as const) {
       expect(await rowContains(button(page, resources[index][0]), record, count ? "기록 남김" : "안 함")).toBe(true);
     }
+  });
+  it("D5 안내서 이전 형태(한 단계 참여·확인 줄 없는 공유) 기록은 기록 남김으로 세지 않는다", async () => {
+    await openCycle(page, assets, { participation: 2, shared: 2, educated: 2, legacy: true });
+    expect(await page.getByText("기록 남김", { exact: true }).count()).toBe(0);
+    expect(await page.getByText("안 함", { exact: true }).count()).toBe(3);
   });
   it("D5 자료만 받으면 자료 받음, 완료 기록 수는 그대로", async () => {
     await openCycle(page, assets);
@@ -188,7 +195,8 @@ describe("회원 회차 마지막 화면", { timeout: 20_000 }, () => {
     await button(page, /참여.*(추가|저장)|^(기록 남기기|저장)$/).click();
     await expect.poll(() => posts("participation")).toMatchObject([{ ...scope, note: file, participantRoles: "운전원", participantCount: 2 }]);
     await expect.poll(() => page.locator("body").innerText()).toMatch(progress(1));
-    expect(await rowContains(button(page, resources[0][0]), "근로자 참여", "기록 남김")).toBe(true);
+    // 갱신 261214 — 한 단계만 저장하면 안내서 61쪽 「참여 노동자·노동자대표」 항목은 아직 채워지지 않는다(네 단계 + 대표 요구 여부).
+    expect(await rowContains(button(page, resources[0][0]), "근로자 참여", "자료 받음")).toBe(true);
   });
 
   it.each(["block", "reason"] as const)("D6 %s 정책에서 고치러 가기로 실제 고치기 단계 진입", async policy => {
@@ -354,7 +362,8 @@ describe("회원 회차 마지막 화면", { timeout: 20_000 }, () => {
 
 // 갱신 261212 — D-2(기록 이어 쓰기)는 서버 API·스냅숏 변경을 허용한다(명세 「순서」). DB·엑셀 생성기만 고정.
 it("D9 기준 커밋 대비 DB·엑셀 생성기 변경 없음", () => {
-  const paths = ["supabase", "lib/risk-v0/workbook-spec.ts", "lib/risk-v0/writeback.ts", "lib/xlsx-builder.ts"];
+  // 갱신 261214 — PR-B: 안내서 61쪽 기록 항목을 표준 엑셀에 싣기 위해 workbook-spec.ts 변경을 허용한다. DB·writeback·공용 xlsx-builder 는 계속 고정.
+  const paths = ["supabase", "lib/risk-v0/writeback.ts", "lib/xlsx-builder.ts"];
   const git = (args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
   const base = "ee5c56f096b4459bff64c396642618973e2e6366";
   expect(git(["diff", "--name-only", base, "--", ...paths])).toBe("");
