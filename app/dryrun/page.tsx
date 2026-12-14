@@ -1,3 +1,4 @@
+import { requirePlatformOperator } from "@/lib/require-platform-operator";
 import Link from "next/link";
 import { SafeClawModuleShell } from "@/components/SafeClawModuleShell";
 import { getLatestDryrunReport, getLatestDryrunSnapshot } from "@/lib/dryrun-status";
@@ -17,6 +18,7 @@ export default async function DryrunPage({
 }: {
   searchParams: Promise<{ __auditBoundary?: string }>;
 }) {
+  await requirePlatformOperator();
   const query = await searchParams;
   triggerAppErrorBoundary(query.__auditBoundary);
 

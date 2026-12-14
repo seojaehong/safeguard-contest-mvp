@@ -130,13 +130,16 @@ describe("auth callback transaction", () => {
       ...collectTypeScriptFiles(path.join(root, "components"))
     ];
     const clientSurfaces = browserFiles.filter((filePath) => (
-      fs.readFileSync(filePath, "utf8").includes("createSafeClawBrowserSupabaseClient")
+      /createSafeClawBrowserSupabaseClient|getBrowserSupabaseClient.*public-home-account/.test(fs.readFileSync(filePath, "utf8"))
     ));
 
     // 12번째: components/VideoHazardCheck.tsx (동영상 위험 점검 v0, 2026-10-25)
     // 13번째: components/RiskLedgerWorkspace.tsx (위험성평가 원장, 2026-11-23)
     // 14번째: components/DailyTbmWorkspace.tsx (오늘 작업 전 점검 TBM, 2026-12-06)
-    expect(clientSurfaces).toHaveLength(14);
+    // 261214 PR-A: shared launch client now lives in lib.
+    expect(clientSurfaces).toHaveLength(13);
+    expect(fs.readFileSync(path.join(root, "lib/public-home-account.ts"), "utf8")).toContain("createSafeClawBrowserSupabaseClient(url, key)");
+    expect(fs.readFileSync(path.join(root, "lib/risk-v0/ledger-client.ts"), "utf8")).toContain("getBrowserSupabaseClient()");
     for (const filePath of browserFiles) {
       const relativePath = path.relative(root, filePath);
       const source = fs.readFileSync(filePath, "utf8");

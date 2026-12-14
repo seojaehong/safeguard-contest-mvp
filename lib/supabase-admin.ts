@@ -626,14 +626,15 @@ export function createSupabaseAdminClient(): SupabaseClient<WorkspaceDatabase> |
 
 export async function getWorkspaceUser(
   client: SupabaseClient<WorkspaceDatabase>,
-  headers: Headers
+  headers: Headers,
+  requireMember = false
 ): Promise<WorkspaceUser | null> {
   const authorization = headers.get("authorization") || "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice("Bearer ".length).trim() : "";
   if (!token) return null;
 
   const { data, error } = await client.auth.getUser(token);
-  if (error || !data.user) return null;
+  if (error || !data.user || (requireMember && data.user.is_anonymous)) return null;
 
   return normalizeUser(data.user);
 }

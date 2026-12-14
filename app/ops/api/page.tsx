@@ -1,3 +1,4 @@
+import { requirePlatformOperator } from "@/lib/require-platform-operator";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { getLatestDryrunSnapshot } from "@/lib/dryrun-status";
@@ -66,6 +67,7 @@ function enginePresentation(readiness: EngineRuntimeReadiness): {
 }
 
 export default async function ApiOperationsPage() {
+  await requirePlatformOperator();
   let snapshot: ReturnType<typeof toDryrunPresentationSnapshot> = null;
   try {
     snapshot = toDryrunPresentationSnapshot(getLatestDryrunSnapshot());

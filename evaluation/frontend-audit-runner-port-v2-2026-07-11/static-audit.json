@@ -1,13 +1,13 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-13T23:01:34.207Z",
-  "sourceSha": "5a09c4c2d4dc9966e04414ed97be335ae9b72b73",
-  "sourceIdentity": "bfa5409605c3cc35c497ef3d91e4ff053c82a3f121de50cc40409aa6adcc9c27",
+  "generatedAt": "2026-12-14T00:47:37.515Z",
+  "sourceSha": "f4f1648d1a5934a5c7241896401486678276a2c2",
+  "sourceIdentity": "484e1f1959a3bdc013643f1ed7c819cf0c380aac2ee300a697a3e455b6627ad4",
   "status": "pass",
   "counts": {
-    "pageFiles": 40,
-    "componentFiles": 49,
-    "cssLines": 25745,
+    "pageFiles": 41,
+    "componentFiles": 50,
+    "cssLines": 25770,
     "importantDeclarations": 0
   },
   "coverage": {
@@ -83,6 +83,7 @@
     ],
     "standaloneRoutes": [
       "/about",
+      "/account",
       "/privacy",
       "/tools/leave",
       "/tools/leave/advanced",

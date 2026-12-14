@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { type Provider, type Session, type SupabaseClient } from "@supabase/supabase-js";
+import { type Provider, type Session } from "@supabase/supabase-js";
 import {
   AUTH_TRANSACTION_STORAGE_KEY,
   buildAuthCallbackUrl,
@@ -11,20 +11,8 @@ import {
 } from "@/lib/auth-callback";
 import { clearStoredSafeClawUserContent } from "@/lib/current-workpack";
 import { LAUNCH_HOME } from "@/lib/launch-home";
-import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
+import { getBrowserSupabaseClient } from "@/lib/public-home-account";
 import { clearCarry } from "@/lib/risk-v0/first-time/carry";
-
-let browserClient: SupabaseClient | null = null;
-
-function getBrowserSupabaseClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) return null;
-  if (!browserClient) {
-    browserClient = createSafeClawBrowserSupabaseClient(url, anonKey);
-  }
-  return browserClient;
-}
 
 export function AdminLoginPanel() {
   const client = getBrowserSupabaseClient();

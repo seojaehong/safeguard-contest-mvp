@@ -62,6 +62,7 @@ export type LedgerServiceDeps = {
   files: RiskFileStore;
   runJob: RunOfficeJob;
   scopeReader: LedgerScopeReader;
+  workspace?: import("./ledger-workspace").WorkspaceWriter;
   newId: () => string;
   /** KST 오늘(YYYY-MM-DD). 기본 = 시스템 시각 + 9시간 */
   today?: () => string;
@@ -340,6 +341,17 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     });
   }
 
+  function workspaceWriter() {
+    if (!deps.workspace) throw new LedgerServiceError(503, "UNCONFIGURED", "사업장 저장 연결을 확인해 주세요.");
+    return deps.workspace;
+  }
+
+  function workspaceName(value: string) {
+    const name = value.trim();
+    if (!name || name.length > 100) throw new LedgerServiceError(400, "BAD_INPUT", "이름은 1~100자로 적어 주세요.");
+    return name;
+  }
+
   async function guard(userId: string, scope: Scope): Promise<void> {
     await assertLedgerScope(scopeReader, { userId, organizationId: scope.organizationId, siteId: scope.siteId });
   }
@@ -526,6 +538,33 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       return {
         organizations: organizations.map((o) => ({ ...o, sites: sites.filter((s) => s.organization_id === o.id).map((s) => ({ id: s.id, name: s.name })) }))
       };
+    },
+
+    async startWorkspace(userId: string, companyName: string, siteName: string) {
+      const site = workspaceName(siteName);
+      let current = await this.context(userId);
+      if (current.organizations.some(org => org.sites.length)) return current;
+      const writer = workspaceWriter();
+      if (!current.organizations.length) {
+        await writer.createOrganization(userId, workspaceName(companyName));
+        current = await this.context(userId);
+      }
+      const org = current.organizations[0];
+      if (org && !current.organizations.some(item => item.sites.length)) {
+        await writer.createSite(org.id, site);
+        current = await this.context(userId);
+      }
+      if (!current.organizations.some(item => item.sites.length)) {
+        throw new LedgerServiceError(409, "WORKSPACE_UNAVAILABLE", "사업장을 열지 못했어요. 다시 시도해 주세요.");
+      }
+      return current;
+    },
+
+    async renameSite(userId: string, scope: Scope, siteName: string) {
+      await guard(userId, scope);
+      const name = workspaceName(siteName);
+      await workspaceWriter().renameSite(scope, name);
+      return { name };
     },
 
     async listCycles(userId: string, scope: Scope) {

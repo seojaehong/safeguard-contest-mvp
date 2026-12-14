@@ -604,6 +604,13 @@ describe("product module shell", () => {
 
       try {
         for (const route of routes) {
+          // 261214 PR-A: 옛 화면 리다이렉트
+          if (route === "/ops/api") {
+            const response = await page.goto(baseUrl + route);
+            expect(response?.status()).toBe(404);
+            expect(await page.locator(".safeclaw-module-shell").count()).toBe(0);
+            continue;
+          }
           await openModule(page, route);
 
           const dayMetrics = await readShellMetrics(page);

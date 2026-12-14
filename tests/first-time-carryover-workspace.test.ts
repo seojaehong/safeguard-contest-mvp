@@ -75,7 +75,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     await page.route("**/*", async route => {
       const url = new URL(route.request().url());
       if (url.origin !== origin) return route.abort();
-      if (url.pathname === "/" || url.pathname === "/login" || url.pathname === "/field") return route.fulfill({
+      if (url.pathname === "/" || url.pathname === "/login" || url.pathname === "/field" || url.pathname === "/account") return route.fulfill({
         contentType: "text/html",
         body: '<meta charset="utf-8"><div id="root"></div><script>window.process={env:{},browser:true}</script><script src="/app.js"></script>',
       });
@@ -124,8 +124,47 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
   const stored = () => page.evaluate(key => sessionStorage.getItem(key), CARRY_KEY);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const start = () => page.getByRole("button", { name: /^처음 만들어요/ });
-  const noScope = () => page.getByText(/소유한 조직·사업장이 없습니다/).waitFor();
+  const noScope = () => page.getByRole("heading", { name: "내 사업장 만들기" }).waitFor();
   const proposal = () => page.getByText(notice, { exact: true }).waitFor();
+
+  it("계정 메뉴는 키보드와 바깥 클릭으로 닫힌다", async () => {
+    await open({ seed: false });
+    const toggle = button("worker");
+    await toggle.focus();
+    await toggle.press("Enter");
+    expect(await toggle.getAttribute("aria-expanded")).toBe("true");
+    await page.keyboard.press("Tab");
+    const links = page.locator("#account-links");
+    expect(await links.locator(":focus").getAttribute("href")).toBe("/tools/risk-ledger");
+    await page.keyboard.press("ArrowDown");
+    expect(await links.locator(":focus").getAttribute("href")).toBe("/account");
+    await page.keyboard.press("Escape");
+    expect(await toggle.evaluate(node => node === document.activeElement)).toBe(true);
+    expect(await toggle.getAttribute("aria-expanded")).toBe("false");
+    await toggle.click();
+    await page.locator("main").click({ position: { x: 1, y: 1 } });
+    expect(await links.isVisible()).toBe(false);
+  });
+
+  it("비회원은 내 계정 대신 로그인으로 이동한다", async () => {
+    await open({ path: "/account", guest: true, seed: false });
+    await page.waitForURL(origin + "/login?next=/account");
+    expect(await page.locator("header a[href='/login']").innerText()).toBe("로그인");
+    expect(await page.getByLabel("사업장 이름").count()).toBe(0);
+  });
+
+  it("내 계정에서 내 사업장 이름을 바꾼다", async () => {
+    await open({ path: "/account", seed: false });
+    await page.getByText("worker@example.test").waitFor();
+    await page.getByLabel("사업장 이름").fill("포장실");
+    await page.route("**/ledger/context", route => {
+      expect(route.request().method()).toBe("PATCH");
+      expect(route.request().postDataJSON()).toEqual({ organizationId: "org", siteId: "site", siteName: "포장실" });
+      return route.fulfill({ json: { name: "포장실" } });
+    });
+    await button("저장").click();
+    await page.getByText("사업장 이름을 저장했어요.").waitFor();
+  });
 
   it("E1·E5 입력 거부는 일을 고쳐 유효한 제안본을 다시 연다", async () => {
     const state = await open({ saved: { ...answers, jobs: ["T1"] } });
@@ -245,6 +284,22 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     expect(state.previews).toHaveLength(0);
   });
 
+  it("사업장을 만들자마자 같은 창에서 보관한 답을 한 번만 연다", async () => {
+    const state = await open({ organizations: [] });
+    await noScope();
+    await page.route("**/ledger/context", route => {
+      expect(route.request().method()).toBe("POST");
+      expect(route.request().postDataJSON()).toEqual({ companyName: "우리 회사", siteName: "포장실" });
+      return route.fulfill({ json: { organizations: [org] } });
+    });
+    await page.getByLabel("사업장 이름").fill("포장실");
+    await button("시작하기").click();
+    await proposal();
+    expect(await stored()).toBeNull();
+    expect(state.previews).toHaveLength(1);
+    expect(state.creates).toHaveLength(0);
+  });
+
   it("현장이 있으면 제안본과 표시를 복원하고 처음 화면으로 돌아간다", async () => {
     const state = await open();
     await proposal();
@@ -308,7 +363,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
   it("표시가 있는 네 번째 묶음은 처음부터 펼쳐진다", async () => {
     await open();
     await proposal();
-    const headings = page.getByRole("button").and(page.locator("[aria-expanded]"));
+    const headings = page.getByRole("main").getByRole("button").and(page.locator("[aria-expanded]"));
     expect(await headings.nth(3).innerText()).toContain(rows[3].question);
     expect(await headings.nth(3).getAttribute("aria-expanded")).toBe("true");
     const row = page.getByRole("article").filter({ hasText: rows[3].hazard });

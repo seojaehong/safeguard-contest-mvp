@@ -21,7 +21,8 @@ describe("런칭 틀(LaunchShell)", () => {
     for (const token of ["#3182f6", "#191f28", "#f2f4f6", "#e8f3ff"]) expect(css).toContain(token);
     const tsx = read("components/LaunchShell.tsx");
     expect(tsx).not.toMatch(/Day|Night|moduleTheme|mappedTo|eyebrow/u);
-    expect(tsx).toContain('href="/tools/risk-ledger"');
+    expect(tsx).toContain('href={assessmentHref}');
+    expect(tsx).toContain('assessmentHref = LAUNCH_HOME');
   });
 
   it("로그인 화면에 「관리자」·「저장 모드」 같은 내부 말이 없고, 카카오·구글이 이메일보다 먼저 나온다", () => {

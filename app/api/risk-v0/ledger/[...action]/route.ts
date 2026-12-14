@@ -1,6 +1,7 @@
 // 위험성평가 원장 수직 조각 API(경로 A). 기능 플래그 SAFECLAW_RISK_LEDGER_ENABLED=true 일 때만 열린다.
 // 인증 = Supabase Bearer 토큰 → 사용자 id. 조직·사업장 확인과 모든 처리는 lib/risk-v0/ledger-service.ts.
 // 이 경로는 고객 파일을 열지 않는다 — 파일은 서명 URL 로 저장소↔브라우저·작업자 사이에서만 오간다.
+import { ledgerWorkspaceWriter } from "@/lib/risk-v0/ledger-workspace";
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseAdminClient, getWorkspaceUser } from "@/lib/supabase-admin";
@@ -25,7 +26,7 @@ async function handle(request: NextRequest, context: { params: Promise<{ action:
   if (!riskLedgerEnabled(process.env)) return NextResponse.json({ ok: false, code: "NOT_FOUND" }, { status: 404 });
   const client = createSupabaseAdminClient();
   if (!client) return NextResponse.json({ ok: false, code: "UNCONFIGURED", message: "저장소 연결 전입니다." }, { status: 503 });
-  const user = await getWorkspaceUser(client, request.headers);
+  const user = await getWorkspaceUser(client, request.headers, true);
   if (!user) return NextResponse.json({ ok: false, code: "LOGIN_REQUIRED", message: "로그인이 필요합니다." }, { status: 401 });
 
   let body: unknown = {};
@@ -42,7 +43,9 @@ async function handle(request: NextRequest, context: { params: Promise<{ action:
   const worker = officeWorkerConfigFromEnv(process.env);
   const bucket = process.env.RISK_FILES_BUCKET || "ra-files";
   const hazards = supabaseHazardSuggestionReader(client);
+  const { action } = await context.params;
   const service = createLedgerService({
+    workspace: action[0] === "context" && request.method !== "GET" ? ledgerWorkspaceWriter(request.headers) : undefined,
     store: supabaseLedgerStore(client),
     files: supabaseRiskFileStore(() => client.storage.from(bucket) as unknown as StorageBucketApi),
     runJob: <T,>(job: OfficeJobRequest) => {
@@ -54,7 +57,6 @@ async function handle(request: NextRequest, context: { params: Promise<{ action:
     qualityPolicy: qualityPolicyFromEnv(process.env),
     contentReference: (codes) => buildContentReference(hazards, codes)
   });
-  const { action } = await context.params;
   const result = await handleLedgerApi(service, user.id, { method: request.method, segments: action, query: request.nextUrl.searchParams, body }, {
     hazards,
     allIndustries: process.env.SAFECLAW_FIRST_TIME_ALL_INDUSTRIES === "true",

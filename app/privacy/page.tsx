@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { SafeClawModuleShell } from "@/components/SafeClawModuleShell";
+import { LaunchShell } from "@/components/LaunchShell";
+import styles from "@/components/LaunchShell.module.css";
 
 export const metadata: Metadata = {
   title: "개인정보 처리방침 | SafeClaw",
@@ -54,75 +54,70 @@ const unverifiedItems = [
 
 export default function PrivacyPage() {
   return (
-    <SafeClawModuleShell
-      eyebrow="개인정보"
+    <LaunchShell
       title="개인정보 처리방침."
       description="SafeClaw가 어떤 개인정보를 왜 처리하고, 어디에 얼마 동안 두며, 누구에게 보내는지 안내합니다."
-      status="partial"
-      mappedTo="처리 주체 · 항목 · 보유기간 · 외부 전송"
-      activeHref="/privacy"
-      actions={<Link href="/trust">신뢰 기준</Link>}
     >
-      <section className="safeclaw-module-grid two trust-grid privacy-grid">
+      <div className={styles.document}>
         {roleItems.map(([title, body]) => (
           <article key={title}>
             <h2>{title}</h2>
             <p>{body}</p>
           </article>
         ))}
-      </section>
 
-      <section className="safeclaw-module-panel">
-        <div className="compact-head">
-          <h2>무엇을 왜 처리하는가</h2>
-        </div>
-        <ul>
-          {dataItems.map(([subject, fields, purpose]) => (
-            <li key={subject}>
-              <strong>{subject}</strong> · {fields} — {purpose}
-            </li>
-          ))}
-        </ul>
-      </section>
+        <section>
+          <div>
+            <h2>무엇을 왜 처리하는가</h2>
+          </div>
+          <ul>
+            {dataItems.map(([subject, fields, purpose]) => (
+              <li key={subject}>
+                <strong>{subject}</strong> · {fields} — {purpose}
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      <section className="safeclaw-module-panel">
-        <div className="compact-head">
-          <h2>얼마 동안 두는가</h2>
-        </div>
-        <ul>
-          {retentionItems.map(([subject, body]) => (
-            <li key={subject}>
-              <strong>{subject}</strong> · {body}
-            </li>
-          ))}
-        </ul>
-      </section>
+        <section>
+          <div>
+            <h2>얼마 동안 두는가</h2>
+          </div>
+          <ul>
+            {retentionItems.map(([subject, body]) => (
+              <li key={subject}>
+                <strong>{subject}</strong> · {body}
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      <section className="safeclaw-module-panel">
-        <div className="compact-head">
-          <h2>누구에게 보내는가</h2>
-        </div>
-        <ul>
-          {transferItems.map(([subject, body]) => (
-            <li key={subject}>
-              <strong>{subject}</strong> · {body}
-            </li>
-          ))}
-        </ul>
-        <p>연차 도구(/tools/leave)는 파일과 붙여넣은 내용을 서버로 보내지 않고 브라우저 안에서만 처리합니다.</p>
-      </section>
+        <section>
+          <div>
+            <h2>누구에게 보내는가</h2>
+          </div>
+          <ul>
+            {transferItems.map(([subject, body]) => (
+              <li key={subject}>
+                <strong>{subject}</strong> · {body}
+              </li>
+            ))}
+          </ul>
+          <p>연차 도구(/tools/leave)는 파일과 붙여넣은 내용을 서버로 보내지 않고 브라우저 안에서만 처리합니다.</p>
+        </section>
 
-      <section className="safeclaw-module-panel">
-        <div className="compact-head">
-          <h2>아직 확인하지 못한 사항</h2>
-        </div>
-        <p>아래 사항은 확인이 끝나는 대로 이 방침에 반영합니다.</p>
-        <ul>
-          {unverifiedItems.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </section>
-    </SafeClawModuleShell>
+        <section>
+          <div>
+            <h2>아직 확인하지 못한 사항</h2>
+          </div>
+          <p>아래 사항은 확인이 끝나는 대로 이 방침에 반영합니다.</p>
+          <ul>
+            {unverifiedItems.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </LaunchShell>
   );
 }

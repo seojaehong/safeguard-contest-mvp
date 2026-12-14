@@ -61,7 +61,7 @@ describe("런칭 화면만 남기기", () => {
       notify("SIGNED_IN", { user: { is_anonymous: true } });
       notify("SIGNED_IN", member);
       notify("SIGNED_OUT", null);
-      expect(changed.mock.calls).toEqual([[true], [false], [true], [false]]);
+      expect(changed.mock.calls).toEqual([[member.user], [null], [member.user], [null]]);
       unmount?.();
       const remountCleanup = subscribeToPublicHomeAccount(changed);
       expect(auth.create).toHaveBeenCalledTimes(1);
@@ -117,10 +117,11 @@ describe("런칭 화면만 남기기", () => {
     });
 
     it.each([{ q: "작업 A&B" }, { scenario: "example" }, { q: "a", scenario: "b" }])(
-      "검색어와 시나리오를 작업공간에 전달한다 %o", async (params) => {
+      "검색어와 시나리오를 위험성평가로 전달한다 %o", async (params) => {
         const query = new URLSearchParams(Object.entries(params));
         await expect(HomePage({ searchParams: Promise.resolve(params) })).rejects.toMatchObject({
-          digest: expect.stringContaining(`;/workspace?${query};`)
+          // 261214 PR-A: 옛 화면 리다이렉트
+          digest: expect.stringContaining(`;/tools/risk-ledger?${query};`)
         });
       }
     );

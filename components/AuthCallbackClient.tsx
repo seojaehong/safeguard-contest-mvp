@@ -2,30 +2,18 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { type SupabaseClient } from "@supabase/supabase-js";
+import { LAUNCH_HOME } from "@/lib/launch-home";
 
 import {
   consumeAuthTransaction,
   parseAuthHashSession,
   resolveSafeNextPath
 } from "@/lib/auth-callback";
-import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
-
-let browserClient: SupabaseClient | null = null;
-
-function getBrowserSupabaseClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) return null;
-  if (!browserClient) {
-    browserClient = createSafeClawBrowserSupabaseClient(url, anonKey);
-  }
-  return browserClient;
-}
+import { getBrowserSupabaseClient } from "@/lib/public-home-account";
 
 export function AuthCallbackClient() {
   const [message, setMessage] = useState("로그인 세션을 확인하는 중입니다.");
-  const [nextPath, setNextPath] = useState("/workspace");
+  const [nextPath, setNextPath] = useState(LAUNCH_HOME);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);

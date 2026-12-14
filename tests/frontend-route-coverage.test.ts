@@ -102,7 +102,7 @@ const canonicalSurfaceHooks: Record<string, string> = {
   "app/roadmap/page.tsx": "SafeClawModuleShell",
   "app/search/page.tsx": "SearchLivePage",
   "app/share/[sessionId]/page.tsx": "safeclaw-share-recipient-page",
-  "app/trust/page.tsx": "SafeClawModuleShell",
+  "app/trust/page.tsx": "LaunchShell",
   "app/why/page.tsx": "SafeClawModuleShell",
 };
 
@@ -116,11 +116,12 @@ const delegatedHeadingOwners: Partial<Record<(typeof userVisibleRoutes)[number],
   "/roadmap": "components/SafeClawModuleShell.tsx",
   "/search": "components/SafeClawModuleShell.tsx",
   "/share/[sessionId]": "components/SafeClawModuleShell.tsx",
-  "/trust": "components/SafeClawModuleShell.tsx",
+  "/trust": "components/LaunchShell.tsx",
   "/why": "components/SafeClawModuleShell.tsx",
 };
 
 const sharedComponentOwners = {
+  "components/LaunchShell.tsx": "LaunchShell",
   "components/AdminLoginPanel.tsx": "AdminLoginPanel",
   "components/AuthCallbackClient.tsx": "AuthCallbackClient",
   "components/SafeClawLanding.tsx": "SafeClawLanding",
@@ -1183,8 +1184,9 @@ describe("informational and demo route hierarchy", () => {
     (relativePath) => {
       const source = read(relativePath);
 
-      expect(source).toContain("SafeClawModuleShell");
-      expect(read("components/SafeClawModuleShell.tsx").match(/<h1\b/g)).toHaveLength(1);
+      const shell = relativePath === "app/trust/page.tsx" ? "LaunchShell" : "SafeClawModuleShell";
+      expect(source).toContain(shell);
+      expect(read(`components/${shell}.tsx`).match(/<h1\b/g)).toHaveLength(1);
       expect(source.match(/<h2\b/g)?.length ?? 0).toBeGreaterThan(0);
     },
   );

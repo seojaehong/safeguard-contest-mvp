@@ -174,7 +174,10 @@ async function startIsolatedNextBrowserHarnessAttempt(
     serverOutput = `${serverOutput}${value}`.slice(-MAX_SERVER_OUTPUT_CHARS);
   };
 
-  if (mode === "dev") {
+  // 261214 PR-A: 옛 화면 리다이렉트
+  // Keep rendering the built workspace in the isolated component suite.
+  const legacyBuild = mode === "prod" && options.slug === "north-star-document-ux";
+  if (mode === "dev" || legacyBuild) {
     const systemTempRoot = path.resolve(os.tmpdir());
     const tempRoot = path.resolve(options.tempRoot ?? systemTempRoot);
     if (tempRoot !== systemTempRoot && !tempRoot.startsWith(`${systemTempRoot}${path.sep}`)) {
@@ -194,7 +197,18 @@ async function startIsolatedNextBrowserHarnessAttempt(
     try {
       const sourceRoot = process.cwd();
       const directoryLinkType = process.platform === "win32" ? "junction" : "dir";
-      const copiedDirectories = ["app", "components", "data", "lib", "types"];
+      if (legacyBuild) {
+        const build = path.join(sourceRoot, ".next");
+        fs.cpSync(build, distDirectory, {
+          recursive: true,
+          filter: file => file !== path.join(build, "cache")
+        });
+        const manifest = path.join(distDirectory, "routes-manifest.json");
+        const routes: { redirects: { source: string }[] } = JSON.parse(fs.readFileSync(manifest, "utf8"));
+        routes.redirects = routes.redirects.filter(rule => rule.source !== "/workspace");
+        fs.writeFileSync(manifest, JSON.stringify(routes));
+      }
+      const copiedDirectories = legacyBuild ? ["data"] : ["app", "components", "data", "lib", "types"];
       for (const relativeDirectory of copiedDirectories) {
         const sourceDirectory = path.join(sourceRoot, relativeDirectory);
         if (fs.existsSync(sourceDirectory)) {
@@ -217,7 +231,8 @@ async function startIsolatedNextBrowserHarnessAttempt(
       );
       fs.writeFileSync(
         path.join(temporaryDirectory, "next.config.mjs"),
-        `import sourceConfig from "./source-next.config.mjs";\n\nexport default { ...sourceConfig, distDir: "dist" };\n`,
+        // 261214 PR-A: 옛 화면 리다이렉트 — render the retired components only in the isolated layout fixture.
+        `import sourceConfig from "./source-next.config.mjs";\n\nexport default { ...sourceConfig, distDir: "dist", redirects: async () => (await sourceConfig.redirects()).filter(rule => rule.destination !== "/tools/risk-ledger") };\n`,
         "utf8",
       );
       options.onTemporaryDirectory?.(temporaryDirectory);
@@ -234,7 +249,7 @@ async function startIsolatedNextBrowserHarnessAttempt(
         process.execPath,
         [path.join(nextModule, "dist", "bin", "next"), "start", "-H", "127.0.0.1", "-p", String(port)],
         {
-          cwd: process.cwd(),
+          cwd: tempPaths?.temporaryDirectory ?? process.cwd(),
           env: { ...process.env, ...options.environment, NEXT_TELEMETRY_DISABLED: "1" },
           windowsHide: true
         }

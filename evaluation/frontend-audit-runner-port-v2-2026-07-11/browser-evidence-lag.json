@@ -424,5 +424,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "개인정보 처리방침의 운영 주체·문의 칸에 문의 이메일을 적었다(문구 한 줄). 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-14"
+  },
+  {
+    "sourceIdentity": "484e1f1959a3bdc013643f1ed7c819cf0c380aac2ee300a697a3e455b6627ad4",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "261214 PR-A 공용 머리글·계정·사업장 생성과 공개 페이지를 1440·390에서 별도 확인하며, 옛 경로 307 전환으로 전체 매트릭스는 이전 실행 기준입니다.",
+    "recordedAt": "2026-12-14"
   }
 ]

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { SafeClawModuleShell } from "@/components/SafeClawModuleShell";
+import { LaunchShell } from "@/components/LaunchShell";
+import styles from "@/components/LaunchShell.module.css";
 
 export const metadata: Metadata = {
   title: "신뢰와 근거 | SafeClaw",
@@ -18,34 +18,29 @@ const interviewQuestions = ["가장 오래 걸리는 안전 문서 업무", "외
 
 export default function TrustPage() {
   return (
-    <SafeClawModuleShell
-      eyebrow="신뢰 기준"
+    <LaunchShell
       title="검증과 고지."
       description="제품에서 확인 가능한 증거와 검증 예정 항목을 분리하고, 인터뷰·근거·동의·면책 기준을 관리합니다."
-      status="partial"
-      mappedTo="근거 · 동의 · 면책 · 인터뷰"
-      activeHref="/trust"
-      actions={<Link href="/evidence">근거 확인</Link>}
     >
-      <section className="safeclaw-module-grid two trust-grid">
+      <div className={styles.document}>
         {trustItems.map(([title, body]) => (
           <article key={title}>
             <h2>{title}</h2>
             <p>{body}</p>
           </article>
         ))}
-      </section>
 
-      <section className="safeclaw-module-panel interview-card">
-        <div className="compact-head">
-          <h2>검증할 질문</h2>
-        </div>
-        <div className="interview-question-list">
-          {interviewQuestions.map((question) => (
-            <span key={question}>{question}</span>
-          ))}
-        </div>
-      </section>
-    </SafeClawModuleShell>
+        <section>
+          <div>
+            <h2>검증할 질문</h2>
+          </div>
+          <div>
+            {interviewQuestions.map((question) => (
+              <span key={question}>{question}</span>
+            ))}
+          </div>
+        </section>
+      </div>
+    </LaunchShell>
   );
 }
