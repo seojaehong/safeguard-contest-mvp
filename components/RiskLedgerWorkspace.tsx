@@ -220,6 +220,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     return i < 0 ? null : i + 1;
   };
   const [confirmName, setConfirmName] = useState("");
+  // MOEL guide p. 61: the existing DB calculation starts on the next day.
   const [completedOn, setCompletedOn] = useState(kstToday);
   const memberName = useRef("");
   const [exportReview, setExportReview] = useState<ExportReview | null>(null);
@@ -1640,7 +1641,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                 <summary>평가 확정 {confirmed ? "완료" : pendingRows ? "· 정할 것 " + pendingRows + "행" : required ? "· 기록 확인" : ""}</summary>
                 {confirmed ? <p>평가를 확정했어요.</p> : <>
                   <div className={styles.bar}>
-                    <label className={styles.field}>감소대책 완료일<input type="date" value={completedOn} onChange={e => setCompletedOn(e.target.value)} /></label>
+                    <label className={styles.field}>개선대책 수립 완료일<input type="date" value={completedOn} onChange={e => setCompletedOn(e.target.value)} /></label>
                     <label className={styles.field}>확정한 사람<input value={confirmName} onChange={e => setConfirmName(e.target.value)} /></label>
                   </div>
                   {quality?.findings.filter(item => item.level === "required" && item.target.kind === "cycle").map(item => <p key={item.ruleId}>{finishFindingText(item.message)}</p>)}
@@ -1658,7 +1659,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                   </label>}
                   {(!required || (showReason && quality?.policy === "reason")) && <button className={styles.finishPrimary} type="button" onClick={confirmCycle}
                     aria-describedby={busyHint ?? "confirm-hint"} disabled={!quality || !completedOn || !confirmName.trim() || Boolean(busy) || (required > 0 && !overrideReason.trim())}>평가 확정하기</button>}
-                  <p id="confirm-hint">점검 결과를 확인하고 완료일과 확정한 사람을 적어 주세요.{showReason && " 남은 항목이 있으면 사유도 적어 주세요."}</p>
+                  <p id="confirm-hint">개선대책 수립을 완료한 다음 날부터 3년간 보존합니다. 실제 조치를 마친 날과 구분해 주세요.{showReason && " 남은 항목이 있으면 사유도 적어 주세요."}</p>
                 </>}
               </details>
               {lastExcel && <RiskAfterDownload onEvent={(event, payload) => sendUsage(scope, event, { ...payload, cycleId })} />}

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { applyRiskInput, BUILTIN_SPECS, suggestScale, withinBoundary } from "@/lib/risk-v0/scale-spec";
 import { suggestTarget } from "@/lib/risk-v0/sheet-binding";
@@ -28,4 +29,13 @@ it.each([["적정", "미흡"], ["O", "X"]])("안내서 36~37쪽 체크리스트 
     expect(withinBoundary(spec, { level })).toBe(level === good);
   }
   expect(suggestTarget("조치 여부")).toBe("scale:riskLevel");
+});
+
+const workspace = readFileSync("components/RiskLedgerWorkspace.tsx", "utf8");
+
+it("안내서 61쪽 보존은 이행일과 구분한 수립 완료 다음 날부터 3년", () => {
+  expect(workspace).toContain("개선대책 수립 완료일");
+  expect(workspace).toContain("수립을 완료한 다음 날부터 3년");
+  expect(workspace).not.toContain("감소대책 완료일");
+  expect(workspace).toContain("measuresCompletedOn: completedOn");
 });
