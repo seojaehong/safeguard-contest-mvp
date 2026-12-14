@@ -1,6 +1,8 @@
 import { resolve } from "node:path";
 import type { Page } from "playwright";
 import { build } from "vite";
+// 갱신 261214 — 안내서 17·28~29·58~61쪽. 저장 후 재조회에는 서버가 변환한 대표 답과 결과 증빙을 돌려준다.
+import { parseParticipation, parseSharing } from "@/lib/risk-v0/legal-records"; // 갱신 261214 — 17·28~29·58~61쪽
 
 const origin = "http://127.0.0.1";
 export const scope = { organizationId: "org", siteId: "site", cycleId: "cycle" };
@@ -11,7 +13,10 @@ export const label = "겨울 정기평가";
 type Json = Record<string, unknown>;
 export type Options = {
   uploaded?: boolean; confirmed?: boolean; required?: number; policy?: "block" | "reason";
-  participation?: number; shared?: number; educated?: number; legacy?: boolean;
+  // 갱신 261214 — 안내서 17·28~29·61쪽. 건수를 지정한 경우와 네 단계 전체를 구분한다.
+  participation?: number; allStages?: boolean; legacy?: boolean; // 갱신 261214 — 17·28~29·61쪽
+  // 갱신 261214 — 안내서 27·58~60쪽. 확인 표지가 있는 회차 결과와 메모만 있는 기록을 구분한다.
+  shared?: number; educated?: number; memoOnly?: boolean; // 갱신 261214 — 27·58~60쪽
   previewGate?: Promise<void>;
   // Install a service-backed route after the static fixture, before initial navigation.
   connectLedger?: (page: Page) => Promise<void>;
@@ -46,7 +51,8 @@ export async function openCycle(page: Page, assets: Awaited<ReturnType<typeof me
   const cycle = { id: scope.cycleId, cycle_label: label, assessment_type: "initial", status: opt.confirmed ? "confirmed" : "draft" };
   const rows = ["선반 낙하", "통로 미끄러짐"].map((hazard, i) => ({
     id: "row" + i, fields: { process: "정리", hazard, controlMeasure: "통로 확보", owner: opt.required ? "" : "반장" },
-    scale: opt.required ? {} : { riskLevel: "낮음" }, acceptable: opt.required ? null : "yes", scaleId: null,
+    // 갱신 261214 — 안내서 61쪽. 낮음·허용 가능은 원장의 실제 판정값을 사용한다.
+    scale: opt.required ? {} : { riskLevel: "낮음" }, acceptable: opt.required ? null : "acceptable", scaleId: null, // 갱신 261214 — 61쪽
     anchorSheet: opt.uploaded ? "평가표" : null, anchorRow: opt.uploaded ? 5 + i : null, cells: { A: hazard },
   }));
   const findings = rows.slice(0, opt.required ?? 0).map(row => ({
@@ -61,20 +67,21 @@ export async function openCycle(page: Page, assets: Awaited<ReturnType<typeof me
       { kind: "participation", sheet: "회의록", cell: "B7", text: "참석 역할" },
       { kind: "sharing", sheet: "전파대장", cell: "D9", text: "공유 서명" },
     ] } };
-  // 갱신 261214 — 안내서 61쪽: 참여 기록은 네 단계와 노동자대표 요구 여부까지, 결과 공유는 네 항목 확인 줄이 있어야 「기록 남김」이다.
-  // legacy = 그 이전 형태(한 단계만·확인 줄 없음)로 저장된 기록.
-  const stages = opt.legacy ? ["risk_determination"] : ["hazard_identification", "risk_determination", "control_planning", "post_control_check"];
-  const participation: Json[] = Array.from({ length: opt.participation ?? 0 }, (_, i) => ({
-    id: "p" + i, held_at: today, stage: stages[i % stages.length], method: "interview", participant_count: 2, participant_roles: "반장", note: "",
+  // 갱신 261214 — 안내서 17·28~29·61쪽. 이전 기록은 한 단계 반복, 네 단계 완성은 별도로 요청한다.
+  if (opt.allStages && (opt.participation !== undefined || opt.legacy)) throw new Error("Conflicting participation fixtures"); // 갱신 261214 — 17·28~29·61쪽
+  const stages = ["hazard_identification", "risk_determination", "control_planning", "post_control_check"]; // 갱신 261214 — 17·28~29·61쪽
+  const participation: Json[] = Array.from({ length: opt.allStages ? stages.length : opt.participation ?? 0 }, (_, i) => ({ // 갱신 261214 — 17·28~29·61쪽
+    id: "p" + i, held_at: today, stage: opt.legacy ? "risk_determination" : stages[i % stages.length], // 갱신 261214 — 17·28~29·61쪽
+    method: "site_walkthrough", participant_count: 2, participant_roles: "반장", note: "", // 갱신 261214 — 17·28~29·61쪽
     ...(opt.legacy ? {} : { worker_rep_requested: false, worker_rep_participated: null }),
   }));
-  if (!opt.legacy && participation.length) for (const stage of stages.slice(participation.length)) participation.push({
-    id: "p-" + stage, held_at: today, stage, method: "interview", participant_count: 2, participant_roles: "반장", note: "",
-    worker_rep_requested: false, worker_rep_participated: null,
-  });
-  const resultNote = opt.legacy ? "" : "결과 공유 확인 · 유해·위험 요인, 위험성 수준, 개선대책, 이행 결과";
+  // 갱신 261214 — 안내서 58~60쪽. 기존 이력은 서버 증빙 표지를 사용하며 메모에 복사한 두 문구는 인정하지 않는다.
+  const topics = "유해·위험 요인, 위험성 수준, 개선대책, 이행 결과"; // 갱신 261214 — 58~60쪽
+  const marker = "회차 결과 네 항목 확인 · " + topics; // 갱신 261214 — 58~60쪽
   const sharing: Json[] = [...Array<string>(opt.shared ?? 0).fill("posting"), ...Array<string>(opt.educated ?? 0).fill("safety_education")].map((method, i) => ({
-    id: "s" + i, method, shared_at: today, timing: "after", audience: "작업자", audience_count: 2, evidence_refs: [], note: resultNote,
+    id: "s" + i, method, shared_at: today, timing: "after", audience: "작업자", audience_count: 2, // 갱신 261214 — 58~60쪽
+    evidence_refs: opt.legacy || opt.memoOnly ? [] : [marker], // 갱신 261214 — 58~60쪽
+    note: opt.memoOnly ? (i === 0 ? "결과 공유 확인 · " + topics : marker) : "", // 갱신 261214 — 58~60쪽
   }));
   await page.clock.setFixedTime(new Date("2026-12-12T16:30:00Z"));
   await page.route("**/*", async route => {
@@ -116,18 +123,21 @@ export async function openCycle(page: Page, assets: Awaited<ReturnType<typeof me
       cycle.status = "confirmed";
       return route.fulfill({ json: { cycle, issued: rows.length } });
     }
-    if (path === "participation") participation.push({ id: "added", stage: body.stage, method: body.method, held_at: body.heldAt,
-      participant_count: body.participantCount, participant_roles: body.participantRoles, note: body.note });
-    else if (path === "sharing") sharing.push({ id: "added-" + sharing.length, timing: body.timing, method: body.method, shared_at: body.sharedAt,
-      audience: body.audience, audience_count: body.audienceCount, evidence_refs: body.evidenceRefs });
-    else if (path !== "tbm-logs") return route.fulfill({ status: 404, json: { message: "Unknown fixture route: " + path } });
+    // 갱신 261214 — 안내서 17·28~29·58~61쪽. POST 원문과 서버가 저장한 이력을 분리한다.
+    if (path === "participation" || path === "sharing") { // 갱신 261214 — 17·28~29·58~61쪽
+      const parsed = path === "participation" ? parseParticipation(body) : parseSharing(body); // 갱신 261214 — 17·28~29·58~61쪽
+      if ("errors" in parsed) return route.fulfill({ status: 400, json: parsed }); // 갱신 261214 — 17·28~29·58~61쪽
+      const records = path === "participation" ? participation : sharing; // 갱신 261214 — 17·28~29·58~61쪽
+      records.push({ id: "added-" + records.length, ...parsed.value }); // 갱신 261214 — 17·28~29·58~61쪽
+    } else if (path !== "tbm-logs") return route.fulfill({ status: 404, json: { message: "Unknown fixture route: " + path } }); // 갱신 261214 — 17·28~29·58~61쪽
     return route.fulfill({ status: 201, json: { id: "saved" } });
   });
   await opt.connectLedger?.(page);
-  await page.goto(origin + "/#workspace-resume");
+  await page.goto(origin + "/#workspace-resume", { timeout: 12_000 }); // 갱신 261214 — 61쪽. Windows에서 최초 화면 로드가 4초를 넘겼다.
   await disclosure(page, /^저장한 평가표 열기$/).click();
   await page.getByRole("combobox", { name: "회차", exact: true }).selectOption(opt.selectedCycleId ?? scope.cycleId);
-  await page.getByRole("navigation", { name: "위험성평가 진행 단계" }).getByRole("button", { name: /^확정·내려받기/ }).click();
+  // 갱신 261214 — 안내서 61쪽 화면 진입 시 Windows에서 회차 로딩 후 클릭이 4초를 넘겨 이 동작에만 여유를 둔다.
+  await page.getByRole("navigation", { name: "위험성평가 진행 단계" }).getByRole("button", { name: /^확정·내려받기/ }).click({ timeout: 12_000 }); // 갱신 261214 — 61쪽
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   return (path: string) => writes.filter(w => w.path === path).map(w => w.body);
 }
