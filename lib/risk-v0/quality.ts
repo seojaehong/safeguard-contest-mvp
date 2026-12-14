@@ -449,7 +449,9 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     }
 
     // MOEL guide pp. 53–55: a delay calls for interim protection, not a new confirmation gate.
-    const implemented = Boolean(parseLooseDate(row.fields.completedDate) || parseLooseDate(row.fields.verificationDate));
+    // A month/day in the completion column is evidence of action, not a date to order against today.
+    const implemented = Boolean(parseLooseDate(row.fields.completedDate) || parseLooseDate(row.fields.verificationDate)
+      || /^\s*(?:0?[1-9]|1[0-2])\s*[./]\s*(?:0?[1-9]|[12]\d|3[01])\.?\s*$/u.test(row.fields.completedDate ?? ""));
     const pending = actions.length ? actions.some(a => !["effect_verified", "evidence_submitted"].includes(a.status)) : !implemented;
     if (row.acceptable === "unacceptable" && pending && blank(row.fields.interimMeasure)) {
       add("RQ-R17", "warning", target, `${where}: 개선에 상당한 시간이 걸리면 잠정조치를 하고 작업 재개 전 노동자와 위험 감소 여부 확인 필요`, [], "interimMeasure");
