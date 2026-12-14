@@ -36,7 +36,12 @@ export function AuthCallbackClient() {
 
     async function finishAndRedirect(token: string) {
       window.history.replaceState(null, "", `/auth/callback?next=${encodeURIComponent(safeNextPath)}`);
-      await syncOperatorSession(token);
+      // 운영자 쿠키는 운영 화면 전용이다. 맞추지 못해도 회원 로그인은 끝난 것으로 보고 이동한다.
+      try {
+        await syncOperatorSession(token);
+      } catch (error) {
+        console.warn("operator session sync failed after sign-in", error);
+      }
       window.location.replace(safeNextPath);
     }
 

@@ -447,3 +447,18 @@ it("describes the first step in the FAQ", async () => {
   const { RISK_LEDGER_FAQ } = await import("@/lib/risk-ledger-faq");
   expect(RISK_LEDGER_FAQ[2].a).toMatch(/처음 만들어요.*고르/);
 });
+
+// 갱신 261214 — 3차 검수(아스트라 P1·네온 P2): 운영자 쿠키 실패가 회원 로그인을 막지 않는다.
+it("finishes member sign-in even when the operator cookie sync fails", () => {
+  const callback = source("components/AuthCallbackClient.tsx");
+  const finish = callback.slice(callback.indexOf("async function finishAndRedirect"), callback.indexOf("async function persistHashSession"));
+  expect(finish).toMatch(/try\s*\{\s*await syncOperatorSession\(token\);\s*\}\s*catch/);
+  expect(finish.indexOf("window.location.replace(safeNextPath)")).toBeGreaterThan(finish.indexOf("catch"));
+});
+
+// 갱신 261214 — 3차 검수(아스트라·네온 P2): 이미 폐기·만료된 세션의 로그아웃 재시도는 성공으로 본다.
+it("treats an already revoked session as signed out on logout retry", () => {
+  const account = source("lib/public-home-account.ts");
+  expect(account).toMatch(/AuthSessionMissingError/);
+  expect(account).toMatch(/\[401, 403, 404\]\.includes/);
+});

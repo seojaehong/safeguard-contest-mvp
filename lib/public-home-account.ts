@@ -99,7 +99,9 @@ export async function signOutAccount() {
       if (error) {
         if (token) retryLogout = async () => {
           const result = await client.auth.admin.signOut(token, "global");
-          if (result.error) throw result.error;
+          // 이미 폐기·만료된 세션이면 서버에서 끝난 것이다. 재시도 고리에 가두지 않는다.
+          const status = (result.error as { status?: number } | null)?.status;
+          if (result.error && result.error.name !== "AuthSessionMissingError" && ![401, 403, 404].includes(status ?? 0)) throw result.error;
         };
         throw error;
       }
