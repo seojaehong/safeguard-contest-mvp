@@ -6,7 +6,8 @@ import { button, disclosure, label, member, memberBundle, openCycle, scope, site
 const excel = "엑셀 받기";
 const confirm = "평가 확정하기";
 const reasonLink = /^그래도 지금 확정할래요$/;
-const progress = (n: number) => new RegExp(`법에서 남기라는 기록\\s*3가지 중\\s*${n}가지 끝`);
+// 갱신 261214 — 노동부 안내서(2026.12.) 61쪽: 「법에서 남기라는 기록 3가지」는 법정 보존 항목(다섯)과 달라 표시만 고친다. 세는 대상(참여·공유·교육)과 개수 비교는 그대로.
+const progress = (n: number) => new RegExp(`참여·공유·교육 기록\\s*3가지 중\\s*${n}가지 남김`);
 const resources = [
   ["회의 전 검토안 PPT 받기", "회의 전 검토안 PPT", "meeting-exports", { kind: "pre" }],
   ["회의 후 확정본 받기", "회의 후 확정본 PPT", "meeting-exports", { kind: "final" }],

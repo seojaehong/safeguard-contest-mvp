@@ -14,7 +14,8 @@ const materials = {
   tbm: /^(작업 전 점검\(TBM\) 자료 받기|TBM 카드 PPT)$/
 };
 type Kind = keyof typeof materials;
-const progress = (n: number) => new RegExp("3가지 중\\s*" + n + "가지 끝");
+// 갱신 261214 — 진행 문구 「N가지 끝」 → 「N가지 남김」(안내서 61쪽 법정 보존 항목과 혼동 방지). 개수 비교는 그대로.
+const progress = (n: number) => new RegExp("3가지 중\\s*" + n + "가지 남김");
 const warning = /실시 후 공유.*기록이 없|결과 공유.*(누락|기록이 없)/;
 const pathOf = (kind: Kind) => ["pre", "final", "broadcast"].includes(kind) ? "meeting-exports" : kind + "-exports";
 const expectedFields = (kind: Kind) => kind === "tbm" ? { workDate: date } : kind === "education" ? { educationDate: date, course: "hire" } : { kind };
