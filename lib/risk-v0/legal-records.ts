@@ -24,8 +24,8 @@ export const SHARING_METHODS = [
   { key: "briefing_session", label: "설명회" },
   { key: "posting", label: "사업장 게시" },
   { key: "document", label: "문서 전달" },
-  { key: "periodic_meeting", label: "작업 전 안전점검회의 등 정기 회의" },
-  { key: "electronic", label: "전자적 방법" },
+  { key: "periodic_meeting", label: "작업 전 안전점검회의(TBM) 등 정기 회의" },
+  { key: "electronic", label: "전자적 방법(문자·SNS 등)" },
   { key: "other_explicit", label: "그 밖에 입증 가능한 명시적 방법" }
 ] as const;
 

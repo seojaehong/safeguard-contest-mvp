@@ -1548,8 +1548,10 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                 </p>}
               </header>
               <section className={styles.finishProgress} aria-label="기록 진행">
-                <strong>법에서 남기라는 기록 3가지 중 {done.filter(Boolean).length}가지 끝</strong>
+                <strong>참여·공유·교육 기록 3가지 중 {done.filter(Boolean).length}가지 남김</strong>
                 <div>{["근로자 참여", "결과 공유", "교육"].map((name, i) => <span key={name} data-complete={done[i]}>{done[i] && <span aria-hidden="true">✓ </span>}{name}<small className={styles.srOnly}>{done[i] ? " 완료" : " 미완료"}</small></span>)}</div>
+                {/* 노동부 안내서(2026.12.) 61쪽 — 판정하지 않고 보존 항목 이름만 안내한다. */}
+                <p className={styles.muted}>평가 결과는 실시 시기·담당자, 참여 노동자·노동자대표, 유해·위험 요인, 위험성 수준 결정 결과, 개선대책 수립 내용·이행 결과를 남기고, 개선대책 수립을 마친 다음 날부터 3년 보존해요.</p>
               </section>
               <div className={styles.finishGrid}>
                 <section className={styles.finishPaper}>
@@ -1671,7 +1673,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                 <summary>평가 확정 {confirmed ? "완료" : pendingRows ? "· 정할 것 " + pendingRows + "행" : required ? "· 기록 확인" : ""}</summary>
                 {confirmed ? <p>평가를 확정했어요.</p> : <>
                   <div className={styles.bar}>
-                    <label className={styles.field}>감소대책 완료일<input type="date" value={completedOn} onChange={e => setCompletedOn(e.target.value)} /></label>
+                    <label className={styles.field}>개선대책 수립 완료일<input type="date" value={completedOn} onChange={e => setCompletedOn(e.target.value)} /></label>
                     <label className={styles.field}>확정한 사람<input value={confirmName} onChange={e => setConfirmName(e.target.value)} /></label>
                   </div>
                   {quality?.findings.filter(item => item.level === "required" && item.target.kind === "cycle").map(item => <p key={item.ruleId}>{finishFindingText(item.message)}</p>)}
