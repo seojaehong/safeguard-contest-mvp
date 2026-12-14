@@ -8,6 +8,17 @@
  * - 그 밖의 금지어는 AGENTS.md·PRD v1.1 목록을 따른다
  * - 과태료 금액은 별표 원문 확인 전까지 쓰지 않는다
  */
+export function guestPreviewText() {
+  const guest = process.env.SAFECLAW_RISK_LEDGER_ENABLED === "true" && process.env.SAFECLAW_FIRST_TIME_GUEST === "true";
+  const all = process.env.SAFECLAW_FIRST_TIME_ALL_INDUSTRIES === "true";
+  const subject = guest ? (all ? "견본과 업종별 제안본" : "견본과 음식점 제안본") : "견본";
+  return `${subject}은 로그인 없이 볼 수 있습니다.`;
+}
+
+export function guestAccessText() {
+  return `${guestPreviewText()} 내 엑셀 점검·저장·내려받기는 로그인 후에 할 수 있습니다.`;
+}
+
 export const RISK_LEDGER_FAQ: ReadonlyArray<{ q: string; a: string }> = [
   {
     q: "위험성평가는 언제부터 해야 하나요?",
@@ -15,11 +26,15 @@ export const RISK_LEDGER_FAQ: ReadonlyArray<{ q: string; a: string }> = [
   },
   {
     q: "쓰던 위험성평가 엑셀이 있는데 그대로 써도 되나요?",
-    a: "네. 쓰던 서식(xlsx)을 올리면 평가표로 묶고 확인할 칸부터 짚어 드려요. 저장과 내려받기는 로그인한 뒤에 할 수 있어요."
+    a: "네. 로그인 후 쓰던 엑셀(xlsx)을 올리면 확인할 칸부터 짚어 드려요. 고친 평가표를 저장하고 같은 서식으로 내려받을 수 있어요."
   },
   {
     q: "처음 만드는데 무엇부터 하나요?",
-    a: "업종을 고르면 그 업종에서 흔한 일과 위험요인으로 만든 제안본을 먼저 보여 드려요. 로그인 없이 미리 볼 수 있고, 우리 현장에 맞게 고친 뒤 저장하면 돼요."
+    get a() {
+      const choice = process.env.SAFECLAW_FIRST_TIME_ALL_INDUSTRIES === "true" ? "업종을" : "음식점 종류를";
+      const start = process.env.SAFECLAW_FIRST_TIME_GUEST === "true" ? "‘처음 만들어요’를" : "로그인 후 ‘처음 만들어요’를";
+      return start + " 누르고 " + choice + " 고르세요. 현장에 맞는 일을 선택한 뒤 제안본을 확인해요.";
+    }
   },
   {
     q: "근로자 참여와 결과 공유는 어떻게 해야 하나요?",

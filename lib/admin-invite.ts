@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
 
-// 관리자 계정 초대·승인제(2026-10-25 결정 20).
-// 로그인(Supabase Auth)은 클라이언트에서 일어나므로, 서버의 「가입 순간」은 작업공간(조직)을
-// 처음 만드는 ensureWorkspaceContext 다. 이미 조직을 가진 계정은 그대로 쓰고, 조직이 없는
-// 계정은 초대 명단(이메일)이나 운영자 명단에 있을 때만 조직을 만든다.
+// Legacy workspace APIs require an invitation even for public ledger owners.
 export const ADMIN_INVITED_EMAILS_ENV = "SAFECLAW_ADMIN_INVITED_EMAILS";
 const PLATFORM_OPERATOR_IDS_ENV = "SAFECLAW_PLATFORM_OPERATOR_USER_IDS";
 

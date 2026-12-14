@@ -130,13 +130,16 @@ describe("auth callback transaction", () => {
       ...collectTypeScriptFiles(path.join(root, "components"))
     ];
     const clientSurfaces = browserFiles.filter((filePath) => (
-      fs.readFileSync(filePath, "utf8").includes("createSafeClawBrowserSupabaseClient")
+      /createSafeClawBrowserSupabaseClient|getBrowserSupabaseClient.*public-home-account/.test(fs.readFileSync(filePath, "utf8"))
     ));
 
     // 12번째: components/VideoHazardCheck.tsx (동영상 위험 점검 v0, 2026-10-25)
     // 13번째: components/RiskLedgerWorkspace.tsx (위험성평가 원장, 2026-11-23)
     // 14번째: components/DailyTbmWorkspace.tsx (오늘 작업 전 점검 TBM, 2026-12-06)
-    expect(clientSurfaces).toHaveLength(14);
+    // 261214 PR-A: shared launch client now lives in lib.
+    expect(clientSurfaces).toHaveLength(13);
+    expect(fs.readFileSync(path.join(root, "lib/public-home-account.ts"), "utf8")).toContain("createSafeClawBrowserSupabaseClient(url, key)");
+    expect(fs.readFileSync(path.join(root, "lib/risk-v0/ledger-client.ts"), "utf8")).toContain("getBrowserSupabaseClient()");
     for (const filePath of browserFiles) {
       const relativePath = path.relative(root, filePath);
       const source = fs.readFileSync(filePath, "utf8");
@@ -149,10 +152,32 @@ describe("auth callback transaction", () => {
     const loginSource = fs.readFileSync(path.join(root, "components", "AdminLoginPanel.tsx"), "utf8");
     const workspaceSource = fs.readFileSync(path.join(root, "components", "FieldOperationsWorkspace.tsx"), "utf8");
 
-    for (const source of [loginSource, workspaceSource]) {
+    const account = fs.readFileSync(path.join(root, "lib/public-home-account.ts"), "utf8");
+    expect(loginSource).toContain("<SignOutButton />");
+    expect(fs.readFileSync(path.join(root, "components", "PublicHomeAccountLink.tsx"), "utf8")).toContain("await signOutAccount()");
+    expect(account).toContain('event === "SIGNED_OUT"');
+    expect(account.match(/clearAccountData\(\);/gu)?.length).toBeGreaterThanOrEqual(3);
+    for (const source of [workspaceSource]) {
       expect(source).toContain('event === "SIGNED_OUT"');
       expect(source.match(/clearStoredSafeClawUserContent\(window\.localStorage\)/gu)?.length).toBeGreaterThanOrEqual(2);
     }
     expect(workspaceSource.match(/window\.location\.assign\("\/login"\)/gu)).toHaveLength(2);
   });
+});
+
+it.each(["/%09/example.invalid", "/%00a", "/%1Fa", "/%7Fa", "/%5Cexample.invalid"])("rejects control characters and backslashes in next %s", encoded => {
+  expect(resolveSafeNextPath(new URLSearchParams("next=" + encoded).get("next"), "/")).toBe("/");
+});
+
+it("consumes concurrent login states independently, once, in either order", () => {
+  for (const order of [["a", "b"], ["b", "a"]]) {
+    const values = new Map(order.map(state => [AUTH_TRANSACTION_STORAGE_KEY + ":" + state, JSON.stringify(createAuthTransaction(100, state))]));
+    const storage = { getItem: (key: string) => values.get(key) ?? null, removeItem: (key: string) => { values.delete(key); } };
+    expect(consumeAuthTransaction(storage, "unknown", 200)).toBe(false);
+    for (const state of order) {
+      expect(consumeAuthTransaction(storage, state, 200)).toBe(true);
+      expect(consumeAuthTransaction(storage, state, 200)).toBe(false);
+    }
+    expect(values.size).toBe(0);
+  }
 });

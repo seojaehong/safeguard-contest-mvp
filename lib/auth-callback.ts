@@ -22,20 +22,43 @@ export function createAuthTransaction(
   return { state, createdAt };
 }
 
+export function transactionKey(state: string) {
+  return AUTH_TRANSACTION_STORAGE_KEY + ":" + state;
+}
+
+export function storeAuthTransaction(storage: Storage, transaction: AuthTransaction) {
+  for (let i = storage.length - 1; i >= 0; i--) {
+    const key = storage.key(i);
+    if (!key?.startsWith(AUTH_TRANSACTION_STORAGE_KEY + ":")) continue;
+    try {
+      const saved = JSON.parse(storage.getItem(key) ?? "null") as AuthTransaction | null;
+      if (saved && transaction.createdAt - saved.createdAt <= AUTH_TRANSACTION_MAX_AGE_MS) continue;
+    } catch (error) {
+      console.warn("Invalid pending sign-in", error);
+    }
+    storage.removeItem(key);
+  }
+  storage.setItem(transactionKey(transaction.state), JSON.stringify(transaction));
+}
+
 export function consumeAuthTransaction(
   storage: AuthTransactionStorage,
   receivedState: string | null | undefined,
   now = Date.now()
 ): boolean {
-  const serialized = storage.getItem(AUTH_TRANSACTION_STORAGE_KEY);
-  storage.removeItem(AUTH_TRANSACTION_STORAGE_KEY);
-  if (!serialized || !receivedState) return false;
+  if (!receivedState) return false;
+  const key = transactionKey(receivedState);
+  const pending = storage.getItem(key);
+  // Accept links sent before the rollout until their original expiry.
+  const serialized = pending ?? storage.getItem(AUTH_TRANSACTION_STORAGE_KEY);
+  if (!serialized) return false;
 
   try {
     const parsed = JSON.parse(serialized) as unknown;
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return false;
     const record = parsed as Record<string, unknown>;
     if (record.state !== receivedState || typeof record.createdAt !== "number") return false;
+    storage.removeItem(pending === null ? AUTH_TRANSACTION_STORAGE_KEY : key);
     if (!Number.isSafeInteger(record.createdAt) || record.createdAt > now) return false;
     return now - record.createdAt <= AUTH_TRANSACTION_MAX_AGE_MS;
   } catch {
@@ -62,7 +85,7 @@ export function resolveSafeNextPath(nextPath: string | null | undefined, fallbac
   if (!nextPath) return fallback;
   if (!nextPath.startsWith("/")) return fallback;
   if (nextPath.startsWith("//")) return fallback;
-  if (nextPath.includes("\\") || nextPath.includes("\n") || nextPath.includes("\r")) return fallback;
+  if (nextPath.includes("\\") || Array.from(nextPath).some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) return fallback;
   return nextPath;
 }
 

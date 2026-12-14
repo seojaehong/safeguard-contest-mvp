@@ -16,6 +16,7 @@ const MAX_PORT_BIND_ATTEMPTS = 8;
 type HarnessOptions = {
   slug: string;
   initialPath: string;
+  componentRoutes?: readonly string[];
   portSalt: number;
   mode?: "dev" | "prod";
   timeoutMs?: number;
@@ -114,6 +115,11 @@ async function stopProcessTree(server: ChildProcessWithoutNullStreams | null): P
       windowsHide: true
     });
     if (result.error) throw result.error;
+    if (result.status !== 0 && server.exitCode === null && server.signalCode === null) {
+      // Restricted Windows jobs can deny taskkill even for our own Next child.
+      console.warn("Could not stop Next process tree, stopping the spawned server", processId, result.status);
+      server.kill("SIGTERM");
+    }
     await Promise.race([exited, delay(5_000)]);
     if (server.exitCode === null && server.signalCode === null) {
       throw new Error(`Windows browser harness server did not exit after taskkill (pid=${processId}, status=${result.status ?? "unknown"})`);
@@ -175,6 +181,7 @@ async function startIsolatedNextBrowserHarnessAttempt(
   };
 
   if (mode === "dev") {
+    const componentRoutes = options.componentRoutes ?? [options.initialPath.split("?")[0]];
     const systemTempRoot = path.resolve(os.tmpdir());
     const tempRoot = path.resolve(options.tempRoot ?? systemTempRoot);
     if (tempRoot !== systemTempRoot && !tempRoot.startsWith(`${systemTempRoot}${path.sep}`)) {
@@ -217,7 +224,8 @@ async function startIsolatedNextBrowserHarnessAttempt(
       );
       fs.writeFileSync(
         path.join(temporaryDirectory, "next.config.mjs"),
-        `import sourceConfig from "./source-next.config.mjs";\n\nexport default { ...sourceConfig, distDir: "dist" };\n`,
+        // 261214 PR-A: 옛 화면 리다이렉트 — render the retired components only in the isolated layout fixture.
+        `import sourceConfig from "./source-next.config.mjs";\n\nexport default { ...sourceConfig, distDir: "dist", redirects: async () => (await sourceConfig.redirects()).filter(rule => !${JSON.stringify(componentRoutes)}.includes(rule.source)) };\n`,
         "utf8",
       );
       options.onTemporaryDirectory?.(temporaryDirectory);
@@ -234,7 +242,7 @@ async function startIsolatedNextBrowserHarnessAttempt(
         process.execPath,
         [path.join(nextModule, "dist", "bin", "next"), "start", "-H", "127.0.0.1", "-p", String(port)],
         {
-          cwd: process.cwd(),
+          cwd: tempPaths?.temporaryDirectory ?? process.cwd(),
           env: { ...process.env, ...options.environment, NEXT_TELEMETRY_DISABLED: "1" },
           windowsHide: true
         }

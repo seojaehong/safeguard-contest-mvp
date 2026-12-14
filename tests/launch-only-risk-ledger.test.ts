@@ -61,7 +61,7 @@ describe("런칭 화면만 남기기", () => {
       notify("SIGNED_IN", { user: { is_anonymous: true } });
       notify("SIGNED_IN", member);
       notify("SIGNED_OUT", null);
-      expect(changed.mock.calls).toEqual([[true], [false], [true], [false]]);
+      expect(changed.mock.calls).toEqual([[member.user], [null], [member.user], [null]]);
       unmount?.();
       const remountCleanup = subscribeToPublicHomeAccount(changed);
       expect(auth.create).toHaveBeenCalledTimes(1);
@@ -80,12 +80,12 @@ describe("런칭 화면만 남기기", () => {
       vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", flag);
       const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({}) }));
       expect(html).toContain('class="public-home"');
-      expect(html).toContain("쓰던 평가표 그대로, 확인할 칸부터 짚어 드립니다");
+      expect(html).toContain(flag === "true" ? "쓰던 평가표 그대로, 확인할 칸부터 짚어 드립니다" : "작업 내용을 적고 안전 문서를 만드세요");
       expect(html).not.toMatch(/빠진|빠짐|교체 필요|내 평가표 열기/);
       expect(html).toContain(`href="${login}">로그인</a>`);
       const links = [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>위험성평가표( 시작하기)?<\/a>/g)];
-      expect(links.map(match => match[1])).toEqual([href, href, href, href]);
-      expect(links.filter(match => match[2])).toHaveLength(2);
+      expect(links.map(match => match[1])).toEqual(flag === "true" ? [href, href, href, href] : [href, href, href]);
+      expect(links.filter(match => match[2])).toHaveLength(flag === "true" ? 2 : 1);
       const composer = { searchParams: Promise.resolve({ composer: "1" }) };
       const landing = await generateMetadata({ searchParams: Promise.resolve({}) });
       expect(landing.alternates?.canonical).toBe("/");
@@ -102,6 +102,7 @@ describe("런칭 화면만 남기기", () => {
     });
 
     it("공통 여섯 문항을 표시하고 FAQPage는 평가표에만 둔다", async () => {
+      vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "true");
       const home = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({}) }));
       const guide = renderToStaticMarkup(createElement(RiskLedgerGuide));
       expect(RISK_LEDGER_FAQ).toHaveLength(6);
@@ -117,10 +118,12 @@ describe("런칭 화면만 남기기", () => {
     });
 
     it.each([{ q: "작업 A&B" }, { scenario: "example" }, { q: "a", scenario: "b" }])(
-      "검색어와 시나리오를 작업공간에 전달한다 %o", async (params) => {
+      "검색어와 시나리오를 위험성평가로 전달한다 %o", async (params) => {
+        vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "true");
         const query = new URLSearchParams(Object.entries(params));
         await expect(HomePage({ searchParams: Promise.resolve(params) })).rejects.toMatchObject({
-          digest: expect.stringContaining(`;/workspace?${query};`)
+          // 261214 PR-A: 옛 화면 리다이렉트
+          digest: expect.stringContaining(`;/tools/risk-ledger?${query};`)
         });
       }
     );
@@ -137,7 +140,8 @@ describe("런칭 화면만 남기기", () => {
 
   it("사이트맵에는 숨긴 화면이 없다", () => {
     const sitemap = read("app/sitemap.ts");
-    for (const old of ["/workspace", "/why", "/trust", "/roadmap", "/ask", "/knowledge", "/tools/leave"]) {
+    expect(sitemap).toContain('"/trust"');
+    for (const old of ["/workspace", "/why", "/login", "/roadmap", "/ask", "/knowledge", "/tools/leave"]) {
       expect(sitemap).not.toContain(`"${old}"`);
     }
   });

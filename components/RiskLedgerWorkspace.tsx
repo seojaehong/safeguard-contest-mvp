@@ -14,7 +14,8 @@ import { rowLabel } from "@/lib/risk-v0/row-label";
 import { suggestScale, type ScaleBoundary, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import { READ_FAIL_NEXT, readFailReason } from "@/lib/risk-v0/usage-reasons";
 import { funnelClock, usageSessionId, type UsagePayload } from "@/lib/risk-v0/usage-client";
-import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
+import { subscribeToPublicHomeAccount } from "@/lib/public-home-account";
+import { ApiError, call, memberSession, type Org } from "@/lib/risk-v0/ledger-client";
 
 import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
 
@@ -42,8 +43,6 @@ import styles from "./RiskLedgerWorkspace.module.css";
 // 원장 칸 이름은 lib(result-view.TARGET_LABEL) 한 곳 — 판독 확인 목록과 같은 이름
 const TARGET_OPTIONS: { value: TargetKey; label: string }[] = (["unbound", ...TARGET_KEYS.filter((k) => k !== "unbound")] as TargetKey[]).map((value) => ({ value, label: TARGET_LABEL[value] }));
 
-type Site = { id: string; name: string };
-type Org = { id: string; name: string; sites: Site[] };
 type Cycle = { id: string; cycle_label: string; status: string; assessment_type: string; conducted_from?: string | null; conducted_to?: string | null; person_in_charge?: string | null };
 type Acceptable = RiskV0Acceptable;
 type DecisionItem = { id: string; assessment_id: string | null; meeting_kind: "pre" | "final" | null; meeting_on: string | null; status: string; decision: string; confirmed_by_name: string; basis: string };
@@ -139,39 +138,6 @@ function clearBaseline(cycleId: string) {
 }
 const kstDate = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 
-let authClient: ReturnType<typeof createSafeClawBrowserSupabaseClient> | null = null;
-async function readAccessToken(): Promise<string | null> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) return null;
-  try {
-    if (!authClient) authClient = createSafeClawBrowserSupabaseClient(url, anonKey);
-    const { data } = await authClient.auth.getSession();
-    return data.session?.access_token || null;
-  } catch {
-    return null;
-  }
-}
-
-class ApiError extends Error {
-  constructor(readonly status: number, readonly code: string, message: string) {
-    super(message);
-  }
-}
-async function call<T>(method: string, path: string, body?: unknown, query?: Record<string, string>): Promise<T> {
-  const token = await readAccessToken();
-  if (!token) throw new ApiError(401, "LOGIN_REQUIRED", "로그인이 필요합니다.");
-  const qs = query ? `?${new URLSearchParams(query).toString()}` : "";
-  const res = await fetch(`/api/risk-v0/ledger/${path}${qs}`, {
-    method,
-    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-    body: method === "GET" ? undefined : JSON.stringify(body ?? {})
-  });
-  const json = (await res.json().catch(() => ({}))) as { code?: string; message?: string } & T;
-  if (!res.ok) throw new ApiError(res.status, json.code ?? "ERROR", json.message ?? `요청이 실패했습니다(${res.status}).`);
-  return json;
-}
-
 // 사용 측정(022) — 정해진 낱말·숫자만 보낸다(파일 이름·셀 값·오류 메시지 없음). 실패해도 화면은 그대로 간다
 function sendUsage(scope: { organizationId: string; siteId: string }, event: string, payload: UsagePayload = {}) {
   void call("POST", "usage", { ...scope, event, sessionId: usageSessionId(), ...payload }).catch(() => undefined);
@@ -188,7 +154,23 @@ const FORM_EXAMPLES = [
 
 const cellText = (value: unknown) => (value === null || value === undefined ? "" : String(value)).slice(0, 40);
 
-export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { industries?: IndustryOption[]; guestEnabled?: boolean } = {}) {
+type LedgerContext = { organizations: Org[]; canAnalyzePhotos?: boolean };
+type LedgerProps = { industries?: IndustryOption[]; guestEnabled?: boolean };
+
+export function RiskLedgerWorkspace(props: LedgerProps = {}) {
+  const [identity, setIdentity] = useState<string>();
+  const [guestOpen, setGuestOpen] = useState(false);
+  useEffect(() => subscribeToPublicHomeAccount(user => setIdentity(user?.id ?? "guest")), []);
+  // An open guest draft belongs to this tab. Never reuse a member session across accounts.
+  return identity === undefined ? <p>로그인을 확인하고 있어요.</p>
+    : <LedgerSession key={guestOpen ? "guest" : identity} {...props} guestOpen={guestOpen} setGuestOpen={setGuestOpen} />;
+}
+
+function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOpen }: LedgerProps & {
+  guestOpen: boolean;
+  setGuestOpen: (open: boolean) => void;
+}) {
+  const [canAnalyzePhotos, setCanAnalyzePhotos] = useState(false);
   const [orgs, setOrgs] = useState<Org[] | null>(null);
   const [scope, setScope] = useState<{ organizationId: string; siteId: string } | null>(null);
   const [cycles, setCycles] = useState<Cycle[]>([]);
@@ -199,6 +181,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   // 서식을 못 읽었을 때 다음 할 일 — 올리기 칸 바로 아래에 둔다
   const [uploadNext, setUploadNext] = useState("");
+  const [setupNotice, setSetupNotice] = useState("");
   const [needsLogin, setNeedsLogin] = useState(false);
   const [registered, setRegistered] = useState<Registered | null>(null);
   const [decisions, setDecisions] = useState<SheetDecision[]>([]);
@@ -348,24 +331,31 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     }
   }
 
-  useEffect(() => {
+  function openContext({ organizations, canAnalyzePhotos }: LedgerContext) {
+    setCanAnalyzePhotos(canAnalyzePhotos === true);
+    setOrgs(organizations);
+    const org = organizations.find(o => o.sites.length);
+    if (org) setScope({ organizationId: org.id, siteId: org.sites[0].id });
+  }
+
+  function loadContext() {
     void run("context", async () => {
       // 로그인 전이면 견본 체험을 보인다(아래 needsLogin)
-      if (!(await readAccessToken())) {
+      const session = await memberSession();
+      if (!session) {
         setNeedsLogin(true);
         return;
       }
-      const session = await authClient?.auth.getSession();
-      setUserId(session?.data.session?.user.id ?? "");
-      const metadata = session?.data.session?.user.user_metadata;
+      setUserId(session.user.id);
+      const metadata = session.user.user_metadata;
       memberName.current = [metadata?.full_name, metadata?.name, metadata?.display_name].find((value: unknown): value is string => typeof value === "string" && Boolean(value.trim())) ?? "";
       setConfirmName(memberName.current);
-      const data = await call<{ organizations: Org[] }>("GET", "context");
-      setOrgs(data.organizations);
-      const org = data.organizations.find((o) => o.sites.length > 0);
-      if (org) setScope({ organizationId: org.id, siteId: org.sites[0].id });
+      const data = await call<LedgerContext>("GET", "context");
+      openContext(data);
     });
-  }, []);
+  }
+
+  useEffect(loadContext, []);
 
   useEffect(() => {
     if (!needsLogin) return;
@@ -382,11 +372,9 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
 
   const checkedCarry = useRef(false);
   useEffect(() => {
-    if (!orgs || checkedCarry.current) return;
+    if (!orgs || !scope || checkedCarry.current) return;
     checkedCarry.current = true;
     try {
-      // 막 가입해 사업장이 없으면 버리지 않는다 — 사업장을 만들고 10분 안에 돌아오면 이어 열린다
-      if (!scope) return;
       const options = industries ?? FIRST_TIME_BUSINESSES;
       const answers = readCarry(sessionStorage, Date.now(), id => options.some(option => option.id === id));
       if (answers) setEntryChoice({ resume: answers });
@@ -924,20 +912,19 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   if (needsLogin) {
     const loginHref = "/login?next=/tools/risk-ledger";
     const steps = riskWorkflowSteps({ hasSource: false, hasRows: false, remaining: null, confirmed: false, downloadReady: false });
-    const guestOpen = guestEnabled && entryChoice === "new";
     return <>
-      {guestOpen && <div className={styles.wrap}>
-        <RiskFirstTimeFlow guest industries={industries} busy={false} onExit={() => setEntryChoice(null)} />
+      {guestOpen && <div data-guest-flow className={styles.wrap}>
+        <RiskFirstTimeFlow guest industries={industries} busy={false} onExit={() => setGuestOpen(false)} />
       </div>}
       <div hidden={guestOpen} className={guestOpen ? undefined : `${styles.wrap} ${styles.workflow}`}>
         <RiskWorkflowMenu current="start" steps={steps} />
         <div id="risk-step-start" className={styles.wrap}>
           <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
           <div className={styles.choiceCards}>
-            <button type="button" aria-labelledby="risk-guest-new" aria-describedby="risk-guest-new-help" aria-pressed={guestEnabled ? entryChoice === "new" : undefined}
-              onClick={() => { if (guestEnabled) setEntryChoice("new"); else loginCta.current?.focus(); }}>
+            <button type="button" aria-labelledby="risk-guest-new" aria-describedby="risk-guest-new-help" aria-pressed={guestEnabled ? guestOpen : undefined}
+              onClick={() => { if (guestEnabled) setGuestOpen(true); else loginCta.current?.focus(); }}>
               <strong id="risk-guest-new">처음 만들어요</strong>
-              <small id="risk-guest-new-help">업종을 고르면 우리 사업장에서 살펴볼 위험을 제안해요</small>
+              <small id="risk-guest-new-help">{industries ? "업종을" : "음식점 종류를"} 고르면 살펴볼 위험을 제안해요</small>
             </button>
             <button type="button" aria-labelledby="risk-guest-upload" aria-describedby="risk-guest-upload-help" onClick={() => window.location.assign(loginHref)}>
               <strong id="risk-guest-upload">쓰던 서식이 있어요</strong>
@@ -946,7 +933,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
           </div>
           <section className={styles.block}>
             <p id="risk-guest-login-notice" className={styles.notice}>
-              {guestEnabled ? "로그인하면 평가표를 저장하거나 쓰던 서식을 올릴 수 있어요."
+              {guestEnabled ? "로그인하면 고른 내용을 내 사업장에 저장할 수 있어요."
                 : industries ? "로그인하면 업종을 고르고 평가표 초안을 만들 수 있어요." : "로그인하면 음식점 종류를 고르고 바로 평가표 초안을 만들 수 있어요."}
             </p>
             <div className={styles.bar}><a ref={loginCta} data-testid="login-cta" aria-describedby="risk-guest-login-notice" href={loginHref} className={styles.download}>로그인</a></div>
@@ -957,15 +944,52 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     </>;
   }
   if (orgs === null) {
-    return <p className={styles.notice}>{message?.text ?? "불러오는 중입니다."}</p>;
+    return message ? <div className={styles.wrap}>
+      <p role="alert">{message.text}</p>
+      <div className={styles.bar}>
+        <button type="button" onClick={loadContext}>다시 시도</button>
+        <a className={styles.download} href="/login?next=/tools/risk-ledger">로그인</a>
+      </div>
+    </div> : <p className={styles.notice}>불러오는 중입니다.</p>;
   }
   if (!scope) {
     let carryWaiting = false;
-    try { carryWaiting = hasCarry(sessionStorage); } catch { carryWaiting = false; }
-    return <>
-      <p className={styles.notice}>소유한 조직·사업장이 없습니다. 작업공간에서 사업장을 먼저 만들어 주세요.</p>
-      {carryWaiting && <p className={styles.notice} role="status">고른 내용은 10분 동안 이 창에 보관돼요. 사업장을 만든 뒤 돌아오면 이어서 열려요.</p>}
-    </>;
+    try { carryWaiting = hasCarry(sessionStorage); } catch (error) { console.warn("Cannot check carry", error); }
+    return <form className={`${styles.wrap} ${styles.block} ${styles.setup}`} onSubmit={event => {
+      event.preventDefault();
+      if (busy) return;
+      const fields = new FormData(event.currentTarget);
+      void run("setup", async () => {
+        try {
+          const data = await call<LedgerContext>("POST", "context", {
+            companyName: fields.get("companyName"), siteName: fields.get("siteName")
+          });
+          openContext(data);
+        } catch (error) {
+          if (error instanceof ApiError && error.code === "WORKSPACE_CHANGED") {
+            const saved = await call<LedgerContext>("GET", "context");
+            const existing = saved.organizations.find(org => org.sites.length);
+            openContext(saved);
+            if (existing) {
+              setSetupNotice(`이미 만든 사업장을 열었어요. ${existing.name} · ${existing.sites[0].name}`);
+              return;
+            }
+          }
+          throw error;
+        }
+      });
+    }}>
+      <h2 className={styles.startQuestion}>내 사업장 만들기</h2>
+      {carryWaiting && <p className={styles.notice} role="status">고른 내용은 10분 동안 이 창에 보관돼요. 사업장을 만들면 이어서 열려요.</p>}
+      <label className={styles.field}>회사 이름
+        <input key={orgs[0]?.id ?? "new"} name="companyName" defaultValue={orgs[0]?.name || "우리 회사"} readOnly={Boolean(orgs.length)} maxLength={100} required />
+      </label>
+      <label className={styles.field}>사업장 이름
+        <input name="siteName" defaultValue="본사" maxLength={60} required />
+      </label>
+      {message && <p role="alert">{message.text}</p>}
+      <button type="submit" disabled={Boolean(busy)}>{busy ? "만드는 중이에요" : "시작하기"}</button>
+    </form>;
   }
 
   const rows = proposal?.rows;
@@ -1063,6 +1087,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
 
   return (
     <div className={styles.wrap} data-testid="risk-ledger" onClickCapture={() => clock.current.click()}>
+      {activeStep === "start" && !pickingFirstTime && setupNotice && <p role="status">{setupNotice}</p>}
       {message ? <p className={message.tone === "error" ? styles.error : styles.ok} role="status">{message.text}</p> : null}
       {busy ? <p className={styles.notice}>{activeStep === "finish" ? "처리하고 있어요…" : "처리 중입니다…"}</p> : null}
       <div className={pickingFirstTime ? undefined : styles.workflow}>
@@ -1424,8 +1449,14 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
               sendUsage(scope, "suggest_view", { rowCount: result.items.length });
               return result;
             }} disabled={Boolean(busy)} /> : null}
-            <RiskPhotoHazardPanel key={`${cycleId}:${confirmed}`} disabled={!cycle || confirmed || Boolean(busy)}
-              readAccessToken={readAccessToken}
+            {canAnalyzePhotos ? <RiskPhotoHazardPanel key={`${cycleId}:${confirmed}`} disabled={!cycle || confirmed || Boolean(busy)}
+              readAccessToken={async () => {
+                try { return (await memberSession())?.access_token ?? null; }
+                catch (error) {
+                  console.warn("Could not read photo analysis session", error);
+                  return null;
+                }
+              }}
               onView={(rowCount) => sendUsage(scope, "photo_suggest_view", { cycleId, rowCount })}
               onAdd={async (hazard) => {
                 if (!cycle || confirmed || busy) return false;
@@ -1442,7 +1473,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                 }
                 return saved === true;
               }}
-            />
+            /> : <p className={styles.notice}>사진 분석은 현재 초대 회원만 쓸 수 있어요.</p>}
 
             {cycle && assessments.length > 0 ? (
               <section className={styles.block} data-testid="risk-actions">

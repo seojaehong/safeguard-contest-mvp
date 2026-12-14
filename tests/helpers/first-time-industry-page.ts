@@ -5,6 +5,7 @@ import { RiskLedgerWorkspace } from "@/components/RiskLedgerWorkspace";
 import { FieldOperationsWorkspace } from "@/components/FieldOperationsWorkspace";
 import type { AskResponse } from "@/lib/types";
 import { AdminLoginPanel } from "@/components/AdminLoginPanel";
+import { AccountPanel } from "@/components/AccountPanel";
 import { LaunchShell } from "@/components/LaunchShell";
 import { industryOptions as options } from "@/lib/risk-v0/first-time/industry-options";
 import { readCarry } from "@/lib/risk-v0/first-time/carry";
@@ -46,7 +47,9 @@ async function renderPage() {
     if (session) localStorage.setItem(authKey, JSON.stringify(session));
     else localStorage.removeItem(authKey);
   }
-  const content = workspace && location.pathname === "/login"
+  const content = workspace && location.pathname === "/account"
+    ? createElement(AccountPanel)
+    : workspace && location.pathname === "/login"
     ? createElement(AdminLoginPanel)
     : workspace && location.pathname === "/field"
     ? createElement(FieldOperationsWorkspace, { data: await (await fetch("/fixture-workpack")).json() as AskResponse })

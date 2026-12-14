@@ -224,6 +224,7 @@ export const standaloneToolRoutes = [
   // 회사·대표 소개(2026-12-13 검색 기초). LaunchShell 을 쓰는 정적 안내 화면이라 브라우저 증빙(111행)을
   // 찍기 전까지 명시적 예외로 둔다.
   "/about",
+  "/account",
 ] as const;
 
 export const specialSurfaceFiles = [

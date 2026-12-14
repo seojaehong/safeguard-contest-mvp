@@ -62,6 +62,7 @@ export type LedgerServiceDeps = {
   files: RiskFileStore;
   runJob: RunOfficeJob;
   scopeReader: LedgerScopeReader;
+  workspace?: import("./ledger-workspace").WorkspaceWriter;
   newId: () => string;
   /** KST 오늘(YYYY-MM-DD). 기본 = 시스템 시각 + 9시간 */
   today?: () => string;
@@ -340,6 +341,17 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     });
   }
 
+  function workspaceWriter() {
+    if (!deps.workspace) throw new LedgerServiceError(503, "UNCONFIGURED", "사업장 저장 연결을 확인해 주세요.");
+    return deps.workspace;
+  }
+
+  function workspaceName(value: string, limit = 60) {
+    const name = value.trim();
+    if (!name || name.length > limit) throw new LedgerServiceError(400, "BAD_INPUT", `이름은 1~${limit}자로 적어 주세요.`);
+    return name;
+  }
+
   async function guard(userId: string, scope: Scope): Promise<void> {
     await assertLedgerScope(scopeReader, { userId, organizationId: scope.organizationId, siteId: scope.siteId });
   }
@@ -526,6 +538,29 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       return {
         organizations: organizations.map((o) => ({ ...o, sites: sites.filter((s) => s.organization_id === o.id).map((s) => ({ id: s.id, name: s.name })) }))
       };
+    },
+
+    async startWorkspace(userId: string, companyName: string, siteName: string) {
+      const site = workspaceName(siteName);
+      const company = workspaceName(companyName, 100);
+      let current = await this.context(userId);
+      if (!current.organizations.length) {
+        await workspaceWriter().createOrganization(userId, company);
+        current = await this.context(userId);
+      }
+      const org = current.organizations.find(item => item.sites.length) ?? current.organizations[0];
+      if (org && org.name === company && !org.sites.length) {
+        await workspaceWriter().createSite(org.id, site);
+        current = await this.context(userId);
+      }
+      const saved = current.organizations.find(item => item.sites.length) ?? current.organizations[0];
+      if (saved && (saved.name !== company || (saved.sites.length && saved.sites[0].name !== site))) {
+        throw new LedgerServiceError(409, "WORKSPACE_CHANGED", "이미 저장된 이름이 입력한 이름과 달라요. 저장된 회사와 사업장을 확인해 주세요.");
+      }
+      if (!saved?.sites.length) {
+        throw new LedgerServiceError(409, "WORKSPACE_UNAVAILABLE", "사업장을 열지 못했어요. 다시 시도해 주세요.");
+      }
+      return current;
     },
 
     async listCycles(userId: string, scope: Scope) {

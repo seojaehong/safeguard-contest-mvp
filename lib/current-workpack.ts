@@ -16,11 +16,15 @@ export const DOCUMENT_EDITORIAL_REVIEW_SUMMARY_STORAGE_PREFIX =
 
 const USER_CONTENT_STORAGE_KEYS = [
   CURRENT_WORKPACK_STORAGE_KEY,
+  "safeclaw-risk-usage-session",
+  "safeclaw:first-time-carry",
   OPERATION_IMPROVEMENTS_STORAGE_KEY
 ] as const;
 
 const USER_CONTENT_STORAGE_PREFIXES = [
   "safeclaw-workpack:",
+  "safeclaw:finish:",
+  "safeclaw-risk-first-remaining:",
   "safeclaw.documentEditorialReview.v1:",
   "safeclaw.documentEditorialReviewReviewer.v1:",
   DOCUMENT_EDITORIAL_REVIEW_SUMMARY_STORAGE_PREFIX

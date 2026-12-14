@@ -9,6 +9,8 @@ declare module "@/next.config.mjs" {
   }
   const nextConfig: {
     headers: () => Promise<HeaderRule[]>;
+    rewrites: () => Promise<{ source: string; destination: string }[]>;
+    redirects: () => Promise<{ source: string; destination: string; permanent: boolean }[]>;
     outputFileTracingIncludes?: Record<string, readonly string[]>;
   };
   export default nextConfig;

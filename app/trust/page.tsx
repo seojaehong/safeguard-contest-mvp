@@ -1,51 +1,33 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { SafeClawModuleShell } from "@/components/SafeClawModuleShell";
+import { LaunchShell } from "@/components/LaunchShell";
+import styles from "@/components/LaunchShell.module.css";
 
 export const metadata: Metadata = {
-  title: "신뢰와 근거 | SafeClaw",
-  description: "SafeClaw가 생성하는 문서의 법령·기상·교육 근거 연결과 데이터 처리 원칙을 소개합니다."
+  title: "신뢰 기준 | SafeClaw",
+  description: "위험성평가표를 검토하고 기록을 남길 때 확인할 사항을 안내합니다."
 };
 
 const trustItems = [
-  ["인터뷰 인사이트", "실제 현장 담당자 인터뷰에서 확인한 반복 문서 작성, 외국인 교육, 제출 부담을 익명화해 정리합니다."],
-  ["공식 근거", "법령, 기상, 교육, KOSHA 자료가 어느 문서에 반영됐는지 추적합니다."],
-  ["동의 관리", "외부 공개 인용, 로고, 자문 정보는 사전 동의가 있는 항목만 표시합니다."],
-  ["면책 고지", "모든 출력물은 공식 근거 기반 보조자료이며 현장 확인 후 사용해야 함을 명시합니다."]
+  ["현장에서 확인할 내용", "제안본은 초안입니다. 실제 작업 순서와 설비, 작업자가 겪은 위험을 함께 살펴보고 현장에 맞게 고쳐 주세요."],
+  ["평가표 점검의 범위", "서식에서 찾지 못한 칸은 확인할 곳으로 표시합니다. 원본에 내용이 있는지 확인한 뒤 수정해 주세요. 점검 결과만으로 법적 의무를 모두 이행했는지 판단할 수 없습니다."],
+  ["참여와 공유 기록", "평가에 누가 참여했고 어떤 대책을 정했는지 기록해 주세요. 자료를 만든 뒤에는 작업자에게 결과가 실제로 전달됐는지 확인해 주세요."],
+  ["공개와 동의", "외부에 공개하는 인용문과 로고, 자문 정보는 사전 동의를 받은 경우에만 표시합니다."]
 ];
-
-const interviewQuestions = ["가장 오래 걸리는 안전 문서 업무", "외국인 교육 전달 방식", "원청 또는 관공서 제출 부담", "새 도구 도입 승인자", "베타 참여 조건"];
 
 export default function TrustPage() {
   return (
-    <SafeClawModuleShell
-      eyebrow="신뢰 기준"
-      title="검증과 고지."
-      description="제품에서 확인 가능한 증거와 검증 예정 항목을 분리하고, 인터뷰·근거·동의·면책 기준을 관리합니다."
-      status="partial"
-      mappedTo="근거 · 동의 · 면책 · 인터뷰"
-      activeHref="/trust"
-      actions={<Link href="/evidence">근거 확인</Link>}
+    <LaunchShell
+      title="신뢰 기준"
+      description="평가표를 확정하기 전에 현장과 대조할 내용을 안내합니다."
     >
-      <section className="safeclaw-module-grid two trust-grid">
+      <div className={styles.document}>
         {trustItems.map(([title, body]) => (
           <article key={title}>
             <h2>{title}</h2>
             <p>{body}</p>
           </article>
         ))}
-      </section>
-
-      <section className="safeclaw-module-panel interview-card">
-        <div className="compact-head">
-          <h2>검증할 질문</h2>
-        </div>
-        <div className="interview-question-list">
-          {interviewQuestions.map((question) => (
-            <span key={question}>{question}</span>
-          ))}
-        </div>
-      </section>
-    </SafeClawModuleShell>
+      </div>
+    </LaunchShell>
   );
 }

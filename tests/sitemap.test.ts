@@ -9,7 +9,7 @@ const REQUIRED_PATHS = [
   "/tools/risk-ledger",
   "/about",
   "/privacy",
-  "/login",
+  "/trust",
 ] as const;
 
 describe("app/sitemap", () => {
@@ -36,7 +36,7 @@ describe("app/sitemap", () => {
   it("robots.txt에서 차단한 경로(/ops, /dryrun)는 포함하지 않는다", () => {
     const urls = entries.map((entry) => entry.url);
     for (const url of urls) {
-      expect(url).not.toMatch(/\/(ops|dryrun)(\/|$)/);
+      expect(url).not.toMatch(/\/(ops|dryrun|login|account|auth|share)(\/|$)/);
     }
   });
 });

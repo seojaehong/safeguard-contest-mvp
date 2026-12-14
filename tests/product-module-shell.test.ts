@@ -1,11 +1,11 @@
-import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { startIsolatedNextBrowserHarness, type IsolatedNextBrowserHarness } from "./helpers/isolated-next-browser-harness";
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { chromium, type Browser, type Page } from "playwright";
+import type { Browser, Page } from "playwright";
 
-const port = 3231;
-const baseUrl = `http://127.0.0.1:${port}`;
+let baseUrl = "";
+let harness: IsolatedNextBrowserHarness | null = null;
 const routes = [
   "/home",
   "/documents",
@@ -22,66 +22,15 @@ const routes = [
 ] as const;
 const screenshotRoutes = new Set<string>(["/documents", "/workers", "/tbm", "/ops/api"]);
 const screenshotRoot = path.join(process.cwd(), "output", "playwright", "2026-07-10", "module-shell-hardening");
-const distDir = path.join(".next-c7-module-shell", String(process.pid));
-let server: ChildProcessWithoutNullStreams | null = null;
 let browser: Browser | null = null;
-let serverExit: { code: number | null; signal: NodeJS.Signals | null } | null = null;
-const serverOutput: string[] = [];
-
-function resolveNextModule(): string {
-  const candidates = [
-    path.join(process.cwd(), "node_modules", "next"),
-    path.resolve(process.cwd(), "..", "..", "node_modules", "next")
-  ];
-  const nextModule = candidates.find((candidate) => fs.existsSync(path.join(candidate, "package.json")));
-  if (!nextModule) throw new Error(`Unable to locate Next.js. Checked: ${candidates.join(", ")}`);
-  return nextModule;
-}
-
-async function waitForHttp(url: string, timeoutMs = 60_000): Promise<void> {
-  const startedAt = Date.now();
-  while (Date.now() - startedAt < timeoutMs) {
-    assertServerAlive(`waiting for ${url}`);
-    try {
-      const response = await fetch(url);
-      if (response.ok) return;
-    } catch {
-      // The focused browser harness owns server startup.
-    }
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  throw new Error(`Timed out waiting for ${url}\n${serverOutput.slice(-20).join("")}`);
-}
 
 function serverDiagnostics(): string {
-  const exit = serverExit
-    ? `exit code=${serverExit.code ?? "null"} signal=${serverExit.signal ?? "null"}`
-    : "server process still registered";
-  return `Next dev ${exit}\n--- latest server output ---\n${serverOutput.slice(-40).join("").trim() || "(no output)"}`;
-}
-
-function assertServerAlive(stage: string): void {
-  if (serverExit) throw new Error(`Next dev exited while ${stage}.\n${serverDiagnostics()}`);
-}
-
-async function stopServer(): Promise<void> {
-  const processId = server?.pid;
-  if (!processId || serverExit) return;
-
-  if (process.platform === "win32") {
-    spawnSync("taskkill.exe", ["/PID", String(processId), "/T", "/F"], {
-      encoding: "utf8",
-      windowsHide: true
-    });
-  } else {
-    server?.kill("SIGTERM");
-  }
+  return harness?.readServerOutput() ?? "Server not started";
 }
 
 async function openModule(page: Page, route: string): Promise<void> {
   let lastError: unknown = null;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    assertServerAlive(`opening ${route} (attempt ${attempt})`);
     try {
       await page.goto(`${baseUrl}${route}?theme=day`, {
         waitUntil: "domcontentloaded",
@@ -98,7 +47,7 @@ async function openModule(page: Page, route: string): Promise<void> {
       return;
     } catch (error) {
       lastError = error;
-      if (serverExit || attempt === 3) break;
+      if (attempt === 3) break;
       await page.waitForTimeout(300);
     }
   }
@@ -533,64 +482,20 @@ describe("product module shell", () => {
 
   beforeAll(async () => {
     fs.mkdirSync(screenshotRoot, { recursive: true });
-    const serverScript = `
-      const http = require("node:http");
-      const imported = require(${JSON.stringify(resolveNextModule())});
-      const createNextServer = imported.default || imported;
-      const app = createNextServer({
-        dev: true,
-        dir: process.cwd(),
-        hostname: "127.0.0.1",
-        port: ${port},
-        conf: { distDir: ${JSON.stringify(distDir)} }
-      });
-      let httpServer;
-      async function shutdown() {
-        if (httpServer) await new Promise((resolve) => httpServer.close(resolve));
-        await app.close();
-        process.exit(0);
-      }
-      process.on("SIGTERM", () => void shutdown());
-      process.on("SIGINT", () => void shutdown());
-      app.prepare()
-        .then(() => {
-          const handler = app.getRequestHandler();
-          httpServer = http.createServer((request, response) => {
-            handler(request, response).catch((error) => {
-              console.error(error);
-              if (!response.headersSent) response.statusCode = 500;
-              response.end("Internal test server error");
-            });
-          });
-          httpServer.listen(${port}, "127.0.0.1", () => console.log("C7_SERVER_READY"));
-        })
-        .catch((error) => {
-          console.error(error);
-          process.exit(1);
-        });
-    `;
-    server = spawn(process.execPath, ["-e", serverScript], {
-      cwd: process.cwd(),
-      env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },
-      windowsHide: true
+    // 261214 PR-A: 옛 화면 리다이렉트
+    harness = await startIsolatedNextBrowserHarness({
+      slug: "product-module-shell",
+      componentRoutes: routes,
+      initialPath: "/home?theme=day",
+      portSalt: 84,
+      timeoutMs: 120_000
     });
-    server.stdout.on("data", (chunk: Buffer) => serverOutput.push(chunk.toString()));
-    server.stderr.on("data", (chunk: Buffer) => serverOutput.push(chunk.toString()));
-    server.on("exit", (code, signal) => {
-      serverExit = { code, signal };
-    });
-    await waitForHttp(`${baseUrl}/home?theme=day`);
-    browser = await chromium.launch({ headless: true });
-  }, 60_000);
+    baseUrl = harness.baseUrl;
+    browser = harness.browser;
+  }, 140_000);
 
   afterAll(async () => {
-    await browser?.close();
-    await stopServer();
-    const absoluteDistDir = path.resolve(process.cwd(), distDir);
-    if (!absoluteDistDir.startsWith(`${path.resolve(process.cwd())}${path.sep}`)) {
-      throw new Error(`Refusing to remove unexpected test dist directory: ${absoluteDistDir}`);
-    }
-    fs.rmSync(absoluteDistDir, { recursive: true, force: true });
+    await harness?.stop();
   }, 30_000);
 
   for (const viewport of [
@@ -604,6 +509,13 @@ describe("product module shell", () => {
 
       try {
         for (const route of routes) {
+          // 261214 PR-A: 옛 화면 리다이렉트
+          if (route === "/ops/api") {
+            const response = await page.goto(baseUrl + route);
+            expect(response?.status()).toBe(404);
+            expect(await page.locator(".safeclaw-module-shell").count()).toBe(0);
+            continue;
+          }
           await openModule(page, route);
 
           const dayMetrics = await readShellMetrics(page);

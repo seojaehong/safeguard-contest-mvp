@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, startTransition } from "react";
 import { type Session, type SupabaseClient } from "@supabase/supabase-js";
+import { syncOperatorSession } from "@/lib/public-home-account";
 import { CitationList } from "@/components/CitationList";
 import { ClawChat } from "@/components/ClawChat";
 import {
@@ -324,8 +325,10 @@ function AdminAccessPanel({
     try { clearCarry(sessionStorage); } catch (error) { console.warn("Could not clear first-time carry on logout", error); }
     let signOutError: unknown = null;
     try {
-      const { error } = await client.auth.signOut();
-      if (error) throw error;
+      const [auth, cookie] = await Promise.allSettled([client.auth.signOut(), syncOperatorSession()]);
+      if (cookie.status === "rejected") throw cookie.reason;
+      if (auth.status === "rejected") throw auth.reason;
+      if (auth.value.error) throw auth.value.error;
       onSessionChange(null);
     } catch (error) {
       signOutError = error;
