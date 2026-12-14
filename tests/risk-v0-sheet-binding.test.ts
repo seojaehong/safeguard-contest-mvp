@@ -1,3 +1,4 @@
+import { mergeCheckColumns } from "@/lib/risk-v0/multi-value";
 import { describe, expect, it } from "vitest";
 import type { ExtractXlsxRowsResult } from "@/lib/risk-v0/office-contract";
 import {
@@ -526,4 +527,19 @@ describe("허용 여부 열(교차시험 261128 C3)", () => {
     expect(validateSheetBinding(b)).toEqual([]);
     expect(validateSheetBinding(twice)).toContain("같은 평가표 칸(acceptable)이 두 열(B·C)에 있다");
   });
+});
+
+it.each([
+  ["확인 일정","unbound"], ["현장 확인일","unbound"], ["점검 확인일자","unbound"], ["사전조사 확인일","unbound"],
+  ["사전조사 / 확인일","unbound"], ["이행 확인 / 확인 일자","field:verificationDate"],
+  ["잠정조치 완료일","unbound"], ["잠정조치 담당자","unbound"], ["임시조치 기한","unbound"],
+  ["개선완료 후 위험성 수준","scale:residualRiskLevel"], ["개선완료 후 / 위험성 수준","scale:residualRiskLevel"],
+  ["유해·위험 요인 파악 (체크리스트 항목)","field:hazard"], ["유해·위험 요인별 이행해야 할 조치","field:hazard"],
+  ["조치 여부 / ○","check"], ["조치 여부 / ×","check"], ["조치 여부 / x","check"], ["조치 여부 / o","check"]
+])("안내서 36·37·55쪽 %s 열의 문맥", (header, target) => expect(suggestTarget(header)).toBe(target));
+
+it("안내서 37쪽 실제 위험성 열을 우선하고 X 표시를 읽는다", () => {
+  const x = flatExtract(["위험요인", "조치 여부", "위험성"], [["추락","미조치","상"]]);
+  expect(proposeSheetBinding(x.info, x.extract).columns.map(c => c.target)).toEqual(["field:hazard","unbound","scale:riskLevel"]);
+  expect(mergeCheckColumns([{ label: "O", raw: "" }, { label: "X", raw: "X" }])).toBe("X");
 });

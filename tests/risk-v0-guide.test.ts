@@ -138,7 +138,8 @@ it("안내서 36~37쪽 이전 회차 내장 체크리스트도 새 표기를 받
   x.scales[0] = { ...x.scales[0], axes: stored.axes, spec };
   expect(applyRiskInput(spec, { riskLevel: "미흡" }, {}).errors).toEqual([]);
   expect(evaluateQuality(x).some(f => f.ruleId === "RQ-R05")).toBe(false);
-  expect(withinBoundary(spec, { level: "O" })).toBe(true);
+  expect(spec.acceptableBoundary).toEqual(stored.acceptable_boundary);
+  expect(withinBoundary(spec, { level: "O" })).toBe(false);
   const own = specFromRow({ ...stored, acceptable_boundary: { acceptableGrades: ["적정"] } });
   expect(withinBoundary(own, { level: "O" })).toBe(false);
   expect(specFromRow({ ...stored, scale_key: "custom" }).axes).toEqual(stored.axes);

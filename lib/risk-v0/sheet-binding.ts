@@ -126,16 +126,18 @@ const RULES: [RegExp, TargetKey][] = [
   [/서명|날인|도장|결재/u, "clear"],
   [/^허용(가능)?여부$|^허용성$/u, "acceptable"],
   // 「현재 위험성 가능·중대·위험」처럼 세 값을 한 열에 적은 머리글은 위험성 칸 하나로 묶는다 — 값을 buildRowDrafts 가 나눈다
-  [/(개선후|잔류|잔여|재평가).*(가능|빈도).?(중대|강도|심각)/u, "scale:residualRiskLevel"],
+  [/(개선(?:완료)?후|잔류|잔여|재평가).*(가능|빈도).?(중대|강도|심각)/u, "scale:residualRiskLevel"],
   [/(가능|빈도).?(중대|강도|심각)/u, "scale:riskLevel"],
   // MOEL guide pp. 36–37: single result or a pair of marked columns.
   [/^(조치여부|위험성확인결과)$/u, "scale:riskLevel"],
-  [/^(O|X|적정|보완|해당없음|적합|부적합|양호|불량|미흡)$/u, "check"],
-  [/(개선후|잔류|잔여).*(가능성|빈도)/u, "scale:residualLikelihood"],
-  [/(개선후|잔류|잔여).*(중대성|강도|심각성|심각도)/u, "scale:residualSeverity"],
-  [/잠정조치|임시조치/u, "field:interimMeasure"],
-  [/확인일자|확인일/u, "field:verificationDate"],
-  [/개선후|잔류위험|잔여위험/u, "scale:residualRiskLevel"],
+  [/^([OoXx○×]|적정|보완|해당없음|적합|부적합|양호|불량|미흡)$/u, "check"],
+  [/(개선(?:완료)?후|잔류|잔여).*(가능성|빈도)/u, "scale:residualLikelihood"],
+  [/(개선(?:완료)?후|잔류|잔여).*(중대성|강도|심각성|심각도)/u, "scale:residualSeverity"],
+  // MOEL guide pp. 36–37, 53–55: keep interim and inspection dates out of completion evidence.
+  [/^(?:잠정|임시)조치(?:내용|사항)?$/u, "field:interimMeasure"],
+  [/^(?:이행|이행확인|조치|위험감소|개선|개선조치)?확인일자?$/u, "field:verificationDate"],
+  [/^유해·?위험요인(?:파악\(체크리스트항목\)|별이행해야할조치)$/u, "field:hazard"],
+  [/개선(?:완료)?후|잔류위험|잔여위험/u, "scale:residualRiskLevel"],
   [/현재.*(조치|대책)|기존.*(조치|대책)/u, "field:currentControls"],
   [/감소대책|개선대책|개선방안|안전대책|추가조치|개선내용|^대책$/u, "field:controlMeasure"],
   [/가능성|빈도/u, "scale:likelihood"],
@@ -173,7 +175,7 @@ function matchRules(text: string): TargetKey | null {
 }
 
 /** 위 칸(병합 상단 머리)이 개선 후 문맥이면 아래 칸의 개선 전 척도 축을 개선 후 축으로 옮긴다 */
-const RESIDUAL_CONTEXT = /개선후|재평가|잔류|잔여/u;
+const RESIDUAL_CONTEXT = /개선(?:완료)?후|재평가|잔류|잔여/u;
 const TO_RESIDUAL: Partial<Record<TargetKey, TargetKey>> = {
   "scale:likelihood": "scale:residualLikelihood",
   "scale:severity": "scale:residualSeverity",
@@ -188,6 +190,10 @@ const TO_RESIDUAL: Partial<Record<TargetKey, TargetKey>> = {
 export function suggestTarget(header: string): TargetKey {
   const parts = header.split(" / ");
   const last = matchRules(parts[parts.length - 1]);
+  const full = squeeze(header);
+  if (last === "clear") return last;
+  if (/(잠정|임시)조치/u.test(full) && last !== "field:interimMeasure") return "unbound";
+  if (/확인일정|(?:현장|조사|점검).*확인일/u.test(full)) return "unbound";
   const residualAbove = parts.slice(0, -1).some((p) => RESIDUAL_CONTEXT.test(squeeze(p)));
   if (last && TO_RESIDUAL[last] && residualAbove) return TO_RESIDUAL[last]!;
   // 개선 후 허용 여부는 원장에 칸이 없다 — 현재 허용 여부로 묶지 않는다(원값은 cells 에 남는다)
@@ -417,9 +423,12 @@ export function proposeHeaderRows(extract: ExtractXlsxRowsResult, lastCol: strin
 
 function dedupeTargets(columns: ColumnBinding[]): ColumnBinding[] {
   const used = new Set<TargetKey>();
+  const fallback = (c: ColumnBinding) => squeeze(c.header.split(" / ").at(-1) ?? "") === "조치여부";
+  const explicit = columns.some(c => c.target === "scale:riskLevel" && !fallback(c));
   return columns.map((column) => {
     const unique = column.target.startsWith("field:") || column.target.startsWith("scale:") || column.target === "hazard_id" || column.target === "acceptable";
     if (!unique) return column;
+    if (explicit && column.target === "scale:riskLevel" && fallback(column)) return { ...column, target: "unbound" };
     if (used.has(column.target)) return { ...column, target: "unbound" };
     used.add(column.target);
     return column;

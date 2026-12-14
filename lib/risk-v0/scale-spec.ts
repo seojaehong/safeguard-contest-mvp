@@ -62,8 +62,8 @@ export const BUILTIN_SPECS: Readonly<Record<ScaleId, ScaleSpec>> = {
     name: "체크리스트(적정·미흡 / O·X / 보완·해당없음 / 적합·부적합 / ○·X)",
     method: "체크리스트법",
     formula: null,
-    axes: [{ key: "riskLevel", label: "점검 결과", values: ["적정", "보완", "해당없음", "적합", "부적합", "○", "X", "O", "미흡", "개선 불필요", "개선 필요"] }],
-    acceptableBoundary: { acceptableGrades: ["적정", "적합", "○", "O", "개선 불필요"], conditionalGrades: ["해당없음"] }
+    axes: [{ key: "riskLevel", label: "점검 결과", values: ["적정", "보완", "해당없음", "적합", "부적합", "○", "X", "O", "o", "x", "×", "미흡", "개선 불필요", "개선 필요"] }],
+    acceptableBoundary: { acceptableGrades: ["적정", "적합", "○", "O", "o", "개선 불필요"], conditionalGrades: ["해당없음"] }
   },
   // KRAS 3×3: 가능성 상(3)·중(2)·하(1) × 중대성 대(3)·중(2)·소(1). 1~2 낮음 · 3~4 보통 · 6~9 높음. 허용 경계는 사업장이 정한다
   kosha_3x3_v1: {
@@ -499,15 +499,12 @@ function axesFrom(raw: unknown): ScaleAxisSpec[] {
 export function specFromRow(row: ScaleRowLike): ScaleSpec {
   const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
   const axes = axesFrom(row.axes);
-  let boundary = isRecord(row.acceptable_boundary) ? (row.acceptable_boundary as ScaleSpec["acceptableBoundary"]) : null;
+  const boundary = isRecord(row.acceptable_boundary) ? (row.acceptable_boundary as ScaleSpec["acceptableBoundary"]) : null;
   // MOEL guide pp. 36–37: extend older built-in axes in memory. Respect edited boundaries.
   if (row.scale_key === "checklist_v1") {
     const level = axes.find(axis => axis.key === "riskLevel");
     if (level) {
-      if (!level.values.includes("O") && boundary?.acceptableGrades?.includes("○") && !boundary.conditionalGrades?.includes("O")) {
-        boundary = { ...boundary, acceptableGrades: [...new Set([...boundary.acceptableGrades, "O"])] };
-      }
-      level.values = [...new Set([...level.values, "O", "미흡"])];
+      level.values = [...new Set([...level.values, "O", "o", "x", "×", "미흡"])];
     }
   }
   return {

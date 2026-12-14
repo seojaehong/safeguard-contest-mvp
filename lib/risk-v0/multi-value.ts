@@ -122,7 +122,7 @@ export function splitHierarchyMeasures(text: unknown): StagedMeasure[] | null {
   return out.length > 0 && out.every((m) => m.measure !== "") ? out : null;
 }
 
-const CHECK_MARK = /^[√✓✔☑■●○◎OoVv]$/u;
+const CHECK_MARK = /^[√✓✔☑■●○◎OoVvXx×]$/u;
 
 /** 체크 표시 한 글자(√·✔·○·O·V 등)인가 */
 export function isCheckMark(raw: unknown): boolean {
