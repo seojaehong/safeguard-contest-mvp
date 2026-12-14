@@ -1,8 +1,6 @@
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import fs from "node:fs";
-import path from "node:path";
+import { startIsolatedNextBrowserHarness, type IsolatedNextBrowserHarness } from "./helpers/isolated-next-browser-harness";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import type { Browser, BrowserContext, Page } from "playwright";
 
 import {
   buildStoredCurrentWorkpack,
@@ -54,52 +52,12 @@ describe("reports download center behavior", () => {
   });
 });
 
-const port = 35_000 + (process.pid % 10_000);
-const baseUrl = `http://127.0.0.1:${port}`;
+let baseUrl: string;
 const testSupabaseUrl = "https://reports-test.supabase.co";
 const testSupabaseAuthStorageKey = "sb-reports-test-auth-token";
 const testAccessToken = "reports-test-access-token";
-let server: ChildProcessWithoutNullStreams | null = null;
+let harness: IsolatedNextBrowserHarness | undefined;
 let browser: Browser | null = null;
-const serverOutput: string[] = [];
-
-function resolveNextBin(): string {
-  const candidates = [
-    path.join(process.cwd(), "node_modules", "next", "dist", "bin", "next"),
-    path.resolve(process.cwd(), "..", "..", "node_modules", "next", "dist", "bin", "next")
-  ];
-  const nextBin = candidates.find((candidate) => fs.existsSync(candidate));
-  if (!nextBin) {
-    throw new Error(`Unable to locate next dev binary. Checked: ${candidates.join(", ")}`);
-  }
-  return nextBin;
-}
-
-async function waitForHttp(url: string, timeoutMs = 60_000): Promise<void> {
-  const startedAt = Date.now();
-  while (Date.now() - startedAt < timeoutMs) {
-    try {
-      const response = await fetch(url);
-      if (response.ok) return;
-    } catch {
-      // The dev server is still booting.
-    }
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  throw new Error(`Timed out waiting for ${url}\n${serverOutput.slice(-20).join("")}`);
-}
-
-async function stopServer(): Promise<void> {
-  if (!server || server.killed) return;
-  await new Promise<void>((resolve) => {
-    const timeout = setTimeout(resolve, 5_000);
-    server?.once("exit", () => {
-      clearTimeout(timeout);
-      resolve();
-    });
-    server?.kill();
-  });
-}
 
 async function installAuthSession(context: BrowserContext): Promise<void> {
   await context.addInitScript(({ expectedOrigin, authStorageKey, accessToken }) => {
@@ -179,24 +137,22 @@ async function openReportsDisclosure(page: Page, name: string): Promise<void> {
 
 describe("reports download center remount behavior", () => {
   beforeAll(async () => {
-    server = spawn(process.execPath, [resolveNextBin(), "dev", "--port", String(port)], {
-      cwd: process.cwd(),
-      env: {
-        ...process.env,
-        NEXT_TELEMETRY_DISABLED: "1",
+    // 261214 PR-A: 옛 화면 리다이렉트
+    harness = await startIsolatedNextBrowserHarness({
+      slug: "reports-download-center",
+      initialPath: "/reports",
+      portSalt: 3500,
+      environment: {
         NEXT_PUBLIC_SUPABASE_URL: testSupabaseUrl,
         NEXT_PUBLIC_SUPABASE_ANON_KEY: "reports-test-anon-key"
       }
     });
-    server.stdout.on("data", (chunk: Buffer) => serverOutput.push(chunk.toString()));
-    server.stderr.on("data", (chunk: Buffer) => serverOutput.push(chunk.toString()));
-    await waitForHttp(`${baseUrl}/reports`);
-    browser = await chromium.launch({ headless: true });
+    baseUrl = harness.baseUrl;
+    browser = harness.browser;
   }, 90_000);
 
   afterAll(async () => {
-    await browser?.close();
-    await stopServer();
+    await harness?.stop();
   });
 
   it("renders a normal missing workpack as an available feature with a calm next action", async () => {

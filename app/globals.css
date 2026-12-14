@@ -25317,18 +25317,17 @@ button.safeclaw-home-submit:hover {
 /* Keep the in-flow login action as the only exit to authentication. */
 .public-home:has(+ * [data-guest-flow]) .site-nav { display: none; }
 .public-home .account-warning {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  width: min(300px, 90vw);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
   padding: var(--space-3);
+  margin-bottom: var(--space-3);
   background: var(--paper);
   border: 1px solid var(--rule);
-  z-index: 51;
 }
 .public-home .account-warning button {
-  display: block;
-  margin-top: var(--space-2);
   min-height: 44px;
   padding: 0 var(--space-3);
   color: var(--paper);

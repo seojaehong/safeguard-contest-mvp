@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import styles from "./LaunchShell.module.css";
 
-import { PublicHomeAccountLink } from "./PublicHomeAccountLink";
+import { LogoutNotice, PublicHomeAccountLink } from "./PublicHomeAccountLink";
 import { LAUNCH_HOME } from "@/lib/launch-home";
 
 export function LaunchHeader({ assessmentHref = LAUNCH_HOME }: { assessmentHref?: typeof LAUNCH_HOME | "/?composer=1" }) {
@@ -19,6 +19,7 @@ export function LaunchHeader({ assessmentHref = LAUNCH_HOME }: { assessmentHref?
           <PublicHomeAccountLink assessmentHref={assessmentHref} />
         </nav>
       </div>
+      <LogoutNotice />
     </header>
   );
 }

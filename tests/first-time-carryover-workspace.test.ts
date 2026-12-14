@@ -376,6 +376,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
   });
 
   it.each(["/account", "/login"])("recovers focus and retries after SIGNED_OUT precedes a 500 on %s", async path => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await open({ path, seed: false });
     let attempts = 0;
     await page.route("**/auth/v1/logout*", route => ++attempts === 1
@@ -385,6 +386,9 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     expect(await page.getByText("로그인을 확인하고 있어요.").count()).toBe(0);
     const retry = button("로그아웃 다시 시도");
     await expect.poll(() => retry.evaluate(node => document.activeElement === node)).toBe(true);
+    const alertEnd = await page.getByRole("alert").evaluate(node => node.getBoundingClientRect().bottom);
+    const contentStart = await page.locator("main").evaluate(node => node.getBoundingClientRect().top);
+    expect(alertEnd).toBeLessThanOrEqual(contentStart);
     await retry.click();
     await expect.poll(() => attempts).toBe(2);
     await page.waitForURL(origin + "/");
