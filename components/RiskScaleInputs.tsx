@@ -260,6 +260,10 @@ export function RowRiskEditor(props: { row: RiskRow; order: number; scale: Scale
   // 핵심요인 기술법(OPS): ①-2 누가 어떻게 피해를 입는가(원값) · ②-1 현재 시행중인 조치(원장 칸) · ②-2 추가적으로 필요한 조치(원장 감소대책 칸) · 추가 개선 필요 여부(원값)
   const [who, setWho] = useState(row.ops?.who ?? "");
   const [controls, setControls] = useState(row.fields.currentControls ?? "");
+  const [implementation, setImplementation] = useState({
+    interimMeasure: row.fields.interimMeasure ?? "", completedDate: row.fields.completedDate ?? "",
+    verificationDate: row.fields.verificationDate ?? ""
+  });
   const [measure, setMeasure] = useState(row.fields.controlMeasure ?? "");
   const [needs, setNeeds] = useState<string>(row.ops?.needsImprovement ?? "");
   const shape = scale?.shape ?? "unregistered";
@@ -281,6 +285,7 @@ export function RowRiskEditor(props: { row: RiskRow; order: number; scale: Scale
     if (owner !== (row.fields.owner ?? "")) fields.owner = owner;
     if (due !== (row.fields.due ?? "")) fields.due = due;
     if (controls !== (row.fields.currentControls ?? "")) fields.currentControls = controls;
+    for (const [key, value] of Object.entries(implementation)) if (value !== (row.fields[key] ?? "")) fields[key] = value;
     if (measure !== (row.fields.controlMeasure ?? "")) fields.controlMeasure = measure;
     const ops: OpsValues = {};
     if (who !== (row.ops?.who ?? "")) ops.who = who;
@@ -402,6 +407,11 @@ export function RowRiskEditor(props: { row: RiskRow; order: number; scale: Scale
       </div> : null}
       <div className={styles.bar}>
         <label className={styles.field}><span>담당자</span><input aria-label={`${label} 담당자`} value={owner} maxLength={100} onChange={(e) => setOwner(e.target.value)} disabled={props.disabled} /></label>
+        {([["interimMeasure", "잠정조치"], ["completedDate", "이행 완료일"], ["verificationDate", "위험 감소 확인일"]] as const).map(([key, title]) =>
+          <label key={key} className={styles.field}><span>{title}</span>
+            <input aria-label={`${label} ${title}`} value={implementation[key]} placeholder={key === "interimMeasure" ? "장기 조치 시" : "YYYY-MM-DD"}
+              onChange={e => setImplementation({ ...implementation, [key]: e.target.value })} disabled={props.disabled} />
+          </label>)}
         <label className={styles.field}><span>완료 예정일</span><input aria-label={`${label} 완료 예정일`} type="date" value={/^\d{4}-\d{2}-\d{2}$/u.test(due) ? due : ""} onChange={(e) => setDue(e.target.value)} disabled={props.disabled} /></label>
         <button type="button" onClick={() => void save()} disabled={props.disabled}>{label} 저장</button>
       </div>

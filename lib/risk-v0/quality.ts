@@ -118,6 +118,8 @@ export const QUALITY_RULE_IDS = [
   "RQ-R13", // 감소대책 뒤 개선 후 위험성이 여전히 허용 기준 밖(척도 허용 경계, 경계 없는 척도는 서식이 허용으로 표시한 최고 점수)
   "RQ-R14", // 처음 만들어요에서 「있는지 모르겠음」으로 답했거나 답하지 않은 위험 — 현장 확인 필요
   "RQ-R15", // 공종 또는 작업 칸 빈칸(분류 확인)
+  "RQ-R17", // Interim measures
+  "RQ-R18", // Post-implementation verification
   "RQ-R16", // 처음 만든 평가표의 추천 위험성·허용 여부를 아직 확인하지 않음(값이 추천값 그대로, 261201)
   // ── 내용 점검(quality-content.ts) — 전부 warning·근거 없음. content 를 줄 때만 돈다 ──
   "RQ-Q01", // 업종·공정에서 흔한 재해형태가 서식에 없음(누락 후보, 회차 1건)
@@ -444,6 +446,19 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     const ppeOnly = actions.length > 0 ? staged.length > 0 && staged.every((a) => a.controlStage === "ppe") : ppeOnlyMeasure(row.fields.controlMeasure);
     if (row.acceptable === "unacceptable" && ppeOnly) {
       add("RQ-R06", "warning", target, `${where}: 허용 불가 위험인데 감소대책이 개인보호구뿐이에요. 설비를 고치거나 작업 방법을 바꾸는 대책(공학적·관리적)이 있는지 확인 필요`, [B.order12], "controlMeasure");
+    }
+
+    // MOEL guide pp. 53–55: a delay calls for interim protection, not a new confirmation gate.
+    const implemented = Boolean(parseLooseDate(row.fields.completedDate) || parseLooseDate(row.fields.verificationDate));
+    const pending = actions.length ? actions.some(a => !["effect_verified", "evidence_submitted"].includes(a.status)) : !implemented;
+    if (row.acceptable === "unacceptable" && pending && blank(row.fields.interimMeasure)) {
+      add("RQ-R17", "warning", target, `${where}: 개선에 상당한 시간이 걸리면 잠정조치를 하고 작업 재개 전 노동자와 위험 감소 여부 확인 필요`, [], "interimMeasure");
+    }
+    const verify = actions.length ? actions.some(a => a.status === "evidence_submitted" || a.status === "redo")
+      : implemented && (!parseLooseDate(row.fields.verificationDate) || (!levelless && blank(row.scale.residualRiskLevel)));
+    const unchanged = !levelless && !blank(row.scale.residualRiskLevel) && String(row.scale.riskLevel) === String(row.scale.residualRiskLevel);
+    if (!noFurtherAction && (verify || (row.acceptable === "unacceptable" && unchanged && (implemented || actions.some(a => a.status === "effect_verified"))))) {
+      add("RQ-R18", "warning", target, `${where}: 이행 후 위험이 허용 가능한 수준으로 줄었는지, 줄지 않았다면 추가 조치했는지 확인 필요`, [], "verificationDate");
     }
 
     // 조치 행이 없을 때만 원장 칸의 기한·완료일로 본다(조치 행이 있으면 조치마다 아래에서 본다)

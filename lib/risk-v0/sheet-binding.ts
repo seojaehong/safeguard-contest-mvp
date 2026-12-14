@@ -131,6 +131,8 @@ const RULES: [RegExp, TargetKey][] = [
   [/^(적정|보완|해당없음|적합|부적합|양호|불량|미흡)$/u, "check"],
   [/(개선후|잔류|잔여).*(가능성|빈도)/u, "scale:residualLikelihood"],
   [/(개선후|잔류|잔여).*(중대성|강도|심각성|심각도)/u, "scale:residualSeverity"],
+  [/잠정조치|임시조치/u, "field:interimMeasure"],
+  [/확인일자|확인일/u, "field:verificationDate"],
   [/개선후|잔류위험|잔여위험/u, "scale:residualRiskLevel"],
   [/현재.*(조치|대책)|기존.*(조치|대책)/u, "field:currentControls"],
   [/감소대책|개선대책|개선방안|안전대책|추가조치|개선내용|^대책$/u, "field:controlMeasure"],
