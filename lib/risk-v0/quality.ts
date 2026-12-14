@@ -204,6 +204,7 @@ function parseOneDate(text: string): string | null {
 type Axis = { key: string; values?: unknown[] };
 
 function axesOf(scale: QualityScaleInput | undefined): Axis[] {
+  if (scale?.scaleKey === "checklist_v1" && scale.spec) return scale.spec.axes;
   if (!scale || !Array.isArray(scale.axes)) return [];
   return (scale.axes as unknown[]).filter((a): a is Axis => typeof a === "object" && a !== null && typeof (a as Axis).key === "string");
 }

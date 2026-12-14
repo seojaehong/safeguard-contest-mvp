@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { applyRiskInput, BUILTIN_SPECS, suggestScale, withinBoundary } from "@/lib/risk-v0/scale-spec";
+import { applyRiskInput, BUILTIN_SPECS, specFromRow, suggestScale, withinBoundary } from "@/lib/risk-v0/scale-spec";
 import { evaluateQuality, type QualityInput } from "@/lib/risk-v0/quality";
 import { parseParticipation } from "@/lib/risk-v0/legal-records";
 import { suggestTarget } from "@/lib/risk-v0/sheet-binding";
@@ -125,4 +125,20 @@ it.each([["적정", "미흡"], ["O", "X"]])("안내서 36~37쪽 체크리스트 
     expect(withinBoundary(spec, { level })).toBe(level === good);
   }
   expect(suggestTarget("조치 여부")).toBe("scale:riskLevel");
+});
+
+it("안내서 36~37쪽 이전 회차 내장 체크리스트도 새 표기를 받되 자체 경계를 보존한다", () => {
+  const stored = { id: "s", scale_key: "checklist_v1", name: "이전 체크리스트", formula: null,
+    axes: [{ key: "riskLevel", label: "결과", values: ["적정", "보완", "○", "X"] }],
+    acceptable_boundary: { acceptableGrades: ["적정", "○"] } };
+  const spec = specFromRow(stored);
+  const x = sample();
+  x.scales[0] = { ...x.scales[0], axes: stored.axes, spec };
+  expect(applyRiskInput(spec, { riskLevel: "미흡" }, {}).errors).toEqual([]);
+  expect(evaluateQuality(x).some(f => f.ruleId === "RQ-R05")).toBe(false);
+  expect(withinBoundary(spec, { level: "O" })).toBe(true);
+  const own = specFromRow({ ...stored, acceptable_boundary: { acceptableGrades: ["적정"] } });
+  expect(withinBoundary(own, { level: "O" })).toBe(false);
+  expect(specFromRow({ ...stored, scale_key: "custom" }).axes).toEqual(stored.axes);
+  expect(stored.axes[0].values).not.toContain("미흡");
 });
