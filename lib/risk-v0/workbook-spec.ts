@@ -1,3 +1,6 @@
+import type { CycleRow, ParticipationRow, SharingRow, DecisionRow } from "@/lib/risk-v0/ledger-store";
+import { PARTICIPATION_STAGES, PARTICIPATION_METHODS as METHODS, SHARING_METHODS as CHANNELS, isResultSharingMethod } from "@/lib/risk-v0/legal-records";
+import { implementationResults } from "@/lib/risk-v0/meeting-export";
 import { CONTROL_STAGE_LABELS } from "@/lib/risk-v0/action-status";
 // 위험성평가 v0 표준 서식 사양 — k-labor make_xlsx_from_spec_bytes 에 넘길 spec(JSON)만 만든다(사양 §3).
 // 파일은 여기서 만들지 않는다. 원값(raw)은 글자 그대로, 허용 여부는 사람이 정한 값만 싣는다.
@@ -41,7 +44,7 @@ const RAW_KEY_LABELS: Readonly<Record<string, string>> = {
 
 /** 척도 등록부 표(사양 §1)의 등급 규칙 설명. */
 const SCALE_RULE_TEXT: Readonly<Record<ScaleId, string>> = {
-  checklist_v1: "등급 없음(원값 적정·보완·해당없음·적합·부적합이 결과)",
+  checklist_v1: "등급 없음(원값 적정·미흡·O·X·보완·해당없음·적합·부적합이 결과)",
   three_level_v1: "등급 = 원값(상·중·하 — 고·빨강은 상, 노랑은 중, 저·초록은 하로 읽음)",
   kosha_3x3_v1: "곱 6~9 높음 · 3~4 보통 · 1~2 낮음",
   safeclaw_5x5: "기존 생성기 규칙(곱 10 이상 상 · 5 이상 중 · 그 외 하)",
@@ -154,7 +157,14 @@ function listValidation(
   return { range: `${letter}${dataStart}:${letter}${end}`, list };
 }
 
-function coverSheet(meta: V0WorkbookMeta): XlsxSpecSheet {
+// MOEL guide p. 61: preserve the input template for a blank workbook.
+type WorkbookRecords = {
+  cycle: CycleRow; participation: ParticipationRow[]; sharing: SharingRow[];
+  decisions: DecisionRow[]; assessmentIds: string[];
+};
+const journalDate = (stamp: string) => new Date(stamp).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+
+function coverSheet(meta: V0WorkbookMeta, cycle?: CycleRow): XlsxSpecSheet {
   const status = statusText(meta.status);
   return finishSheet({
     name: V0_SHEET_NAMES[0],
@@ -163,6 +173,10 @@ function coverSheet(meta: V0WorkbookMeta): XlsxSpecSheet {
       ["사업장", meta.siteName, null, null],
       ["데이터 기준시점", meta.basisAt, null, null],
       ["상태", status, null, null],
+      ...(cycle ? [
+        ["실시 시작일", cycle.conducted_from, "실시 종료일", cycle.conducted_to],
+        ["평가 담당자", cycle.person_in_charge, "개선대책 수립 완료일", cycle.measures_completed_on]
+      ] : []),
       ["기록 항목", RECORD_ITEMS, null, null],
       ["보존", RETENTION_TEXT, null, null]
     ],
@@ -300,6 +314,7 @@ function actionSheet(rows: readonly RiskV0Row[], rawKeyLabel: (key: string) => s
       { key: "owner", header: "담당", width: 12 },
       { key: "due", header: "예정일", width: 12 },
       { key: "completedDate", header: "완료일", width: 12 },
+      { key: "results", header: "개선대책 이행 결과", width: 38, wrap: true },
       ...residualKeys.map((k) => ({ key: `residual:${k}`, header: `개선 후 ${rawKeyLabel(k)}`, width: 12 })),
       { key: "verificationChecker", header: "확인자", width: 12 },
       { key: "verificationDate", header: "확인 일자", width: 12 },
@@ -313,6 +328,7 @@ function actionSheet(rows: readonly RiskV0Row[], rawKeyLabel: (key: string) => s
         owner: r.owner,
         due: r.due,
         completedDate: r.completedDate,
+        results: implementationResults(r).join("\n"),
         verificationChecker: r.verificationChecker,
         verificationDate: r.verificationDate,
         workerRepConfirmed: yesNo(r.workerRepConfirmed)
@@ -323,7 +339,7 @@ function actionSheet(rows: readonly RiskV0Row[], rawKeyLabel: (key: string) => s
   });
 }
 
-function participationSheet(): XlsxSpecSheet {
+function participationSheet(records: ParticipationRow[] = []): XlsxSpecSheet {
   const base = {
     name: V0_SHEET_NAMES[5],
     title: "근로자 참여 기록(고시 제6조①·시행규칙 제37조의2)",
@@ -339,12 +355,21 @@ function participationSheet(): XlsxSpecSheet {
   const dataStart = headerRowNumber(base) + 1;
   return finishSheet({
     ...base,
-    validations: [listValidation(base.columns, "how", [...PARTICIPATION_METHODS], dataStart, PARTICIPATION_STEPS.length)],
-    rows: PARTICIPATION_STEPS.map((step) => ({ step }))
+    validations: [listValidation(base.columns, "how", [...PARTICIPATION_METHODS], dataStart, records.length || PARTICIPATION_STEPS.length)],
+    rows: records.length ? records.map(p => ({
+      step: PARTICIPATION_STEPS[PARTICIPATION_STAGES.findIndex(s => s.key === p.stage)],
+      date: journalDate(p.held_at),
+      participants: [p.participant_count + "명", p.participant_roles,
+        p.principal_worker_count != null && `도급인 ${p.principal_worker_count}명`,
+        p.contractor_worker_count != null && `수급인 ${p.contractor_worker_count}명`].filter(Boolean).join(" · "),
+      how: PARTICIPATION_METHODS[METHODS.findIndex(m => m.key === p.method)],
+      workerRep: `요구 ${yesNo(p.worker_rep_requested) ?? "미기재"} · 참여 ${yesNo(p.worker_rep_participated) ?? "미기재"}`,
+      note: [p.method_detail, p.walkthrough_exception_reason, p.note].filter(Boolean).join("\n")
+    })) : PARTICIPATION_STEPS.map((step) => ({ step }))
   });
 }
 
-function sharingSheet(): XlsxSpecSheet {
+function sharingSheet(records: SharingRow[] = []): XlsxSpecSheet {
   const base = {
     name: V0_SHEET_NAMES[6],
     title: "공유 기록(고시 제17조·시행규칙 제37조의3)",
@@ -360,15 +385,28 @@ function sharingSheet(): XlsxSpecSheet {
   const dataStart = headerRowNumber(base) + 1;
   return finishSheet({
     ...base,
-    validations: [listValidation(base.columns, "how", [...SHARING_METHODS], dataStart, SHARING_ITEMS.length)],
-    rows: SHARING_ITEMS.map((item) => ({ item }))
+    validations: [listValidation(base.columns, "how", [...SHARING_METHODS], dataStart, records.length || SHARING_ITEMS.length)],
+    rows: records.length ? records.map(s => ({
+      item: s.timing === "before" ? SHARING_ITEMS[0] : isResultSharingMethod(s) ? SHARING_ITEMS[1] : "실시 후 공유 · 네 항목 확인 필요",
+      date: journalDate(s.shared_at),
+      how: SHARING_METHODS[CHANNELS.findIndex(m => m.key === s.method)],
+      audience: s.audience + (s.audience_count === null ? "" : ` · ${s.audience_count}명`),
+      newWorkers: yesNo(s.for_new_or_changed_workers),
+      note: [s.method_detail, s.note, ...(Array.isArray(s.evidence_refs) ? s.evidence_refs : [])].filter(Boolean).join("\n")
+    })) : SHARING_ITEMS.map((item) => ({ item }))
   });
 }
 
-function meetingSheet(): XlsxSpecSheet {
+function meetingSheet(records?: WorkbookRecords): XlsxSpecSheet {
+  const numbers = new Map(records?.assessmentIds.map((id, i) => [id, i + 1]));
+  const status = { adopted: "채택", modified: "수정 채택", rejected: "기각", deferred: "보류" };
   return finishSheet({
     name: V0_SHEET_NAMES[7],
     title: "회의·결정",
+    rows: records?.decisions.map(d => ({
+      date: d.meeting_on, agenda: status[d.status], decision: d.decision,
+      relatedNumbers: d.assessment_id ? numbers.get(d.assessment_id) : "회차 전체", note: d.basis
+    })),
     columns: [
       { key: "date", header: "일자", width: 12 },
       { key: "agenda", header: "안건", width: 28, wrap: true },
@@ -380,7 +418,7 @@ function meetingSheet(): XlsxSpecSheet {
 }
 
 /** 회차 자료로 v0 서식 spec 을 만든다. 입력은 읽기만 한다. */
-export function buildV0WorkbookSpec(meta: V0WorkbookMeta, rows: readonly RiskV0Row[]): XlsxSpec {
+export function buildV0WorkbookSpec(meta: V0WorkbookMeta, rows: readonly RiskV0Row[], records?: WorkbookRecords): XlsxSpec {
   const extraLabels = new Map<string, string>();
   function rawKeyLabel(key: string): string {
     if (Object.hasOwn(RAW_KEY_LABELS, key)) return RAW_KEY_LABELS[key];
@@ -393,14 +431,14 @@ export function buildV0WorkbookSpec(meta: V0WorkbookMeta, rows: readonly RiskV0R
 
   return {
     sheets: [
-      coverSheet(meta),
+      coverSheet(meta, records?.cycle),
       criteriaSheet(rows),
       surveySheet(rows),
       assessmentSheet(rows, rawKeyLabel),
       actionSheet(rows, rawKeyLabel),
-      participationSheet(),
-      sharingSheet(),
-      meetingSheet()
+      participationSheet(records?.participation),
+      sharingSheet(records?.sharing),
+      meetingSheet(records)
     ]
   };
 }

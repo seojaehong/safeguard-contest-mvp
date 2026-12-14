@@ -1,6 +1,7 @@
 // 원장 평가 행(ra_assessments) → 회의 스냅숏 입력 행(RiskV0Row). 덱은 엔진(pptx.meeting)이 만든다.
 // 원값은 원장에 저장된 그대로 넘긴다 — 「높음 (6)」 같은 문자는 숫자로 바꾸지 않는다(스냅숏이 숫자일 때만 점수를 싣는다).
-import type { AssessmentRow, CycleRow } from "@/lib/risk-v0/ledger-store";
+import { ACTION_STATUS_LABELS } from "@/lib/risk-v0/action-status";
+import type { ActionRow, AssessmentRow, CycleRow } from "@/lib/risk-v0/ledger-store";
 import type { MeetingSnapshotInput } from "@/lib/risk-v0/meeting-snapshot";
 import type { RiskV0Row } from "@/lib/risk-v0/row";
 import { tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
@@ -63,6 +64,26 @@ export function ledgerRowToV0Row(row: AssessmentRow, fields: Partial<Record<Ledg
     out.residualRaw = { likelihood: scale.residualLikelihood, severity: scale.residualSeverity, riskLevel: scale.residualRiskLevel };
   }
   return out;
+}
+
+// MOEL guide pp. 60–61: join by the full assessment ID, never a short display ID.
+export function withActionResults(rows: RiskV0Row[], source: AssessmentRow[], actions: ActionRow[]): RiskV0Row[] {
+  const results = new Map<string, string[]>();
+  for (const action of actions) {
+    const group = results.get(action.assessment_id) ?? [];
+    group.push([action.measure, ACTION_STATUS_LABELS[action.status], action.effect_checked_on].filter(Boolean).join(" · "));
+    results.set(action.assessment_id, group);
+  }
+  return rows.map((row, index) => ({ ...row, actionResults: results.get(source[index].id) }));
+}
+
+export function implementationResults(row: RiskV0Row): string[] {
+  return [
+    ...(row.actionResults ?? []),
+    row.completedDate && `완료일 ${row.completedDate}`,
+    row.verificationDate && `확인일 ${row.verificationDate}`,
+    row.residualRaw?.riskLevel != null ? `개선 후 ${row.residualRaw.riskLevel}` : ""
+  ].filter(Boolean);
 }
 
 /** 회차 → 스냅숏 머리(기준일·상태). 확정본은 확정 회차에서만 — 판 번호 = revision_no */

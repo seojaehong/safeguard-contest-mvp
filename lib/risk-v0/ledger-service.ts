@@ -47,7 +47,7 @@ import { toExtractResult } from "@/lib/risk-v0/extract-mapping";
 import { findRecordTraces, type RecordTrace } from "@/lib/risk-v0/trial-records";
 import { decideSheets, proposeFromExtract, type SheetDecision, type SheetProposal } from "@/lib/risk-v0/proposal";
 import { planWriteback, writebackIntendedCells, type WritebackRow } from "@/lib/risk-v0/writeback";
-import { ledgerRowToV0Row, meetingHead } from "@/lib/risk-v0/meeting-export";
+import { ledgerRowToV0Row, meetingHead, withActionResults } from "@/lib/risk-v0/meeting-export";
 import { buildMeetingSnapshot } from "@/lib/risk-v0/meeting-snapshot";
 import { buildTbmSnapshot, tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
 import { RISK_V0_ACCEPTABLE, rowKey } from "@/lib/risk-v0/row";
@@ -1450,7 +1450,12 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     async exportStandardWorkbook(userId: string, scope: Scope, input: { cycleId: string; siteName?: string }) {
       await guard(userId, scope);
       const cycle = await cycleIn(scope, input.cycleId);
-      const [rows, scales] = await Promise.all([store.listAssessments(scope, cycle.id), store.listScales(scope, cycle.id)]);
+      // MOEL guide p. 61: take records from the same scoped cycle as the assessment rows.
+      const [rows, scales, participation, sharing, actions, decisions] = await Promise.all([
+        store.listAssessments(scope, cycle.id), store.listScales(scope, cycle.id),
+        store.listParticipation(scope, cycle.id), store.listSharing(scope, cycle.id),
+        store.listActions(scope, cycle.id), store.listDecisions(scope, cycle.id)
+      ]);
       if (!rows.length) throw new LedgerServiceError(422, "NO_ROWS", "평가 행이 없는 회차는 내려받지 않는다");
       const keyOf = new Map(scales.map((s) => [s.id, s.scale_key]));
       const v0Rows = rows.map((r) => ledgerRowToV0Row(r, fieldsOf(r), r.scale_id ? (keyOf.get(r.scale_id) ?? null) : null));
@@ -1458,7 +1463,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
       const spec = buildV0WorkbookSpec(
         { siteName: site, cycle: cycle.cycle_label, basisAt: today(), status: confirmed ? { label: "확정", version: cycle.revision_no } : { label: "초안" } },
-        v0Rows
+        withActionResults(v0Rows, rows, actions),
+        { cycle, participation: participation.map(withoutRoster), sharing, decisions, assessmentIds: rows.map(r => r.id) }
       );
       const artifactId = deps.newId();
       const outPath = artifactPath(scope, cycle.id, artifactId, "xlsx");

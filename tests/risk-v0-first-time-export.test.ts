@@ -25,7 +25,7 @@ function setup(fail = false) {
     : worker;
   const service = createLedgerService({ store: ledger.store, files: mem.store, runJob, scopeReader: ledger.reader, newId: randomUUID });
   const api = (method: string, path: string, body: unknown = {}) => handleLedgerApi(service, USER_A, { method, segments: path.split("/"), query: new URLSearchParams(), body });
-  return { mem, api, jobs };
+  return { mem, api, jobs, ledger };
 }
 
 async function cycleWithRows(ctx: ReturnType<typeof setup>) {
@@ -68,4 +68,31 @@ describe("표준 서식 내려받기(POST standard-exports)", () => {
     expect((await ctx.api("POST", "standard-exports", { ...A, cycleId })).status).toBe(422);
     expect(ctx.jobs).toEqual([]);
   });
+});
+
+it("안내서 61쪽 저장한 회차·참여·공유·이행 내용을 표준 서식에만 해당 회차로 출력한다", async () => {
+  const ctx = setup();
+  const cycleId = await cycleWithRows(ctx);
+  const other = ((await ctx.api("POST", "cycles", { ...A, cycleLabel: "다른 회차", assessmentType: "regular" })).body.cycle as { id: string }).id;
+  const { api, ledger } = ctx;
+  const assessmentId = ledger.tables.assessments[0].id;
+  expect((await api("PATCH", "cycles/" + cycleId, { ...A, conductedFrom: "2027-03-03", conductedTo: "2027-03-05", personInCharge: "합성 담당" })).status).toBe(200);
+  for (const id of [cycleId, other]) {
+    expect((await api("POST", "participation", { ...A, cycleId: id, stage: "control_planning", method: "survey", heldAt: "2027-03-04",
+      participantCount: 3, participantRoles: id === other ? "다른 팀" : "조리팀", workerRepRequested: true, workerRepParticipated: true, consultation: "오전 조리 면담" })).status).toBe(201);
+  }
+  expect((await api("POST", "sharing", { ...A, cycleId, timing: "after", method: "posting", sharedAt: "2027-03-09",
+    audience: "현장 전원", resultConfirmed: true, evidenceRefs: ["게시 사진"] })).status).toBe(201);
+  expect((await api("PATCH", "assessments/" + assessmentId, { ...A, fields: { completedDate: "2027-03-07", verificationDate: "2027-03-08" } })).status).toBe(200);
+  expect((await api("POST", "actions", { ...A, assessmentId, measure: "추가 환기", owner: "시설팀", dueOn: "2027-04-10" })).status).toBe(201);
+  expect((await api("POST", "standard-exports", { ...A, cycleId })).status).toBe(201);
+  const { sheets } = ctx.jobs.at(-1)?.args?.spec as import("@/lib/risk-v0/office-contract").XlsxSpec;
+  const check = (index: number, values: string[]) => {
+    for (const value of values) expect(JSON.stringify(sheets[index])).toContain(value);
+  };
+  check(0, ["2027-03-03", "2027-03-05", "합성 담당"]);
+  check(4, ["2027-03-07", "2027-03-08", "추가 환기", "예정"]);
+  check(5, ["2027-03-04", "조리팀", "3명", "오전 조리 면담", "설문조사"]);
+  check(6, ["2027-03-09", "현장 전원", "게시 사진", "사업장 게시"]);
+  expect(JSON.stringify(sheets)).not.toContain("다른 팀");
 });

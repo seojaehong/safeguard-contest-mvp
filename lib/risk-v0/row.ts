@@ -78,6 +78,7 @@ export type RiskV0Row = {
   owner: string;
   due: string;
   completedDate: string;
+  actionResults?: string[];
   /** 개선 후 결정(같은 척도의 원값) */
   residualRaw?: RawValues;
   verificationChecker: string;
