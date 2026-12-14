@@ -424,5 +424,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "개인정보 처리방침의 운영 주체·문의 칸에 문의 이메일을 적었다(문구 한 줄). 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-14"
+  },
+  {
+    "sourceIdentity": "4bfe09af708d2397c6e693e7ec6a0903215b6461652252eaf571616f905ad4ae",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "위험성평가 안내서의 보존 항목·공유 확인·대표 협의·이행 입력과 자료 경고를 반영했다. 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
+    "recordedAt": "2026-12-14"
   }
 ]
