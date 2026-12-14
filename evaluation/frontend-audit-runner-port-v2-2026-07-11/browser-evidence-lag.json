@@ -430,5 +430,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "위험성평가 안내서의 보존 항목·공유 확인·대표 협의·이행 입력과 자료 경고를 반영했다. 전체 경로 브라우저 보고서는 이전 실행 기준이다.",
     "recordedAt": "2026-12-14"
+  },
+  {
+    "sourceIdentity": "3df8d393a1d0689e737861d5152e02e6705dff47b5146f6fef0791bf23136d00",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "PR-B 노동자대표 협의 칸 라벨 문구만 변경(레이아웃 변화 없음)",
+    "recordedAt": "2026-12-14"
   }
 ]
