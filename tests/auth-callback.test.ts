@@ -152,10 +152,31 @@ describe("auth callback transaction", () => {
     const loginSource = fs.readFileSync(path.join(root, "components", "AdminLoginPanel.tsx"), "utf8");
     const workspaceSource = fs.readFileSync(path.join(root, "components", "FieldOperationsWorkspace.tsx"), "utf8");
 
-    for (const source of [loginSource, workspaceSource]) {
+    const account = fs.readFileSync(path.join(root, "lib/public-home-account.ts"), "utf8");
+    expect(loginSource).toContain("await signOutAccount()");
+    expect(account).toContain('event === "SIGNED_OUT"');
+    expect(account.match(/clearAccountData\(\);/gu)?.length).toBeGreaterThanOrEqual(3);
+    for (const source of [workspaceSource]) {
       expect(source).toContain('event === "SIGNED_OUT"');
       expect(source.match(/clearStoredSafeClawUserContent\(window\.localStorage\)/gu)?.length).toBeGreaterThanOrEqual(2);
     }
     expect(workspaceSource.match(/window\.location\.assign\("\/login"\)/gu)).toHaveLength(2);
   });
+});
+
+it.each(["/%09/example.invalid", "/%00a", "/%1Fa", "/%7Fa", "/%5Cexample.invalid"])("rejects control characters and backslashes in next %s", encoded => {
+  expect(resolveSafeNextPath(new URLSearchParams("next=" + encoded).get("next"), "/")).toBe("/");
+});
+
+it("consumes concurrent login states independently, once, in either order", () => {
+  for (const order of [["a", "b"], ["b", "a"]]) {
+    const values = new Map(order.map(state => [AUTH_TRANSACTION_STORAGE_KEY + ":" + state, JSON.stringify(createAuthTransaction(100, state))]));
+    const storage = { getItem: (key: string) => values.get(key) ?? null, removeItem: (key: string) => { values.delete(key); } };
+    expect(consumeAuthTransaction(storage, "unknown", 200)).toBe(false);
+    for (const state of order) {
+      expect(consumeAuthTransaction(storage, state, 200)).toBe(true);
+      expect(consumeAuthTransaction(storage, state, 200)).toBe(false);
+    }
+    expect(values.size).toBe(0);
+  }
 });

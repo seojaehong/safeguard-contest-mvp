@@ -8,6 +8,17 @@
  * - 그 밖의 금지어는 AGENTS.md·PRD v1.1 목록을 따른다
  * - 과태료 금액은 별표 원문 확인 전까지 쓰지 않는다
  */
+export function guestPreviewText() {
+  const guest = process.env.SAFECLAW_RISK_LEDGER_ENABLED === "true" && process.env.SAFECLAW_FIRST_TIME_GUEST === "true";
+  const all = process.env.SAFECLAW_FIRST_TIME_ALL_INDUSTRIES === "true";
+  const subject = guest ? (all ? "견본과 업종별 제안본" : "견본과 음식점 제안본") : "견본";
+  return `${subject}은 로그인 없이 볼 수 있습니다.`;
+}
+
+export function guestAccessText() {
+  return `${guestPreviewText()} 내 엑셀 점검·저장·내려받기는 로그인 후에 할 수 있습니다.`;
+}
+
 export const RISK_LEDGER_FAQ: ReadonlyArray<{ q: string; a: string }> = [
   {
     q: "위험성평가는 언제부터 해야 하나요?",
@@ -19,7 +30,7 @@ export const RISK_LEDGER_FAQ: ReadonlyArray<{ q: string; a: string }> = [
   },
   {
     q: "처음 만드는데 무엇부터 하나요?",
-    a: "로그인 없이 견본을 체험하거나 업종에 맞는 제안본을 볼 수 있어요. 내 엑셀 점검·저장·내려받기는 로그인 후에 할 수 있어요."
+    get a() { return guestAccessText(); }
   },
   {
     q: "근로자 참여와 결과 공유는 어떻게 해야 하나요?",

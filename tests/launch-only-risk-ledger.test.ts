@@ -118,6 +118,7 @@ describe("런칭 화면만 남기기", () => {
 
     it.each([{ q: "작업 A&B" }, { scenario: "example" }, { q: "a", scenario: "b" }])(
       "검색어와 시나리오를 위험성평가로 전달한다 %o", async (params) => {
+        vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "true");
         const query = new URLSearchParams(Object.entries(params));
         await expect(HomePage({ searchParams: Promise.resolve(params) })).rejects.toMatchObject({
           // 261214 PR-A: 옛 화면 리다이렉트
@@ -138,7 +139,8 @@ describe("런칭 화면만 남기기", () => {
 
   it("사이트맵에는 숨긴 화면이 없다", () => {
     const sitemap = read("app/sitemap.ts");
-    for (const old of ["/workspace", "/why", "/trust", "/roadmap", "/ask", "/knowledge", "/tools/leave"]) {
+    expect(sitemap).toContain('"/trust"');
+    for (const old of ["/workspace", "/why", "/login", "/roadmap", "/ask", "/knowledge", "/tools/leave"]) {
       expect(sitemap).not.toContain(`"${old}"`);
     }
   });

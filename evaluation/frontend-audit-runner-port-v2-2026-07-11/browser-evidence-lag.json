@@ -430,5 +430,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "261214 PR-A 공용 머리글·계정·사업장 생성과 공개 페이지를 1440·390에서 별도 확인하며, 옛 경로 307 전환으로 전체 매트릭스는 이전 실행 기준입니다.",
     "recordedAt": "2026-12-14"
+  },
+  {
+    "sourceIdentity": "934678c791a7a775b67a8e3fb07fa550c777b370aa7e625bebbb5d94de708001",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "261214 PR-A2 공개 가입과 운영자 확인, 플래그와 문서 화면을 1440·390에서 별도 검증하고 전체 브라우저 매트릭스는 이전 실행을 유지합니다.",
+    "recordedAt": "2026-12-14"
   }
 ]

@@ -346,10 +346,17 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     return deps.workspace;
   }
 
-  function workspaceName(value: string) {
+  function workspaceName(value: string, limit = 60) {
     const name = value.trim();
-    if (!name || name.length > 100) throw new LedgerServiceError(400, "BAD_INPUT", "이름은 1~100자로 적어 주세요.");
+    if (!name || name.length > limit) throw new LedgerServiceError(400, "BAD_INPUT", `이름은 1~${limit}자로 적어 주세요.`);
     return name;
+  }
+
+  async function currentSiteName(scope: Scope) {
+    const sites = await store.sitesOf([scope.organizationId]);
+    const site = sites.find(item => item.id === scope.siteId && item.organization_id === scope.organizationId);
+    if (!site) return notFound("사업장");
+    return site.name.trim() || "사업장";
   }
 
   async function guard(userId: string, scope: Scope): Promise<void> {
@@ -542,19 +549,22 @@ export function createLedgerService(deps: LedgerServiceDeps) {
 
     async startWorkspace(userId: string, companyName: string, siteName: string) {
       const site = workspaceName(siteName);
+      const company = workspaceName(companyName, 100);
       let current = await this.context(userId);
-      if (current.organizations.some(org => org.sites.length)) return current;
-      const writer = workspaceWriter();
       if (!current.organizations.length) {
-        await writer.createOrganization(userId, workspaceName(companyName));
+        await workspaceWriter().createOrganization(userId, company);
         current = await this.context(userId);
       }
-      const org = current.organizations[0];
-      if (org && !current.organizations.some(item => item.sites.length)) {
-        await writer.createSite(org.id, site);
+      const org = current.organizations.find(item => item.sites.length) ?? current.organizations[0];
+      if (org && org.name === company && !org.sites.length) {
+        await workspaceWriter().createSite(org.id, site);
         current = await this.context(userId);
       }
-      if (!current.organizations.some(item => item.sites.length)) {
+      const saved = current.organizations.find(item => item.sites.length) ?? current.organizations[0];
+      if (saved && (saved.name !== company || (saved.sites.length && saved.sites[0].name !== site))) {
+        throw new LedgerServiceError(409, "WORKSPACE_CHANGED", "이미 저장된 이름이 입력한 이름과 달라요. 저장된 회사와 사업장을 확인해 주세요.");
+      }
+      if (!saved?.sites.length) {
         throw new LedgerServiceError(409, "WORKSPACE_UNAVAILABLE", "사업장을 열지 못했어요. 다시 시도해 주세요.");
       }
       return current;
@@ -1494,7 +1504,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const keyOf = new Map(scales.map((s) => [s.id, s.scale_key]));
       const v0Rows = rows.map((r) => ledgerRowToV0Row(r, fieldsOf(r), r.scale_id ? (keyOf.get(r.scale_id) ?? null) : null));
       const confirmed = cycle.status === "confirmed";
-      const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
+      const site = await currentSiteName(scope);
       const spec = buildV0WorkbookSpec(
         { siteName: site, cycle: cycle.cycle_label, basisAt: today(), status: confirmed ? { label: "확정", version: cycle.revision_no } : { label: "초안" } },
         v0Rows
@@ -1555,7 +1565,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         const keyOf = new Map(scaleRows.map((s) => [s.id, s.scale_key]));
         return list.map((r) => ledgerRowToV0Row(r, fieldsOf(r), r.scale_id ? (keyOf.get(r.scale_id) ?? null) : null));
       };
-      const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
+      const site = await currentSiteName(scope);
       // 엑셀 「번호」는 두 회차가 다 기본 서식일 때만(전 회차 없으면 이번만) — 올린 서식이 섞이면 원본 번호·ID 와 섞여 「번호」 열에 ID 가 찍힌다(PR C2 비평 2). 전파본은 번호를 안 쓴다
       const standard = !broadcast && bindings.length === 0 && (!prev || prevBindings.length === 0);
       const numbered = { current: standard, prior: standard && Boolean(prev) };
@@ -1620,7 +1630,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         const keyOf = new Map(scaleRows.map((s) => [s.id, s.scale_key]));
         return list.map((r) => ledgerRowToV0Row(r, fieldsOf(r), r.scale_id ? (keyOf.get(r.scale_id) ?? null) : null));
       };
-      const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
+      const site = await currentSiteName(scope);
       const head = meetingHead(cycle, "pre", site);
       const cardRows = toV0(rows, scales);
       const riskByKey = new Map<string, { id: string; task: string; hazard: string }>();
@@ -1698,7 +1708,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         const keyOf = new Map(scaleRows.map((s) => [s.id, s.scale_key]));
         return list.map((r) => ledgerRowToV0Row(r, fieldsOf(r), r.scale_id ? (keyOf.get(r.scale_id) ?? null) : null));
       };
-      const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
+      const site = await currentSiteName(scope);
       const head = meetingHead(cycle, "pre", site);
       const grouped = buildTbmSnapshot({ site, workDate: educationDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales) });
       const hazards = grouped.tasks.flatMap((t) => t.hazards);

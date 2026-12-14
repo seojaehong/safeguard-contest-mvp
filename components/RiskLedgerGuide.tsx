@@ -1,22 +1,21 @@
 import { RISK_LEDGER_FAQ } from "@/lib/risk-ledger-faq";
 import styles from "./RiskLedgerGuide.module.css";
 
-const FAQ_JSON_LD = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  mainEntity: RISK_LEDGER_FAQ.map((item) => ({
-    "@type": "Question",
-    name: item.q,
-    acceptedAnswer: { "@type": "Answer", text: item.a }
-  }))
-};
-
 export function RiskLedgerGuide() {
+  const FAQ_JSON_LD = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: RISK_LEDGER_FAQ.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: { "@type": "Answer", text: item.a }
+    }))
+  };
   return (
     <section className={styles.guide} aria-labelledby="risk-ledger-guide-title">
       <h2 id="risk-ledger-guide-title" className={styles.title}>SafeClaw 위험성평가표로 할 수 있는 일</h2>
       <ul className={styles.list}>
-        <li>로그인 없이 견본을 체험하고 업종별 제안본 보기</li>
+        <li>로그인 없이 견본 평가표 살펴보기</li>
         <li>로그인 후 내 엑셀을 점검하고 저장·내려받기</li>
         <li>평가표를 회차별로 확정해 기록 남기기</li>
         <li>회의 자료·전파본·교육 자료로 근로자 참여와 공유 기록 남기기</li>

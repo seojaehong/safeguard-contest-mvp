@@ -74,12 +74,14 @@ const nextConfig = {
     );
     return config;
   },
+  async rewrites() {
+    return [{ source: "/ops", destination: "/ops/api" }];
+  },
   async redirects() {
     const retired = [
       "/home",
       "/evidence",
       "/search",
-      "/workspace",
       "/documents",
       "/archive",
       "/dispatch",
@@ -99,9 +101,6 @@ const nextConfig = {
       "/preview",
       "/prototype",
       "/evidence-file",
-      "/tools/leave",
-      "/tools/leave/advanced",
-      "/tools/leave/settlement",
       "/tools/video-check",
       "/advanced",
       "/law/:id",
@@ -128,6 +127,10 @@ const nextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" }
         ]
+      },
+      {
+        source: "/share/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }]
       },
       {
         // Static assets — long-lived cache

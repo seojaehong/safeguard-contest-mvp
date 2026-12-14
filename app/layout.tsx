@@ -23,11 +23,11 @@ function currentBuildSha(): string | null {
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.safeclaw.kr"),
-  title: "SafeClaw | 안전 문서팩 생성",
-  description: "작업 전 현장 설명을 위험성평가, TBM, 안전교육일지, 현장 공유 메시지로 정리하는 안전 문서팩 서비스",
+  title: "SafeClaw | 위험성평가표 만들기·점검",
+  description: "사업장에서 위험성평가표를 만들고 점검하며 근로자 참여와 결과 공유 기록을 남깁니다.",
   openGraph: {
-    title: "SafeClaw | 안전 문서팩 생성",
-    description: "작업 전 현장 설명을 위험성평가, TBM, 안전교육일지, 현장 공유 메시지로 정리하는 안전 문서팩 서비스",
+    title: "SafeClaw | 위험성평가표 만들기·점검",
+    description: "사업장에서 위험성평가표를 만들고 점검하며 근로자 참여와 결과 공유 기록을 남깁니다.",
     url: "https://www.safeclaw.kr",
     siteName: "SafeClaw",
     locale: "ko_KR",

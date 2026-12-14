@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import styles from "./LaunchShell.module.css";
@@ -9,12 +10,12 @@ export function LaunchHeader({ assessmentHref = LAUNCH_HOME }: { assessmentHref?
   return (
     <header className="site-header">
       <div className="landing-container header-inner">
-        <a className="brand-link" href="/" aria-label="SafeClaw 홈">
+        <Link prefetch={false} className="brand-link" href="/" aria-label="SafeClaw 홈">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="brand-wordmark" src="/brand/Wordmark.svg" alt="safeclaw" width={210} height={42} />
-        </a>
+        </Link>
         <nav className="site-nav" aria-label="SafeClaw 메뉴">
-          <a className="nav-link" href={assessmentHref}>위험성평가표</a>
+          <Link prefetch={false} className="nav-link" href={assessmentHref}>위험성평가표</Link>
           <PublicHomeAccountLink assessmentHref={assessmentHref} />
         </nav>
       </div>
@@ -30,16 +31,16 @@ export function LaunchFooter({ assessmentHref = LAUNCH_HOME }: { assessmentHref?
           <div className="footer-brand">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="footer-wordmark" src="/brand/Wordmark.svg" alt="safeclaw" width={180} height={36} />
-            <p className="footer-tagline">현장관리자를 위한 산업안전 문서 작업공간</p>
+            <p className="footer-tagline">사업장에서 함께 만드는 위험성평가표</p>
           </div>
           <nav className="footer-nav" aria-label="푸터 메뉴">
-            <a className="footer-link" href={assessmentHref}>위험성평가표</a>
-            <a className="footer-link" href="/about">SafeClaw 소개</a>
-            <a className="footer-link" href="/trust">신뢰 기준</a>
+            <Link prefetch={false} className="footer-link" href={assessmentHref}>위험성평가표</Link>
+            <Link prefetch={false} className="footer-link" href="/about">SafeClaw 소개</Link>
+            <Link prefetch={false} className="footer-link" href="/trust">신뢰 기준</Link>
           </nav>
         </div>
         <div className="footer-meta">
-          <p>서비스와 개인정보 문의는 <a href="/privacy">개인정보 처리방침</a>에 적힌 연락처로 보내 주세요.</p>
+          <p>서비스와 개인정보 문의는 <Link prefetch={false} href="/privacy">개인정보 처리방침</Link>에 적힌 연락처로 보내 주세요.</p>
           <p>© {new Date().getFullYear()} safeclaw · 안전 문서는 사람의 검토를 전제로 합니다.</p>
         </div>
       </div>
@@ -57,9 +58,9 @@ export function LaunchShell(props: {
   const width = props.width ?? "wide";
   return (
     <>
-      <div className="public-home"><LaunchHeader /></div>
+      <div className="public-home"><a className="skip-link" href="#main">본문으로 바로가기</a><LaunchHeader /></div>
       <div className={styles.launch}>
-        <main className={width === "narrow" ? styles.mainNarrow : styles.mainWide}>
+        <main id="main" tabIndex={-1} className={width === "narrow" ? styles.mainNarrow : styles.mainWide}>
           {props.title ? (
             <div className={styles.intro}>
               <h1>{props.title}</h1>

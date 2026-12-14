@@ -2,6 +2,10 @@ User-agent: *
 Allow: /
 
 Disallow: /ops/
+Disallow: /ops$
+Disallow: /account
+Disallow: /auth/callback
+Disallow: /share/
 Disallow: /dryrun
 Disallow: /system/api
 Disallow: /home
@@ -26,9 +30,6 @@ Disallow: /ask
 Disallow: /preview
 Disallow: /prototype
 Disallow: /evidence-file
-Disallow: /tools/leave
-Disallow: /tools/leave/advanced
-Disallow: /tools/leave/settlement
 Disallow: /tools/video-check
 Disallow: /advanced
 Disallow: /law

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { SignOutButton } from "./PublicHomeAccountLink";
-import { subscribeToPublicHomeAccount } from "@/lib/public-home-account";
+import { isSigningOut, subscribeToPublicHomeAccount } from "@/lib/public-home-account";
 import { ApiError, call, type Org } from "@/lib/risk-v0/ledger-client";
 import styles from "./LaunchShell.module.css";
 
@@ -34,12 +34,12 @@ function SiteForm({ organizationId, site }: { organizationId: string; site: Org[
     }
   }}>
     <label>사업장 이름
-      <input required maxLength={100} disabled={busy} value={draft} onChange={event => {
+      <input aria-label={`${name} 사업장 이름`} required maxLength={60} disabled={busy} value={draft} onChange={event => {
         setDraft(event.target.value);
         setNotice("");
       }} />
     </label>
-    <button disabled={busy || !draft.trim() || draft.trim() === name}>저장</button>
+    <button aria-label={`${name} 이름 저장`} disabled={busy || !draft.trim() || draft.trim() === name}>저장</button>
     {notice && <p role="status">{notice}</p>}
   </form>;
 }
@@ -47,8 +47,10 @@ function SiteForm({ organizationId, site }: { organizationId: string; site: Org[
 function MemberAccount({ user }: { user: User }) {
   const [orgs, setOrgs] = useState<Org[] | null>(null);
   const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
+    setError(false);
     void call<{ organizations: Org[] }>("GET", "context").then(result => {
       if (active) setOrgs(result.organizations);
     }).catch(reason => {
@@ -57,7 +59,7 @@ function MemberAccount({ user }: { user: User }) {
       setError(true);
     });
     return () => { active = false; };
-  }, []);
+  }, [attempt]);
   const provider = user.app_metadata.provider;
   const method = provider === "kakao" ? "카카오" : provider === "google" ? "구글" : provider === "email" ? "이메일 링크" : "확인할 수 없어요";
   return <div className={styles.account}>
@@ -69,7 +71,7 @@ function MemberAccount({ user }: { user: User }) {
     </section>
     <section>
       <h2>내 사업장</h2>
-      {error ? <p role="alert">사업장을 불러오지 못했어요. 새로고침해 주세요.</p>
+      {error ? <div role="alert">사업장을 불러오지 못했어요. <button onClick={() => setAttempt(attempt + 1)}>다시 시도</button></div>
         : !orgs ? <p>불러오고 있어요.</p>
         : orgs.some(org => org.sites.length) ? orgs.filter(org => org.sites.length).map(org =>
           <div key={org.id}><strong>{org.name}</strong>
@@ -89,7 +91,7 @@ export function AccountPanel() {
   const [user, setUser] = useState<User | null>(null);
   useEffect(() => subscribeToPublicHomeAccount(account => {
     setUser(account);
-    if (!account) requireLogin();
+    if (!account && !isSigningOut()) requireLogin();
   }), []);
   return user ? <MemberAccount key={user.id} user={user} /> : <p>로그인을 확인하고 있어요.</p>;
 }

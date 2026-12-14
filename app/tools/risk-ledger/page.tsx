@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 
+import { guestAccessText } from "@/lib/risk-ledger-faq";
 import { LaunchShell } from "@/components/LaunchShell";
 import { RiskLedgerGuide } from "@/components/RiskLedgerGuide";
 import { industryOptions } from "@/lib/risk-v0/first-time/industry-options";
@@ -26,15 +27,15 @@ export const metadata: Metadata = {
   twitter: { card: "summary", title: "위험성평가표 만들기·점검 | SafeClaw", description: DESCRIPTION }
 };
 
-// 기능 플래그(SAFECLAW_RISK_LEDGER_ENABLED=true) 뒤 화면. 꺼져 있으면 경로가 없는 것과 같다.
+// 기능 플래그(SAFECLAW_RISK_LEDGER_ENABLED=true) 뒤 화면. 꺼져 있으면 기존 작성 화면으로 연결한다.
 export const dynamic = "force-dynamic";
 
 export default function RiskLedgerPage() {
-  if (!riskLedgerEnabled(process.env)) notFound();
+  if (!riskLedgerEnabled(process.env)) redirect("/?composer=1");
   return (
     <LaunchShell
-      title="위험성평가표를 처음 만들거나, 쓰던 표를 점검합니다."
-      description="견본과 업종별 제안본은 로그인 없이 볼 수 있습니다. 내 엑셀 점검·저장·내려받기는 로그인 후에 할 수 있습니다."
+      title="위험성평가표 만들기·점검"
+      description={guestAccessText()}
     >
       <RiskLedgerWorkspace guestEnabled={process.env.SAFECLAW_FIRST_TIME_GUEST === "true"} industries={process.env.SAFECLAW_FIRST_TIME_ALL_INDUSTRIES === "true" ? industryOptions : undefined} />
       <RiskLedgerGuide />

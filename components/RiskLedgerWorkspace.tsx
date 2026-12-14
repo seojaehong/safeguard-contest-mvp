@@ -14,6 +14,7 @@ import { rowLabel } from "@/lib/risk-v0/row-label";
 import { suggestScale, type ScaleBoundary, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import { READ_FAIL_NEXT, readFailReason } from "@/lib/risk-v0/usage-reasons";
 import { funnelClock, usageSessionId, type UsagePayload } from "@/lib/risk-v0/usage-client";
+import { subscribeToPublicHomeAccount } from "@/lib/public-home-account";
 import { ApiError, call, memberSession, type Org } from "@/lib/risk-v0/ledger-client";
 
 import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
@@ -153,7 +154,16 @@ const FORM_EXAMPLES = [
 
 const cellText = (value: unknown) => (value === null || value === undefined ? "" : String(value)).slice(0, 40);
 
-export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { industries?: IndustryOption[]; guestEnabled?: boolean } = {}) {
+type LedgerProps = { industries?: IndustryOption[]; guestEnabled?: boolean };
+
+export function RiskLedgerWorkspace(props: LedgerProps = {}) {
+  const [identity, setIdentity] = useState<string>();
+  useEffect(() => subscribeToPublicHomeAccount(user => setIdentity(user?.id ?? "guest")), []);
+  // Remount on account changes so pending requests cannot restore the previous user's screen.
+  return identity === undefined ? <p>로그인을 확인하고 있어요.</p> : <LedgerSession key={identity} {...props} />;
+}
+
+function LedgerSession({ industries, guestEnabled = false }: LedgerProps) {
   const [orgs, setOrgs] = useState<Org[] | null>(null);
   const [scope, setScope] = useState<{ organizationId: string; siteId: string } | null>(null);
   const [cycles, setCycles] = useState<Cycle[]>([]);
@@ -164,6 +174,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   // 서식을 못 읽었을 때 다음 할 일 — 올리기 칸 바로 아래에 둔다
   const [uploadNext, setUploadNext] = useState("");
+  const [setupNotice, setSetupNotice] = useState("");
   const [needsLogin, setNeedsLogin] = useState(false);
   const [registered, setRegistered] = useState<Registered | null>(null);
   const [decisions, setDecisions] = useState<SheetDecision[]>([]);
@@ -319,7 +330,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     if (org) setScope({ organizationId: org.id, siteId: org.sites[0].id });
   }
 
-  useEffect(() => {
+  function loadContext() {
     void run("context", async () => {
       // 로그인 전이면 견본 체험을 보인다(아래 needsLogin)
       const session = await memberSession();
@@ -334,7 +345,9 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
       const data = await call<{ organizations: Org[] }>("GET", "context");
       openContext(data.organizations);
     });
-  }, []);
+  }
+
+  useEffect(loadContext, []);
 
   useEffect(() => {
     if (!needsLogin) return;
@@ -822,8 +835,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     if (!scope || !cycleId) return;
     await run("standard-export", async () => {
       const requestedAt = Date.now();
-      const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
-      const data = await call<{ download: ExportDownload; artifact: { edition: string } }>("POST", "standard-exports", { ...scope, cycleId, siteName });
+      const data = await call<{ download: ExportDownload; artifact: { edition: string } }>("POST", "standard-exports", { ...scope, cycleId });
       sendUsage(scope, "export", { rowCount: assessments.length, cycleId });
       const startedDownload = openExport(setDownload, data.download, `기본 서식 · 위험 ${assessments.length}개 · ${data.artifact.edition}`, requestedAt);
       if (startedDownload) setLastExcel(`기본 서식 · ${issueTime(new Date().toISOString())}`);
@@ -851,8 +863,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     if (!scope || !cycleId) return;
     await run(`meeting-${kind}`, async () => {
       const requestedAt = Date.now();
-      const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
-      const data = await call<{ download: ExportDownload; artifact: { id: string; issued_at?: string }; slides?: unknown[]; overflowEstimates?: unknown[] }>("POST", "meeting-exports", { ...scope, cycleId, kind, siteName });
+      const data = await call<{ download: ExportDownload; artifact: { id: string; issued_at?: string }; slides?: unknown[]; overflowEstimates?: unknown[] }>("POST", "meeting-exports", { ...scope, cycleId, kind });
       const label = kind === "pre" ? "회의 전 검토안" : kind === "final" ? "회의 후 확정본" : "회의 결과 전파본";
       if (openExport(setMeetingDownload, data.download, label, requestedAt)) {
         remember(kind, { id: data.artifact.id, issuedAt: data.artifact.issued_at ?? new Date().toISOString(), fileName: data.download.fileName, date: kstToday() });
@@ -866,8 +877,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     if (!scope || !cycleId || !/^\d{4}-\d{2}-\d{2}$/.test(tbmDate)) return;
     await run("tbm", async () => {
       const requestedAt = Date.now();
-      const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
-      const data = await call<{ artifact: TbmCard; shownRisks: CardRisk[]; shownAssessmentIds: string[]; download: ExportDownload; slides: unknown[]; overflowEstimates: unknown[] }>("POST", "tbm-exports", { ...scope, cycleId, workDate: tbmDate, siteName });
+      const data = await call<{ artifact: TbmCard; shownRisks: CardRisk[]; shownAssessmentIds: string[]; download: ExportDownload; slides: unknown[]; overflowEstimates: unknown[] }>("POST", "tbm-exports", { ...scope, cycleId, workDate: tbmDate });
       setTbmCards((cards) => [data.artifact, ...cards]);
       if (openExport(setMeetingDownload, data.download, "작업 전 점검 자료", requestedAt)) {
         remember("tbm", { id: data.artifact.id, fileName: data.download.fileName, date: tbmDate, shownAssessmentIds: data.shownAssessmentIds ?? [], shownRisks: data.shownRisks });
@@ -880,8 +890,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     if (!scope || !cycleId || !/^\d{4}-\d{2}-\d{2}$/.test(educationDate)) return;
     await run("education", async () => {
       const requestedAt = Date.now();
-      const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
-      const data = await call<{ artifact: { id: string; issued_at?: string }; download: ExportDownload; slides: unknown[]; omitted: string[]; overflowEstimates: unknown[] }>("POST", "education-exports", { ...scope, cycleId, educationDate: educationDate, course: eduCourse, siteName });
+      const data = await call<{ artifact: { id: string; issued_at?: string }; download: ExportDownload; slides: unknown[]; omitted: string[]; overflowEstimates: unknown[] }>("POST", "education-exports", { ...scope, cycleId, educationDate: educationDate, course: eduCourse });
       if (openExport(setMeetingDownload, data.download, "교육 교안", requestedAt)) {
         remember("education", { id: data.artifact.id, issuedAt: data.artifact.issued_at ?? new Date().toISOString(), fileName: data.download.fileName, date: educationDate, course: eduCourse });
       }
@@ -893,7 +902,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     const steps = riskWorkflowSteps({ hasSource: false, hasRows: false, remaining: null, confirmed: false, downloadReady: false });
     const guestOpen = guestEnabled && entryChoice === "new";
     return <>
-      {guestOpen && <div className={styles.wrap}>
+      {guestOpen && <div data-guest-flow className={styles.wrap}>
         <RiskFirstTimeFlow guest industries={industries} busy={false} onExit={() => setEntryChoice(null)} />
       </div>}
       <div hidden={guestOpen} className={guestOpen ? undefined : `${styles.wrap} ${styles.workflow}`}>
@@ -904,7 +913,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
             <button type="button" aria-labelledby="risk-guest-new" aria-describedby="risk-guest-new-help" aria-pressed={guestEnabled ? entryChoice === "new" : undefined}
               onClick={() => { if (guestEnabled) setEntryChoice("new"); else loginCta.current?.focus(); }}>
               <strong id="risk-guest-new">처음 만들어요</strong>
-              <small id="risk-guest-new-help">업종을 고르면 우리 사업장에서 살펴볼 위험을 제안해요</small>
+              <small id="risk-guest-new-help">{industries ? "업종을" : "음식점 종류를"} 고르면 살펴볼 위험을 제안해요</small>
             </button>
             <button type="button" aria-labelledby="risk-guest-upload" aria-describedby="risk-guest-upload-help" onClick={() => window.location.assign(loginHref)}>
               <strong id="risk-guest-upload">쓰던 서식이 있어요</strong>
@@ -913,7 +922,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
           </div>
           <section className={styles.block}>
             <p id="risk-guest-login-notice" className={styles.notice}>
-              {guestEnabled ? "견본과 업종별 제안본은 로그인 없이 볼 수 있어요. 내 엑셀 점검·저장·내려받기는 로그인 후에 할 수 있어요."
+              {guestEnabled ? "로그인하면 고른 내용을 내 사업장에 저장할 수 있어요."
                 : industries ? "로그인하면 업종을 고르고 평가표 초안을 만들 수 있어요." : "로그인하면 음식점 종류를 고르고 바로 평가표 초안을 만들 수 있어요."}
             </p>
             <div className={styles.bar}><a ref={loginCta} data-testid="login-cta" aria-describedby="risk-guest-login-notice" href={loginHref} className={styles.download}>로그인</a></div>
@@ -924,20 +933,36 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     </>;
   }
   if (orgs === null) {
-    return <p className={styles.notice}>{message?.text ?? "불러오는 중입니다."}</p>;
+    return message ? <div className={styles.wrap}>
+      <p role="alert">{message.text}</p>
+      <div className={styles.bar}>
+        <button type="button" onClick={loadContext}>다시 시도</button>
+        <a href="/login?next=/tools/risk-ledger">로그인</a>
+      </div>
+    </div> : <p className={styles.notice}>불러오는 중입니다.</p>;
   }
   if (!scope) {
     let carryWaiting = false;
     try { carryWaiting = hasCarry(sessionStorage); } catch (error) { console.warn("Cannot check carry", error); }
-    return <form className={`${styles.wrap} ${styles.block} ${styles.setup}`} onSubmit={event => {
+    return <form key={orgs[0]?.id ?? "new"} className={`${styles.wrap} ${styles.block} ${styles.setup}`} onSubmit={event => {
       event.preventDefault();
       if (busy) return;
       const fields = new FormData(event.currentTarget);
       void run("setup", async () => {
-        const data = await call<{ organizations: Org[] }>("POST", "context", {
-          companyName: fields.get("companyName"), siteName: fields.get("siteName")
-        });
-        openContext(data.organizations);
+        try {
+          const data = await call<{ organizations: Org[] }>("POST", "context", {
+            companyName: fields.get("companyName"), siteName: fields.get("siteName")
+          });
+          openContext(data.organizations);
+        } catch (error) {
+          if (error instanceof ApiError && error.code === "WORKSPACE_CHANGED") {
+            const saved = await call<{ organizations: Org[] }>("GET", "context");
+            const existing = saved.organizations.find(org => org.sites.length);
+            if (existing) setSetupNotice(`이미 만들어진 ${existing.name} · ${existing.sites[0].name}을 열었어요. 사업장 이름은 내 계정에서 바꿀 수 있어요.`);
+            openContext(saved.organizations);
+          }
+          throw error;
+        }
       });
     }}>
       <h2 className={styles.startQuestion}>내 사업장 만들기</h2>
@@ -946,7 +971,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
         <input name="companyName" defaultValue={orgs[0]?.name || "우리 회사"} readOnly={Boolean(orgs.length)} maxLength={100} required />
       </label>
       <label className={styles.field}>사업장 이름
-        <input name="siteName" defaultValue="본사" maxLength={100} required />
+        <input name="siteName" defaultValue="본사" maxLength={60} required />
       </label>
       {message && <p role="alert">{message.text}</p>}
       <button type="submit" disabled={Boolean(busy)}>{busy ? "만드는 중이에요" : "시작하기"}</button>
@@ -1048,6 +1073,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
 
   return (
     <div className={styles.wrap} data-testid="risk-ledger" onClickCapture={() => clock.current.click()}>
+      {setupNotice && <p role="status">{setupNotice}</p>}
       {message ? <p className={message.tone === "error" ? styles.error : styles.ok} role="status">{message.text}</p> : null}
       {busy ? <p className={styles.notice}>{activeStep === "finish" ? "처리하고 있어요…" : "처리 중입니다…"}</p> : null}
       <div className={pickingFirstTime ? undefined : styles.workflow}>
@@ -1410,7 +1436,13 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
               return result;
             }} disabled={Boolean(busy)} /> : null}
             <RiskPhotoHazardPanel key={`${cycleId}:${confirmed}`} disabled={!cycle || confirmed || Boolean(busy)}
-              readAccessToken={async () => (await memberSession())?.access_token ?? null}
+              readAccessToken={async () => {
+                try { return (await memberSession())?.access_token ?? null; }
+                catch (error) {
+                  console.warn("Could not read photo analysis session", error);
+                  return null;
+                }
+              }}
               onView={(rowCount) => sendUsage(scope, "photo_suggest_view", { cycleId, rowCount })}
               onAdd={async (hazard) => {
                 if (!cycle || confirmed || busy) return false;

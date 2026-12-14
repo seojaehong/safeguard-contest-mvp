@@ -485,6 +485,7 @@ describe("product module shell", () => {
     // 261214 PR-A: 옛 화면 리다이렉트
     harness = await startIsolatedNextBrowserHarness({
       slug: "product-module-shell",
+      componentRoutes: routes,
       initialPath: "/home?theme=day",
       portSalt: 84,
       timeoutMs: 120_000

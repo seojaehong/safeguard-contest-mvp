@@ -627,16 +627,17 @@ export function createSupabaseAdminClient(): SupabaseClient<WorkspaceDatabase> |
 export async function getWorkspaceUser(
   client: SupabaseClient<WorkspaceDatabase>,
   headers: Headers,
-  requireMember = false
+  allowPublicMember = false
 ): Promise<WorkspaceUser | null> {
   const authorization = headers.get("authorization") || "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice("Bearer ".length).trim() : "";
   if (!token) return null;
 
   const { data, error } = await client.auth.getUser(token);
-  if (error || !data.user || (requireMember && data.user.is_anonymous)) return null;
+  if (error || !data.user || data.user.is_anonymous) return null;
 
-  return normalizeUser(data.user);
+  const user = normalizeUser(data.user);
+  return allowPublicMember || isInvitedAdmin(user) ? user : null;
 }
 
 function normalizeUser(user: User): WorkspaceUser {
@@ -651,6 +652,7 @@ export async function ensureWorkspaceContext(
   user: WorkspaceUser,
   input: { companyName?: string; siteName?: string; companyType?: string; region?: string }
 ): Promise<WorkspaceContext> {
+  if (!isInvitedAdmin(user)) throw new WorkspaceInviteRequiredError();
   const organizationName = input.companyName || "SafeClaw Pilot";
   const siteName = input.siteName || "기본 현장";
 
@@ -663,8 +665,6 @@ export async function ensureWorkspaceContext(
     .maybeSingle();
 
   if (organizationSelectError) throw organizationSelectError;
-  // 초대·승인제(결정 20): 조직이 없는 계정은 초대 명단에 있을 때만 새 작업공간을 만든다.
-  if (!existingOrganization && !isInvitedAdmin(user)) throw new WorkspaceInviteRequiredError();
 
   const organizationId = existingOrganization?.id || await insertOrganization(client, user.id, organizationName);
 

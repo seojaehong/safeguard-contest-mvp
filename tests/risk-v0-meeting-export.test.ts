@@ -97,7 +97,7 @@ describe("회의자료 PPT 내려받기(POST meeting-exports)", () => {
     const body = res.body as unknown as { download: { url: string }; artifact: { id: string; edition: string }; slides: unknown[] };
     const uploaded = JSON.parse(new TextDecoder().decode(ctx.mem.get(body.download.url))) as Uploaded;
     expect(uploaded.snapshot.kind).toBe("pre");
-    expect(uploaded.snapshot.site).toBe("합성 현장");
+    expect(uploaded.snapshot.site).toBe("합성 사업장 A");
     expect(uploaded.snapshot.cycle).toBe("2026-11 정기");
     expect(uploaded.snapshot.status).toEqual({ label: "초안" });
     expect(uploaded.snapshot.hazards.map((h) => h.situation).sort()).toEqual(["합성 넘어짐", "합성 부딪힘", "합성 추락"]);

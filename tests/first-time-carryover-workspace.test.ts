@@ -133,7 +133,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
 
   it("계정 메뉴는 키보드와 바깥 클릭으로 닫힌다", async () => {
     await open({ seed: false });
-    const toggle = button("worker");
+    const toggle = button("worker 계정 메뉴");
     await toggle.focus();
     await toggle.press("Enter");
     expect(await toggle.getAttribute("aria-expanded")).toBe("true");
@@ -166,7 +166,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
       expect(route.request().postDataJSON()).toEqual({ organizationId: "org", siteId: "site", siteName: "포장실" });
       return route.fulfill({ json: { name: "포장실" } });
     });
-    await button("저장").click();
+    await button("합성 현장 이름 저장").click();
     await page.getByText("사업장 이름을 저장했어요.").waitFor();
   });
 

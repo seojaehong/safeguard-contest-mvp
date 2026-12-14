@@ -1,7 +1,6 @@
 import type { User } from "@supabase/supabase-js";
 import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
 import { clearStoredSafeClawUserContent } from "@/lib/current-workpack";
-import { clearCarry } from "@/lib/risk-v0/first-time/carry";
 
 let browserClient: ReturnType<typeof createSafeClawBrowserSupabaseClient> | undefined;
 
@@ -12,28 +11,79 @@ export function getBrowserSupabaseClient() {
   return browserClient ??= createSafeClawBrowserSupabaseClient(url, key);
 }
 
+let signingOut = false;
+export function isSigningOut() { return signingOut; }
+
+let pendingSync = Promise.resolve();
+let lastToken: string | undefined;
+
+export function syncOperatorSession(token?: string) {
+  if (token && token === lastToken) return pendingSync;
+  lastToken = token;
+  pendingSync = pendingSync.then(async () => {
+    const response = await fetch("/api/operator-session", {
+      method: token ? "POST" : "DELETE",
+      headers: token ? { authorization: "Bearer " + token } : {},
+      signal: AbortSignal.timeout(8000),
+      keepalive: true
+    });
+    if (!response.ok) throw new Error("Operator session update failed");
+  }).catch(error => {
+    lastToken = undefined;
+    console.warn("Could not update operator session", error);
+  });
+  return pendingSync;
+}
+
+export function clearAccountData() {
+  for (const clear of [
+    () => clearStoredSafeClawUserContent(window.localStorage),
+    () => clearStoredSafeClawUserContent(window.sessionStorage)
+  ]) {
+    try {
+      if (clear().failedKeys.length) console.warn("Could not clear all work data");
+    } catch (error) { console.warn("Could not access browser storage", error); }
+  }
+}
+
 export function subscribeToPublicHomeAccount(onChange: (user: User | null) => void) {
   const client = getBrowserSupabaseClient();
   if (!client) {
     onChange(null);
     return;
   }
-  const { data } = client.auth.onAuthStateChange((_event, session) => {
-    onChange(session && !session.user.is_anonymous ? session.user : null);
+  let previous: string | undefined;
+  const { data } = client.auth.onAuthStateChange((event, session) => {
+    const user = session && !session.user.is_anonymous ? session.user : null;
+    if (typeof window !== "undefined") {
+      if (event === "SIGNED_OUT" || (previous && previous !== user?.id)) clearAccountData();
+      if (!signingOut && (session?.access_token || event === "SIGNED_OUT")) {
+        // Auth callbacks must not wait for a nested Supabase request.
+        void syncOperatorSession(user ? session?.access_token : undefined);
+      }
+    }
+    previous = user?.id;
+    onChange(user);
   });
   return () => data.subscription.unsubscribe();
 }
 
 export async function signOutAccount() {
   const client = getBrowserSupabaseClient();
-  if (!client) throw new Error("로그인 연결을 확인해 주세요.");
-  try { clearCarry(sessionStorage); } catch (error) { console.warn("Cannot clear carry", error); }
+  if (!client || signingOut) return;
+  signingOut = true;
+  clearAccountData();
+  const cleared = syncOperatorSession();
   try {
     const { error } = await client.auth.signOut();
     if (error) throw error;
+    await cleared;
+    window.location.replace("/");
+  } catch (error) {
+    await cleared;
+    signingOut = false;
+    throw error;
   } finally {
-    const cleanup = clearStoredSafeClawUserContent(window.localStorage);
-    if (cleanup.failedKeys.length) console.warn("Could not clear all local work data");
+    clearAccountData();
   }
-  window.location.replace("/");
 }

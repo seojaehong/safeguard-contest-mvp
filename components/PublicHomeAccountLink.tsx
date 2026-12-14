@@ -1,31 +1,44 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { LAUNCH_HOME } from "@/lib/launch-home";
 import { signOutAccount, subscribeToPublicHomeAccount } from "@/lib/public-home-account";
 
 export function SignOutButton() {
-  const [failed, setFailed] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
-  return <>
-    <button type="button" disabled={busy} onClick={async () => {
+  return <button type="button" ref={button} aria-disabled={busy} onClick={async () => {
+      if (busy) return;
+      window.dispatchEvent(new CustomEvent("account-logout", { detail: false }));
       setBusy(true);
       try {
         await signOutAccount();
       } catch (error) {
         console.error("Account sign out failed", error);
-        setFailed(true);
+        window.dispatchEvent(new CustomEvent("account-logout", { detail: true }));
+        button.current?.focus();
         setBusy(false);
       }
-    }}>로그아웃</button>
-    {failed && <p role="alert">로그아웃하지 못했어요. 다시 시도해 주세요.</p>}
-  </>;
+    }}>로그아웃</button>;
 }
 
 export function PublicHomeAccountLink({ assessmentHref }: { assessmentHref: typeof LAUNCH_HOME | "/?composer=1" }) {
   const [user, setUser] = useState<User | null>(null);
   const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const warning = failed && <p className="account-warning" role="alert">서버 로그아웃을 확인하지 못했습니다. 다시 시도해 주세요.</p>;
+  useEffect(() => {
+    const notify = (event: Event) => setFailed((event as CustomEvent<boolean>).detail);
+    window.addEventListener("account-logout", notify);
+    return () => window.removeEventListener("account-logout", notify);
+  }, []);
+  const pendingFocus = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (open) pendingFocus.current?.();
+    pendingFocus.current = null;
+  }, [open]);
   const root = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
 
@@ -48,8 +61,8 @@ export function PublicHomeAccountLink({ assessmentHref }: { assessmentHref: type
   }, [open]);
 
   if (!user) {
-    const loginHref = assessmentHref === LAUNCH_HOME ? "/login" : `/login?next=${encodeURIComponent(assessmentHref)}`;
-    return <a className="nav-link nav-link-login" href={loginHref}>로그인</a>;
+    const loginHref = assessmentHref === LAUNCH_HOME ? "/login" : `/login?next=${encodeURIComponent(assessmentHref)}` as const;
+    return <><Link prefetch={false} className="nav-link nav-link-login" href={loginHref}>로그인</Link>{warning}</>;
   }
 
   const label = [user.user_metadata?.full_name, user.user_metadata?.name, user.email?.split("@")[0]]
@@ -70,17 +83,18 @@ export function PublicHomeAccountLink({ assessmentHref }: { assessmentHref: type
         items.at(index < 0 ? (direction > 0 ? 0 : -1) : (index + direction) % items.length)?.focus();
       };
       if (open) moveFocus();
-      else requestAnimationFrame(moveFocus);
+      else pendingFocus.current = moveFocus;
     }
   }}>
     <button className="nav-link nav-link-login nav-link-account" ref={toggle} type="button"
-      aria-expanded={open} aria-controls="account-links" onClick={() => setOpen(!open)}>
+      aria-label={`${label} 계정 메뉴`} aria-expanded={open} aria-controls="account-links" onClick={() => setOpen(!open)}>
       <span>{label}</span><span aria-hidden="true">▾</span>
     </button>
     <div id="account-links" className="account-links" hidden={!open}>
-      <a href="/tools/risk-ledger">내 평가표</a>
-      <a href="/account">내 계정</a>
+      <Link prefetch={false} href={assessmentHref}>내 평가표</Link>
+      <Link prefetch={false} href="/account">내 계정</Link>
       <SignOutButton />
     </div>
+    {warning}
   </div>;
 }

@@ -264,6 +264,7 @@ describe("module shell design regression", () => {
     harness = await startIsolatedNextBrowserHarness({
       environment: { SAFECLAW_WORKSPACE_FULL_PACK: "true" },
       slug: "module-shell-design",
+      componentRoutes: warmRoutes,
       initialPath: "/documents",
       portSalt: 3233
     });

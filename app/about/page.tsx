@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 
+import { guestPreviewText } from "@/lib/risk-ledger-faq";
 import { LaunchHeader, LaunchFooter } from "@/components/LaunchShell";
 
 // 261213 — 누가 만들었는지 검색엔진·AI 검색이 알 수 있게 소개 화면을 둔다.
 // 사업자 등록 전이라 운영 주체 표기는 처리방침과 같이 「SafeClaw」로 둔다(261127 결정).
-// 서비스 문구 규칙: AGENTS.md·PRD v1.1 금지어를 따른다.
+// The operator biography follows the specific exception in AGENTS.md.
+export const dynamic = "force-dynamic";
 
 const DESCRIPTION =
-  "SafeClaw는 사업장에서 쓰던 위험성평가표를 점검하고 근로자 참여와 결과 공유 기록을 남길 수 있는 도구예요.";
+  "SafeClaw는 사업장에서 쓰던 위험성평가표를 점검하고 근로자 참여와 결과 공유 기록을 남길 수 있는 도구입니다.";
 
 export const metadata: Metadata = {
   title: "SafeClaw 소개",
@@ -38,8 +40,9 @@ const ORGANIZATION_JSON_LD = {
 export default function AboutPage() {
   return (
     <div className="public-home">
+      <a className="skip-link" href="#main">본문으로 바로가기</a>
       <LaunchHeader />
-      <main>
+      <main id="main" tabIndex={-1}>
         <section className="landing-hero">
           <div className="landing-container hero-copy">
             <p className="hero-tag">만든 사람과 서비스</p>
@@ -53,11 +56,11 @@ export default function AboutPage() {
           <div className="features-grid">
             <article className="feature-card">
               <h3 className="feature-title">처음 만드는 평가표</h3>
-              <p className="feature-body">로그인 없이 견본을 체험하거나 업종에 맞는 제안본을 살펴볼 수 있어요.</p>
+              <p className="feature-body">{guestPreviewText()}</p>
             </article>
             <article className="feature-card">
               <h3 className="feature-title">우리 사업장의 평가표</h3>
-              <p className="feature-body">내 엑셀 점검·저장·내려받기는 로그인 후에 할 수 있어요. 평가표를 회차별로 확정해 기록을 남겨요.</p>
+              <p className="feature-body">내 엑셀 점검·저장·내려받기는 로그인 후에 할 수 있습니다. 평가표를 회차별로 확정해 기록을 남깁니다.</p>
             </article>
           </div>
         </section>
@@ -65,7 +68,7 @@ export default function AboutPage() {
           <div className="landing-container faq-layout">
             <h2 className="section-heading" id="about-who">만든 사람</h2>
             <div>
-              <p className="hero-desc">서재홍 노무사가 2012년부터 사업장에서 노동·안전 실무를 하며 만들었어요. 엑셀에만 남아 있던 위험성평가 결과를 현장에서 함께 살펴보고 공유할 수 있도록 돕고 싶었어요.</p>
+              <p className="hero-desc">서재홍 노무사가 2012년부터 사업장에서 노동·안전 실무를 하며 만들었습니다. 엑셀에만 남아 있던 위험성평가 결과를 현장에서 함께 살펴보고 공유할 수 있도록 돕고 싶었습니다.</p>
               <ul className="flow-list">
                 <li className="flow-step">숭실대학교 안전융합대학원 안전환경융합공학과 석사(2024년 2월)</li>
                 <li className="flow-step">제5회 고용노동 공공데이터·인공지능 활용 공모전 장려상(2026년 7월, 고용노동부)</li>

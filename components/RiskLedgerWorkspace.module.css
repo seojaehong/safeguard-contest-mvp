@@ -1226,5 +1226,5 @@
 .finishSheet table { width: 100%; }
 .finishConflict { width: 100%; padding-block: 8px; }
 
-.wrap.setup button { text-align: center; background: var(--sign-blue-hover); }
+.wrap.setup button { justify-content: center; background: var(--sign-blue-hover); }
 .wrap.setup { max-width: 480px; margin-inline: auto; gap: var(--space-4); }

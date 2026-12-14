@@ -19,17 +19,20 @@ vi.mock("next/headers", () => ({ headers: async () => auth }));
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 it("모든 앱 화면을 분류하고 옛 주소만 307로 돌린다", async () => {
-  const kept = ["/", "/tools/risk-ledger", "/privacy", "/trust", "/account", "/login", "/about", "/auth/callback", "/share/:sessionId", "/ops/api", "/dryrun"];
+  vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "true");
+  const kept = ["/", "/tools/leave", "/tools/leave/advanced", "/tools/leave/settlement", "/tools/risk-ledger", "/privacy", "/trust", "/account", "/login", "/about", "/auth/callback", "/share/:sessionId", "/ops/api", "/dryrun"];
   const pages = readdirSync("app", { recursive: true, encoding: "utf8" })
     .map(path => path.replaceAll("\\", "/")).filter(path => /(^|\/)page\.tsx$/.test(path))
     .map(path => "/" + path.replace(/\/?page\.tsx$/, "").replace(/\[(\w+)\]/g, ":$1"));
   const retired = pages.filter(path => !kept.includes(path));
   expect(pages.filter(path => kept.includes(path)).sort()).toEqual(kept.sort());
+  expect(await nextConfig.rewrites()).toContainEqual({ source: "/ops", destination: "/ops/api" });
   const rules = await nextConfig.redirects();
   expect(rules.filter(rule => rule.destination === "/tools/risk-ledger").map(rule => rule.source).sort())
-    .toEqual([...retired, "/advanced", "/system/settings", "/docs", "/docs/:id"].sort());
+    .toEqual([...retired.filter(path => path !== "/workspace"), "/advanced", "/system/settings", "/docs", "/docs/:id"].sort());
   expect(rules.every(rule => rule.permanent === false)).toBe(true);
   const robots = readFileSync("public/robots.txt", "utf8");
+  expect(robots).not.toContain("/tools/leave");
   for (const route of [...retired, "/advanced", "/ops/", "/dryrun"]) expect(robots).toContain("Disallow: " + route.split("/:")[0]);
   expect(readFileSync("app/not-found.tsx", "utf8")).not.toContain('href="/search"');
   expect(metadata.robots).toEqual({ index: false, follow: false });
@@ -52,11 +55,14 @@ it("운영자 본인만 운영 화면 자료를 읽는다", async () => {
 it("공개 문구는 로그인 조건과 시행일을 명시하고 이월을 약속하지 않는다", async () => {
   vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "true");
   const about = renderToStaticMarkup(About());
-  expect(about).toContain("서재홍 노무사가");
+  expect(about.match(/노무사/g)).toHaveLength(1);
+  expect(about).toContain("서재홍 노무사가 2012년부터");
+  expect(readFileSync("AGENTS.md", "utf8")).toContain("소개 화면 운영자 경력 문장은 예외(261214 재홍님 지시)");
   expect(about).toContain("안전환경융합공학과 석사(2024년 2월)");
   expect(about).toContain('"@type":"Organization"');
   for (const text of [about, renderToStaticMarkup(await Home({ searchParams: Promise.resolve({}) })), renderToStaticMarkup(Tool()), readFileSync("public/llms.txt", "utf8")]) {
     expect(text).toContain("내 엑셀 점검·저장·내려받기는 로그인 후");
+    expect(text.replace("서재홍 노무사가 2012년부터", "")).not.toContain("노무사");
     expect(text).not.toMatch(/빠진|다음\s*회차|적중률|확률/);
     for (const sentence of text.match(/과태료[^.<]*/g) ?? []) expect(sentence).toMatch(/50명 이상.*2027년 1월 1일.*50명 미만.*2028년 1월 1일/);
   }
@@ -73,6 +79,7 @@ it("별도 요청끼리 기본키가 겹쳐도 본인 조직과 사업장만 한
   const mem = memoryRiskFileStore("http://127.0.0.1:9");
   vi.stubEnv("SUPABASE_URL", "https://fixture.invalid");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "fixture");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "synthetic-test");
   let conflicts = 0;
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     expect(new Headers(init.headers).get("authorization")).toBe("Bearer fixture");
@@ -102,7 +109,7 @@ it("별도 요청끼리 기본키가 겹쳐도 본인 조직과 사업장만 한
   expect(conflicts).toBe(2);
   expect(orgs[1].owner_id).toBe(userId);
   expect(sites[1].organization_id).toBe(orgs[1].id);
-  expect((await request(otherId, "POST", input)).body.organizations).toEqual([{ id: otherOrg.id, name: "기존", sites: [{ id: otherSite.id, name: "기존 현장" }] }]);
+  expect((await request(otherId, "POST", { ...input, companyName: otherOrg.name, siteName: otherSite.name })).body.organizations).toEqual([{ id: otherOrg.id, name: "기존", sites: [{ id: otherSite.id, name: "기존 현장" }] }]);
   expect((await request(userId, "PATCH", input)).status).toBe(403);
   expect((await request(userId, "PATCH", { ...input, siteId: sites[1].id, organizationId: orgs[1].id, siteName: "지점" })).status).toBe(200);
   expect(sites[1].name).toBe("지점");
@@ -112,10 +119,218 @@ it("별도 요청끼리 기본키가 겹쳐도 본인 조직과 사업장만 한
 
   const partial = { id: randomUUID(), name: "기존 회사", owner_id: randomUUID() };
   orgs.push(partial);
-  const recovered = await request(partial.owner_id, "POST", input);
+  const recovered = await request(partial.owner_id, "POST", { ...input, companyName: partial.name });
   expect(recovered.body.organizations).toEqual([{ id: partial.id, name: partial.name, sites: [{ id: sites[2].id, name: "본사" }] }]);
   expect(orgs).toHaveLength(3);
   expect(sites[2].organization_id).toBe(partial.id);
-  expect(await request(partial.owner_id, "POST", { ...input, siteName: "다른 이름" })).toEqual(recovered);
+  expect(await request(partial.owner_id, "POST", { ...input, siteName: "다른 이름" })).toMatchObject({ status: 409, body: { code: "WORKSPACE_CHANGED" } });
   expect(sites).toHaveLength(3);
+});
+
+const source = (path: string) => readFileSync(path, "utf8");
+
+it("keeps composer submissions and search reachable when ledger is off", async () => {
+  vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "false");
+  expect((await nextConfig.redirects()).some(rule => rule.source === "/workspace")).toBe(false);
+  await expect(Home({ searchParams: Promise.resolve({ q: "A&B" }) })).rejects.toMatchObject({
+    digest: expect.stringContaining(";/workspace?q=A%26B;")
+  });
+  expect(source("components/PublicHomeAccountLink.tsx")).toContain("href={assessmentHref}");
+});
+
+it.each([
+  ["false", "false", "견본은 로그인 없이"],
+  ["false", "true", "견본은 로그인 없이"],
+  ["true", "false", "견본과 음식점 제안본은 로그인 없이"],
+  ["true", "true", "견본과 업종별 제안본은 로그인 없이"]
+])("guest promise matches guest %s and industries %s", async (guest, all, promise) => {
+  vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "true");
+  vi.stubEnv("SAFECLAW_FIRST_TIME_GUEST", guest);
+  vi.stubEnv("SAFECLAW_FIRST_TIME_ALL_INDUSTRIES", all);
+  for (const html of [renderToStaticMarkup(await Home({ searchParams: Promise.resolve({}) })), renderToStaticMarkup(About()), renderToStaticMarkup(Tool())]) {
+    expect(html.includes(promise)).toBe(true);
+    if (guest !== "true" || all !== "true") expect(html.includes("업종별 제안본은 로그인 없이")).toBe(false);
+  }
+  expect(source("public/llms.txt")).not.toMatch(/로그인 없이[^.]*제안본/);
+});
+
+it("uses the operator cookie only with a verified operator, never with an anonymous or ordinary session", async () => {
+  vi.stubEnv("SUPABASE_URL", "https://fixture.invalid");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "fixture");
+  vi.stubEnv("SAFECLAW_PLATFORM_OPERATOR_USER_IDS", "operator");
+  let id = "operator";
+  let anonymous = false;
+  vi.stubGlobal("fetch", async () => Response.json({ id, is_anonymous: anonymous }));
+  auth.delete("authorization");
+  auth.set("cookie", "safeclaw-operator=fixture");
+  try {
+    await expect(requirePlatformOperator()).resolves.toBeUndefined();
+    anonymous = true;
+    await expect(requirePlatformOperator()).rejects.toMatchObject({ digest: expect.stringContaining("404") });
+    anonymous = false;
+    id = "member";
+    await expect(requirePlatformOperator()).rejects.toMatchObject({ digest: expect.stringContaining("404") });
+    auth.delete("cookie");
+    id = "operator";
+    await expect(requirePlatformOperator()).rejects.toMatchObject({ digest: expect.stringContaining("404") });
+  } finally {
+    auth.delete("cookie");
+    auth.set("authorization", "Bearer fixture");
+  }
+});
+
+it("separates public ledger, legacy reads and broker access", async () => {
+  const { getWorkspaceUser } = await import("@/lib/supabase-admin");
+  const { authenticateBrokerWorkspaceUser } = await import("@/lib/openclaw-broker-auth");
+  const user = { id: "member", email: "member@example.test", is_anonymous: false };
+  const client = { auth: { getUser: async () => ({ data: { user }, error: null }) } };
+  vi.stubEnv("SAFECLAW_ADMIN_INVITED_EMAILS", "");
+  vi.stubEnv("SAFECLAW_PLATFORM_OPERATOR_USER_IDS", "");
+  expect(await getWorkspaceUser(client as never, auth, true)).toMatchObject({ id: user.id });
+  expect(await getWorkspaceUser(client as never, auth)).toBeNull();
+  await expect(authenticateBrokerWorkspaceUser(client, auth)).rejects.toMatchObject({ code: "SITE_FORBIDDEN" });
+  vi.stubEnv("SAFECLAW_ADMIN_INVITED_EMAILS", user.email);
+  expect(await getWorkspaceUser(client as never, auth)).toMatchObject({ id: user.id });
+  expect(await authenticateBrokerWorkspaceUser(client, auth)).toMatchObject({ id: user.id });
+  user.is_anonymous = true;
+  expect(await getWorkspaceUser(client as never, auth, true)).toBeNull();
+  expect(await getWorkspaceUser(client as never, auth)).toBeNull();
+  expect(await authenticateBrokerWorkspaceUser(client, auth)).toBeNull();
+});
+
+it("clears session and local ledger records without clearing unrelated preferences", async () => {
+  const { clearStoredSafeClawUserContent } = await import("@/lib/current-workpack");
+  const keys = ["safeclaw:finish:u:o:s:c", "safeclaw-risk-first-remaining:c", "safeclaw-risk-usage-session", "safeclaw:first-time-carry", "theme"];
+  clearStoredSafeClawUserContent({ get length() { return keys.length; }, key: i => keys[i], removeItem: key => { if (keys.includes(key)) keys.splice(keys.indexOf(key), 1); } });
+  expect(keys).toEqual(["theme"]);
+});
+
+it("reports partial creation and mismatched concurrent requests, and enforces the export length", async () => {
+  const id = randomUUID();
+  const orgs: { id: string; owner_id: string; name: string }[] = [];
+  const sites: { id: string; organization_id: string; name: string }[] = [];
+  const ledger = memoryLedger(orgs, sites);
+  const mem = memoryRiskFileStore("http://127.0.0.1:9");
+  const workspace = {
+    async createOrganization(owner_id: string, name: string) { orgs.push({ id: randomUUID(), owner_id, name }); },
+    createSite: vi.fn(async (organization_id: string, name: string) => { sites.push({ id: randomUUID(), organization_id, name }); }),
+    renameSite: vi.fn()
+  };
+  const svc = createLedgerService({ store: ledger.store, files: mem.store, runJob: fakeWorker(mem, []), scopeReader: ledger.reader, workspace, newId: randomUUID });
+  workspace.createSite.mockRejectedValueOnce(new Error("offline"));
+  await expect(svc.startWorkspace(id, "First", "본사")).rejects.toThrow("offline");
+  await expect(svc.startWorkspace(id, "Second", "본사")).rejects.toMatchObject({ code: "WORKSPACE_CHANGED" });
+  expect(sites).toHaveLength(0);
+  await expect(svc.startWorkspace(id, "First", "가".repeat(61))).rejects.toMatchObject({ code: "BAD_INPUT" });
+  await svc.startWorkspace(id, "First", "가".repeat(60));
+  await expect(svc.startWorkspace(id, "First", "공장")).rejects.toMatchObject({ code: "WORKSPACE_CHANGED" });
+  await expect(svc.renameSite(id, { organizationId: orgs[0].id, siteId: sites[0].id }, "가".repeat(61))).rejects.toMatchObject({ code: "BAD_INPUT" });
+  expect(sites).toHaveLength(1);
+});
+
+it("uses current site names for all four exports", () => {
+  expect(source("lib/risk-v0/ledger-service.ts").match(/await currentSiteName\(scope\)/g)).toHaveLength(4);
+});
+
+it("keeps creation identifiers server keyed", () => {
+  expect(source("lib/risk-v0/ledger-workspace.ts")).toContain("createHmac(");
+});
+
+it("offers recovery and respects anonymous sessions and return links", () => {
+  expect(source("components/RiskLedgerWorkspace.tsx")).toContain("다시 시도");
+  expect(source("components/AccountPanel.tsx")).toContain("다시 시도");
+  expect(source("components/AdminLoginPanel.tsx")).toContain("is_anonymous");
+  expect(source("components/AdminLoginPanel.tsx")).toContain("href={nextPath}");
+  expect(source("components/AuthCallbackClient.tsx")).toContain("/login?next=");
+});
+
+it("updates public account disclosure and launch headings", () => {
+  expect(source("app/privacy/page.tsx")).toMatch(/누구나 가입.*카카오·구글·이메일/);
+  expect(source("app/trust/page.tsx")).not.toMatch(/베타 참여|인터뷰|기상/);
+  for (const file of ["app/privacy/page.tsx", "app/trust/page.tsx", "app/tools/risk-ledger/page.tsx", "components/AdminLoginPanel.tsx", "components/AuthCallbackClient.tsx"]) {
+    expect(source(file)).not.toMatch(/title="[^"]+\."|<h1>[^<]+\.<\/h1>/);
+  }
+});
+
+it("keeps public navigation and private indexing rules consistent", async () => {
+  expect(source("public/llms.txt")).toContain("safeclaw.kr/trust");
+  for (const path of ["/share/", "/account", "/auth/callback"]) expect(source("public/robots.txt")).toContain("Disallow: " + path);
+  expect((await nextConfig.headers()).find(rule => rule.source === "/share/:path*")?.headers).toContainEqual({ key: "X-Robots-Tag", value: "noindex, nofollow" });
+  expect(source("app/share/[sessionId]/page.tsx")).not.toContain("/workspace");
+  expect(source("app/layout.tsx")).not.toContain("안전 문서팩 생성");
+  expect(source("app/not-found.tsx")).toContain("LaunchShell");
+  expect(source("components/LaunchShell.tsx")).not.toContain("문서 작업공간");
+});
+
+it("protects guest work and labels the account controls", () => {
+  expect(source("app/globals.css")).toContain("[data-guest-flow]");
+  expect(source("components/PublicHomeAccountLink.tsx")).toContain("계정 메뉴");
+  expect(source("components/AccountPanel.tsx")).toContain("aria-label");
+  expect(source("components/LaunchShell.tsx")).toContain("skip-link");
+  expect(source("app/about/page.tsx")).toContain('id="main"');
+  expect(source("components/RiskLedgerWorkspace.module.css")).toMatch(/\.wrap\.setup button[^}]*justify-content: center/);
+});
+
+it("synchronizes ledger sessions and coordinates account redirects", () => {
+  expect(source("components/RiskLedgerWorkspace.tsx")).toContain("subscribeToPublicHomeAccount");
+  expect(source("components/AccountPanel.tsx")).toContain("isSigningOut");
+  expect(source("lib/public-home-account.ts")).toContain("clearStoredSafeClawUserContent(window.sessionStorage)");
+});
+
+it("evaluates the workspace redirect at request time, even after a flag change", async () => {
+  const { default: Workspace } = await import("@/app/workspace/page");
+  const params = { searchParams: Promise.resolve({ q: "A&B" }) };
+  vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "true");
+  await expect(Workspace(params)).rejects.toMatchObject({ digest: expect.stringContaining(";/tools/risk-ledger?q=A%26B;") });
+  vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "false");
+  await expect(Workspace(params)).resolves.toBeDefined();
+});
+
+it("issues path-restricted operator cookies only for a verified operator and clears both on logout", async () => {
+  const { POST, DELETE } = await import("@/app/api/operator-session/route");
+  vi.stubEnv("SUPABASE_URL", "https://fixture.invalid");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "fixture");
+  vi.stubEnv("SAFECLAW_PLATFORM_OPERATOR_USER_IDS", "operator");
+  let id = "member";
+  vi.stubGlobal("fetch", async () => Response.json({ id }));
+  const request = new Request("https://fixture.invalid/api/operator-session", { method: "POST", headers: auth });
+  const member = await POST(request);
+  expect(member.cookies.getAll().map(c => c.maxAge)).toEqual([0, 0]);
+  id = "operator";
+  const cookies = (await POST(request)).cookies.getAll();
+  expect(cookies.map(c => c.path)).toEqual(["/ops", "/dryrun"]);
+  for (const cookie of cookies) expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: "strict", value: "fixture" });
+  expect((await DELETE()).cookies.getAll().map(c => c.maxAge)).toEqual([0, 0]);
+});
+
+it("does not advertise proposals while the entire ledger is off", () => {
+  vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "false");
+  vi.stubEnv("SAFECLAW_FIRST_TIME_GUEST", "true");
+  expect(renderToStaticMarkup(About()).includes("제안본은 로그인 없이")).toBe(false);
+});
+
+it("denies public members on all five legacy endpoints before reading or writing workspace tables", async () => {
+  const { NextRequest } = await import("next/server");
+  vi.stubEnv("SUPABASE_URL", "https://fixture.invalid");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "fixture");
+  vi.stubEnv("SAFECLAW_ADMIN_INVITED_EMAILS", "");
+  vi.stubEnv("SAFECLAW_PLATFORM_OPERATOR_USER_IDS", "");
+  const requested: string[] = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    requested.push(new URL(url).pathname);
+    return Response.json({ id: "ledger-owner", email: "member@example.test", is_anonymous: false });
+  });
+  const routes = [
+    ["mcp-tokens", (await import("@/app/api/mcp-tokens/route")).POST],
+    ["workers", (await import("@/app/api/workers/route")).GET],
+    ["workpacks", (await import("@/app/api/workpacks/route")).POST],
+    ["education-records", (await import("@/app/api/education-records/route")).POST],
+    ["briefing/settings", (await import("@/app/api/briefing/settings/route")).POST]
+  ] as const;
+  for (const [route, handle] of routes) {
+    const method = route === "workers" ? "GET" : "POST";
+    const response = await handle(new NextRequest("https://fixture.invalid/api/" + route, { method, headers: auth }));
+    expect(response.status, route).toBe(401);
+  }
+  expect(requested).toEqual(routes.map(() => "/auth/v1/user"));
 });

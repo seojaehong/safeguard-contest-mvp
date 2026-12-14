@@ -25314,8 +25314,21 @@ button.safeclaw-home-submit:hover {
   background-color: var(--paper);
   padding: 0 16px;
 }
-/* Keep the carry action as the only login path while a guest draft is open. */
-.public-home:has(+ * [data-guest-draft]) .site-nav a.nav-link-login { display: none; }
+/* Keep the in-flow login action as the only exit to authentication. */
+.public-home:has(+ * [data-guest-flow]) .site-nav { display: none; }
+.public-home .account-warning {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: min(300px, 90vw);
+  padding: var(--space-3);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  z-index: 51;
+}
+.public-home .site-nav { position: relative; }
+.public-home a.nav-link-login { animation: account-ready 1ms 160ms backwards; }
+@keyframes account-ready { from { opacity: 0; } to { opacity: 1; } }
 .public-home .nav-link-login:hover { border-color: var(--ink-2); background-color: var(--paper); color: var(--ink); }
 .public-home .account-nav { position: relative; }
 .public-home .nav-link-account { font: inherit; gap: 8px; cursor: pointer; }
@@ -25677,7 +25690,7 @@ button.safeclaw-home-submit:hover {
   }
   .public-home .brand-link { min-width: 0; }
   .public-home .site-nav { flex-shrink: 0; }
-  .public-home .site-nav:has(.nav-link-account) > .nav-link:first-child { display: none; }
+  .public-home .site-nav > .nav-link:first-child:not(.nav-link-login) { display: none; }
   .public-home .btn-primary { width: 100%; }
   .public-home .header-inner { min-height: 56px; gap: 12px; }
   .public-home .brand-wordmark { max-height: 34px; height: auto; }

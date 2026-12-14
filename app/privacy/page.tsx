@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 const roleItems = [
   ["처리 주체", "작업자 명부와 교육·전파 기록의 개인정보처리자는 SafeClaw를 쓰는 고객사(사업주)입니다. SafeClaw는 고객사의 위탁을 받아 처리하는 수탁자입니다."],
-  ["관리자 계정", "관리자 계정은 초대·승인을 받은 사람만 작업공간을 만들 수 있습니다. 로그인에는 이메일 링크 또는 카카오 로그인을 씁니다."],
+  ["회원 계정", "누구나 가입해 위험성평가 원장을 사용할 수 있습니다. 카카오·구글·이메일 링크로 로그인할 수 있습니다."],
   ["운영 주체·보호책임자", "운영 주체는 SafeClaw입니다. 서비스와 개인정보 문의는 jaehong@safeclaw.kr 로 보내 주세요."]
 ];
 
@@ -55,7 +55,7 @@ const unverifiedItems = [
 export default function PrivacyPage() {
   return (
     <LaunchShell
-      title="개인정보 처리방침."
+      title="개인정보 처리방침"
       description="SafeClaw가 어떤 개인정보를 왜 처리하고, 어디에 얼마 동안 두며, 누구에게 보내는지 안내합니다."
     >
       <div className={styles.document}>

@@ -5,14 +5,14 @@ import { redirect } from "next/navigation";
 import { LaunchHeader, LaunchFooter } from "@/components/LaunchShell";
 import { SafeClawLanding } from "@/components/SafeClawLanding";
 import { LAUNCH_HOME } from "@/lib/launch-home";
-import { RISK_LEDGER_FAQ } from "@/lib/risk-ledger-faq";
+import { guestAccessText, RISK_LEDGER_FAQ } from "@/lib/risk-ledger-faq";
 import { riskLedgerEnabled } from "@/lib/risk-v0/ledger-enabled";
 
 export const dynamic = "force-dynamic";
 
 const TITLE = "위험성평가표 점검·작성 — 쓰던 서식 그대로 | SafeClaw";
 const DESCRIPTION =
-  "견본과 업종별 제안본은 로그인 없이 볼 수 있습니다. 로그인 후에는 쓰던 위험성평가표를 점검하고 같은 엑셀 서식으로 내려받을 수 있습니다.";
+  "견본은 로그인 없이 볼 수 있습니다. 로그인 후에는 쓰던 위험성평가표를 점검하고 같은 엑셀 서식으로 내려받을 수 있습니다.";
 
 const WEBSITE_JSON_LD = {
   "@context": "https://schema.org",
@@ -99,7 +99,7 @@ const FEATURES = [
 ] as const;
 
 const STEPS = [
-  "업종을 골라 제안본을 보거나, 로그인 후 쓰던 엑셀을 올립니다.",
+  "견본을 살펴보거나 로그인 후 쓰던 엑셀을 올립니다.",
   "표시된 칸을 확인하고 고친 뒤 회차를 확정합니다.",
   "회차별로 기록을 남기고 엑셀과 공유·교육 자료를 내려받습니다."
 ] as const;
@@ -222,14 +222,14 @@ function AssessmentSample() {
 
 export default async function HomePage({ searchParams }: HomeProps) {
   const params = await searchParams;
+  const enabled = riskLedgerEnabled(process.env);
   if (params.q !== undefined || params.scenario !== undefined) {
     const query = new URLSearchParams();
     if (params.q !== undefined) query.set("q", params.q);
     if (params.scenario !== undefined) query.set("scenario", params.scenario);
-    redirect(`/tools/risk-ledger?${query.toString()}`);
+    redirect(`${enabled ? LAUNCH_HOME : "/workspace"}?${query.toString()}`);
   }
 
-  const enabled = riskLedgerEnabled(process.env);
   if (showComposer(enabled, params.composer)) return <SafeClawLanding />;
 
   const assessmentHref = enabled ? LAUNCH_HOME : "/?composer=1";
@@ -247,7 +247,7 @@ export default async function HomePage({ searchParams }: HomeProps) {
             <div className="hero-copy">
               <p className="hero-tag">산업안전 · 위험성평가</p>
               <h1 id="home-title" className="hero-title">쓰던 평가표 그대로, 확인할 칸부터 짚어 드립니다</h1>
-              <p className="hero-desc">로그인 없이 견본을 살펴보거나 업종별 제안본으로 시작하세요. 내 엑셀 점검·저장·내려받기는 로그인 후에 할 수 있습니다.</p>
+              <p className="hero-desc">{guestAccessText()}</p>
               {startLink}
             </div>
             <AssessmentSample />

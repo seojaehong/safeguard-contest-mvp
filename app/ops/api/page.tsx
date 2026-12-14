@@ -111,7 +111,7 @@ export default async function ApiOperationsPage() {
       status="live"
       mappedTo="공공 API · 전파 채널 · 지식베이스 상태"
       activeHref="/ops/api"
-      actions={<Link href="/knowledge">지식 DB 보기</Link>}
+      actions={<Link href="/dryrun">운영 점검</Link>}
     >
       <section
         className="safeclaw-module-grid four"

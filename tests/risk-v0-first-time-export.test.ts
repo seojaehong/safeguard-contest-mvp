@@ -48,7 +48,8 @@ describe("표준 서식 내려받기(POST standard-exports)", () => {
     const uploaded = new TextDecoder().decode(ctx.mem.get(body.download.url));
     expect(uploaded).toContain("합성 화상");
     expect(uploaded).toContain("합성 미끄러짐");
-    expect(uploaded).toContain("합성 식당");
+    expect(uploaded).toContain("합성 사업장 A");
+    expect(uploaded).not.toContain("합성 식당");
     expect(body.artifact.sizeBytes).toBe(ctx.mem.get(body.download.url).length);
     expect(body.artifact.edition).toContain("초안");
   });
