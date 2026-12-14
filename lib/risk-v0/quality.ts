@@ -344,8 +344,10 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
 
   // ── 공유 ──
   if (!input.sharing.some((s) => s.timing === "before")) add("RQ-S01", "warning", cycle, "실시 전 공유(일정) 기록이 없습니다. 확인 필요", [B.share37_3Before, B.share17]);
-  if (!input.sharing.some((s) => s.timing === "after" && s.resultSharingMethod !== false)) add("RQ-S02", "warning", cycle, "실시 후 공유(결과) 기록이 없습니다. 확인 필요", [B.share37_3After, B.share17]);
-  if (!input.sharing.some((s) => s.forNewOrChangedWorkers)) add("RQ-S03", "warning", cycle, "신규 채용·작업 변경 근로자에 대한 공유 기록이 없습니다(해당자가 없으면 무시). 확인 필요", [B.share17_2]);
+  // MOEL guide pp. 27, 58–60: never apply schedule records to result warnings.
+  const results = input.sharing.filter(s => s.timing === "after" && s.resultSharingMethod !== false);
+  if (!results.length) add("RQ-S02", "warning", cycle, "실시 후 유해·위험 요인, 위험성 수준, 개선대책, 이행 결과를 모두 공유했는지 기록에서 알 수 없습니다. 확인 필요", [B.share37_3After, B.share17]);
+  if (!results.some((s) => s.forNewOrChangedWorkers)) add("RQ-S03", "warning", cycle, "신규 채용·작업 변경 근로자의 작업 시작 전 결과 공유 기록이 없습니다(해당자가 없으면 무시). 확인 필요", [B.share17_2]);
 
   // ── 행 ──
   const actionsByRow = new Map<string, QualityActionInput[]>();

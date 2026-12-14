@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { TBM_LOG_LABEL } from "@/lib/risk-v0/legal-records";
+import { RESULT_TOPICS, TBM_LOG_LABEL } from "@/lib/risk-v0/legal-records";
 import { tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
 import styles from "./RiskLedgerWorkspace.module.css";
 
@@ -7,7 +7,7 @@ type RecordItem = { id: string; method: string; method_detail?: string; shared_a
 type Assessment = { id: string; fields: Record<string, string> };
 export type CardRisk = { id: string; task: string; hazard: string };
 type Card = { id: string; edition: string; issued_at: string; shownAssessmentIds?: string[]; shownRisks?: CardRisk[] };
-type Entry = { artifactId?: string; assessmentId: string; workDate: string; taskLabel: string; hazard: string; facilitator: string; principalCount: number; contractorCount: number; confirmed: boolean };
+type Entry = { artifactId?: string; assessmentId: string; workDate: string; taskLabel: string; hazard: string; facilitator: string; principalCount: number; contractorCount: number; confirmed: boolean; resultConfirmed: boolean; forNewOrChangedWorkers: boolean };
 const kstDay = (date: string) => new Date(date).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 
 export function TbmCalendar({ month, records }: { month: string; records: RecordItem[] }) {
@@ -52,6 +52,7 @@ export function RiskTbmJournal({ rows, records, cards, received, today, busy, on
   const [role, setRole] = useState("");
   const [principal, setPrincipal] = useState("");
   const [contractor, setContractor] = useState("");
+  const [newWorkers, setNewWorkers] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const selectedCard = cards.find(card => card.id === cardId);
   const receipt = cardId && received?.id === cardId ? received : selectedCard;
@@ -69,8 +70,9 @@ export function RiskTbmJournal({ rows, records, cards, received, today, busy, on
     event.preventDefault();
     if (!row?.hazard || !confirmed) return;
     if (await onSave({ ...(cardId ? { artifactId: cardId } : {}), workDate: date, assessmentId: row.id, taskLabel: row.task, hazard: row.hazard, facilitator: role,
-      principalCount: Number(principal), contractorCount: Number(contractor), confirmed })) {
+      principalCount: Number(principal), contractorCount: Number(contractor), confirmed, resultConfirmed: confirmed, forNewOrChangedWorkers: newWorkers })) {
       setMonth(date.slice(0, 7));
+      setNewWorkers(false);
       setConfirmed(false);
       setSelected("");
     }
@@ -94,7 +96,8 @@ export function RiskTbmJournal({ rows, records, cards, received, today, busy, on
         <label className={styles.field}>진행 역할<input value={role} required maxLength={100} placeholder="예: 현장 반장" onChange={(e) => setRole(e.target.value)} /></label>
         <label className={styles.field}>도급인 참석 인원<input type="number" min={0} required value={principal} onChange={(e) => setPrincipal(e.target.value)} /></label>
         <label className={styles.field}>수급인 참석 인원<input type="number" min={0} required value={contractor} onChange={(e) => setContractor(e.target.value)} /></label>
-        <label><input type="checkbox" required checked={confirmed} onChange={(e) => { e.stopPropagation(); setConfirmed(e.target.checked); }} /> 표시한 위험을 참석자에게 공유했어요</label>
+        <label><input type="checkbox" checked={newWorkers} onChange={e => setNewWorkers(e.target.checked)} /> 신규·작업 변경 노동자에게 작업 시작 전에 결과를 공유했어요</label>
+        <label><input type="checkbox" required checked={confirmed} onChange={(e) => { e.stopPropagation(); setConfirmed(e.target.checked); }} /> 표시한 위험을 참석자에게 공유했어요({RESULT_TOPICS} 모두 확인)</label>
         <p id="tbm-save-hint">{busy ? "앞선 요청을 처리하고 있어요." : "위험과 진행 역할, 참석 인원을 적고 실제로 공유했는지 확인해 주세요."}</p>
         <button type="submit" aria-describedby="tbm-save-hint" disabled={!confirmed || !row || !role.trim() || Number(principal) + Number(contractor) < 1}>일지 저장</button>
       </fieldset>

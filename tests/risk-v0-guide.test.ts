@@ -58,3 +58,23 @@ it("안내서 28~29쪽 대표 요구 후 불참·미확인 경고와 협의 기�
   expect(parsed).toMatchObject({ value: { note: expect.stringContaining(input.note) } });
   expect(parseParticipation({ ...input, note: "가".repeat(2000) })).toHaveProperty("errors");
 });
+
+import { isResultSharingMethod, parseSharing, SHARING_METHODS } from "@/lib/risk-v0/legal-records";
+
+it("안내서 27·58~60쪽 일정만 알리면 신규·변경 결과 경고 유지, 일곱 방법은 네 항목 확인 후 인정", () => {
+  const x = sample();
+  x.sharing = [{ timing: "before", forNewOrChangedWorkers: true }];
+  const warnings = () => evaluateQuality(x).filter(f => f.ruleId.startsWith("RQ-S")).map(f => f.ruleId);
+  expect(warnings()).toEqual(["RQ-S02", "RQ-S03"]);
+  for (const { key: method } of SHARING_METHODS) {
+    for (const resultConfirmed of [false, true]) {
+      const parsed = parseSharing({ method, timing: "after", sharedAt: x.today, audience: "생산팀", methodDetail: "현장 공지",
+        audienceCount: 2, resultConfirmed, forNewOrChangedWorkers: true });
+      if ("errors" in parsed) throw Error(JSON.stringify(parsed.errors));
+      expect(isResultSharingMethod(parsed.value)).toBe(resultConfirmed);
+      expect(isResultSharingMethod({ ...parsed.value, audience_count: 0 })).toBe(false);
+      x.sharing = [{ timing: "after", resultSharingMethod: isResultSharingMethod(parsed.value), forNewOrChangedWorkers: true }];
+      expect(warnings()).toEqual(resultConfirmed ? ["RQ-S01"] : ["RQ-S01", "RQ-S02", "RQ-S03"]);
+    }
+  }
+});

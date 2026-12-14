@@ -24,8 +24,8 @@ export const SHARING_METHODS = [
   { key: "briefing_session", label: "설명회" },
   { key: "posting", label: "사업장 게시" },
   { key: "document", label: "문서 전달" },
-  { key: "periodic_meeting", label: "작업 전 안전점검회의 등 정기 회의" },
-  { key: "electronic", label: "전자적 방법" },
+  { key: "periodic_meeting", label: "작업 전 안전점검회의(TBM) 등 정기 회의" },
+  { key: "electronic", label: "전자적 방법(문자·SNS 등)" },
   { key: "other_explicit", label: "그 밖에 입증 가능한 명시적 방법" }
 ] as const;
 
@@ -185,6 +185,8 @@ export function parseSharing(body: Record<string, unknown>, educationRecord = fa
       errors.push({ field: "artifactId", message: "결과 공유 기록에 사용할 전파본을 골라 주세요." });
     else evidence.push(`사용 전파본 · ${body.artifactId.trim()}`);
   }
+  if (body.timing === "after" && body.resultConfirmed === true) note = [RESULT_CONFIRMATION, note].filter(Boolean).join("\n");
+  if (note.length > 2000) errors.push({ field: "note", message: "공유 기록은 확인 문구 포함 2000자 이내입니다." });
   if (evidence.length > 10 || evidence.some((v) => v.length > 500)) errors.push({ field: "evidenceRefs", message: "증빙은 10개, 각 500자 이내" });
   if (errors.length) return { errors };
   return {
@@ -204,9 +206,17 @@ export function parseSharing(body: Record<string, unknown>, educationRecord = fa
 
 export const TBM_LOG_LABEL = "작업 전 안전회의 일지";
 
-export function isResultSharingMethod(record: { method: string; method_detail?: string }): boolean {
-  return record.method !== "safety_education"
-    && !(record.method === "periodic_meeting" && record.method_detail === TBM_LOG_LABEL);
+// MOEL guide pp. 27, 58–60: the channel alone does not establish what was shared.
+export const RESULT_TOPICS = "유해·위험 요인, 위험성 수준, 개선대책, 이행 결과";
+const RESULT_CONFIRMATION = `결과 공유 확인 · ${RESULT_TOPICS}`;
+
+type SharedRecord = { method: string; timing: string; audience: string; audience_count: number | null; note?: string };
+export function hasAudience(record: SharedRecord): boolean {
+  return Boolean(record.audience?.trim()) && record.audience_count !== 0 && keys(SHARING_METHODS).includes(record.method);
+}
+
+export function isResultSharingMethod(record: SharedRecord): boolean {
+  return record.timing === "after" && hasAudience(record) && record.note?.split("\n")[0] === RESULT_CONFIRMATION;
 }
 
 export function parseTbmLog(body: Record<string, unknown>, task: string, hazard: string): ReturnType<typeof parseSharing> {
@@ -226,7 +236,7 @@ export function parseTbmLog(body: Record<string, unknown>, task: string, hazard:
     return invalid("confirmed", "진행 역할을 적고 실제로 공유한 내용을 확인해 주세요.");
   const audience = `도급인 ${principalCount}명 · 수급인 ${contractorCount}명`;
   const parsed = parseSharing({ timing: "after", method: "periodic_meeting", sharedAt: date, audience,
-    audienceCount: principalCount + contractorCount, evidenceRefs: [`평가 행 ${body.assessmentId}`] });
+    audienceCount: principalCount + contractorCount, resultConfirmed: body.resultConfirmed, forNewOrChangedWorkers: body.forNewOrChangedWorkers, evidenceRefs: [`평가 행 ${body.assessmentId}`] });
   if ("errors" in parsed) return parsed;
-  return { value: { ...parsed.value, method_detail: TBM_LOG_LABEL, note: `${task} — ${hazard} · 진행 ${role} · 공유 확인` } };
+  return { value: { ...parsed.value, method_detail: TBM_LOG_LABEL, note: [parsed.value.note, `${task} — ${hazard} · 진행 ${role} · 공유 확인`].filter(Boolean).join("\n") } };
 }

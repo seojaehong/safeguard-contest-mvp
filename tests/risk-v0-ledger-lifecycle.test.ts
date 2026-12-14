@@ -418,7 +418,7 @@ describe("법정 기록(FR-13) — 참여·공유, 역할·인원수만", () => 
     }
     for (const body of [
       { timing: "before", method: "posting", sharedAt: "2026-10-30", audience: "생산팀 전원", audienceCount: 20 },
-      { timing: "after", method: "periodic_meeting", sharedAt: "2026-11-21T08:30:00+09:00", audience: "생산팀·정비팀", forNewOrChangedWorkers: true, evidenceRefs: ["합성 회의록"] }
+      { timing: "after", resultConfirmed: true, method: "periodic_meeting", sharedAt: "2026-11-21T08:30:00+09:00", audience: "생산팀·정비팀", forNewOrChangedWorkers: true, evidenceRefs: ["합성 회의록"] }
     ]) {
       const res = await ctx.api(USER_A, "POST", "sharing", { ...A, cycleId, ...body });
       expect(res.status, JSON.stringify(res.body)).toBe(201);
@@ -494,7 +494,7 @@ describe("B7 교육 실시 기록", () => {
     for (const row of ctx.ledger.tables.sharing) expect(row.evidence_refs).toContain(`사용 전파본 · ${artifactId}`);
   });
 
-  it("교육일·종류·대상·인원·교육자·교안을 회차에서 다시 읽고 신규 근로자 공유를 점검한다", async () => {
+  it("안내서 27·58~60쪽 교육 일정을 알린 뒤 결과까지 공유해야 신규 경고가 해소된다", async () => {
     const ctx = setup();
     const cycleId = await newCycle(ctx, "합성 회차");
     const query = `${QA}&cycleId=${cycleId}`;
@@ -519,11 +519,11 @@ describe("B7 교육 실시 기록", () => {
       audience: "설비 작업자", audience_count: 3, note: "교육자 역할 · 교육 담당", for_new_or_changed_workers: true,
       evidence_refs: ["합성 실시 일지", `사용 교안 · ${materialId}`]
     }]);
-    expect(ruleIds((await ctx.api(USER_A, "GET", "quality", {}, query)).body).has("RQ-S03")).toBe(false);
-    expect((await ctx.api(USER_A, "POST", "sharing", { ...body, timing: "after", sharedAt: "2026-11-26" })).status).toBe(201);
+    expect(ruleIds((await ctx.api(USER_A, "GET", "quality", {}, query)).body).has("RQ-S03")).toBe(true);
+    expect((await ctx.api(USER_A, "POST", "sharing", { ...body, timing: "after", resultConfirmed: true, sharedAt: "2026-11-26" })).status).toBe(201);
     const afterEducation = ruleIds((await ctx.api(USER_A, "GET", "quality", {}, query)).body);
     expect(afterEducation.has("RQ-S01")).toBe(false);
-    expect(afterEducation.has("RQ-S02")).toBe(true);
+    expect(afterEducation.has("RQ-S02")).toBe(false);
     expect(afterEducation.has("RQ-S03")).toBe(false);
   });
 });
