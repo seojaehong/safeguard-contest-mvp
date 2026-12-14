@@ -3,7 +3,8 @@
 //   · 참여 단계: 고시 제6조① 1~4호 · 참여 방법: 시행규칙 제37조의2(사업장 순회 점검이 기본, 설문·면담·그 밖의 방법)
 //   · 공유 시점: 시행규칙 제37조의3(실시 전 = 일정, 실시 후 = 결과) · 공유 방법: 고시 제17조① 1~7호 · ② 신규·작업 변경 근로자
 // ★ 근로자 실명은 받지 않는다(PRD §13-3 미결 — 이번엔 역할·인원수만). 이름 칸으로 보이는 키가 오면 거절한다.
-import { NO_FURTHER_ACTION, parseLooseDate, PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
+import { computeLevel, shapeOf, type ScaleSpec } from "@/lib/risk-v0/scale-spec";
+import { CONSULTATION_PREFIX, implementationState, implementationStatus, NO_FURTHER_ACTION, PARTICIPATION_STAGES, representation } from "@/lib/risk-v0/quality";
 
 export const PARTICIPATION_METHODS = [
   { key: "site_walkthrough", label: "사업장 순회 점검" },
@@ -115,11 +116,14 @@ export function parseParticipation(body: Record<string, unknown>): { value: Part
     errors.push({ field: "contractorWorkerCount", message: "도급인·수급인 소속 인원의 합이 참여 인원보다 많다" });
   const requested = tri(body.workerRepRequested);
   const participated = tri(body.workerRepParticipated);
-  if (requested === undefined) errors.push({ field: "workerRepRequested", message: "근로자대표 요구 여부는 true·false·빈칸" });
-  if (participated === undefined) errors.push({ field: "workerRepParticipated", message: "근로자대표 참여 여부는 true·false·빈칸" });
+  if (requested === undefined) errors.push({ field: "workerRepRequested", message: "노동자대표 요구 여부는 true·false·빈칸" });
+  if (participated === undefined) errors.push({ field: "workerRepParticipated", message: "노동자대표 참여 여부는 true·false·빈칸" });
   // MOEL guide pp. 28–29: preserve the evidence reference alongside the consultation.
   const consultation = String(body.consultation ?? "").trim();
-  const note = [String(body.note ?? "").trim(), consultation && `대표 협의(일정·범위·방법) · ${consultation}`].filter(Boolean).join("\n");
+  const reference = String(body.note ?? "").trim();
+  if (reference.split(/\r?\n/u).some(line => line.startsWith(CONSULTATION_PREFIX)))
+    errors.push({ field: "consultation", message: "대표 협의 내용은 협의 칸에 적어 주세요." });
+  const note = [reference, consultation && CONSULTATION_PREFIX + consultation].filter(Boolean).join("\n");
   if (note.length > 2000) errors.push({ field: "note", message: "참여 증빙 위치와 대표 협의 기록을 합쳐 2000자 이내로 적어 주세요." });
   const detail = short(body.methodDetail, 500);
   if (body.method === "other" && !detail) errors.push({ field: "methodDetail", message: "그 밖의 방법이면 방법을 적는다" });
@@ -165,7 +169,7 @@ export function parseSharing(body: Record<string, unknown>, educationRecord = fa
   const audienceCount = count(body.audienceCount, false);
   if (audienceCount === undefined) errors.push({ field: "audienceCount", message: "대상 인원은 0 이상 정수" });
   let detail = short(body.methodDetail, 500);
-  let note = short(body.note, 2000);
+  let note = String(body.note ?? "").trim();
   if (body.method === "other_explicit" && !detail) errors.push({ field: "methodDetail", message: "그 밖의 방법이면 방법을 적는다" });
   const evidence = Array.isArray(body.evidenceRefs) ? body.evidenceRefs.map((v) => String(v ?? "").trim()).filter(Boolean) : [];
   if (educationRecord || body.course !== undefined || body.instructorRole !== undefined || body.materialId !== undefined) {
@@ -185,8 +189,8 @@ export function parseSharing(body: Record<string, unknown>, educationRecord = fa
       errors.push({ field: "artifactId", message: "결과 공유 기록에 사용할 전파본을 골라 주세요." });
     else evidence.push(`사용 전파본 · ${body.artifactId.trim()}`);
   }
-  if (body.timing === "after" && body.resultConfirmed === true) note = [RESULT_CONFIRMATION, note].filter(Boolean).join("\n");
-  if (note.length > 2000) errors.push({ field: "note", message: "공유 기록은 확인 문구 포함 2000자 이내입니다." });
+  if (evidence.includes(RESULT_CONFIRMATION)) errors.push({ field: "evidenceRefs", message: "결과 확인은 별도 확인란에 표시해 주세요." });
+  if (note.length > 2000) errors.push({ field: "note", message: "공유 기록은 2000자 이내입니다." });
   if (evidence.length > 10 || evidence.some((v) => v.length > 500)) errors.push({ field: "evidenceRefs", message: "증빙은 10개, 각 500자 이내" });
   if (errors.length) return { errors };
   return {
@@ -198,7 +202,7 @@ export function parseSharing(body: Record<string, unknown>, educationRecord = fa
       audience,
       audience_count: audienceCount as number | null,
       for_new_or_changed_workers: body.forNewOrChangedWorkers === true || body.forNewOrChangedWorkers === "true",
-      evidence_refs: evidence,
+      evidence_refs: body.timing === "after" && body.resultConfirmed === true ? [...evidence, RESULT_CONFIRMATION] : evidence,
       note
     }
   };
@@ -208,15 +212,29 @@ export const TBM_LOG_LABEL = "작업 전 안전회의 일지";
 
 // MOEL guide pp. 27, 58–60: the channel alone does not establish what was shared.
 export const RESULT_TOPICS = "유해·위험 요인, 위험성 수준, 개선대책, 이행 결과";
-const RESULT_CONFIRMATION = `결과 공유 확인 · ${RESULT_TOPICS}`;
+const RESULT_CONFIRMATION = `회차 결과 네 항목 확인 · ${RESULT_TOPICS}`;
 
-type SharedRecord = { method: string; timing: string; audience: string; audience_count: number | null; note?: string };
+type SharedRecord = { method: string; timing: string; audience: string; audience_count: number | null; note?: string; method_detail?: string; shared_at?: string; evidence_refs?: unknown };
 export function hasAudience(record: SharedRecord): boolean {
   return Boolean(record.audience?.trim()) && record.audience_count !== 0 && keys(SHARING_METHODS).includes(record.method);
 }
 
-export function isResultSharingMethod(record: SharedRecord): boolean {
-  return record.timing === "after" && hasAudience(record) && record.note?.split("\n")[0] === RESULT_CONFIRMATION;
+type Period = { conducted_from?: string | null; conducted_to?: string | null };
+
+export function sharingInPeriod(record: SharedRecord, period?: Period | null): boolean {
+  if (!hasAudience(record) || !record.shared_at) return false;
+  const instant = dateTime(record.shared_at);
+  if (!instant) return false;
+  const day = new Date(Date.parse(instant) + 9 * 3600_000).toISOString().slice(0, 10);
+  // MOEL guide p. 27 includes a same-day announcement before work.
+  const start = period?.conducted_from;
+  const end = period?.conducted_to ?? start;
+  return record.timing === "before" ? !start || day <= start : !end || day >= end;
+}
+
+export function isResultSharingMethod(record: SharedRecord, period?: Period | null): boolean {
+  return record.timing === "after" && sharingInPeriod(record, period) && record.method_detail !== TBM_LOG_LABEL
+    && Array.isArray(record.evidence_refs) && record.evidence_refs.includes(RESULT_CONFIRMATION);
 }
 
 export function parseTbmLog(body: Record<string, unknown>, task: string, hazard: string): ReturnType<typeof parseSharing> {
@@ -236,29 +254,52 @@ export function parseTbmLog(body: Record<string, unknown>, task: string, hazard:
     return invalid("confirmed", "진행 역할을 적고 실제로 공유한 내용을 확인해 주세요.");
   const audience = `도급인 ${principalCount}명 · 수급인 ${contractorCount}명`;
   const parsed = parseSharing({ timing: "after", method: "periodic_meeting", sharedAt: date, audience,
-    audienceCount: principalCount + contractorCount, resultConfirmed: body.resultConfirmed, forNewOrChangedWorkers: body.forNewOrChangedWorkers, evidenceRefs: [`평가 행 ${body.assessmentId}`] });
+    audienceCount: principalCount + contractorCount, forNewOrChangedWorkers: body.forNewOrChangedWorkers, evidenceRefs: [`평가 행 ${body.assessmentId}`] });
   if ("errors" in parsed) return parsed;
-  return { value: { ...parsed.value, method_detail: TBM_LOG_LABEL, note: [parsed.value.note, `${task} — ${hazard} · 진행 ${role} · 공유 확인`].filter(Boolean).join("\n") } };
+  // MOEL guide p. 59: a journal is scoped to one hazard.
+  const note = task + " — " + hazard + " · 진행 " + role + " · 공유 확인" + (body.resultConfirmed === true ? " · 이 위험의 네 항목 확인" : "");
+  if (note.length > 2000) return invalid("note", "일지 내용은 2000자 이내로 적어 주세요.");
+  return { value: { ...parsed.value, method_detail: TBM_LOG_LABEL, note } };
 }
 
 // MOEL guide p. 61. This checks saved fields, not the identity of individual signatories.
 type RecordPerson = {
   stage: string; participant_count: number; participant_roles: string; held_at: string;
-  worker_rep_requested: boolean | null; worker_rep_participated: boolean | null;
+  worker_rep_requested: boolean | null; worker_rep_participated: boolean | null; note?: string;
 };
 type RecordAssessment = {
   id: string; fields: Record<string, string | undefined>; scale: Record<string, unknown>;
+  scaleId?: string | null; recommended?: { riskLevel: unknown; acceptable?: string } | null;
   acceptable: string; ops?: { needsImprovement?: string | null };
 };
 type RecordAction = { assessment_id: string; measure: string; status: string };
 
+// MOEL guide pp. 37, 47, 61: only the active scale determines which decision field counts.
+function decided(row: RecordAssessment, spec?: ScaleSpec): boolean {
+  const known = ["acceptable", "unacceptable", "conditional"].includes(row.acceptable);
+  if (spec?.key === "direct_v1") return known || ["yes", "no"].includes(row.ops?.needsImprovement ?? "");
+  const level = String(row.scale.riskLevel ?? "").trim();
+  if (!known || !level || level === "?" || (row.scaleId && !spec)) return false;
+  if (row.recommended && String(row.recommended.riskLevel) === level && row.recommended.acceptable === row.acceptable) return false;
+  if (!spec) return true;
+  if (shapeOf(spec) === "frequency_severity") {
+    const calculated = computeLevel(spec, row.scale.likelihood, row.scale.severity);
+    return calculated !== null && String(calculated) === level;
+  }
+  const values = spec.axes.find(axis => axis.key === "riskLevel")?.values;
+  return !values?.length || values.some(value => String(value).trim() === level);
+}
+
 export function recordProgress(
   cycle: { conducted_from?: string | null; person_in_charge?: string | null } | null,
-  participation: RecordPerson[], rows: RecordAssessment[], actions: RecordAction[]
+  participation: RecordPerson[], rows: RecordAssessment[], actions: RecordAction[],
+  scales: readonly ScaleSpec[] = [], today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })
 ) {
   const people = participation.filter(p => p.participant_count > 0 && p.participant_roles?.trim() && p.held_at);
-  const represented = people.some(p => typeof p.worker_rep_requested === "boolean")
-    && !participation.some(p => p.worker_rep_requested && p.worker_rep_participated !== true);
+  const represented = representation(participation.map(p => ({ workerRepRequested: p.worker_rep_requested,
+    workerRepParticipated: p.worker_rep_participated, participantCount: p.participant_count, note: p.note }))).recorded;
+  const specs = new Map(scales.map(s => [s.id, s]));
+  const specFor = (r: RecordAssessment) => r.scaleId ? specs.get(r.scaleId) : undefined;
   const byRow = new Map<string, RecordAction[]>();
   for (const action of actions) {
     const group = byRow.get(action.assessment_id) ?? [];
@@ -270,14 +311,15 @@ export function recordProgress(
     { label: "실시 시기·담당자", recorded: Boolean(cycle?.conducted_from?.trim() && cycle.person_in_charge?.trim()) },
     { label: "참여 노동자·노동자대표", recorded: represented && PARTICIPATION_STAGES.every(s => people.some(p => p.stage === s.key)) },
     { label: "유해·위험 요인", recorded: every(r => Boolean(r.fields.hazard?.trim())) },
-    { label: "위험성 수준 결정 결과", recorded: every(r => Boolean(String(r.scale.riskLevel ?? "").trim() || r.ops?.needsImprovement)) },
+    { label: "위험성 수준 결정 결과", recorded: every(r => decided(r, specFor(r))) },
     { label: "개선대책 수립 내용·이행 결과", recorded: every(r => {
-      const group = byRow.get(r.id);
-      if (group) return group.every(a => Boolean(a.measure.trim()) && ["evidence_submitted", "effect_verified"].includes(a.status));
+      const group = byRow.get(r.id) ?? [];
+      if (group.some(a => !a.measure.trim() || !implementationStatus(a.status))) return false;
+      const ops = specFor(r)?.key === "direct_v1" ? r.ops?.needsImprovement : null;
+      if (ops === "no" || (r.acceptable === "acceptable" && ops !== "yes")) return true;
       const measure = r.fields.controlMeasure?.trim();
-      if (!measure) return false;
-      if (NO_FURTHER_ACTION.test(measure)) return r.acceptable === "acceptable" || r.ops?.needsImprovement === "no";
-      return Boolean(parseLooseDate(r.fields.completedDate) || parseLooseDate(r.fields.verificationDate));
+      if (!measure || NO_FURTHER_ACTION.test(measure)) return group.length > 0;
+      return !implementationState(r.fields, group, cycle?.conducted_from, today).pending;
     }) }
   ];
 }

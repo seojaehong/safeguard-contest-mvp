@@ -53,6 +53,7 @@ export function RiskTbmJournal({ rows, records, cards, received, today, busy, on
   const [principal, setPrincipal] = useState("");
   const [contractor, setContractor] = useState("");
   const [newWorkers, setNewWorkers] = useState(false);
+  const [resultConfirmed, setResultConfirmed] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const selectedCard = cards.find(card => card.id === cardId);
   const receipt = cardId && received?.id === cardId ? received : selectedCard;
@@ -70,16 +71,17 @@ export function RiskTbmJournal({ rows, records, cards, received, today, busy, on
     event.preventDefault();
     if (!row?.hazard || !confirmed) return;
     if (await onSave({ ...(cardId ? { artifactId: cardId } : {}), workDate: date, assessmentId: row.id, taskLabel: row.task, hazard: row.hazard, facilitator: role,
-      principalCount: Number(principal), contractorCount: Number(contractor), confirmed, resultConfirmed: confirmed, forNewOrChangedWorkers: newWorkers })) {
+      principalCount: Number(principal), contractorCount: Number(contractor), confirmed, resultConfirmed, forNewOrChangedWorkers: newWorkers })) {
       setMonth(date.slice(0, 7));
       setNewWorkers(false);
       setConfirmed(false);
+      setResultConfirmed(false);
       setSelected("");
     }
   }
   return <details className={styles.block}>
     <summary>작업 전 점검 기록 {records.filter(item => item.method === "periodic_meeting" && item.method_detail === TBM_LOG_LABEL).length}건</summary>
-    <form onSubmit={save} onChange={() => setConfirmed(false)}>
+    <form onSubmit={save} onChange={() => { setConfirmed(false); setResultConfirmed(false); }}>
       <fieldset disabled={busy}><legend>작업 전에 공유한 평가 결과</legend>
         <label className={styles.field}>작업일<input type="date" value={date} required onChange={(e) => { setDate(e.target.value); setCardId(undefined); setSelected(""); }} /></label>
         <label className={styles.field}>공유한 작업과 위험<select value={selected} required onChange={(e) => setSelected(e.target.value)}>
@@ -97,7 +99,9 @@ export function RiskTbmJournal({ rows, records, cards, received, today, busy, on
         <label className={styles.field}>도급인 참석 인원<input type="number" min={0} required value={principal} onChange={(e) => setPrincipal(e.target.value)} /></label>
         <label className={styles.field}>수급인 참석 인원<input type="number" min={0} required value={contractor} onChange={(e) => setContractor(e.target.value)} /></label>
         <label><input type="checkbox" checked={newWorkers} onChange={e => setNewWorkers(e.target.checked)} /> 신규·작업 변경 노동자에게 작업 시작 전에 결과를 공유했어요</label>
-        <label><input type="checkbox" required checked={confirmed} onChange={(e) => { e.stopPropagation(); setConfirmed(e.target.checked); }} /> 표시한 위험을 참석자에게 공유했어요({RESULT_TOPICS} 모두 확인)</label>
+        <label><input type="checkbox" required checked={confirmed} onChange={(e) => { e.stopPropagation(); setConfirmed(e.target.checked); }} /> 표시한 위험을 참석자에게 공유했어요</label>
+        <label><input type="checkbox" checked={resultConfirmed} onChange={e => { e.stopPropagation(); setResultConfirmed(e.target.checked); }} /> 이 위험의 {RESULT_TOPICS}까지 공유했어요(선택)</label>
+        <p>한 가지 위험에 대한 일지예요. 회차 전체를 공유했다면 결과 공유 기록에서 정기 회의를 선택해 주세요.</p>
         <p id="tbm-save-hint">{busy ? "앞선 요청을 처리하고 있어요." : "위험과 진행 역할, 참석 인원을 적고 실제로 공유했는지 확인해 주세요."}</p>
         <button type="submit" aria-describedby="tbm-save-hint" disabled={!confirmed || !row || !role.trim() || Number(principal) + Number(contractor) < 1}>일지 저장</button>
       </fieldset>

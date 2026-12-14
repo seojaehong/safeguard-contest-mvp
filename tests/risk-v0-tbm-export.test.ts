@@ -194,7 +194,7 @@ describe("작업 전 안전회의 일지", () => {
     expect(records[0].note).not.toContain("수정된 위험");
     expect(await findings()).toContain("RQ-S02");
     expect((await api(USER_A, "POST", "tbm-logs", { ...entry, hazard: "수정된 위험", resultConfirmed: true })).status).toBe(201);
-    expect(await findings()).not.toContain("RQ-S02");
+    expect(await findings()).toContain("RQ-S02");
     const shared = await api(USER_A, "POST", "sharing", {
       ...scope, timing: "after", resultConfirmed: true, method: "periodic_meeting", sharedAt: entry.workDate, audience: "운반반", methodDetail: "주간 결과 공유 회의"
     });

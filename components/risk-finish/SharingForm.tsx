@@ -26,7 +26,9 @@ export type SharingInput = {
   instructorRole?: string;
 };
 
-function SharingForm({ receipt, education, today, busy, onSave }: {
+type Period = { start?: string | null; end?: string | null };
+
+function SharingForm({ receipt, education, today, busy, onSave, start, end }: Period & {
   education?: boolean;
   receipt?: MaterialReceipt;
   today: string;
@@ -73,7 +75,7 @@ function SharingForm({ receipt, education, today, busy, onSave }: {
     {education && !receipt && <label className={styles.field}>실시한 교육 종류<select value={manualCourse} onChange={e => setManualCourse(e.target.value as keyof typeof COURSE_LABEL)}>
       {Object.entries(COURSE_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select></label>}
-    <label className={styles.field}>{course ? "교육한 날" : "공유한 날"}<input type="date" value={day} required onChange={e => setDay(e.target.value)} /></label>
+    <label className={styles.field}>{course ? "교육한 날" : "공유한 날"}<input type="date" min={timing === "after" ? end ?? start ?? undefined : undefined} max={timing === "before" ? start ?? undefined : undefined} value={day} required onChange={e => setDay(e.target.value)} /></label>
     {!receipt && <label className={styles.field}>공유 시점<select value={timing} onChange={e => { setTiming(e.target.value); setNewWorkers(false); setResultConfirmed(false); }}>
       {SHARING_TIMINGS.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
     </select></label>}
@@ -85,7 +87,7 @@ function SharingForm({ receipt, education, today, busy, onSave }: {
     <label className={styles.field}>대상(직무·부서)<input required value={target} onChange={e => setTarget(e.target.value)} /></label>
     <label className={styles.field}>대상 인원<input type="number" min={1} required={Boolean(course)} value={count} onChange={e => setCount(e.target.value)} /></label>
     {timing === "before" ? <p>평가를 시작하기 전에 실시 일정을 알린 기록입니다.</p> : <>
-      <label><input type="checkbox" checked={resultConfirmed} onChange={e => setResultConfirmed(e.target.checked)} /> {RESULT_TOPICS}를 모두 공유했어요</label>
+      <label><input type="checkbox" required checked={resultConfirmed} onChange={e => setResultConfirmed(e.target.checked)} /> 이번 회차의 {RESULT_TOPICS}를 모두 공유했어요</label>
       <label><input type="checkbox" checked={newWorkers} onChange={e => setNewWorkers(e.target.checked)} /> 새로 오거나 작업이 바뀐 사람에게 작업 시작 전에 결과를 공유했어요</label>
     </>}
     <details><summary aria-label={(course ? "교육" : "결과 공유") + " 기록 증빙 위치 바꾸기"}>증빙 위치 바꾸기</summary><label className={styles.field}>증빙 위치(한 줄에 하나)<textarea value={evidence} onChange={e => setEvidence(e.target.value)} /></label></details>
@@ -98,7 +100,7 @@ export function issueTime(stamp: string) {
   return new Date(stamp).toLocaleTimeString("en-GB", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit" });
 }
 
-export function SharingRecord({ materials, education, today, busy, onSave }: {
+export function SharingRecord({ materials, education, today, busy, onSave, start, end }: Period & {
   materials: MaterialReceipt[];
   education?: boolean;
   today: string;
@@ -116,6 +118,6 @@ export function SharingRecord({ materials, education, today, busy, onSave }: {
         {ordered.map((item, i) => <option key={item.id} value={item.id}>{item.fileName} · {item.issuedAt ? issueTime(item.issuedAt) : "발행 시각 미상"} · {ordered.length - i}번째</option>)}
       </select>
     </label>}
-    <SharingForm key={id} education={education} receipt={selected} today={today} busy={busy} onSave={onSave} />
+    <SharingForm key={id} start={start} end={end} education={education} receipt={selected} today={today} busy={busy} onSave={onSave} />
   </>;
 }

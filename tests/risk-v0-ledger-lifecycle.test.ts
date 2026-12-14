@@ -527,3 +527,43 @@ describe("B7 교육 실시 기록", () => {
     expect(afterEducation.has("RQ-S03")).toBe(false);
   });
 });
+
+it("안내서 55·61쪽 이월은 이전 이행·확인 사실을 새 회차에 복제하지 않는다", async () => {
+  const ctx = setup();
+  const prev = await newCycle(ctx, "이전");
+  await addRow(ctx, prev, { hazard: "접촉", controlMeasure: "가림막", verificationChecker: "반장", interimMeasure: "접근금지",
+    completedDate: "2026-11-12", verificationDate: "2026-11-13" }, { riskLevel: "상", residualRiskLevel: "하" });
+  await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId: prev, measuresCompletedOn: "2026-11-11", confirmedByName: "반장", overrideReason: "시험" });
+  const cycleId = await newCycle(ctx, "다음", { previousCycleId: prev });
+  expect((await ctx.api(USER_A, "POST", "carryover", { ...A, cycleId })).status).toBe(201);
+  const rows = ctx.ledger.tables.assessments;
+  expect(JSON.stringify(rows[0])).toContain("2026-11-12");
+  expect(rows[1].raw_values).toMatchObject({ extra: { controlMeasure: "가림막" }, scale: { riskLevel: "상" } });
+  expect(JSON.stringify(rows[1].raw_values)).not.toMatch(/completedDate|verificationDate|verificationChecker|interimMeasure|residualRiskLevel/);
+});
+
+it("안내서 61쪽 회차보다 앞선 수립일과 잘못된 날짜는 정정 안내", async () => {
+  const ctx = setup();
+  const cycleId = await newCycle(ctx, "봄");
+  await addRow(ctx, cycleId, { hazard: "접촉" });
+  await ctx.api(USER_A, "PATCH", "cycles/"+cycleId, { ...A, conductedFrom: "2026-04-01" });
+  for (const measuresCompletedOn of ["2026-03-31", "2026-04-31", "2026-04-01"]) {
+    const res = await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId, measuresCompletedOn, confirmedByName: "반장", overrideReason: "시험" });
+    expect(res.status).toBe(measuresCompletedOn === "2026-04-01" ? 200 : 400);
+  }
+});
+
+it("안내서 27·60쪽 실시 기간과 공유 시점의 선후 및 한국 날짜", async () => {
+  const ctx = setup();
+  const cycleId = await newCycle(ctx, "봄");
+  await ctx.api(USER_A, "PATCH", "cycles/"+cycleId, { ...A, conductedFrom: "2026-04-01", conductedTo: "2026-04-02" });
+  for (const [before, after, count] of [["2026-04-07","2026-03-28",3],["2026-04-01","2026-04-01T15:00:00Z",0]] as const) {
+    for (const timing of ["before","after"]) {
+      const res = await ctx.api(USER_A, "POST", "sharing", { ...A, cycleId, timing, method: "posting",
+        sharedAt: timing === "before" ? before : after, audience: "생산", resultConfirmed: true, forNewOrChangedWorkers: true });
+      expect(res.status).toBe(201);
+    }
+    const ids = ruleIds((await ctx.api(USER_A, "GET", "quality", {}, QA+"&cycleId="+cycleId)).body);
+    expect([...ids].filter(id => id.startsWith("RQ-S"))).toHaveLength(count);
+  }
+});

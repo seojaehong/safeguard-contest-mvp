@@ -72,7 +72,7 @@ export type QualityActionInput = {
   status: string;
 };
 /** participantCount 0 인 기록은 참여로 세지 않는다(없으면 옛 호출 — 센다) */
-export type QualityParticipationInput = { stage: string; method: string; walkthroughExceptionReason: string | null; workerRepRequested: boolean | null; workerRepParticipated?: boolean | null; participantCount?: number };
+export type QualityParticipationInput = { stage: string; method: string; walkthroughExceptionReason: string | null; workerRepRequested: boolean | null; workerRepParticipated?: boolean | null; participantCount?: number; note?: string };
 export type QualitySharingInput = { timing: string; forNewOrChangedWorkers: boolean; resultSharingMethod?: boolean };
 
 export type QualityInput = {
@@ -190,6 +190,45 @@ function parseOneDate(text: string): string | null {
   const iso = `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
   const date = new Date(`${iso}T00:00:00Z`);
   return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== iso ? null : iso;
+}
+
+// MOEL guide pp. 36–37, 55: use the assessment year for short dates, never roll invalid days forward.
+export function implementationDate(value: unknown, from: string | null | undefined, today: string): string | null {
+  const text = String(value ?? "").trim().replace(/\s*([./])\s*/gu, "$1").replace(/^[’'](\d{2})(?=[./])/u, "20$1");
+  const short = /^\d{1,2}[./]\d{1,2}\.?$/u.test(text);
+  if (short && !from) return null;
+  const date = parseOneDate(short ? from!.slice(0, 4) + "." + text : text);
+  return date && date <= today && (!from || date >= from) ? date : null;
+}
+
+export function implementationState(
+  fields: { completedDate?: string; verificationDate?: string; controlMeasure?: string },
+  actions: readonly { measure: string; status: string }[], from: string | null | undefined, today: string
+) {
+  const completed = implementationDate(fields.completedDate, from, today);
+  const checked = implementationDate(fields.verificationDate, from, today);
+  const verified = checked && (!completed || checked >= completed) ? checked : null;
+  const measure = fields.controlMeasure?.trim();
+  const matches = actions.filter(a => measure && a.measure.trim() === measure);
+  const implemented = Boolean(completed || (verified && blank(fields.completedDate)));
+  const originalPending = !implemented && !matches.length && Boolean(measure || !actions.length);
+  const pending = originalPending || actions.some(a => !a.measure.trim() || !implementationStatus(a.status));
+  return { completed, verified, implemented, originalPending, pending, matched: matches.length > 0 };
+}
+
+export function implementationStatus(status: string): boolean {
+  return status === "evidence_submitted" || status === "effect_verified";
+}
+
+// MOEL guide pp. 28–29: consultation can cover a subset of the four worker stages.
+export const CONSULTATION_PREFIX = "대표 협의(일정·범위·방법) · ";
+export function representation(records: readonly Pick<QualityParticipationInput, "workerRepRequested" | "workerRepParticipated" | "participantCount" | "note">[]) {
+  const requested = records.some(p => p.workerRepRequested === true);
+  const attended = records.some(p => p.participantCount !== 0 && p.workerRepParticipated === true);
+  const consulted = records.some(p => p.note?.split(/\r?\n/u).some(line => line.startsWith(CONSULTATION_PREFIX) && line.slice(CONSULTATION_PREFIX.length).trim()));
+  const unknown = !requested && !records.some(p => p.participantCount !== 0 && p.workerRepRequested === false);
+  const recorded = requested ? attended && consulted : attended || !unknown;
+  return { recorded, unknown, attended };
 }
 
 type Axis = { key: string; values?: unknown[] };
@@ -338,12 +377,14 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     const walk = participation.some((p) => p.method === "site_walkthrough");
     const excused = participation.some((p) => !blank(p.walkthroughExceptionReason));
     if (!walk && !excused) add("RQ-P03", "warning", cycle, "사업장 순회 점검 참여 기록도, 순회 점검을 못 한 사정도 없습니다. 확인 필요", [B.walkthrough37_2]);
-    if (participation.every((p) => p.workerRepRequested === null)) add("RQ-P04", "warning", cycle, "근로자대표의 참여 요구 여부가 기록되지 않았습니다. 확인 필요", [B.workerRep36_3, B.record37_4]);
   }
-
-  // MOEL guide pp. 28–29: a representative's request is independent of the worker headcount.
-  if (input.participation.some(p => p.workerRepRequested && p.workerRepParticipated !== true))
-    add("RQ-P04", "warning", cycle, "노동자대표가 참여를 요구했으나 참여가 확인되지 않았습니다. 참여와 일정·범위·방법 협의 증빙 확인 필요", [B.workerRep36_3]);
+  const rep = representation(input.participation);
+  if (rep.unknown && participation.length)
+    add("RQ-P04", "warning", cycle, "노동자대표의 참여 요구 여부가 기록되지 않았습니다. 확인 필요", [B.workerRep36_3, B.record37_4]);
+  else if (!rep.unknown && !rep.recorded)
+    add("RQ-P04", "warning", cycle, rep.attended
+      ? "노동자대표와 협의한 일정·범위·방법이 기록되지 않았습니다. 확인 필요"
+      : "노동자대표가 참여를 요구했으나 참여가 기록되지 않았습니다. 확인 필요", [B.workerRep36_3]);
 
   // ── 공유 ──
   if (!input.sharing.some((s) => s.timing === "before")) add("RQ-S01", "warning", cycle, "실시 전 공유(일정) 기록이 없습니다. 확인 필요", [B.share37_3Before, B.share17]);
@@ -445,27 +486,28 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
       add("RQ-R06", "warning", target, `${where}: 허용 불가 위험인데 감소대책이 개인보호구뿐이에요. 설비를 고치거나 작업 방법을 바꾸는 대책(공학적·관리적)이 있는지 확인 필요`, [B.order12], "controlMeasure");
     }
 
-    // MOEL guide pp. 53–55: a delay calls for interim protection, not a new confirmation gate.
-    // A month/day in the completion column is evidence of action, not a date to order against today.
-    const implemented = Boolean(parseLooseDate(row.fields.completedDate) || parseLooseDate(row.fields.verificationDate)
-      || /^\s*(?:0?[1-9]|1[0-2])\s*[./]\s*(?:0?[1-9]|[12]\d|3[01])\.?\s*$/u.test(row.fields.completedDate ?? ""));
-    const pending = actions.length ? actions.some(a => !["effect_verified", "evidence_submitted"].includes(a.status)) : !implemented;
-    if (row.acceptable === "unacceptable" && pending && blank(row.fields.interimMeasure)) {
+    // MOEL guide pp. 53–55: separate the original measure, execution and the residual assessment.
+    const state = implementationState(row.fields, actions, input.cycle.conductedFrom, input.today);
+    const due = parseLooseDate(row.fields.due);
+    const delayed = (state.originalPending && due !== input.today)
+      || actions.some(a => !implementationStatus(a.status) && a.dueOn !== input.today);
+    if (row.acceptable === "unacceptable" && delayed && blank(row.fields.interimMeasure)) {
       add("RQ-R17", "warning", target, `${where}: 개선에 상당한 시간이 걸리면 잠정조치를 하고 작업 재개 전 노동자와 위험 감소 여부 확인 필요`, [], "interimMeasure");
     }
-    const verify = actions.length ? actions.some(a => a.status === "evidence_submitted" || a.status === "redo")
-      : implemented && (!parseLooseDate(row.fields.verificationDate) || (!levelless && blank(row.scale.residualRiskLevel)));
-    const unchanged = !levelless && !blank(row.scale.residualRiskLevel) && String(row.scale.riskLevel) === String(row.scale.residualRiskLevel);
-    if (!noFurtherAction && (verify || (row.acceptable === "unacceptable" && unchanged && (implemented || actions.some(a => a.status === "effect_verified"))))) {
+    const residual = { likelihood: row.scale.residualLikelihood, severity: row.scale.residualSeverity, level: row.scale.residualRiskLevel };
+    const boundary = scale && withinBoundary(specOfInput(scale), residual);
+    const outside = boundary === false || (!levelless && !blank(residual.level) && String(row.scale.riskLevel) === String(residual.level));
+    const missingEffect = levelless ? !state.verified : blank(residual.level) || (boundary == null && !state.verified);
+    const verify = actions.some(a => a.status === "evidence_submitted" || a.status === "redo")
+      || (state.implemented && !state.matched && missingEffect)
+      || (outside && (state.implemented || actions.some(a => a.status === "effect_verified")));
+    if (row.acceptable !== "acceptable" && !noFurtherAction && verify) {
       add("RQ-R18", "warning", target, `${where}: 이행 후 위험이 허용 가능한 수준으로 줄었는지, 줄지 않았다면 추가 조치했는지 확인 필요`, [], "verificationDate");
     }
 
-    // 조치 행이 없을 때만 원장 칸의 기한·완료일로 본다(조치 행이 있으면 조치마다 아래에서 본다)
-    // 완료 증거 = 완료일 또는 이행 확인 일자(완료일 열 없이 「이행 확인 / 확인 일자」만 있는 서식)
-    if (actions.length === 0) {
-      const due = parseLooseDate(row.fields.due);
-      const done = !blank(row.fields.completedDate) || !blank(row.fields.verificationDate);
-      if (due && due < input.today && !done) add("RQ-R08", "warning", target, `${where}: 감소대책 기한(${due})이 지났는데 완료일·확인 일자가 없습니다. 확인 필요`, [], "due");
+    if (!state.matched && (actions.length === 0 || !blank(row.fields.controlMeasure))) {
+      const done = state.implemented;
+      if (due && due < input.today && !done) add("RQ-R08", "warning", target, `${where}: 감소대책 기한(${due})이 지났는데 현장 조치 완료일·확인 일자가 없거나 날짜가 맞지 않습니다. 확인 필요`, [], "due");
       // 연도를 짐작해 날짜로 바꾸지 않는다 — 기한 경과 점검에서 조용히 빠지지 않게 따로 알린다
       if (!due && !blank(row.fields.due) && !done) {
         add("RQ-R10", "warning", target, `${where}: 감소대책 기한 「${String(row.fields.due).trim()}」을(를) 날짜(연·월·일)로 읽을 수 없어 기한 경과를 점검하지 못했습니다. 기한 형식 확인 필요`, [], "due");

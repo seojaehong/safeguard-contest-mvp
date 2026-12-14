@@ -9,7 +9,7 @@
 import { ACTION_TRANSITIONS, CONTROL_STAGES, transitionError } from "@/lib/risk-v0/action-status";
 import { artifactPath, assertStoragePath, sourcePath, type RiskFileStore } from "@/lib/risk-v0/file-store";
 import { matchHazardIds, type IdMatchResult } from "@/lib/risk-v0/id-match";
-import { COURSE_LABEL, hasAudience, isResultSharingMethod, nameKeysIn, parseParticipation, parseSharing, parseTbmLog, TBM_LOG_LABEL } from "@/lib/risk-v0/legal-records";
+import { COURSE_LABEL, sharingInPeriod, isResultSharingMethod, nameKeysIn, parseParticipation, parseSharing, parseTbmLog, TBM_LOG_LABEL } from "@/lib/risk-v0/legal-records";
 import { assertLedgerScope, LedgerScopeError, type LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
 import { LedgerStoreError, type AssessmentRow, type BindingRow, type ActionRow, type CycleRow, type DecisionRow, type RecordArtifact, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
 import type { ExtractXlsxRowsResult, FillHiddenColumns, FillXlsxData, InspectXlsxData, XlsxRaw, XlsxSheetInfo, XlsxSpec } from "@/lib/risk-v0/office-contract";
@@ -41,7 +41,7 @@ import {
   type SheetBinding,
   type TargetKey
 } from "@/lib/risk-v0/sheet-binding";
-import { DEFAULT_QUALITY_POLICY, evaluateQuality, qualityGate, summarize, type QualityFinding, type QualityPolicy } from "@/lib/risk-v0/quality";
+import { DEFAULT_QUALITY_POLICY, evaluateQuality, parseLooseDate, qualityGate, summarize, type QualityFinding, type QualityPolicy } from "@/lib/risk-v0/quality";
 import type { ContentPreviousRow, ContentReference } from "@/lib/risk-v0/quality-content";
 import { toExtractResult } from "@/lib/risk-v0/extract-mapping";
 import { findRecordTraces, type RecordTrace } from "@/lib/risk-v0/trial-records";
@@ -333,8 +333,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           recommended: origin?.recommended ?? null };
       }),
       actions: actions.map((a) => ({ id: a.id, assessmentId: a.assessment_id, measure: a.measure, controlStage: a.control_stage, owner: a.owner, dueOn: a.due_on, status: a.status })),
-      participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested, workerRepParticipated: p.worker_rep_participated, participantCount: p.participant_count })),
-      sharing: sharing.filter(hasAudience).map((s) => ({ timing: s.timing, resultSharingMethod: isResultSharingMethod(s), forNewOrChangedWorkers: s.for_new_or_changed_workers })),
+      participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested, workerRepParticipated: p.worker_rep_participated, note: p.note, participantCount: p.participant_count })),
+      sharing: sharing.filter(s => sharingInPeriod(s, cycle)).map((s) => ({ timing: s.timing, resultSharingMethod: isResultSharingMethod(s, cycle), forNewOrChangedWorkers: s.for_new_or_changed_workers })),
       today: today(),
       content: { reference, previousRows }
     });
@@ -752,6 +752,11 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           scope,
           toCarry.map((r) => {
             const raw = rawValuesOf(r);
+            // MOEL guide pp. 55, 61: only the source cycle owns implementation evidence.
+            const extra = { ...raw.extra };
+            for (const key of ["completedDate", "verificationDate", "verificationChecker", "interimMeasure"] as const) delete extra[key];
+            const scale = { ...raw.scale };
+            for (const key of ["residualRiskLevel", "residualLikelihood", "residualSeverity"] as const) delete scale[key];
             return {
               cycle_id: target.id,
               hazard_id: r.hazard_id,
@@ -761,7 +766,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
               anchor_sheet: null,
               anchor_row: null,
               anchor_cell: null,
-              raw_values: { extra: raw.extra ?? {}, scale: raw.scale ?? {}, ...(raw.ops ? { ops: raw.ops } : {}) } as unknown as Json,
+              raw_values: { extra, scale, ...(raw.ops ? { ops: raw.ops } : {}) } as unknown as Json,
               display_order: r.display_order,
               location: r.location,
               process: r.process,
@@ -774,7 +779,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
               current_controls: r.current_controls,
               method: r.method,
               acceptable: r.acceptable,
-              residual_raw: r.residual_raw,
+              residual_raw: null,
               carried_from_assessment_id: r.id
             };
           })
@@ -1168,7 +1173,10 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     async confirmCycle(userId: string, scope: Scope, input: { cycleId: string; measuresCompletedOn: string; confirmedByName: string; overrideReason?: string | null }) {
       await guard(userId, scope);
       const draft = await draftCycle(scope, input.cycleId);
-      if (!/^\d{4}-\d{2}-\d{2}$/u.test(String(input.measuresCompletedOn ?? ""))) throw new LedgerServiceError(400, "BAD_INPUT", "개선대책 수립 완료일(YYYY-MM-DD)이 필요하다");
+      if (!input.measuresCompletedOn || parseLooseDate(input.measuresCompletedOn) !== input.measuresCompletedOn) throw new LedgerServiceError(400, "BAD_INPUT", "개선대책 수립 완료일(YYYY-MM-DD)이 필요하다");
+      // MOEL guide p. 61: retention starts after the plan is established.
+      if (draft.conducted_from && input.measuresCompletedOn < draft.conducted_from)
+        throw new LedgerServiceError(400, "BAD_INPUT", "개선대책 수립 완료일이 평가 시작일보다 빨라요. 두 날짜를 확인해 주세요.");
       const name = String(input.confirmedByName ?? "").trim();
       if (!name) throw new LedgerServiceError(400, "BAD_INPUT", "확정자 이름이 필요하다");
       const reason = String(input.overrideReason ?? "").trim().slice(0, 2000) || null;

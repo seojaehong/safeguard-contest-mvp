@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { CONTROL_STAGE_LABELS, type ControlStage, ACTION_STATUS_LABELS, type ActionStatus } from "@/lib/risk-v0/action-status";
-import { COURSE_LABEL, recordProgress, hasAudience, isResultSharingMethod, TBM_LOG_LABEL, PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
+import { COURSE_LABEL, recordProgress, sharingInPeriod, isResultSharingMethod, TBM_LOG_LABEL, PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
 import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
 import { ASSESSMENT_TYPE_LABEL, ASSESSMENT_TYPES, buildResultCards, cycleLabelPlaceholder, cycleOptionText, DEFAULT_ASSESSMENT_TYPE, defaultCycleLabel, newCycleRequest, placeOf, readingChecks, remainingOf, resultSummary, TARGET_LABEL, usageWarningCount, type AssessmentType } from "@/lib/risk-v0/result-view";
 import { isNonRoutineTask, TARGET_KEYS, type TargetKey } from "@/lib/risk-v0/sheet-binding";
@@ -45,7 +45,7 @@ const TARGET_OPTIONS: { value: TargetKey; label: string }[] = (["unbound", ...TA
 
 type Site = { id: string; name: string };
 type Org = { id: string; name: string; sites: Site[] };
-type Cycle = { id: string; cycle_label: string; status: string; assessment_type: string; conducted_from?: string | null; conducted_to?: string | null; person_in_charge?: string | null };
+type Cycle = { id: string; cycle_label: string; status: string; assessment_type: string; conducted_from?: string | null; conducted_to?: string | null; person_in_charge?: string | null; measures_completed_on?: string | null; retention_until?: string | null };
 type Acceptable = RiskV0Acceptable;
 type DecisionItem = { id: string; assessment_id: string | null; meeting_kind: "pre" | "final" | null; meeting_on: string | null; status: string; decision: string; confirmed_by_name: string; basis: string };
 type Column = { col: string; header: string; target: TargetKey };
@@ -1009,13 +1009,15 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   const educated = sharing.filter(item => item.method === "safety_education");
   const isJournal = (item: SharingItem) => item.method === "periodic_meeting" && item.method_detail === TBM_LOG_LABEL;
   const shared = sharing.filter(item => item.method !== "safety_education" && !isJournal(item));
-  const records = recordProgress(cycle, participation, assessments, actions);
-  const scheduleShared = sharing.some(item => item.timing === "before" && hasAudience(item));
-  const resultsShared = sharing.some(isResultSharingMethod);
+  const records = recordProgress(cycle, participation, assessments, actions, cycleScales, kstToday());
+  const scheduleShared = sharing.some(item => item.timing === "before" && sharingInPeriod(item, cycle));
+  const confirmedResult = (item: SharingItem) => isResultSharingMethod(item, cycle);
+  const resultsShared = sharing.some(confirmedResult);
+  const educationShared = sharing.some(item => ["safety_education", "periodic_meeting"].includes(item.method) && confirmedResult(item));
   const required = quality?.summary.required ?? 0;
   const pendingRows = new Set(quality?.findings.filter(item => item.level === "required" && item.target.kind !== "cycle")
     .map(item => item.target.kind !== "cycle" ? item.target.assessmentId : "")).size;
-  const badge = (recorded: boolean, received: boolean) => <span className={styles.finishBadge} data-done={recorded}>{recorded ? "기록 남김" : received ? "자료 받음" : "안 함"}</span>;
+  const badge = (recorded: boolean, received: boolean, partial: boolean) => <span className={styles.finishBadge} data-done={recorded}>{recorded ? "기록 남김" : partial ? "기록 확인 필요" : received ? "자료 받음" : "안 함"}</span>;
   const finishSteps = steps.map(item => item.id === "fix"
     ? { ...item, status: pendingRows ? "정할 것 " + pendingRows + "행" : required ? "기록 확인" : "끝남" } : item);
   const firstSheet = preview ? { ...preview, rows: preview.rows.slice(0, 8) } : {
@@ -1064,7 +1066,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   }
 
   function recordHistory(records: SharingItem[]) {
-    return records.map(item => <p key={item.id}>{kstDate(item.shared_at)} · {labelOf(SHARING_METHODS, item.method)} · {labelOf(SHARING_TIMINGS, item.timing)} · {item.audience} {item.audience_count != null && item.audience_count + "명"} {item.method_detail} {item.note} {item.for_new_or_changed_workers && "새로 오거나 작업이 바뀐 사람에게 공유했어요"} {evidenceText(item)}</p>);
+    return records.map(item => <p key={item.id}>{kstDate(item.shared_at)} · {labelOf(SHARING_METHODS, item.method)} · {labelOf(SHARING_TIMINGS, item.timing)} · {item.audience} {item.audience_count != null && item.audience_count + "명"} {item.method_detail} {!sharingInPeriod(item, cycle) ? "공유일 확인 필요" : item.timing === "after" && !confirmedResult(item) ? "네 항목 확인 필요" : ""} {item.note} {item.for_new_or_changed_workers && "새로 오거나 작업이 바뀐 사람에게 공유했어요"} {evidenceText(item)}</p>);
   }
 
   return (
@@ -1453,11 +1455,11 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
             {cycle && assessments.length > 0 ? (
               <section className={styles.block} data-testid="risk-actions">
                 <h2>조치({actions.length}건)</h2>
-                {cycle.status !== "confirmed" ? (
+                {confirmed && <p>확정된 평가표의 대책을 그대로 선택해 이행 증빙과 효과 확인을 추가할 수 있어요.</p>}
                   <div className={styles.bar}>
                     <label className={styles.field}>
                       <span>대상 행</span>
-                      <select value={actionDraft.assessmentId} onChange={(e) => setActionDraft({ ...actionDraft, assessmentId: e.target.value, measure: "", controlStage: "" })}>
+                      <select value={actionDraft.assessmentId} onChange={(e) => setActionDraft({ ...actionDraft, assessmentId: e.target.value, measure: assessments.find(a => a.id === e.target.value)?.fields.controlMeasure ?? "", controlStage: "" })}>
                         <option value="">골라 주세요</option>
                         {assessments.map((a, i) => <option key={a.id} value={a.id}>{rowLabel(a.anchorRow, i + 1)} · {cellText(a.fields.hazard)}</option>)}
                       </select>
@@ -1470,7 +1472,6 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                     <label className={styles.field}><span>완료 예정일</span><input type="date" value={actionDraft.dueOn} onChange={(e) => setActionDraft({ ...actionDraft, dueOn: e.target.value })} /></label>
                     <button type="button" onClick={addAction} disabled={!actionDraft.assessmentId || !actionDraft.measure.trim() || !actionDraft.controlStage || Boolean(busy)}>조치 추가</button>
                   </div>
-                ) : null}
                 {actions.length ? (
                   <>
                     <div className={styles.bar}>
@@ -1541,7 +1542,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                 <section data-testid="risk-records" aria-label="근로자 참여·공유 기록" className={styles.finishRecords}>
                   <h3>이 문서로 할 수 있는 일</h3>
                   <article>
-                    <div className={styles.finishRowHead}><h4>근로자 참여</h4>{badge(records[1].recorded, Boolean(receipts.pre || receipts.final))}</div>
+                    <div className={styles.finishRowHead}><h4>근로자 참여</h4>{badge(records[1].recorded, Boolean(receipts.pre || receipts.final), participation.length > 0)}</div>
                     <div className={styles.bar}>
                       <button type="button" aria-describedby={busyHint} disabled={Boolean(busy)} onClick={() => exportMeeting("pre")}>회의 전 검토안 PPT 받기</button>
                       <button type="button" aria-describedby={!confirmed ? "final-hint" : busyHint} disabled={Boolean(busy) || !confirmed} onClick={() => exportMeeting("final")}>회의 후 확정본 받기</button>
@@ -1568,14 +1569,14 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                   <label className={styles.field}><span>참석 인원</span><input type="number" min={1} value={partDraft.participantCount} onChange={(e) => setPartDraft({ ...partDraft, participantCount: e.target.value })} /></label>
                   <label className={styles.field}><span>참석 역할</span><input value={partDraft.participantRoles} onChange={(e) => setPartDraft({ ...partDraft, participantRoles: e.target.value })} /></label>
                   <label className={styles.field}>
-                    <span>근로자대표 참여</span>
+                    <span>노동자대표 참여</span>
                     <select value={partDraft.workerRepParticipated} onChange={(e) => setPartDraft({ ...partDraft, workerRepParticipated: e.target.value })}>
                       <option value="">미기재</option>
                       <option value="true">참여</option>
                       <option value="false">불참</option>
                     </select>
                   </label>
-                  <label className={styles.field}><span>근로자대표 참여 요구</span>
+                  <label className={styles.field}><span>노동자대표 참여 요구</span>
                     <select value={partDraft.workerRepRequested} onChange={(e) => setPartDraft({ ...partDraft, workerRepRequested: e.target.value })}>
                       <option value="">미기재</option><option value="true">요구함</option><option value="false">요구 없음</option>
                     </select>
@@ -1588,26 +1589,26 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                   </label>}
                   {partDraft.method === "other" ? <label className={styles.field}><span>참여 방법 설명</span><input value={partDraft.methodDetail} onChange={(e) => setPartDraft({ ...partDraft, methodDetail: e.target.value })} /></label> : null}
                   <details><summary aria-label="근로자 참여 기록 증빙 위치 바꾸기">증빙 위치 바꾸기</summary><label className={styles.field}><span>참여 증빙 위치(회의록 등)</span><input value={partDraft.note} maxLength={2000} onChange={(e) => setPartDraft({ ...partDraft, note: e.target.value })} /></label></details>
-                  <button type="button" onClick={addParticipation} aria-describedby="part-save-hint" disabled={!partDraft.heldAt || Number(partDraft.participantCount) < 1 || Boolean(busy)}>참여 기록 추가</button>
+                  <button type="button" onClick={addParticipation} aria-describedby="part-save-hint" disabled={!partDraft.heldAt || Number(partDraft.participantCount) < 1 || !partDraft.participantRoles.trim() || (partDraft.method === "other" && !partDraft.methodDetail.trim()) || Boolean(busy)}>참여 기록 추가</button>
                 </div>
-                      <p id="part-save-hint">참여한 날과 인원을 적은 뒤 저장해 주세요. 저장할 때마다 참여 기록이 하나씩 추가돼요.</p>
+                      <p id="part-save-hint">참여한 날과 인원, 역할을 적어 주세요. 네 단계의 참여를 각각 기록해요. 대표가 없으면 요구 없음을 선택하고, 요구가 있으면 협의 내용과 실제 참여를 남겨 주세요.</p>
                       {participation.map(p => <p key={p.id}>{kstDate(p.held_at)} · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {p.participant_roles} {p.participant_count}명 · 대표 요구 {p.worker_rep_requested == null ? "미기재" : p.worker_rep_requested ? "있음" : "없음"} · 대표 참여 {p.worker_rep_participated == null ? "미기재" : p.worker_rep_participated ? "참여" : "불참"} {p.note}</p>)}
                     </details>
                   </article>
                   <article>
-                    <div className={styles.finishRowHead}><h4>결과 공유</h4>{badge(resultsShared, Boolean(receipts.broadcast))}</div>
+                    <div className={styles.finishRowHead}><h4>결과 공유</h4>{badge(resultsShared, Boolean(receipts.broadcast), sharing.some(item => item.timing === "after"))}</div>
                     <button type="button" aria-describedby={!confirmed ? "broadcast-hint" : busyHint} disabled={Boolean(busy) || !confirmed} onClick={() => exportMeeting("broadcast")}>회의 결과 전파본 받기</button>
                     {!confirmed && <p id="broadcast-hint">전파본은 평가를 확정한 뒤에 받을 수 있어요.</p>}
                     {recordTrace("sharing")}
                     {recordWarnings("RQ-S")}
                     <details key={receipts.broadcast?.id ?? "manual"} open={receipts.broadcast ? true : undefined}>
                       <summary>일정·결과 공유 기록하기</summary>
-                      <SharingRecord materials={materialsFor("broadcast")} today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
+                      <SharingRecord start={cycle.conducted_from} end={cycle.conducted_to} materials={materialsFor("broadcast")} today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
                       {recordHistory(shared)}
                     </details>
                   </article>
                   <article>
-                    <div className={styles.finishRowHead}><h4>교육·TBM으로 공유</h4>{badge(educated.some(isResultSharingMethod) || sharing.some(item => isJournal(item) && isResultSharingMethod(item)), Boolean(receipts.education || receipts.tbm))}</div>
+                    <div className={styles.finishRowHead}><h4>교육·TBM으로 공유</h4>{badge(educationShared, Boolean(receipts.education || receipts.tbm), educated.length > 0 || sharing.some(isJournal))}</div>
                     <div className={styles.bar}>
                       <label className={styles.field}>교육 종류<select value={eduCourse} onChange={e => setEduCourse(e.target.value as typeof eduCourse)}>
                         {Object.entries(COURSE_LABEL).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
@@ -1618,7 +1619,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                     </div>
                     <details key={receipts.education?.id ?? "education"} open={receipts.education ? true : undefined}>
                       <summary>교육 기록하기</summary>
-                      <SharingRecord materials={materialsFor("education")} education today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
+                      <SharingRecord start={cycle.conducted_from} end={cycle.conducted_to} materials={materialsFor("education")} education today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
                       {recordHistory(educated)}
                     </details>
                     <div className={styles.bar}>
@@ -1656,9 +1657,13 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
             </section> : null}
               <details className={styles.finishConfirm}>
                 <summary>평가 확정 {confirmed ? "완료" : pendingRows ? "· 정할 것 " + pendingRows + "행" : required ? "· 기록 확인" : ""}</summary>
-                {confirmed ? <p>평가를 확정했어요.</p> : <>
+                {confirmed ? <>
+                  <p>평가를 확정했어요. 개선대책 수립 완료일 · {cycle.measures_completed_on || "미기재"} / 보존 만료일 · {cycle.retention_until || "미기재"}</p>
+                  <p>이전에 입력한 날짜가 현장 조치일인지 수립 완료일인지 원본과 대조해 주세요.</p>
+                </> : <>
                   <div className={styles.bar}>
-                    <label className={styles.field}>개선대책 수립 완료일<input type="date" value={completedOn} onChange={e => setCompletedOn(e.target.value)} /></label>
+                    <label className={styles.field}>개선대책 수립 완료일<input type="date" min={cycle.conducted_from ?? undefined} value={completedOn} onChange={e => setCompletedOn(e.target.value)} /></label>
+                    {cycle.conducted_from && completedOn && completedOn < cycle.conducted_from && <p role="alert">수립 완료일이 평가 시작일보다 빨라요. 날짜를 확인해 주세요.</p>}
                     <label className={styles.field}>확정한 사람<input value={confirmName} onChange={e => setConfirmName(e.target.value)} /></label>
                   </div>
                   {quality?.findings.filter(item => item.level === "required" && item.target.kind === "cycle").map(item => <p key={item.ruleId}>{finishFindingText(item.message)}</p>)}
@@ -1675,7 +1680,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                     <textarea value={overrideReason} onChange={e => setOverrideReason(e.target.value)} />
                   </label>}
                   {(!required || (showReason && quality?.policy === "reason")) && <button className={styles.finishPrimary} type="button" onClick={confirmCycle}
-                    aria-describedby={busyHint ?? "confirm-hint"} disabled={!quality || !completedOn || !confirmName.trim() || Boolean(busy) || (required > 0 && !overrideReason.trim())}>평가 확정하기</button>}
+                    aria-describedby={busyHint ?? "confirm-hint"} disabled={!quality || !completedOn || completedOn < (cycle.conducted_from ?? "") || !confirmName.trim() || Boolean(busy) || (required > 0 && !overrideReason.trim())}>평가 확정하기</button>}
                   <p id="confirm-hint">개선대책 수립을 완료한 다음 날부터 3년간 보존합니다. 실제 조치를 마친 날과 구분해 주세요.{showReason && " 남은 항목이 있으면 사유도 적어 주세요."}</p>
                 </>}
               </details>

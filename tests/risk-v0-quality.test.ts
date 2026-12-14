@@ -365,7 +365,7 @@ describe("품질 점검(FR-12) — 결정적 규칙", () => {
     past.actions = [];
     past.rows[0].fields.due = "2026-11-20T00:00:00.000Z";
     const found = evaluateQuality(past);
-    expect(found.filter((f) => f.ruleId === "RQ-R08").map((f) => f.message)).toEqual(["6행: 감소대책 기한(2026-11-20)이 지났는데 완료일·확인 일자가 없습니다. 확인 필요"]);
+    expect(found.filter((f) => f.ruleId === "RQ-R08").map((f) => f.message)).toEqual(["6행: 감소대책 기한(2026-11-20)이 지났는데 현장 조치 완료일·확인 일자가 없거나 날짜가 맞지 않습니다. 확인 필요"]);
     expect(found.some((f) => f.ruleId === "RQ-R10")).toBe(false);
 
     const future = clean();

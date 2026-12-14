@@ -27,7 +27,7 @@ const FIELD_LABEL: Record<LedgerField, string> = {
   due: "완료 예정일",
   acceptanceCondition: "허용 조건",
   checkCycle: "확인주기",
-  completedDate: "완료일",
+  completedDate: "현장 조치 완료일",
   verificationChecker: "확인자",
   verificationDate: "확인일"
 };
