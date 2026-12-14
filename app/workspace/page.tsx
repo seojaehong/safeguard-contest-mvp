@@ -1,5 +1,3 @@
-import { redirect } from "next/navigation";
-import { riskLedgerEnabled } from "@/lib/risk-v0/ledger-enabled";
 import type { Metadata } from "next";
 import { SafeGuardCommandCenter } from "@/components/SafeGuardCommandCenter";
 import { DailyTbmWorkspace } from "@/components/DailyTbmWorkspace";
@@ -13,11 +11,6 @@ export const metadata: Metadata = {
 
 export default async function WorkspacePage({ searchParams }: { searchParams: Promise<WorkspaceEntryParams> }) {
   const params = await searchParams;
-  // Evaluate the same runtime flag as the landing page, not the build environment.
-  if (riskLedgerEnabled(process.env)) {
-    const query = new URLSearchParams(params);
-    redirect(query.size ? `/tools/risk-ledger?${query}` : "/tools/risk-ledger");
-  }
   const selectedExample = fieldExamples.find((example) => example.id === params.scenario) || defaultFieldExample;
   const q = params.q || (params.scenario ? selectedExample.question : "");
   const workspaceTheme = params.theme === "night" || params.theme === "dark" ? "night" : "day";

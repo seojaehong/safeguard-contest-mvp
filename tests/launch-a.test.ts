@@ -278,12 +278,16 @@ it("synchronizes ledger sessions and coordinates account redirects", () => {
 });
 
 it("evaluates the workspace redirect at request time, even after a flag change", async () => {
-  const { default: Workspace } = await import("@/app/workspace/page");
-  const params = { searchParams: Promise.resolve({ q: "A&B" }) };
+  const { middleware, config } = await import("@/middleware");
+  const { NextRequest } = await import("next/server");
+  const request = new NextRequest("https://fixture.invalid/workspace?q=A%26B");
+  expect(config.matcher).toBe("/workspace");
   vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "true");
-  await expect(Workspace(params)).rejects.toMatchObject({ digest: expect.stringContaining(";/tools/risk-ledger?q=A%26B;") });
+  const redirect = middleware(request);
+  expect(redirect.status).toBe(307);
+  expect(redirect.headers.get("location")).toBe("https://fixture.invalid/tools/risk-ledger?q=A%26B");
   vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "false");
-  await expect(Workspace(params)).resolves.toBeDefined();
+  expect(middleware(request).headers.get("x-middleware-next")).toBe("1");
 });
 
 it("issues path-restricted operator cookies only for a verified operator and clears both on logout", async () => {
