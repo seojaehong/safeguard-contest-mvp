@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { BUILTIN_SPECS } from "@/lib/risk-v0/scale-spec";
+import { applyRiskInput, BUILTIN_SPECS, suggestScale, withinBoundary } from "@/lib/risk-v0/scale-spec";
 import { evaluateQuality, type QualityInput } from "@/lib/risk-v0/quality";
 import { parseParticipation } from "@/lib/risk-v0/legal-records";
 import { suggestTarget } from "@/lib/risk-v0/sheet-binding";
@@ -109,4 +109,20 @@ it("안내서 53~55쪽 머리글: 잠정조치 내용만 잠정조치 칸, 점�
   expect(suggestTarget("최초 확인일")).toBe("unbound");
   expect(suggestTarget("개선후 확인일")).toBe("scale:residualRiskLevel");
   expect(suggestTarget("위험 감소 확인일")).toBe("field:verificationDate");
+});
+
+it.each([["적정", "미흡"], ["O", "X"]])("안내서 36~37쪽 체크리스트 %s/%s 판독·저장·점검", (good, bad) => {
+  const spec = BUILTIN_SPECS.checklist_v1;
+  expect(suggestScale([{ header: "조치 여부", target: "scale:riskLevel", samples: [good, bad] }])?.id).toBe("checklist_v1");
+  expect(suggestScale([good, bad].map(value => ({ header: "조치 여부 / " + value, target: "check", samples: ["√"] })))?.id).toBe("checklist_v1");
+  for (const level of [good, bad, "?"]) {
+    const x = sample();
+    x.rows[0].scale.riskLevel = level;
+    expect(evaluateQuality(x).some(f => f.ruleId === "RQ-R05")).toBe(level === "?");
+    if (level === "?") continue;
+    expect(suggestTarget("조치 여부 / " + level)).toBe("check");
+    expect(applyRiskInput(spec, { riskLevel: level }, {}).errors).toEqual([]);
+    expect(withinBoundary(spec, { level })).toBe(level === good);
+  }
+  expect(suggestTarget("조치 여부")).toBe("scale:riskLevel");
 });
