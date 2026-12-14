@@ -74,20 +74,41 @@ const nextConfig = {
     );
     return config;
   },
+  async rewrites() {
+    return [{ source: "/ops", destination: "/ops/api" }];
+  },
   async redirects() {
+    const retired = [
+      "/home",
+      "/search",
+      "/archive",
+      "/knowledge",
+      "/knowledge/:section/:slug",
+      "/ontology",
+      "/workers",
+      "/worker",
+      "/settings",
+      "/settings/ai-connect",
+      "/demo",
+      "/why",
+      "/roadmap",
+      "/reports",
+      "/ask",
+      "/preview",
+      "/prototype",
+      "/evidence-file",
+      "/tools/video-check",
+      "/advanced",
+      "/law/:id",
+      "/interpretation/:id",
+      "/precedent/:id",
+      "/system/settings",
+      "/docs",
+      "/docs/:id",
+    ];
     return [
-      // 8-L의 www→apex redirect 제거: Vercel 대시보드가 apex→www를 강제해서
-      // 무한 redirect loop 발생 (apex 307→www, www 308→apex). 도메인 primary
-      // 변경은 Vercel 대시보드에서 수동 처리 필요 (사용자 액션).
-
-      // Design handoff v1.0 §10.4 routing alignment.
-      // Guide names → existing implementation routes. permanent: true issues
-      // 308 (preserves method); the dynamic /docs/:id is non-permanent because
-      // its dynamic segment isn't yet supported on the destination.
-      { source: "/system/api", destination: "/ops/api", permanent: true },
-      { source: "/system/settings", destination: "/settings", permanent: true },
-      { source: "/docs", destination: "/documents", permanent: true },
-      { source: "/docs/:id", destination: "/documents", permanent: false }
+      { source: "/system/api", destination: "/ops/api", permanent: false },
+      ...retired.map(source => ({ source, destination: "/tools/risk-ledger", permanent: false }))
     ];
   },
   async headers() {
@@ -102,6 +123,10 @@ const nextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" }
         ]
+      },
+      {
+        source: "/share/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }]
       },
       {
         // Static assets — long-lived cache

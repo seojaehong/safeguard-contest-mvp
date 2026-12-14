@@ -152,7 +152,7 @@ async function inputsScenario() {
   inputs.requiredBefore = Number((await requiredCount().innerText()).match(/필수 점검 (\d+)건/u)?.[1]);
   // 완료일·확정자를 먼저 넣어도, 필수가 남아 있으면(사유 없이) 확정 버튼은 잠겨 있어야 한다 — 두 정책 모두
   await goStep("확정·내려받기");
-  await page.getByLabel("감소대책 완료일").fill("2026-11-23");
+  await page.getByLabel("개선대책 수립 완료일").fill("2026-11-23");
   await page.getByLabel("확정자").fill("합성 확정자");
   inputs.confirmEnabledBefore = await page.getByRole("button", { name: "회차 확정(ID 발급)" }).isEnabled();
   inputs.reasonShownBefore = await page.getByLabel(/확정하는 사유/u).isVisible();
@@ -361,7 +361,7 @@ async function roundTripScenario() {
   await shoot(page, "025-mobile-390-draft");
   await page.setViewportSize({ width: 1280, height: 900 });
   await goStep("확정·내려받기");
-  await page.getByLabel("감소대책 완료일").fill("2026-11-23");
+  await page.getByLabel("개선대책 수립 완료일").fill("2026-11-23");
   await page.getByLabel("확정자").fill("합성 확정자");
   const reason = page.getByLabel(/확정하는 사유/);
   await reason.waitFor();
@@ -482,7 +482,7 @@ async function riskScenario() {
   await waitForNoRequiredFindings();
   await goStep("확정·내려받기");
   out.reasonBoxes = await page.getByLabel(/확정하는 사유/u).filter({ visible: true }).count();
-  await page.getByLabel("감소대책 완료일").fill("2026-11-23");
+  await page.getByLabel("개선대책 수립 완료일").fill("2026-11-23");
   await page.getByLabel("확정자").fill("합성 확정자");
   const sent = page.waitForRequest((r) => r.url().includes("/api/risk-v0/ledger/confirm") && r.method() === "POST");
   await page.getByRole("button", { name: "회차 확정(ID 발급)" }).click();

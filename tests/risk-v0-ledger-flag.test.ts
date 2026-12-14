@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { riskLedgerEnabled } from "@/lib/risk-v0/ledger-api";
 
-// 기능 플래그가 꺼져 있으면 원장 API·화면은 없는 경로와 같다(기존 노출 불변).
+// 기능 플래그가 꺼져 있으면 원장 API는 404를 반환하고 화면은 기존 작성 도구로 연결한다.
 describe("원장 기능 플래그", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -23,9 +23,9 @@ describe("원장 기능 플래그", () => {
     expect(res.status).toBe(404);
   });
 
-  it("꺼져 있으면 화면은 notFound 를 던진다", async () => {
+  it("꺼져 있으면 화면은 기존 작성 화면으로 이동한다", async () => {
     vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "");
     const page = await import("@/app/tools/risk-ledger/page");
-    expect(() => page.default()).toThrow();
+    expect(() => page.default()).toThrow(expect.objectContaining({ digest: expect.stringContaining(";/?composer=1;") }));
   });
 });

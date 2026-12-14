@@ -2,18 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { PublicHomeAccountLink } from "@/components/PublicHomeAccountLink";
+import { LaunchHeader, LaunchFooter } from "@/components/LaunchShell";
 import { SafeClawLanding } from "@/components/SafeClawLanding";
 import { LAUNCH_HOME } from "@/lib/launch-home";
 import { SAFECLAW_OG_IMAGE } from "@/lib/og-image";
-import { RISK_LEDGER_FAQ } from "@/lib/risk-ledger-faq";
+import { guestAccessText, RISK_LEDGER_FAQ } from "@/lib/risk-ledger-faq";
 import { riskLedgerEnabled } from "@/lib/risk-v0/ledger-enabled";
 
 export const dynamic = "force-dynamic";
 
 const TITLE = "위험성평가표 점검·작성 — 쓰던 서식 그대로 | SafeClaw";
 const DESCRIPTION =
-  "쓰던 위험성평가표(엑셀)를 올리면 확인할 칸을 표시해 같은 서식으로 돌려 드립니다. 업종을 고르면 제안 평가표에서 시작하고, 참여·공유 기록 자료까지 만듭니다.";
+  "견본은 로그인 없이 볼 수 있습니다. 로그인 후에는 쓰던 위험성평가표를 점검하고 같은 엑셀 서식으로 내려받을 수 있습니다.";
 
 const WEBSITE_JSON_LD = {
   "@context": "https://schema.org",
@@ -69,7 +69,7 @@ const FEATURES = [
       </svg>
     ),
     title: "쓰던 서식 그대로",
-    body: "엑셀 평가표를 올리면 칸 구조를 그대로 두고, 같은 서식으로 다시 내려받습니다."
+    body: "로그인 후 엑셀 평가표를 올리면 칸 구조를 그대로 두고, 같은 서식으로 다시 내려받습니다."
   },
   {
     icon: (
@@ -107,9 +107,9 @@ const FEATURES = [
 ] as const;
 
 const STEPS = [
-  "쓰던 평가표를 올리거나, 업종을 골라 제안 평가표를 받습니다.",
+  "견본을 살펴보거나 로그인 후 쓰던 엑셀을 올립니다.",
   "표시된 칸을 확인하고 고친 뒤 회차를 확정합니다.",
-  "같은 서식의 엑셀과 공유·교육 자료를 내려받고, 다음 회차로 이어 씁니다."
+  "회차별로 기록을 남기고 엑셀과 공유·교육 자료를 내려받습니다."
 ] as const;
 
 function AssessmentSample() {
@@ -230,14 +230,14 @@ function AssessmentSample() {
 
 export default async function HomePage({ searchParams }: HomeProps) {
   const params = await searchParams;
-  if (params.q || params.scenario) {
+  const enabled = riskLedgerEnabled(process.env);
+  if (params.q !== undefined || params.scenario !== undefined) {
     const query = new URLSearchParams();
-    if (params.q) query.set("q", params.q);
-    if (params.scenario) query.set("scenario", params.scenario);
-    redirect(`/workspace?${query.toString()}`);
+    if (params.q !== undefined) query.set("q", params.q);
+    if (params.scenario !== undefined) query.set("scenario", params.scenario);
+    redirect(`${enabled ? LAUNCH_HOME : "/workspace"}?${query.toString()}`);
   }
 
-  const enabled = riskLedgerEnabled(process.env);
   if (showComposer(enabled, params.composer)) return <SafeClawLanding />;
 
   const assessmentHref = enabled ? LAUNCH_HOME : "/?composer=1";
@@ -247,29 +247,18 @@ export default async function HomePage({ searchParams }: HomeProps) {
     <div className="public-home">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(WEBSITE_JSON_LD) }} />
       <a className="skip-link" href="#main">본문으로 바로가기</a>
-      <header className="site-header">
-        <div className="landing-container header-inner">
-          <Link className="brand-link" href="/" aria-label="SafeClaw 홈">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="brand-wordmark" src="/brand/Wordmark.svg" alt="safeclaw" width={210} height={42} />
-          </Link>
-          <nav className="site-nav" aria-label="SafeClaw 메뉴">
-            <Link className="nav-link" href={assessmentHref}>위험성평가표</Link>
-            <PublicHomeAccountLink assessmentHref={assessmentHref} />
-          </nav>
-        </div>
-      </header>
+      <LaunchHeader assessmentHref={assessmentHref} />
 
       <main id="main" tabIndex={-1} aria-label="SafeClaw 첫 화면">
         <section className="landing-hero" aria-labelledby="home-title">
           <div className="landing-container hero-grid">
             <div className="hero-copy">
               <p className="hero-tag">산업안전 · 위험성평가</p>
-              <h1 id="home-title" className="hero-title">쓰던 평가표 그대로, 확인할 칸부터 짚어 드립니다</h1>
-              <p className="hero-desc">쓰던 위험성평가표(엑셀)를 올리면 확인할 칸을 표시해, 같은 서식으로 돌려 드립니다. 평가표가 없으면 업종을 골라 제안 평가표에서 시작합니다.</p>
+              <h1 id="home-title" className="hero-title">{enabled ? "쓰던 평가표 그대로, 확인할 칸부터 짚어 드립니다" : "작업 내용을 적고 안전 문서를 만드세요"}</h1>
+              <p className="hero-desc">{enabled ? guestAccessText() : "작업 설명을 입력해 안전 문서 작성을 시작합니다."}</p>
               {startLink}
             </div>
-            <AssessmentSample />
+            {enabled && <AssessmentSample />}
           </div>
         </section>
 
@@ -279,75 +268,59 @@ export default async function HomePage({ searchParams }: HomeProps) {
           </div>
         </section>
 
-        <section className="landing-section" aria-labelledby="features-heading">
-          <div className="landing-container">
-            <h2 id="features-heading" className="section-heading">핵심 기능</h2>
-            <ul className="features-grid">
-              {FEATURES.map((feature, index) => (
-                <li key={feature.title} className="feature-card">
-                  <div className="feature-top" aria-hidden="true">
-                    <span className="feature-num">{String(index + 1).padStart(2, "0")}</span>
-                    <div className="feature-icon">{feature.icon}</div>
-                  </div>
-                  <h3 className="feature-title">{feature.title}</h3>
-                  <p className="feature-body">{feature.body}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+        {enabled && <>
+         <section className="landing-section" aria-labelledby="features-heading">
+           <div className="landing-container">
+             <h2 id="features-heading" className="section-heading">핵심 기능</h2>
+             <ul className="features-grid">
+               {FEATURES.map((feature, index) => (
+                 <li key={feature.title} className="feature-card">
+                   <div className="feature-top" aria-hidden="true">
+                     <span className="feature-num">{String(index + 1).padStart(2, "0")}</span>
+                     <div className="feature-icon">{feature.icon}</div>
+                   </div>
+                   <h3 className="feature-title">{feature.title}</h3>
+                   <p className="feature-body">{feature.body}</p>
+                 </li>
+               ))}
+             </ul>
+           </div>
+         </section>
 
-        <section className="landing-section" aria-labelledby="flow-heading">
-          <div className="landing-container">
-            <h2 id="flow-heading" className="section-heading">사용 흐름</h2>
-            <ol className="flow-list">
-              {STEPS.map((step, index) => (
-                <li key={step} className="flow-step">
-                  <div className="flow-step-head">
-                    <span className="flow-step-num" aria-hidden="true">{index + 1}</span>
-                  </div>
-                  <p>{step}</p>
-                </li>
-              ))}
-            </ol>
-            <div className="flow-cta">{startLink}</div>
-          </div>
-        </section>
+         <section className="landing-section" aria-labelledby="flow-heading">
+           <div className="landing-container">
+             <h2 id="flow-heading" className="section-heading">사용 흐름</h2>
+             <ol className="flow-list">
+               {STEPS.map((step, index) => (
+                 <li key={step} className="flow-step">
+                   <div className="flow-step-head">
+                     <span className="flow-step-num" aria-hidden="true">{index + 1}</span>
+                   </div>
+                   <p>{step}</p>
+                 </li>
+               ))}
+             </ol>
+             <div className="flow-cta">{startLink}</div>
+           </div>
+         </section>
 
-        <section className="landing-section" aria-labelledby="faq-heading">
-          <div className="landing-container faq-layout">
-            <h2 id="faq-heading" className="section-heading">자주 묻는 질문</h2>
-            <div className="safeclaw-faq-list">
-              {RISK_LEDGER_FAQ.map(({ q, a }) => (
-                <details className="safeclaw-faq-item" key={q}>
-                  <summary className="safeclaw-faq-button">{q}</summary>
-                  <p className="safeclaw-faq-panel">{a}</p>
-                </details>
-              ))}
-            </div>
-          </div>
-        </section>
+         <section className="landing-section" aria-labelledby="faq-heading">
+           <div className="landing-container faq-layout">
+             <h2 id="faq-heading" className="section-heading">자주 묻는 질문</h2>
+             <div className="safeclaw-faq-list">
+               {RISK_LEDGER_FAQ.map(({ q, a }) => (
+                 <details className="safeclaw-faq-item" key={q}>
+                   <summary className="safeclaw-faq-button">{q}</summary>
+                   <p className="safeclaw-faq-panel">{a}</p>
+                 </details>
+               ))}
+             </div>
+           </div>
+         </section>
+        </>}
       </main>
 
-      <footer className="site-footer">
-        <div className="landing-container">
-          <div className="footer-top">
-            <div className="footer-brand">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="footer-wordmark" src="/brand/Wordmark.svg" alt="safeclaw" width={180} height={36} />
-              <p className="footer-tagline">현장관리자를 위한 산업안전 문서 작업공간</p>
-            </div>
-            <nav className="footer-nav" aria-label="푸터 메뉴">
-              <Link className="footer-link" href={assessmentHref}>위험성평가표</Link>
-              <Link className="footer-link" href="/about">SafeClaw 소개</Link>
-            </nav>
-          </div>
-          <div className="footer-meta">
-            <p>서비스와 개인정보 문의는 <Link href="/privacy">개인정보 처리방침</Link>에 적힌 연락처로 보내 주세요.</p>
-            <p>© {new Date().getFullYear()} safeclaw · 안전 문서는 사람의 검토를 전제로 합니다.</p>
-          </div>
-        </div>
-      </footer>
+      <LaunchFooter assessmentHref={assessmentHref} />
     </div>
   );
 }

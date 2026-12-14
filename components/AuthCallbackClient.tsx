@@ -2,30 +2,18 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { type SupabaseClient } from "@supabase/supabase-js";
+import { LAUNCH_HOME } from "@/lib/launch-home";
 
 import {
   consumeAuthTransaction,
   parseAuthHashSession,
   resolveSafeNextPath
 } from "@/lib/auth-callback";
-import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
-
-let browserClient: SupabaseClient | null = null;
-
-function getBrowserSupabaseClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) return null;
-  if (!browserClient) {
-    browserClient = createSafeClawBrowserSupabaseClient(url, anonKey);
-  }
-  return browserClient;
-}
+import { getBrowserSupabaseClient, syncOperatorSession } from "@/lib/public-home-account";
 
 export function AuthCallbackClient() {
   const [message, setMessage] = useState("로그인 세션을 확인하는 중입니다.");
-  const [nextPath, setNextPath] = useState("/workspace");
+  const [nextPath, setNextPath] = useState(LAUNCH_HOME);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -35,7 +23,7 @@ export function AuthCallbackClient() {
     const client = getBrowserSupabaseClient();
     if (!client) {
       console.warn("auth callback received but Supabase browser client is not configured");
-      setMessage("로그인 설정이 필요합니다. Supabase 브라우저 설정을 확인해 주세요.");
+      setMessage("로그인에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
       return;
     }
     const supabase = client;
@@ -46,19 +34,26 @@ export function AuthCallbackClient() {
       return;
     }
 
-    async function finishAndRedirect() {
+    async function finishAndRedirect(token: string) {
       window.history.replaceState(null, "", `/auth/callback?next=${encodeURIComponent(safeNextPath)}`);
+      // 운영자 쿠키는 운영 화면 전용이다. 맞추지 못해도 회원 로그인은 끝난 것으로 보고 이동한다.
+      try {
+        await syncOperatorSession(token);
+      } catch (error) {
+        console.warn("operator session sync failed after sign-in", error);
+      }
       window.location.replace(safeNextPath);
     }
 
     async function persistHashSession(sessionTokens: NonNullable<ReturnType<typeof parseAuthHashSession>>) {
       try {
-        const { error } = await supabase.auth.setSession({
+        const { data, error } = await supabase.auth.setSession({
           access_token: sessionTokens.accessToken,
           refresh_token: sessionTokens.refreshToken
         });
         if (error) throw error;
-        await finishAndRedirect();
+        if (!data.session) throw new Error("Missing session");
+        await finishAndRedirect(data.session.access_token);
       } catch (error) {
         console.error("auth callback session persistence failed", error);
         setMessage("로그인 세션 저장에 실패했습니다. 새 로그인 링크를 다시 받아 주세요.");
@@ -67,9 +62,10 @@ export function AuthCallbackClient() {
 
     async function persistOAuthSession(code: string) {
       try {
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        const { data, error } = await supabase.auth.exchangeCodeForSession(code);
         if (error) throw error;
-        await finishAndRedirect();
+        if (!data.session) throw new Error("Missing session");
+        await finishAndRedirect(data.session.access_token);
       } catch (error) {
         console.error("auth callback oauth exchange failed", error);
         setMessage("소셜 로그인 처리에 실패했습니다. 새 로그인 링크를 다시 받아 주세요.");
@@ -93,10 +89,10 @@ export function AuthCallbackClient() {
 
   return (
     <section className="safeclaw-login-panel" aria-label="로그인 처리">
-      <h1>로그인 처리 중입니다.</h1>
+      <h1>로그인 확인</h1>
       <p>{message}</p>
       <div className="safeclaw-login-actions">
-        <Link href="/login" className="primary">로그인 다시 받기</Link>
+        <Link href={`/login?next=${encodeURIComponent(nextPath)}`} className="primary">로그인 다시 받기</Link>
         <a href={nextPath}>이동할 화면 열기</a>
       </div>
     </section>

@@ -1,12 +1,54 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import styles from "./LaunchShell.module.css";
 
-/**
- * 런칭 화면 틀(261201). 확정 시안(docs/risk-v0/design-decided-261201)의 토스형 색·글꼴·여백을
- * 이 틀 안에서만 덮어쓴다 — 예전 화면(SafeClawModuleShell)은 주소가 살아 있어 그대로 둔다.
- * 머리글은 로고 · 「위험성평가」 하나 · 계정 링크만 둔다(한 화면 한 일).
- */
+import { LogoutNotice, PublicHomeAccountLink } from "./PublicHomeAccountLink";
+import { LAUNCH_HOME } from "@/lib/launch-home";
+
+export function LaunchHeader({ assessmentHref = LAUNCH_HOME }: { assessmentHref?: typeof LAUNCH_HOME | "/?composer=1" }) {
+  return (
+    <header className="site-header">
+      <div className="landing-container header-inner">
+        <Link prefetch={false} className="brand-link" href="/" aria-label="SafeClaw 홈">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="brand-wordmark" src="/brand/Wordmark.svg" alt="safeclaw" width={210} height={42} />
+        </Link>
+        <nav className="site-nav" aria-label="SafeClaw 메뉴">
+          <Link prefetch={false} className="nav-link" href={assessmentHref}>위험성평가표</Link>
+          <PublicHomeAccountLink assessmentHref={assessmentHref} />
+        </nav>
+      </div>
+      <LogoutNotice />
+    </header>
+  );
+}
+
+export function LaunchFooter({ assessmentHref = LAUNCH_HOME }: { assessmentHref?: typeof LAUNCH_HOME | "/?composer=1" }) {
+  return (
+    <footer className="site-footer">
+      <div className="landing-container">
+        <div className="footer-top">
+          <div className="footer-brand">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="footer-wordmark" src="/brand/Wordmark.svg" alt="safeclaw" width={180} height={36} />
+            <p className="footer-tagline">사업장에서 함께 만드는 위험성평가표</p>
+          </div>
+          <nav className="footer-nav" aria-label="푸터 메뉴">
+            <Link prefetch={false} className="footer-link" href={assessmentHref}>위험성평가표</Link>
+            <Link prefetch={false} className="footer-link" href="/about">SafeClaw 소개</Link>
+            <Link prefetch={false} className="footer-link" href="/trust">신뢰 기준</Link>
+          </nav>
+        </div>
+        <div className="footer-meta">
+          <p>서비스와 개인정보 문의는 <Link prefetch={false} href="/privacy">개인정보 처리방침</Link>에 적힌 연락처로 보내 주세요.</p>
+          <p>© {new Date().getFullYear()} safeclaw · 안전 문서는 사람의 검토를 전제로 합니다.</p>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
 export function LaunchShell(props: {
   title?: string;
   description?: string;
@@ -16,29 +58,20 @@ export function LaunchShell(props: {
 }) {
   const width = props.width ?? "wide";
   return (
-    <div className={styles.launch}>
-      <header className={styles.header}>
-        <div className={styles.headerInner}>
-          <a href="/tools/risk-ledger" className={styles.brand} aria-label="SafeClaw 위험성평가">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/ClawMark.svg" alt="" width={24} height={24} />
-            <span>SafeClaw</span>
-          </a>
-          <nav className={styles.nav} aria-label="주 메뉴">
-            <a href="/tools/risk-ledger">위험성평가</a>
-          </nav>
-          <a href="/login" className={styles.account}>로그인·내 계정</a>
-        </div>
-      </header>
-      <main className={width === "narrow" ? styles.mainNarrow : styles.mainWide}>
-        {props.title ? (
-          <div className={styles.intro}>
-            <h1>{props.title}</h1>
-            {props.description ? <p>{props.description}</p> : null}
-          </div>
-        ) : null}
-        {props.children}
-      </main>
-    </div>
+    <>
+      <div className="public-home"><a className="skip-link" href="#main">본문으로 바로가기</a><LaunchHeader /></div>
+      <div className={styles.launch}>
+        <main id="main" tabIndex={-1} className={width === "narrow" ? styles.mainNarrow : styles.mainWide}>
+          {props.title ? (
+            <div className={styles.intro}>
+              <h1>{props.title}</h1>
+              {props.description ? <p>{props.description}</p> : null}
+            </div>
+          ) : null}
+          {props.children}
+        </main>
+      </div>
+      <div className="public-home"><LaunchFooter /></div>
+    </>
   );
 }

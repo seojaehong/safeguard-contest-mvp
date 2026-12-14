@@ -426,9 +426,51 @@
     "recordedAt": "2026-12-14"
   },
   {
-    "sourceIdentity": "ab685eb978d5a291e2c33b2f729ff9c1ffbf9f6c76bdaa714241efd21a387bbf",
+    "sourceIdentity": "4039ba4433a799d62ac9791b108269f5f1dc0ba12c5725853f7204acd5f08408",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "랜딩(/)·/tools/risk-ledger 메타데이터에 공유 미리보기 그림(og:image·twitter summary_large_image)만 추가 — 화면 본문 변화 없음. 미리보기 배포에서 메타 태그·/og.png 200 확인, 브라우저 매트릭스 미재생성 — 병합 전 재생성 또는 운영 G5 드라이런으로 확인",
+    "reason": "261214 PR-A 공용 머리글·계정·사업장 생성과 공개 페이지를 1440·390에서 별도 확인하며, 옛 경로 307 전환으로 전체 매트릭스는 이전 실행 기준입니다.",
+    "recordedAt": "2026-12-14"
+  },
+  {
+    "sourceIdentity": "f2177d363ad1dd94942abdcfdfeb9468e95d32cfac3481eb4e9ae5a6d1db26d8",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "261214 PR-A2 공개 가입과 운영자 확인, 플래그와 문서 화면을 1440·390에서 별도 검증하고 전체 브라우저 매트릭스는 이전 실행을 유지합니다.",
+    "recordedAt": "2026-12-14"
+  },
+  {
+    "sourceIdentity": "4301a5fc264365e00f2fa175775ac3d6db7c3809a126f805b8773bb0d238d521",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "261214 PR-A3 계정·모바일 머리글·사진 분석과 원장 OFF 화면은 1440·390에서 별도 점검하며 전체 브라우저 매트릭스는 이전 실행을 유지합니다.",
+    "recordedAt": "2026-12-14"
+  },
+  {
+    "sourceIdentity": "4ef279360ab4838ace9e978b0e3226d81e4eda8c513de98d521dc18d4f90b930",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "261214 PR-A3 로그아웃 알림과 본문 겹침을 1440·390에서 별도 확인하고 전체 브라우저 매트릭스는 이전 실행을 유지합니다.",
+    "recordedAt": "2026-12-14"
+  },
+  {
+    "sourceIdentity": "a568a7901f1387914fb405413879ced8fa37deb1ad228bab588f6f16ba2ad7c7",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "261214 PR-A3 공통 오류 카드와 제목을 복구한 404 화면을 1440·390에서 별도 점검합니다. 전체 브라우저 매트릭스는 이전 실행을 유지합니다.",
+    "recordedAt": "2026-12-14"
+  },
+  {
+    "sourceIdentity": "65f58e34198ae70c8e093e5fd4f6dd80b9817ca27f477f8aaa67ea0bdf851e08",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "PR-A 3차: 로그인 콜백 운영자 쿠키 실패 격리·로그아웃 재시도 판정만 변경(화면 변화 없음)",
+    "recordedAt": "2026-12-14"
+  },
+  {
+    "sourceIdentity": "e7fa4c22b9f3aa1411b8023aa4298b8fde48251abcaa62cd210d9d8b7294bc9e",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "PR-B 축소판(#203 위 리베이스): 마무리 화면 안내 문구·확정 칸 이름·공유 방법 이름만 변경",
+    "recordedAt": "2026-12-14"
+  },
+  {
+    "sourceIdentity": "bc89b0f04c89b453ea7be7b3cf625446795efa0cfd21aec3a78a5818369f0e99",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "첫 화면·위험성평가 대장 화면에 공유 미리보기 그림(og:image)·트위터 카드 메타데이터만 추가(seo/safeclaw-og-faq-schema, master 병합). 화면 렌더 변화 없음, 브라우저 매트릭스 미재생성 — 병합 전 재생성 또는 운영 G5 드라이런으로 확인",
     "recordedAt": "2026-12-14"
   }
 ]

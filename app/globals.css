@@ -25314,7 +25314,56 @@ button.safeclaw-home-submit:hover {
   background-color: var(--paper);
   padding: 0 16px;
 }
+/* Keep the in-flow login action as the only exit to authentication. */
+.public-home:has(+ * [data-guest-flow]) .site-nav { display: none; }
+.public-home .account-warning {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+}
+.public-home .account-warning button {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  color: var(--paper);
+  background: var(--sign-blue-hover);
+  font: inherit;
+  cursor: pointer;
+}
+.public-home .site-nav { position: relative; }
+.public-home a.nav-link-login { animation: account-ready 1ms 160ms backwards; }
+@keyframes account-ready { from { opacity: 0; } to { opacity: 1; } }
 .public-home .nav-link-login:hover { border-color: var(--ink-2); background-color: var(--paper); color: var(--ink); }
+.public-home .account-nav { position: relative; }
+.public-home .nav-link-account { font: inherit; gap: 8px; cursor: pointer; }
+.public-home .nav-link-account span:first-child { max-width: min(24vw, 180px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.public-home .account-links {
+  position: absolute;
+  top: 48px;
+  right: 0;
+  z-index: 50;
+  width: 180px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+}
+.public-home .account-links a, .public-home .account-links button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0 16px;
+  min-height: 44px;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.public-home .account-links :is(a, button):hover { background: var(--desk); }
 .public-home .btn-primary {
   display: inline-flex;
   align-items: center;
@@ -25614,7 +25663,7 @@ button.safeclaw-home-submit:hover {
 .public-home .footer-brand { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .public-home .footer-wordmark { height: 36px; width: auto; margin-left: -4px; }
 .public-home .footer-tagline { color: var(--ink-2); }
-.public-home .footer-nav { display: flex; align-items: center; gap: 24px; }
+.public-home .footer-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; }
 .public-home .footer-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); }
 .public-home .footer-link:hover { color: var(--sign-blue); }
 .public-home .footer-meta {

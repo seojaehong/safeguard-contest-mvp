@@ -29,6 +29,7 @@ describe("isolated next browser harness", () => {
         environment: { SAFECLAW_WORKSPACE_FULL_PACK: "true" },
         slug,
         initialPath: "/reports",
+        componentRoutes: ["/reports", "/home", "/documents"],
         portSalt,
         mode: "dev",
         tempRoot,

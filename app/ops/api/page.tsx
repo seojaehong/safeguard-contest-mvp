@@ -1,3 +1,4 @@
+import { requirePlatformOperator } from "@/lib/require-platform-operator";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { getLatestDryrunSnapshot } from "@/lib/dryrun-status";
@@ -66,6 +67,7 @@ function enginePresentation(readiness: EngineRuntimeReadiness): {
 }
 
 export default async function ApiOperationsPage() {
+  await requirePlatformOperator();
   let snapshot: ReturnType<typeof toDryrunPresentationSnapshot> = null;
   try {
     snapshot = toDryrunPresentationSnapshot(getLatestDryrunSnapshot());
@@ -109,7 +111,7 @@ export default async function ApiOperationsPage() {
       status="live"
       mappedTo="공공 API · 전파 채널 · 지식베이스 상태"
       activeHref="/ops/api"
-      actions={<Link href="/knowledge">지식 DB 보기</Link>}
+      actions={<Link href="/dryrun">운영 점검</Link>}
     >
       <section
         className="safeclaw-module-grid four"

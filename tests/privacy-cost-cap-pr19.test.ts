@@ -355,7 +355,7 @@ describe("결정 20 — 관리자 초대·승인제", () => {
     expect(inserted).toEqual([]);
   });
 
-  it("lets an invited email create its workspace and keeps existing owners working", async () => {
+  it("lets an invited email create its workspace and requires an invitation even for existing owners", async () => {
     vi.stubEnv("SAFECLAW_ADMIN_INVITED_EMAILS", "Owner@Example.com, other@example.com");
     const { ensureWorkspaceContext } = await import("@/lib/supabase-admin");
     const invited = organizationClient(null);
@@ -365,6 +365,9 @@ describe("결정 20 — 관리자 초대·승인제", () => {
     vi.stubEnv("SAFECLAW_ADMIN_INVITED_EMAILS", "");
     const existing = organizationClient("org-existing");
     await expect(ensureWorkspaceContext(existing.client as never, { id: "u-2", email: "legacy@example.com" }, {}))
+      .rejects.toMatchObject({ code: "WORKSPACE_INVITE_REQUIRED" });
+    vi.stubEnv("SAFECLAW_PLATFORM_OPERATOR_USER_IDS", "u-2");
+    await expect(ensureWorkspaceContext(existing.client as never, { id: "u-2", email: null }, {}))
       .resolves.toMatchObject({ organizationId: "org-existing" });
     expect(existing.inserted).toEqual([]);
   });
@@ -383,18 +386,19 @@ describe("결정 20 — 관리자 초대·승인제", () => {
     await expect(response.json()).resolves.toMatchObject({ code: "WORKSPACE_INVITE_REQUIRED" });
   });
 
-  it("the email login no longer creates new Supabase users", async () => {
+  it("allows new email users only on the public login screen", async () => {
     const { readFileSync } = await import("node:fs");
     const panel = readFileSync("components/AdminLoginPanel.tsx", "utf8");
     const field = readFileSync("components/FieldOperationsWorkspace.tsx", "utf8");
-    expect(panel).toContain("shouldCreateUser: false");
-    expect(panel).not.toContain("shouldCreateUser: true");
+    expect(panel).toContain("shouldCreateUser: true");
+    expect(panel).not.toMatch(/shouldCreateUser: false|초대|Supabase Auth/);
     expect(field).toContain("shouldCreateUser: false");
   });
 });
 
 describe("SEC-05 — 브리핑 자리 상한", () => {
   it("refuses to enable a briefing when the site-wide cap is already full", async () => {
+    vi.stubEnv("SAFECLAW_PLATFORM_OPERATOR_USER_IDS", USER.id);
     const { MAX_BRIEFING_SITES } = await import("@/lib/briefing");
     const updates: unknown[] = [];
     const client = {

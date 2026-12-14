@@ -35,6 +35,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
   let browser: Browser;
   let page: Page;
   let script: string;
+  let stylesheet: string;
   let errors: string[];
   beforeAll(async () => {
     const result = await build({
@@ -51,6 +52,9 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     const chunk = "output" in bundle && bundle.output.find(item => item.type === "chunk");
     if (!chunk) throw new Error("Missing workspace bundle");
     script = chunk.code;
+    const css = "output" in bundle && bundle.output.find(item => item.type === "asset" && item.fileName.endsWith(".css"));
+    if (!css || css.type !== "asset") throw new Error("Missing workspace stylesheet");
+    stylesheet = String(css.source);
     browser = await chromium.launch();
   }, 60_000);
   afterAll(async () => { await browser?.close(); }, 30_000);
@@ -65,7 +69,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     expect(errors).toEqual([]);
   });
 
-  async function open({ organizations = [org], saved = answers, failPreview = false, guest = false, restaurant = false, path = "/", seed = true, previewStatus = 503, previewCode = "UNAVAILABLE", previewGate = Promise.resolve() } = {}) {
+  async function open({ canAnalyzePhotos = false, organizations = [org], saved = answers, failPreview = false, guest = false, restaurant = false, path = "/", seed = true, previewStatus = 503, previewCode = "UNAVAILABLE", previewGate = Promise.resolve() } = {}) {
     const previews: unknown[] = [];
     const creates: unknown[] = [];
     const packet = JSON.stringify({ v: 1, savedAt: Date.now(), answers: saved });
@@ -75,17 +79,18 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     await page.route("**/*", async route => {
       const url = new URL(route.request().url());
       if (url.origin !== origin) return route.abort();
-      if (url.pathname === "/" || url.pathname === "/login" || url.pathname === "/field") return route.fulfill({
+      if (url.pathname === "/" || url.pathname === "/login" || url.pathname === "/field" || url.pathname === "/account") return route.fulfill({
         contentType: "text/html",
-        body: '<meta charset="utf-8"><div id="root"></div><script>window.process={env:{},browser:true}</script><script src="/app.js"></script>',
+        body: '<meta charset="utf-8"><style>' + stylesheet + '</style><div id="root"></div><script>window.process={env:{},browser:true}</script><script src="/app.js"></script>',
       });
       if (url.pathname === "/app.js") return route.fulfill({ contentType: "application/javascript", body: script });
       if (url.pathname === "/fixture-session") return route.fulfill({ body: JSON.stringify(guest ? null : authSession), contentType: "application/json" });
       if (url.pathname === "/fixture-workpack") return route.fulfill({ json: buildMockAskResponse("합성 현장", [], "mock", "test") });
+      if (url.pathname === "/api/operator-session") return route.fulfill({ status: 204 });
       if (url.pathname === "/auth/v1/logout") return route.fulfill({ status: 204 });
       if (!url.pathname.startsWith(ledger)) return route.abort();
       switch (url.pathname.slice(ledger.length)) {
-        case "context": return route.fulfill({ json: { organizations } });
+        case "context": return route.fulfill({ json: { organizations, canAnalyzePhotos } });
         case "cycles": return route.fulfill({ json: { cycles: creates.length ? [cycle] : [] } });
         case "assessments": return route.fulfill({ json: { cycle, assessments: [{
           id: "row", fields: { hazard: rows[3].hazard }, scale: {}, acceptable: null, scaleId: null,
@@ -124,8 +129,34 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
   const stored = () => page.evaluate(key => sessionStorage.getItem(key), CARRY_KEY);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const start = () => page.getByRole("button", { name: /^처음 만들어요/ });
-  const noScope = () => page.getByText(/소유한 조직·사업장이 없습니다/).waitFor();
+  const noScope = () => page.getByRole("heading", { name: "내 사업장 만들기" }).waitFor();
   const proposal = () => page.getByText(notice, { exact: true }).waitFor();
+
+  it("계정 메뉴는 키보드와 바깥 클릭으로 닫힌다", async () => {
+    await open({ seed: false });
+    const toggle = button("worker 계정 메뉴");
+    await toggle.focus();
+    await toggle.press("Enter");
+    expect(await toggle.getAttribute("aria-expanded")).toBe("true");
+    await page.keyboard.press("Tab");
+    const links = page.locator("#account-links");
+    expect(await links.locator(":focus").getAttribute("href")).toBe("/tools/risk-ledger");
+    await page.keyboard.press("ArrowDown");
+    expect(await links.locator(":focus").getAttribute("href")).toBe("/account");
+    await page.keyboard.press("Escape");
+    expect(await toggle.evaluate(node => node === document.activeElement)).toBe(true);
+    expect(await toggle.getAttribute("aria-expanded")).toBe("false");
+    await toggle.click();
+    await page.locator("main").click({ position: { x: 1, y: 1 } });
+    expect(await links.isVisible()).toBe(false);
+  });
+
+  it("비회원은 내 계정 대신 로그인으로 이동한다", async () => {
+    await open({ path: "/account", guest: true, seed: false });
+    await page.waitForURL(origin + "/login?next=/account");
+    expect(await page.locator("header a[href='/login']").innerText()).toBe("로그인");
+    expect(await page.getByLabel("사업장 이름").count()).toBe(0);
+  });
 
   it("E1·E5 입력 거부는 일을 고쳐 유효한 제안본을 다시 연다", async () => {
     const state = await open({ saved: { ...answers, jobs: ["T1"] } });
@@ -245,6 +276,22 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     expect(state.previews).toHaveLength(0);
   });
 
+  it("사업장을 만들자마자 같은 창에서 보관한 답을 한 번만 연다", async () => {
+    const state = await open({ organizations: [] });
+    await noScope();
+    await page.route("**/ledger/context", route => {
+      expect(route.request().method()).toBe("POST");
+      expect(route.request().postDataJSON()).toEqual({ companyName: "우리 회사", siteName: "포장실" });
+      return route.fulfill({ json: { organizations: [org] } });
+    });
+    await page.getByLabel("사업장 이름").fill("포장실");
+    await button("시작하기").click();
+    await proposal();
+    expect(await stored()).toBeNull();
+    expect(state.previews).toHaveLength(1);
+    expect(state.creates).toHaveLength(0);
+  });
+
   it("현장이 있으면 제안본과 표시를 복원하고 처음 화면으로 돌아간다", async () => {
     const state = await open();
     await proposal();
@@ -285,6 +332,68 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     await expect.poll(() => state.previews.length).toBe(1);
   });
 
+  it("shows read-only site names and directs change requests to support", async () => {
+    await open({ path: "/account", seed: false });
+    await page.getByText(org.name, { exact: true }).waitFor();
+    expect(await page.locator("main input").count()).toBe(0);
+    expect(await page.getByText(site.name, { exact: true }).isVisible()).toBe(true);
+    expect(await page.getByText(/이름.*문의/).isVisible()).toBe(true);
+  });
+
+  it("keeps the mobile assessment link visible for a guest", async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open({ guest: true, seed: false });
+    await page.locator("header").getByText("로그인", { exact: true }).waitFor();
+    expect(await page.locator("header").getByText("위험성평가표", { exact: true }).isVisible()).toBe(true);
+  });
+
+  it.each([false, true])("limits photo selection in the fix step to invited members (%s)", async canAnalyzePhotos => {
+    await open({ canAnalyzePhotos });
+    await proposal();
+    await button("평가표 만들기").click();
+    await page.getByRole("button", { name: /^평가표 고치기/ }).click();
+    await page.getByText(/「합성 회차」 초안을 만들었어요/).waitFor();
+    expect(await page.getByText("사진으로 위험요인 찾기", { exact: true }).count()).toBe(canAnalyzePhotos ? 1 : 0);
+    expect(await page.getByText(/사진 분석은.*초대 회원/).count()).toBe(canAnalyzePhotos ? 0 : 1);
+  });
+
+  it.each([false, true])("preserves a site draft or opens an existing site without a second error (%s)", async complete => {
+    await open({ organizations: [], seed: false });
+    await noScope();
+    await page.route("**/ledger/context", route => route.request().method() === "POST"
+      ? route.fulfill({ status: 409, json: { code: "WORKSPACE_CHANGED", message: "이름 충돌" } })
+      : route.fulfill({ json: { organizations: [{ ...org, sites: complete ? [site] : [] }] } }));
+    await page.locator('[name="siteName"]').fill("창원공장");
+    await button("시작하기").click();
+    if (complete) {
+      await start().waitFor();
+      expect(await page.getByText("이름 충돌").count()).toBe(0);
+      expect(await page.getByText(/내 계정에서 바꿀/).count()).toBe(0);
+    } else {
+      await page.locator('[name="companyName"][readonly]').waitFor();
+      expect(await page.locator('[name="siteName"]').inputValue()).toBe("창원공장");
+    }
+  });
+
+  it.each(["/account", "/login"])("recovers focus and retries after SIGNED_OUT precedes a 500 on %s", async path => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open({ path, seed: false });
+    let attempts = 0;
+    await page.route("**/auth/v1/logout*", route => ++attempts === 1
+      ? route.fulfill({ status: 500, json: { message: "offline" } }) : route.fulfill({ status: 204 }));
+    await page.locator("main").getByRole("button", { name: "로그아웃" }).click();
+    await page.getByText(/서버 로그아웃을 확인하지 못했습니다/).first().waitFor();
+    expect(await page.getByText("로그인을 확인하고 있어요.").count()).toBe(0);
+    const retry = button("로그아웃 다시 시도");
+    await expect.poll(() => retry.evaluate(node => document.activeElement === node)).toBe(true);
+    const alertEnd = await page.getByRole("alert").evaluate(node => node.getBoundingClientRect().bottom);
+    const contentStart = await page.locator("main").evaluate(node => node.getBoundingClientRect().top);
+    expect(alertEnd).toBeLessThanOrEqual(contentStart);
+    await retry.click();
+    await expect.poll(() => attempts).toBe(2);
+    await page.waitForURL(origin + "/");
+  });
+
   it("로그아웃 버튼은 서버 응답이 실패해도 같은 탭의 키를 지운다", async () => {
     const state = await open({ path: "/login" });
     await page.route("**/auth/v1/logout*", route => route.fulfill({ status: 500, json: { message: "logout failed" } }));
@@ -308,7 +417,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
   it("표시가 있는 네 번째 묶음은 처음부터 펼쳐진다", async () => {
     await open();
     await proposal();
-    const headings = page.getByRole("button").and(page.locator("[aria-expanded]"));
+    const headings = page.getByRole("main").getByRole("button").and(page.locator("[aria-expanded]"));
     expect(await headings.nth(3).innerText()).toContain(rows[3].question);
     expect(await headings.nth(3).getAttribute("aria-expanded")).toBe("true");
     const row = page.getByRole("article").filter({ hasText: rows[3].hazard });
@@ -349,8 +458,26 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     expect(await stored()).toBeNull();
   });
 
+  it("preserves the open guest form on sign-in from another tab", async () => {
+    await open({ guest: true, seed: false });
+    await start().click();
+    const flow = page.locator("[data-guest-flow]");
+    await flow.waitFor();
+    await flow.evaluate(node => node.setAttribute("data-original", "yes"));
+    await page.evaluate(session => {
+      localStorage.setItem("sb-127-auth-token", JSON.stringify(session));
+      const channel = new BroadcastChannel("sb-127-auth-token");
+      channel.postMessage({ event: "SIGNED_IN", session });
+      channel.close();
+    }, authSession);
+    await page.locator("header .nav-link-account").waitFor({ state: "attached" });
+    expect(await page.locator("[data-guest-flow][data-original=yes]").count()).toBe(1);
+    expect(await stored()).toBeNull();
+  });
+
   it("비회원이 직접 고른 위험과 표시를 저장한 뒤 로그인 문서로 이동한다", async () => {
     await open({ guest: true });
+    expect(await page.locator("header a[href='/login']").isVisible()).toBe(true);
     const guestApi = origin + "/api/risk-v0/first-time-guest/";
     await page.route(guestApi + "jobs", route => route.fulfill({ json: { jobs: [{ id: "T00001", label: "현장 정리" }] } }));
     await page.route(guestApi + "preview", route => {
@@ -373,6 +500,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     await page.getByRole("article").first().getByRole("button", { name: "빼기" }).click();
     await button("평가표 초안 보기").click();
     await page.getByText("저장하고 엑셀로 받으려면 로그인하세요. 이 창에서 로그인하면 고른 내용이 이어져요.", { exact: true }).waitFor();
+    expect(await page.locator("header a[href='/login']").isVisible()).toBe(false);
     const requests: string[] = [];
     page.on("request", req => requests.push(req.url()));
     await button("로그인하고 이어서 저장").click();

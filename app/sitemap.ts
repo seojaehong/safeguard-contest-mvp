@@ -11,7 +11,7 @@ const PUBLIC_PATHS = [
   "/tools/risk-ledger",
   "/about",
   "/privacy",
-  "/login",
+  "/trust",
 ] as const;
 
 const PRIORITY: Partial<Record<(typeof PUBLIC_PATHS)[number], number>> = {

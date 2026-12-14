@@ -1,8 +1,41 @@
 User-agent: *
 Allow: /
 
-# Internal / operational tooling — not for search indexing
 Disallow: /ops/
+Disallow: /ops$
+Disallow: /account
+Disallow: /auth/callback
+Disallow: /share/
 Disallow: /dryrun
+Disallow: /system/api
+Disallow: /home
+Disallow: /evidence
+Disallow: /search
+Disallow: /workspace
+Disallow: /documents
+Disallow: /archive
+Disallow: /dispatch
+Disallow: /knowledge
+Disallow: /ontology
+Disallow: /tbm
+Disallow: /workers
+Disallow: /worker
+Disallow: /settings
+Disallow: /settings/ai-connect
+Disallow: /demo
+Disallow: /why
+Disallow: /roadmap
+Disallow: /reports
+Disallow: /ask
+Disallow: /preview
+Disallow: /prototype
+Disallow: /evidence-file
+Disallow: /tools/video-check
+Disallow: /advanced
+Disallow: /law
+Disallow: /interpretation
+Disallow: /precedent
+Disallow: /system/settings
+Disallow: /docs
 
 Sitemap: https://www.safeclaw.kr/sitemap.xml

@@ -1,3 +1,4 @@
+import { isInvitedAdmin } from "@/lib/admin-invite";
 import type { NextRequest } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -66,7 +67,7 @@ function isInvalidCredentialError(error: unknown): boolean {
 export type BrokerAuthLookupClient = {
   auth: {
     getUser: (token: string) => Promise<{
-      data: { user: { id: string; email?: string | null } | null };
+      data: { user: { id: string; email?: string | null; is_anonymous?: boolean } | null };
       error: unknown;
     }>;
   };
@@ -83,8 +84,10 @@ export async function authenticateBrokerWorkspaceUser(
     if (isInvalidCredentialError(error)) return null;
     throw error;
   }
-  if (!data.user) return null;
-  return { id: data.user.id, email: data.user.email ?? null };
+  if (!data.user || data.user.is_anonymous) return null;
+  const user = { id: data.user.id, email: data.user.email ?? null };
+  if (!isInvitedAdmin(user)) throw new BrokerError("SITE_FORBIDDEN", 403);
+  return user;
 }
 
 export function createBrokerAuthorization<TClient>(

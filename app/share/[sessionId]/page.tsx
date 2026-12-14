@@ -166,7 +166,7 @@ const RECIPIENT_PORTAL_COPY: Record<"ko" | "vi" | "en", RecipientPortalCopy> = {
     shellTitle: "문서팩 확인 화면",
     shellDescription: "전달받은 현장 안전 문서와 안내문을 확인하고 열람 확인을 남깁니다.",
     shellMappedTo: "공유 수신자 확인",
-    shellAction: "작업공간으로",
+    shellAction: "위험성평가표 열기",
     reviewTitle: "문서팩 검토",
     invitedSubtitle: "초대된 작업자에게만 열린 확인 화면입니다.",
     anonymousSubtitle: "문서팩을 확인한 뒤 표시명을 남겨 주세요.",
@@ -242,7 +242,7 @@ const RECIPIENT_PORTAL_COPY: Record<"ko" | "vi" | "en", RecipientPortalCopy> = {
     shellTitle: "Màn hình xác nhận tài liệu",
     shellDescription: "Kiểm tra tài liệu an toàn hiện trường và để lại xác nhận đã xem.",
     shellMappedTo: "Xác nhận người nhận",
-    shellAction: "Về không gian làm việc",
+    shellAction: "Mở bảng đánh giá rủi ro",
     reviewTitle: "Kiểm tra gói tài liệu",
     invitedSubtitle: "Màn hình xác nhận chỉ dành cho công nhân được mời.",
     anonymousSubtitle: "Sau khi xem gói tài liệu, hãy nhập tên hiển thị.",
@@ -318,7 +318,7 @@ const RECIPIENT_PORTAL_COPY: Record<"ko" | "vi" | "en", RecipientPortalCopy> = {
     shellTitle: "Document pack confirmation",
     shellDescription: "Review the shared site safety notice and leave a read confirmation.",
     shellMappedTo: "Share recipient confirmation",
-    shellAction: "Back to workspace",
+    shellAction: "Open risk assessment",
     reviewTitle: "Review document pack",
     invitedSubtitle: "This confirmation screen is only for invited workers.",
     anonymousSubtitle: "Review the document pack, then leave your display name.",
@@ -631,7 +631,7 @@ export default function ShareRecipientPage() {
       status="live"
       mappedTo={copy.shellMappedTo}
       activeHref="/share"
-      actions={<Link href="/workspace">{copy.shellAction}</Link>}
+      actions={<Link href="/tools/risk-ledger">{copy.shellAction}</Link>}
       chromeLabels={{
         skipLink: copy.skipLink,
         railAria: copy.railAria,
