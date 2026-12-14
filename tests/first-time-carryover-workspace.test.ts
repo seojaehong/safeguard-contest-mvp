@@ -35,6 +35,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
   let browser: Browser;
   let page: Page;
   let script: string;
+  let stylesheet: string;
   let errors: string[];
   beforeAll(async () => {
     const result = await build({
@@ -51,6 +52,9 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     const chunk = "output" in bundle && bundle.output.find(item => item.type === "chunk");
     if (!chunk) throw new Error("Missing workspace bundle");
     script = chunk.code;
+    const css = "output" in bundle && bundle.output.find(item => item.type === "asset" && item.fileName.endsWith(".css"));
+    if (!css || css.type !== "asset") throw new Error("Missing workspace stylesheet");
+    stylesheet = String(css.source);
     browser = await chromium.launch();
   }, 60_000);
   afterAll(async () => { await browser?.close(); }, 30_000);
@@ -77,7 +81,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
       if (url.origin !== origin) return route.abort();
       if (url.pathname === "/" || url.pathname === "/login" || url.pathname === "/field" || url.pathname === "/account") return route.fulfill({
         contentType: "text/html",
-        body: '<meta charset="utf-8"><div id="root"></div><script>window.process={env:{},browser:true}</script><script src="/app.js"></script>',
+        body: '<meta charset="utf-8"><style>' + stylesheet + '</style><div id="root"></div><script>window.process={env:{},browser:true}</script><script src="/app.js"></script>',
       });
       if (url.pathname === "/app.js") return route.fulfill({ contentType: "application/javascript", body: script });
       if (url.pathname === "/fixture-session") return route.fulfill({ body: JSON.stringify(guest ? null : authSession), contentType: "application/json" });

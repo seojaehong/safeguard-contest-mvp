@@ -1,17 +1,14 @@
-import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { startIsolatedNextBrowserHarness, type IsolatedNextBrowserHarness } from "./helpers/isolated-next-browser-harness";
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { chromium, type Browser } from "playwright";
+import type { Browser } from "playwright";
 
 const pagePath = path.join(process.cwd(), "app", "knowledge", "page.tsx");
 const cssPath = path.join(process.cwd(), "app", "knowledge", "KnowledgePage.module.css");
 const pageSource = fs.readFileSync(pagePath, "utf8");
-const port = 34_000 + (process.pid % 10_000);
-const baseUrl = `http://127.0.0.1:${port}`;
-const distDir = path.join(".next-knowledge-layout", String(process.pid));
-const serverOutput: string[] = [];
-let server: ChildProcessWithoutNullStreams | null = null;
+let baseUrl = "";
+let harness: IsolatedNextBrowserHarness | null = null;
 let browser: Browser | null = null;
 
 function sourceBetween(startMarker: string, endMarker: string): string {
@@ -23,101 +20,21 @@ function sourceBetween(startMarker: string, endMarker: string): string {
   return pageSource.slice(start, end);
 }
 
-function resolveNextModule(): string {
-  const candidates = [
-    path.join(process.cwd(), "node_modules", "next"),
-    path.resolve(process.cwd(), "..", "..", "node_modules", "next")
-  ];
-  const nextModule = candidates.find((candidate) => fs.existsSync(path.join(candidate, "package.json")));
-  if (!nextModule) throw new Error(`Unable to locate Next.js. Checked: ${candidates.join(", ")}`);
-  return nextModule;
-}
-
-async function waitForHttp(url: string, timeoutMs = 60_000): Promise<void> {
-  const startedAt = Date.now();
-  while (Date.now() - startedAt < timeoutMs) {
-    try {
-      const response = await fetch(url);
-      if (response.ok) return;
-    } catch {
-      // The isolated Next server is still starting.
-    }
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  throw new Error(`Timed out waiting for ${url}\n${serverOutput.slice(-30).join("")}`);
-}
-
-async function stopServer(): Promise<void> {
-  const processId = server?.pid;
-  if (!processId) return;
-  if (process.platform === "win32") {
-    spawnSync("taskkill.exe", ["/PID", String(processId), "/T", "/F"], {
-      encoding: "utf8",
-      windowsHide: true
-    });
-    return;
-  }
-  server?.kill("SIGTERM");
-}
-
 describe("knowledge page decision layout", () => {
   beforeAll(async () => {
-    const serverScript = `
-      const http = require("node:http");
-      const imported = require(${JSON.stringify(resolveNextModule())});
-      const createNextServer = imported.default || imported;
-      const app = createNextServer({
-        dev: true,
-        dir: process.cwd(),
-        hostname: "127.0.0.1",
-        port: ${port},
-        conf: { distDir: ${JSON.stringify(distDir)} }
-      });
-      let httpServer;
-      async function shutdown() {
-        if (httpServer) await new Promise((resolve) => httpServer.close(resolve));
-        await app.close();
-        process.exit(0);
-      }
-      process.on("SIGTERM", () => void shutdown());
-      process.on("SIGINT", () => void shutdown());
-      app.prepare()
-        .then(() => {
-          const handler = app.getRequestHandler();
-          httpServer = http.createServer((request, response) => {
-            handler(request, response).catch((error) => {
-              console.error(error);
-              response.statusCode = 500;
-              response.end("Internal test server error");
-            });
-          });
-          httpServer.listen(${port}, "127.0.0.1");
-        })
-        .catch((error) => {
-          console.error(error);
-          process.exit(1);
-        });
-    `;
-    server = spawn(process.execPath, ["-e", serverScript], {
-      cwd: process.cwd(),
-      env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },
-      windowsHide: true
+    // 261214 PR-A: 옛 화면 리다이렉트
+    harness = await startIsolatedNextBrowserHarness({
+      slug: "knowledge-page-layout",
+      initialPath: "/knowledge?theme=day",
+      portSalt: 85,
+      timeoutMs: 120_000
     });
-    server.stdout.on("data", (chunk: Buffer) => serverOutput.push(chunk.toString()));
-    server.stderr.on("data", (chunk: Buffer) => serverOutput.push(chunk.toString()));
-    await waitForHttp(`${baseUrl}/knowledge?theme=day`);
-    browser = await chromium.launch({ headless: true });
-  }, 90_000);
+    baseUrl = harness.baseUrl;
+    browser = harness.browser;
+  }, 140_000);
 
   afterAll(async () => {
-    await browser?.close();
-    await stopServer();
-    const absoluteDistDir = path.resolve(process.cwd(), distDir);
-    const workspaceRoot = `${path.resolve(process.cwd())}${path.sep}`;
-    if (!absoluteDistDir.startsWith(workspaceRoot)) {
-      throw new Error(`Refusing to remove unexpected test dist directory: ${absoluteDistDir}`);
-    }
-    fs.rmSync(absoluteDistDir, { recursive: true, force: true });
+    await harness?.stop();
   }, 30_000);
 
   it("uses semantic KOSHA row lists with optional detail disclosures", () => {
