@@ -466,5 +466,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "PR-B 축소판(#203 위 리베이스): 마무리 화면 안내 문구·확정 칸 이름·공유 방법 이름만 변경",
     "recordedAt": "2026-12-14"
+  },
+  {
+    "sourceIdentity": "71618b89f86daa685dfe69e031fcda8c696bccdc8f6740e640babd10e6570bc9",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "방문 통계(Vercel Web Analytics)를 연차 도구 레이아웃에서 루트 레이아웃으로 옮겨 사이트 전체로 켬(seo/safeclaw-analytics-sitewide). 화면에 보이는 렌더 변화 없음, 브라우저 매트릭스 미재생성 — 병합 전 재생성 또는 운영 G5 드라이런으로 확인",
+    "recordedAt": "2026-12-14"
   }
 ]

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { IBM_Plex_Sans_KR } from "next/font/google";
 import { GlobalBoundaryProbe } from "safeclaw-audit-error-escalation";
 import { DeploymentFreshnessGuard } from "@/components/DeploymentFreshnessGuard";
+import { SiteAnalytics } from "@/components/SiteAnalytics";
 
 // 제품 글꼴 — IBM Plex Sans KR 400·500·600 (DESIGN.md). CSS 는 --font-plex-kr 로 받는다.
 // 700 이상은 불러오지 않는다. globals.css 의 font-synthesis-weight: none 으로 가짜 굵기를 막는다.
@@ -66,6 +67,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <GlobalBoundaryProbe />
         <DeploymentFreshnessGuard currentBuildSha={currentBuildSha()} />
         {children}
+        <SiteAnalytics />
       </body>
     </html>
   );
