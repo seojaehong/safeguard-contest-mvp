@@ -460,5 +460,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "PR-A 3차: 로그인 콜백 운영자 쿠키 실패 격리·로그아웃 재시도 판정만 변경(화면 변화 없음)",
     "recordedAt": "2026-12-14"
+  },
+  {
+    "sourceIdentity": "e7fa4c22b9f3aa1411b8023aa4298b8fde48251abcaa62cd210d9d8b7294bc9e",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "PR-B 축소판(#203 위 리베이스): 마무리 화면 안내 문구·확정 칸 이름·공유 방법 이름만 변경",
+    "recordedAt": "2026-12-14"
   }
 ]
