@@ -407,7 +407,7 @@ export function RowRiskEditor(props: { row: RiskRow; order: number; scale: Scale
       </div> : null}
       <div className={styles.bar}>
         <label className={styles.field}><span>담당자</span><input aria-label={`${label} 담당자`} value={owner} maxLength={100} onChange={(e) => setOwner(e.target.value)} disabled={props.disabled} /></label>
-        {([["interimMeasure", "잠정조치"], ["completedDate", "이행 완료일"], ["verificationDate", "위험 감소 확인일"]] as const).map(([key, title]) =>
+        {([["interimMeasure", "잠정조치"], ["completedDate", "현장 조치를 마친 날"], ["verificationDate", "위험 감소 확인일"]] as const).map(([key, title]) =>
           <label key={key} className={styles.field}><span>{title}</span>
             <input aria-label={`${label} ${title}`} value={implementation[key]} placeholder={key === "interimMeasure" ? "장기 조치 시" : "YYYY-MM-DD"}
               onChange={e => setImplementation({ ...implementation, [key]: e.target.value })} disabled={props.disabled} />
