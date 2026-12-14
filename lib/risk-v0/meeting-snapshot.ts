@@ -1,6 +1,7 @@
 // 회의 스냅숏 — k-labor make_meeting_pptx_bytes 에 넘길 MeetingSnapshot 만 만든다(사양 §4). 덱은 여기서 만들지 않는다.
 // 비교는 compareRevisions 결과를 따른다. 엔진 P8 은 「같은 id · prior.scaleId === snapshot.scaleId · 양쪽 숫자」일 때
 // 스스로 곱의 증감을 내므로, 그 조건이 compareRevisions 가 수치 비교한 항목에서만 참이 되게 짠다.
+import { sharedMeasures } from "@/lib/risk-v0/meeting-export";
 import { compareRevisions } from "@/lib/risk-v0/compare";
 import type {
   HazardItem,
@@ -23,6 +24,7 @@ const NO_SCALE_NAME = "척도 없음";
 
 export type MeetingSnapshotInput = {
   kind: "pre" | "final";
+  broadcast?: boolean;
   site: string;
   cycle: string;
   basisDate: string;
@@ -244,6 +246,16 @@ export function buildMeetingSnapshot(input: MeetingSnapshotInput): MeetingSnapsh
   if (input.revision !== undefined) snapshot.revision = input.revision;
   if (input.author !== undefined) snapshot.author = input.author;
   if (input.kind === "final") Object.assign(snapshot, finalLists(input.rows));
+  // MOEL guide pp. 58–60: B2 only renders changes. B3 must include the whole current cycle.
+  if (input.kind === "final" && input.broadcast) {
+    snapshot.actions = input.rows.flatMap(row => {
+      const measure = sharedMeasures(row).join(" / ");
+      if (!measure) return [];
+      const id = rowKey(row);
+      return [{ id, targetId: id, hazard: row.hazard, measure, ...optional("owner", row.owner),
+        ...optional("due", row.due), ...optional("verifier", row.verificationChecker), ...anchorsOf(row) }];
+    });
+  }
   if (input.kind === "pre") snapshot.hazards = withPreFields(snapshot.hazards, input.rows);
   return snapshot;
 }

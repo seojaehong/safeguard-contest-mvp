@@ -55,7 +55,7 @@ async function confirm(ctx: ReturnType<typeof setup>, cycleId: string) {
 type Uploaded = { kind: string; snapshot: { kind: string; site: string; cycle: string; status: { label: string; version?: number }; prior: { id: string; hazard: string }[]; hazards: { id: string; situation: string }[] } };
 
 describe("회의자료 PPT 내려받기(POST meeting-exports)", () => {
-  it.each(["final", "broadcast"] as const)("%s worker snapshot matches ee5c56f0 byte for byte", async kind => {
+  it.each(["final", "broadcast"] as const)("안내서 60쪽 %s 전체 바이트 비교 · 전파본만 미정 행 대책 추가", async kind => {
     const ctx = setup();
     const cycleId = await cycleWithRows(ctx, "이번 회차", ["끼임", "추락"]);
     const [first, second] = ctx.ledger.tables.assessments;
@@ -78,7 +78,10 @@ describe("회의자료 PPT 내려받기(POST meeting-exports)", () => {
     const job = ctx.jobs.at(-1)!;
     expect(job.op).toBe(kind === "broadcast" ? "pptx.broadcast" : "pptx.meeting");
     const master = readFileSync(new URL(`./fixtures/meeting-ee5c56f0/${kind}.json`, import.meta.url));
-    expect(Buffer.from(JSON.stringify(job.args?.snapshot), "utf8")).toEqual(master);
+    // MOEL guide p. 60: retain the original bytes except the omitted current measure.
+    const expected = kind === "final" ? master : Buffer.from(master.toString().replace('],"deferred":',
+      ',{"id":"22222222","targetId":"22222222","hazard":"추락","measure":"추락 대책","owner":"합성 담당"}],"deferred":'));
+    expect(Buffer.from(JSON.stringify(job.args?.snapshot), "utf8")).toEqual(expected);
   });
 
   it("회의 전 검토안 — 이번 회차 행 + 전 회차 행, 입력 파일 없이 작업자 pptx.meeting, 산출물 meeting_pptx", async () => {
@@ -242,4 +245,24 @@ describe("ledgerRowToV0Row — 원장 행 → 스냅숏 입력 행", () => {
     expect(issued.hazardId).toBe("1a2b3c4d");
     expect(ledgerRowToV0Row({ ...base, id: "other", hazard_id: uuid }, {}, null).hazardId).toBe(issued.hazardId);
   });
+});
+
+it.each(["broadcast", "tbm", "education"])("안내서 58~61쪽 %s는 허용·미정도 이번 대책과 이행 결과, 문자 수준을 전달한다", async kind => {
+  const ctx = setup();
+  const cycleId = await cycleWithRows(ctx, "합성 전파", ["접촉", "낙상"]);
+  const [first] = ctx.ledger.tables.assessments;
+  first.acceptable = "acceptable";
+  first.raw_values = { scale: { riskLevel: "상" }, extra: { controlMeasure: "통로 분리", completedDate: "2027-01-03", interimMeasure: "통행 제한" } };
+  expect((await ctx.api(USER_A, "POST", "actions", { ...A, assessmentId: first.id, measure: "울타리 보강" })).status).toBe(201);
+  await confirm(ctx, cycleId);
+  const path = kind === "broadcast" ? "meeting-exports" : kind + "-exports";
+  const response = await ctx.api(USER_A, "POST", path, { ...A, cycleId, kind, workDate: "2027-01-05", educationDate: "2027-01-05", course: "regular" });
+  expect(response.status).toBe(201);
+  const snapshot = ctx.jobs.at(-1)?.args?.snapshot as {
+    actions?: { measure: string }[]; hazards?: { measures: string[] }[]; tasks?: { hazards: { measures: string[] }[] }[];
+  };
+  const text = kind === "broadcast" ? snapshot.actions?.map(a => a.measure).join(" ")
+    : (snapshot.tasks?.flatMap(t => t.hazards) ?? snapshot.hazards)?.flatMap(h => h.measures).join(" ");
+  for (const part of ["통로 분리", "통행 제한", "울타리 보강", "예정", "2027-01-03", "위험성 상", "낙상 대책"]) expect(text).toContain(part);
+  expect(text).not.toContain("효과 확인");
 });

@@ -1498,24 +1498,25 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     /**
      * 회의자료 PPT(회의 전 검토안 pre / 회의 후 확정본 final / 회의 결과 전파본 broadcast) — 원장 행 → 스냅숏 → 작업자 pptx.meeting·pptx.broadcast(입력 파일 없음).
      * 올린 서식이 없어도 만든다. 전 회차 행은 회차의 previous_cycle_id 에서. 확정본은 확정 회차에서만.
-     * 조치 원장 상태·사진·근로자 의견은 아직 싣지 않는다(설계 docs/risk-v0/회의·전파_덱_설계_261127.md §5).
+     * 조치 원장 상태는 전파본에만 싣는다. 사진·근로자 의견은 아직 싣지 않는다(설계 docs/risk-v0/회의·전파_덱_설계_261127.md §5).
      */
     async exportMeeting(userId: string, scope: Scope, input: { cycleId: string; kind: unknown; siteName?: string }) {
       await guard(userId, scope);
       if (input.kind !== "pre" && input.kind !== "final" && input.kind !== "broadcast") throw new LedgerServiceError(400, "BAD_INPUT", "회의 종류는 pre·final·broadcast");
-      // broadcast = 회의 결과 전파본(근로자 공유) — 확정본과 같은 스냅숏을 작업자 pptx.broadcast 로 그린다
+      // broadcast = 회의 결과 전파본(근로자 공유) — 이번 회차 이행 내용을 포함해 작업자 pptx.broadcast 로 그린다
       const broadcast = input.kind === "broadcast";
       const kind: "pre" | "final" = broadcast ? "final" : (input.kind as "pre" | "final");
       const cycle = await cycleIn(scope, input.cycleId);
       if (kind === "final" && cycle.status !== "confirmed") throw new LedgerServiceError(409, "NOT_CONFIRMED", broadcast ? "회의 결과 전파본은 확정된 회차에서만 만든다" : "회의 후 확정본은 확정된 회차에서만 만든다");
       const prev = cycle.previous_cycle_id ? await cycleIn(scope, cycle.previous_cycle_id) : null;
-      const [rows, scales, prevRows, prevScales, bindings, prevBindings] = await Promise.all([
+      const [rows, scales, prevRows, prevScales, bindings, prevBindings, actions] = await Promise.all([
         store.listAssessments(scope, cycle.id),
         store.listScales(scope, cycle.id),
         prev ? store.listAssessments(scope, prev.id) : Promise.resolve([] as AssessmentRow[]),
         prev ? store.listScales(scope, prev.id) : Promise.resolve([] as ScaleRow[]),
         broadcast ? Promise.resolve([]) : store.listBindings(scope, cycle.id),
-        prev && !broadcast ? store.listBindings(scope, prev.id) : Promise.resolve([])
+        prev && !broadcast ? store.listBindings(scope, prev.id) : Promise.resolve([]),
+        broadcast ? store.listActions(scope, cycle.id) : Promise.resolve([])
       ]);
       if (!rows.length) throw new LedgerServiceError(422, "NO_ROWS", "평가 행이 없는 회차는 회의자료를 만들지 않는다");
       const toV0 = (list: AssessmentRow[], scaleRows: ScaleRow[]) => {
@@ -1526,12 +1527,14 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       // 엑셀 「번호」는 두 회차가 다 기본 서식일 때만(전 회차 없으면 이번만) — 올린 서식이 섞이면 원본 번호·ID 와 섞여 「번호」 열에 ID 가 찍힌다(PR C2 비평 2). 전파본은 번호를 안 쓴다
       const standard = !broadcast && bindings.length === 0 && (!prev || prevBindings.length === 0);
       const numbered = { current: standard, prior: standard && Boolean(prev) };
-      const snapshot = buildMeetingSnapshot({ ...meetingHead(cycle, kind, site), rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales), numbered });
+      const current = toV0(rows, scales);
+      const snapshot = buildMeetingSnapshot({ ...meetingHead(cycle, kind, site), broadcast,
+        rows: broadcast ? withActionResults(current, rows, actions) : current, prevRows: toV0(prevRows, prevScales), numbered });
 
       const artifactId = deps.newId();
       const outPath = artifactPath(scope, cycle.id, artifactId, "pptx");
       const outputUrl = await files.signUpload(outPath);
-      const made = await runJob<{ slides: unknown[]; overflowEstimates: unknown[] }>(
+      const made = await runJob<{ slides: unknown[]; omitted?: string[]; overflowEstimates: unknown[] }>(
         broadcast ? { op: "pptx.broadcast", outputUrl: outputUrl.url, args: { snapshot } } : { op: "pptx.meeting", outputUrl: outputUrl.url, args: { snapshot, kind } }
       );
       if (!made.output) throw new LedgerServiceError(502, "WORKER_NO_OUTPUT", "작업자가 결과 파일을 올리지 않았다");
@@ -1560,6 +1563,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       return {
         artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes, issued_at: artifact.issued_at },
         download,
+        omitted: made.data.omitted ?? [],
         slides: made.data.slides,
         overflowEstimates: made.data.overflowEstimates,
         warnings: made.warnings
@@ -1577,7 +1581,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       if (!ISO_DATE.test(workDate)) throw new LedgerServiceError(400, "BAD_INPUT", "작업일은 YYYY-MM-DD");
       const cycle = await cycleIn(scope, input.cycleId);
       const prev = cycle.previous_cycle_id ? await cycleIn(scope, cycle.previous_cycle_id) : null;
-      const [rows, scales, prevRows, prevScales] = await Promise.all([
+      const [actions, rows, scales, prevRows, prevScales] = await Promise.all([
+        store.listActions(scope, cycle.id),
         store.listAssessments(scope, cycle.id),
         store.listScales(scope, cycle.id),
         prev ? store.listAssessments(scope, prev.id) : Promise.resolve([] as AssessmentRow[]),
@@ -1589,7 +1594,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       };
       const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
       const head = meetingHead(cycle, "pre", site);
-      const cardRows = toV0(rows, scales);
+      const cardRows = withActionResults(toV0(rows, scales), rows, actions);
       const riskByKey = new Map<string, { id: string; task: string; hazard: string }>();
       cardRows.forEach((row, index) => {
         // Display IDs on cards are shortened. Keep two rows with the same prefix distinguishable.
@@ -1655,7 +1660,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       if (!Object.hasOwn(COURSE_LABEL, course)) throw new LedgerServiceError(400, "BAD_INPUT", "교육 종류는 regular·hire·change");
       const cycle = await cycleIn(scope, input.cycleId);
       const prev = cycle.previous_cycle_id ? await cycleIn(scope, cycle.previous_cycle_id) : null;
-      const [rows, scales, prevRows, prevScales] = await Promise.all([
+      const [actions, rows, scales, prevRows, prevScales] = await Promise.all([
+        store.listActions(scope, cycle.id),
         store.listAssessments(scope, cycle.id),
         store.listScales(scope, cycle.id),
         prev ? store.listAssessments(scope, prev.id) : Promise.resolve([] as AssessmentRow[]),
@@ -1667,7 +1673,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       };
       const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
       const head = meetingHead(cycle, "pre", site);
-      const grouped = buildTbmSnapshot({ site, workDate: educationDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales) });
+      const grouped = buildTbmSnapshot({ site, workDate: educationDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: withActionResults(toV0(rows, scales), rows, actions), prevRows: toV0(prevRows, prevScales) });
       const hazards = grouped.tasks.flatMap((t) => t.hazards);
       if (!hazards.length) throw new LedgerServiceError(422, "NO_ROWS", "위험요인이 적힌 평가 행이 없는 회차는 교안을 만들지 않는다");
       const snapshot = { site, basisDate: head.basisDate, educationDate, course, cycle: cycle.cycle_label, hazards };
@@ -1700,10 +1706,10 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       return {
         artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes, issued_at: artifact.issued_at },
         download,
+        omitted: made.data.omitted ?? [],
         slides: made.data.slides,
         summary: made.data.summary,
         shown: made.data.shown,
-        omitted: made.data.omitted,
         overflowEstimates: made.data.overflowEstimates,
         warnings: made.warnings
       };

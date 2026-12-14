@@ -44,7 +44,7 @@ describe("buildTbmSnapshot — 원장 행 → 작업별 TBM 스냅숏", () => {
     const h1 = s.tasks[0].hazards[0];
     expect(h1).toMatchObject({ id: "h1", situation: "후진 중 보행자 부딪힘", cause: "후방 시야 가림", consequence: "부딪힘", measures: ["유도자 배치"], acceptability: "unacceptable", frequency: 3, severity: 4 });
     // 개선대책이 비면 현재 안전조치를 싣는다(지어 쓰지 않는다)
-    expect(s.tasks[0].hazards[1].measures).toEqual(["랩핑"]);
+    expect(s.tasks[0].hazards[1].measures).toEqual(["현재 조치 랩핑"]);
     expect(s.tasks[0].hazards[1].acceptability).toBe("conditional");
     // 전 회차가 없으면 신규·변경 표시를 하지 않는다(전부 「신규」로 칠하지 않음)
     expect(s.tasks[0].hazards.every((h) => h.kind === undefined)).toBe(true);

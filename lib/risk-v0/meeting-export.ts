@@ -4,7 +4,9 @@ import { ACTION_STATUS_LABELS } from "@/lib/risk-v0/action-status";
 import type { ActionRow, AssessmentRow, CycleRow } from "@/lib/risk-v0/ledger-store";
 import type { MeetingSnapshotInput } from "@/lib/risk-v0/meeting-snapshot";
 import type { RiskV0Row } from "@/lib/risk-v0/row";
-import { tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
+export function tbmTaskLabel(...parts: string[]): string {
+  return parts.map(part => part?.trim()).filter(Boolean).join(" · ");
+}
 import type { ScaleId } from "@/lib/risk-v0/scale-registry";
 import type { LedgerField } from "@/lib/risk-v0/sheet-binding";
 
@@ -83,6 +85,18 @@ export function implementationResults(row: RiskV0Row): string[] {
     row.completedDate && `완료일 ${row.completedDate}`,
     row.verificationDate && `확인일 ${row.verificationDate}`,
     row.residualRaw?.riskLevel != null ? `개선 후 ${row.residualRaw.riskLevel}` : ""
+  ].filter(Boolean);
+}
+
+// MOEL guide pp. 58–60: B3, T1 and E3 render the measure text even for a nonnumeric scale.
+export function sharedMeasures(row: RiskV0Row): string[] {
+  const level = String(row.raw.riskLevel ?? row.raw.level ?? row.raw.result ?? "").trim();
+  const results = implementationResults(row);
+  return [
+    level && `위험성 ${level}`,
+    row.controlMeasure.trim() || (row.currentControls.trim() && `현재 조치 ${row.currentControls.trim()}`),
+    row.interimMeasure.trim() && `잠정조치 ${row.interimMeasure.trim()}`,
+    results.length > 0 ? `이행 결과 ${results.join(" · ")}` : ""
   ].filter(Boolean);
 }
 

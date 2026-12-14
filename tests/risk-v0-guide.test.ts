@@ -124,3 +124,13 @@ it("안내서 61쪽 보존 기록 다섯 묶음은 빈 값·0명·일부 단계�
   expect(workspace).not.toContain("법에서 남기라는 기록 3가지");
   expect(workspace).toContain("명단·서명부");
 });
+
+import { exportNotices } from "@/components/risk-finish/export-notices";
+
+it("안내서 58~60쪽 자료에서 빠진 항목·넘침·작업자 경고는 지우지 않는다", () => {
+  expect(exportNotices({})).toEqual([]);
+  const text = exportNotices({ omitted: ["누락1"], picks: [{ omitted: ["누락2"] }],
+    overflowEstimates: [{ slide: 2, ref: "대상", field: "measures" }], warnings: ["직접 확인"] }).join(" ");
+  for (const item of ["누락1", "누락2", "2", "대상", "대책", "직접 확인"]) expect(text).toContain(item);
+  expect(workspace).toContain("exportNotices(");
+});

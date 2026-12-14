@@ -18,6 +18,7 @@ import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-clie
 
 import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
 
+import { exportNotices, type ExportFeedback } from "./risk-finish/export-notices";
 import { useMaterialReceipts } from "./risk-finish/useMaterialReceipts";
 import { SharingRecord, issueTime, type MaterialReceipt, type SharingInput } from "./risk-finish/SharingForm";
 import { RiskTbmJournal, type CardRisk } from "./RiskTbmJournal";
@@ -68,7 +69,7 @@ const FIRST_TIME_SCALE_NOTE = "처음 만든 평가표는 「위험성 수준 3�
 
 type Assessment = { id: string; hazardId: string | null; anchorRow: number | null; anchorSheet?: string | null; cells?: Record<string, unknown>; scaleId: string | null; ops?: { who?: string; needsImprovement?: "yes" | "no" | null }; acceptable: Acceptable; fields: Record<string, string>; scale: Record<string, unknown>; recommended?: { riskLevel: string; severity: number } | null };
 type ExportDownload = { url: string; fileName: string; expiresInSeconds: number };
-type ReadyDownload = { url: string; summary: string; expiresAt: number; expired?: boolean };
+type ReadyDownload = { url: string; summary: string; notices?: string[]; expiresAt: number; expired?: boolean };
 type ExportReview = {
   sheet: string;
   changes: { cell: string; before: unknown; after: unknown }[];
@@ -824,12 +825,12 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
   }
 
   /** 만료 기준은 요청을 보낸 시각(서명은 그 뒤에 발급되므로 앞당겨 잡는다)에서 30초를 더 뺀다 */
-  function openExport(setResult: (result: ReadyDownload) => void, file: ExportDownload, summary: string, requestedAt: number) {
+  function openExport(setResult: (result: ReadyDownload) => void, file: ExportDownload, summary: string, requestedAt: number, feedback?: ExportFeedback) {
     const seconds = Number.isFinite(file.expiresInSeconds) ? file.expiresInSeconds : 0;
     const expiresAt = requestedAt + (seconds - 30) * 1000;
     // 응답을 늦게 처리해(탭 절전 등) 이미 만료됐으면 낡은 주소로 이동하지 않고 만료 안내만 보인다
     const expired = Date.now() >= expiresAt;
-    setResult({ url: file.url, summary, expiresAt, expired });
+    setResult({ url: file.url, summary, expiresAt, expired, notices: feedback && exportNotices(feedback) });
     if (!expired) window.location.assign(file.url);
     return !expired;
   }
@@ -888,9 +889,9 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     await run(`meeting-${kind}`, async () => {
       const requestedAt = Date.now();
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
-      const data = await call<{ download: ExportDownload; artifact: { id: string; issued_at?: string }; slides?: unknown[]; overflowEstimates?: unknown[] }>("POST", "meeting-exports", { ...scope, cycleId, kind, siteName });
+      const data = await call<{ download: ExportDownload; artifact: { id: string; issued_at?: string } } & ExportFeedback>("POST", "meeting-exports", { ...scope, cycleId, kind, siteName });
       const label = kind === "pre" ? "회의 전 검토안" : kind === "final" ? "회의 후 확정본" : "회의 결과 전파본";
-      if (openExport(setMeetingDownload, data.download, label, requestedAt)) {
+      if (openExport(setMeetingDownload, data.download, label, requestedAt, data)) {
         remember(kind, { id: data.artifact.id, issuedAt: data.artifact.issued_at ?? new Date().toISOString(), fileName: data.download.fileName, date: kstToday() });
         if (kind !== "broadcast" && !partDraft.note) setPartDraft(draft => ({ ...draft, note: data.download.fileName }));
       }
@@ -903,9 +904,9 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     await run("tbm", async () => {
       const requestedAt = Date.now();
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
-      const data = await call<{ artifact: TbmCard; shownRisks: CardRisk[]; shownAssessmentIds: string[]; download: ExportDownload; slides: unknown[]; overflowEstimates: unknown[] }>("POST", "tbm-exports", { ...scope, cycleId, workDate: tbmDate, siteName });
+      const data = await call<{ artifact: TbmCard; shownRisks: CardRisk[]; shownAssessmentIds: string[]; download: ExportDownload } & ExportFeedback>("POST", "tbm-exports", { ...scope, cycleId, workDate: tbmDate, siteName });
       setTbmCards((cards) => [data.artifact, ...cards]);
-      if (openExport(setMeetingDownload, data.download, "작업 전 점검 자료", requestedAt)) {
+      if (openExport(setMeetingDownload, data.download, "작업 전 점검 자료", requestedAt, data)) {
         remember("tbm", { id: data.artifact.id, fileName: data.download.fileName, date: tbmDate, shownAssessmentIds: data.shownAssessmentIds ?? [], shownRisks: data.shownRisks });
       }
     });
@@ -917,8 +918,8 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
     await run("education", async () => {
       const requestedAt = Date.now();
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
-      const data = await call<{ artifact: { id: string; issued_at?: string }; download: ExportDownload; slides: unknown[]; omitted: string[]; overflowEstimates: unknown[] }>("POST", "education-exports", { ...scope, cycleId, educationDate: educationDate, course: eduCourse, siteName });
-      if (openExport(setMeetingDownload, data.download, "교육 교안", requestedAt)) {
+      const data = await call<{ artifact: { id: string; issued_at?: string }; download: ExportDownload } & ExportFeedback>("POST", "education-exports", { ...scope, cycleId, educationDate: educationDate, course: eduCourse, siteName });
+      if (openExport(setMeetingDownload, data.download, "교육 교안", requestedAt, data)) {
         remember("education", { id: data.artifact.id, issuedAt: data.artifact.issued_at ?? new Date().toISOString(), fileName: data.download.fileName, date: educationDate, course: eduCourse });
       }
     });
@@ -1527,6 +1528,10 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                 <p>입력된 내용만 점검합니다. 참여 노동자와 대표를 확인할 수 있는 명단·서명부 등은 별도로 함께 보관하세요.</p>
                 <p>실시 전 일정 공유 · {scheduleShared ? "기록 있음" : "확인 필요"} / 실시 후 결과 공유 · {resultsShared ? "기록 있음" : "확인 필요"}</p>
               </section>
+              {meetingDownload?.notices?.length ? <section role="alert">
+                <strong>{meetingDownload.summary} · 공유 전 확인</strong>
+                <ul>{meetingDownload.notices.map((notice, index) => <li key={index}>{notice}</li>)}</ul>
+              </section> : null}
               <div className={styles.finishGrid}>
                 <section className={styles.finishPaper}>
                   <h3>평가표 첫 장</h3>
