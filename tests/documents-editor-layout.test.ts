@@ -145,6 +145,8 @@ describe("documents editor layout", () => {
       slug: "documents-editor-layout",
       environment: { SAFECLAW_RISK_LEDGER_ENABLED: "false" },
       initialPath: "/documents",
+      // 261214 PR-A: 옛 화면 리다이렉트
+      componentRoutes: ["/documents", "/home"],
       portSalt: 3228,
       mode: process.env.SAFECLAW_BROWSER_TEST_MODE === "prod" ? "prod" : "dev"
     });
@@ -152,8 +154,22 @@ describe("documents editor layout", () => {
     browser = harness.browser;
   }, 90_000);
 
+  // 261214 PR-A: 옛 화면 리다이렉트
+  // The public sample and feature grids are only rendered with the ledger on.
+  let landing: IsolatedNextBrowserHarness | undefined;
+  async function landingUrl() {
+    landing ??= await startIsolatedNextBrowserHarness({
+      slug: "documents-landing",
+      environment: { SAFECLAW_RISK_LEDGER_ENABLED: "true" },
+      initialPath: "/",
+      portSalt: 3229,
+      mode: process.env.SAFECLAW_BROWSER_TEST_MODE === "prod" ? "prod" : "dev"
+    });
+    return landing.baseUrl + "/";
+  }
+
   afterAll(async () => {
-    await harness?.stop();
+    await Promise.all([landing?.stop(), harness?.stop()]);
   }, 90_000);
 
   afterEach(async () => {
@@ -2079,7 +2095,7 @@ describe("documents editor layout", () => {
   it("keeps mobile column headers and marks the same sample cells as the trial engine", async () => {
     if (!browser) throw new Error("Browser was not started");
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    await page.goto(baseUrl + "/");
+    await page.goto(await landingUrl());
     const table = page.getByRole("table", { name: "위험성평가표 합성 예시" });
     const headers = await table.getByRole("columnheader").allTextContents();
     expect(headers).toEqual(["작업", "위험요인", "위험성", "감소대책", "담당", "기한"]);
@@ -2133,7 +2149,8 @@ describe("documents editor layout", () => {
     ] as const;
 
     for (const [route, selector, expectedLabels] of grids) {
-      if (page.url() !== baseUrl + route) await page.goto(baseUrl + route, { waitUntil: "networkidle" });
+      const url = route === "/" ? await landingUrl() : baseUrl + route;
+      if (page.url() !== url) await page.goto(url, { waitUntil: "networkidle" });
       const labels = page.locator(`${selector} > * > span`);
       await expect.poll(() => labels.count(), { message: selector }).toBe(expectedLabels);
       const colors = await labels.evaluateAll((elements) => elements.map((element) => {
