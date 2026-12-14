@@ -115,6 +115,11 @@ async function stopProcessTree(server: ChildProcessWithoutNullStreams | null): P
       windowsHide: true
     });
     if (result.error) throw result.error;
+    if (result.status !== 0 && server.exitCode === null && server.signalCode === null) {
+      // Restricted Windows jobs can deny taskkill even for our own Next child.
+      console.warn("Could not stop Next process tree, stopping the spawned server", processId, result.status);
+      server.kill("SIGTERM");
+    }
     await Promise.race([exited, delay(5_000)]);
     if (server.exitCode === null && server.signalCode === null) {
       throw new Error(`Windows browser harness server did not exit after taskkill (pid=${processId}, status=${result.status ?? "unknown"})`);
