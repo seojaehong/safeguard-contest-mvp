@@ -121,8 +121,8 @@ function writeback(binding: SheetBinding, rows: WritebackRow[]) {
   return { ...plan, data: plan.cells.filter((c) => !c.cell.startsWith(plan.idColumn)) };
 }
 
-function quality(scale: QualityScaleInput, rows: QualityRowInput[]) {
-  return evaluateQuality({ cycle: { conductedFrom: "2026-10-12", personInCharge: "안전관리자" }, scales: [scale], rows, actions: [], participation: [], sharing: [], today: TODAY });
+function quality(scale: QualityScaleInput, rows: QualityRowInput[], conductedFrom = "2026-10-12") {
+  return evaluateQuality({ cycle: { conductedFrom, personInCharge: "안전관리자" }, scales: [scale], rows, actions: [], participation: [], sharing: [], today: TODAY });
 }
 
 const specs = {
@@ -376,7 +376,7 @@ describe("과제61 A사 — 5×4 로마 숫자 등급(Ⅰ~Ⅵ), 도급인 합동
     expect(withinBoundary(spec, CW61_A_ROWS[2])).toBe(true);
   });
 
-  it("안내서 55쪽 완료일만 적힌 두 행은 감소 확인, 소음 행은 위험성 공란·기한 형식 확인", () => {
+  it("안내서 55쪽 수립한 기준 안으로 줄어든 행과 자발적 조치는 별도 확인일 불필요, 소음 행은 위험성 공란·기한 형식 확인", () => {
     const spec = specs.cw61A();
     const rows: QualityRowInput[] = CW61_A_ROWS.map((r, i) => ({
       id: `A61-${i + 1}`,
@@ -387,10 +387,11 @@ describe("과제61 A사 — 5×4 로마 숫자 등급(Ⅰ~Ⅵ), 도급인 합동
       fields: { task: r.task, hazardCategory: r.category, hazard: r.hazard, currentControls: r.current, controlMeasure: undash(r.measure), due: undash(r.due), owner: undash(r.owner), completedDate: undash(r.completed) },
       scale: { likelihood: r.likelihood, severity: r.severity, riskLevel: r.riskCell, residualLikelihood: undash(r.residualLikelihood), residualSeverity: undash(r.residualSeverity), residualRiskLevel: undash(r.residualCell) }
     }));
-    const findings = quality(scaleInput(spec, "s"), rows);
-    expect(rowRuleCounts(findings)).toEqual({ "RQ-R07": 1, "RQ-R10": 1, "RQ-R18": 2 });
+    const findings = quality({ ...scaleInput(spec, "s"), spec }, rows, "2026-10-27");
+    expect(rowRuleCounts(findings)).toEqual({ "RQ-R07": 1, "RQ-R10": 1 });
+    expect(rowRuleCounts(quality(scaleInput(spec, "s"), rows))["RQ-R18"]).toBe(1);
     expect(findings.flatMap(f => f.target.kind === "row" ? [[f.ruleId, f.target.assessmentId]] : [])).toEqual([
-      ["RQ-R18", "A61-2"], ["RQ-R18", "A61-3"], ["RQ-R07", "A61-5"], ["RQ-R10", "A61-5"]
+      ["RQ-R07", "A61-5"], ["RQ-R10", "A61-5"]
     ]);
     // 「11.06.」은 연도가 없어 날짜로 읽지 않는다(평가기간 2026. 10. 27.~11. 05. 으로 연도가 뻔해도 짐작하지 않는다)
     expect(parseLooseDate("11.06.")).toBeNull();
@@ -672,7 +673,7 @@ describe("과제43 — 빈도·강도 4×4, 14행, 보통도 허용 불가", () 
   // interimMeasure(잠정 조치 글)는 있으나 그 뒤 위험성 값은 없다. 고시 제12조③(이행 후 확인·추가 대책)·④(잠정조치) 기록에 쓰인다.
   it.todo("잠정·1차 대책 뒤 중간 위험성(3-1 잠정 8, 5-4 1차 6)을 기록한다");
 
-  it("안내서 28~29쪽 대표 참여 · 공유 5건이 모두 받아지고(신규 입사자 포함), 참여는 방법별 인원만 있어 단계별 참여 기록(RQ-P02)이 3단계 빈다", () => {
+  it("안내서 28~29쪽 대표 참여 · 공유 5건이 모두 받아지고(신규 입사자 포함), 참여는 방법별 인원만 있어 단계별 참여 기록이 3단계 비고 대표 협의가 없다", () => {
     for (const body of CW43_RECORDS.sharing) expect("value" in parseSharing(body as unknown as Record<string, unknown>), body.audience).toBe(true);
     const p = CW43_RECORDS.participation;
     const parsed = [
@@ -687,11 +688,12 @@ describe("과제43 — 빈도·강도 4×4, 14행, 보통도 허용 불가", () 
       rows: [],
       actions: [],
       participation: parsed.flatMap((r) => ("value" in r ? [{ stage: r.value.stage, method: r.value.method, walkthroughExceptionReason: null, workerRepRequested: r.value.worker_rep_requested, workerRepParticipated: r.value.worker_rep_participated }] : [])),
-      sharing: CW43_RECORDS.sharing.map((s) => ({ timing: s.timing, forNewOrChangedWorkers: "forNewOrChangedWorkers" in s })),
+      sharing: CW43_RECORDS.sharing.map((s) => ({ timing: s.timing, resultSharingMethod: false, forNewOrChangedWorkers: "forNewOrChangedWorkers" in s })),
       today: TODAY
     });
     // 슬라이드는 「4단계 참여」라고만 적고 단계별 기록을 보이지 않는다 — 방법별 인원을 파악 단계에만 넣었다
-    expect(findings.map((f) => f.ruleId)).toEqual(["RQ-P02", "RQ-P02", "RQ-P02"]);
+    expect(findings.map((f) => f.ruleId)).toEqual(["RQ-P02", "RQ-P02", "RQ-P02", "RQ-P04", "RQ-S02", "RQ-S03"]);
+    expect(findings[3].message).toContain("협의");
     expect(parseContractAssessmentMode(CW43_RECORDS.contractMode)).toEqual({ value: "joint" });
   });
   // 도급 공동 평가는 6-1(집수조 청소) 한 행뿐인데 도급 평가 방식은 회차 하나에 한 값이다 — 행(작업) 단위 도급 표시가 없다.
@@ -732,7 +734,7 @@ describe("과제10 — 교수님 서식(4×4 예시) · FITI 3×3 · 체크리�
       scale: { likelihood: r.likelihood, severity: r.severity, riskLevel: r.grade }
     }));
     expect(parseLooseDate(CW10_PROF_FORM.rows[0].due)).toBe("2026-07-10");
-    expect(rowRuleCounts(quality(scaleInput(spec, "s"), rows))).toEqual({ "RQ-R07": 3, "RQ-R18": 3 });
+    expect(rowRuleCounts(quality(scaleInput(spec, "s"), rows, parseLooseDate(CW10_PROF_FORM.header.writtenOn)!))).toEqual({ "RQ-R07": 3, "RQ-R18": 3 });
   });
   // 이 서식은 「이행 확인 / 확인 일자」가 완료 확인이다. RQ-R08 이 completedDate 만 봐서 확인 일자가 있어도 기한 경과로 잡던 것을 고쳤다.
   it("완료일 열 없이 이행 확인 일자만 있는 서식에서 기한 경과(RQ-R08)를 확인 일자로 본다", () => {
@@ -746,9 +748,9 @@ describe("과제10 — 교수님 서식(4×4 예시) · FITI 3×3 · 체크리�
       fields: { hazard: "확인 일자 행", controlMeasure: "대책", owner: "담당A", due: CW10_PROF_FORM.rows[0].due, verificationDate },
       scale: { likelihood: 3, severity: 4, riskLevel: 12, residualLikelihood: 1, residualSeverity: 4, residualRiskLevel: 4 }
     });
-    expect(rowRuleCounts(quality(scaleInput(spec, "s"), [row(CW10_PROF_FORM.rows[0].checkedOn)]))).toEqual({});
+    expect(rowRuleCounts(quality(scaleInput(spec, "s"), [row(CW10_PROF_FORM.rows[0].checkedOn)], parseLooseDate(CW10_PROF_FORM.header.writtenOn)!))).toEqual({});
     // 확인 일자도 없으면 그대로 기한 경과
-    expect(rowRuleCounts(quality(scaleInput(spec, "s"), [row("")]))).toEqual({ "RQ-R08": 1, "RQ-R17": 1 });
+    expect(rowRuleCounts(quality(scaleInput(spec, "s"), [row("")], parseLooseDate(CW10_PROF_FORM.header.writtenOn)!))).toEqual({ "RQ-R08": 1, "RQ-R17": 1 });
   });
 
   it("안내서 55쪽 이행 후 확인 일자 열은 인식하고 중점관리대상은 비워 둔다", () => {

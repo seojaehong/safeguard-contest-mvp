@@ -3,6 +3,7 @@
 //   · 참여 단계: 고시 제6조① 1~4호 · 참여 방법: 시행규칙 제37조의2(사업장 순회 점검이 기본, 설문·면담·그 밖의 방법)
 //   · 공유 시점: 시행규칙 제37조의3(실시 전 = 일정, 실시 후 = 결과) · 공유 방법: 고시 제17조① 1~7호 · ② 신규·작업 변경 근로자
 // ★ 근로자 실명은 받지 않는다(PRD §13-3 미결 — 이번엔 역할·인원수만). 이름 칸으로 보이는 키가 오면 거절한다.
+import { writtenScore } from "@/lib/risk-v0/multi-value";
 import { computeLevel, shapeOf, type ScaleSpec } from "@/lib/risk-v0/scale-spec";
 import { CONSULTATION_PREFIX, implementationState, implementationStatus, NO_FURTHER_ACTION, PARTICIPATION_STAGES, representation } from "@/lib/risk-v0/quality";
 
@@ -277,14 +278,19 @@ type RecordAction = { assessment_id: string; measure: string; status: string };
 // MOEL guide pp. 37, 47, 61: only the active scale determines which decision field counts.
 function decided(row: RecordAssessment, spec?: ScaleSpec): boolean {
   const known = ["acceptable", "unacceptable", "conditional"].includes(row.acceptable);
-  if (spec?.key === "direct_v1") return known || ["yes", "no"].includes(row.ops?.needsImprovement ?? "");
+  if (spec?.key === "direct_v1") {
+    const answer = row.ops?.needsImprovement;
+    if (answer === "no") return row.acceptable !== "unacceptable";
+    if (answer === "yes") return row.acceptable !== "acceptable";
+    return known;
+  }
   const level = String(row.scale.riskLevel ?? "").trim();
   if (!known || !level || level === "?" || (row.scaleId && !spec)) return false;
   if (row.recommended && String(row.recommended.riskLevel) === level && row.recommended.acceptable === row.acceptable) return false;
   if (!spec) return true;
   if (shapeOf(spec) === "frequency_severity") {
     const calculated = computeLevel(spec, row.scale.likelihood, row.scale.severity);
-    return calculated !== null && String(calculated) === level;
+    return typeof calculated === "number" ? writtenScore(level) === calculated : calculated !== null && String(calculated) === level;
   }
   const values = spec.axes.find(axis => axis.key === "riskLevel")?.values;
   return !values?.length || values.some(value => String(value).trim() === level);
@@ -316,7 +322,8 @@ export function recordProgress(
       const group = byRow.get(r.id) ?? [];
       if (group.some(a => !a.measure.trim() || !implementationStatus(a.status))) return false;
       const ops = specFor(r)?.key === "direct_v1" ? r.ops?.needsImprovement : null;
-      if (ops === "no" || (r.acceptable === "acceptable" && ops !== "yes")) return true;
+      if (ops === "no") return r.acceptable !== "unacceptable";
+      if (r.acceptable === "acceptable" && ops !== "yes") return true;
       const measure = r.fields.controlMeasure?.trim();
       if (!measure || NO_FURTHER_ACTION.test(measure)) return group.length > 0;
       return !implementationState(r.fields, group, cycle?.conducted_from, today).pending;

@@ -43,7 +43,7 @@ function clean(): QualityInput {
     ],
     sharing: [
       { timing: "before", forNewOrChangedWorkers: false },
-      { timing: "after", forNewOrChangedWorkers: true }
+      { timing: "after", resultSharingMethod: true, forNewOrChangedWorkers: true }
     ],
     today: "2026-11-23"
   };

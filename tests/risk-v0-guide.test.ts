@@ -267,3 +267,25 @@ it("안내서 60쪽 제외·넘침 알림에서 식별자와 미해석 필드는
   expect(notices).not.toMatch(/a1b2c3d4|11111111|Sheet1|consequence|unknown/);
   expect(notices).toContain("2쪽");
 });
+
+it("안내서 60쪽 확인값이 없는 과거 결과에는 결과 확인 경고를 유지한다", () => {
+  const x = sample();
+  x.sharing = [{ timing: "after", forNewOrChangedWorkers: true }];
+  expect(warningsOf(x)).toEqual(expect.arrayContaining(["RQ-S02", "RQ-S03"]));
+  x.sharing[0].resultSharingMethod = true;
+  expect(warningsOf(x)).not.toContain("RQ-S02");
+  expect(exportNotices({ picks: [{ omitted: ["추가-a1b2c3d4"] }], omittedLabels: { "추가-a1b2c3d4": "운반 중 접촉" } }).join(" ")).toContain("운반 중 접촉");
+});
+
+it("안내서 37·47·61쪽 숫자와 등급을 같이 쓴 계산값의 원문 및 OPS 상충", () => {
+  const x = sample();
+  x.scales[0].spec = BUILTIN_SPECS.kosha_3x3_v1;
+  x.rows[0].scale = { likelihood: 3, severity: 2, riskLevel: "6 (상)" };
+  expect(progressOf(x)[3].recorded).toBe(true);
+  x.rows[0].scale.riskLevel = "7 (상)";
+  expect(progressOf(x)[3].recorded).toBe(false);
+  x.scales[0].spec = BUILTIN_SPECS.direct_v1;
+  Object.assign(x.rows[0], { scale: {}, ops: { needsImprovement: "no" } });
+  expect(progressOf(x)[3].recorded).toBe(false);
+  expect(progressOf(x)[4].recorded).toBe(false);
+});

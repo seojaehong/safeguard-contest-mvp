@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import { compareRevisions } from "@/lib/risk-v0/compare";
-import { parseContractAssessmentMode, parseParticipation, parseSharing } from "@/lib/risk-v0/legal-records";
+import { isResultSharingMethod, parseContractAssessmentMode, parseParticipation, parseSharing } from "@/lib/risk-v0/legal-records";
 import { splitCycleOwner as splitCycleOwnerCell, splitPhaseTriple } from "@/lib/risk-v0/multi-value";
 import { evaluateQuality, parseLooseDate, type QualityFinding, type QualityInput, type QualityRowInput, type QualityScaleInput } from "@/lib/risk-v0/quality";
 import { RISK_V0_ACCEPTABLE, type RiskV0Acceptable, type RiskV0Row } from "@/lib/risk-v0/row";
@@ -284,7 +284,7 @@ describe("사례 A — 빈도·강도법 5×4(곱) 12행", () => {
     expect(withinBoundary(kras, { likelihood: 3, severity: 3 })).toBe(false);
   });
 
-  it("안내서 53쪽 잠정조치 9행과 연도 없는 기한 12행(RQ-R10), 회차는 「이행 후 확인」 참여 기록 없음 1건", () => {
+  it("안내서 28·53쪽 잠정조치 9행과 연도 없는 기한 12행, 이행 후 참여와 대표 협의 미기록", () => {
     const spec = specA();
     const records = recordsA();
     for (const r of [...records.participation, ...records.sharing]) expect("errors" in r ? r.errors : []).toEqual([]);
@@ -296,13 +296,14 @@ describe("사례 A — 빈도·강도법 5×4(곱) 12행", () => {
       rows: CASE_A_ROWS.map((r) => qualityRowA(spec, r)),
       actions: [],
       participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested, workerRepParticipated: p.worker_rep_participated })),
-      sharing: sharing.map((s) => ({ timing: s.timing, forNewOrChangedWorkers: s.for_new_or_changed_workers })),
+      sharing: sharing.map((s) => ({ timing: s.timing, resultSharingMethod: isResultSharingMethod(s), forNewOrChangedWorkers: s.for_new_or_changed_workers })),
       today: TODAY
     };
     const findings = evaluateQuality(input);
     expect(rowRuleCounts(findings)).toEqual({ "RQ-R10": 12, "RQ-R17": 9 });
     const cycleFindings = findings.filter((f) => f.target.kind === "cycle");
-    expect(cycleFindings.map((f) => f.ruleId)).toEqual(["RQ-P02"]);
+    expect(cycleFindings.map((f) => f.ruleId)).toEqual(["RQ-P02", "RQ-P04", "RQ-S02", "RQ-S03"]);
+    expect(cycleFindings[1].message).toContain("협의");
     expect(cycleFindings[0].message).toContain("이행 후 허용 수준 확인");
   });
 
