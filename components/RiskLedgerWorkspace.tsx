@@ -1580,7 +1580,7 @@ export function RiskLedgerWorkspace({ industries, guestEnabled = false }: { indu
                       <option value="">미기재</option><option value="true">요구함</option><option value="false">요구 없음</option>
                     </select>
                   </label>
-                  <label className={styles.field}><span>노동자대표와 협의한 일정·범위·방법 또는 증빙 위치</span>
+                  <label className={styles.field}><span>노동자대표와 협의한 일정·범위·방법</span>
                     <input value={partDraft.consultation} maxLength={1500} onChange={e => setPartDraft({ ...partDraft, consultation: e.target.value })} />
                   </label>
                   {partDraft.method !== "site_walkthrough" && <label className={styles.field}><span>순회 점검을 못 한 사정(해당 시)</span>
