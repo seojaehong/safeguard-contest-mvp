@@ -1,7 +1,7 @@
 import type { CycleRow, ParticipationRow, SharingRow, DecisionRow } from "@/lib/risk-v0/ledger-store";
-import { PARTICIPATION_STAGES, PARTICIPATION_METHODS as METHODS, SHARING_METHODS as CHANNELS, isResultSharingMethod } from "@/lib/risk-v0/legal-records";
-import { implementationResults } from "@/lib/risk-v0/meeting-export";
-import { CONTROL_STAGE_LABELS } from "@/lib/risk-v0/action-status";
+import { PARTICIPATION_STAGES, PARTICIPATION_METHODS as METHODS, SHARING_METHODS as CHANNELS, hasAudience, isResultSharingMethod, sharingInPeriod, TBM_LOG_LABEL } from "@/lib/risk-v0/legal-records";
+import { actionFields, implementationResults } from "@/lib/risk-v0/meeting-export";
+import { ACTION_STATUS_LABELS, CONTROL_STAGE_LABELS } from "@/lib/risk-v0/action-status";
 // 위험성평가 v0 표준 서식 사양 — k-labor make_xlsx_from_spec_bytes 에 넘길 spec(JSON)만 만든다(사양 §3).
 // 파일은 여기서 만들지 않는다. 원값(raw)은 글자 그대로, 허용 여부는 사람이 정한 값만 싣는다.
 import type { FillValue, MeetingStatus, XlsxSpec, XlsxSpecColumn, XlsxSpecSheet } from "@/lib/risk-v0/office-contract";
@@ -175,7 +175,8 @@ function coverSheet(meta: V0WorkbookMeta, cycle?: CycleRow): XlsxSpecSheet {
       ["상태", status, null, null],
       ...(cycle ? [
         ["실시 시작일", cycle.conducted_from, "실시 종료일", cycle.conducted_to],
-        ["평가 담당자", cycle.person_in_charge, "개선대책 수립 완료일", cycle.measures_completed_on]
+        ["평가 담당자", cycle.person_in_charge, "개선대책 수립 완료일", cycle.measures_completed_on],
+        ["보존 만료일", cycle.retention_until, "수립일 확인", "기존 입력값은 현장 조치일과 구분해 원본 대조"]
       ] : []),
       ["기록 항목", RECORD_ITEMS, null, null],
       ["보존", RETENTION_TEXT, null, null]
@@ -189,6 +190,12 @@ function coverSheet(meta: V0WorkbookMeta, cycle?: CycleRow): XlsxSpecSheet {
     // 서명 칸 — 값을 넣지 않는다(원본 서명·도장은 다시 쓰지 않는다).
     rows: [{ author: null, reviewer: null, workerRep: null, approver: null }]
   });
+}
+
+// MOEL guide pp. 55, 61: include action-only plans in both sheets.
+function stageText(row: RiskV0Row) {
+  const stages = [row.controlStage, ...(row.execution?.actions.map(a => a.control_stage) ?? [])];
+  return [...new Set(stages.flatMap(s => s ? [CONTROL_STAGE_LABELS[s]] : []))].join("\n") || null;
 }
 
 function criteriaSheet(rows: readonly RiskV0Row[]): XlsxSpecSheet {
@@ -290,8 +297,8 @@ function assessmentSheet(rows: readonly RiskV0Row[], rawKeyLabel: (key: string) 
         method: getScale(r.scaleId)?.method ?? r.method,
         grade: gradeOf(r.scaleId, r.raw).grade,
         acceptable: ACCEPTABLE_LABELS[r.acceptable],
-        controlMeasure: r.controlMeasure,
-        controlStage: r.controlStage ? CONTROL_STAGE_LABELS[r.controlStage] : null,
+        controlMeasure: actionFields(r).controlMeasure,
+        controlStage: stageText(r),
         legalRequirement: r.legalRequirement,
         interimMeasure: r.interimMeasure,
         sourceAnchor: r.sourceAnchor ? anchorText(r.sourceAnchor) : null
@@ -313,24 +320,25 @@ function actionSheet(rows: readonly RiskV0Row[], rawKeyLabel: (key: string) => s
       { key: "controlStage", header: "대책 단계", width: 12 },
       { key: "owner", header: "담당", width: 12 },
       { key: "due", header: "예정일", width: 12 },
-      { key: "completedDate", header: "완료일", width: 12 },
+      { key: "completedDate", header: "현장 조치 완료일", width: 16 },
       { key: "results", header: "개선대책 이행 결과", width: 38, wrap: true },
-      ...residualKeys.map((k) => ({ key: `residual:${k}`, header: `개선 후 ${rawKeyLabel(k)}`, width: 12 })),
+      ...residualKeys.map((k) => ({ key: `residual:${k}`, header: `개선 후 ${rawKeyLabel(k)}(이행 전은 예상)`, width: 12 })),
       { key: "verificationChecker", header: "확인자", width: 12 },
       { key: "verificationDate", header: "확인 일자", width: 12 },
       { key: "workerRepConfirmed", header: "근로자대표 확인", width: 12 }
     ],
     rows: rows.map((r, index) => {
+      const fields = actionFields(r);
       const out: Record<string, FillValue | undefined> = {
         number: index + 1,
-        controlMeasure: r.controlMeasure,
-        controlStage: r.controlStage ? CONTROL_STAGE_LABELS[r.controlStage] : null,
-        owner: r.owner,
-        due: r.due,
+        controlMeasure: [r.controlMeasure, ...(r.execution?.actions.map(a => a.measure + " · " + ACTION_STATUS_LABELS[a.status]) ?? [])].filter(Boolean).join("\n"),
+        controlStage: stageText(r),
+        owner: fields.owner,
+        due: fields.due,
         completedDate: r.completedDate,
         results: implementationResults(r).join("\n"),
-        verificationChecker: r.verificationChecker,
-        verificationDate: r.verificationDate,
+        verificationChecker: fields.verificationChecker,
+        verificationDate: fields.verificationDate,
         workerRepConfirmed: yesNo(r.workerRepConfirmed)
       };
       for (const k of residualKeys) out[`residual:${k}`] = toFillValue(r.residualRaw?.[k]);
@@ -369,7 +377,7 @@ function participationSheet(records: ParticipationRow[] = []): XlsxSpecSheet {
   });
 }
 
-function sharingSheet(records: SharingRow[] = []): XlsxSpecSheet {
+function sharingSheet(records: SharingRow[] = [], cycle?: CycleRow): XlsxSpecSheet {
   const base = {
     name: V0_SHEET_NAMES[6],
     title: "공유 기록(고시 제17조·시행규칙 제37조의3)",
@@ -387,7 +395,8 @@ function sharingSheet(records: SharingRow[] = []): XlsxSpecSheet {
     ...base,
     validations: [listValidation(base.columns, "how", [...SHARING_METHODS], dataStart, records.length || SHARING_ITEMS.length)],
     rows: records.length ? records.map(s => ({
-      item: s.timing === "before" ? SHARING_ITEMS[0] : isResultSharingMethod(s) ? SHARING_ITEMS[1] : "실시 후 공유 · 네 항목 확인 필요",
+      item: s.method_detail === TBM_LOG_LABEL ? "작업 전 공유 · 개별 위험" : !sharingInPeriod(s, cycle) ? "공유일 확인 필요"
+        : s.timing === "before" ? SHARING_ITEMS[0] : isResultSharingMethod(s, cycle) ? SHARING_ITEMS[1] : "실시 후 공유 · 네 항목 확인 필요",
       date: journalDate(s.shared_at),
       how: SHARING_METHODS[CHANNELS.findIndex(m => m.key === s.method)],
       audience: s.audience + (s.audience_count === null ? "" : ` · ${s.audience_count}명`),
@@ -436,8 +445,8 @@ export function buildV0WorkbookSpec(meta: V0WorkbookMeta, rows: readonly RiskV0R
       surveySheet(rows),
       assessmentSheet(rows, rawKeyLabel),
       actionSheet(rows, rawKeyLabel),
-      participationSheet(records?.participation),
-      sharingSheet(records?.sharing),
+      participationSheet(records?.participation.filter(p => p.participant_count > 0)),
+      sharingSheet(records?.sharing.filter(hasAudience), records?.cycle),
       meetingSheet(records)
     ]
   };

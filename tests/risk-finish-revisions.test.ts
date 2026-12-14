@@ -174,7 +174,9 @@ it("안내서 59쪽 위험 한 건만 공유한 일지는 저장되고 전체 �
   const f = ledgerFixture();
   const scope = await f.seed(true);
   const issued = await f.api("POST", "tbm-exports", { ...scope, workDate: date });
-  expect(issued.body.picks).toMatchObject([{ omitted: [f.tables.assessments[0].hazard_text] }]);
+  const id = f.tables.assessments[0].hazard_id!.slice(0, 8);
+  expect(issued.body.picks).toMatchObject([{ omitted: [id] }]);
+  expect(issued.body.omittedLabels).toEqual({ [id]: f.tables.assessments[0].hazard_text });
   await openCycle(page, assets, { selectedCycleId: scope.cycleId, connectLedger: p => f.connect(p) });
   await page.locator("summary").filter({ hasText: "작업 전 점검 기록" }).click();
   await page.getByLabel("공유한 작업과 위험").selectOption({ index: 1 });

@@ -6,7 +6,9 @@ import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import { createLedgerService } from "@/lib/risk-v0/ledger-service";
 import type { AssessmentRow } from "@/lib/risk-v0/ledger-store";
-import { ledgerRowToV0Row } from "@/lib/risk-v0/meeting-export";
+import { compareRevisions } from "@/lib/risk-v0/compare";
+import { buildMeetingSnapshot } from "@/lib/risk-v0/meeting-snapshot";
+import { implementationResults, sharedMeasures, withActionResults, ledgerRowToV0Row } from "@/lib/risk-v0/meeting-export";
 import type { OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
 import { fakeWorker, memoryLedger } from "./helpers/risk-ledger-fakes";
 
@@ -31,7 +33,7 @@ function setup() {
     ]
   );
   const jobs: OfficeJobRequest[] = [];
-  const service = createLedgerService({ store: ledger.store, files: mem.store, runJob: fakeWorker(mem, jobs), scopeReader: ledger.reader, newId: randomUUID });
+  const service = createLedgerService({ store: ledger.store, files: mem.store, runJob: fakeWorker(mem, jobs), scopeReader: ledger.reader, newId: randomUUID, today: () => "2027-04-10" });
   const api = (userId: string, method: string, path: string, body: unknown = {}, query = "") =>
     handleLedgerApi(service, userId, { method, segments: path.split("/"), query: new URLSearchParams(query), body });
   return { mem, ledger, api, jobs };
@@ -77,11 +79,10 @@ describe("회의자료 PPT 내려받기(POST meeting-exports)", () => {
     expect((await post("meeting-exports", { kind })).status).toBe(201);
     const job = ctx.jobs.at(-1)!;
     expect(job.op).toBe(kind === "broadcast" ? "pptx.broadcast" : "pptx.meeting");
-    const master = readFileSync(new URL(`./fixtures/meeting-ee5c56f0/${kind}.json`, import.meta.url));
-    // MOEL guide p. 60: retain the original bytes except the omitted current measure.
-    const expected = kind === "final" ? master : Buffer.from(master.toString().replace('],"deferred":',
-      ',{"id":"22222222","targetId":"22222222","hazard":"추락","measure":"추락 대책","owner":"합성 담당"}],"deferred":'));
-    expect(Buffer.from(JSON.stringify(job.args?.snapshot), "utf8")).toEqual(expected);
+    // MOEL guide p. 60: version the expanded broadcast, retain both original fixtures.
+    const master = readFileSync(new URL(kind === "final" ? "./fixtures/meeting-ee5c56f0/final.json"
+      : "./fixtures/meeting-guide-261214/broadcast.json", import.meta.url));
+    expect(Buffer.from(JSON.stringify(job.args?.snapshot), "utf8")).toEqual(master);
   });
 
   it("회의 전 검토안 — 이번 회차 행 + 전 회차 행, 입력 파일 없이 작업자 pptx.meeting, 산출물 meeting_pptx", async () => {
@@ -265,4 +266,44 @@ it.each(["broadcast", "tbm", "education"])("안내서 58~61쪽 %s는 허용·미
     : (snapshot.tasks?.flatMap(t => t.hazards) ?? snapshot.hazards)?.flatMap(h => h.measures).join(" ");
   for (const part of ["통로 분리", "통행 제한", "울타리 보강", "예정", "2027-01-03", "위험성 상", "낙상 대책"]) expect(text).toContain(part);
   expect(text).not.toContain("효과 확인");
+});
+
+it("안내서 55·60쪽 조치만 등록한 예정·실행·효과 확인과 비교 분리", async () => {
+  const ctx = setup();
+  await cycleWithRows(ctx, "봄", ["접촉"]);
+  const [source] = ctx.ledger.tables.assessments;
+  source.raw_values = { scale: { likelihood: 3, severity: 2, residualRiskLevel: "하" } };
+  source.acceptable = "unacceptable";
+  const row = ledgerRowToV0Row(source, { hazard: "접촉" }, "kosha_3x3_v1");
+  await ctx.api(USER_A, "POST", "actions", { ...A, assessmentId: source.id, measure: "시설 보수", owner: "시설팀", dueOn: "2027-04-12" });
+  const [action] = ctx.ledger.tables.actions;
+  const input = { kind: "final", broadcast: true, site: "현장", cycle: "봄", basisDate: "2027-04-10", status: { label: "확정", version: 1 }, prevRows: [row] } as const;
+  const snap = (rows: typeof row[]) => buildMeetingSnapshot({ ...input, prevRows: [row], rows });
+  expect(snap([row]).actions).toEqual([]);
+  expect(snap([row]).deferred).toHaveLength(1);
+  const current = () => withActionResults([row], [source], [action]);
+  expect(compareRevisions([row],current())[0].kind).toBe("unchanged");
+  expect(implementationResults(current()[0])).toEqual([]);
+  expect(sharedMeasures(current()[0]).join(" ")).toContain("위험성 6");
+  expect(snap(current()).actions?.[0]).toMatchObject({ owner: "시설팀", due: "2027-04-12", measure: expect.stringContaining("시설 보수") });
+  expect(snap(current()).deferred).toEqual([]);
+  action.status = "evidence_submitted";
+  expect(implementationResults(current()[0]).join(" ")).toContain("증빙");
+  action.status = "effect_verified";
+  action.effect_checked_by = "반장";
+  expect(snap(current()).actions?.[0]).toMatchObject({ verifier: "반장" });
+  expect(implementationResults(current()[0]).join(" ")).toContain("효과 확인");
+});
+
+it("안내서 37·60쪽 OPS 판단은 현재 척도에만 표시하고 빈 라벨은 생략", async () => {
+  const ctx = setup();
+  await cycleWithRows(ctx, "봄", ["접촉"]);
+  const [source] = ctx.ledger.tables.assessments;
+  source.raw_values = { ops: { needsImprovement: "yes" }, scale: { residualRiskLevel: " " } };
+  const render = (key: string) => sharedMeasures(ledgerRowToV0Row(source, { hazard: "접촉" }, key)).join(" ");
+  expect(render("direct_v1")).toContain("추가 개선 필요");
+  expect(render("three_level_v1")).not.toMatch(/추가 개선|이행 결과|개선 후/);
+  source.acceptable = "acceptable";
+  source.raw_values = {};
+  expect(render("direct_v1")).toContain("허용 가능");
 });

@@ -1471,7 +1471,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
       const spec = buildV0WorkbookSpec(
         { siteName: site, cycle: cycle.cycle_label, basisAt: today(), status: confirmed ? { label: "확정", version: cycle.revision_no } : { label: "초안" } },
-        withActionResults(v0Rows, rows, actions),
+        withActionResults(v0Rows, rows, actions, cycle.conducted_from, today()),
         { cycle, participation: participation.map(withoutRoster), sharing, decisions, assessmentIds: rows.map(r => r.id) }
       );
       const artifactId = deps.newId();
@@ -1537,7 +1537,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const numbered = { current: standard, prior: standard && Boolean(prev) };
       const current = toV0(rows, scales);
       const snapshot = buildMeetingSnapshot({ ...meetingHead(cycle, kind, site), broadcast,
-        rows: broadcast ? withActionResults(current, rows, actions) : current, prevRows: toV0(prevRows, prevScales), numbered });
+        rows: broadcast ? withActionResults(current, rows, actions, cycle.conducted_from, today()) : current, prevRows: toV0(prevRows, prevScales), numbered });
 
       const artifactId = deps.newId();
       const outPath = artifactPath(scope, cycle.id, artifactId, "pptx");
@@ -1572,6 +1572,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes, issued_at: artifact.issued_at },
         download,
         omitted: made.data.omitted ?? [],
+        omittedLabels: Object.fromEntries((made.data.omitted ?? []).map(key => [key, current.find(row => rowKey(row) === key)?.hazard ?? key])),
         slides: made.data.slides,
         overflowEstimates: made.data.overflowEstimates,
         warnings: made.warnings
@@ -1602,7 +1603,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       };
       const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
       const head = meetingHead(cycle, "pre", site);
-      const cardRows = withActionResults(toV0(rows, scales), rows, actions);
+      const cardRows = withActionResults(toV0(rows, scales), rows, actions, cycle.conducted_from, today());
       const riskByKey = new Map<string, { id: string; task: string; hazard: string }>();
       cardRows.forEach((row, index) => {
         // Display IDs on cards are shortened. Keep two rows with the same prefix distinguishable.
@@ -1650,6 +1651,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         shownAssessmentIds: shownRisks.map(risk => risk.id),
         slides: made.data.slides,
         picks: made.data.picks,
+        omittedLabels: Object.fromEntries(made.data.picks.flatMap(p => p.omitted.map(key => [key, riskByKey.get(key)?.hazard ?? "위험 요인 확인 필요"]))),
         overflowEstimates: made.data.overflowEstimates,
         warnings: made.warnings
       };
@@ -1681,7 +1683,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       };
       const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
       const head = meetingHead(cycle, "pre", site);
-      const grouped = buildTbmSnapshot({ site, workDate: educationDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: withActionResults(toV0(rows, scales), rows, actions), prevRows: toV0(prevRows, prevScales) });
+      const grouped = buildTbmSnapshot({ site, workDate: educationDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: withActionResults(toV0(rows, scales), rows, actions, cycle.conducted_from, today()), prevRows: toV0(prevRows, prevScales) });
       const hazards = grouped.tasks.flatMap((t) => t.hazards);
       if (!hazards.length) throw new LedgerServiceError(422, "NO_ROWS", "위험요인이 적힌 평가 행이 없는 회차는 교안을 만들지 않는다");
       const snapshot = { site, basisDate: head.basisDate, educationDate, course, cycle: cycle.cycle_label, hazards };
@@ -1715,6 +1717,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes, issued_at: artifact.issued_at },
         download,
         omitted: made.data.omitted ?? [],
+        omittedLabels: Object.fromEntries((made.data.omitted ?? []).map(key => [key, hazards.find(h => h.id === key)?.situation ?? key])),
         slides: made.data.slides,
         summary: made.data.summary,
         shown: made.data.shown,

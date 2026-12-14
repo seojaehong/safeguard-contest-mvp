@@ -32,10 +32,10 @@ function sameValue(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** 원문 위치(sourceAnchor)만 빼고 모든 칸을 본다 — 행이 다른 칸으로 옮겨져도 changed 가 아니다. */
+// MOEL guide pp. 58–60: export enrichment is not an assessment revision.
 function differs(prev: RiskV0Row, next: RiskV0Row): boolean {
-  const { sourceAnchor: _a, ...prevRest } = prev;
-  const { sourceAnchor: _b, ...nextRest } = next;
+  const { sourceAnchor: _a, execution: _prevExecution, ...prevRest } = prev;
+  const { sourceAnchor: _b, execution: _nextExecution, ...nextRest } = next;
   const keys = new Set([...Object.keys(prevRest), ...Object.keys(nextRest)]);
   for (const key of keys) {
     if (!sameValue((prevRest as Record<string, unknown>)[key], (nextRest as Record<string, unknown>)[key])) return true;

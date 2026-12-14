@@ -20,8 +20,8 @@ it("restores this tab's education receipt after a reload and keeps manual sharin
     expect(await education.getByText("채용 시 교육", { exact: true }).isVisible()).toBe(true);
     await Promise.all([page.waitForEvent("download"), button(page, "회의 결과 전파본 받기").click()]);
     await page.getByLabel("기록에 쓸 자료").selectOption("");
-    await page.getByLabel("공유 시점").selectOption("before");
-    const form = page.locator("form").filter({ has: page.getByLabel("공유 시점") });
+    const form = page.locator("form").filter({ has: button(page, "공유 기록 저장") });
+    await form.getByLabel("공유 시점").selectOption("before");
     await form.getByLabel("대상(직무·부서)").fill("생산팀");
     await form.getByRole("button", { name: "공유 기록 저장" }).click();
     await expect.poll(() => writes("sharing")).toMatchObject([{ timing: "before", audience: "생산팀" }]);

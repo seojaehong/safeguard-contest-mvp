@@ -78,7 +78,12 @@ export type RiskV0Row = {
   owner: string;
   due: string;
   completedDate: string;
-  actionResults?: string[];
+  // Export-only metadata. Kept separate from the assessment used for revision comparison.
+  execution?: {
+    actions: Pick<import("@/lib/risk-v0/ledger-store").ActionRow, "measure" | "control_stage" | "owner" | "due_on" | "status" | "effect_checked_on" | "effect_checked_by">[];
+    from?: string | null;
+    today: string;
+  };
   /** 개선 후 결정(같은 척도의 원값) */
   residualRaw?: RawValues;
   verificationChecker: string;

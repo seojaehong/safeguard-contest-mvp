@@ -23,7 +23,7 @@ function setup(fail = false) {
         throw new OfficeJobError("ENGINE_FAILED", 422, "합성 엔진 오류");
       }
     : worker;
-  const service = createLedgerService({ store: ledger.store, files: mem.store, runJob, scopeReader: ledger.reader, newId: randomUUID });
+  const service = createLedgerService({ store: ledger.store, files: mem.store, runJob, scopeReader: ledger.reader, newId: randomUUID, today: () => "2027-04-10" });
   const api = (method: string, path: string, body: unknown = {}) => handleLedgerApi(service, USER_A, { method, segments: path.split("/"), query: new URLSearchParams(), body });
   return { mem, api, jobs, ledger };
 }
@@ -75,6 +75,8 @@ it("안내서 61쪽 저장한 회차·참여·공유·이행 내용을 표준 �
   const cycleId = await cycleWithRows(ctx);
   const other = ((await ctx.api("POST", "cycles", { ...A, cycleLabel: "다른 회차", assessmentType: "regular" })).body.cycle as { id: string }).id;
   const { api, ledger } = ctx;
+  await api("POST", "participation", { ...A, cycleId, stage: "control_planning", method: "survey", heldAt: "2027-03-04", participantCount: 0 });
+  await api("POST", "sharing", { ...A, cycleId, timing: "after", method: "posting", sharedAt: "2027-03-09", audience: "미참석", audienceCount: 0 });
   const assessmentId = ledger.tables.assessments[0].id;
   expect((await api("PATCH", "cycles/" + cycleId, { ...A, conductedFrom: "2027-03-03", conductedTo: "2027-03-05", personInCharge: "합성 담당" })).status).toBe(200);
   for (const id of [cycleId, other]) {
@@ -90,9 +92,31 @@ it("안내서 61쪽 저장한 회차·참여·공유·이행 내용을 표준 �
   const check = (index: number, values: string[]) => {
     for (const value of values) expect(JSON.stringify(sheets[index])).toContain(value);
   };
+  expect(JSON.stringify(sheets.slice(5,7))).not.toMatch(/0명|미참석/);
   check(0, ["2027-03-03", "2027-03-05", "합성 담당"]);
+  check(3, ["추가 환기"]);
+  check(4, ["시설팀", "2027-04-10"]);
   check(4, ["2027-03-07", "2027-03-08", "추가 환기", "예정"]);
   check(5, ["2027-03-04", "조리팀", "3명", "오전 조리 면담", "설문조사"]);
   check(6, ["2027-03-09", "현장 전원", "게시 사진", "사업장 게시"]);
   expect(JSON.stringify(sheets)).not.toContain("다른 팀");
+});
+
+it("안내서 37·55·61쪽 OPS, 별도 조치의 담당과 확인자, 예정과 실행을 시트에서 구분한다", async () => {
+  const ctx = setup();
+  const cycleId = await cycleWithRows(ctx);
+  const scope = { ...A, cycleId };
+  const [row] = ctx.ledger.tables.assessments;
+  expect((await ctx.api("POST", "cycle-scale", { ...scope, choice: { kind: "builtin", id: "direct_v1" } })).status).toBe(200);
+  expect((await ctx.api("PATCH", "assessments/"+row.id, { ...scope, fields: { controlMeasure: "" }, ops: { needsImprovement: "yes" } })).status).toBe(200);
+  expect((await ctx.api("POST", "actions", { ...scope, assessmentId: row.id, measure: "환기", controlStage: "engineering", owner: "시설팀", dueOn: "2027-03-12" })).status).toBe(201);
+  const sheets = async () => {
+    expect((await ctx.api("POST", "standard-exports", scope)).status).toBe(201);
+    return (ctx.jobs.at(-1)?.args?.spec as import("@/lib/risk-v0/office-contract").XlsxSpec).sheets;
+  };
+  const planned = await sheets();
+  expect(planned[3].rows?.[0]).toMatchObject({ "raw:riskLevel": "추가 개선 필요", controlMeasure: "환기", controlStage: expect.stringContaining("공학") });
+  expect(planned[4].rows?.[0]).toMatchObject({ owner: "시설팀", due: "2027-03-12", results: "" });
+  Object.assign(ctx.ledger.tables.actions[0], { status: "effect_verified", effect_checked_by: "팀장", effect_checked_on: "2027-03-13" });
+  expect((await sheets())[4].rows?.[0]).toMatchObject({ verificationChecker: "팀장", verificationDate: "2027-03-13", results: expect.stringContaining("효과 확인") });
 });

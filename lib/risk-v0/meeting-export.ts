@@ -1,5 +1,7 @@
 // 원장 평가 행(ra_assessments) → 회의 스냅숏 입력 행(RiskV0Row). 덱은 엔진(pptx.meeting)이 만든다.
 // 원값은 원장에 저장된 그대로 넘긴다 — 「높음 (6)」 같은 문자는 숫자로 바꾸지 않는다(스냅숏이 숫자일 때만 점수를 싣는다).
+import { BUILTIN_SPECS, computeLevel } from "@/lib/risk-v0/scale-spec";
+import { implementationState, implementationStatus } from "@/lib/risk-v0/quality";
 import { ACTION_STATUS_LABELS } from "@/lib/risk-v0/action-status";
 import type { ActionRow, AssessmentRow, CycleRow } from "@/lib/risk-v0/ledger-store";
 import type { MeetingSnapshotInput } from "@/lib/risk-v0/meeting-snapshot";
@@ -26,6 +28,7 @@ export function ledgerRowToV0Row(row: AssessmentRow, fields: Partial<Record<Ledg
   const raw = isRecord(row.raw_values) ? row.raw_values : {};
   const scale: ScaleRaw = isRecord(raw.scale) ? (raw.scale as ScaleRaw) : {};
   const f = (k: LedgerField) => fields[k] ?? "";
+  const ops = scaleKey === "direct_v1" && isRecord(raw.ops) ? raw.ops.needsImprovement : null;
   const out: RiskV0Row = {
     location: f("location"),
     process: f("process"),
@@ -42,7 +45,9 @@ export function ledgerRowToV0Row(row: AssessmentRow, fields: Partial<Record<Ledg
     // 원장 척도 키(내장 척도면 등록부 id 와 같다). 척도가 없으면 「none」 — 스냅숏이 「척도 없음」으로 적는다
     scaleId: (scaleKey ?? "none") as ScaleId,
     acceptable: row.acceptable,
-    raw: { likelihood: scale.likelihood, severity: scale.severity, riskLevel: scale.riskLevel },
+    raw: scaleKey === "direct_v1"
+      ? { riskLevel: ops === "yes" ? "추가 개선 필요" : ops === "no" ? "추가 개선 불필요" : undefined }
+      : { likelihood: scale.likelihood, severity: scale.severity, riskLevel: scale.riskLevel },
     controlMeasure: f("controlMeasure"),
     controlStage: null,
     legalRequirement: f("legalRequirement"),
@@ -69,34 +74,58 @@ export function ledgerRowToV0Row(row: AssessmentRow, fields: Partial<Record<Ledg
 }
 
 // MOEL guide pp. 60–61: join by the full assessment ID, never a short display ID.
-export function withActionResults(rows: RiskV0Row[], source: AssessmentRow[], actions: ActionRow[]): RiskV0Row[] {
-  const results = new Map<string, string[]>();
-  for (const action of actions) {
-    const group = results.get(action.assessment_id) ?? [];
-    group.push([action.measure, ACTION_STATUS_LABELS[action.status], action.effect_checked_on].filter(Boolean).join(" · "));
-    results.set(action.assessment_id, group);
+export function withActionResults(rows: RiskV0Row[], source: AssessmentRow[], actions: ActionRow[],
+  from?: string | null, today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })): RiskV0Row[] {
+  const results = new Map<string, NonNullable<RiskV0Row["execution"]>["actions"]>();
+  for (const { assessment_id, measure, control_stage, owner, due_on, status, effect_checked_on, effect_checked_by } of actions) {
+    const group = results.get(assessment_id) ?? [];
+    group.push({ measure, control_stage, owner, due_on, status, effect_checked_on, effect_checked_by });
+    results.set(assessment_id, group);
   }
-  return rows.map((row, index) => ({ ...row, actionResults: results.get(source[index].id) }));
+  return rows.map((row, i) => ({ ...row, execution: { actions: results.get(source[i].id) ?? [], from, today } }));
 }
 
 export function implementationResults(row: RiskV0Row): string[] {
+  const actions = row.execution?.actions ?? [];
+  const today = row.execution?.today ?? new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  const state = implementationState(row, actions, row.execution?.from, today);
+  const residual = String(row.residualRaw?.riskLevel ?? "").trim();
   return [
-    ...(row.actionResults ?? []),
-    row.completedDate && `완료일 ${row.completedDate}`,
-    row.verificationDate && `확인일 ${row.verificationDate}`,
-    row.residualRaw?.riskLevel != null ? `개선 후 ${row.residualRaw.riskLevel}` : ""
-  ].filter(Boolean);
+    ...actions.filter(a => implementationStatus(a.status)).map(a =>
+      [a.measure, ACTION_STATUS_LABELS[a.status], a.effect_checked_on].filter(Boolean).join(" · ")),
+    state.completed && "현장 조치 완료일 " + state.completed,
+    state.verified && state.implemented && "확인일 " + state.verified,
+    state.implemented && residual && "개선 후 " + residual
+  ].filter((value): value is string => Boolean(value));
 }
 
-// MOEL guide pp. 58–60: B3, T1 and E3 render the measure text even for a nonnumeric scale.
+export function actionFields(row: RiskV0Row) {
+  const actions = row.execution?.actions ?? [];
+  const join = (...values: (string | null)[]) => [...new Set(values.filter(Boolean))].join("\n");
+  return {
+    controlMeasure: join(row.controlMeasure, ...actions.map(a => a.measure)),
+    owner: join(row.owner, ...actions.map(a => a.owner)),
+    due: join(row.due, ...actions.map(a => a.due_on)),
+    verificationChecker: join(row.verificationChecker, ...actions.map(a => a.effect_checked_by)),
+    verificationDate: join(row.verificationDate, ...actions.map(a => a.effect_checked_on)),
+    plans: actions.filter(a => !implementationStatus(a.status)).map(a => a.measure + " · " + ACTION_STATUS_LABELS[a.status])
+  };
+}
+
+// MOEL guide pp. 58–60: plans, execution and verification have separate labels.
 export function sharedMeasures(row: RiskV0Row): string[] {
-  const level = String(row.raw.riskLevel ?? row.raw.level ?? row.raw.result ?? "").trim();
+  const spec = BUILTIN_SPECS[row.scaleId];
+  const level = String(row.raw.riskLevel ?? row.raw.level ?? row.raw.result ?? "").trim()
+    || (spec ? String(computeLevel(spec, row.raw.likelihood, row.raw.severity) ?? "") : "");
+  const decision = row.acceptable === "acceptable" ? "허용 가능" : row.acceptable === "unacceptable" ? "허용 불가" : "";
   const results = implementationResults(row);
+  const fields = actionFields(row);
   return [
-    level && `위험성 ${level}`,
-    row.controlMeasure.trim() || (row.currentControls.trim() && `현재 조치 ${row.currentControls.trim()}`),
-    row.interimMeasure.trim() && `잠정조치 ${row.interimMeasure.trim()}`,
-    results.length > 0 ? `이행 결과 ${results.join(" · ")}` : ""
+    level ? "위험성 " + level : row.scaleId === "direct_v1" ? decision : "",
+    row.controlMeasure.trim() || (row.currentControls.trim() && "현재 조치 " + row.currentControls.trim()),
+    ...fields.plans,
+    row.interimMeasure.trim() && "잠정조치 " + row.interimMeasure.trim(),
+    results.length > 0 ? "이행 결과 " + results.join(" · ") : ""
   ].filter(Boolean);
 }
 
