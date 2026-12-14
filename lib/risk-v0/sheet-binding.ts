@@ -128,7 +128,9 @@ const RULES: [RegExp, TargetKey][] = [
   // 「현재 위험성 가능·중대·위험」처럼 세 값을 한 열에 적은 머리글은 위험성 칸 하나로 묶는다 — 값을 buildRowDrafts 가 나눈다
   [/(개선후|잔류|잔여|재평가).*(가능|빈도).?(중대|강도|심각)/u, "scale:residualRiskLevel"],
   [/(가능|빈도).?(중대|강도|심각)/u, "scale:riskLevel"],
-  [/^(적정|보완|해당없음|적합|부적합|양호|불량|미흡)$/u, "check"],
+  // MOEL guide pp. 36–37: single result or a pair of marked columns.
+  [/^(조치여부|위험성확인결과)$/u, "scale:riskLevel"],
+  [/^(O|X|적정|보완|해당없음|적합|부적합|양호|불량|미흡)$/u, "check"],
   [/(개선후|잔류|잔여).*(가능성|빈도)/u, "scale:residualLikelihood"],
   [/(개선후|잔류|잔여).*(중대성|강도|심각성|심각도)/u, "scale:residualSeverity"],
   [/개선후|잔류위험|잔여위험/u, "scale:residualRiskLevel"],
