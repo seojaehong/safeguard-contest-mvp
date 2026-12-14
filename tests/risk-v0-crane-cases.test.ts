@@ -284,7 +284,7 @@ describe("사례 A — 빈도·강도법 5×4(곱) 12행", () => {
     expect(withinBoundary(kras, { likelihood: 3, severity: 3 })).toBe(false);
   });
 
-  it("품질 점검: 행 결과는 연도 없는 기한 12행(RQ-R10)뿐, 회차는 「이행 후 확인」 참여 기록 없음 1건", () => {
+  it("안내서 53쪽 잠정조치 9행과 연도 없는 기한 12행(RQ-R10), 회차는 「이행 후 확인」 참여 기록 없음 1건", () => {
     const spec = specA();
     const records = recordsA();
     for (const r of [...records.participation, ...records.sharing]) expect("errors" in r ? r.errors : []).toEqual([]);
@@ -295,12 +295,12 @@ describe("사례 A — 빈도·강도법 5×4(곱) 12행", () => {
       scales: [scaleInput(spec, "s-a")],
       rows: CASE_A_ROWS.map((r) => qualityRowA(spec, r)),
       actions: [],
-      participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested })),
+      participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested, workerRepParticipated: p.worker_rep_participated })),
       sharing: sharing.map((s) => ({ timing: s.timing, forNewOrChangedWorkers: s.for_new_or_changed_workers })),
       today: TODAY
     };
     const findings = evaluateQuality(input);
-    expect(rowRuleCounts(findings)).toEqual({ "RQ-R10": 12 });
+    expect(rowRuleCounts(findings)).toEqual({ "RQ-R10": 12, "RQ-R17": 9 });
     const cycleFindings = findings.filter((f) => f.target.kind === "cycle");
     expect(cycleFindings.map((f) => f.ruleId)).toEqual(["RQ-P02"]);
     expect(cycleFindings[0].message).toContain("이행 후 허용 수준 확인");
@@ -418,7 +418,7 @@ describe("사례 B — 위험성 수준 3단계 판단법, 도급인·수급인 
       sharing: [],
       today: TODAY
     });
-    expect(rowRuleCounts(findings)).toEqual({ "RQ-R04": 8 });
+    expect(rowRuleCounts(findings)).toEqual({ "RQ-R04": 8, "RQ-R17": 8 });
   });
 
   it("공동평가 참여 기록: 소속(도급인·수급인) 칸이 없어 역할 글자로만 남는다", () => {
@@ -490,7 +490,7 @@ describe("사례 B — 위험성 수준 3단계 판단법, 도급인·수급인 
       sharing: [],
       today: TODAY
     });
-    expect(rowRuleCounts(findings)).toEqual({ "RQ-R04": 8 });
+    expect(rowRuleCounts(findings)).toEqual({ "RQ-R04": 8, "RQ-R17": 8 });
   });
 });
 
@@ -530,7 +530,7 @@ describe("사례 C — 체크리스트 12항목", () => {
       sharing: [],
       today: TODAY
     });
-    expect(rowRuleCounts(findings)).toEqual({ "RQ-R03": 7, "RQ-R04": 7, "RQ-R07": 7 });
+    expect(rowRuleCounts(findings)).toEqual({ "RQ-R03": 7, "RQ-R04": 7, "RQ-R07": 7, "RQ-R17": 7 });
   });
 
   it("자체 척도(적합·부적합, 적합만 허용)로 적합률 5/12(42%)", () => {
@@ -553,7 +553,7 @@ describe("사례 C — 체크리스트 12항목", () => {
       sharing: [],
       today: TODAY
     });
-    expect(rowRuleCounts(findings)).toEqual({ "RQ-R03": 7, "RQ-R04": 7, "RQ-R07": 7 });
+    expect(rowRuleCounts(findings)).toEqual({ "RQ-R03": 7, "RQ-R04": 7, "RQ-R07": 7, "RQ-R17": 7 });
     expect(rowsOf(findings, "RQ-R03")).toEqual(CASE_C_ITEMS.filter((i) => i.result === "부적합").map((i) => `C-${i.no}`));
   });
 });

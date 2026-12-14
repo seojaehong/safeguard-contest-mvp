@@ -376,7 +376,7 @@ describe("과제61 A사 — 5×4 로마 숫자 등급(Ⅰ~Ⅵ), 도급인 합동
     expect(withinBoundary(spec, CW61_A_ROWS[2])).toBe(true);
   });
 
-  it("품질 점검(행): 실행 예정인 소음 행만 개선 후 위험성 공란(RQ-R07)·기한 형식(RQ-R10, 「11.15.」)", () => {
+  it("안내서 55쪽 완료일만 적힌 두 행은 감소 확인, 소음 행은 위험성 공란·기한 형식 확인", () => {
     const spec = specs.cw61A();
     const rows: QualityRowInput[] = CW61_A_ROWS.map((r, i) => ({
       id: `A61-${i + 1}`,
@@ -388,8 +388,10 @@ describe("과제61 A사 — 5×4 로마 숫자 등급(Ⅰ~Ⅵ), 도급인 합동
       scale: { likelihood: r.likelihood, severity: r.severity, riskLevel: r.riskCell, residualLikelihood: undash(r.residualLikelihood), residualSeverity: undash(r.residualSeverity), residualRiskLevel: undash(r.residualCell) }
     }));
     const findings = quality(scaleInput(spec, "s"), rows);
-    expect(rowRuleCounts(findings)).toEqual({ "RQ-R07": 1, "RQ-R10": 1 });
-    expect(findings.filter((f) => f.target.kind === "row").every((f) => f.target.kind === "row" && f.target.assessmentId === "A61-5")).toBe(true);
+    expect(rowRuleCounts(findings)).toEqual({ "RQ-R07": 1, "RQ-R10": 1, "RQ-R18": 2 });
+    expect(findings.flatMap(f => f.target.kind === "row" ? [[f.ruleId, f.target.assessmentId]] : [])).toEqual([
+      ["RQ-R18", "A61-2"], ["RQ-R18", "A61-3"], ["RQ-R07", "A61-5"], ["RQ-R10", "A61-5"]
+    ]);
     // 「11.06.」은 연도가 없어 날짜로 읽지 않는다(평가기간 2026. 10. 27.~11. 05. 으로 연도가 뻔해도 짐작하지 않는다)
     expect(parseLooseDate("11.06.")).toBeNull();
   });
@@ -411,8 +413,8 @@ describe("과제61 A사 — 5×4 로마 숫자 등급(Ⅰ~Ⅵ), 도급인 합동
     for (const t of ["1\n낮음\n잠정 8", "11. 30.", "2026.7.10", "12", "높음", "2 × 4 = 8", "", null]) expect(splitScoreGrade(t), String(t)).toBeNull();
     // 나눈 점수로 RQ-R12 가 돈다(적힌 9 = 3×3 → 조용, 적힌 8 → 확인 필요)
     const findingsOf = (riskLevel: string) => quality(scaleInput(spec, "s"), [{ id: "A-1", hazardId: null, anchorRow: 6, scaleId: "s", acceptable: "unacceptable", fields: { hazard: "점수 등급 칸", controlMeasure: "대책", owner: "담당", due: "2026-12-31" }, scale: { likelihood: 3, severity: 3, riskLevel, residualLikelihood: 1, residualSeverity: 3, residualRiskLevel: "3\n(Ⅵ)" } }]);
-    expect(rowRuleCounts(findingsOf("9\n(Ⅲ)"))).toEqual({});
-    expect(rowRuleCounts(findingsOf("8\n(Ⅳ)"))).toEqual({ "RQ-R12": 1 });
+    expect(rowRuleCounts(findingsOf("9\n(Ⅲ)"))).toEqual({ "RQ-R17": 1 });
+    expect(rowRuleCounts(findingsOf("8\n(Ⅳ)"))).toEqual({ "RQ-R12": 1, "RQ-R17": 1 });
   });
 
   it("점수+등급 칸은 그대로 내려받으면 쓰지 않고, 점수만 바뀌면 등급을 다시 적어야 하므로 충돌로 돌린다", () => {
@@ -510,7 +512,7 @@ describe("과제61 B사 — 3×3 행렬표(상·중·하 + A~F), 수급인 각�
     const findings = quality(scaleInput(spec, "s"), [
       { id: "B-1", hazardId: null, anchorRow: 8, scaleId: "s", acceptable: "unacceptable", fields: { hazard: "개선 후 등급만", controlMeasure: "대책", owner: "담당", due: "2026-12-31" }, scale: { likelihood: 2, severity: 3, riskLevel: "상(B)", residualRiskLevel: "중(D)" } }
     ]);
-    expect(rowRuleCounts(findings)).toEqual({ "RQ-R11": 1 });
+    expect(rowRuleCounts(findings)).toEqual({ "RQ-R11": 1, "RQ-R17": 1 });
     const f = findings.find((x) => x.ruleId === "RQ-R11")!;
     expect(f.message.endsWith("확인 필요")).toBe(true);
     expect(f.message).not.toMatch(/적법|위법|불법|합법/u);
@@ -528,7 +530,7 @@ describe("과제61 B사 — 3×3 행렬표(상·중·하 + A~F), 수급인 각�
       scale: { likelihood: r.likelihood, severity: r.severity, riskLevel: r.grade, residualRiskLevel: r.regrade }
     }));
     // 재평가는 등급만 적어(개선 후 가능성·중대성 없음) 행렬표로 계산하지 못한다 — RQ-R11 8행
-    expect(rowRuleCounts(quality(scaleInput(spec, "s"), rows))).toEqual({ "RQ-R03": 8, "RQ-R04": 8, "RQ-R11": 8 });
+    expect(rowRuleCounts(quality(scaleInput(spec, "s"), rows))).toEqual({ "RQ-R03": 8, "RQ-R04": 8, "RQ-R11": 8, "RQ-R17": 4 });
   });
 
   it("도급: 수급인 각각 실시(separate)로 남는다", () => {
@@ -597,7 +599,7 @@ describe("과제43 — 빈도·강도 4×4, 14행, 보통도 허용 불가", () 
     // 조치 행 기한(dueOn)이 비어 담당은 있어도 기한 누락(RQ-R04)으로 13행이 잡힌다 — 「11. 30.」 같은 연도 없는 기한을 dueOn 으로 못 옮겨서다.
     // 5-5(현 상태 유지)는 위계 표시가 없어 조치 행이 없고, 이 시험은 원장 담당·기한 칸을 비웠으므로 RQ-R03·RQ-R04 가 하나씩 더 잡힌다
     // 개선 후 칸은 「점수\n등급」만 있고 개선 후 가능성·중대성이 없다 — RQ-R11 14행
-    expect(rowRuleCounts(findings)).toEqual({ "RQ-R03": 1, "RQ-R04": 14, "RQ-R11": 14 });
+    expect(rowRuleCounts(findings)).toEqual({ "RQ-R03": 1, "RQ-R04": 14, "RQ-R11": 14, "RQ-R17": 13 });
   });
   it("감소대책 칸의 ①~④ 위계 표시를 조치 행(controlStage)으로 나눈다", () => {
     const all = CW43_ROWS.flatMap((r) => splitHierarchyMeasures(r.measure) ?? []);
@@ -619,7 +621,7 @@ describe("과제43 — 빈도·강도 4×4, 14행, 보통도 허용 불가", () 
     ]);
   });
 
-  it("품질 점검(행, 원장 칸만): 담당·기한을 「담당\\n기한」에서 나눠 넣으면 연도 없는 기한 14행(RQ-R10)과 축 없는 개선 후 위험성 14행(RQ-R11)만 남는다", () => {
+  it("안내서 53쪽 잠정조치 · 담당·기한을 「담당\\n기한」에서 나눠 넣으면 연도 없는 기한 14행(RQ-R10)과 축 없는 개선 후 위험성 14행(RQ-R11)도 확인한다", () => {
     const spec = specs.cw43();
     const rows: QualityRowInput[] = CW43_ROWS.map((r) => {
       const [owner, ...due] = lines(r.ownerDueCell);
@@ -633,7 +635,7 @@ describe("과제43 — 빈도·강도 4×4, 14행, 보통도 허용 불가", () 
         scale: { likelihood: r.likelihood, severity: r.severity, riskLevel: Number(lines(r.riskCell)[0]), residualRiskLevel: Number(lines(r.afterCell)[0]) }
       };
     });
-    expect(rowRuleCounts(quality(scaleInput(spec, "s"), rows))).toEqual({ "RQ-R10": 14, "RQ-R11": 14 });
+    expect(rowRuleCounts(quality(scaleInput(spec, "s"), rows))).toEqual({ "RQ-R10": 14, "RQ-R11": 14, "RQ-R17": 13 });
     // 「담당 · 기한」은 슬래시 칸이 아니다 — 확인주기/담당 나누기 함수로는 나뉘지 않는다
     expect(splitCycleOwner(CW43_ROWS[0].ownerDueCell)).toBeNull();
   });
@@ -670,7 +672,7 @@ describe("과제43 — 빈도·강도 4×4, 14행, 보통도 허용 불가", () 
   // interimMeasure(잠정 조치 글)는 있으나 그 뒤 위험성 값은 없다. 고시 제12조③(이행 후 확인·추가 대책)·④(잠정조치) 기록에 쓰인다.
   it.todo("잠정·1차 대책 뒤 중간 위험성(3-1 잠정 8, 5-4 1차 6)을 기록한다");
 
-  it("회차 기록: 공유 5건이 모두 받아지고(신규 입사자 포함), 참여는 방법별 인원만 있어 단계별 참여 기록(RQ-P02)이 3단계 빈다", () => {
+  it("안내서 28~29쪽 대표 참여 · 공유 5건이 모두 받아지고(신규 입사자 포함), 참여는 방법별 인원만 있어 단계별 참여 기록(RQ-P02)이 3단계 빈다", () => {
     for (const body of CW43_RECORDS.sharing) expect("value" in parseSharing(body as unknown as Record<string, unknown>), body.audience).toBe(true);
     const p = CW43_RECORDS.participation;
     const parsed = [
@@ -684,7 +686,7 @@ describe("과제43 — 빈도·강도 4×4, 14행, 보통도 허용 불가", () 
       scales: [],
       rows: [],
       actions: [],
-      participation: parsed.flatMap((r) => ("value" in r ? [{ stage: r.value.stage, method: r.value.method, walkthroughExceptionReason: null, workerRepRequested: r.value.worker_rep_requested }] : [])),
+      participation: parsed.flatMap((r) => ("value" in r ? [{ stage: r.value.stage, method: r.value.method, walkthroughExceptionReason: null, workerRepRequested: r.value.worker_rep_requested, workerRepParticipated: r.value.worker_rep_participated }] : [])),
       sharing: CW43_RECORDS.sharing.map((s) => ({ timing: s.timing, forNewOrChangedWorkers: "forNewOrChangedWorkers" in s })),
       today: TODAY
     });
@@ -718,7 +720,7 @@ describe("과제10 — 교수님 서식(4×4 예시) · FITI 3×3 · 체크리�
     expect(CW10_PROF_FORM.rows.map((r) => gradeFor(spec, r))).toEqual(["높음", "높음", "보통"]);
   });
 
-  it("품질 점검(행): 완료일 열은 없지만 확인 일자가 있어 기한 경과(RQ-R08)는 없고, 개선 후 칸이 없어 RQ-R07 3행", () => {
+  it("안내서 55쪽 감소 확인 · 완료일 열은 없지만 확인 일자가 있어 기한 경과(RQ-R08)는 없고, 개선 후 칸이 없어 RQ-R07 3행", () => {
     const spec = specs.cw10Example();
     const rows: QualityRowInput[] = CW10_PROF_FORM.rows.map((r, i) => ({
       id: `P-${i + 1}`,
@@ -730,7 +732,7 @@ describe("과제10 — 교수님 서식(4×4 예시) · FITI 3×3 · 체크리�
       scale: { likelihood: r.likelihood, severity: r.severity, riskLevel: r.grade }
     }));
     expect(parseLooseDate(CW10_PROF_FORM.rows[0].due)).toBe("2026-07-10");
-    expect(rowRuleCounts(quality(scaleInput(spec, "s"), rows))).toEqual({ "RQ-R07": 3 });
+    expect(rowRuleCounts(quality(scaleInput(spec, "s"), rows))).toEqual({ "RQ-R07": 3, "RQ-R18": 3 });
   });
   // 이 서식은 「이행 확인 / 확인 일자」가 완료 확인이다. RQ-R08 이 completedDate 만 봐서 확인 일자가 있어도 기한 경과로 잡던 것을 고쳤다.
   it("완료일 열 없이 이행 확인 일자만 있는 서식에서 기한 경과(RQ-R08)를 확인 일자로 본다", () => {
@@ -746,10 +748,10 @@ describe("과제10 — 교수님 서식(4×4 예시) · FITI 3×3 · 체크리�
     });
     expect(rowRuleCounts(quality(scaleInput(spec, "s"), [row(CW10_PROF_FORM.rows[0].checkedOn)]))).toEqual({});
     // 확인 일자도 없으면 그대로 기한 경과
-    expect(rowRuleCounts(quality(scaleInput(spec, "s"), [row("")]))).toEqual({ "RQ-R08": 1 });
+    expect(rowRuleCounts(quality(scaleInput(spec, "s"), [row("")]))).toEqual({ "RQ-R08": 1, "RQ-R17": 1 });
   });
 
-  it("머리글 제안: 「확인 일자」는 묶이지 않고 「중점관리대상」 칸도 없다", () => {
+  it("안내서 55쪽 이행 후 확인 일자 열은 인식하고 중점관리대상은 비워 둔다", () => {
     const got = Object.fromEntries(CW10_PROF_FORM.headers.map((h) => [h, suggestTarget(h)]));
     expect(got["위험성 수준 / 등급"]).toBe("scale:riskLevel");
     expect(got["위험성 감소대책 / 조치 담당자"]).toBe("field:owner");
@@ -757,10 +759,10 @@ describe("과제10 — 교수님 서식(4×4 예시) · FITI 3×3 · 체크리�
     expect(got["작업 장소"]).toBe("field:location");
     expect(got["재해 형태"]).toBe("field:accidentType");
     expect(got["이행 확인 / 확인자 서명"]).toBe("clear");
-    expect([got["이행 확인 / 확인 일자"], got["중점관리대상"], got["공종"]]).toEqual(["unbound", "unbound", "field:process"]);
+    expect([got["이행 확인 / 확인 일자"], got["중점관리대상"], got["공종"]]).toEqual(["field:verificationDate", "unbound", "field:process"]);
   });
-  // 「확인 일자」→ verificationDate 규칙이 사전에 없다. 「중점관리대상(★)」은 원장 칸 자체가 없다(고시 서식 작성 유의 「중점관리대상 명시」).
-  it.todo("「확인 일자」를 verificationDate 로, 「중점관리대상(★)」을 원장 칸으로 받는다");
+  // 「중점관리대상(★)」은 원장 칸 자체가 없다(고시 서식 작성 유의 「중점관리대상 명시」).
+  it.todo("「중점관리대상(★)」을 원장 칸으로 받는다");
 
   it("FITI 2025 3×3 발췌 7행: 서식 위험성 = 곱, 9점(높음) 3행만 감소대책·개선 후 「1×3=3」", () => {
     const spec = specs.fiti2025();
