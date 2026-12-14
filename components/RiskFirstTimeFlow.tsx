@@ -612,7 +612,7 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
       ) : null}
 
       {draftRows && (
-        <div className={f.flow}>
+        <div className={f.flow} data-guest-draft>
           <h3 className={f.question}>평가표 초안</h3>
           <p className={f.sub}>저장하고 엑셀로 받으려면 로그인하세요. 이 창에서 로그인하면 고른 내용이 이어져요.</p>
           <button type="button" className={f.primary} onClick={() => {

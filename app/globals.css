@@ -25314,6 +25314,8 @@ button.safeclaw-home-submit:hover {
   background-color: var(--paper);
   padding: 0 16px;
 }
+/* Keep the carry action as the only login path while a guest draft is open. */
+.public-home:has(+ * [data-guest-draft]) .site-nav a.nav-link-login { display: none; }
 .public-home .nav-link-login:hover { border-color: var(--ink-2); background-color: var(--paper); color: var(--ink); }
 .public-home .account-nav { position: relative; }
 .public-home .nav-link-account { font: inherit; gap: 8px; cursor: pointer; }

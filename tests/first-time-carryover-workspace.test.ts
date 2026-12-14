@@ -406,6 +406,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
 
   it("비회원이 직접 고른 위험과 표시를 저장한 뒤 로그인 문서로 이동한다", async () => {
     await open({ guest: true });
+    expect(await page.locator("header a[href='/login']").isVisible()).toBe(true);
     const guestApi = origin + "/api/risk-v0/first-time-guest/";
     await page.route(guestApi + "jobs", route => route.fulfill({ json: { jobs: [{ id: "T00001", label: "현장 정리" }] } }));
     await page.route(guestApi + "preview", route => {
@@ -428,6 +429,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     await page.getByRole("article").first().getByRole("button", { name: "빼기" }).click();
     await button("평가표 초안 보기").click();
     await page.getByText("저장하고 엑셀로 받으려면 로그인하세요. 이 창에서 로그인하면 고른 내용이 이어져요.", { exact: true }).waitFor();
+    expect(await page.locator("header a[href='/login']").isVisible()).toBe(false);
     const requests: string[] = [];
     page.on("request", req => requests.push(req.url()));
     await button("로그인하고 이어서 저장").click();
