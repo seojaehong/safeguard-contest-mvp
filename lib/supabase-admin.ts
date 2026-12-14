@@ -602,9 +602,9 @@ export function isPlatformOperator(
 ): boolean {
   const allowedUserIds = env.SAFECLAW_PLATFORM_OPERATOR_USER_IDS
     ?.split(",")
-    .map((value) => value.trim())
+    .map((value) => value.trim().toLowerCase())
     .filter(Boolean) || [];
-  return allowedUserIds.includes(user.id);
+  return allowedUserIds.includes(user.id.toLowerCase());
 }
 
 export function toJson(value: unknown): Json {

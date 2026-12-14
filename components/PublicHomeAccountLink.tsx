@@ -6,12 +6,14 @@ import type { User } from "@supabase/supabase-js";
 import { LAUNCH_HOME } from "@/lib/launch-home";
 import { signOutAccount, subscribeToPublicHomeAccount } from "@/lib/public-home-account";
 
-export function SignOutButton() {
+export function SignOutButton({ retry = false }: { retry?: boolean } = {}) {
   const button = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
+  useEffect(() => { if (retry) button.current?.focus(); }, [retry]);
   return <button type="button" ref={button} aria-disabled={busy} onClick={async () => {
       if (busy) return;
-      window.dispatchEvent(new CustomEvent("account-logout", { detail: false }));
+      if (!retry) window.dispatchEvent(new CustomEvent("account-logout", { detail: false }));
+      button.current?.focus();
       setBusy(true);
       try {
         await signOutAccount();
@@ -21,14 +23,14 @@ export function SignOutButton() {
         button.current?.focus();
         setBusy(false);
       }
-    }}>로그아웃</button>;
+    }}>{retry ? "로그아웃 다시 시도" : "로그아웃"}</button>;
 }
 
 export function PublicHomeAccountLink({ assessmentHref }: { assessmentHref: typeof LAUNCH_HOME | "/?composer=1" }) {
   const [user, setUser] = useState<User | null>(null);
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
-  const warning = failed && <p className="account-warning" role="alert">서버 로그아웃을 확인하지 못했습니다. 다시 시도해 주세요.</p>;
+  const warning = failed && <p className="account-warning" role="alert">서버 로그아웃을 확인하지 못했습니다. <SignOutButton retry /></p>;
   useEffect(() => {
     const notify = (event: Event) => setFailed((event as CustomEvent<boolean>).detail);
     window.addEventListener("account-logout", notify);
@@ -45,6 +47,7 @@ export function PublicHomeAccountLink({ assessmentHref }: { assessmentHref: type
   useEffect(() => subscribeToPublicHomeAccount(account => {
     setUser(account);
     if (!account) setOpen(false);
+    else setFailed(false);
   }), []);
 
   useEffect(() => {
@@ -91,8 +94,8 @@ export function PublicHomeAccountLink({ assessmentHref }: { assessmentHref: type
       <span>{label}</span><span aria-hidden="true">▾</span>
     </button>
     <div id="account-links" className="account-links" hidden={!open}>
-      <Link prefetch={false} href={assessmentHref}>내 평가표</Link>
-      <Link prefetch={false} href="/account">내 계정</Link>
+      <Link prefetch={false} href={assessmentHref} onClick={() => setOpen(false)}>내 평가표</Link>
+      <Link prefetch={false} href="/account" onClick={() => setOpen(false)}>내 계정</Link>
       <SignOutButton />
     </div>
     {warning}

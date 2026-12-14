@@ -1,12 +1,10 @@
 import { createHmac } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { WorkspaceDatabase } from "@/lib/supabase-admin";
-import type { Scope } from "./ledger-store";
 
 export type WorkspaceWriter = {
   createOrganization(userId: string, name: string): Promise<void>;
   createSite(organizationId: string, name: string): Promise<void>;
-  renameSite(scope: Scope, name: string): Promise<void>;
 };
 
 // Stable UUIDv8 keys make concurrent first-use inserts converge across instances.
@@ -35,11 +33,6 @@ export function ledgerWorkspaceWriter(headers: Headers): WorkspaceWriter | undef
     async createSite(organizationId, name) {
       const { error } = await client.from("sites").insert({ id: initialId(secret, "site", organizationId), organization_id: organizationId, name });
       if (error && error.code !== "23505") throw error;
-    },
-    async renameSite(scope, name) {
-      const { error } = await client.from("sites").update({ name }).eq("organization_id", scope.organizationId)
-        .eq("id", scope.siteId).select("id").single();
-      if (error) throw error;
     }
   };
 }

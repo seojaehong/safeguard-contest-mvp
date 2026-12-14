@@ -99,7 +99,7 @@ describe("TBM 카드 PPT 내려받기(POST tbm-exports)", () => {
     const job = ctx.jobs.find((j) => j.op === "pptx.tbm")!;
     expect(job.inputUrl).toBeUndefined();
     const snap = job.args?.snapshot as { site: string; workDate: string; tasks: { process: string; hazards: { situation: string }[] }[] };
-    expect(snap.site).toBe("합성 사업장 A");
+    expect(snap.site).toBe("합성 현장");
     expect(snap.workDate).toBe("2026-12-02");
     expect(snap.tasks[0].hazards.map((h) => h.situation)).toEqual(["합성 추락", "합성 끼임"]);
     const body = res.body as unknown as { download: { url: string }; artifact: { edition: string }; picks: unknown[] };
@@ -130,7 +130,7 @@ describe("위험성평가 교육 교안 PPT 내려받기(POST education-exports)
     const job = ctx.jobs.find((j) => j.op === "pptx.education")!;
     expect(job.inputUrl).toBeUndefined();
     const snap = job.args?.snapshot as { site: string; educationDate: string; course: string; hazards: { situation: string }[]; cases?: unknown; quiz?: unknown };
-    expect(snap).toMatchObject({ site: "합성 사업장 A", educationDate: "2026-12-05", course: "hire" });
+    expect(snap).toMatchObject({ site: "합성 현장", educationDate: "2026-12-05", course: "hire" });
     expect(snap.hazards.map((h) => h.situation)).toEqual(["합성 추락", "합성 끼임"]);
     // 사례·확인 문제는 원장에 없다 — 싣지 않는다(지어 쓰지 않음)
     expect(snap.cases).toBeUndefined();

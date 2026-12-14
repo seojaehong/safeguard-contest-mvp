@@ -9,4 +9,4 @@ export function middleware(request: NextRequest) {
   return NextResponse.redirect(target, 307);
 }
 
-export const config = { matcher: "/workspace" };
+export const config = { matcher: ["/workspace", "/documents", "/dispatch", "/tbm", "/evidence"] };

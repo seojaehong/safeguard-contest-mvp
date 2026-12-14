@@ -30,7 +30,11 @@ export const RISK_LEDGER_FAQ: ReadonlyArray<{ q: string; a: string }> = [
   },
   {
     q: "처음 만드는데 무엇부터 하나요?",
-    get a() { return guestAccessText(); }
+    get a() {
+      const choice = process.env.SAFECLAW_FIRST_TIME_ALL_INDUSTRIES === "true" ? "업종을" : "음식점 종류를";
+      const start = process.env.SAFECLAW_FIRST_TIME_GUEST === "true" ? "‘처음 만들어요’를" : "로그인 후 ‘처음 만들어요’를";
+      return start + " 누르고 " + choice + " 고르세요. 현장에 맞는 일을 선택한 뒤 제안본을 확인해요.";
+    }
   },
   {
     q: "근로자 참여와 결과 공유는 어떻게 해야 하나요?",

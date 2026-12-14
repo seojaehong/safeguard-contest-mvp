@@ -436,5 +436,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "261214 PR-A2 공개 가입과 운영자 확인, 플래그와 문서 화면을 1440·390에서 별도 검증하고 전체 브라우저 매트릭스는 이전 실행을 유지합니다.",
     "recordedAt": "2026-12-14"
+  },
+  {
+    "sourceIdentity": "4301a5fc264365e00f2fa175775ac3d6db7c3809a126f805b8773bb0d238d521",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "261214 PR-A3 계정·모바일 머리글·사진 분석과 원장 OFF 화면은 1440·390에서 별도 점검하며 전체 브라우저 매트릭스는 이전 실행을 유지합니다.",
+    "recordedAt": "2026-12-14"
   }
 ]

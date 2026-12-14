@@ -28,8 +28,9 @@ it("모든 앱 화면을 분류하고 옛 주소만 307로 돌린다", async () 
   expect(pages.filter(path => kept.includes(path)).sort()).toEqual(kept.sort());
   expect(await nextConfig.rewrites()).toContainEqual({ source: "/ops", destination: "/ops/api" });
   const rules = await nextConfig.redirects();
-  expect(rules.filter(rule => rule.destination === "/tools/risk-ledger").map(rule => rule.source).sort())
-    .toEqual([...retired.filter(path => path !== "/workspace"), "/advanced", "/system/settings", "/docs", "/docs/:id"].sort());
+  const { config } = await import("@/middleware");
+  expect([...rules.filter(rule => rule.destination === "/tools/risk-ledger").map(rule => rule.source), ...[config.matcher].flat()].sort())
+    .toEqual([...retired, "/advanced", "/system/settings", "/docs", "/docs/:id"].sort());
   expect(rules.every(rule => rule.permanent === false)).toBe(true);
   const robots = readFileSync("public/robots.txt", "utf8");
   expect(robots).not.toContain("/tools/leave");
@@ -110,9 +111,9 @@ it("별도 요청끼리 기본키가 겹쳐도 본인 조직과 사업장만 한
   expect(orgs[1].owner_id).toBe(userId);
   expect(sites[1].organization_id).toBe(orgs[1].id);
   expect((await request(otherId, "POST", { ...input, companyName: otherOrg.name, siteName: otherSite.name })).body.organizations).toEqual([{ id: otherOrg.id, name: "기존", sites: [{ id: otherSite.id, name: "기존 현장" }] }]);
-  expect((await request(userId, "PATCH", input)).status).toBe(403);
-  expect((await request(userId, "PATCH", { ...input, siteId: sites[1].id, organizationId: orgs[1].id, siteName: "지점" })).status).toBe(200);
-  expect(sites[1].name).toBe("지점");
+  expect((await request(userId, "PATCH", input)).status).toBe(404);
+  expect((await request(userId, "PATCH", { ...input, siteId: sites[1].id, organizationId: orgs[1].id, siteName: "지점" })).status).toBe(404);
+  expect(sites[1].name).toBe("본사");
   expect(sites[0].name).toBe("기존 현장");
   expect(orgs).toHaveLength(2);
   expect(sites).toHaveLength(2);
@@ -213,8 +214,7 @@ it("reports partial creation and mismatched concurrent requests, and enforces th
   const mem = memoryRiskFileStore("http://127.0.0.1:9");
   const workspace = {
     async createOrganization(owner_id: string, name: string) { orgs.push({ id: randomUUID(), owner_id, name }); },
-    createSite: vi.fn(async (organization_id: string, name: string) => { sites.push({ id: randomUUID(), organization_id, name }); }),
-    renameSite: vi.fn()
+    createSite: vi.fn(async (organization_id: string, name: string) => { sites.push({ id: randomUUID(), organization_id, name }); })
   };
   const svc = createLedgerService({ store: ledger.store, files: mem.store, runJob: fakeWorker(mem, []), scopeReader: ledger.reader, workspace, newId: randomUUID });
   workspace.createSite.mockRejectedValueOnce(new Error("offline"));
@@ -224,12 +224,11 @@ it("reports partial creation and mismatched concurrent requests, and enforces th
   await expect(svc.startWorkspace(id, "First", "가".repeat(61))).rejects.toMatchObject({ code: "BAD_INPUT" });
   await svc.startWorkspace(id, "First", "가".repeat(60));
   await expect(svc.startWorkspace(id, "First", "공장")).rejects.toMatchObject({ code: "WORKSPACE_CHANGED" });
-  await expect(svc.renameSite(id, { organizationId: orgs[0].id, siteId: sites[0].id }, "가".repeat(61))).rejects.toMatchObject({ code: "BAD_INPUT" });
   expect(sites).toHaveLength(1);
 });
 
-it("uses current site names for all four exports", () => {
-  expect(source("lib/risk-v0/ledger-service.ts").match(/await currentSiteName\(scope\)/g)).toHaveLength(4);
+it("keeps the original 60-character publication contract", () => {
+  expect(source("lib/risk-v0/ledger-service.ts").split('const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";')).toHaveLength(5);
 });
 
 it("keeps creation identifiers server keyed", () => {
@@ -281,7 +280,7 @@ it("evaluates the workspace redirect at request time, even after a flag change",
   const { middleware, config } = await import("@/middleware");
   const { NextRequest } = await import("next/server");
   const request = new NextRequest("https://fixture.invalid/workspace?q=A%26B");
-  expect(config.matcher).toBe("/workspace");
+  expect(config.matcher).toContain("/workspace");
   vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "true");
   const redirect = middleware(request);
   expect(redirect.status).toBe(307);
@@ -337,4 +336,114 @@ it("denies public members on all five legacy endpoints before reading or writing
     expect(response.status, route).toBe(401);
   }
   expect(requested).toEqual(routes.map(() => "/auth/v1/user"));
+});
+
+it("keeps the same default site for roster and briefing after a rejected rename", async () => {
+  const { ensureWorkspaceContext, createSupabaseAdminClient } = await import("@/lib/supabase-admin");
+  const owner = { id: randomUUID(), email: "owner@example.test" };
+  const org = { id: randomUUID(), owner_id: owner.id, name: "회사" };
+  const site = { id: randomUUID(), organization_id: org.id, name: "기본 현장" };
+  const ledger = memoryLedger([org], [site]);
+  const mem = memoryRiskFileStore("http://127.0.0.1:9");
+  vi.stubEnv("SUPABASE_URL", "https://fixture.invalid");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "fixture");
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "fixture");
+  vi.stubEnv("SAFECLAW_ADMIN_INVITED_EMAILS", owner.email);
+  const writes: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    const path = new URL(url);
+    if (path.pathname.endsWith("/organizations")) return Response.json([org]);
+    if (init.method === "PATCH") {
+      writes.push("rename");
+      site.name = JSON.parse(String(init.body)).name;
+      return Response.json(site);
+    }
+    if (init.method === "POST") {
+      writes.push("duplicate");
+      return Response.json({ id: randomUUID() });
+    }
+    return Response.json(path.searchParams.get("name") === "eq." + site.name ? [site] : []);
+  });
+  const service = createLedgerService({ store: ledger.store, files: mem.store, runJob: fakeWorker(mem, []),
+    scopeReader: ledger.reader, workspace: ledgerWorkspaceWriter(auth), newId: randomUUID });
+  const scope = { organizationId: org.id, siteId: site.id };
+  const result = await handleLedgerApi(service, owner.id, { method: "PATCH", segments: ["context"],
+    query: new URLSearchParams(), body: { ...scope, siteName: "인천 공장" } });
+  const client = createSupabaseAdminClient()!;
+  for (const input of [{ siteName: "기본 현장" }, {}]) {
+    expect.soft(await ensureWorkspaceContext(client, owner, input)).toEqual(scope);
+  }
+  expect(writes).toEqual([]);
+  expect(result.status).toBe(404);
+});
+
+it("keeps composer destinations available only while the ledger is off", async () => {
+  const { config, middleware } = await import("@/middleware");
+  const { NextRequest } = await import("next/server");
+  for (const path of ["/documents", "/dispatch", "/tbm", "/evidence"]) {
+    expect((await nextConfig.redirects()).some(rule => rule.source === path)).toBe(false);
+    expect(config.matcher).toContain(path);
+    const req = new NextRequest("https://fixture.invalid" + path);
+    vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "false");
+    expect(middleware(req).headers.get("x-middleware-next")).toBe("1");
+    vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "true");
+    expect(middleware(req).status).toBe(307);
+  }
+});
+
+it("does not request disabled ledger context or promise Excel in the OFF flow", async () => {
+  vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "false");
+  const account = (await import("@/app/account/page")).default();
+  expect(account.props.children.props.ledgerEnabled).toBe(false);
+  for (const page of [About(), await Home({ searchParams: Promise.resolve({}) })]) {
+    expect(renderToStaticMarkup(page).includes("내 엑셀 점검·저장·내려받기는 로그인 후")).toBe(false);
+  }
+});
+
+it("matches operator UUIDs regardless of case", async () => {
+  const { isPlatformOperator } = await import("@/lib/supabase-admin");
+  const id = randomUUID();
+  expect(isPlatformOperator({ id, email: null }, { SAFECLAW_PLATFORM_OPERATOR_USER_IDS: id.toUpperCase() })).toBe(true);
+});
+
+it("propagates failed cookie deletion and clears before switching identities", async () => {
+  const { syncOperatorSession } = await import("@/lib/public-home-account");
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    calls.push(init.method!);
+    return new Response(null, { status: 204 });
+  });
+  await syncOperatorSession("first");
+  await syncOperatorSession("second");
+  expect.soft(calls.slice(-2)).toEqual(["DELETE", "POST"]);
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 500 }));
+  await expect(syncOperatorSession()).rejects.toThrow();
+});
+
+it("guides email users back to the original tab for their draft", () => {
+  expect(source("components/AdminLoginPanel.tsx").includes("이 탭으로 돌아와")).toBe(true);
+});
+
+it.each([false, true])("returns the verified invitation on ledger context (%s)", async invited => {
+  const { GET } = await import("@/app/api/risk-v0/ledger/[...action]/route");
+  const { NextRequest } = await import("next/server");
+  vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "true");
+  vi.stubEnv("SUPABASE_URL", "https://fixture.invalid");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "fixture");
+  vi.stubEnv("SAFECLAW_ADMIN_INVITED_EMAILS", invited ? "member@example.test" : "");
+  vi.stubGlobal("fetch", async (url: string) => Response.json(new URL(url).pathname === "/auth/v1/user"
+    ? { id: "member", email: "member@example.test" } : []));
+  const response = await GET(new NextRequest("https://fixture.invalid/api/risk-v0/ledger/context", { headers: auth }),
+    { params: Promise.resolve({ action: ["context"] }) });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ organizations: [], canAnalyzePhotos: invited });
+});
+
+it("clears operator cookies from the standalone field sign-out", () => {
+  expect(source("components/FieldOperationsWorkspace.tsx").includes("syncOperatorSession()")).toBe(true);
+});
+
+it("describes the first step in the FAQ", async () => {
+  const { RISK_LEDGER_FAQ } = await import("@/lib/risk-ledger-faq");
+  expect(RISK_LEDGER_FAQ[2].a).toMatch(/처음 만들어요.*고르/);
 });

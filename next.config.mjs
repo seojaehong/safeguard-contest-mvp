@@ -80,15 +80,11 @@ const nextConfig = {
   async redirects() {
     const retired = [
       "/home",
-      "/evidence",
       "/search",
-      "/documents",
       "/archive",
-      "/dispatch",
       "/knowledge",
       "/knowledge/:section/:slug",
       "/ontology",
-      "/tbm",
       "/workers",
       "/worker",
       "/settings",

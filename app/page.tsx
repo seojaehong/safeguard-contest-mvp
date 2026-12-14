@@ -246,11 +246,11 @@ export default async function HomePage({ searchParams }: HomeProps) {
           <div className="landing-container hero-grid">
             <div className="hero-copy">
               <p className="hero-tag">산업안전 · 위험성평가</p>
-              <h1 id="home-title" className="hero-title">쓰던 평가표 그대로, 확인할 칸부터 짚어 드립니다</h1>
-              <p className="hero-desc">{guestAccessText()}</p>
+              <h1 id="home-title" className="hero-title">{enabled ? "쓰던 평가표 그대로, 확인할 칸부터 짚어 드립니다" : "작업 내용을 적고 안전 문서를 만드세요"}</h1>
+              <p className="hero-desc">{enabled ? guestAccessText() : "작업 설명을 입력해 안전 문서 작성을 시작합니다."}</p>
               {startLink}
             </div>
-            <AssessmentSample />
+            {enabled && <AssessmentSample />}
           </div>
         </section>
 
@@ -260,54 +260,56 @@ export default async function HomePage({ searchParams }: HomeProps) {
           </div>
         </section>
 
-        <section className="landing-section" aria-labelledby="features-heading">
-          <div className="landing-container">
-            <h2 id="features-heading" className="section-heading">핵심 기능</h2>
-            <ul className="features-grid">
-              {FEATURES.map((feature, index) => (
-                <li key={feature.title} className="feature-card">
-                  <div className="feature-top" aria-hidden="true">
-                    <span className="feature-num">{String(index + 1).padStart(2, "0")}</span>
-                    <div className="feature-icon">{feature.icon}</div>
-                  </div>
-                  <h3 className="feature-title">{feature.title}</h3>
-                  <p className="feature-body">{feature.body}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+        {enabled && <>
+         <section className="landing-section" aria-labelledby="features-heading">
+           <div className="landing-container">
+             <h2 id="features-heading" className="section-heading">핵심 기능</h2>
+             <ul className="features-grid">
+               {FEATURES.map((feature, index) => (
+                 <li key={feature.title} className="feature-card">
+                   <div className="feature-top" aria-hidden="true">
+                     <span className="feature-num">{String(index + 1).padStart(2, "0")}</span>
+                     <div className="feature-icon">{feature.icon}</div>
+                   </div>
+                   <h3 className="feature-title">{feature.title}</h3>
+                   <p className="feature-body">{feature.body}</p>
+                 </li>
+               ))}
+             </ul>
+           </div>
+         </section>
 
-        <section className="landing-section" aria-labelledby="flow-heading">
-          <div className="landing-container">
-            <h2 id="flow-heading" className="section-heading">사용 흐름</h2>
-            <ol className="flow-list">
-              {STEPS.map((step, index) => (
-                <li key={step} className="flow-step">
-                  <div className="flow-step-head">
-                    <span className="flow-step-num" aria-hidden="true">{index + 1}</span>
-                  </div>
-                  <p>{step}</p>
-                </li>
-              ))}
-            </ol>
-            <div className="flow-cta">{startLink}</div>
-          </div>
-        </section>
+         <section className="landing-section" aria-labelledby="flow-heading">
+           <div className="landing-container">
+             <h2 id="flow-heading" className="section-heading">사용 흐름</h2>
+             <ol className="flow-list">
+               {STEPS.map((step, index) => (
+                 <li key={step} className="flow-step">
+                   <div className="flow-step-head">
+                     <span className="flow-step-num" aria-hidden="true">{index + 1}</span>
+                   </div>
+                   <p>{step}</p>
+                 </li>
+               ))}
+             </ol>
+             <div className="flow-cta">{startLink}</div>
+           </div>
+         </section>
 
-        <section className="landing-section" aria-labelledby="faq-heading">
-          <div className="landing-container faq-layout">
-            <h2 id="faq-heading" className="section-heading">자주 묻는 질문</h2>
-            <div className="safeclaw-faq-list">
-              {RISK_LEDGER_FAQ.map(({ q, a }) => (
-                <details className="safeclaw-faq-item" key={q}>
-                  <summary className="safeclaw-faq-button">{q}</summary>
-                  <p className="safeclaw-faq-panel">{a}</p>
-                </details>
-              ))}
-            </div>
-          </div>
-        </section>
+         <section className="landing-section" aria-labelledby="faq-heading">
+           <div className="landing-container faq-layout">
+             <h2 id="faq-heading" className="section-heading">자주 묻는 질문</h2>
+             <div className="safeclaw-faq-list">
+               {RISK_LEDGER_FAQ.map(({ q, a }) => (
+                 <details className="safeclaw-faq-item" key={q}>
+                   <summary className="safeclaw-faq-button">{q}</summary>
+                   <p className="safeclaw-faq-panel">{a}</p>
+                 </details>
+               ))}
+             </div>
+           </div>
+         </section>
+        </>}
       </main>
 
       <LaunchFooter assessmentHref={assessmentHref} />

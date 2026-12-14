@@ -11,7 +11,8 @@ import {
   resolveSafeNextPath
 } from "@/lib/auth-callback";
 import { LAUNCH_HOME } from "@/lib/launch-home";
-import { getBrowserSupabaseClient, signOutAccount } from "@/lib/public-home-account";
+import { SignOutButton } from "./PublicHomeAccountLink";
+import { getBrowserSupabaseClient } from "@/lib/public-home-account";
 
 function discardLogin(state: string) {
   try { window.localStorage.removeItem(transactionKey(state)); }
@@ -55,7 +56,7 @@ export function AdminLoginPanel() {
         }
       });
       if (error) throw error;
-      setMessage("이메일로 로그인 링크를 보냈습니다. 이 브라우저에서 링크를 열어 주세요.");
+      setMessage("이메일로 로그인 링크를 보냈습니다. 이 브라우저에서 링크를 열어 주세요. 비회원으로 고른 내용이 있다면 10분 안에 이 탭으로 돌아와 ‘이어서 열기’를 눌러 주세요.");
     } catch (error) {
       discardLogin(transaction.state);
       console.error("admin otp send failed", error);
@@ -84,15 +85,6 @@ export function AdminLoginPanel() {
       console.error("admin social login failed", error);
       setIsSocialStarting(false);
       setMessage("로그인을 시작하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
-    }
-  }
-
-  async function signOut() {
-    try {
-      await signOutAccount();
-    } catch (error) {
-      console.error("Account sign out failed", error);
-      setMessage("서버 로그아웃을 확인하지 못했습니다. 다시 시도해 주세요.");
     }
   }
 
@@ -127,7 +119,7 @@ export function AdminLoginPanel() {
           <p>{message}</p>
           <div className="safeclaw-login-actions">
             <a href={nextPath} className="primary">이어서 열기</a>
-            <button type="button" onClick={signOut}>로그아웃</button>
+            <SignOutButton />
           </div>
         </div>
       ) : (

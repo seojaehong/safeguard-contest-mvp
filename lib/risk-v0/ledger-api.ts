@@ -64,8 +64,6 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         return { status: 200, body: { ok: true, ...(await service.context(userId)) } };
       case "POST context":
         return { status: 200, body: { ok: true, ...(await service.startWorkspace(userId, str(body.companyName), str(body.siteName))) } };
-      case "PATCH context":
-        return { status: 200, body: { ok: true, ...(await service.renameSite(userId, scopeOf(body), str(body.siteName))) } };
       case "GET cycles":
         return { status: 200, body: { ok: true, ...(await service.listCycles(userId, scopeOf(query))) } };
       case "POST cycles":

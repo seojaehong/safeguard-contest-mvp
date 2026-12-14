@@ -154,16 +154,23 @@ const FORM_EXAMPLES = [
 
 const cellText = (value: unknown) => (value === null || value === undefined ? "" : String(value)).slice(0, 40);
 
+type LedgerContext = { organizations: Org[]; canAnalyzePhotos?: boolean };
 type LedgerProps = { industries?: IndustryOption[]; guestEnabled?: boolean };
 
 export function RiskLedgerWorkspace(props: LedgerProps = {}) {
   const [identity, setIdentity] = useState<string>();
+  const [guestOpen, setGuestOpen] = useState(false);
   useEffect(() => subscribeToPublicHomeAccount(user => setIdentity(user?.id ?? "guest")), []);
-  // Remount on account changes so pending requests cannot restore the previous user's screen.
-  return identity === undefined ? <p>로그인을 확인하고 있어요.</p> : <LedgerSession key={identity} {...props} />;
+  // An open guest draft belongs to this tab. Never reuse a member session across accounts.
+  return identity === undefined ? <p>로그인을 확인하고 있어요.</p>
+    : <LedgerSession key={guestOpen ? "guest" : identity} {...props} guestOpen={guestOpen} setGuestOpen={setGuestOpen} />;
 }
 
-function LedgerSession({ industries, guestEnabled = false }: LedgerProps) {
+function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOpen }: LedgerProps & {
+  guestOpen: boolean;
+  setGuestOpen: (open: boolean) => void;
+}) {
+  const [canAnalyzePhotos, setCanAnalyzePhotos] = useState(false);
   const [orgs, setOrgs] = useState<Org[] | null>(null);
   const [scope, setScope] = useState<{ organizationId: string; siteId: string } | null>(null);
   const [cycles, setCycles] = useState<Cycle[]>([]);
@@ -324,7 +331,8 @@ function LedgerSession({ industries, guestEnabled = false }: LedgerProps) {
     }
   }
 
-  function openContext(organizations: Org[]) {
+  function openContext({ organizations, canAnalyzePhotos }: LedgerContext) {
+    setCanAnalyzePhotos(canAnalyzePhotos === true);
     setOrgs(organizations);
     const org = organizations.find(o => o.sites.length);
     if (org) setScope({ organizationId: org.id, siteId: org.sites[0].id });
@@ -342,8 +350,8 @@ function LedgerSession({ industries, guestEnabled = false }: LedgerProps) {
       const metadata = session.user.user_metadata;
       memberName.current = [metadata?.full_name, metadata?.name, metadata?.display_name].find((value: unknown): value is string => typeof value === "string" && Boolean(value.trim())) ?? "";
       setConfirmName(memberName.current);
-      const data = await call<{ organizations: Org[] }>("GET", "context");
-      openContext(data.organizations);
+      const data = await call<LedgerContext>("GET", "context");
+      openContext(data);
     });
   }
 
@@ -835,7 +843,8 @@ function LedgerSession({ industries, guestEnabled = false }: LedgerProps) {
     if (!scope || !cycleId) return;
     await run("standard-export", async () => {
       const requestedAt = Date.now();
-      const data = await call<{ download: ExportDownload; artifact: { edition: string } }>("POST", "standard-exports", { ...scope, cycleId });
+      const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
+      const data = await call<{ download: ExportDownload; artifact: { edition: string } }>("POST", "standard-exports", { ...scope, cycleId, siteName });
       sendUsage(scope, "export", { rowCount: assessments.length, cycleId });
       const startedDownload = openExport(setDownload, data.download, `기본 서식 · 위험 ${assessments.length}개 · ${data.artifact.edition}`, requestedAt);
       if (startedDownload) setLastExcel(`기본 서식 · ${issueTime(new Date().toISOString())}`);
@@ -863,7 +872,8 @@ function LedgerSession({ industries, guestEnabled = false }: LedgerProps) {
     if (!scope || !cycleId) return;
     await run(`meeting-${kind}`, async () => {
       const requestedAt = Date.now();
-      const data = await call<{ download: ExportDownload; artifact: { id: string; issued_at?: string }; slides?: unknown[]; overflowEstimates?: unknown[] }>("POST", "meeting-exports", { ...scope, cycleId, kind });
+      const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
+      const data = await call<{ download: ExportDownload; artifact: { id: string; issued_at?: string }; slides?: unknown[]; overflowEstimates?: unknown[] }>("POST", "meeting-exports", { ...scope, cycleId, kind, siteName });
       const label = kind === "pre" ? "회의 전 검토안" : kind === "final" ? "회의 후 확정본" : "회의 결과 전파본";
       if (openExport(setMeetingDownload, data.download, label, requestedAt)) {
         remember(kind, { id: data.artifact.id, issuedAt: data.artifact.issued_at ?? new Date().toISOString(), fileName: data.download.fileName, date: kstToday() });
@@ -877,7 +887,8 @@ function LedgerSession({ industries, guestEnabled = false }: LedgerProps) {
     if (!scope || !cycleId || !/^\d{4}-\d{2}-\d{2}$/.test(tbmDate)) return;
     await run("tbm", async () => {
       const requestedAt = Date.now();
-      const data = await call<{ artifact: TbmCard; shownRisks: CardRisk[]; shownAssessmentIds: string[]; download: ExportDownload; slides: unknown[]; overflowEstimates: unknown[] }>("POST", "tbm-exports", { ...scope, cycleId, workDate: tbmDate });
+      const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
+      const data = await call<{ artifact: TbmCard; shownRisks: CardRisk[]; shownAssessmentIds: string[]; download: ExportDownload; slides: unknown[]; overflowEstimates: unknown[] }>("POST", "tbm-exports", { ...scope, cycleId, workDate: tbmDate, siteName });
       setTbmCards((cards) => [data.artifact, ...cards]);
       if (openExport(setMeetingDownload, data.download, "작업 전 점검 자료", requestedAt)) {
         remember("tbm", { id: data.artifact.id, fileName: data.download.fileName, date: tbmDate, shownAssessmentIds: data.shownAssessmentIds ?? [], shownRisks: data.shownRisks });
@@ -890,7 +901,8 @@ function LedgerSession({ industries, guestEnabled = false }: LedgerProps) {
     if (!scope || !cycleId || !/^\d{4}-\d{2}-\d{2}$/.test(educationDate)) return;
     await run("education", async () => {
       const requestedAt = Date.now();
-      const data = await call<{ artifact: { id: string; issued_at?: string }; download: ExportDownload; slides: unknown[]; omitted: string[]; overflowEstimates: unknown[] }>("POST", "education-exports", { ...scope, cycleId, educationDate: educationDate, course: eduCourse });
+      const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
+      const data = await call<{ artifact: { id: string; issued_at?: string }; download: ExportDownload; slides: unknown[]; omitted: string[]; overflowEstimates: unknown[] }>("POST", "education-exports", { ...scope, cycleId, educationDate: educationDate, course: eduCourse, siteName });
       if (openExport(setMeetingDownload, data.download, "교육 교안", requestedAt)) {
         remember("education", { id: data.artifact.id, issuedAt: data.artifact.issued_at ?? new Date().toISOString(), fileName: data.download.fileName, date: educationDate, course: eduCourse });
       }
@@ -900,18 +912,17 @@ function LedgerSession({ industries, guestEnabled = false }: LedgerProps) {
   if (needsLogin) {
     const loginHref = "/login?next=/tools/risk-ledger";
     const steps = riskWorkflowSteps({ hasSource: false, hasRows: false, remaining: null, confirmed: false, downloadReady: false });
-    const guestOpen = guestEnabled && entryChoice === "new";
     return <>
       {guestOpen && <div data-guest-flow className={styles.wrap}>
-        <RiskFirstTimeFlow guest industries={industries} busy={false} onExit={() => setEntryChoice(null)} />
+        <RiskFirstTimeFlow guest industries={industries} busy={false} onExit={() => setGuestOpen(false)} />
       </div>}
       <div hidden={guestOpen} className={guestOpen ? undefined : `${styles.wrap} ${styles.workflow}`}>
         <RiskWorkflowMenu current="start" steps={steps} />
         <div id="risk-step-start" className={styles.wrap}>
           <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
           <div className={styles.choiceCards}>
-            <button type="button" aria-labelledby="risk-guest-new" aria-describedby="risk-guest-new-help" aria-pressed={guestEnabled ? entryChoice === "new" : undefined}
-              onClick={() => { if (guestEnabled) setEntryChoice("new"); else loginCta.current?.focus(); }}>
+            <button type="button" aria-labelledby="risk-guest-new" aria-describedby="risk-guest-new-help" aria-pressed={guestEnabled ? guestOpen : undefined}
+              onClick={() => { if (guestEnabled) setGuestOpen(true); else loginCta.current?.focus(); }}>
               <strong id="risk-guest-new">처음 만들어요</strong>
               <small id="risk-guest-new-help">{industries ? "업종을" : "음식점 종류를"} 고르면 살펴볼 위험을 제안해요</small>
             </button>
@@ -937,29 +948,32 @@ function LedgerSession({ industries, guestEnabled = false }: LedgerProps) {
       <p role="alert">{message.text}</p>
       <div className={styles.bar}>
         <button type="button" onClick={loadContext}>다시 시도</button>
-        <a href="/login?next=/tools/risk-ledger">로그인</a>
+        <a className={styles.download} href="/login?next=/tools/risk-ledger">로그인</a>
       </div>
     </div> : <p className={styles.notice}>불러오는 중입니다.</p>;
   }
   if (!scope) {
     let carryWaiting = false;
     try { carryWaiting = hasCarry(sessionStorage); } catch (error) { console.warn("Cannot check carry", error); }
-    return <form key={orgs[0]?.id ?? "new"} className={`${styles.wrap} ${styles.block} ${styles.setup}`} onSubmit={event => {
+    return <form className={`${styles.wrap} ${styles.block} ${styles.setup}`} onSubmit={event => {
       event.preventDefault();
       if (busy) return;
       const fields = new FormData(event.currentTarget);
       void run("setup", async () => {
         try {
-          const data = await call<{ organizations: Org[] }>("POST", "context", {
+          const data = await call<LedgerContext>("POST", "context", {
             companyName: fields.get("companyName"), siteName: fields.get("siteName")
           });
-          openContext(data.organizations);
+          openContext(data);
         } catch (error) {
           if (error instanceof ApiError && error.code === "WORKSPACE_CHANGED") {
-            const saved = await call<{ organizations: Org[] }>("GET", "context");
+            const saved = await call<LedgerContext>("GET", "context");
             const existing = saved.organizations.find(org => org.sites.length);
-            if (existing) setSetupNotice(`이미 만들어진 ${existing.name} · ${existing.sites[0].name}을 열었어요. 사업장 이름은 내 계정에서 바꿀 수 있어요.`);
-            openContext(saved.organizations);
+            openContext(saved);
+            if (existing) {
+              setSetupNotice(`이미 만든 사업장을 열었어요. ${existing.name} · ${existing.sites[0].name}`);
+              return;
+            }
           }
           throw error;
         }
@@ -968,7 +982,7 @@ function LedgerSession({ industries, guestEnabled = false }: LedgerProps) {
       <h2 className={styles.startQuestion}>내 사업장 만들기</h2>
       {carryWaiting && <p className={styles.notice} role="status">고른 내용은 10분 동안 이 창에 보관돼요. 사업장을 만들면 이어서 열려요.</p>}
       <label className={styles.field}>회사 이름
-        <input name="companyName" defaultValue={orgs[0]?.name || "우리 회사"} readOnly={Boolean(orgs.length)} maxLength={100} required />
+        <input key={orgs[0]?.id ?? "new"} name="companyName" defaultValue={orgs[0]?.name || "우리 회사"} readOnly={Boolean(orgs.length)} maxLength={100} required />
       </label>
       <label className={styles.field}>사업장 이름
         <input name="siteName" defaultValue="본사" maxLength={60} required />
@@ -1073,7 +1087,7 @@ function LedgerSession({ industries, guestEnabled = false }: LedgerProps) {
 
   return (
     <div className={styles.wrap} data-testid="risk-ledger" onClickCapture={() => clock.current.click()}>
-      {setupNotice && <p role="status">{setupNotice}</p>}
+      {activeStep === "start" && !pickingFirstTime && setupNotice && <p role="status">{setupNotice}</p>}
       {message ? <p className={message.tone === "error" ? styles.error : styles.ok} role="status">{message.text}</p> : null}
       {busy ? <p className={styles.notice}>{activeStep === "finish" ? "처리하고 있어요…" : "처리 중입니다…"}</p> : null}
       <div className={pickingFirstTime ? undefined : styles.workflow}>
@@ -1435,7 +1449,7 @@ function LedgerSession({ industries, guestEnabled = false }: LedgerProps) {
               sendUsage(scope, "suggest_view", { rowCount: result.items.length });
               return result;
             }} disabled={Boolean(busy)} /> : null}
-            <RiskPhotoHazardPanel key={`${cycleId}:${confirmed}`} disabled={!cycle || confirmed || Boolean(busy)}
+            {canAnalyzePhotos ? <RiskPhotoHazardPanel key={`${cycleId}:${confirmed}`} disabled={!cycle || confirmed || Boolean(busy)}
               readAccessToken={async () => {
                 try { return (await memberSession())?.access_token ?? null; }
                 catch (error) {
@@ -1459,7 +1473,7 @@ function LedgerSession({ industries, guestEnabled = false }: LedgerProps) {
                 }
                 return saved === true;
               }}
-            />
+            /> : <p className={styles.notice}>사진 분석은 현재 초대 회원만 쓸 수 있어요.</p>}
 
             {cycle && assessments.length > 0 ? (
               <section className={styles.block} data-testid="risk-actions">

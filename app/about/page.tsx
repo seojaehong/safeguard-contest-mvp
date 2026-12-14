@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { riskLedgerEnabled } from "@/lib/risk-v0/ledger-enabled";
 import { guestPreviewText } from "@/lib/risk-ledger-faq";
 import { LaunchHeader, LaunchFooter } from "@/components/LaunchShell";
 
@@ -51,7 +52,7 @@ export default function AboutPage() {
             <a className="btn-primary" href="/tools/risk-ledger">위험성평가표 시작하기</a>
           </div>
         </section>
-        <section className="landing-section landing-container" aria-labelledby="about-what">
+        {riskLedgerEnabled(process.env) && <section className="landing-section landing-container" aria-labelledby="about-what">
           <h2 className="section-heading" id="about-what">하는 일</h2>
           <div className="features-grid">
             <article className="feature-card">
@@ -63,7 +64,7 @@ export default function AboutPage() {
               <p className="feature-body">내 엑셀 점검·저장·내려받기는 로그인 후에 할 수 있습니다. 평가표를 회차별로 확정해 기록을 남깁니다.</p>
             </article>
           </div>
-        </section>
+        </section>}
         <section className="landing-section" aria-labelledby="about-who">
           <div className="landing-container faq-layout">
             <h2 className="section-heading" id="about-who">만든 사람</h2>

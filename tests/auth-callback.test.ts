@@ -153,7 +153,8 @@ describe("auth callback transaction", () => {
     const workspaceSource = fs.readFileSync(path.join(root, "components", "FieldOperationsWorkspace.tsx"), "utf8");
 
     const account = fs.readFileSync(path.join(root, "lib/public-home-account.ts"), "utf8");
-    expect(loginSource).toContain("await signOutAccount()");
+    expect(loginSource).toContain("<SignOutButton />");
+    expect(fs.readFileSync(path.join(root, "components", "PublicHomeAccountLink.tsx"), "utf8")).toContain("await signOutAccount()");
     expect(account).toContain('event === "SIGNED_OUT"');
     expect(account.match(/clearAccountData\(\);/gu)?.length).toBeGreaterThanOrEqual(3);
     for (const source of [workspaceSource]) {

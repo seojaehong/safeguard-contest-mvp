@@ -1,6 +1,7 @@
 // 위험성평가 원장 수직 조각 API(경로 A). 기능 플래그 SAFECLAW_RISK_LEDGER_ENABLED=true 일 때만 열린다.
 // 인증 = Supabase Bearer 토큰 → 사용자 id. 조직·사업장 확인과 모든 처리는 lib/risk-v0/ledger-service.ts.
 // 이 경로는 고객 파일을 열지 않는다 — 파일은 서명 URL 로 저장소↔브라우저·작업자 사이에서만 오간다.
+import { isInvitedAdmin } from "@/lib/admin-invite";
 import { ledgerWorkspaceWriter } from "@/lib/risk-v0/ledger-workspace";
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
@@ -45,7 +46,7 @@ async function handle(request: NextRequest, context: { params: Promise<{ action:
   const hazards = supabaseHazardSuggestionReader(client);
   const { action } = await context.params;
   const service = createLedgerService({
-    workspace: action[0] === "context" && request.method !== "GET" ? ledgerWorkspaceWriter(request.headers) : undefined,
+    workspace: action[0] === "context" && request.method === "POST" ? ledgerWorkspaceWriter(request.headers) : undefined,
     store: supabaseLedgerStore(client),
     files: supabaseRiskFileStore(() => client.storage.from(bucket) as unknown as StorageBucketApi),
     runJob: <T,>(job: OfficeJobRequest) => {
@@ -65,7 +66,10 @@ async function handle(request: NextRequest, context: { params: Promise<{ action:
     lookupWorkplaces: (bizNo) => fetchWorkplaces(bizNo, process.env.DATA_GO_KR_SERVICE_KEY ?? ""),
     usage: usageRecorder(supabaseUsageSink(client as unknown as Parameters<typeof supabaseUsageSink>[0]), process.env.RISK_USAGE_HASH_KEY)
   });
-  return NextResponse.json(result.body, { status: result.status, headers: { "cache-control": "no-store" } });
+  const response = action[0] === "context" && result.status === 200
+    ? { ...result.body, canAnalyzePhotos: isInvitedAdmin(user) }
+    : result.body;
+  return NextResponse.json(response, { status: result.status, headers: { "cache-control": "no-store" } });
 }
 
 export const GET = handle;
