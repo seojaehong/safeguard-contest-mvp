@@ -229,7 +229,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   const [participation, setParticipation] = useState<ParticipationItem[]>([]);
   const [tbmCards, setTbmCards] = useState<TbmCard[]>([]);
   const [sharing, setSharing] = useState<SharingItem[]>([]);
-  const [partDraft, setPartDraft] = useState({ stage: PARTICIPATION_STAGES[0].key as string, method: PARTICIPATION_METHODS[0].key as string, heldAt: kstToday(), participantCount: "", participantRoles: "", workerRepParticipated: "", note: "", workerRepRequested: "", methodDetail: "" });
+  const [partDraft, setPartDraft] = useState({ stage: PARTICIPATION_STAGES[0].key as string, method: PARTICIPATION_METHODS[0].key as string, heldAt: kstToday(), participantCount: "", participantRoles: "", workerRepParticipated: "", note: "", workerRepRequested: "", methodDetail: "", consultation: "", walkthroughExceptionReason: "" });
 
   // 확정 전 기록 칸 — 실시 시기·담당자(시행규칙 제37조의4제1항제1호). 저장은 PATCH cycles(빈 칸 = 지움이라 회차 값을 먼저 채워 둔다)
   const [recordDraft, setRecordDraft] = useState({ conductedFrom: "", conductedTo: "", personInCharge: "" });
@@ -489,7 +489,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     setActionDraft({ assessmentId: "", measure: "", controlStage: "", owner: "", dueOn: "" });
     setEventDraft({ evidence: "", checkedBy: "", checkedOn: "" });
     setDecisionDraft({ meetingKind: "final", meetingOn: "", assessmentId: "", status: "adopted", decision: "", confirmedByName: "", basis: "" });
-    setPartDraft({ stage: PARTICIPATION_STAGES[0].key, method: PARTICIPATION_METHODS[0].key, heldAt: kstToday(), participantCount: "", participantRoles: "", workerRepParticipated: "", note: "", workerRepRequested: "", methodDetail: "" });
+    setPartDraft({ stage: PARTICIPATION_STAGES[0].key, method: PARTICIPATION_METHODS[0].key, heldAt: kstToday(), participantCount: "", participantRoles: "", workerRepParticipated: "", note: "", workerRepRequested: "", methodDetail: "", consultation: "", walkthroughExceptionReason: "" });
     setDraftVersion((version) => version + 1);
   }
 
@@ -591,7 +591,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     // 참여 인원 「수」만(이름·직책 없음)
     sendUsage(scope, "participation", { personCount: Number(partDraft.participantCount) || 0, cycleId });
     // 저장이 끝나면 인원·역할·메모를 비워 같은 기록을 다시 누르지 않게 한다(날짜·단계·방법은 유지)
-    setPartDraft(draft => ({ ...draft, participantCount: "", participantRoles: "", workerRepParticipated: "", note: "", workerRepRequested: "", methodDetail: "" }));
+    setPartDraft(draft => ({ ...draft, participantCount: "", participantRoles: "", workerRepParticipated: "", note: "", workerRepRequested: "", methodDetail: "", consultation: "", walkthroughExceptionReason: "" }));
     await refreshAfterSave();
   }
 
@@ -1583,7 +1583,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                   </label>
                   <label className={styles.field}>
                     <span>방법</span>
-                    <select value={partDraft.method} onChange={(e) => setPartDraft({ ...partDraft, method: e.target.value })}>
+                    <select value={partDraft.method} onChange={(e) => setPartDraft({ ...partDraft, walkthroughExceptionReason: "", method: e.target.value })}>
                       {PARTICIPATION_METHODS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                     </select>
                   </label>
@@ -1603,6 +1603,12 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                       <option value="">미기재</option><option value="true">요구함</option><option value="false">요구 없음</option>
                     </select>
                   </label>
+                  <label className={styles.field}><span>노동자대표와 협의한 일정·범위·방법 또는 증빙 위치</span>
+                    <input value={partDraft.consultation} maxLength={1500} onChange={e => setPartDraft({ ...partDraft, consultation: e.target.value })} />
+                  </label>
+                  {partDraft.method !== "site_walkthrough" && <label className={styles.field}><span>순회 점검을 못 한 사정(해당 시)</span>
+                    <input value={partDraft.walkthroughExceptionReason} maxLength={1000} onChange={e => setPartDraft({ ...partDraft, walkthroughExceptionReason: e.target.value })} />
+                  </label>}
                   {partDraft.method === "other" ? <label className={styles.field}><span>참여 방법 설명</span><input value={partDraft.methodDetail} onChange={(e) => setPartDraft({ ...partDraft, methodDetail: e.target.value })} /></label> : null}
                   <details><summary aria-label="근로자 참여 기록 증빙 위치 바꾸기">증빙 위치 바꾸기</summary><label className={styles.field}><span>참여 증빙 위치(회의록 등)</span><input value={partDraft.note} maxLength={2000} onChange={(e) => setPartDraft({ ...partDraft, note: e.target.value })} /></label></details>
                   <button type="button" onClick={addParticipation} aria-describedby="part-save-hint" disabled={!partDraft.heldAt || partDraft.participantCount === "" || Boolean(busy)}>참여 기록 추가</button>
