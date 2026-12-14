@@ -4,11 +4,11 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
-import { createLedgerService } from "@/lib/risk-v0/ledger-service";
+import { createLedgerService, fieldsOf } from "@/lib/risk-v0/ledger-service";
 import type { AssessmentRow } from "@/lib/risk-v0/ledger-store";
 import { compareRevisions } from "@/lib/risk-v0/compare";
 import { buildMeetingSnapshot } from "@/lib/risk-v0/meeting-snapshot";
-import { implementationResults, sharedMeasures, withActionResults, ledgerRowToV0Row } from "@/lib/risk-v0/meeting-export";
+import { meetingHead, implementationResults, sharedMeasures, withActionResults, ledgerRowToV0Row } from "@/lib/risk-v0/meeting-export";
 import type { OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
 import { fakeWorker, memoryLedger } from "./helpers/risk-ledger-fakes";
 
@@ -79,6 +79,12 @@ describe("회의자료 PPT 내려받기(POST meeting-exports)", () => {
     expect((await post("meeting-exports", { kind })).status).toBe(201);
     const job = ctx.jobs.at(-1)!;
     expect(job.op).toBe(kind === "broadcast" ? "pptx.broadcast" : "pptx.meeting");
+    if (kind === "broadcast") {
+      const cycle = ctx.ledger.tables.cycles.find(row => row.id === cycleId)!;
+      const legacy = buildMeetingSnapshot({ ...meetingHead(cycle, "final", "사업장"), prevRows: [],
+        rows: [first, second].map(row => ledgerRowToV0Row(row, fieldsOf(row), null)) });
+      expect(Buffer.from(JSON.stringify(legacy))).toEqual(readFileSync(new URL("./fixtures/meeting-ee5c56f0/broadcast.json", import.meta.url)));
+    }
     // MOEL guide p. 60: version the expanded broadcast, retain both original fixtures.
     const master = readFileSync(new URL(kind === "final" ? "./fixtures/meeting-ee5c56f0/final.json"
       : "./fixtures/meeting-guide-261214/broadcast.json", import.meta.url));

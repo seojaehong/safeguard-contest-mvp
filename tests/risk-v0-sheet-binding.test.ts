@@ -533,6 +533,8 @@ it.each([
   ["확인 일정","unbound"], ["현장 확인일","unbound"], ["점검 확인일자","unbound"], ["사전조사 확인일","unbound"],
   ["사전조사 / 확인일","unbound"], ["이행 확인 / 확인 일자","field:verificationDate"],
   ["잠정조치 완료일","unbound"], ["잠정조치 담당자","unbound"], ["임시조치 기한","unbound"],
+  ["위험성 수준\n(상,중,하)","scale:riskLevel"], ["위험성 수준(미정)","unbound"],
+  ["개선 예정일","field:due"], ["개선 완료일","field:completedDate"],
   ["개선완료 후 위험성 수준","scale:residualRiskLevel"], ["개선완료 후 / 위험성 수준","scale:residualRiskLevel"],
   ["유해·위험 요인 파악 (체크리스트 항목)","field:hazard"], ["유해·위험 요인별 이행해야 할 조치","field:hazard"],
   ["조치 여부 / ○","check"], ["조치 여부 / ×","check"], ["조치 여부 / x","check"], ["조치 여부 / o","check"]
