@@ -3,7 +3,7 @@
 //   · 참여 단계: 고시 제6조① 1~4호 · 참여 방법: 시행규칙 제37조의2(사업장 순회 점검이 기본, 설문·면담·그 밖의 방법)
 //   · 공유 시점: 시행규칙 제37조의3(실시 전 = 일정, 실시 후 = 결과) · 공유 방법: 고시 제17조① 1~7호 · ② 신규·작업 변경 근로자
 // ★ 근로자 실명은 받지 않는다(PRD §13-3 미결 — 이번엔 역할·인원수만). 이름 칸으로 보이는 키가 오면 거절한다.
-import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
+import { NO_FURTHER_ACTION, parseLooseDate, PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
 
 export const PARTICIPATION_METHODS = [
   { key: "site_walkthrough", label: "사업장 순회 점검" },
@@ -239,4 +239,45 @@ export function parseTbmLog(body: Record<string, unknown>, task: string, hazard:
     audienceCount: principalCount + contractorCount, resultConfirmed: body.resultConfirmed, forNewOrChangedWorkers: body.forNewOrChangedWorkers, evidenceRefs: [`평가 행 ${body.assessmentId}`] });
   if ("errors" in parsed) return parsed;
   return { value: { ...parsed.value, method_detail: TBM_LOG_LABEL, note: [parsed.value.note, `${task} — ${hazard} · 진행 ${role} · 공유 확인`].filter(Boolean).join("\n") } };
+}
+
+// MOEL guide p. 61. This checks saved fields, not the identity of individual signatories.
+type RecordPerson = {
+  stage: string; participant_count: number; participant_roles: string; held_at: string;
+  worker_rep_requested: boolean | null; worker_rep_participated: boolean | null;
+};
+type RecordAssessment = {
+  id: string; fields: Record<string, string | undefined>; scale: Record<string, unknown>;
+  acceptable: string; ops?: { needsImprovement?: string | null };
+};
+type RecordAction = { assessment_id: string; measure: string; status: string };
+
+export function recordProgress(
+  cycle: { conducted_from?: string | null; person_in_charge?: string | null } | null,
+  participation: RecordPerson[], rows: RecordAssessment[], actions: RecordAction[]
+) {
+  const people = participation.filter(p => p.participant_count > 0 && p.participant_roles?.trim() && p.held_at);
+  const represented = people.some(p => typeof p.worker_rep_requested === "boolean")
+    && !participation.some(p => p.worker_rep_requested && p.worker_rep_participated !== true);
+  const byRow = new Map<string, RecordAction[]>();
+  for (const action of actions) {
+    const group = byRow.get(action.assessment_id) ?? [];
+    group.push(action);
+    byRow.set(action.assessment_id, group);
+  }
+  const every = (predicate: (row: RecordAssessment) => boolean) => rows.length > 0 && rows.every(predicate);
+  return [
+    { label: "실시 시기·담당자", recorded: Boolean(cycle?.conducted_from?.trim() && cycle.person_in_charge?.trim()) },
+    { label: "참여 노동자·노동자대표", recorded: represented && PARTICIPATION_STAGES.every(s => people.some(p => p.stage === s.key)) },
+    { label: "유해·위험 요인", recorded: every(r => Boolean(r.fields.hazard?.trim())) },
+    { label: "위험성 수준 결정 결과", recorded: every(r => Boolean(String(r.scale.riskLevel ?? "").trim() || r.ops?.needsImprovement)) },
+    { label: "개선대책 수립 내용·이행 결과", recorded: every(r => {
+      const group = byRow.get(r.id);
+      if (group) return group.every(a => Boolean(a.measure.trim()) && ["evidence_submitted", "effect_verified"].includes(a.status));
+      const measure = r.fields.controlMeasure?.trim();
+      if (!measure) return false;
+      if (NO_FURTHER_ACTION.test(measure)) return r.acceptable === "acceptable" || r.ops?.needsImprovement === "no";
+      return Boolean(parseLooseDate(r.fields.completedDate) || parseLooseDate(r.fields.verificationDate));
+    }) }
+  ];
 }

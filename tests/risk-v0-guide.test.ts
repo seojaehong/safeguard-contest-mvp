@@ -101,3 +101,26 @@ it("안내서 53~55쪽 잠정조치 및 이행 후 감소 확인은 경고만 �
   expect(suggestTarget("잠정조치")).toBe("field:interimMeasure");
   expect(suggestTarget("이행 확인 / 확인 일자")).toBe("field:verificationDate");
 });
+
+import { PARTICIPATION_STAGES, recordProgress } from "@/lib/risk-v0/legal-records";
+
+it("안내서 61쪽 보존 기록 다섯 묶음은 빈 값·0명·일부 단계·예정만으로 채워지지 않는다", () => {
+  const [row] = sample().rows;
+  const people = PARTICIPATION_STAGES.map(({ key }) => ({ stage: key, participant_count: 1, participant_roles: "조립반",
+    held_at: "2027-03-01", worker_rep_requested: false, worker_rep_participated: null }));
+  const cycle = { conducted_from: "2027-03-01", person_in_charge: "관리자" };
+  const progress = () => recordProgress(cycle, people, [row], []).map(item => item.recorded);
+  expect(recordProgress(null, [], [], []).map(item => item.recorded)).toEqual(Array(5).fill(false));
+  expect(progress()).toEqual([true, true, true, true, false]);
+  row.fields.completedDate = "2027-03-02";
+  expect(progress()).toEqual(Array(5).fill(true));
+  people[0].participant_count = 0;
+  row.fields.hazard = " ";
+  row.scale.riskLevel = "";
+  cycle.person_in_charge = " ";
+  expect(progress()).toEqual([false, false, false, false, true]);
+  people.shift();
+  expect(progress()[1]).toBe(false);
+  expect(workspace).not.toContain("법에서 남기라는 기록 3가지");
+  expect(workspace).toContain("명단·서명부");
+});
