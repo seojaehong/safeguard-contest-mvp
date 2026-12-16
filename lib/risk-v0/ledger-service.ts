@@ -369,7 +369,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           recommended: origin?.recommended ?? null };
       }),
       actions: actions.map((a) => ({ id: a.id, assessmentId: a.assessment_id, measure: a.measure, controlStage: a.control_stage, owner: a.owner, dueOn: a.due_on, status: a.status })),
-      participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested, participantCount: p.participant_count })),
+      participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested, workerRepParticipated: p.worker_rep_participated, participantCount: p.participant_count })),
       sharing: sharing.map((s) => ({ timing: s.timing, resultSharingMethod: isResultSharingMethod(s), forNewOrChangedWorkers: s.for_new_or_changed_workers })),
       today: today(),
       content: { reference, previousRows }

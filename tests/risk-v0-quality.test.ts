@@ -107,6 +107,7 @@ const POSITIVE: Record<QualityRuleId, (x: QualityInput) => void> = {
   "RQ-P02": (x) => void (x.participation = x.participation.filter((p) => p.stage !== "post_control_check")),
   "RQ-P03": (x) => void (x.participation[0].method = "survey"),
   "RQ-P04": (x) => void (x.participation[0].workerRepRequested = null),
+  "RQ-P05": (x) => { x.participation[0].workerRepRequested = true; x.participation[0].workerRepParticipated = false; },
   "RQ-S01": (x) => void (x.sharing = x.sharing.filter((s) => s.timing !== "before")),
   "RQ-S02": (x) => void (x.sharing = [{ timing: "before", forNewOrChangedWorkers: true }]),
   "RQ-S03": (x) => void (x.sharing[1].forNewOrChangedWorkers = false),

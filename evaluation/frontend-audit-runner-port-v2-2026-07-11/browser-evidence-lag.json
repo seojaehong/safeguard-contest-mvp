@@ -508,5 +508,17 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "안내서 ② 공유 입력·TBM 달력 문구 변경, 브라우저 증거 재촬영 대기",
     "recordedAt": "2026-12-16"
+  },
+  {
+    "sourceIdentity": "b538935695bc2daab4f29a62a7f3e1844b1429a7845c286384f7e1f4dfcf7e5b",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "안내서 ③ 노동자대표 협의 칸·순회 점검 사정 칸 추가",
+    "recordedAt": "2026-12-16"
+  },
+  {
+    "sourceIdentity": "f2209701e1aa9e19166d86f28d14e2c9b40b7b7baf71d058f2d95cea88399f16",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "안내서 ③ 근로자대표 용어 통일",
+    "recordedAt": "2026-12-16"
   }
 ]
