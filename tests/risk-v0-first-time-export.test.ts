@@ -43,7 +43,10 @@ async function downloadRecords(ctx: ReturnType<typeof setup>, cycleId: string) {
   const res = await ctx.api("POST", "standard-exports", { ...A, cycleId });
   expect(res.status).toBe(201);
   const { download } = res.body as { download: { url: string } };
-  const { spec } = JSON.parse(new TextDecoder().decode(ctx.mem.get(download.url))) as { spec: XlsxSpec };
+  const exported = new TextDecoder().decode(ctx.mem.get(download.url));
+  expect(exported).not.toContain("[object Object]");
+  expect(exported).not.toContain("resultConfirmed");
+  const { spec } = JSON.parse(exported) as { spec: XlsxSpec };
   return {
     participation: spec.sheets.find(s => s.name === "5 참여 기록")?.rows,
     sharing: spec.sheets.find(s => s.name === "6 공유 기록")?.rows
@@ -70,7 +73,7 @@ describe("표준 서식 내려받기(POST standard-exports)", () => {
       audience: "조리팀", methodDetail: "게시판", note: "일정 안내"
     })).status).toBe(201);
     expect((await ctx.api("POST", "sharing", {
-      ...scope, timing: "after", method: "document", sharedAt: "2026-12-05",
+      ...scope, timing: "after", resultConfirmed: true, method: "document", sharedAt: "2026-12-05",
       audience: "신규 근로자", audienceCount: 2, forNewOrChangedWorkers: true, note: "결과 안내", evidenceRefs: ["배포 확인서"]
     })).status).toBe(201);
 
@@ -90,17 +93,54 @@ describe("표준 서식 내려받기(POST standard-exports)", () => {
     });
   });
 
-  it("교육 기록은 결과 공유로 적지 않고 교육 기록으로 적는다(결과 공유 판정과 같게)", async () => {
+  it("교육과 TBM 일지도 네 항목을 확인하면 결과로 적고, 미확인 기록은 방법과 함께 남긴다", async () => {
     const ctx = setup();
     const cycleId = await cycleWithRows(ctx);
     const scope = { ...A, cycleId };
+    const fields = { process: "운반", hazard: "충돌" };
+    const row = await ctx.api("POST", "assessments", { ...scope, fields });
+    for (const resultConfirmed of [false, true]) {
+      expect((await ctx.api("POST", "sharing", {
+        ...scope, timing: "after", method: "safety_education", course: "hire", sharedAt: "2026-12-05",
+        audience: "신규 근로자", audienceCount: 2, instructorRole: "관리감독자", resultConfirmed
+      })).status).toBe(201);
+      expect((await ctx.api("POST", "tbm-logs", {
+        ...scope, assessmentId: row.body.assessmentId, workDate: "2026-12-05", taskLabel: fields.process,
+        hazard: fields.hazard, principalCount: 2, contractorCount: 0, facilitator: "반장", confirmed: true, resultConfirmed
+      })).status).toBe(201);
+    }
     expect((await ctx.api("POST", "sharing", {
-      ...scope, timing: "after", method: "safety_education", course: "hire", sharedAt: "2026-12-05",
-      audience: "신규 근로자", audienceCount: 2, instructorRole: "관리감독자"
+      ...scope, timing: "after", method: "posting", sharedAt: "2026-12-06", audience: "조리팀"
     })).status).toBe(201);
     const { sharing } = await downloadRecords(ctx, cycleId);
-    expect(sharing).toHaveLength(1);
-    expect(sharing?.[0]?.item).toBe("안전보건교육 기록(채용 시 교육)");
+    const result = "위험성평가 실시 후: 파악한 유해ㆍ위험 요인, 위험성 수준 결정 결과, 개선대책 수립 내용 및 이행 결과";
+    expect(sharing).toMatchObject([
+      { item: "결과 공유 확인 필요", how: expect.stringContaining("안전보건교육") },
+      { item: "결과 공유 확인 필요", note: expect.stringContaining("작업 전 안전회의 일지") },
+      { item: result, how: expect.stringContaining("안전보건교육"), note: "채용 시 교육\n교육자 역할 · 관리감독자" },
+      { item: result, how: expect.stringContaining("작업 전 안전점검회의"), note: expect.stringContaining("작업 전 안전회의 일지") },
+      { item: "결과 공유 확인 필요", how: "사업장 게시" }
+    ]);
+  });
+
+  it("확인 표시만 있으면 증빙 칸을 비우고 검증한 전파본은 결과 행에 증빙 글자만 적는다", async () => {
+    const ctx = setup();
+    const scope = { ...A, cycleId: await cycleWithRows(ctx) };
+    const confirmed = await ctx.api("POST", "confirm", {
+      ...scope, measuresCompletedOn: "2026-12-03", confirmedByName: "합성 담당", overrideReason: "합성 시험"
+    });
+    expect(confirmed.status).toBe(200);
+    const issued = await ctx.api("POST", "meeting-exports", { ...scope, kind: "broadcast" });
+    expect(issued.status).toBe(201);
+    const artifactId = (issued.body.artifact as { id: string }).id;
+    for (const extra of [{ resultConfirmed: true }, { artifactId }]) {
+      expect((await ctx.api("POST", "sharing", {
+        ...scope, timing: "after", method: "posting", sharedAt: "2026-12-05", audience: "조리팀", ...extra
+      })).status).toBe(201);
+    }
+    const { sharing } = await downloadRecords(ctx, scope.cycleId);
+    const item = expect.stringContaining("위험성평가 실시 후");
+    expect(sharing).toMatchObject([{ item, note: "" }, { item, note: `사용 전파본 · ${artifactId}` }]);
   });
 
   it("해당 회차의 참여·공유 기록이 없으면 손으로 채우는 기본 서식 행을 그대로 둔다", async () => {

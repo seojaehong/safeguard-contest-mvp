@@ -138,6 +138,13 @@ export function parseParticipation(body: Record<string, unknown>): { value: Part
   };
 }
 
+export const RESULT_TOPICS = "유해·위험 요인, 위험성 수준, 개선대책, 이행 결과";
+
+export function evidenceStrings(refs: unknown): string[] {
+  if (!Array.isArray(refs)) return [];
+  return refs.flatMap((ref: unknown) => typeof ref === "string" && ref.trim() ? [ref.trim()] : []);
+}
+
 export type SharingInput = {
   timing: string;
   method: string;
@@ -146,7 +153,7 @@ export type SharingInput = {
   audience: string;
   audience_count: number | null;
   for_new_or_changed_workers: boolean;
-  evidence_refs: string[];
+  evidence_refs: (string | { resultConfirmed: true })[];
   note: string;
 };
 
@@ -163,7 +170,12 @@ export function parseSharing(body: Record<string, unknown>, educationRecord = fa
   let detail = short(body.methodDetail, 500);
   let note = short(body.note, 2000);
   if (body.method === "other_explicit" && !detail) errors.push({ field: "methodDetail", message: "그 밖의 방법이면 방법을 적는다" });
-  const evidence = Array.isArray(body.evidenceRefs) ? body.evidenceRefs.map((v) => String(v ?? "").trim()).filter(Boolean) : [];
+  const refs: unknown[] = Array.isArray(body.evidenceRefs) ? body.evidenceRefs : [];
+  if (refs.some(ref => typeof ref !== "string"))
+    errors.push({ field: "evidenceRefs", message: "증빙 위치는 글자로 적어 주세요." });
+  const evidence = evidenceStrings(refs);
+  if (body.timing === "after" && body.resultConfirmed !== undefined && typeof body.resultConfirmed !== "boolean")
+    errors.push({ field: "resultConfirmed", message: "네 항목을 모두 공유했는지 확인해 주세요." });
   if (educationRecord || body.course !== undefined || body.instructorRole !== undefined || body.materialId !== undefined) {
     const course = body.course;
     if (body.method !== "safety_education" || typeof course !== "string" || !Object.hasOwn(COURSE_LABEL, course)) {
@@ -192,7 +204,8 @@ export function parseSharing(body: Record<string, unknown>, educationRecord = fa
       audience,
       audience_count: audienceCount as number | null,
       for_new_or_changed_workers: body.forNewOrChangedWorkers === true || body.forNewOrChangedWorkers === "true",
-      evidence_refs: evidence,
+      // Only a structured marker can confirm results. Legacy free text stays evidence.
+      evidence_refs: body.timing === "after" && body.resultConfirmed === true ? [...evidence, { resultConfirmed: true }] : evidence,
       note
     }
   };
@@ -200,9 +213,10 @@ export function parseSharing(body: Record<string, unknown>, educationRecord = fa
 
 export const TBM_LOG_LABEL = "작업 전 안전회의 일지";
 
-export function isResultSharingMethod(record: { method: string; method_detail?: string }): boolean {
-  return record.method !== "safety_education"
-    && !(record.method === "periodic_meeting" && record.method_detail === TBM_LOG_LABEL);
+export function isResultSharingMethod(record: { timing: string; method: string; evidence_refs?: unknown }): boolean {
+  return record.timing === "after" && keys(SHARING_METHODS).includes(record.method)
+    && Array.isArray(record.evidence_refs) && record.evidence_refs.some((ref: unknown) =>
+      typeof ref === "object" && ref !== null && "resultConfirmed" in ref && ref.resultConfirmed === true);
 }
 
 export function parseTbmLog(body: Record<string, unknown>, task: string, hazard: string): ReturnType<typeof parseSharing> {
@@ -222,7 +236,7 @@ export function parseTbmLog(body: Record<string, unknown>, task: string, hazard:
     return invalid("confirmed", "진행 역할을 적고 실제로 공유한 내용을 확인해 주세요.");
   const audience = `도급인 ${principalCount}명 · 수급인 ${contractorCount}명`;
   const parsed = parseSharing({ timing: "after", method: "periodic_meeting", sharedAt: date, audience,
-    audienceCount: principalCount + contractorCount, evidenceRefs: [`평가 행 ${body.assessmentId}`] });
+    audienceCount: principalCount + contractorCount, resultConfirmed: body.resultConfirmed, evidenceRefs: [`평가 행 ${body.assessmentId}`] });
   if ("errors" in parsed) return parsed;
   return { value: { ...parsed.value, method_detail: TBM_LOG_LABEL, note: `${task} — ${hazard} · 진행 ${role} · 공유 확인` } };
 }

@@ -284,7 +284,7 @@ describe("사례 A — 빈도·강도법 5×4(곱) 12행", () => {
     expect(withinBoundary(kras, { likelihood: 3, severity: 3 })).toBe(false);
   });
 
-  it("품질 점검: 행 결과는 연도 없는 기한 12행(RQ-R10)뿐, 회차는 「이행 후 확인」 참여 기록 없음 1건", () => {
+  it("연도 없는 기한 12행과 이행 후 참여 기록, 결과 네 항목 확인이 없는 회차를 알린다", () => {
     const spec = specA();
     const records = recordsA();
     for (const r of [...records.participation, ...records.sharing]) expect("errors" in r ? r.errors : []).toEqual([]);
@@ -302,7 +302,7 @@ describe("사례 A — 빈도·강도법 5×4(곱) 12행", () => {
     const findings = evaluateQuality(input);
     expect(rowRuleCounts(findings)).toEqual({ "RQ-R10": 12 });
     const cycleFindings = findings.filter((f) => f.target.kind === "cycle");
-    expect(cycleFindings.map((f) => f.ruleId)).toEqual(["RQ-P02"]);
+    expect(cycleFindings.map((f) => f.ruleId)).toEqual(["RQ-P02", "RQ-S02"]);
     expect(cycleFindings[0].message).toContain("이행 후 허용 수준 확인");
   });
 

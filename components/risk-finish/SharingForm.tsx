@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
-import { COURSE_LABEL, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
+import { COURSE_LABEL, RESULT_TOPICS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
 import styles from "../RiskLedgerWorkspace.module.css";
 
 export type MaterialReceipt = {
@@ -17,6 +17,7 @@ export type SharingInput = {
   audience: string;
   audienceCount: number | null;
   forNewOrChangedWorkers: boolean;
+  resultConfirmed?: boolean;
   methodDetail: string;
   evidenceRefs: string[];
   artifactId?: string;
@@ -41,6 +42,7 @@ function SharingForm({ receipt, education, today, busy, onSave }: {
   const [instructor, setInstructor] = useState("");
   const [method, setMethod] = useState("posting");
   const [timing, setTiming] = useState("after");
+  const [resultConfirmed, setResultConfirmed] = useState(false);
   const [detail, setDetail] = useState("");
   const [newWorkers, setNewWorkers] = useState(false);
   const [evidence, setEvidence] = useState(receipt?.fileName ?? "");
@@ -50,13 +52,16 @@ function SharingForm({ receipt, education, today, busy, onSave }: {
     event.preventDefault();
     const input: SharingInput = {
       sharedAt: day, audience: target.trim(), audienceCount: count === "" ? null : Number(count),
-      timing: receipt || education ? "after" : timing, method: course ? "safety_education" : method,
+      timing, method: course ? "safety_education" : method,
+      ...(timing === "after" ? { resultConfirmed } : {}),
       methodDetail: method === "other_explicit" ? detail : "", forNewOrChangedWorkers: newWorkers,
       evidenceRefs: evidence.split("\n").map(value => value.trim()).filter(Boolean),
       ...(course ? { course, instructorRole: instructor.trim(), materialId: receipt?.id }
         : receipt ? { artifactId: receipt.id } : {}),
     };
     if (await onSave(input)) {
+      setResultConfirmed(false);
+      setNewWorkers(false);
       setTarget("");
       setCount("");
     }
@@ -69,7 +74,11 @@ function SharingForm({ receipt, education, today, busy, onSave }: {
       {Object.entries(COURSE_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select></label>}
     <label className={styles.field}>{course ? "교육한 날" : "공유한 날"}<input type="date" value={day} required onChange={e => setDay(e.target.value)} /></label>
-    {!receipt && !education && <label className={styles.field}>공유 시점<select value={timing} onChange={e => setTiming(e.target.value)}>
+    {!receipt && <label className={styles.field}>{education ? "교육한 시점" : "공유 시점"}<select value={timing} onChange={e => {
+      setTiming(e.target.value);
+      setResultConfirmed(false);
+      setNewWorkers(false);
+    }}>
       {SHARING_TIMINGS.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
     </select></label>}
     {course ? <label className={styles.field}>교육자 역할<input required maxLength={200} value={instructor} onChange={e => setInstructor(e.target.value)} /></label>
@@ -79,7 +88,10 @@ function SharingForm({ receipt, education, today, busy, onSave }: {
     {method === "other_explicit" && <label className={styles.field}>공유 방법 설명<input required value={detail} onChange={e => setDetail(e.target.value)} /></label>}
     <label className={styles.field}>대상(직무·부서)<input required value={target} onChange={e => setTarget(e.target.value)} /></label>
     <label className={styles.field}>대상 인원<input type="number" min={course ? 1 : 0} required={Boolean(course)} value={count} onChange={e => setCount(e.target.value)} /></label>
-    <label><input type="checkbox" checked={newWorkers} onChange={e => setNewWorkers(e.target.checked)} /> 새로 오거나 작업이 바뀐 사람에게 공유했어요</label>
+    {timing === "before" ? <p>평가를 시작하기 전에 실시 일정을 알린 기록이에요.</p> : <>
+      <label><input type="checkbox" checked={resultConfirmed} onChange={e => setResultConfirmed(e.target.checked)} /> 이번 회차의 {RESULT_TOPICS}를 모두 공유했어요</label>
+      <label><input type="checkbox" checked={newWorkers} onChange={e => setNewWorkers(e.target.checked)} /> 새로 오거나 작업이 바뀐 사람에게 공유했어요</label>
+    </>}
     <details><summary aria-label={(course ? "교육" : "결과 공유") + " 기록 증빙 위치 바꾸기"}>증빙 위치 바꾸기</summary><label className={styles.field}>증빙 위치(한 줄에 하나)<textarea value={evidence} onChange={e => setEvidence(e.target.value)} /></label></details>
     {busy && <span id={busyHint}>앞선 요청을 처리하고 있어요.</span>}
     <button type="submit" disabled={busy} aria-describedby={busy ? busyHint : undefined}>{course ? "교육 기록 저장" : "공유 기록 저장"}</button>

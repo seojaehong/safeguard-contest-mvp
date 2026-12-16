@@ -43,13 +43,25 @@ function clean(): QualityInput {
     ],
     sharing: [
       { timing: "before", forNewOrChangedWorkers: false },
-      { timing: "after", forNewOrChangedWorkers: true }
+      { timing: "after", forNewOrChangedWorkers: true, resultSharingMethod: true }
     ],
     today: "2026-11-23"
   };
 }
 
 const ids = (input: QualityInput) => new Set(evaluateQuality(input).map((f) => f.ruleId));
+
+it("실시 일정은 별도 확인 없이 세고 네 항목 확인이 없는 과거 결과는 확인 필요로 남긴다", () => {
+  const input = clean();
+  input.sharing = [{ timing: "before", forNewOrChangedWorkers: false }];
+  expect(ids(input).has("RQ-S01")).toBe(false);
+  input.sharing.push({ timing: "after", forNewOrChangedWorkers: true });
+  expect(evaluateQuality(input).find(f => f.ruleId === "RQ-S02")?.message).toContain("결과 공유 확인 필요");
+  input.sharing[0].resultSharingMethod = true;
+  expect(ids(input).has("RQ-S02")).toBe(true);
+  input.sharing[1].resultSharingMethod = true;
+  expect(ids(input).has("RQ-S02")).toBe(false);
+});
 
 /** 내용 점검(RQ-Q) 표본 — 5×5 척도에 재해형태가 다른 좋은 행 5개 + 합성 참고 데이터. 이 상태로는 0건이다(아래 시험) */
 const CONTENT_ROWS = [

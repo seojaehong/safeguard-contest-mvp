@@ -10,7 +10,7 @@ import { ACTION_TRANSITIONS, CONTROL_STAGES, transitionError } from "@/lib/risk-
 import { artifactPath, assertStoragePath, sourcePath, type RiskFileStore } from "@/lib/risk-v0/file-store";
 import { matchHazardIds, type IdMatchResult } from "@/lib/risk-v0/id-match";
 import {
-  COURSE_LABEL, isResultSharingMethod, nameKeysIn, parseParticipation, parseSharing, parseTbmLog, TBM_LOG_LABEL,
+  COURSE_LABEL, evidenceStrings, isResultSharingMethod, nameKeysIn, parseParticipation, parseSharing, parseTbmLog, TBM_LOG_LABEL,
   PARTICIPATION_STAGES, PARTICIPATION_METHODS, SHARING_METHODS
 } from "@/lib/risk-v0/legal-records";
 import { assertLedgerScope, LedgerScopeError, type LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
@@ -153,19 +153,12 @@ function fillWorkbookRecords(spec: XlsxSpec, participation: readonly Participati
     note: [p.method_detail, p.walkthrough_exception_reason, p.note].filter(Boolean).join("\n")
   }));
   if (sharing.length) shares.rows = sharing.map(s => ({
-    // 교육·TBM 일지는 결과 공유로 인정하지 않는다(isResultSharingMethod, quality.ts 판정과 같게) — 기록 종류로 적는다.
-    item: s.timing === "before"
-      ? SHARING_ITEMS[0]
-      : isResultSharingMethod(s)
-        ? SHARING_ITEMS[1]
-        : s.method === "safety_education"
-          ? `안전보건교육 기록(${s.method_detail || "교육"})`
-          : TBM_LOG_LABEL,
+    item: s.timing === "before" ? SHARING_ITEMS[0] : isResultSharingMethod(s) ? SHARING_ITEMS[1] : "결과 공유 확인 필요",
     date: kstToday(Date.parse(s.shared_at)),
     how: SHARING_LABELS[SHARING_METHODS.findIndex(m => m.key === s.method)],
     audience: s.audience_count == null ? s.audience : `${s.audience} · ${s.audience_count}명`,
     newWorkers: yesNo(s.for_new_or_changed_workers),
-    note: [s.method_detail, s.note, ...(Array.isArray(s.evidence_refs) ? s.evidence_refs : [])].filter(Boolean).join("\n")
+    note: [s.method_detail, s.note, ...evidenceStrings(s.evidence_refs)].filter(Boolean).join("\n")
   }));
 }
 
@@ -1352,11 +1345,11 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       await guard(userId, scope);
       const action = (await store.getAction(scope, input.actionId)) ?? notFound("조치");
       if (input.expectedFrom !== undefined && input.expectedFrom !== action.status) throw new LedgerServiceError(409, "STATUS_CHANGED", "조치의 현재 상태가 바뀌었다(다시 불러와서)");
-      const evidence = Array.isArray(input.evidenceRefs) ? input.evidenceRefs.map((v) => String(v ?? "").trim()).filter(Boolean) : [];
+      const evidence = evidenceStrings(input.evidenceRefs);
       if (evidence.length > 10 || evidence.some((v) => v.length > 500)) throw new LedgerServiceError(400, "BAD_INPUT", "증빙은 한 번에 10개, 각 500자 이내");
       const checkedBy = String(input.checkedBy ?? "").trim() || null;
       const checkedOn = String(input.checkedOn ?? "").trim() || null;
-      const existing = Array.isArray(action.evidence_refs) ? action.evidence_refs.length : 0;
+      const existing = evidenceStrings(action.evidence_refs).length;
       const error = transitionError({ from: action.status, to: input.toStatus, existingEvidence: existing, newEvidence: evidence.length, checkedBy, checkedOn });
       if (error) throw new LedgerServiceError(422, "BAD_TRANSITION", error);
       const event = await store
@@ -1423,6 +1416,9 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         const artifact = UUID.test(materialId.trim()) && await store.getRecordArtifact(scope, cycleId, materialId.trim(), education ? "education" : "broadcast");
         if (!artifact || (education && educationEdition(artifact.edition)?.course !== body.course))
           throw new LedgerServiceError(400, "BAD_INPUT", education ? "이 회차에서 같은 교육 종류로 발행한 교안을 골라 주세요." : "이 회차에서 발행한 전파본을 골라 주세요.");
+        // Only the scoped publication lookup establishes the link. Free-text references cannot.
+        if (artifact.template_id === "broadcast" && parsed.value.timing === "after" && !isResultSharingMethod(parsed.value))
+          parsed.value.evidence_refs.push({ resultConfirmed: true });
       }
       if (kind === "tbm" && body.artifactId !== undefined) {
         const artifact = typeof body.artifactId === "string" && UUID.test(body.artifactId) && await store.getRecordArtifact(scope, cycleId, body.artifactId, "tbm");
