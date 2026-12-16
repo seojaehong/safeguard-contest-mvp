@@ -295,7 +295,7 @@ describe("사례 A — 빈도·강도법 5×4(곱) 12행", () => {
       scales: [scaleInput(spec, "s-a")],
       rows: CASE_A_ROWS.map((r) => qualityRowA(spec, r)),
       actions: [],
-      participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested })),
+      participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested, workerRepParticipated: p.worker_rep_participated })),
       sharing: sharing.map((s) => ({ timing: s.timing, forNewOrChangedWorkers: s.for_new_or_changed_workers })),
       today: TODAY
     };

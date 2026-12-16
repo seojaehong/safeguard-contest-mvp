@@ -684,7 +684,7 @@ describe("과제43 — 빈도·강도 4×4, 14행, 보통도 허용 불가", () 
       scales: [],
       rows: [],
       actions: [],
-      participation: parsed.flatMap((r) => ("value" in r ? [{ stage: r.value.stage, method: r.value.method, walkthroughExceptionReason: null, workerRepRequested: r.value.worker_rep_requested }] : [])),
+      participation: parsed.flatMap((r) => ("value" in r ? [{ stage: r.value.stage, method: r.value.method, walkthroughExceptionReason: null, workerRepRequested: r.value.worker_rep_requested, workerRepParticipated: r.value.worker_rep_participated }] : [])),
       sharing: CW43_RECORDS.sharing.map((s) => ({ timing: s.timing, forNewOrChangedWorkers: "forNewOrChangedWorkers" in s })),
       today: TODAY
     });
