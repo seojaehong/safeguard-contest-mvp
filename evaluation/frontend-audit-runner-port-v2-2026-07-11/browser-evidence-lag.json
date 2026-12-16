@@ -468,9 +468,21 @@
     "recordedAt": "2026-12-14"
   },
   {
-    "sourceIdentity": "bc89b0f04c89b453ea7be7b3cf625446795efa0cfd21aec3a78a5818369f0e99",
+    "sourceIdentity": "3729579a4c842ba7c08634e43b103456051e6c17d83a347a1bd36eac47c5f957",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "첫 화면·위험성평가 대장 화면에 공유 미리보기 그림(og:image)·트위터 카드 메타데이터만 추가(seo/safeclaw-og-faq-schema, master 병합). 화면 렌더 변화 없음, 브라우저 매트릭스 미재생성 — 병합 전 재생성 또는 운영 G5 드라이런으로 확인",
+    "reason": "Sentry 오류 감시 연결: 전역 오류 화면에 오류 전송 한 줄만 추가(화면 변화 없음)",
     "recordedAt": "2026-12-14"
+  },
+  {
+    "sourceIdentity": "4296ca5f98c89f664c21e2e691ed50f4cf692ae44167e3926298f4534156b23e",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "CSP 보고 전용 헤더·터널 속도 제한(화면 변경 없음)",
+    "recordedAt": "2026-12-16"
+  },
+  {
+    "sourceIdentity": "ad393fefdc9891c3338f3c849b8c33493d1764266eb0d407f4d61e5c17222f34",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "랜딩·위험성평가표 og:image 메타 추가(화면 변화 없음), 최신 master 반영",
+    "recordedAt": "2026-12-16"
   }
 ]
