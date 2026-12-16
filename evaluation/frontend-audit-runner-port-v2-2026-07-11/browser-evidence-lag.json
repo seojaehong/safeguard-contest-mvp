@@ -478,5 +478,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "CSP 보고 전용 헤더·터널 속도 제한(화면 변경 없음)",
     "recordedAt": "2026-12-16"
+  },
+  {
+    "sourceIdentity": "bdf27e17b12cc9261492e7bb0728c548e2b546b6ff4d3e6952b50314a97adf3c",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "CSP 보고 헤더에 구글 폰트 허용(화면 변경 없음)",
+    "recordedAt": "2026-12-16"
   }
 ]
