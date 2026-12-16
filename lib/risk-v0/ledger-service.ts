@@ -133,14 +133,14 @@ function withoutRoster<T extends object>(row: T): T {
   return rest as T;
 }
 
-// Only the ledger export replaces the template prompts with stored records.
+// 원장 기록이 있을 때만 서식의 빈 안내 행을 기록으로 바꾼다. 없으면 손으로 채우는 기본 서식 그대로(master 바이트와 같게).
 function fillWorkbookRecords(spec: XlsxSpec, participation: readonly ParticipationRow[], sharing: readonly SharingRow[]) {
   const participants = spec.sheets.find(sheet => sheet.name === V0_SHEET_NAMES[5]);
   const shares = spec.sheets.find(sheet => sheet.name === V0_SHEET_NAMES[6]);
   if (!participants || !shares) throw new Error("Missing standard workbook record sheets");
 
   const yesNo = (value: boolean | null) => value === null ? "미기재" : value ? "예" : "아니오";
-  participants.rows = participation.length ? participation.map(p => ({
+  if (participation.length) participants.rows = participation.map(p => ({
     step: PARTICIPATION_STEPS[PARTICIPATION_STAGES.findIndex(s => s.key === p.stage)],
     date: kstToday(Date.parse(p.held_at)),
     participants: [
@@ -151,8 +151,8 @@ function fillWorkbookRecords(spec: XlsxSpec, participation: readonly Participati
     how: PARTICIPATION_LABELS[PARTICIPATION_METHODS.findIndex(m => m.key === p.method)],
     workerRep: `요구 ${yesNo(p.worker_rep_requested)} · 참여 ${yesNo(p.worker_rep_participated)}`,
     note: [p.method_detail, p.walkthrough_exception_reason, p.note].filter(Boolean).join("\n")
-  })) : [{ step: "기록 없음" }];
-  shares.rows = sharing.length ? sharing.map(s => ({
+  }));
+  if (sharing.length) shares.rows = sharing.map(s => ({
     // 교육·TBM 일지는 결과 공유로 인정하지 않는다(isResultSharingMethod, quality.ts 판정과 같게) — 기록 종류로 적는다.
     item: s.timing === "before"
       ? SHARING_ITEMS[0]
@@ -166,7 +166,7 @@ function fillWorkbookRecords(spec: XlsxSpec, participation: readonly Participati
     audience: s.audience_count == null ? s.audience : `${s.audience} · ${s.audience_count}명`,
     newWorkers: yesNo(s.for_new_or_changed_workers),
     note: [s.method_detail, s.note, ...(Array.isArray(s.evidence_refs) ? s.evidence_refs : [])].filter(Boolean).join("\n")
-  })) : [{ item: "기록 없음" }];
+  }));
 }
 
 function refuseNames(body: Record<string, unknown>): void {

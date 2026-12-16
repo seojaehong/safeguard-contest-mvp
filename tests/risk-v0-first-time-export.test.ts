@@ -5,6 +5,7 @@ import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import { createLedgerService, type RunOfficeJob } from "@/lib/risk-v0/ledger-service";
 import type { XlsxSpec } from "@/lib/risk-v0/office-contract";
+import { buildV0WorkbookSpec } from "@/lib/risk-v0/workbook-spec";
 import { OfficeJobError, type OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
 import { fakeWorker, memoryLedger } from "./helpers/risk-ledger-fakes";
 
@@ -102,7 +103,7 @@ describe("표준 서식 내려받기(POST standard-exports)", () => {
     expect(sharing?.[0]?.item).toBe("안전보건교육 기록(채용 시 교육)");
   });
 
-  it("해당 회차의 참여·공유 기록이 없으면 각 시트에 기록 없음 한 줄만 싣는다", async () => {
+  it("해당 회차의 참여·공유 기록이 없으면 손으로 채우는 기본 서식 행을 그대로 둔다", async () => {
     const ctx = setup();
     const cycleId = await cycleWithRows(ctx);
     const other = await ctx.api("POST", "cycles", { ...A, cycleLabel: "다른 회차", assessmentType: "regular" });
@@ -113,8 +114,10 @@ describe("표준 서식 내려받기(POST standard-exports)", () => {
     expect((await ctx.api("POST", "sharing", {
       ...scope, timing: "before", method: "posting", sharedAt: "2026-12-01", audience: "다른 팀"
     })).status).toBe(201);
+    const template = buildV0WorkbookSpec({ siteName: "합성", cycle: "합성", basisAt: "2026-12-01", status: { label: "초안" } }, []);
     expect(await downloadRecords(ctx, cycleId)).toEqual({
-      participation: [{ step: "기록 없음" }], sharing: [{ item: "기록 없음" }]
+      participation: template.sheets.find(s => s.name === "5 참여 기록")?.rows,
+      sharing: template.sheets.find(s => s.name === "6 공유 기록")?.rows
     });
   });
 
