@@ -38,6 +38,7 @@ export function LaunchFooter({ assessmentHref = LAUNCH_HOME }: { assessmentHref?
             <Link prefetch={false} className="footer-link" href={assessmentHref}>위험성평가표</Link>
             <Link prefetch={false} className="footer-link" href="/about">SafeClaw 소개</Link>
             <Link prefetch={false} className="footer-link" href="/trust">신뢰 기준</Link>
+            <Link prefetch={false} className="footer-link" href="/terms">이용약관</Link>
           </nav>
         </div>
         <div className="footer-meta">

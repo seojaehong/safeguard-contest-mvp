@@ -486,7 +486,13 @@
     "recordedAt": "2026-12-16"
   },
   {
-    "sourceIdentity": "a986f457e0c5378355889624bcbc45596918f6bb12ba940355c4495c3d1c9d35",
+    "sourceIdentity": "a9414c57ea9046c136a73927482f6fac22f6aa0fc4fee63619401ab963b90e44",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처리방침 국외 이전 절·이용약관 화면 추가(정적 안내)",
+    "recordedAt": "2026-12-16"
+  },
+  {
+    "sourceIdentity": "a50ed5b18cc2f3980408cfe036dadab593c038e6d1b8816c88c1fa75c60be86f",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "랜딩·위험성평가표 og:image 메타 추가(화면 변화 없음), 최신 master 반영",
     "recordedAt": "2026-12-16"

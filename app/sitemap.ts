@@ -11,6 +11,7 @@ const PUBLIC_PATHS = [
   "/tools/risk-ledger",
   "/about",
   "/privacy",
+  "/terms",
   "/trust",
 ] as const;
 
