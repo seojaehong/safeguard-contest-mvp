@@ -56,9 +56,9 @@ const SENTRY_CSP_REPORT_URI =
 const CSP_REPORT_ONLY = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: blob: https:",
-  "font-src 'self' data:",
+  "font-src 'self' data: https://fonts.gstatic.com",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.ingest.de.sentry.io https://vitals.vercel-insights.com",
   "frame-ancestors 'self'",
   "form-action 'self' https://*.supabase.co https://kauth.kakao.com https://accounts.google.com",

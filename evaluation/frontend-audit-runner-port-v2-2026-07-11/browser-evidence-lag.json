@@ -480,7 +480,13 @@
     "recordedAt": "2026-12-16"
   },
   {
-    "sourceIdentity": "efa1daafa3423010fafc83c02105282f3681b35b4684faa9be1fe9634f339fcb",
+    "sourceIdentity": "bdf27e17b12cc9261492e7bb0728c548e2b546b6ff4d3e6952b50314a97adf3c",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "CSP 보고 헤더에 구글 폰트 허용(화면 변경 없음)",
+    "recordedAt": "2026-12-16"
+  },
+  {
+    "sourceIdentity": "09376ace9d5d6520e1874f950235a3392f7aadb261b2a7b162b61f6616e7562e",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "Vercel 방문 분석을 연차 도구에서 루트 레이아웃으로 옮김(화면 변화 없음), 최신 master 반영",
     "recordedAt": "2026-12-16"
