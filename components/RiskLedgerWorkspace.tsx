@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { CONTROL_STAGE_LABELS, type ControlStage, ACTION_STATUS_LABELS, type ActionStatus } from "@/lib/risk-v0/action-status";
-import { COURSE_LABEL, TBM_LOG_LABEL, PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
+import { COURSE_LABEL, TBM_LOG_LABEL, PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS, isResultSharingMethod } from "@/lib/risk-v0/legal-records";
 import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
 import { ASSESSMENT_TYPE_LABEL, ASSESSMENT_TYPES, buildResultCards, cycleLabelPlaceholder, cycleOptionText, DEFAULT_ASSESSMENT_TYPE, defaultCycleLabel, newCycleRequest, placeOf, readingChecks, remainingOf, resultSummary, TARGET_LABEL, usageWarningCount, type AssessmentType } from "@/lib/risk-v0/result-view";
 import { isNonRoutineTask, TARGET_KEYS, type TargetKey } from "@/lib/risk-v0/sheet-binding";
@@ -83,7 +83,7 @@ type Quality = { policy: "reason" | "block"; summary: { required: number; warnin
 type ActionItem = { id: string; assessment_id: string; measure: string; control_stage: ControlStage | null; owner: string; due_on: string | null; status: ActionStatus; allowedNext: ActionStatus[]; events: unknown[] };
 type ParticipationItem = { id: string; stage: string; method: string; held_at: string; participant_count: number; participant_roles: string; note?: string };
 type TbmCard = Pick<ArtifactRow, "id" | "issued_at" | "edition">;
-type SharingItem = { id: string; timing: string; method: string; shared_at: string; audience: string; audience_count: number | null; method_detail?: string; note?: string; for_new_or_changed_workers: boolean; evidence_refs?: string[] };
+type SharingItem = { id: string; timing: string; method: string; shared_at: string; audience: string; audience_count: number | null; method_detail?: string; note?: string; for_new_or_changed_workers: boolean; evidence_refs?: unknown[] };
 
 // 회의 결정(FR-06) — 013 ra_decisions.status 네 값. 허용 여부와는 따로 입력한다(결정에서 허용 여부를 추론하지 않는다).
 const DECISION_STATUSES = [
@@ -1028,7 +1028,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   const useSource = bindings.length > 0 && format === "source";
   const educated = sharing.filter(item => item.method === "safety_education");
   const isJournal = (item: SharingItem) => item.method === "periodic_meeting" && item.method_detail === TBM_LOG_LABEL;
-  const shared = sharing.filter(item => item.method !== "safety_education" && !isJournal(item));
+  const shared = sharing.filter(item => isResultSharingMethod(item) || (item.method !== "safety_education" && !isJournal(item)));
   const done = [participation.length > 0, shared.some(item => item.timing === "after"), educated.length > 0];
   const required = quality?.summary.required ?? 0;
   const pendingRows = new Set(quality?.findings.filter(item => item.level === "required" && item.target.kind !== "cycle")
@@ -1070,6 +1070,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     const files = new Map<string, string>();
     const other = new Set<string>();
     for (const ref of item.evidence_refs ?? []) {
+      if (typeof ref !== "string") continue;
       const linked = recordMaterials.find(material => ref === `사용 교안 · ${material.id}` || ref === `사용 전파본 · ${material.id}`);
       if (linked) files.set(linked.id, linked.fileName);
       else other.add(ref);
@@ -1078,6 +1079,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     const names = [...files.values(), ...other];
     const noteIndex = names.indexOf(item.note?.trim() ?? "");
     if (noteIndex >= 0) names.splice(noteIndex, 1);
+    if (item.timing === "after") names.push(isResultSharingMethod(item) ? "네 항목 모두 공유" : "결과 공유 확인 필요");
     return names.join(", ");
   }
 

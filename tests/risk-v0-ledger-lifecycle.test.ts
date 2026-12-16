@@ -335,6 +335,20 @@ describe("조치 상태(FR-07) — ra_action_events 이력으로만, 허용 전�
     expect(action.allowedNext).toEqual(["redo"]);
   });
 
+  it("결과 확인 객체는 새로 보낸 증빙과 저장된 증빙 어느 쪽에도 세지 않는다", async () => {
+    const ctx = setup();
+    const { actionId } = await actionOn(ctx);
+    await move(ctx, actionId, { toStatus: "in_progress" });
+    const marker = { resultConfirmed: true };
+    const toStatus = "evidence_submitted";
+    expect((await move(ctx, actionId, { toStatus, evidenceRefs: [marker] })).status).toBe(422);
+    ctx.ledger.tables.actions[0].evidence_refs = [marker];
+    expect((await move(ctx, actionId, { toStatus })).status).toBe(422);
+    const saved = await move(ctx, actionId, { toStatus, evidenceRefs: [marker, "합성 사진"] });
+    expect(saved.status).toBe(201);
+    expect(saved.body.event).toMatchObject({ evidence_refs: ["합성 사진"] });
+  });
+
   it("허용 밖 전이·증빙 없는 제출·확인자 없는 효과 확인은 422, 이력이 남지 않는다", async () => {
     const ctx = setup();
     const { actionId } = await actionOn(ctx);
@@ -418,7 +432,7 @@ describe("법정 기록(FR-13) — 참여·공유, 역할·인원수만", () => 
     }
     for (const body of [
       { timing: "before", method: "posting", sharedAt: "2026-10-30", audience: "생산팀 전원", audienceCount: 20 },
-      { timing: "after", method: "periodic_meeting", sharedAt: "2026-11-21T08:30:00+09:00", audience: "생산팀·정비팀", forNewOrChangedWorkers: true, evidenceRefs: ["합성 회의록"] }
+      { timing: "after", method: "periodic_meeting", resultConfirmed: true, sharedAt: "2026-11-21T08:30:00+09:00", audience: "생산팀·정비팀", forNewOrChangedWorkers: true, evidenceRefs: ["합성 회의록"] }
     ]) {
       const res = await ctx.api(USER_A, "POST", "sharing", { ...A, cycleId, ...body });
       expect(res.status, JSON.stringify(res.body)).toBe(201);
@@ -476,6 +490,31 @@ describe("B7 교육 실시 기록", () => {
     expect(ctx.ledger.tables.sharing).toHaveLength(5);
   });
 
+  it("같은 회차의 전파본 연결을 검증해야 네 항목을 따로 확인하지 않아도 결과 공유로 인정한다", async () => {
+    const ctx = setup();
+    const cycleId = await confirmedCycleWithRows(ctx);
+    const scope = { ...A, cycleId };
+    const issued = await ctx.api(USER_A, "POST", "meeting-exports", { ...scope, kind: "broadcast" });
+    expect(issued.status).toBe(201);
+    const artifactId = (issued.body.artifact as { id: string }).id;
+    const ref = `사용 전파본 · ${artifactId}`;
+    const send = (extra: Record<string, unknown>) => ctx.api(USER_A, "POST", "sharing", {
+      ...scope, timing: "after", method: "posting", sharedAt: "2026-11-25", audience: "운반반", ...extra
+    });
+    const pending = async () => ruleIds((await ctx.api(USER_A, "GET", "quality", {}, `${QA}&cycleId=${cycleId}`)).body).has("RQ-S02");
+    expect((await send({ artifactId, cycleId: await newCycle(ctx, "다른 회차") })).status).toBe(400);
+    expect((await send({ artifactId, timing: "before" })).status).toBe(400);
+    expect((await send({ artifactId: randomUUID() })).status).toBe(400);
+    expect((await send({ evidenceRefs: [ref] })).status).toBe(201);
+    expect(await pending()).toBe(true);
+    for (const extra of [{}, { resultConfirmed: false }, { resultConfirmed: true }]) {
+      const saved = await send({ artifactId, ...extra });
+      expect(saved.status).toBe(201);
+      expect(saved.body.sharing).toMatchObject({ evidence_refs: [ref, { resultConfirmed: true }] });
+    }
+    expect(await pending()).toBe(false);
+  });
+
   it("같은 전파본의 동시 실시 확인과 이후 실시 확인을 모두 따로 저장한다", async () => {
     const ctx = setup();
     const cycleId = await confirmedCycleWithRows(ctx);
@@ -525,5 +564,14 @@ describe("B7 교육 실시 기록", () => {
     expect(afterEducation.has("RQ-S01")).toBe(false);
     expect(afterEducation.has("RQ-S02")).toBe(true);
     expect(afterEducation.has("RQ-S03")).toBe(false);
+    const earlier = structuredClone(ctx.ledger.tables.sharing);
+    const result = { ...body, timing: "after", resultConfirmed: true };
+    expect((await ctx.api(USER_A, "POST", "sharing", { ...result, resultConfirmed: "true" })).status).toBe(400);
+    const forged = { ...body, timing: "after", evidenceRefs: [{ resultConfirmed: true }] };
+    expect((await ctx.api(USER_A, "POST", "sharing", forged)).status).toBe(400);
+    expect(ruleIds((await ctx.api(USER_A, "GET", "quality", {}, query)).body).has("RQ-S02")).toBe(true);
+    expect((await ctx.api(USER_A, "POST", "sharing", result)).status).toBe(201);
+    expect(ruleIds((await ctx.api(USER_A, "GET", "quality", {}, query)).body).has("RQ-S02")).toBe(false);
+    expect(ctx.ledger.tables.sharing.slice(0, 2)).toEqual(earlier);
   });
 });

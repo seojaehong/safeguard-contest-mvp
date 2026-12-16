@@ -340,7 +340,11 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
 
   // ── 공유 ──
   if (!input.sharing.some((s) => s.timing === "before")) add("RQ-S01", "warning", cycle, "실시 전 공유(일정) 기록이 없습니다. 확인 필요", [B.share37_3Before, B.share17]);
-  if (!input.sharing.some((s) => s.timing === "after" && s.resultSharingMethod !== false)) add("RQ-S02", "warning", cycle, "실시 후 공유(결과) 기록이 없습니다. 확인 필요", [B.share37_3After, B.share17]);
+  const after = input.sharing.filter(s => s.timing === "after");
+  if (!after.some(s => s.resultSharingMethod === true))
+    add("RQ-S02", "warning", cycle, after.length
+      ? "이번 회차의 네 항목을 모두 공유했는지 기록에서 알 수 없습니다. 결과 공유 확인 필요"
+      : "실시 후 공유(결과) 기록이 없습니다. 확인 필요", [B.share37_3After, B.share17]);
   if (!input.sharing.some((s) => s.forNewOrChangedWorkers)) add("RQ-S03", "warning", cycle, "신규 채용·작업 변경 근로자에 대한 공유 기록이 없습니다(해당자가 없으면 무시). 확인 필요", [B.share17_2]);
 
   // ── 행 ──

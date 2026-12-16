@@ -670,7 +670,7 @@ describe("과제43 — 빈도·강도 4×4, 14행, 보통도 허용 불가", () 
   // interimMeasure(잠정 조치 글)는 있으나 그 뒤 위험성 값은 없다. 고시 제12조③(이행 후 확인·추가 대책)·④(잠정조치) 기록에 쓰인다.
   it.todo("잠정·1차 대책 뒤 중간 위험성(3-1 잠정 8, 5-4 1차 6)을 기록한다");
 
-  it("회차 기록: 공유 5건이 모두 받아지고(신규 입사자 포함), 참여는 방법별 인원만 있어 단계별 참여 기록(RQ-P02)이 3단계 빈다", () => {
+  it("공유 5건을 저장해도 결과 네 항목과 참여 3단계는 확인이 필요하다", () => {
     for (const body of CW43_RECORDS.sharing) expect("value" in parseSharing(body as unknown as Record<string, unknown>), body.audience).toBe(true);
     const p = CW43_RECORDS.participation;
     const parsed = [
@@ -689,7 +689,7 @@ describe("과제43 — 빈도·강도 4×4, 14행, 보통도 허용 불가", () 
       today: TODAY
     });
     // 슬라이드는 「4단계 참여」라고만 적고 단계별 기록을 보이지 않는다 — 방법별 인원을 파악 단계에만 넣었다
-    expect(findings.map((f) => f.ruleId)).toEqual(["RQ-P02", "RQ-P02", "RQ-P02"]);
+    expect(findings.map((f) => f.ruleId)).toEqual(["RQ-P02", "RQ-P02", "RQ-P02", "RQ-S02"]);
     expect(parseContractAssessmentMode(CW43_RECORDS.contractMode)).toEqual({ value: "joint" });
   });
   // 도급 공동 평가는 6-1(집수조 청소) 한 행뿐인데 도급 평가 방식은 회차 하나에 한 값이다 — 행(작업) 단위 도급 표시가 없다.

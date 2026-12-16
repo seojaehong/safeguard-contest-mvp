@@ -22,6 +22,26 @@ afterAll(async () => { await browser?.close(); });
 beforeEach(async () => { page = await browser.newPage({ acceptDownloads: true }); page.setDefaultTimeout(4000); });
 afterEach(async () => { await page?.close(); });
 
+it("clears result confirmation when switching to schedule sharing and after saving", async () => {
+  const f = ledgerFixture();
+  const scope = await f.seed();
+  await openCycle(page, assets, { selectedCycleId: scope.cycleId, connectLedger: p => f.connect(p) });
+  await page.locator("summary").filter({ hasText: "결과 공유 기록하기" }).click();
+  const topics = page.getByRole("checkbox", { name: /유해·위험 요인, 위험성 수준, 개선대책, 이행 결과/ });
+  const timing = page.getByRole("combobox", { name: "공유 시점", exact: true });
+  await topics.check();
+  await timing.selectOption("before");
+  expect(await topics.count()).toBe(0);
+  await timing.selectOption("after");
+  expect(await topics.isChecked()).toBe(false);
+  await page.getByLabel("대상(직무·부서)", { exact: true }).filter({ visible: true }).fill("하역반");
+  await topics.check();
+  await button(page, "공유 기록 저장").click();
+  await expect.poll(() => f.posts.find(p => p.path === "sharing")?.body.resultConfirmed).toBe(true);
+  await expect.poll(() => topics.isChecked()).toBe(false);
+  expect(await page.locator("body").innerText()).not.toContain("[object Object]");
+}, 30_000);
+
 it("records each submitted walkthrough even after a lost response", async () => {
   const f = ledgerFixture();
   const scope = await f.seed();

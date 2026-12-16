@@ -36,7 +36,7 @@ const sharing = materials.map(({ id, kind, fileName }) => {
   const education = kind === "education";
   const parsed = parseSharing({
     timing: "after", sharedAt: "2026-12-13", audience: "포장팀", audienceCount: 2,
-    evidenceRefs: [fileName, "별도 증빙"],
+    evidenceRefs: [fileName, "별도 증빙"], resultConfirmed: !education,
     ...(education ? { method: "safety_education", course: "regular", materialId: id, instructorRole: "팀장" }
       : { method: "posting", artifactId: id }),
   }, education);
@@ -142,6 +142,8 @@ it("renders each linked file once, preserving evidence and instructor in existin
     const text = await records.locator("p").filter({ hasText: fileName }).textContent();
     expect.soft(text?.split(fileName)).toHaveLength(2);
     expect(text).toContain("별도 증빙");
+    expect(text).not.toContain("[object Object]");
+    expect(text).toContain(kind === "broadcast" ? "네 항목 모두 공유" : "결과 공유 확인 필요");
     if (kind === "education") expect(text).toContain("교육자 역할 · 팀장");
   }
   await page.close();
