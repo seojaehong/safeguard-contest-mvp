@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import { createLedgerService, type RunOfficeJob } from "@/lib/risk-v0/ledger-service";
+import type { XlsxSpec } from "@/lib/risk-v0/office-contract";
 import { OfficeJobError, type OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
 import { fakeWorker, memoryLedger } from "./helpers/risk-ledger-fakes";
 
@@ -37,7 +38,73 @@ async function cycleWithRows(ctx: ReturnType<typeof setup>) {
   return id;
 }
 
+async function downloadRecords(ctx: ReturnType<typeof setup>, cycleId: string) {
+  const res = await ctx.api("POST", "standard-exports", { ...A, cycleId });
+  expect(res.status).toBe(201);
+  const { download } = res.body as { download: { url: string } };
+  const { spec } = JSON.parse(new TextDecoder().decode(ctx.mem.get(download.url))) as { spec: XlsxSpec };
+  return {
+    participation: spec.sheets.find(s => s.name === "5 참여 기록")?.rows,
+    sharing: spec.sheets.find(s => s.name === "6 공유 기록")?.rows
+  };
+}
+
 describe("표준 서식 내려받기(POST standard-exports)", () => {
+  it("근로자·근로자대표 참여 2건과 실시 전 일정·실시 후 결과 공유 2건을 각각 한 행씩 싣는다", async () => {
+    const ctx = setup();
+    const cycleId = await cycleWithRows(ctx);
+    const scope = { ...A, cycleId };
+    expect((await ctx.api("POST", "participation", {
+      ...scope, stage: "hazard_identification", method: "site_walkthrough", heldAt: "2026-12-02T15:30:00Z",
+      participantCount: 3, participantRoles: "조리 근로자", principalWorkerCount: 3, contractorWorkerCount: 0,
+      workerRepParticipated: false, note: "조리대 점검"
+    })).status).toBe(201);
+    expect((await ctx.api("POST", "participation", {
+      ...scope, stage: "control_planning", method: "interview", heldAt: "2026-12-04",
+      participantCount: 1, participantRoles: "근로자대표", workerRepRequested: true, workerRepParticipated: true,
+      methodDetail: "대면 면담", walkthroughExceptionReason: "설비 교체 중", note: "배치 변경 의견"
+    })).status).toBe(201);
+    expect((await ctx.api("POST", "sharing", {
+      ...scope, timing: "before", method: "posting", sharedAt: "2026-12-01T15:00:00Z",
+      audience: "조리팀", methodDetail: "게시판", note: "일정 안내"
+    })).status).toBe(201);
+    expect((await ctx.api("POST", "sharing", {
+      ...scope, timing: "after", method: "document", sharedAt: "2026-12-05",
+      audience: "신규 근로자", audienceCount: 2, forNewOrChangedWorkers: true, note: "결과 안내", evidenceRefs: ["배포 확인서"]
+    })).status).toBe(201);
+
+    expect(await downloadRecords(ctx, cycleId)).toEqual({
+      participation: [
+        { step: "유해ㆍ위험 요인 파악", date: "2026-12-03", participants: "3명 · 조리 근로자 · 도급인 3명 · 수급인 0명",
+          how: "사업장 순회 점검", workerRep: "요구 미기재 · 참여 아니오", note: "조리대 점검" },
+        { step: "개선대책 수립", date: "2026-12-04", participants: "1명 · 근로자대표",
+          how: "면담", workerRep: "요구 예 · 참여 예", note: "대면 면담\n설비 교체 중\n배치 변경 의견" }
+      ],
+      sharing: [
+        { item: "위험성평가 실시 전: 위험성평가 실시 일정", date: "2026-12-02", how: "사업장 게시",
+          audience: "조리팀", newWorkers: "아니오", note: "게시판\n일정 안내" },
+        { item: "위험성평가 실시 후: 파악한 유해ㆍ위험 요인, 위험성 수준 결정 결과, 개선대책 수립 내용 및 이행 결과",
+          date: "2026-12-05", how: "문서 전달", audience: "신규 근로자 · 2명", newWorkers: "예", note: "결과 안내\n배포 확인서" }
+      ]
+    });
+  });
+
+  it("해당 회차의 참여·공유 기록이 없으면 각 시트에 기록 없음 한 줄만 싣는다", async () => {
+    const ctx = setup();
+    const cycleId = await cycleWithRows(ctx);
+    const other = await ctx.api("POST", "cycles", { ...A, cycleLabel: "다른 회차", assessmentType: "regular" });
+    const scope = { ...A, cycleId: (other.body.cycle as { id: string }).id };
+    expect((await ctx.api("POST", "participation", {
+      ...scope, stage: "risk_determination", method: "survey", heldAt: "2026-12-03", participantCount: 1
+    })).status).toBe(201);
+    expect((await ctx.api("POST", "sharing", {
+      ...scope, timing: "before", method: "posting", sharedAt: "2026-12-01", audience: "다른 팀"
+    })).status).toBe(201);
+    expect(await downloadRecords(ctx, cycleId)).toEqual({
+      participation: [{ step: "기록 없음" }], sharing: [{ item: "기록 없음" }]
+    });
+  });
+
   it("원본 없는 회차 — 입력 파일 없이 작업자 xlsx.make, spec 에 행 문장·사업장 이름, 산출물 서명 URL", async () => {
     const ctx = setup();
     const cycleId = await cycleWithRows(ctx);

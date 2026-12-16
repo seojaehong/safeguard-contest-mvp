@@ -9,11 +9,17 @@
 import { ACTION_TRANSITIONS, CONTROL_STAGES, transitionError } from "@/lib/risk-v0/action-status";
 import { artifactPath, assertStoragePath, sourcePath, type RiskFileStore } from "@/lib/risk-v0/file-store";
 import { matchHazardIds, type IdMatchResult } from "@/lib/risk-v0/id-match";
-import { COURSE_LABEL, isResultSharingMethod, nameKeysIn, parseParticipation, parseSharing, parseTbmLog, TBM_LOG_LABEL } from "@/lib/risk-v0/legal-records";
+import {
+  COURSE_LABEL, isResultSharingMethod, nameKeysIn, parseParticipation, parseSharing, parseTbmLog, TBM_LOG_LABEL,
+  PARTICIPATION_STAGES, PARTICIPATION_METHODS, SHARING_METHODS
+} from "@/lib/risk-v0/legal-records";
 import { assertLedgerScope, LedgerScopeError, type LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
-import { LedgerStoreError, type AssessmentRow, type BindingRow, type ActionRow, type CycleRow, type DecisionRow, type RecordArtifact, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
+import { LedgerStoreError, type AssessmentRow, type BindingRow, type ActionRow, type CycleRow, type DecisionRow, type ParticipationRow, type SharingRow, type RecordArtifact, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
 import type { ExtractXlsxRowsResult, FillHiddenColumns, FillXlsxData, InspectXlsxData, XlsxRaw, XlsxSheetInfo, XlsxSpec } from "@/lib/risk-v0/office-contract";
-import { buildV0WorkbookSpec } from "@/lib/risk-v0/workbook-spec";
+import {
+  buildV0WorkbookSpec, V0_SHEET_NAMES, PARTICIPATION_STEPS, SHARING_ITEMS,
+  PARTICIPATION_METHODS as PARTICIPATION_LABELS, SHARING_METHODS as SHARING_LABELS
+} from "@/lib/risk-v0/workbook-spec";
 import type { ReadFirstTimeIndustry } from "@/lib/risk-v0/first-time/industries";
 import type { FirstTimeOrigin } from "@/lib/risk-v0/first-time/draft";
 import { firstTimeDraft, firstTimeJobs, firstTimePreview, type FirstTimeInput } from "@/lib/risk-v0/first-time/assessment";
@@ -125,6 +131,35 @@ const DECISION_STATUS: readonly DecisionRow["status"][] = ["adopted", "modified"
 function withoutRoster<T extends object>(row: T): T {
   const { roster_ref: _roster, ...rest } = row as T & { roster_ref?: unknown };
   return rest as T;
+}
+
+// Only the ledger export replaces the template prompts with stored records.
+function fillWorkbookRecords(spec: XlsxSpec, participation: readonly ParticipationRow[], sharing: readonly SharingRow[]) {
+  const participants = spec.sheets.find(sheet => sheet.name === V0_SHEET_NAMES[5]);
+  const shares = spec.sheets.find(sheet => sheet.name === V0_SHEET_NAMES[6]);
+  if (!participants || !shares) throw new Error("Missing standard workbook record sheets");
+
+  const yesNo = (value: boolean | null) => value === null ? "미기재" : value ? "예" : "아니오";
+  participants.rows = participation.length ? participation.map(p => ({
+    step: PARTICIPATION_STEPS[PARTICIPATION_STAGES.findIndex(s => s.key === p.stage)],
+    date: kstToday(Date.parse(p.held_at)),
+    participants: [
+      `${p.participant_count}명`, p.participant_roles,
+      p.principal_worker_count != null && `도급인 ${p.principal_worker_count}명`,
+      p.contractor_worker_count != null && `수급인 ${p.contractor_worker_count}명`
+    ].filter(Boolean).join(" · "),
+    how: PARTICIPATION_LABELS[PARTICIPATION_METHODS.findIndex(m => m.key === p.method)],
+    workerRep: `요구 ${yesNo(p.worker_rep_requested)} · 참여 ${yesNo(p.worker_rep_participated)}`,
+    note: [p.method_detail, p.walkthrough_exception_reason, p.note].filter(Boolean).join("\n")
+  })) : [{ step: "기록 없음" }];
+  shares.rows = sharing.length ? sharing.map(s => ({
+    item: s.timing === "before" ? SHARING_ITEMS[0] : SHARING_ITEMS[1],
+    date: kstToday(Date.parse(s.shared_at)),
+    how: SHARING_LABELS[SHARING_METHODS.findIndex(m => m.key === s.method)],
+    audience: s.audience_count == null ? s.audience : `${s.audience} · ${s.audience_count}명`,
+    newWorkers: yesNo(s.for_new_or_changed_workers),
+    note: [s.method_detail, s.note, ...(Array.isArray(s.evidence_refs) ? s.evidence_refs : [])].filter(Boolean).join("\n")
+  })) : [{ item: "기록 없음" }];
 }
 
 function refuseNames(body: Record<string, unknown>): void {
@@ -1485,7 +1520,12 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     async exportStandardWorkbook(userId: string, scope: Scope, input: { cycleId: string; siteName?: string }) {
       await guard(userId, scope);
       const cycle = await cycleIn(scope, input.cycleId);
-      const [rows, scales] = await Promise.all([store.listAssessments(scope, cycle.id), store.listScales(scope, cycle.id)]);
+      const [rows, scales, participation, sharing] = await Promise.all([
+        store.listAssessments(scope, cycle.id),
+        store.listScales(scope, cycle.id),
+        store.listParticipation(scope, cycle.id),
+        store.listSharing(scope, cycle.id)
+      ]);
       if (!rows.length) throw new LedgerServiceError(422, "NO_ROWS", "평가 행이 없는 회차는 내려받지 않는다");
       const keyOf = new Map(scales.map((s) => [s.id, s.scale_key]));
       const v0Rows = rows.map((r) => ledgerRowToV0Row(r, fieldsOf(r), r.scale_id ? (keyOf.get(r.scale_id) ?? null) : null));
@@ -1495,6 +1535,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         { siteName: site, cycle: cycle.cycle_label, basisAt: today(), status: confirmed ? { label: "확정", version: cycle.revision_no } : { label: "초안" } },
         v0Rows
       );
+      fillWorkbookRecords(spec, participation.map(withoutRoster), sharing);
       const artifactId = deps.newId();
       const outPath = artifactPath(scope, cycle.id, artifactId, "xlsx");
       const outputUrl = await files.signUpload(outPath);
