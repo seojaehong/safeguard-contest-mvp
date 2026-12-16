@@ -198,6 +198,11 @@ describe("작업 전 안전회의 일지", () => {
     });
     expect(shared.status).toBe(201);
     expect(await findings()).not.toContain("RQ-S02");
+    const both = ((await api(USER_A, "GET", "records", scope)).body.sharing as typeof records)
+      .map(r => ({ ...r, shared_at: new Date(r.shared_at).toISOString() }));
+    const calendar = renderToStaticMarkup(createElement(TbmCalendar, { month: "2026-12", records: both }));
+    expect(calendar).toContain("개별 위험 공유");
+    expect(calendar).toContain("네 항목 모두 공유");
     expect(await findings()).toContain("RQ-S01");
   });
 });

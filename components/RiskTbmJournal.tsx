@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { RESULT_TOPICS, TBM_LOG_LABEL } from "@/lib/risk-v0/legal-records";
+import { isResultSharingMethod, RESULT_TOPICS, TBM_LOG_LABEL } from "@/lib/risk-v0/legal-records";
 import { tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
 import styles from "./RiskLedgerWorkspace.module.css";
 
-type RecordItem = { id: string; method: string; method_detail?: string; shared_at: string; audience: string; audience_count: number | null; note?: string };
+type RecordItem = { id: string; method: string; method_detail?: string; shared_at: string; audience: string; audience_count: number | null; note?: string; timing?: string; evidence_refs?: unknown };
 type Assessment = { id: string; fields: Record<string, string> };
 export type CardRisk = { id: string; task: string; hazard: string };
 type Card = { id: string; edition: string; issued_at: string; shownAssessmentIds?: string[]; shownRisks?: CardRisk[] };
@@ -33,7 +33,7 @@ export function TbmCalendar({ month, records }: { month: string; records: Record
       })}</tr>)}</tbody>
     </table>
     {byDate.size ? <ul>{[...byDate.keys()].sort().map((day) => <li key={day}>{day}
-      <ul>{byDate.get(day)?.map((r) => <li key={r.id}>{r.note} · {r.audience} · 총 {r.audience_count}명</li>)}</ul>
+      <ul>{byDate.get(day)?.map((r) => <li key={r.id}>{r.note} · {r.audience} · 총 {r.audience_count}명 · {isResultSharingMethod({ ...r, timing: r.timing ?? "after" }) ? "네 항목 모두 공유" : "개별 위험 공유"}</li>)}</ul>
     </li>)}</ul> : <p>이달에 기록한 일지가 없어요.</p>}
   </>;
 }
