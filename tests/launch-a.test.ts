@@ -20,7 +20,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 it("모든 앱 화면을 분류하고 옛 주소만 307로 돌린다", async () => {
   vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "true");
-  const kept = ["/", "/tools/leave", "/tools/leave/advanced", "/tools/leave/settlement", "/tools/risk-ledger", "/privacy", "/trust", "/account", "/login", "/about", "/auth/callback", "/share/:sessionId", "/ops/api", "/dryrun"];
+  const kept = ["/", "/tools/leave", "/tools/leave/advanced", "/tools/leave/settlement", "/tools/risk-ledger", "/privacy", "/terms", "/trust", "/account", "/login", "/about", "/auth/callback", "/share/:sessionId", "/ops/api", "/dryrun"];
   const pages = readdirSync("app", { recursive: true, encoding: "utf8" })
     .map(path => path.replaceAll("\\", "/")).filter(path => /(^|\/)page\.tsx$/.test(path))
     .map(path => "/" + path.replace(/\/?page\.tsx$/, "").replace(/\[(\w+)\]/g, ":$1"));

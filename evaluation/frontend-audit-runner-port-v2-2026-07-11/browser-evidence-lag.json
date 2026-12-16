@@ -486,7 +486,13 @@
     "recordedAt": "2026-12-16"
   },
   {
-    "sourceIdentity": "754980044d893940bc1a7c6bf460056caa1c77e94253f232dbbd6f0f8bbfe4f8",
+    "sourceIdentity": "a9414c57ea9046c136a73927482f6fac22f6aa0fc4fee63619401ab963b90e44",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처리방침 국외 이전 절·이용약관 화면 추가(정적 안내)",
+    "recordedAt": "2026-12-16"
+  },
+  {
+    "sourceIdentity": "28ce80a14841f201623592f7953ea0d5e760d4b84c544fe1f69c9c43e1dc0eb3",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "Vercel 방문 분석을 루트 레이아웃으로 옮기고 운영 빌드에서만 켬(화면 변화 없음)",
     "recordedAt": "2026-12-16"
