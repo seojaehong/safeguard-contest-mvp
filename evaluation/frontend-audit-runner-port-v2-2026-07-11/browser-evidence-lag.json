@@ -496,5 +496,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "랜딩·위험성평가표 og:image 메타 추가(화면 변화 없음), 최신 master 반영",
     "recordedAt": "2026-12-16"
+  },
+  {
+    "sourceIdentity": "b3ebdbceeb0af46009472912c827920acc3cc202421f70cac600462de45c6c64",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "Vercel 방문 분석을 루트 레이아웃으로 옮기고 운영 빌드에서만 켬(화면 변화 없음)",
+    "recordedAt": "2026-12-16"
   }
 ]
