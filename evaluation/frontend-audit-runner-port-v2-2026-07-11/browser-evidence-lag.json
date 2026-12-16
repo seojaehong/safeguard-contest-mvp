@@ -484,5 +484,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "CSP 보고 헤더에 구글 폰트 허용(화면 변경 없음)",
     "recordedAt": "2026-12-16"
+  },
+  {
+    "sourceIdentity": "a9414c57ea9046c136a73927482f6fac22f6aa0fc4fee63619401ab963b90e44",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처리방침 국외 이전 절·이용약관 화면 추가(정적 안내)",
+    "recordedAt": "2026-12-16"
   }
 ]
