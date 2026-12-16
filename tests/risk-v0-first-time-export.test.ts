@@ -89,6 +89,19 @@ describe("표준 서식 내려받기(POST standard-exports)", () => {
     });
   });
 
+  it("교육 기록은 결과 공유로 적지 않고 교육 기록으로 적는다(결과 공유 판정과 같게)", async () => {
+    const ctx = setup();
+    const cycleId = await cycleWithRows(ctx);
+    const scope = { ...A, cycleId };
+    expect((await ctx.api("POST", "sharing", {
+      ...scope, timing: "after", method: "safety_education", course: "hire", sharedAt: "2026-12-05",
+      audience: "신규 근로자", audienceCount: 2, instructorRole: "관리감독자"
+    })).status).toBe(201);
+    const { sharing } = await downloadRecords(ctx, cycleId);
+    expect(sharing).toHaveLength(1);
+    expect(sharing?.[0]?.item).toBe("안전보건교육 기록(채용 시 교육)");
+  });
+
   it("해당 회차의 참여·공유 기록이 없으면 각 시트에 기록 없음 한 줄만 싣는다", async () => {
     const ctx = setup();
     const cycleId = await cycleWithRows(ctx);

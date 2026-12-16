@@ -153,7 +153,14 @@ function fillWorkbookRecords(spec: XlsxSpec, participation: readonly Participati
     note: [p.method_detail, p.walkthrough_exception_reason, p.note].filter(Boolean).join("\n")
   })) : [{ step: "기록 없음" }];
   shares.rows = sharing.length ? sharing.map(s => ({
-    item: s.timing === "before" ? SHARING_ITEMS[0] : SHARING_ITEMS[1],
+    // 교육·TBM 일지는 결과 공유로 인정하지 않는다(isResultSharingMethod, quality.ts 판정과 같게) — 기록 종류로 적는다.
+    item: s.timing === "before"
+      ? SHARING_ITEMS[0]
+      : isResultSharingMethod(s)
+        ? SHARING_ITEMS[1]
+        : s.method === "safety_education"
+          ? `안전보건교육 기록(${s.method_detail || "교육"})`
+          : TBM_LOG_LABEL,
     date: kstToday(Date.parse(s.shared_at)),
     how: SHARING_LABELS[SHARING_METHODS.findIndex(m => m.key === s.method)],
     audience: s.audience_count == null ? s.audience : `${s.audience} · ${s.audience_count}명`,
