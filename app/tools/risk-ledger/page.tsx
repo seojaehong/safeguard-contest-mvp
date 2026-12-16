@@ -6,6 +6,7 @@ import { LaunchShell } from "@/components/LaunchShell";
 import { RiskLedgerGuide } from "@/components/RiskLedgerGuide";
 import { industryOptions } from "@/lib/risk-v0/first-time/industry-options";
 import { RiskLedgerWorkspace } from "@/components/RiskLedgerWorkspace";
+import { SAFECLAW_OG_IMAGE } from "@/lib/og-image";
 import { riskLedgerEnabled } from "@/lib/risk-v0/ledger-api";
 
 const DESCRIPTION =
@@ -22,9 +23,15 @@ export const metadata: Metadata = {
     url: "https://www.safeclaw.kr/tools/risk-ledger",
     siteName: "SafeClaw",
     locale: "ko_KR",
-    type: "website"
+    type: "website",
+    images: [SAFECLAW_OG_IMAGE]
   },
-  twitter: { card: "summary", title: "위험성평가표 만들기·점검 | SafeClaw", description: DESCRIPTION }
+  twitter: {
+    card: "summary_large_image",
+    title: "위험성평가표 만들기·점검 | SafeClaw",
+    description: DESCRIPTION,
+    images: [SAFECLAW_OG_IMAGE.url]
+  }
 };
 
 // 기능 플래그(SAFECLAW_RISK_LEDGER_ENABLED=true) 뒤 화면. 꺼져 있으면 기존 작성 화면으로 연결한다.
