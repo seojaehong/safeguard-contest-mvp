@@ -486,9 +486,9 @@
     "recordedAt": "2026-12-16"
   },
   {
-    "sourceIdentity": "09376ace9d5d6520e1874f950235a3392f7aadb261b2a7b162b61f6616e7562e",
+    "sourceIdentity": "754980044d893940bc1a7c6bf460056caa1c77e94253f232dbbd6f0f8bbfe4f8",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "Vercel 방문 분석을 연차 도구에서 루트 레이아웃으로 옮김(화면 변화 없음), 최신 master 반영",
+    "reason": "Vercel 방문 분석을 루트 레이아웃으로 옮기고 운영 빌드에서만 켬(화면 변화 없음)",
     "recordedAt": "2026-12-16"
   }
 ]

@@ -35,5 +35,8 @@ function beforeSend(event: BeforeSendEvent): BeforeSendEvent {
 }
 
 export function SiteAnalytics() {
+  // 개발·테스트 모드에서는 @vercel/analytics 가 외부 디버그 스크립트를 불러와
+  // CSP 보고 전용 규칙 위반 보고(Sentry)가 생긴다. 운영 빌드에서만 켠다.
+  if (process.env.NODE_ENV !== "production") return null;
   return <Analytics beforeSend={beforeSend} />;
 }
