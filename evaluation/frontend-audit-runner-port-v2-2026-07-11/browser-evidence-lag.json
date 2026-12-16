@@ -472,5 +472,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "Sentry 오류 감시 연결: 전역 오류 화면에 오류 전송 한 줄만 추가(화면 변화 없음)",
     "recordedAt": "2026-12-14"
+  },
+  {
+    "sourceIdentity": "4296ca5f98c89f664c21e2e691ed50f4cf692ae44167e3926298f4534156b23e",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "CSP 보고 전용 헤더·터널 속도 제한(화면 변경 없음)",
+    "recordedAt": "2026-12-16"
   }
 ]
