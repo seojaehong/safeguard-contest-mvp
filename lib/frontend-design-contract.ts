@@ -212,6 +212,8 @@ export const standaloneToolRoutes = [
   // 개인정보 처리방침(2026-10-25 PR-19). SafeClawModuleShell 을 쓰지만 브라우저 증빙(111행)을
   // 다시 찍기 전까지 명시적 예외로 둔다. 다음 브라우저 감사 갱신 때 userVisibleRoutes(landing)로 옮긴다.
   "/privacy",
+  // 이용약관(2026-12-16). LaunchShell 정적 안내 화면 — /privacy 와 같은 이유로 명시적 예외.
+  "/terms",
   "/tools/leave",
   "/tools/leave/advanced",
   "/tools/leave/settlement",
