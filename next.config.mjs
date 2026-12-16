@@ -1,4 +1,5 @@
 import { execSync } from "node:child_process";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -48,6 +49,23 @@ const buildDate = (() => {
     return new Date().toISOString().slice(0, 10);
   }
 })();
+
+// 보고 전용 CSP. 위반 보고는 Sentry 보안 엔드포인트(공개 DSN 키)로 보낸다.
+const SENTRY_CSP_REPORT_URI =
+  "https://o4512599870865408.ingest.de.sentry.io/api/4512599879319632/security/?sentry_key=34e7dd5231fde663a86d726151cb0ec1";
+const CSP_REPORT_ONLY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.ingest.de.sentry.io https://vitals.vercel-insights.com",
+  "frame-ancestors 'self'",
+  "form-action 'self' https://*.supabase.co https://kauth.kakao.com https://accounts.google.com",
+  "base-uri 'self'",
+  "object-src 'none'",
+  `report-uri ${SENTRY_CSP_REPORT_URI}`
+].join("; ");
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -121,7 +139,9 @@ const nextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" }
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          // 261216 — 막지 않고 위반만 Sentry 로 보고한다. 1~2주 보고를 본 뒤 차단으로 바꾼다.
+          { key: "Content-Security-Policy-Report-Only", value: CSP_REPORT_ONLY }
         ]
       },
       {
@@ -153,4 +173,12 @@ const nextConfig = {
   }
 };
 
-export default nextConfig;
+// 소스맵 올리기는 SENTRY_AUTH_TOKEN 이 있는 빌드에서만 한다(토큰은 Vercel 환경변수, 레포에 넣지 않음).
+export default withSentryConfig(nextConfig, {
+  org: "safeclaw",
+  project: "safeclaw-web",
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
+  widenClientFileUpload: true,
+  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN }
+});

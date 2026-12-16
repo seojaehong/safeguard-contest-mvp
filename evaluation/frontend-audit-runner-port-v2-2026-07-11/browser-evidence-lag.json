@@ -468,9 +468,21 @@
     "recordedAt": "2026-12-14"
   },
   {
-    "sourceIdentity": "71618b89f86daa685dfe69e031fcda8c696bccdc8f6740e640babd10e6570bc9",
+    "sourceIdentity": "3729579a4c842ba7c08634e43b103456051e6c17d83a347a1bd36eac47c5f957",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "방문 통계(Vercel Web Analytics)를 연차 도구 레이아웃에서 루트 레이아웃으로 옮겨 사이트 전체로 켬(seo/safeclaw-analytics-sitewide). 화면에 보이는 렌더 변화 없음, 브라우저 매트릭스 미재생성 — 병합 전 재생성 또는 운영 G5 드라이런으로 확인",
+    "reason": "Sentry 오류 감시 연결: 전역 오류 화면에 오류 전송 한 줄만 추가(화면 변화 없음)",
     "recordedAt": "2026-12-14"
+  },
+  {
+    "sourceIdentity": "4296ca5f98c89f664c21e2e691ed50f4cf692ae44167e3926298f4534156b23e",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "CSP 보고 전용 헤더·터널 속도 제한(화면 변경 없음)",
+    "recordedAt": "2026-12-16"
+  },
+  {
+    "sourceIdentity": "efa1daafa3423010fafc83c02105282f3681b35b4684faa9be1fe9634f339fcb",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "Vercel 방문 분석을 연차 도구에서 루트 레이아웃으로 옮김(화면 변화 없음), 최신 master 반영",
+    "recordedAt": "2026-12-16"
   }
 ]
