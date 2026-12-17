@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { BUILTIN_SPECS } from "@/lib/risk-v0/scale-spec";
+import { applyRiskInput, BUILTIN_SPECS, specFromRow, suggestScale, withinBoundary } from "@/lib/risk-v0/scale-spec";
 import { evaluateQuality, type QualityInput } from "@/lib/risk-v0/quality";
 import { parseParticipation } from "@/lib/risk-v0/legal-records";
 import { suggestTarget } from "@/lib/risk-v0/sheet-binding";
@@ -109,4 +109,53 @@ it("안내서 53~55쪽 머리글: 잠정조치 내용만 잠정조치 칸, 점�
   expect(suggestTarget("최초 확인일")).toBe("unbound");
   expect(suggestTarget("개선후 확인일")).toBe("scale:residualRiskLevel");
   expect(suggestTarget("위험 감소 확인일")).toBe("field:verificationDate");
+});
+
+it.each([["적정", "미흡"], ["O", "X"]])("안내서 36~37쪽 체크리스트 %s/%s 판독·저장·점검", (good, bad) => {
+  const spec = BUILTIN_SPECS.checklist_v1;
+  expect(suggestScale([{ header: "위험성 확인 결과", target: "scale:riskLevel", samples: [good, bad] }])?.id).toBe("checklist_v1");
+  for (const level of [good, bad, "?"]) {
+    const x = sample();
+    x.rows[0].scale.riskLevel = level;
+    expect(evaluateQuality(x).some(f => f.ruleId === "RQ-R05")).toBe(level === "?");
+    if (level === "?") continue;
+    expect(applyRiskInput(spec, { riskLevel: level }, {}).errors).toEqual([]);
+    expect(withinBoundary(spec, { level })).toBe(level === good);
+  }
+  expect(suggestTarget("위험성 확인 결과")).toBe("scale:riskLevel");
+});
+
+it("안내서 36~37쪽 적정·미흡 두 열은 점검 열로 묶고 체크리스트로 추천", () => {
+  expect(suggestScale(["적정", "미흡"].map(value => ({ header: "점검 결과 / " + value, target: "check", samples: ["√"] })))?.id).toBe("checklist_v1");
+  expect(suggestTarget("점검 결과 / 미흡")).toBe("check");
+  expect(suggestScale(["양호", "불량"].map(value => ({ header: value, target: "check", samples: ["√"] })))?.id).not.toBe("checklist_v1");
+});
+
+it("안내서 36~37쪽 조치 여부·단독 O/X 머리글은 묶지 않는다(완료 여부·좌표 열 보호)", () => {
+  expect(suggestTarget("조치 여부")).not.toBe("scale:riskLevel");
+  for (const header of ["O", "X", "좌표 / X", "조치 여부 / O"]) expect(suggestTarget(header), header).not.toBe("check");
+});
+
+it("안내서 36~37쪽 이전 회차 내장 체크리스트는 O·미흡 값을 받되 허용 경계는 넓히지 않는다", () => {
+  const stored = { id: "s", scale_key: "checklist_v1", name: "이전 체크리스트", formula: null,
+    axes: [{ key: "riskLevel", label: "결과", values: ["적정", "보완", "○", "X"] }],
+    acceptable_boundary: { acceptableGrades: ["적정", "○"] } };
+  const spec = specFromRow(stored);
+  for (const level of ["O", "미흡"]) {
+    const x = sample();
+    x.scales[0] = { ...x.scales[0], axes: stored.axes, spec };
+    x.rows[0].scale.riskLevel = level;
+    expect(applyRiskInput(spec, { riskLevel: level }, {}).errors, level).toEqual([]);
+    expect(evaluateQuality(x).some(f => f.ruleId === "RQ-R05"), level).toBe(false);
+  }
+  expect(withinBoundary(spec, { level: "O" })).toBe(false); // 경계는 사람이 정한다
+  expect(specFromRow({ ...stored, scale_key: "custom" }).axes).toEqual(stored.axes);
+  expect(stored.axes[0].values).not.toContain("미흡");
+  // 내장 값이 아닌 자체 축(예/아니오)은 넓히지 않아 O 는 여전히 RQ-R05
+  const own = { ...stored, axes: [{ key: "riskLevel", label: "결과", values: ["예", "아니오"] }] };
+  const x = sample();
+  x.scales[0] = { ...x.scales[0], axes: own.axes, spec: specFromRow(own) };
+  x.rows[0].scale.riskLevel = "O";
+  expect(evaluateQuality(x).some(f => f.ruleId === "RQ-R05")).toBe(true);
+  expect(() => specFromRow({ ...stored, acceptable_boundary: { acceptableGrades: {} } })).not.toThrow();
 });

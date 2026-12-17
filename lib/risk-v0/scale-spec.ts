@@ -55,14 +55,15 @@ export const BUILTIN_SPECS: Readonly<Record<ScaleId, ScaleSpec>> = {
   // KOSHA 체크리스트 양식: 적정(위험이 무시할 수준이거나 적절히 관리) · 보완(개선 필요 → 개선대책·완료일·담당자) · 해당없음. ○·X 표기도 받는다.
   // 「적합·부적합」 표기(천장크레인 견본 사례 C 등)도 같은 척도로 받는다 — 적합 = 적정, 부적합 = 보완 자리
   // 허용 경계는 참고 표시(허용 여부는 사람이 고른다)
+  // MOEL guide pp. 36–37: keep the original checklist notation.
   checklist_v1: {
     ...base,
     key: "checklist_v1",
-    name: "체크리스트(적정·보완·해당없음 / 적합·부적합 / ○·X)",
+    name: "체크리스트(적정·미흡 / O·X / 보완·해당없음 / 적합·부적합 / ○·X)",
     method: "체크리스트법",
     formula: null,
-    axes: [{ key: "riskLevel", label: "점검 결과", values: ["적정", "보완", "해당없음", "적합", "부적합", "○", "X", "개선 불필요", "개선 필요"] }],
-    acceptableBoundary: { acceptableGrades: ["적정", "적합", "○", "개선 불필요"], conditionalGrades: ["해당없음"] }
+    axes: [{ key: "riskLevel", label: "점검 결과", values: ["적정", "보완", "해당없음", "적합", "부적합", "○", "X", "O", "미흡", "개선 불필요", "개선 필요"] }],
+    acceptableBoundary: { acceptableGrades: ["적정", "적합", "○", "O", "개선 불필요"], conditionalGrades: ["해당없음"] }
   },
   // KRAS 3×3: 가능성 상(3)·중(2)·하(1) × 중대성 대(3)·중(2)·소(1). 1~2 낮음 · 3~4 보통 · 6~9 높음. 허용 경계는 사업장이 정한다
   kosha_3x3_v1: {
@@ -497,17 +498,27 @@ function axesFrom(raw: unknown): ScaleAxisSpec[] {
 
 export function specFromRow(row: ScaleRowLike): ScaleSpec {
   const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+  const axes = axesFrom(row.axes);
+  const boundary = isRecord(row.acceptable_boundary) ? (row.acceptable_boundary as ScaleSpec["acceptableBoundary"]) : null;
+  // 안내서 36~37쪽 — 이전 판 내장 체크리스트(값이 모두 내장 값)만 O·미흡 표기를 더 받는다.
+  // 허용 경계는 사람이 정한 것이라 넓히지 않는다(O 는 경계에 넣기 전까지 허용으로 보지 않는다)
+  if (row.scale_key === "checklist_v1") {
+    const level = axes.find(axis => axis.key === "riskLevel");
+    if (level && level.values.length > 0 && level.values.every(v => CHECKLIST_WORDS.has(String(v)))) {
+      level.values = [...new Set([...level.values, "O", "미흡"])];
+    }
+  }
   return {
     id: row.id,
     key: row.scale_key,
     name: row.name,
     method: row.method ?? "",
     formula: row.formula,
-    axes: axesFrom(row.axes),
+    axes,
     bands: Array.isArray(row.bands) ? (row.bands as ScaleBand[]) : [],
     matrix: isRecord(row.matrix) ? (row.matrix as Record<string, Record<string, string>>) : null,
     gradeLabels: row.grade_labels ?? [],
-    acceptableBoundary: isRecord(row.acceptable_boundary) ? (row.acceptable_boundary as ScaleSpec["acceptableBoundary"]) : null
+    acceptableBoundary: boundary
   };
 }
 
@@ -542,6 +553,9 @@ export function suggestScale(columns: readonly SuggestColumn[]): ScaleSuggestion
   const likelihood = of("likelihood", "residualLikelihood");
   const severity = of("severity", "residualSeverity");
   const level = of("riskLevel", "residualRiskLevel");
+  const checks = columns.filter(c => c.target === "check").map(c => c.header?.split(" / ").at(-1)?.trim() ?? "");
+  if (checks.length >= 2 && !likelihood.length && !severity.length && !level.length && checks.every(word => CHECKLIST_WORDS.has(word)))
+    return { id: "checklist_v1", reason: `점검 결과 열 ${checks.join("·")}` };
   if (likelihood.length + severity.length + level.length === 0) return { id: "direct_v1", reason: "위험성 칸(가능성·중대성·위험성)이 없는 서식" };
   const nums = (cols: SuggestColumn[]) => cols.flatMap((c) => c.samples).map((v) => (typeof v === "number" ? v : typeof v === "string" && /^\d+$/u.test(v.trim()) ? Number(v) : NaN)).filter((n) => Number.isInteger(n) && n > 0);
   if (likelihood.length && severity.length) {
