@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { BUILTIN_SPECS } from "@/lib/risk-v0/scale-spec";
 import { evaluateQuality, type QualityInput } from "@/lib/risk-v0/quality";
 import { parseParticipation } from "@/lib/risk-v0/legal-records";
+import { suggestTarget } from "@/lib/risk-v0/sheet-binding";
 
 function sample(): QualityInput {
   const spec = BUILTIN_SPECS.checklist_v1;
