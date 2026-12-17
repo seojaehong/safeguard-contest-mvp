@@ -239,7 +239,10 @@ export function planWriteback(input: {
     if (checks.length >= 2 && !targets.has("scale:riskLevel")) {
       const original = mergeCheckColumns(checks.map((c) => ({ label: checkLabel(c.header), raw: row.cells[c.col]?.raw ?? null })));
       const result = text(row.scale.riskLevel).trim();
-      if (result !== text(original).trim()) {
+      // 결과에 맞는 점검 열이 없으면(적정/미흡 열에 O·X 등) 기존 √ 를 지우지 않고 알린다(261217 재홍님 허가)
+      if (result && result !== text(original).trim() && !checks.some((c) => checkLabel(c.header) === result)) {
+        conflicts.push({ row: row.anchorRow, col: checks[0].col, reason: `결과 「${result}」에 맞는 점검 열이 없어 그대로 둠` });
+      } else if (result !== text(original).trim()) {
         const mark = checks.map((c) => row.cells[c.col]?.raw).find((raw) => isCheckMark(raw));
         for (const column of checks) {
           const before = row.cells[column.col] ?? { raw: null };
