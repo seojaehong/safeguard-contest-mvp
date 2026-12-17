@@ -170,6 +170,14 @@ function isoInstantToKstDate(text: string): string | null {
  * 'YYYY-MM-DD'·'YYYY.MM.DD'·'YYYY/M/D'·엔진 ISO('…T00:00:00.000Z') → 'YYYY-MM-DD'(KST). 그 밖은 null(날짜로 읽지 않는다).
  * 한 칸에 날짜가 여럿이면(대책마다 기한) 가장 이른 날짜 — 하나라도 지났으면 기한 경과(R08). 하나라도 날짜가 아니면 null
  */
+/** 연도 없는 월·일(「12. 15.」「12/15」) — 실제 있는 날짜일 때만(2/30·4/31 제외, 2/29 허용) */
+function isMonthDay(value: unknown): boolean {
+  const match = /^\s*(0?[1-9]|1[0-2])\s*[./]\s*(0?[1-9]|[12]\d|3[01])\.?\s*$/u.exec(String(value ?? ""));
+  if (!match) return false;
+  const [m, d] = [Number(match[1]), Number(match[2])];
+  return d <= new Date(Date.UTC(2024, m, 0)).getUTCDate();
+}
+
 export function parseLooseDate(value: unknown): string | null {
   // 날짜 끝과 다음 연도 사이의 「/」만 구분자로 본다(YYYY/M/D 안의 「/」는 그대로)
   const separator = /(?<=[\d.Z])\s*\/\s*(?=\d{4}[-./])|[\s,，、;]+/u;
@@ -448,18 +456,21 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
       add("RQ-R06", "warning", target, `${where}: 허용 불가 위험인데 감소대책이 개인보호구뿐이에요. 설비를 고치거나 작업 방법을 바꾸는 대책(공학적·관리적)이 있는지 확인 필요`, [B.order12], "controlMeasure");
     }
 
-    // MOEL guide pp. 53–55: a delay calls for interim protection, not a new confirmation gate.
-    // A month/day in the completion column is evidence of action, not a date to order against today.
-    const implemented = Boolean(parseLooseDate(row.fields.completedDate) || parseLooseDate(row.fields.verificationDate)
-      || /^\s*(?:0?[1-9]|1[0-2])\s*[./]\s*(?:0?[1-9]|[12]\d|3[01])\.?\s*$/u.test(row.fields.completedDate ?? ""));
+    // 안내서 53~55쪽 — 늦어지는 개선에는 잠정조치를, 이행 뒤에는 위험 감소 확인을 요구한다(경고만)
+    // 이행 증거 = 오늘까지의 완료일(연도 없는 월·일도 실제 있는 날짜면 인정) · 오늘까지이고 완료일보다 앞서지 않는 확인일
+    const completedOn = parseLooseDate(row.fields.completedDate);
+    const completed = (completedOn !== null && completedOn <= input.today) || isMonthDay(row.fields.completedDate);
+    const verifiedOn = parseLooseDate(row.fields.verificationDate);
+    const verified = verifiedOn !== null && verifiedOn <= input.today && (completedOn === null || completedOn <= verifiedOn);
+    const implemented = completed || verified;
     const pending = actions.length ? actions.some(a => !["effect_verified", "evidence_submitted"].includes(a.status)) : !implemented;
     if (row.acceptable === "unacceptable" && pending && blank(row.fields.interimMeasure)) {
-      add("RQ-R17", "warning", target, `${where}: 개선에 상당한 시간이 걸리면 잠정조치를 하고 작업 재개 전 노동자와 위험 감소 여부 확인 필요`, [], "interimMeasure");
+      add("RQ-R17", "warning", target, `${where}: 개선에 상당한 시간이 걸리면 잠정조치를 하고 작업 재개 전 근로자와 위험 감소 여부 확인 필요`, [], "interimMeasure");
     }
     const verify = actions.length ? actions.some(a => a.status === "evidence_submitted" || a.status === "redo")
-      : implemented && (!parseLooseDate(row.fields.verificationDate) || (!levelless && blank(row.scale.residualRiskLevel)));
-    const unchanged = !levelless && !blank(row.scale.residualRiskLevel) && String(row.scale.riskLevel) === String(row.scale.residualRiskLevel);
-    if (!noFurtherAction && (verify || (row.acceptable === "unacceptable" && unchanged && (implemented || actions.some(a => a.status === "effect_verified"))))) {
+      : implemented && (!verified || (!levelless && blank(row.scale.residualRiskLevel)));
+    const unchanged = !levelless && !blank(row.scale.residualRiskLevel) && String(row.scale.riskLevel).trim() === String(row.scale.residualRiskLevel).trim();
+    if (!noFurtherAction && (verify || (row.acceptable !== "acceptable" && unchanged && (implemented || actions.some(a => a.status === "effect_verified"))))) {
       add("RQ-R18", "warning", target, `${where}: 이행 후 위험이 허용 가능한 수준으로 줄었는지, 줄지 않았다면 추가 조치했는지 확인 필요`, [], "verificationDate");
     }
 

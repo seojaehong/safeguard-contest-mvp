@@ -131,8 +131,10 @@ const RULES: [RegExp, TargetKey][] = [
   [/^(적정|보완|해당없음|적합|부적합|양호|불량|미흡)$/u, "check"],
   [/(개선후|잔류|잔여).*(가능성|빈도)/u, "scale:residualLikelihood"],
   [/(개선후|잔류|잔여).*(중대성|강도|심각성|심각도)/u, "scale:residualSeverity"],
-  [/잠정조치|임시조치/u, "field:interimMeasure"],
-  [/확인일자|확인일/u, "field:verificationDate"],
+  // 안내서 53~55쪽 — 잠정조치 「내용」 열만. 잠정조치 담당자·예정일·완료일 열은 아래 담당자·기한·완료일 규칙으로 간다
+  [/^(?!.*(담당|책임|예정|기한|목표|완료|확인|일자|일$)).*(잠정|임시)조치/u, "field:interimMeasure"],
+  // 이행 후 위험 감소 확인 일자 — 점검·최초 확인일처럼 이행과 무관한 날짜는 받지 않는다
+  [/^확인일(자)?$|(이행|조치|감소|완료|효과).*확인.*일(자)?$/u, "field:verificationDate"],
   [/개선후|잔류위험|잔여위험/u, "scale:residualRiskLevel"],
   [/현재.*(조치|대책)|기존.*(조치|대책)/u, "field:currentControls"],
   [/감소대책|개선대책|개선방안|안전대책|추가조치|개선내용|^대책$/u, "field:controlMeasure"],

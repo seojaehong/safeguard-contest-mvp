@@ -213,6 +213,11 @@ function rawValuesOf(row: AssessmentRow): RawValues {
   return isRecord(row.raw_values) ? (row.raw_values as RawValues) : {};
 }
 
+function withoutImplementationDates(extra: RawValues["extra"]): Partial<Record<LedgerField, string>> {
+  const { completedDate: _c, verificationDate: _v, ...rest } = extra ?? {};
+  return rest;
+}
+
 export function fieldsOf(row: AssessmentRow): Partial<Record<LedgerField, string>> {
   const out: Partial<Record<LedgerField, string>> = { ...(rawValuesOf(row).extra ?? {}) };
   for (const [field, column] of Object.entries(DEDICATED)) out[field as LedgerField] = String(row[column as keyof AssessmentRow] ?? "");
@@ -831,7 +836,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
               anchor_sheet: null,
               anchor_row: null,
               anchor_cell: null,
-              raw_values: { extra: raw.extra ?? {}, scale: raw.scale ?? {}, ...(raw.ops ? { ops: raw.ops } : {}) } as unknown as Json,
+              // 이행 증거(완료일·확인일)는 그 회차의 것 — 새 회차로 넘기면 새 대책의 이행으로 잘못 읽힌다(안내서 53~55쪽 경고 해제)
+              raw_values: { extra: withoutImplementationDates(raw.extra), scale: raw.scale ?? {}, ...(raw.ops ? { ops: raw.ops } : {}) } as unknown as Json,
               display_order: r.display_order,
               location: r.location,
               process: r.process,
