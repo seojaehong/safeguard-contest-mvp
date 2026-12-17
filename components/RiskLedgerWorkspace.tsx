@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { CONTROL_STAGE_LABELS, type ControlStage, ACTION_STATUS_LABELS, type ActionStatus } from "@/lib/risk-v0/action-status";
-import { COURSE_LABEL, TBM_LOG_LABEL, PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS, isResultSharingMethod } from "@/lib/risk-v0/legal-records";
+import { COURSE_LABEL, recordProgress, TBM_LOG_LABEL, PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS, isResultSharingMethod } from "@/lib/risk-v0/legal-records";
 import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
 import { ASSESSMENT_TYPE_LABEL, ASSESSMENT_TYPES, buildResultCards, cycleLabelPlaceholder, cycleOptionText, DEFAULT_ASSESSMENT_TYPE, defaultCycleLabel, newCycleRequest, placeOf, readingChecks, remainingOf, resultSummary, TARGET_LABEL, usageWarningCount, type AssessmentType } from "@/lib/risk-v0/result-view";
 import { isNonRoutineTask, TARGET_KEYS, type TargetKey } from "@/lib/risk-v0/sheet-binding";
@@ -81,7 +81,7 @@ type BindingView = { sheet: string; columns: Column[]; rowClassification?: {
 } };
 type Quality = { policy: "reason" | "block"; summary: { required: number; warning: number }; findings: Finding[] };
 type ActionItem = { id: string; assessment_id: string; measure: string; control_stage: ControlStage | null; owner: string; due_on: string | null; status: ActionStatus; allowedNext: ActionStatus[]; events: unknown[] };
-type ParticipationItem = { id: string; stage: string; method: string; held_at: string; participant_count: number; participant_roles: string; note?: string };
+type ParticipationItem = { id: string; stage: string; method: string; held_at: string; participant_count: number; participant_roles: string; worker_rep_requested?: boolean | null; worker_rep_participated?: boolean | null; walkthrough_exception_reason?: string | null; note?: string };
 type TbmCard = Pick<ArtifactRow, "id" | "issued_at" | "edition">;
 type SharingItem = { id: string; timing: string; method: string; shared_at: string; audience: string; audience_count: number | null; method_detail?: string; note?: string; for_new_or_changed_workers: boolean; evidence_refs?: unknown[] };
 
@@ -400,6 +400,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     rowCount.current = data.assessments.length;
     setCycleScales(data.scales);
     setScaleOptions(options);
+    setCycles((all) => all.map((item) => item.id === data.cycle.id ? { ...item, ...data.cycle } : item));
     setRecordDraft({ conductedFrom: data.cycle.conducted_from ?? "", conductedTo: data.cycle.conducted_to ?? "", personInCharge: data.cycle.person_in_charge ?? "" });
     return data.assessments.length;
   }
@@ -408,6 +409,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     if (!scope || !cycleId) return;
     await run("record", async () => {
       const data = await call<{ cycle: Cycle }>("PATCH", `cycles/${cycleId}`, { ...scope, ...recordDraft });
+      setCycles((all) => all.map((item) => item.id === data.cycle.id ? { ...item, ...data.cycle } : item));
       setRecordDraft({ conductedFrom: data.cycle.conducted_from ?? "", conductedTo: data.cycle.conducted_to ?? "", personInCharge: data.cycle.person_in_charge ?? "" });
       setMessage({ tone: "ok", text: "실시 시기·담당자를 저장했습니다." });
       await refreshLifecycle();
@@ -1030,6 +1032,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   const isJournal = (item: SharingItem) => item.method === "periodic_meeting" && item.method_detail === TBM_LOG_LABEL;
   const shared = sharing.filter(item => isResultSharingMethod(item) || (item.method !== "safety_education" && !isJournal(item)));
   const done = [participation.length > 0, shared.some(item => item.timing === "after"), educated.length > 0];
+  const retention = recordProgress(cycle, participation, assessments, actions, kstToday());
   const required = quality?.summary.required ?? 0;
   const pendingRows = new Set(quality?.findings.filter(item => item.level === "required" && item.target.kind !== "cycle")
     .map(item => item.target.kind !== "cycle" ? item.target.assessmentId : "")).size;
@@ -1554,6 +1557,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                 <div>{["근로자 참여", "결과 공유", "교육"].map((name, i) => <span key={name} data-complete={done[i]}>{done[i] && <span aria-hidden="true">✓ </span>}{name}<small className={styles.srOnly}>{done[i] ? " 완료" : " 미완료"}</small></span>)}</div>
                 {/* 노동부 안내서(2026.12.) 61쪽 — 판정하지 않고 보존 항목 이름만 안내한다. */}
                 <p className={styles.muted}>평가 결과는 실시 시기·담당자, 참여 노동자·노동자대표, 유해·위험 요인, 위험성 수준 결정 결과, 개선대책 수립 내용·이행 결과를 남기고, 개선대책 수립을 마친 다음 날부터 3년 보존해요.</p>
+                <p aria-label="보존 항목 입력 확인">보존 항목 입력 확인 · {retention.filter(item => item.recorded).length}/5 — {retention.map(({ label, recorded }) => `${label} ${recorded ? "입력됨" : "확인 필요"}`).join(" · ")}. 입력된 칸만 봐요. 참여한 사람을 확인할 명단·서명부는 따로 보관해 주세요.</p>
               </section>
               <div className={styles.finishGrid}>
                 <section className={styles.finishPaper}>
@@ -1614,7 +1618,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                   <button type="button" onClick={addParticipation} aria-describedby="part-save-hint" disabled={!partDraft.heldAt || partDraft.participantCount === "" || Boolean(busy)}>참여 기록 추가</button>
                 </div>
                       <p id="part-save-hint">참여한 날과 인원을 적은 뒤 저장해 주세요. 저장할 때마다 참여 기록이 하나씩 추가돼요.</p>
-                      {participation.map(p => <p key={p.id}>{kstDate(p.held_at)} · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {p.participant_roles} {p.participant_count}명 {p.note}</p>)}
+                      {participation.map(p => <p key={p.id}>{kstDate(p.held_at)} · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {p.participant_roles} {p.participant_count}명 · 근로자대표 요구 {p.worker_rep_requested == null ? "미기재" : p.worker_rep_requested ? "있음" : "없음"}{p.worker_rep_requested ? ` · 참여 ${p.worker_rep_participated === true ? "확인" : p.worker_rep_participated === false ? "불참" : "미기재"}` : ""}{p.walkthrough_exception_reason ? ` · 순회 점검 못 한 사정: ${p.walkthrough_exception_reason}` : ""} {p.note}</p>)}
                     </details>
                   </article>
                   <article>

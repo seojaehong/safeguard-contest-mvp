@@ -532,5 +532,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "이행 완료일 이름표를 「조치 마친 날」로 바꿔 확정 화면 완료일 칸과 구분",
     "recordedAt": "2026-12-17"
+  },
+  {
+    "sourceIdentity": "415889658e08923566c4df7ad3182e1223d4462cc10a1f2b9f1b013172bf9332",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "확정 화면에 보존 항목 입력 확인 한 줄과 참여 목록 근로자대표 요구·참여 표시 추가(안내서 ⑥)",
+    "recordedAt": "2026-12-17"
   }
 ]

@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import { applyRiskInput, BUILTIN_SPECS, specFromRow, suggestScale, withinBoundary } from "@/lib/risk-v0/scale-spec";
 import { evaluateQuality, type QualityInput } from "@/lib/risk-v0/quality";
-import { parseParticipation } from "@/lib/risk-v0/legal-records";
+import { parseParticipation, recordProgress } from "@/lib/risk-v0/legal-records";
+import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
 import { suggestTarget } from "@/lib/risk-v0/sheet-binding";
 
 function sample(): QualityInput {
@@ -158,4 +159,29 @@ it("안내서 36~37쪽 이전 회차 내장 체크리스트는 O·미흡 값을 
   x.rows[0].scale.riskLevel = "O";
   expect(evaluateQuality(x).some(f => f.ruleId === "RQ-R05")).toBe(true);
   expect(() => specFromRow({ ...stored, acceptable_boundary: { acceptableGrades: {} } })).not.toThrow();
+});
+
+it("안내서 61쪽 보존 항목 다섯은 빈 값·0명·일부 단계·대표 미확인·미래 완료일로 채워지지 않는다", () => {
+  const [row] = sample().rows;
+  const people = PARTICIPATION_STAGES.map(({ key }) => ({ stage: key, participant_count: 1, participant_roles: "조립반",
+    held_at: "2027-03-01", worker_rep_requested: false as boolean | null, worker_rep_participated: null as boolean | null }));
+  const cycle = { conducted_from: "2027-03-01", person_in_charge: "관리자" };
+  const today = "2027-04-10";
+  const progress = () => recordProgress(cycle, people, [row], [], today).map((item) => item.recorded);
+  expect(recordProgress(null, [], [], [], today).map((item) => item.recorded)).toEqual(Array(5).fill(false));
+  expect(progress()).toEqual([true, true, true, true, false]);
+  row.fields.completedDate = "2027-04-30"; // 미래 완료일은 이행 결과가 아니다
+  expect(progress()[4]).toBe(false);
+  row.fields.completedDate = "2027-03-02";
+  expect(progress()).toEqual(Array(5).fill(true));
+  people[0].worker_rep_requested = true; // 요구했는데 참여 미확인
+  expect(progress()[1]).toBe(false);
+  people[0].worker_rep_participated = true;
+  expect(progress()[1]).toBe(true);
+  people[0].participant_count = 0;
+  row.fields.hazard = " ";
+  row.scale.riskLevel = "";
+  cycle.person_in_charge = " ";
+  expect(progress()).toEqual([false, false, false, false, true]);
+  expect(recordProgress(cycle, people, [row], [{ assessment_id: "a", measure: "차단", status: "in_progress" }], today)[4].recorded).toBe(false);
 });
