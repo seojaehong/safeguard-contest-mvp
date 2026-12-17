@@ -61,6 +61,8 @@ export type QualityRowInput = {
   needsFieldCheck?: boolean | "situation";
   /** 처음 만든 평가표에 넣은 추천값(raw_values.origin.recommended) — 지금 값과 같으면 사람 확인 전 */
   recommended?: { riskLevel: XlsxRaw; acceptable: "acceptable" | "unacceptable" } | null;
+  /** 핵심요인 기술법(OPS) 원값 — 추가 개선 필요 여부(보존 항목 「위험성 결정 결과」 확인용) */
+  ops?: { needsImprovement?: "yes" | "no" | null };
 };
 export type QualityActionInput = {
   id: string;
@@ -317,6 +319,57 @@ function acceptedCeiling(spec: ScaleSpec, rows: QualityRowInput[]): number | nul
 
 const DONE_STATUS = new Set(["effect_verified"]);
 
+/** 안내서 53~55쪽 이행 증거 — 오늘까지의 완료일(연도 없는 월·일도 실제 있는 날짜면 인정) · 오늘까지이고 완료일보다 앞서지 않는 확인일 */
+export function implementationEvidence(fields: QualityRowInput["fields"], today: string): { completed: boolean; verified: boolean; implemented: boolean } {
+  const completedOn = parseLooseDate(fields.completedDate);
+  const completed = (completedOn !== null && completedOn <= today) || isMonthDay(fields.completedDate);
+  const verifiedOn = parseLooseDate(fields.verificationDate);
+  const verified = verifiedOn !== null && verifiedOn <= today && (completedOn === null || completedOn <= verifiedOn);
+  return { completed, verified, implemented: completed || verified };
+}
+
+/**
+ * OPS ②-2 「추가 조치 없음」·「현재 조치 유지」는 결정 기록이다 — 감소대책 담당·기한 누락으로 보지 않는다.
+ * 등급 있는 척도는 허용으로 표시된 행, 또는 허용 여부가 미정이지만 현재 위험성이 척도 허용 경계 안인 행만.
+ * 미정·조건부·불가인 고위험 행이 「현 수준 유지」만 적었으면 그대로 누락으로 본다(검수 261128 2번)
+ */
+function isNoFurtherAction(row: QualityRowInput, scale: QualityScaleInput | undefined, actions: readonly QualityActionInput[]): boolean {
+  const levelless = shapeOfInput(scale) === "none";
+  const decidedNoAction =
+    levelless || row.acceptable === "acceptable" || (row.acceptable === "unknown" && scale !== undefined && withinBoundary(specOfInput(scale), { likelihood: row.scale.likelihood, severity: row.scale.severity, level: row.scale.riskLevel }) === true);
+  return decidedNoAction && actions.length === 0 && NO_FURTHER_ACTION.test(row.fields.controlMeasure ?? "");
+}
+
+/**
+ * 노동부 안내서(2026.12.) 61쪽 — 평가 결과로 남길 다섯 항목이 저장된 칸으로 채워졌는지.
+ * 품질 점검과 같은 입력·같은 판정(현재 척도·허용 경계·이행 날짜)을 쓴다. 명단·서명부 같은 사람 확인은 하지 않는다.
+ */
+export function retentionProgress(input: QualityInput): { label: string; recorded: boolean }[] {
+  const scaleById = new Map(input.scales.map((s) => [s.id, s]));
+  const actionsByRow = new Map<string, QualityActionInput[]>();
+  for (const a of input.actions) actionsByRow.set(a.assessmentId, [...(actionsByRow.get(a.assessmentId) ?? []), a]);
+  const people = input.participation.filter((p) => (p.participantCount ?? 0) > 0);
+  // 대표 요구 여부는 0명 기록까지 본다(RQ-P04·P05 와 같은 기록 집합)
+  const represented = input.participation.some((p) => typeof p.workerRepRequested === "boolean")
+    && !input.participation.some((p) => p.workerRepRequested && p.workerRepParticipated !== true);
+  const rows = input.rows;
+  const every = (predicate: (row: QualityRowInput) => boolean) => rows.length > 0 && rows.every(predicate);
+  const scaleOf = (row: QualityRowInput) => (row.scaleId ? scaleById.get(row.scaleId) : undefined);
+  return [
+    { label: "실시 시기·담당자", recorded: !blank(input.cycle.conductedFrom) && !blank(input.cycle.personInCharge) },
+    { label: "참여 근로자·근로자대표", recorded: represented && PARTICIPATION_STAGES.every((s) => people.some((p) => p.stage === s.key)) },
+    { label: "유해·위험 요인", recorded: every((r) => !blank(r.fields.hazard)) },
+    // 지금 척도 기준 — OPS(수준 칸 없음)면 추가 개선 필요 여부, 등급 있는 척도면 위험성 수준
+    { label: "위험성 수준 결정 결과", recorded: every((r) => shapeOfInput(scaleOf(r)) === "none" ? Boolean(r.ops?.needsImprovement) : !blank(r.scale.riskLevel)) },
+    { label: "개선대책 수립 내용·이행 결과", recorded: every((r) => {
+      const actions = actionsByRow.get(r.id) ?? [];
+      if (actions.length) return actions.every((a) => !blank(a.measure) && ["evidence_submitted", "effect_verified"].includes(a.status));
+      if (blank(r.fields.controlMeasure)) return false;
+      return isNoFurtherAction(r, scaleOf(r), actions) || implementationEvidence(r.fields, input.today).implemented;
+    }) }
+  ];
+}
+
 export function evaluateQuality(input: QualityInput): QualityFinding[] {
   const findings: QualityFinding[] = [];
   const add = (ruleId: QualityRuleId, level: QualityLevel, target: QualityTarget, message: string, basis: QualityBasis[] = [], field?: LedgerField | ScaleAxis) =>
@@ -398,9 +451,7 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     // OPS ②-2 「추가 조치 없음」·「현재 조치 유지」는 결정 기록이다 — 감소대책 담당·기한 누락으로 보지 않는다.
     // 등급 있는 척도는 허용으로 표시된 행, 또는 허용 여부가 미정이지만 현재 위험성이 척도 허용 경계 안인 행만.
     // 미정·조건부·불가인 고위험 행이 「현 수준 유지」만 적었으면 그대로 누락으로 본다(검수 261128 2번)
-    const decidedNoAction =
-      levelless || row.acceptable === "acceptable" || (row.acceptable === "unknown" && scale !== undefined && withinBoundary(specOfInput(scale), { likelihood: row.scale.likelihood, severity: row.scale.severity, level: row.scale.riskLevel }) === true);
-    const noFurtherAction = decidedNoAction && actions.length === 0 && NO_FURTHER_ACTION.test(row.fields.controlMeasure ?? "");
+    const noFurtherAction = isNoFurtherAction(row, scale, actions);
     if (hasMeasure && !noFurtherAction) {
       const ownerKnown = !blank(row.fields.owner) || (actions.length > 0 && actions.every((a) => !blank(a.owner)));
       const dueKnown = !blank(row.fields.due) || (actions.length > 0 && actions.every((a) => !blank(a.dueOn)));
@@ -459,11 +510,7 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
 
     // 안내서 53~55쪽 — 늦어지는 개선에는 잠정조치를, 이행 뒤에는 위험 감소 확인을 요구한다(경고만)
     // 이행 증거 = 오늘까지의 완료일(연도 없는 월·일도 실제 있는 날짜면 인정) · 오늘까지이고 완료일보다 앞서지 않는 확인일
-    const completedOn = parseLooseDate(row.fields.completedDate);
-    const completed = (completedOn !== null && completedOn <= input.today) || isMonthDay(row.fields.completedDate);
-    const verifiedOn = parseLooseDate(row.fields.verificationDate);
-    const verified = verifiedOn !== null && verifiedOn <= input.today && (completedOn === null || completedOn <= verifiedOn);
-    const implemented = completed || verified;
+    const { verified, implemented } = implementationEvidence(row.fields, input.today);
     const pending = actions.length ? actions.some(a => !["effect_verified", "evidence_submitted"].includes(a.status)) : !implemented;
     if (row.acceptable === "unacceptable" && pending && blank(row.fields.interimMeasure)) {
       add("RQ-R17", "warning", target, `${where}: 개선에 상당한 시간이 걸리면 잠정조치를 하고 작업 재개 전 근로자와 위험 감소 여부 확인 필요`, [], "interimMeasure");

@@ -47,7 +47,7 @@ import {
   type SheetBinding,
   type TargetKey
 } from "@/lib/risk-v0/sheet-binding";
-import { DEFAULT_QUALITY_POLICY, evaluateQuality, qualityGate, summarize, type QualityFinding, type QualityPolicy } from "@/lib/risk-v0/quality";
+import { DEFAULT_QUALITY_POLICY, evaluateQuality, qualityGate, retentionProgress, summarize, type QualityFinding, type QualityInput, type QualityPolicy } from "@/lib/risk-v0/quality";
 import type { ContentPreviousRow, ContentReference } from "@/lib/risk-v0/quality-content";
 import { toExtractResult } from "@/lib/risk-v0/extract-mapping";
 import { findRecordTraces, type RecordTrace } from "@/lib/risk-v0/trial-records";
@@ -347,6 +347,10 @@ export function createLedgerService(deps: LedgerServiceDeps) {
 
   /** 회차 원장 전체로 품질 점검(FR-12). 확정 때도 서버가 다시 계산한다(브라우저 결과를 믿지 않는다). */
   async function runQuality(scope: Scope, cycle: CycleRow, codes: ContentCodes = {}): Promise<QualityFinding[]> {
+    return evaluateQuality(await qualityInput(scope, cycle, codes));
+  }
+
+  async function qualityInput(scope: Scope, cycle: CycleRow, codes: ContentCodes = {}): Promise<QualityInput> {
     const [rows, scales, actions, participation, sharing, previous, reference] = await Promise.all([
       store.listAssessments(scope, cycle.id),
       store.listScales(scope, cycle.id),
@@ -363,22 +367,22 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         : Promise.resolve(null)
     ]);
     const previousRows = new Map<string, ContentPreviousRow>(previous.filter((r) => r.hazard_id).map((r) => [r.hazard_id!, { fields: fieldsOf(r), scale: rawValuesOf(r).scale ?? {} }]));
-    return evaluateQuality({
+    return {
       checkTaskClassification: true,
       cycle: { conductedFrom: cycle.conducted_from, personInCharge: cycle.person_in_charge },
       scales: scales.map((s) => ({ id: s.id, formula: s.formula, axes: s.axes, scaleKey: s.scale_key, spec: specFromRow(s) })),
       rows: rows.map(r => {
-        const { origin, scale } = rawValuesOf(r);
+        const { origin, scale, ops } = rawValuesOf(r);
         return { id: r.id, hazardId: r.hazard_id, anchorRow: r.anchor_row, scaleId: r.scale_id, acceptable: r.acceptable,
           fields: fieldsOf(r), scale: scale ?? {}, needsFieldCheck: origin?.fieldCheck && origin.presence === "yes" ? "situation" : origin?.presence === "unknown",
-          recommended: origin?.recommended ?? null };
+          recommended: origin?.recommended ?? null, ops: ops ? { needsImprovement: ops.needsImprovement ?? null } : undefined };
       }),
       actions: actions.map((a) => ({ id: a.id, assessmentId: a.assessment_id, measure: a.measure, controlStage: a.control_stage, owner: a.owner, dueOn: a.due_on, status: a.status })),
       participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested, workerRepParticipated: p.worker_rep_participated, participantCount: p.participant_count })),
       sharing: sharing.map((s) => ({ timing: s.timing, resultSharingMethod: isResultSharingMethod(s), forNewOrChangedWorkers: s.for_new_or_changed_workers })),
       today: today(),
       content: { reference, previousRows }
-    });
+    };
   }
 
   function workspaceWriter() {
@@ -865,8 +869,9 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     async quality(userId: string, scope: Scope, cycleId: string, codes: ContentCodes = {}) {
       await guard(userId, scope);
       const cycle = await cycleIn(scope, cycleId);
-      const findings = await runQuality(scope, cycle, codes);
-      return { policy: qualityPolicy, summary: summarize(findings), findings };
+      const input = await qualityInput(scope, cycle, codes);
+      const findings = evaluateQuality(input);
+      return { policy: qualityPolicy, summary: summarize(findings), findings, retention: retentionProgress(input) };
     },
 
     /** 척도 고르기 목록 — 내장 6종 · 이 조직에 등록된 자체 척도(scale_key 로 하나씩) · 이 회차 척도 · 제안값(행에 가장 많이 걸린 척도) */
