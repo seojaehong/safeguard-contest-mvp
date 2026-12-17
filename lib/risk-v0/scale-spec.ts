@@ -499,14 +499,12 @@ function axesFrom(raw: unknown): ScaleAxisSpec[] {
 export function specFromRow(row: ScaleRowLike): ScaleSpec {
   const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
   const axes = axesFrom(row.axes);
-  let boundary = isRecord(row.acceptable_boundary) ? (row.acceptable_boundary as ScaleSpec["acceptableBoundary"]) : null;
-  // MOEL guide pp. 36–37: extend older built-in axes in memory. Respect edited boundaries.
+  const boundary = isRecord(row.acceptable_boundary) ? (row.acceptable_boundary as ScaleSpec["acceptableBoundary"]) : null;
+  // 안내서 36~37쪽 — 이전 판 내장 체크리스트(값이 모두 내장 값)만 O·미흡 표기를 더 받는다.
+  // 허용 경계는 사람이 정한 것이라 넓히지 않는다(O 는 경계에 넣기 전까지 허용으로 보지 않는다)
   if (row.scale_key === "checklist_v1") {
     const level = axes.find(axis => axis.key === "riskLevel");
-    if (level) {
-      if (!level.values.includes("O") && boundary?.acceptableGrades?.includes("○") && !boundary.conditionalGrades?.includes("O")) {
-        boundary = { ...boundary, acceptableGrades: [...new Set([...boundary.acceptableGrades, "O"])] };
-      }
+    if (level && level.values.length > 0 && level.values.every(v => CHECKLIST_WORDS.has(String(v)))) {
       level.values = [...new Set([...level.values, "O", "미흡"])];
     }
   }

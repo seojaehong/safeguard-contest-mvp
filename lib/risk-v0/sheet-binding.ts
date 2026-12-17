@@ -129,8 +129,9 @@ const RULES: [RegExp, TargetKey][] = [
   [/(개선후|잔류|잔여|재평가).*(가능|빈도).?(중대|강도|심각)/u, "scale:residualRiskLevel"],
   [/(가능|빈도).?(중대|강도|심각)/u, "scale:riskLevel"],
   // MOEL guide pp. 36–37: single result or a pair of marked columns.
-  [/^(조치여부|위험성확인결과)$/u, "scale:riskLevel"],
-  [/^(O|X|적정|보완|해당없음|적합|부적합|양호|불량|미흡)$/u, "check"],
+  // 「조치 여부」(예/아니오 완료 여부와 혼동)·단독 O·X 머리글(좌표 X 등)은 묶지 않는다
+  [/^위험성확인결과$/u, "scale:riskLevel"],
+  [/^(적정|보완|해당없음|적합|부적합|양호|불량|미흡)$/u, "check"],
   [/(개선후|잔류|잔여).*(가능성|빈도)/u, "scale:residualLikelihood"],
   [/(개선후|잔류|잔여).*(중대성|강도|심각성|심각도)/u, "scale:residualSeverity"],
   // 안내서 53~55쪽 — 잠정조치 「내용」 열만. 잠정조치 담당자·예정일·완료일 열은 아래 담당자·기한·완료일 규칙으로 간다
