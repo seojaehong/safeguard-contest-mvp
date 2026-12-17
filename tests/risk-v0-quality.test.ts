@@ -29,7 +29,7 @@ function clean(): QualityInput {
         anchorRow: 6,
         scaleId: "s1",
         acceptable: "unacceptable",
-        fields: { hazard: "합성 위험요인", controlMeasure: "합성 대책", owner: "합성 담당", due: "2026-12-31" },
+        fields: { hazard: "합성 위험요인", controlMeasure: "합성 대책", owner: "합성 담당", interimMeasure: "출입 통제", due: "2026-12-31" },
         scale: { likelihood: 3, severity: 2, riskLevel: 6, residualLikelihood: 1, residualSeverity: 2, residualRiskLevel: 2 }
       },
       { id: "r2", hazardId: null, anchorRow: 7, scaleId: "s1", acceptable: "acceptable", fields: { hazard: "합성 위험요인 2" }, scale: { likelihood: 1, severity: 2, riskLevel: 2 } }
@@ -80,7 +80,7 @@ function useContent(x: QualityInput) {
     anchorRow: 10 + i,
     scaleId: "s5",
     acceptable: "unacceptable" as const,
-    fields: { hazard, accidentType, controlMeasure, owner: "합성 담당", due: "2026-12-31" },
+    fields: { hazard, accidentType, controlMeasure, owner: "합성 담당", interimMeasure: "출입 통제", due: "2026-12-31" },
     scale: { likelihood: l, severity: s, riskLevel: l * s, residualLikelihood: 1, residualSeverity: rs, residualRiskLevel: rs }
   }));
   x.content = {
@@ -142,6 +142,9 @@ const POSITIVE: Record<QualityRuleId, (x: QualityInput) => void> = {
   "RQ-R13": (x) => void Object.assign(x.rows[0].scale, { residualLikelihood: 2, residualSeverity: 2, residualRiskLevel: 4 }),
   "RQ-R14": (x) => void (x.rows[0].needsFieldCheck = true),
   // 261201 — 처음 만든 평가표의 추천값을 사람이 아직 확인하지 않음(위험성·허용 여부가 추천값 그대로)
+  // MOEL guide pp. 53–55
+  "RQ-R17": x => void delete x.rows[0].fields.interimMeasure,
+  "RQ-R18": x => void (x.actions[0].status = "evidence_submitted"),
   "RQ-R16": (x) => void (x.rows[0].recommended = { riskLevel: 6, acceptable: "unacceptable" }),
   "RQ-Q01": (x) => {
     useContent(x);
@@ -570,7 +573,7 @@ describe("RQ-R13 개선 후 위험성이 여전히 허용 기준 밖(교차시�
       anchorRow: no + 1,
       scaleId: scale.id,
       acceptable,
-      fields: { hazard: `합성 위험요인 ${no}`, controlMeasure: acceptable === "acceptable" ? "현 수준 유지 (허용 가능)" : "합성 공학적 대책", owner: "합성 담당", due: "2026-12-31" },
+      fields: { hazard: `합성 위험요인 ${no}`, controlMeasure: acceptable === "acceptable" ? "현 수준 유지 (허용 가능)" : "합성 공학적 대책", owner: "합성 담당", interimMeasure: "출입 통제", due: "2026-12-31" },
       scale: { likelihood: l, severity: s, riskLevel: l * s, ...(rl ? { residualLikelihood: rl, residualSeverity: rs, residualRiskLevel: rl * (rs ?? 0) } : {}) }
     }));
     return input;

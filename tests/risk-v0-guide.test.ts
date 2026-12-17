@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { BUILTIN_SPECS } from "@/lib/risk-v0/scale-spec";
 import { evaluateQuality, type QualityInput } from "@/lib/risk-v0/quality";
 import { parseParticipation } from "@/lib/risk-v0/legal-records";
+import { suggestTarget } from "@/lib/risk-v0/sheet-binding";
 
 function sample(): QualityInput {
   const spec = BUILTIN_SPECS.checklist_v1;
@@ -9,7 +10,7 @@ function sample(): QualityInput {
     today: "2027-04-10", cycle: { conductedFrom: "2027-04-01", personInCharge: "관리자" },
     scales: [{ id: "s", axes: spec.axes, formula: null, scaleKey: "checklist_v1", spec }],
     rows: [{ id: "a", hazardId: null, anchorRow: null, scaleId: "s", acceptable: "unacceptable",
-      fields: { hazard: "접촉", controlMeasure: "칸막이" }, scale: { riskLevel: "미흡" } }],
+      fields: { hazard: "접촉", controlMeasure: "칸막이" }, scale: { riskLevel: "보완" } }],
     actions: [], sharing: [], participation: []
   };
 }
@@ -42,4 +43,70 @@ it("요구 여부 미기재(P04)와 요구 후 미확인(P05)은 같은 기록 �
   expect(ids).toContain("RQ-P05");
   expect(ids).not.toContain("RQ-P04");
   expect(parseParticipation({ stage: "risk_determination", method: "survey", heldAt: x.today, participantCount: 2, consultation: { a: 1 } })).toHaveProperty("errors");
+});
+
+it("안내서 53~55쪽 잠정조치 및 이행 후 감소 확인은 경고만 발생", () => {
+  const x = sample();
+  const checks = () => evaluateQuality(x).filter(f => ["RQ-R17", "RQ-R18"].includes(f.ruleId)).map(f => [f.ruleId, f.level]);
+  expect(checks()).toEqual([["RQ-R17", "warning"]]);
+  const row = x.rows[0];
+  row.fields.interimMeasure = "출입 통제";
+  expect(checks()).toEqual([]);
+  row.fields.completedDate = x.today;
+  expect(checks()).toEqual([["RQ-R18", "warning"]]);
+  row.fields.verificationDate = x.today;
+  row.scale.residualRiskLevel = "적정";
+  expect(checks()).toEqual([]);
+  row.scale.residualRiskLevel = "보완 ";
+  expect(checks()).toEqual([["RQ-R18", "warning"]]);
+  x.actions.push({ id: "z", assessmentId: "a", status: "evidence_submitted", measure: "차단", controlStage: null, owner: "현장", dueOn: null });
+  expect(checks()).toEqual([["RQ-R18", "warning"]]);
+  x.actions[0].status = "effect_verified";
+  row.scale.residualRiskLevel = "적정";
+  expect(checks()).toEqual([]);
+  expect(suggestTarget("잠정조치")).toBe("field:interimMeasure");
+  expect(suggestTarget("이행 확인 / 확인 일자")).toBe("field:verificationDate");
+});
+
+it("안내서 53~55쪽 표본은 등록된 체크리스트 값만 쓴다(RQ-R05 없음)", () => {
+  const x = sample();
+  x.rows[0].scale.residualRiskLevel = "적정";
+  expect(evaluateQuality(x).some(f => f.ruleId === "RQ-R05")).toBe(false);
+});
+
+it("안내서 53~55쪽 미래·역순 날짜는 이행 증거가 아니다", () => {
+  const checks = (completedDate: string, verificationDate: string) => {
+    const x = sample();
+    Object.assign(x.rows[0].fields, { completedDate, verificationDate });
+    x.rows[0].scale.residualRiskLevel = "적정";
+    return evaluateQuality(x).filter(f => ["RQ-R17", "RQ-R18"].includes(f.ruleId)).map(f => f.ruleId);
+  };
+  expect(checks("2027-04-05", "2027-04-01")).toEqual(["RQ-R18"]); // 확인일이 완료일보다 앞섬
+  expect(checks("2027-04-05", "2027-04-30")).toEqual(["RQ-R18"]); // 확인일이 오늘 뒤
+  expect(checks("", "2029-12-17")).toEqual(["RQ-R17"]); // 미래 확인일만
+  expect(checks("2027-04-30", "")).toEqual(["RQ-R17"]); // 미래 완료일만 — 아직 이행 전
+  expect(checks("2027-04-05", "2027-04-06")).toEqual([]);
+  expect(checks("2/30", "")).toEqual(["RQ-R17"]); // 없는 날짜
+  expect(checks("4. 30.", "")).toEqual(["RQ-R18"]);
+});
+
+it("안내서 53~55쪽 개선 전후가 같으면 허용 여부 미정·조건부여도 감소 확인 경고", () => {
+  for (const acceptable of ["unknown", "conditional", "acceptable"] as const) {
+    const x = sample();
+    Object.assign(x.rows[0], { acceptable });
+    Object.assign(x.rows[0].fields, { completedDate: "2027-04-05", verificationDate: "2027-04-06" });
+    x.rows[0].scale.residualRiskLevel = " 보완";
+    const r18 = evaluateQuality(x).some(f => f.ruleId === "RQ-R18");
+    expect(r18, acceptable).toBe(acceptable !== "acceptable");
+  }
+});
+
+it("안내서 53~55쪽 머리글: 잠정조치 내용만 잠정조치 칸, 점검 확인일은 이행 확인일이 아니다", () => {
+  expect(suggestTarget("잠정조치 담당자")).toBe("field:owner");
+  expect(suggestTarget("임시조치 예정일")).toBe("field:due");
+  expect(suggestTarget("잠정조치 완료일")).toBe("field:completedDate");
+  expect(suggestTarget("점검 확인일")).toBe("unbound");
+  expect(suggestTarget("최초 확인일")).toBe("unbound");
+  expect(suggestTarget("개선후 확인일")).toBe("scale:residualRiskLevel");
+  expect(suggestTarget("위험 감소 확인일")).toBe("field:verificationDate");
 });

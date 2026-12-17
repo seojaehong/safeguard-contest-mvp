@@ -520,5 +520,17 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "안내서 ③ 근로자대표 용어 통일",
     "recordedAt": "2026-12-16"
+  },
+  {
+    "sourceIdentity": "d8999b33abc97d245b4cac5eaf7abed6a094ae32c409fed6735d9c529fd2b65b",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "위험 행 편집기에 잠정조치·이행 완료일·위험 감소 확인일 입력 3칸 추가(안내서 ④)",
+    "recordedAt": "2026-12-17"
+  },
+  {
+    "sourceIdentity": "64e1f199465ad04e979812cf559271240483abc9ff229f28c8e40096e889aa6a",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "이행 완료일 이름표를 「조치 마친 날」로 바꿔 확정 화면 완료일 칸과 구분",
+    "recordedAt": "2026-12-17"
   }
 ]

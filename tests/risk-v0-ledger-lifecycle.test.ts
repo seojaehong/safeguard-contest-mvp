@@ -104,6 +104,22 @@ async function confirmedCycleWithRows(ctx: Ctx, label = "2026 정기") {
 }
 
 describe("회차 이월(FR-04·FR-10)", () => {
+  it("안내서 53~55쪽 이월: 전 회차 완료일·확인일은 넘기지 않고 잠정조치는 넘긴다", async () => {
+    const ctx = setup();
+    const c1 = await newCycle(ctx, "2026 정기");
+    await addRow(ctx, c1, { hazard: "합성 위험요인 1", controlMeasure: "합성 덮개", interimMeasure: "합성 출입 통제", completedDate: "2026-11-20", verificationDate: "2026-11-21" }, { riskLevel: 6 });
+    expect((await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId: c1, measuresCompletedOn: "2026-11-23", confirmedByName: "합성 확정자", overrideReason: "합성: 시험용 사유" })).status).toBe(200);
+    const c2 = await newCycle(ctx, "2026 수시", { assessmentType: "ad_hoc", previousCycleId: c1 });
+    expect((await ctx.api(USER_A, "POST", "carryover", { ...A, cycleId: c2 })).status).toBe(201);
+    const extra = (r: { raw_values: unknown }) => (r.raw_values as { extra?: Record<string, string> }).extra ?? {};
+    const src = extra(ctx.ledger.tables.assessments.find((a) => a.cycle_id === c1)!);
+    const dst = extra(ctx.ledger.tables.assessments.find((a) => a.cycle_id === c2)!);
+    expect(src).toMatchObject({ completedDate: "2026-11-20", verificationDate: "2026-11-21" });
+    expect(dst.completedDate).toBeUndefined();
+    expect(dst.verificationDate).toBeUndefined();
+    expect(dst).toMatchObject({ controlMeasure: "합성 덮개", interimMeasure: "합성 출입 통제" });
+  });
+
   it("전 확정 회차 → 새 수시 회차: 위험요인 id 유지·출처 기록·전 회차 그대로·재시도는 건너뜀", async () => {
     const ctx = setup();
     const c1 = await confirmedCycleWithRows(ctx);
