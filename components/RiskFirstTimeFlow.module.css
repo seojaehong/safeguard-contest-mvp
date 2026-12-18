@@ -392,3 +392,15 @@
 .checkSummary > span {
   display: inline-block;
 }
+
+/* 좁은 화면(390px)에서 사진 카드가 몇 픽셀 넘치지 않도록 줄어들 수 있게 한다 */
+.proposalCard, .proposalRow, .photoGrid {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.photoGrid img {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}

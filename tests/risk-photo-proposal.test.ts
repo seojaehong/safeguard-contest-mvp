@@ -124,7 +124,14 @@ describe("photo proposals", { timeout: 30000 }, () => {
     expect(await first.getByText("현장 확인").isVisible()).toBe(false);
     await first.getByText("근거 보기").click();
     expect(await first.getByText("작업대 점검").isVisible()).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    const overflow = await page.evaluate(() => ({
+      width: document.documentElement.scrollWidth,
+      wide: Array.from(document.querySelectorAll("body *"))
+        .filter(el => el.getBoundingClientRect().right > 390)
+        .slice(0, 5)
+        .map(el => `${el.tagName}.${el.className} ${Math.round(el.getBoundingClientRect().right)}`),
+    }));
+    expect(overflow.width, overflow.wide.join(" | ")).toBeLessThanOrEqual(390);
     const url = await card().locator("img").first().getAttribute("src");
     expect(url).toMatch(/^blob:/);
     await choose();
