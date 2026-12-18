@@ -1846,7 +1846,7 @@ export function SafeGuardCommandCenter({
       <header className="command-topbar workspace-command-topbar">
         <Link href="/" className="brand-lockup safeclaw-lockup" aria-label="SafeClaw 홈으로 이동">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/ClawMark.svg" alt="" className="brand-mark" width={32} height={32} />
+          <img src="/brand/ClawMark.svg?v=20261218" alt="" className="brand-mark" width={32} height={32} />
           <span>
             <strong>SafeClaw</strong>
             <small>현장 안전 문서팩</small>

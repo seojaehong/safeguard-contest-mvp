@@ -12,7 +12,7 @@ export function LaunchHeader({ assessmentHref = LAUNCH_HOME }: { assessmentHref?
       <div className="landing-container header-inner">
         <Link prefetch={false} className="brand-link" href="/" aria-label="SafeClaw 홈">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="brand-wordmark" src="/brand/Wordmark.svg" alt="safeclaw" width={129} height={42} />
+          <img className="brand-wordmark" src="/brand/Wordmark.svg?v=20261218" alt="safeclaw" width={129} height={42} />
         </Link>
         <nav className="site-nav" aria-label="SafeClaw 메뉴">
           <Link prefetch={false} className="nav-link" href={assessmentHref}>위험성평가표</Link>
@@ -31,7 +31,7 @@ export function LaunchFooter({ assessmentHref = LAUNCH_HOME }: { assessmentHref?
         <div className="footer-top">
           <div className="footer-brand">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="footer-wordmark" src="/brand/Wordmark.svg" alt="safeclaw" width={110} height={36} />
+            <img className="footer-wordmark" src="/brand/Wordmark.svg?v=20261218" alt="safeclaw" width={110} height={36} />
             <p className="footer-tagline">사업장에서 함께 만드는 위험성평가표</p>
           </div>
           <nav className="footer-nav" aria-label="푸터 메뉴">

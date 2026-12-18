@@ -574,5 +574,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "로그인 방법 표시를 최근 연결 계정 기준으로 고치고, 소셜 로그인 만료 시 다시 로그인 안내 문구 추가",
     "recordedAt": "2026-12-18"
+  },
+  {
+    "sourceIdentity": "251a75fab703cab86af6fdc7c156c0bce05ac6246e94a74751887538f300875e",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "로고 파일 주소에 버전 표시를 붙여 1년 캐시에 남은 옛 로고를 새로 받게 함(화면 모양 변화 없음)",
+    "recordedAt": "2026-12-18"
   }
 ]

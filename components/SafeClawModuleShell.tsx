@@ -159,7 +159,7 @@ export function SafeClawModuleShell({
         <div className="safeclaw-module-rail-head">
           <Link href="/" className="safeclaw-module-brand" aria-label={chromeLabels.homeAria}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/ClawMark.svg" alt="" width={28} height={28} />
+            <img src="/brand/ClawMark.svg?v=20261218" alt="" width={28} height={28} />
             <strong>SafeClaw</strong>
           </Link>
           <button
