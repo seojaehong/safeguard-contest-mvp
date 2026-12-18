@@ -81,6 +81,13 @@ export function parseAuthHashSession(hash: string): AuthHashSession | null {
   return { accessToken, refreshToken };
 }
 
+// 소셜 로그인이 중간에 끊기거나 시간이 지나면(bad_oauth_state 등) 수파베이스가 error 를 붙여 돌려보낸다.
+export function hasAuthErrorParams(search: string, hash: string): boolean {
+  const query = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  const fragment = new URLSearchParams(hash.startsWith("#") ? hash.slice(1) : hash);
+  return [query, fragment].some(params => params.has("error") || params.has("error_code"));
+}
+
 export function resolveSafeNextPath(nextPath: string | null | undefined, fallback = LAUNCH_HOME): string {
   if (!nextPath) return fallback;
   if (!nextPath.startsWith("/")) return fallback;

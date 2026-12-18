@@ -44,7 +44,42 @@ type AnthropicGenerationOptions = {
   outputFormat?: Anthropic.Messages.JSONOutputFormat;
 };
 
+/** 기본 키 → 예비 키(다른 계정) 순서. 같은 키는 한 번만. */
+export function anthropicKeyCandidates(
+  apiKey: string | undefined,
+  env: Partial<Record<"ANTHROPIC_API_KEY" | "ANTHROPIC_API_KEY_FALLBACK", string>> = process.env as Partial<Record<string, string>>
+): string[] {
+  const keys = [apiKey ?? env.ANTHROPIC_API_KEY, env.ANTHROPIC_API_KEY_FALLBACK]
+    .map(key => key?.trim())
+    .filter((key): key is string => Boolean(key));
+  return [...new Set(keys)];
+}
+
+/** 그 계정 키로는 더 못 부르는 경우(크레딧 소진·키 무효)만 예비 키로 넘긴다. 요청 오류·속도 제한은 넘기지 않는다. */
+export function isAnthropicKeyUnusable(error: unknown): boolean {
+  if (!(error instanceof Anthropic.APIError)) return false;
+  if (error.status === 401 || error.status === 403) return true;
+  return error.status === 400 && /credit balance/i.test(error.message);
+}
+
 export async function createAnthropicMessage(
+  model: string,
+  content: Anthropic.Messages.MessageParam["content"],
+  options: AnthropicGenerationOptions,
+  apiKey?: string
+) {
+  const keys = anthropicKeyCandidates(apiKey);
+  for (let index = 0; ; index += 1) {
+    try {
+      return await createAnthropicMessageWithKey(model, content, options, keys[index]);
+    } catch (error) {
+      if (index + 1 >= keys.length || !isAnthropicKeyUnusable(error)) throw error;
+      log.warn("anthropic key unusable, trying fallback account", { model, status: (error as InstanceType<typeof Anthropic.APIError>).status });
+    }
+  }
+}
+
+async function createAnthropicMessageWithKey(
   model: string,
   content: Anthropic.Messages.MessageParam["content"],
   options: AnthropicGenerationOptions,

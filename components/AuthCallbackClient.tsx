@@ -6,6 +6,7 @@ import { LAUNCH_HOME } from "@/lib/launch-home";
 
 import {
   consumeAuthTransaction,
+  hasAuthErrorParams,
   parseAuthHashSession,
   resolveSafeNextPath
 } from "@/lib/auth-callback";
@@ -27,6 +28,12 @@ export function AuthCallbackClient() {
       return;
     }
     const supabase = client;
+
+    if (hasAuthErrorParams(window.location.search, window.location.hash)) {
+      window.history.replaceState(null, "", `/auth/callback?next=${encodeURIComponent(safeNextPath)}`);
+      setMessage("로그인 시간이 지났거나 중간에 끊겼어요. 다시 로그인해 주세요.");
+      return;
+    }
 
     if (!consumeAuthTransaction(window.localStorage, params.get("auth_tx"))) {
       window.history.replaceState(null, "", `/auth/callback?next=${encodeURIComponent(safeNextPath)}`);
@@ -68,7 +75,7 @@ export function AuthCallbackClient() {
         await finishAndRedirect(data.session.access_token);
       } catch (error) {
         console.error("auth callback oauth exchange failed", error);
-        setMessage("소셜 로그인 처리에 실패했습니다. 새 로그인 링크를 다시 받아 주세요.");
+        setMessage("소셜 로그인을 마치지 못했어요. 다시 로그인해 주세요.");
       }
     }
 
