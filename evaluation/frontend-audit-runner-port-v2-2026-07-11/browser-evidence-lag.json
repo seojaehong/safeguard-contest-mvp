@@ -580,5 +580,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "로고 파일 주소에 버전 표시를 붙여 1년 캐시에 남은 옛 로고를 새로 받게 함(화면 모양 변화 없음)",
     "recordedAt": "2026-12-18"
+  },
+  {
+    "sourceIdentity": "2d7f1c7fa73683c76a1864d6679e90351b4748394b81bc5d931c2962ccd6dd6d",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "작업자 명부와 공유 화면에 사업장별 개인정보 처리위탁 동의 카드를 추가함. 전체 브라우저 매트릭스는 갱신 전임.",
+    "recordedAt": "2026-12-18"
   }
 ]

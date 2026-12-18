@@ -205,11 +205,21 @@ function publicSession(siteId: string | null = "site-1") {
   };
 }
 
-function makeShareInsertClient() {
+function agreementQuery(agreed: boolean) {
+  const query = {
+    select() { return query; },
+    eq() { return query; },
+    async maybeSingle() { return { data: agreed ? { id: "signature" } : null, error: null }; }
+  };
+  return query;
+}
+
+function makeShareInsertClient(agreed = true) {
   let inserted: unknown = null;
   return {
     client: {
       from(table: string) {
+        if (table === "processing_agreements") return agreementQuery(agreed);
         if (table !== "workpack_share_sessions") throw new Error(`Unexpected table ${table}`);
         return {
           insert(value: unknown) {
@@ -419,6 +429,7 @@ function makeShareRecipientRouteLoopClient() {
   return {
     client: {
       from(table: string) {
+        if (table === "processing_agreements") return agreementQuery(true);
         if (table === "workpack_share_sessions") {
           return {
             ...filterRows(shareSessions),
@@ -878,6 +889,31 @@ describe("share session route authority", () => {
     expect(fake.insertCount()).toBe(0);
   });
 
+  it("allows the owner to list sessions without a processing agreement", async () => {
+    const fake = makeShareRecipientRouteLoopClient();
+    const tables = vi.spyOn(fake.client, "from");
+    mocks.createSupabaseAdminClient.mockReturnValue(fake.client);
+    const { GET } = await import("@/app/api/workpacks/[id]/share-sessions/route");
+    const response = await GET(getRequest(`/api/workpacks/${WORKPACK_ID}/share-sessions`), {
+      params: Promise.resolve({ id: WORKPACK_ID })
+    });
+    expect(response.status).toBe(200);
+    expect(tables).not.toHaveBeenCalledWith("processing_agreements");
+  });
+
+  it("blocks session creation before loading recipients when the organization has not signed", async () => {
+    const fake = makeShareInsertClient(false);
+    mocks.createSupabaseAdminClient.mockReturnValue(fake.client);
+    const { POST } = await import("@/app/api/workpacks/[id]/share-sessions/route");
+    const response = await POST(jsonRequest(`/api/workpacks/${WORKPACK_ID}/share-sessions`, {
+      recipients: [WORKER_ID]
+    }), { params: Promise.resolve({ id: WORKPACK_ID }) });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ code: "processing_agreement_required" });
+    expect(mocks.loadServerShareRecipients).not.toHaveBeenCalled();
+    expect(fake.inserted()).toBeNull();
+  });
+
   it("ignores forged recipient fields and persists only the server worker snapshot", async () => {
     const fake = makeShareInsertClient();
     mocks.createSupabaseAdminClient.mockReturnValue(fake.client);
@@ -1031,7 +1067,7 @@ describe("share session route authority", () => {
     })]);
   });
 
-  it("lets only the owning manager revoke a session within the full workpack tuple", async () => {
+  it("lets the owning manager revoke a session without an agreement lookup", async () => {
     const fake = makeShareRevokeClient();
     mocks.createSupabaseAdminClient.mockReturnValue(fake.client);
     const { DELETE } = await import("@/app/api/workpacks/[id]/share-sessions/route");

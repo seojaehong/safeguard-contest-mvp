@@ -15,6 +15,8 @@ import {
   type ClawContextViewState,
 } from "@/lib/claw-chat-session";
 import { OperationMemoryGraphViewer } from "@/components/OperationMemoryPreview";
+import { useProcessingAgreement } from "@/components/ProcessingAgreementCard";
+import { isProcessingAgreementRequired, ProcessingAgreementRequiredError } from "@/lib/processing-agreement";
 import { WorkflowSharePanel } from "@/components/WorkflowSharePanel";
 import {
   WorkpackEditor,
@@ -395,6 +397,7 @@ function AdminAccessPanel({
 }
 
 function WorkerEducationPanel({
+  disabled,
   workers,
   selectedWorkerIds,
   educationRecords,
@@ -402,6 +405,7 @@ function WorkerEducationPanel({
   onUpdateWorker,
   onAddWorker
 }: {
+  disabled: boolean;
   workers: WorkerProfile[];
   selectedWorkerIds: string[];
   educationRecords: EducationRecordDraft[];
@@ -427,7 +431,7 @@ function WorkerEducationPanel({
   }
 
   return (
-    <article className="workspace-panel card worker-panel">
+    <fieldset disabled={disabled} className="workspace-panel card worker-panel">
       <div className="compact-head">
         <span className="eyebrow">근로자</span>
         <strong>근로자·교육 확인</strong>
@@ -601,7 +605,7 @@ function WorkerEducationPanel({
         </div>
         <button type="button" className="button secondary full-button" onClick={addWorker} disabled={!draft.displayName.trim() || !draft.consent}>명단에 추가</button>
       </div>
-    </article>
+    </fieldset>
   );
 }
 
@@ -670,8 +674,10 @@ function EvidenceImpactPanel({ data }: { data: AskResponse }) {
 function WorkpackHistoryPanel({
   session,
   storageSnapshot,
-  onSaveWorkspace
+  onSaveWorkspace,
+  saveBlocked
 }: {
+  saveBlocked: boolean;
   session: Session | null;
   storageSnapshot: WorkspaceSaveSnapshot;
   onSaveWorkspace: () => Promise<WorkspaceSaveSnapshot>;
@@ -752,7 +758,7 @@ function WorkpackHistoryPanel({
         <strong>{storageSnapshot.workpackId || "저장 전"}</strong>
         <small>{storageSnapshot.message}</small>
       </div>
-      <button type="button" className="button full-button" onClick={saveWorkspace} disabled={isSaving}>
+      <button type="button" className="button full-button" onClick={saveWorkspace} disabled={isSaving || saveBlocked}>
         {isSaving ? "저장 중" : session ? "작업공간 저장" : "관리자 로그인 후 저장"}
       </button>
       <div className="learning-export-actions" aria-label="현장 개선 메모리 다운로드">
@@ -897,6 +903,7 @@ export function FieldOperationsWorkspace({
   const lastEditorValuesRef = useRef<WorkpackDocumentValues | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const activeClawAuthToken = session?.access_token;
+  const agreement = useProcessingAgreement(session?.access_token);
   const [clawContextState, setClawContextState] = useState<ClawContextViewState>({
     authToken: null,
     siteOptions: [],
@@ -1105,7 +1112,12 @@ export function FieldOperationsWorkspace({
       },
       body: JSON.stringify(body)
     });
-    return await response.json() as TResponse;
+    const payload: unknown = await response.json();
+    if (isProcessingAgreementRequired(response.status, payload)) {
+      agreement.requireAgreement();
+      throw new ProcessingAgreementRequiredError();
+    }
+    return payload as TResponse;
   }
 
   function setStorageFailure(message: string) {
@@ -1137,6 +1149,7 @@ export function FieldOperationsWorkspace({
       return snapshot;
     }
 
+    if (agreement.blocked) return setStorageFailure("동의 후 다시 저장해 주세요.");
     try {
       const workerResponse = await postJson<SaveResponse>("/api/workers", {
         scenario: workspaceData.scenario,
@@ -1190,6 +1203,7 @@ export function FieldOperationsWorkspace({
       setStorageSnapshot(snapshot);
       return snapshot;
     } catch (error) {
+      if (error instanceof ProcessingAgreementRequiredError) return setStorageFailure(error.message);
       console.error("workspace save failed", error);
       return setStorageFailure("작업공간 저장 중 오류가 발생했습니다. 서버 저장 설정과 로그인 상태를 확인해 주세요.");
     }
@@ -1267,7 +1281,9 @@ export function FieldOperationsWorkspace({
   if (surface === "share") {
     return (
       <section className="field-workspace field-workspace-share-only workbench-root">
+        {agreement.card}
         <WorkflowSharePanel
+          agreement={agreement}
           data={workspaceData}
           generationFingerprint={generationFingerprint}
           recipientSuggestions={recipientSuggestions}
@@ -1292,7 +1308,9 @@ export function FieldOperationsWorkspace({
         contextStatus={clawContextStatus}
       />
       <AdminAccessPanel session={session} storageSnapshot={storageSnapshot} onSessionChange={setSession} />
+      {agreement.card}
       <WorkerEducationPanel
+        disabled={agreement.blocked}
         workers={workers}
         selectedWorkerIds={selectedWorkerIds}
         educationRecords={educationRecords}
@@ -1301,6 +1319,7 @@ export function FieldOperationsWorkspace({
         onAddWorker={addWorker}
       />
       <WorkflowSharePanel
+        agreement={agreement}
         data={workspaceData}
         generationFingerprint={generationFingerprint}
         recipientSuggestions={recipientSuggestions}
@@ -1314,6 +1333,7 @@ export function FieldOperationsWorkspace({
       <WorkpackHistoryPanel
         session={session}
         storageSnapshot={storageSnapshot}
+        saveBlocked={agreement.blocked}
         onSaveWorkspace={saveWorkspaceToSupabase}
       />
     </aside>
