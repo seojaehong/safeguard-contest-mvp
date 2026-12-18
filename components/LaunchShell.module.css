@@ -87,6 +87,7 @@
 @media (min-width: 760px) {
   .account { grid-template-columns: 1fr 1fr; gap: var(--space-4); }
 }
+.account > section { align-content: start; }
 .accountHead { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; }
 .accountRows { margin: 0; display: grid; }
 .accountRows > div { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--rule-soft); }
