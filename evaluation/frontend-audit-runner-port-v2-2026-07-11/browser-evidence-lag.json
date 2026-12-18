@@ -556,5 +556,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "개인정보 처리방침 저장 지역을 서울(ap-northeast-2)로 고침(DB 서울 전환 반영)",
     "recordedAt": "2026-12-18"
+  },
+  {
+    "sourceIdentity": "8b4409ca33eb30e786f751a59f341592192e6b42fd2471b011d21b29feef9613",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "이메일 로그인을 링크에서 6자리 코드 입력으로 바꿈(메일 속 링크는 예비로 유지)",
+    "recordedAt": "2026-12-18"
   }
 ]

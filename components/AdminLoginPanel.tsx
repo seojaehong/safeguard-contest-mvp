@@ -12,11 +12,17 @@ import {
 } from "@/lib/auth-callback";
 import { LAUNCH_HOME } from "@/lib/launch-home";
 import { SignOutButton } from "./PublicHomeAccountLink";
-import { getBrowserSupabaseClient } from "@/lib/public-home-account";
+import { getBrowserSupabaseClient, syncOperatorSession } from "@/lib/public-home-account";
 
 function discardLogin(state: string) {
   try { window.localStorage.removeItem(transactionKey(state)); }
   catch (error) { console.warn("Could not remove pending sign-in", error); }
+}
+
+/** 메일로 받은 숫자만 남긴다(붙여 넣은 공백·하이픈 제거). 6자리. */
+export const EMAIL_CODE_LENGTH = 6;
+export function normalizeEmailCode(raw: string): string {
+  return raw.replace(/\D/gu, "").slice(0, EMAIL_CODE_LENGTH);
 }
 
 export function AdminLoginPanel() {
@@ -27,6 +33,10 @@ export function AdminLoginPanel() {
   const [isSending, setIsSending] = useState(false);
   const [isSocialStarting, setIsSocialStarting] = useState(false);
   const [nextPath, setNextPath] = useState(LAUNCH_HOME);
+  // 코드를 보낸 이메일과 그때 만든 로그인 기록(메일 속 예비 링크용). null 이면 이메일 입력 단계.
+  const [codeSentTo, setCodeSentTo] = useState<{ email: string; state: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [isVerifying, setIsVerifying] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -41,29 +51,64 @@ export function AdminLoginPanel() {
     return () => listener.subscription.unsubscribe();
   }, [client]);
 
-  async function sendLoginLink() {
-    if (!client || !email.trim()) return;
+  async function sendLoginCode() {
+    const target = email.trim();
+    if (!client || !target) return;
     setIsSending(true);
     setMessage("");
     const transaction = createAuthTransaction();
     try {
       storeAuthTransaction(window.localStorage, transaction);
+      // 메일에는 6자리 코드와 예비 링크가 함께 간다. 링크로 들어와도 /auth/callback 이 처리한다.
       const { error } = await client.auth.signInWithOtp({
-        email: email.trim(),
+        email: target,
         options: {
           emailRedirectTo: buildAuthCallbackUrl(window.location.origin, nextPath, transaction.state),
           shouldCreateUser: true
         }
       });
       if (error) throw error;
-      setMessage("이메일로 로그인 링크를 보냈습니다. 이 브라우저에서 링크를 열어 주세요. 비회원으로 고른 내용이 있다면 10분 안에 이 탭으로 돌아와 ‘이어서 열기’를 눌러 주세요.");
+      if (codeSentTo) discardLogin(codeSentTo.state);
+      setCodeSentTo({ email: target, state: transaction.state });
+      setCode("");
+      setMessage(`${target} 로 6자리 숫자를 보냈습니다. 메일을 확인하고 이 탭으로 돌아와 숫자를 입력해 주세요.`);
     } catch (error) {
       discardLogin(transaction.state);
       console.error("admin otp send failed", error);
-      setMessage("로그인 링크를 보내지 못했습니다. 이메일 주소를 확인하고 다시 시도해 주세요.");
+      setMessage("코드를 보내지 못했습니다. 이메일 주소를 확인하고 잠시 뒤 다시 시도해 주세요.");
     } finally {
       setIsSending(false);
     }
+  }
+
+  async function verifyLoginCode() {
+    if (!client || !codeSentTo || code.length !== EMAIL_CODE_LENGTH) return;
+    setIsVerifying(true);
+    setMessage("");
+    try {
+      const { data, error } = await client.auth.verifyOtp({ email: codeSentTo.email, token: code, type: "email" });
+      if (error) throw error;
+      if (!data.session) throw new Error("Missing session");
+      discardLogin(codeSentTo.state);
+      // 운영자 쿠키는 운영 화면 전용이다. 맞추지 못해도 회원 로그인은 끝난 것으로 보고 이동한다.
+      try {
+        await syncOperatorSession(data.session.access_token);
+      } catch (syncError) {
+        console.warn("operator session sync failed after sign-in", syncError);
+      }
+      window.location.replace(nextPath);
+    } catch (error) {
+      console.error("admin otp verify failed", error);
+      setMessage("숫자가 맞지 않거나 시간이 지났습니다. 메일의 숫자를 다시 확인하거나 코드를 다시 받아 주세요.");
+      setIsVerifying(false);
+    }
+  }
+
+  function changeEmail() {
+    if (codeSentTo) discardLogin(codeSentTo.state);
+    setCodeSentTo(null);
+    setCode("");
+    setMessage("");
   }
 
   async function signInWithProvider(provider: Provider) {
@@ -143,19 +188,55 @@ export function AdminLoginPanel() {
             </button>
           </div>
           <div className="safeclaw-login-divider" role="presentation"><span>또는 이메일로</span></div>
-          <label htmlFor="admin-email">이메일</label>
-          <input
-            id="admin-email"
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="name@example.com"
-            autoComplete="email"
-          />
-          <button type="button" onClick={sendLoginLink} disabled={isSending || !email.trim()}>
-            {isSending ? "로그인 링크 보내는 중" : "이메일로 로그인 링크 받기"}
-          </button>
-          <p>{message}</p>
+          {codeSentTo ? (
+            <form
+              className="safeclaw-login-code"
+              onSubmit={(event) => { event.preventDefault(); void verifyLoginCode(); }}
+            >
+              <label htmlFor="admin-email-code">메일로 받은 6자리 숫자</label>
+              <input
+                id="admin-email-code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]*"
+                maxLength={EMAIL_CODE_LENGTH}
+                value={code}
+                onChange={(event) => setCode(normalizeEmailCode(event.target.value))}
+                placeholder="000000"
+                autoFocus
+              />
+              <button type="submit" disabled={isVerifying || code.length !== EMAIL_CODE_LENGTH}>
+                {isVerifying ? "확인 중" : "확인하고 로그인"}
+              </button>
+              <p aria-live="polite">{message}</p>
+              <div className="safeclaw-login-actions">
+                <button type="button" className="link" onClick={() => void sendLoginCode()} disabled={isSending}>
+                  {isSending ? "보내는 중" : "코드 다시 받기"}
+                </button>
+                <button type="button" className="link" onClick={changeEmail}>이메일 바꾸기</button>
+              </div>
+            </form>
+          ) : (
+            <form
+              className="safeclaw-login-code"
+              onSubmit={(event) => { event.preventDefault(); void sendLoginCode(); }}
+            >
+              <label htmlFor="admin-email">이메일</label>
+              <input
+                id="admin-email"
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="name@example.com"
+                autoComplete="email"
+              />
+              <button type="submit" disabled={isSending || !email.trim()}>
+                {isSending ? "코드 보내는 중" : "이메일로 6자리 코드 받기"}
+              </button>
+              <p aria-live="polite">{message}</p>
+            </form>
+          )}
           <div className="safeclaw-login-actions">
             <Link href={LAUNCH_HOME}>비회원으로 먼저 사용</Link>
           </div>

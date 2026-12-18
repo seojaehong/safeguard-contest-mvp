@@ -9971,6 +9971,25 @@ body:has(.safeclaw-landing) :is(
   gap: var(--space-2);
 }
 
+/* 이메일 6자리 코드(261218). 이메일 입력 → 코드 입력 두 단계가 같은 자리를 쓴다. */
+.safeclaw-login-code {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.safeclaw-login-code #admin-email-code {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.safeclaw-login-code .safeclaw-login-actions button.link {
+  border-color: var(--rule);
+  background: var(--paper);
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
 .safeclaw-login-social button.kakao {
   border-color: #fee500;
   background: #fee500;
