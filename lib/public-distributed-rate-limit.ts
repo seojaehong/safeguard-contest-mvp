@@ -316,12 +316,13 @@ export async function checkPublicRateLimit(
   };
 }
 
-export function publicRateLimitResponse(decision: PublicRateLimitDecision): Response | null {
+export function publicRateLimitResponse(decision: PublicRateLimitDecision, message?: string): Response | null {
   if (decision.allowed) return null;
   const retryAfter = String(decision.retryAfterSeconds ?? 60);
   const unavailable = decision.reason !== "distributed" && decision.mode === "distributed";
   return new Response(
     JSON.stringify({
+      ...(message && !unavailable ? { ok: false, message } : {}),
       error: unavailable
         ? "요청 보호 서비스를 확인하는 동안 요청을 잠시 처리할 수 없습니다."
         : "요청이 너무 잦습니다. 잠시 후 다시 시도해 주세요.",
@@ -345,6 +346,77 @@ export function applyPublicRateLimitHeader<T extends Response>(
 ): T {
   response.headers.set("X-SafeClaw-Rate-Limit", decision.mode);
   return response;
+}
+
+// Stop growing the set at limit + 1. Only the request crossing the limit reports it.
+const DISTINCT_WINDOW_SCRIPT = [
+  "local count = redis.call('SCARD', KEYS[1])",
+  "local limit = tonumber(ARGV[2])",
+  "if count > limit then return {count, 0} end",
+  "for i = 3, #ARGV do",
+  "  count = count + redis.call('SADD', KEYS[1], ARGV[i])",
+  "  if count > limit then break end",
+  "end",
+  "if count > 0 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end",
+  "return {count, count > limit and 1 or 0}",
+].join("\n");
+
+const instanceSets = new Map<string, { expires: number; values: Set<string> }>();
+
+/** A date-scoped set. The identifier includes the date and windowMs runs until midnight. */
+export async function checkPublicDistinctLimit(input: {
+  namespace: string;
+  identifier: string;
+  values: string[];
+  limit: number;
+  windowMs: number;
+  requireDistributedInProduction: boolean;
+}): Promise<PublicRateLimitDecision & { firstExceededCount?: number }> {
+  const config = readUpstashConfiguration(process.env);
+  const key = buildRateLimitKey(input.namespace, input.identifier);
+  const mode = config.state === "absent" ? "instance" : "distributed";
+  let count: number;
+  let crossed: boolean;
+  try {
+    if (config.state === "ready") {
+      const result = await runUpstashCommand(config, [
+        "EVAL", DISTINCT_WINDOW_SCRIPT, "1", key, String(input.windowMs), String(input.limit), ...input.values,
+      ]);
+      if (!Array.isArray(result) || result.length !== 2 || !Number.isSafeInteger(result[0]) ||
+          result[0] < (input.values.length ? 1 : 0) || ![0, 1].includes(result[1])) {
+        throw new Error("Invalid distinct counter response");
+      }
+      count = result[0];
+      crossed = result[1] === 1;
+    } else {
+      if (config.state === "invalid" || (input.requireDistributedInProduction && process.env.VERCEL_ENV === "production")) {
+        throw new Error("Distributed distinct counter is not configured");
+      }
+      const now = Date.now();
+      for (const [id, entry] of instanceSets) if (entry.expires <= now) instanceSets.delete(id);
+      const entry = instanceSets.get(key) ?? { expires: now + input.windowMs, values: new Set<string>() };
+      const before = entry.values.size;
+      for (const value of input.values) {
+        if (entry.values.size > input.limit) break;
+        entry.values.add(value);
+      }
+      count = entry.values.size;
+      if (count) instanceSets.set(key, entry);
+      crossed = before <= input.limit && count > input.limit;
+    }
+  } catch (error) {
+    console.error("[public-rate-limit] distinct counter unavailable", { namespace: input.namespace, name: (error as Error)?.name });
+    return {
+      allowed: false, mode: "distributed", retryAfterSeconds: 5,
+      reason: config.state === "invalid" ? "distributed_limiter_misconfigured" : "distributed_limiter_unavailable",
+    };
+  }
+  return {
+    mode, reason: mode === "distributed" ? "distributed" : "instance_fallback",
+    allowed: count <= input.limit,
+    ...(count > input.limit ? { retryAfterSeconds: Math.ceil(input.windowMs / 1000) } : {}),
+    ...(crossed ? { firstExceededCount: count } : {}),
+  };
 }
 
 function buildConcurrencyKey(namespace: string): string {

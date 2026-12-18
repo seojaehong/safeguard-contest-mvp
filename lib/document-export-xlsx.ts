@@ -1,6 +1,8 @@
 // /api/export/xlsx 의 본문 → xlsx 버퍼 변환. 웹 라우트(app/api/export/xlsx/route.ts)와
 // MCP generate_risk_assessment 가 같은 함수를 쓴다(채널마다 서식 코드를 복제하지 않는다).
 // 받은 본문은 여기서 PR-14 출력 게이트(gateExportPayload)와 입력·출력 예산을 지난다.
+import AdmZip from "adm-zip";
+import { RISK_EXPORT_SOURCE } from "@/lib/risk-assessment-export-body";
 import { gateExportPayload } from "@/lib/user-output-gate";
 import {
   buildEducationRecordStructuredXlsx,
@@ -31,6 +33,19 @@ import {
 export type XlsxDocumentExportRender =
   | { ok: true; buffer: Buffer; fileName: string; fallbackName: string }
   | { ok: false; status: 400; error: string };
+
+// Only the ExcelJS-generated package passes here. Leave every worksheet part intact.
+function stampRiskWorkbook(buffer: Buffer): Buffer {
+  assertDocumentExportOutputBudget(buffer);
+  const zip = new AdmZip(buffer);
+  for (const [path, tag] of [["docProps/core.xml", "dc:creator"], ["docProps/app.xml", "Company"]]) {
+    const xml = zip.readAsText(path);
+    const element = new RegExp("<" + tag + "(?:\\s*/>|>[^<]*</" + tag + ">)");
+    if (!element.test(xml)) throw new Error("Missing workbook property: " + tag);
+    zip.updateFile(path, Buffer.from(xml.replace(element, "<" + tag + ">" + RISK_EXPORT_SOURCE + "</" + tag + ">")));
+  }
+  return zip.toBuffer();
+}
 
 function rendered(buffer: Buffer, fileNameBase: string, fallbackName: string): XlsxDocumentExportRender {
   assertDocumentExportOutputBudget(buffer);
@@ -114,7 +129,8 @@ export async function renderXlsxDocumentExport(payload: unknown): Promise<XlsxDo
         riskReviewItems: ReturnType<typeof parseRiskRowsFromBody>;
       } => Boolean(d));
     const buffer = await buildWorkpackXlsx(scenario, documents);
-    return rendered(buffer, companyFilePrefix(scenario.companyName, "safeclaw-workpack"), "safeclaw-workpack");
+    const includesRisk = documents.some(doc => doc.profile.layout === "risk");
+    return rendered(includesRisk ? stampRiskWorkbook(buffer) : buffer, companyFilePrefix(scenario.companyName, "safeclaw-workpack"), "safeclaw-workpack");
   }
 
   const title = readString(body.title, "SafeClaw 안전 문서");
@@ -129,5 +145,5 @@ export async function renderXlsxDocumentExport(payload: unknown): Promise<XlsxDo
     structuredRiskRows: riskExport.main,
     riskReviewItems: riskExport.review
   });
-  return rendered(buffer, companyFilePrefix(scenario.companyName, title), "safeclaw-document");
+  return rendered(profile.layout === "risk" ? stampRiskWorkbook(buffer) : buffer, companyFilePrefix(scenario.companyName, title), "safeclaw-document");
 }
