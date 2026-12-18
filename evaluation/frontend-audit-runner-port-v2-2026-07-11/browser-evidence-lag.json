@@ -550,5 +550,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "내 계정 화면을 PC 넓은 틀·두 칸 설정 목록으로 바꾸고 최근 로그인 방법 표시",
     "recordedAt": "2026-12-18"
+  },
+  {
+    "sourceIdentity": "042d61373112be202ffe2af4ef44bc10c5198c6ca9da5e19ef37bb8db427382c",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "개인정보 처리방침 저장 지역을 서울(ap-northeast-2)로 고침(DB 서울 전환 반영)",
+    "recordedAt": "2026-12-18"
   }
 ]
