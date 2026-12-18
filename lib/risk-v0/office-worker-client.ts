@@ -2,6 +2,8 @@
 // 고객 파일 파싱·채우기는 작업자 안에서만 한다. 이 모듈은 JSON 만 주고받는다(파일 바이트를 만지지 않는다).
 // 서명 URL 에는 토큰이 들어 있으므로 오류 메시지·로그에 URL 을 싣지 않는다.
 
+import { RISK_EXPORT_SOURCE } from "@/lib/risk-assessment-export-body";
+
 export type OfficeJobOp = "xlsx.inspect" | "xlsx.extract" | "xlsx.fill" | "xlsx.make" | "pptx.meeting" | "pptx.tbm" | "pptx.broadcast" | "pptx.education" | "convert";
 
 export type OfficeJobRequest = {
@@ -78,7 +80,10 @@ export async function runOfficeJob<T>(config: OfficeWorkerConfig, request: Offic
     response = await doFetch(`${config.url}/jobs`, {
       method: "POST",
       headers: { authorization: `Bearer ${config.token}`, "content-type": "application/json" },
-      body: JSON.stringify(request),
+      // The worker stamps metadata before hashing and uploading the signed artifact.
+      body: JSON.stringify(request.op === "xlsx.make" || request.op === "xlsx.fill"
+        ? { ...request, args: { ...request.args, documentCreator: RISK_EXPORT_SOURCE } }
+        : request),
       signal: controller.signal,
       cache: "no-store"
     });
