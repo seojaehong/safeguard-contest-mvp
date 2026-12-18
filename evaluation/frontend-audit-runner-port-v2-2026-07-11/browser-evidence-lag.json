@@ -580,5 +580,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "로고 파일 주소에 버전 표시를 붙여 1년 캐시에 남은 옛 로고를 새로 받게 함(화면 모양 변화 없음)",
     "recordedAt": "2026-12-18"
+  },
+  {
+    "sourceIdentity": "5154b1e1370a8be675f42b027dcf075574c35b5868f7293ed309f6aa9d1a39b9",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "이용약관·개인정보 처리방침을 2026년 12월 24일 원고로 교체하고 조별 링크와 표 가로 스크롤 추가",
+    "recordedAt": "2026-12-18"
   }
 ]

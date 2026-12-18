@@ -210,6 +210,7 @@ async function generateWithOpenAI(
           model: openAiModel,
           input: prompt,
           max_output_tokens: budget.maxOutputTokens,
+          store: false,
         }, { signal: requestSignal }),
         RESPONSE_TIMEOUT_MS,
         "OpenAI response",
