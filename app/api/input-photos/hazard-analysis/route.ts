@@ -10,6 +10,7 @@ import {
   MAX_HAZARD_PHOTO_TOTAL_BYTES
 } from "@/lib/photo-vision-analysis";
 import { partialAnalysisMessage, publicPhotoAnalysis } from "@/lib/photo-vision-public";
+import { checkPhotoAnalysisBudget, photoBudgetMessage } from "@/lib/photo-analysis-budget";
 import { readInputHazardPhotoForm } from "@/lib/operation-improvements";
 import { withPublicPhotoAnalysisAdmission } from "@/lib/public-distributed-rate-limit";
 import { enforcePublicMultipartRequestBodyBudget } from "@/lib/public-work-budget";
@@ -114,6 +115,15 @@ async function handlePost(request: NextRequest) {
       code: "photo_payload_too_large",
       message: "첨부한 사진의 합계 용량이 허용 한도를 초과합니다."
     }, { status: 413 });
+  }
+
+  const budget = await checkPhotoAnalysisBudget({ request, userId: user.id, photoCount: photos.length });
+  if (!budget.allowed) {
+    return NextResponse.json({
+      ok: false,
+      code: budget.reason === "user_daily" ? "PHOTO_DAILY_LIMIT" : "PHOTO_MONTHLY_BUDGET",
+      message: photoBudgetMessage(budget.reason)
+    }, { status: 429 });
   }
 
   const progressive = request.headers.get("accept") === "text/event-stream";
