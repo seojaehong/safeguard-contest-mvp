@@ -580,5 +580,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "로고 파일 주소에 버전 표시를 붙여 1년 캐시에 남은 옛 로고를 새로 받게 함(화면 모양 변화 없음)",
     "recordedAt": "2026-12-18"
+  },
+  {
+    "sourceIdentity": "9500dbcbfb235a24b4322c0efb4c0fc5b4a99950f961028f2cb7f9fd265fdd58",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "제안 화면에 사진 후보 선택과 일괄 반영을 추가하고 고치기 화면에 같은 사진 카드와 모두 넣기를 적용함",
+    "recordedAt": "2026-12-18"
   }
 ]

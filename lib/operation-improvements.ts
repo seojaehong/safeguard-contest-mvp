@@ -140,6 +140,7 @@ export type HazardPhotoWorkspaceResponse = {
 
 export type InputHazardPhotoAnalysisState<TCandidate extends HazardPhotoGenerationCandidate = HazardPhotoGenerationCandidate> = {
   status: "idle" | "analyzing" | HazardPhotoWorkspaceAnalysis["status"];
+  limitReached?: boolean;
   provider: string;
   providerMode: HazardPhotoWorkspaceAnalysis["providerMode"];
   model: string;
@@ -688,6 +689,13 @@ export async function runInputHazardPhotoAnalysis<TCandidate extends HazardPhoto
       throw new Error(`사진 분석 응답이 올바르지 않습니다: HTTP ${response.status}`);
     }
     if (!response.ok) {
+      const code = parsed.code ?? parsed.error;
+      if (response.status === 429 && (code === "PHOTO_DAILY_LIMIT" || code === "PHOTO_MONTHLY_BUDGET")
+        && typeof parsed.message === "string" && parsed.message.trim()) {
+        setAnalysis({ ...createEmptyInputHazardPhotoAnalysis<TCandidate>(), status: "failed", limitReached: true, message: parsed.message });
+        setMessage(parsed.message);
+        return;
+      }
       throw new Error(readApiMessage(parsed, `사진 분석 요청 실패: HTTP ${response.status}`));
     }
 
