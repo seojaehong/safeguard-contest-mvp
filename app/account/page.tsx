@@ -11,5 +11,5 @@ export const metadata: Metadata = {
 };
 
 export default function AccountPage() {
-  return <LaunchShell title="내 계정" width="narrow"><AccountPanel ledgerEnabled={riskLedgerEnabled(process.env)} /></LaunchShell>;
+  return <LaunchShell title="내 계정"><AccountPanel ledgerEnabled={riskLedgerEnabled(process.env)} /></LaunchShell>;
 }

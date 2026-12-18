@@ -11,6 +11,17 @@ function requireLogin() {
   window.location.replace("/login?next=/account");
 }
 
+const PROVIDER_LABEL: Record<string, string> = { kakao: "카카오", google: "구글", email: "이메일 링크" };
+
+/** 이번에 로그인한 방법 — app_metadata.provider 는 계정을 처음 만든 방법이라 연결 계정 중 최근 로그인을 본다. */
+export function signInMethod(user: Pick<User, "app_metadata" | "identities">): string {
+  const latest = [...(user.identities ?? [])]
+    .filter(identity => identity.last_sign_in_at)
+    .sort((a, b) => Date.parse(b.last_sign_in_at!) - Date.parse(a.last_sign_in_at!))[0];
+  const provider = latest?.provider ?? user.app_metadata.provider;
+  return (provider && PROVIDER_LABEL[provider]) || "확인할 수 없어요";
+}
+
 function MemberAccount({ user, ledgerEnabled }: { user: User; ledgerEnabled: boolean }) {
   const [orgs, setOrgs] = useState<Org[] | null>(null);
   const [error, setError] = useState(false);
@@ -28,30 +39,32 @@ function MemberAccount({ user, ledgerEnabled }: { user: User; ledgerEnabled: boo
     });
     return () => { active = false; };
   }, [attempt, ledgerEnabled]);
-  const provider = user.app_metadata.provider;
-  const method = provider === "kakao" ? "카카오" : provider === "google" ? "구글" : provider === "email" ? "이메일 링크" : "확인할 수 없어요";
+  const withSites = orgs?.filter(org => org.sites.length) ?? [];
   return <div className={styles.account}>
-    <section>
-      <h2>로그인 계정</h2>
-      <p>{user.email || "등록된 이메일이 없어요."}</p>
-      <p>로그인 방법 · {method}</p>
+    <section aria-labelledby="account-login">
+      <h2 id="account-login">로그인 계정</h2>
+      <dl className={styles.accountRows}>
+        <div><dt>이메일</dt><dd>{user.email || "등록된 이메일이 없어요."}</dd></div>
+        <div><dt>로그인 방법</dt><dd>{signInMethod(user)}</dd></div>
+      </dl>
       <SignOutButton />
     </section>
-    {ledgerEnabled && <section>
-      <h2>내 사업장</h2>
+    {ledgerEnabled && <section aria-labelledby="account-sites">
+      <div className={styles.accountHead}>
+        <h2 id="account-sites">내 사업장</h2>
+        {withSites.length ? <a href="/tools/risk-ledger">위험성평가 원장 열기 →</a> : null}
+      </div>
       {error ? <div role="alert">사업장을 불러오지 못했어요. <button onClick={() => setAttempt(attempt + 1)}>다시 시도</button></div>
         : !orgs ? <p>불러오고 있어요.</p>
-        : orgs.some(org => org.sites.length) ? orgs.filter(org => org.sites.length).map(org =>
-          <div key={org.id}><strong>{org.name}</strong>
+        : withSites.length ? withSites.map(org =>
+          <div key={org.id} className={styles.accountOrg}><strong>{org.name}</strong>
             <ul aria-label={org.name}>{org.sites.map(site => <li key={site.id}>{site.name}</li>)}</ul>
           </div>)
         : <a href="/tools/risk-ledger">사업장 만들기</a>}
     </section>}
-    <section>
-      <h2>문의와 탈퇴</h2>
-      <p>회사·사업장 이름 변경과 회원 탈퇴는 이메일로 문의해 주세요.</p>
-      <a href="mailto:jaehong@safeclaw.kr">jaehong@safeclaw.kr</a>
-    </section>
+    <p className={styles.accountSupport}>
+      회사·사업장 이름 변경과 회원 탈퇴는 이메일로 문의해 주세요. <a href="mailto:jaehong@safeclaw.kr">jaehong@safeclaw.kr</a>
+    </p>
   </div>;
 }
 
