@@ -126,6 +126,8 @@ const nextConfig = {
     ];
     return [
       { source: "/system/api", destination: "/ops/api", permanent: false },
+      // 소셜 로그인 상태가 맞지 않으면(bad_oauth_state 등) 수파베이스가 첫 화면(site_url)으로 error 를 붙여 돌려보낸다.
+      { source: "/", has: [{ type: "query", key: "error_code" }], destination: "/login?auth_error=1", permanent: false },
       ...retired.map(source => ({ source, destination: "/tools/risk-ledger", permanent: false }))
     ];
   },

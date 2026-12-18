@@ -41,6 +41,7 @@ export function AdminLoginPanel() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setNextPath(resolveSafeNextPath(params.get("next")));
+    if (params.get("auth_error")) setMessage("로그인 시간이 지났거나 중간에 끊겼어요. 다시 로그인해 주세요.");
 
     if (!client) return;
 

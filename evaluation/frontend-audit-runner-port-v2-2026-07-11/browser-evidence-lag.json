@@ -568,5 +568,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "로고에서 흐린 원 테두리와 /os 를 빼고 safeclaw 로 통일, 헤더 로고 크기 속성 조정",
     "recordedAt": "2026-12-18"
+  },
+  {
+    "sourceIdentity": "027095a2b1aa6123571e797aeb6fffc76abba58da2bd7a173fa836854f36d3d8",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "로그인 방법 표시를 최근 연결 계정 기준으로 고치고, 소셜 로그인 만료 시 다시 로그인 안내 문구 추가",
+    "recordedAt": "2026-12-18"
   }
 ]

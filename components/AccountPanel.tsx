@@ -15,9 +15,12 @@ const PROVIDER_LABEL: Record<string, string> = { kakao: "카카오", google: "�
 
 /** 이번에 로그인한 방법 — app_metadata.provider 는 계정을 처음 만든 방법이라 연결 계정 중 최근 로그인을 본다. */
 export function signInMethod(user: Pick<User, "app_metadata" | "identities">): string {
+  // 연결 계정으로 다시 로그인하면 수파베이스는 last_sign_in_at 을 그대로 두고 updated_at 만 바꾼다(261218 서울 DB 실측).
+  const seenAt = (identity: { last_sign_in_at?: string; updated_at?: string }) =>
+    Math.max(Date.parse(identity.last_sign_in_at ?? "") || 0, Date.parse(identity.updated_at ?? "") || 0);
   const latest = [...(user.identities ?? [])]
-    .filter(identity => identity.last_sign_in_at)
-    .sort((a, b) => Date.parse(b.last_sign_in_at!) - Date.parse(a.last_sign_in_at!))[0];
+    .filter(identity => seenAt(identity) > 0)
+    .sort((a, b) => seenAt(b) - seenAt(a))[0];
   const provider = latest?.provider ?? user.app_metadata.provider;
   return (provider && PROVIDER_LABEL[provider]) || "확인할 수 없어요";
 }
