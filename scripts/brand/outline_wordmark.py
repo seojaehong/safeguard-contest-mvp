@@ -38,7 +38,12 @@ def runs_of(text_el):
             out.append((child.text, style))
         if child.tail:
             out.append((child.tail, dict(base)))
-    return out
+    # SVG 기본 공백 처리(xml:space=default): 줄바꿈 삭제, 탭→공백, 연속 공백 하나로, 앞뒤 공백 삭제
+    out = [(re.sub(r" +", " ", c.replace("\n", "").replace("\r", "").replace("\t", " ")), s) for c, s in out]
+    if out:
+        out[0] = (out[0][0].lstrip(), out[0][1])
+        out[-1] = (out[-1][0].rstrip(), out[-1][1])
+    return [(c, s) for c, s in out if c]
 
 
 def outline_text(text_el):
