@@ -4,7 +4,6 @@
   <title>safeclaw mark</title>
 
   
-  <circle cx="16" cy="16" r="14.5" fill="none" stroke="#0A0A0B" stroke-opacity="0.18" stroke-width="1"></circle>
 
   
   <path d="M9 6 Q4 10 4 16 Q4 22 9 26 L13 22 Q10 19 10 16 Q10 13 13 10 Z" fill="#FFD400"></path>

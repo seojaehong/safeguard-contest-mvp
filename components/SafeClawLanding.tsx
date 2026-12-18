@@ -23,7 +23,7 @@ export function SafeClawLanding() {
         <span className="safeclaw-os-brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/ClawMark.svg" alt="" className="safeclaw-os-mark" width={28} height={28} />
-          <strong>safeclaw/<em>os</em></strong>
+          <strong>safeclaw</strong>
         </span>
         <nav className="safeclaw-shared-navigation" aria-label="SafeClaw 메뉴">
           <Link href="/workspace">작업공간</Link>
@@ -101,7 +101,7 @@ export function SafeClawLanding() {
         <div className="safeclaw-footer-brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/ClawMark-Inverse.svg" alt="" width={26} height={26} />
-          <strong>safeclaw/<em>os</em></strong>
+          <strong>safeclaw</strong>
           <p>현장관리자를 위한 산업안전 문서 작업공간</p>
         </div>
         <nav aria-label="푸터 메뉴">
