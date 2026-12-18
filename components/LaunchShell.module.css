@@ -82,6 +82,19 @@
   gap: var(--space-3);
   overflow-wrap: anywhere;
 }
+/* 내 계정 — PC 는 설정 화면처럼 넓게(두 칸), 모바일은 한 줄로 쌓는다(261218). */
+.mainWide:has(.account) { max-width: 880px; }
+@media (min-width: 760px) {
+  .account { grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+}
+.accountHead { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; }
+.accountRows { margin: 0; display: grid; }
+.accountRows > div { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--rule-soft); }
+.accountRows > div:first-child { padding-top: 0; }
+.accountRows dt { color: var(--ink-3); flex: none; }
+.accountRows dd { margin: 0; text-align: right; font-weight: 600; min-width: 0; }
+.accountOrg strong { display: block; }
+.account > .accountSupport { grid-column: 1 / -1; color: var(--ink-3); font-size: 14px; }
 .account section, .document > section, .document article {
   background: var(--paper);
   border: 1px solid var(--rule-soft);
@@ -89,6 +102,7 @@
   padding: var(--space-5);
 }
 .account h2, .document h2 { margin: 0; font-size: var(--text-section-title); line-height: var(--leading-section-title); }
+.account h2 { font-size: 18px; line-height: 1.4; }
 .account p, .document p { margin: 0; }
 .account ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
 .account button {
