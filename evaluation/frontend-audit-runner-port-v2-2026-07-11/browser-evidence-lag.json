@@ -582,7 +582,7 @@
     "recordedAt": "2026-12-18"
   },
   {
-    "sourceIdentity": "2dca25429f8d48e59556f6ba1d1d59be989b67bf81336ad8debd923d30aa5b26",
+    "sourceIdentity": "5c2d57b30a6ad0190d001fa21f4fd17d92ddda5beef8549f7b352588f8643c46",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "제안 화면에 사진 후보 선택과 일괄 반영을 추가하고 고치기 화면에 같은 사진 카드와 모두 넣기를 적용함, 사진 업로드 안내 문구 추가",
     "recordedAt": "2026-12-18"

@@ -127,9 +127,10 @@ describe("photo proposals", { timeout: 30000 }, () => {
     const overflow = await page.evaluate(() => ({
       width: document.documentElement.scrollWidth,
       wide: Array.from(document.querySelectorAll("body *"))
-        .filter(el => el.getBoundingClientRect().right > 390)
-        .slice(0, 5)
-        .map(el => `${el.tagName}.${el.className} ${Math.round(el.getBoundingClientRect().right)}`),
+        .filter(el => el.getBoundingClientRect().right > 390
+          && !Array.from(el.children).some(child => child.getBoundingClientRect().right > 390))
+        .slice(0, 8)
+        .map(el => `${el.tagName}.${el.className} ${Math.round(el.getBoundingClientRect().width)}w "${(el.textContent ?? "").slice(0, 30)}"`),
     }));
     expect(overflow.width, overflow.wide.join(" | ")).toBeLessThanOrEqual(390);
     const url = await card().locator("img").first().getAttribute("src");
