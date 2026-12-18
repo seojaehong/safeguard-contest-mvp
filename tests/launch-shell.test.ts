@@ -36,7 +36,7 @@ describe("런칭 틀(LaunchShell)", () => {
       expect(read(file), file).not.toMatch(/관리자|저장 모드|admin@safeclaw/u);
     }
     const panel = read("components/AdminLoginPanel.tsx");
-    expect(panel.indexOf("카카오로 계속하기")).toBeLessThan(panel.indexOf("이메일로 로그인 링크 받기"));
-    expect(panel.indexOf("구글로 계속하기")).toBeLessThan(panel.indexOf("이메일로 로그인 링크 받기"));
+    expect(panel.indexOf("카카오로 계속하기")).toBeLessThan(panel.indexOf("이메일로 6자리 코드 받기"));
+    expect(panel.indexOf("구글로 계속하기")).toBeLessThan(panel.indexOf("이메일로 6자리 코드 받기"));
   });
 });
