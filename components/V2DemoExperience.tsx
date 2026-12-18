@@ -198,7 +198,7 @@ export function V2DemoExperience({
       <header className="v2-nav">
         <Link href="/" className="brand-lockup" aria-label="SafeClaw 홈">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/ClawMark.svg" alt="" className="brand-mark" width={32} height={32} />
+          <img src="/brand/ClawMark.svg?v=20261218" alt="" className="brand-mark" width={32} height={32} />
           <span>
             <strong>SafeClaw</strong>
             <small>작업 흐름</small>

@@ -22,7 +22,7 @@ export function SafeClawLanding() {
       <header className="safeclaw-landing-nav safeclaw-home-nav safeclaw-shared-header">
         <span className="safeclaw-os-brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/ClawMark.svg" alt="" className="safeclaw-os-mark" width={28} height={28} />
+          <img src="/brand/ClawMark.svg?v=20261218" alt="" className="safeclaw-os-mark" width={28} height={28} />
           <strong>safeclaw</strong>
         </span>
         <nav className="safeclaw-shared-navigation" aria-label="SafeClaw 메뉴">
@@ -100,7 +100,7 @@ export function SafeClawLanding() {
       <footer className="safeclaw-landing-footer safeclaw-home-footer">
         <div className="safeclaw-footer-brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/ClawMark-Inverse.svg" alt="" width={26} height={26} />
+          <img src="/brand/ClawMark-Inverse.svg?v=20261218" alt="" width={26} height={26} />
           <strong>safeclaw</strong>
           <p>현장관리자를 위한 산업안전 문서 작업공간</p>
         </div>
