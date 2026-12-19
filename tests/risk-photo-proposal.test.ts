@@ -53,7 +53,7 @@ const limitMessage = "오늘 쓸 수 있는 사진 분석 횟수를 모두 썼�
 const button = (name: string) => page.getByRole("button", { name, exact: true });
 const card = () => page.getByRole("region", { name: "사진에서 찾은 위험" });
 
-async function open(options: { guest?: boolean; denied?: boolean; failFirst?: boolean; fix?: boolean; limit?: string; blocked?: boolean; face?: boolean } = {}) {
+async function open(options: { guest?: boolean; denied?: boolean; failFirst?: boolean; fix?: boolean; limit?: string; blocked?: boolean; face?: boolean; excluded?: boolean } = {}) {
   const uploads: Buffer[] = [];
   const writes: unknown[] = [];
   // 얼굴이 하나 있다고 답하면 MediaPipe 재검사를 건너뛴다 — 느린 CI 에서 화면 배치만 보는 시험이 검출 시간에 묶이지 않게
@@ -83,6 +83,7 @@ async function open(options: { guest?: boolean; denied?: boolean; failFirst?: bo
     if (pathname === "/api/input-photos/hazard-analysis") {
       uploads.push(request.postDataBuffer()!);
       if (options.limit) return route.fulfill({ status: 429, json: { code: options.limit, message: limitMessage } });
+      if (options.excluded) return route.fulfill({ status: 502, json: { ok: false, code: "PHOTO_ANALYSIS_FAILED", message: "사진에서 확정할 후보 없음", analysis: { status: "failed", candidates: [] } } });
       return route.fulfill({ json: { ok: true, analysis: { status: "analyzed", candidates } } });
     }
     const key = pathname.split("/").at(-1)!;
@@ -402,6 +403,13 @@ describe("photo proposals", { timeout: 30000 }, () => {
     await expect.poll(() => button("평가표에 넣었어요").count()).toBe(3);
     expect(writes).toMatchObject(["끼임", "추락", "넘어짐"].map(label => ({ fields: { hazard: label + " · 현장 확인" } })));
     expect(await button("모두 넣기").isDisabled()).toBe(true);
+  });
+
+  it("says nothing was found, not to retry, when every candidate was excluded", async () => {
+    await open({ fix: true, excluded: true });
+    await choose();
+    await page.getByText("사진에서 위험요인 후보를 찾지 못했습니다. 위험한 곳이 잘 보이게 다시 찍어 보세요.", { exact: true }).waitFor();
+    expect(await page.getByText("사진을 분석하지 못했습니다. 다시 시도해 주세요.").count()).toBe(0);
   });
 
   it.each(["PHOTO_DAILY_LIMIT", "PHOTO_MONTHLY_BUDGET"])("shows the server message for %s", async limit => {

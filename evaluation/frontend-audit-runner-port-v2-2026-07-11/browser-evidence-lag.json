@@ -606,9 +606,15 @@
     "recordedAt": "2026-12-19"
   },
   {
-    "sourceIdentity": "1acd3b24d65e96ef6683f34888a2da1c14d32cdc7c52706d3725b14245deb46e",
+    "sourceIdentity": "e8ac709a84817797603769a7955359a149778b55d12037ee7007a5fc42dd21ff",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "네이버 로그인 버튼(스위치 꺼짐 — 화면 변화 없음)·userinfo 경로 추가. 전체 브라우저 매트릭스는 미갱신",
+    "reason": "사진 분석에서 후보가 모두 빠졌을 때 「다시 시도」 대신 「찾지 못함」 안내(문구만). 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-19"
+  },
+  {
+    "sourceIdentity": "ed67cc1204723b695c9d51b32b7b5ed4e14f7cd08620189d876df69311593bb6",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "네이버 로그인 버튼(스위치 꺼짐 — 화면 변화 없음)·userinfo 경로 추가(#237, #235 병합 뒤). 전체 브라우저 매트릭스는 미갱신",
+    "recordedAt": "2026-12-20"
   }
 ]
