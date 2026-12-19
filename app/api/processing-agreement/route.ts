@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 async function authenticate(request: NextRequest) {
   const client = createSupabaseAdminClient();
   if (!client) return NextResponse.json({ ok: false, message: "저장소에 연결하지 못했어요." }, { status: 503 });
-  const user = await getWorkspaceUser(client, request.headers);
+  const user = await getWorkspaceUser(client, request.headers, request.method === "POST");
   if (!user) return NextResponse.json({ ok: false, message: "관리자 로그인이 필요합니다." }, { status: 401 });
   return { client, user };
 }
@@ -47,7 +47,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { organizationId } = await ensureWorkspaceContext(client, user, {});
+    const organizationId = typeof body.organizationId === "string" && body.organizationId
+      ? body.organizationId : (await ensureWorkspaceContext(client, user, {})).organizationId;
     const { data: organization, error } = await client.from("organizations").select("owner_id")
       .eq("id", organizationId).maybeSingle();
     if (error) return storageError(error);

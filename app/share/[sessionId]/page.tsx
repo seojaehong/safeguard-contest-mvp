@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, useEffect, useCallback } from "react";
 import { useParams } from "next/navigation";
 import { SafeClawModuleShell } from "@/components/SafeClawModuleShell";
+import { RiskShareRecipient } from "@/components/RiskShareRecipient";
 
 type ShareRecipientHint = {
   workerId: string;
@@ -411,6 +412,11 @@ export default function ShareRecipientPage() {
   const params = useParams<{ sessionId?: string | string[] }>();
   const sessionIdParam = params?.sessionId;
   const sessionId = Array.isArray(sessionIdParam) ? sessionIdParam[0] ?? "" : sessionIdParam ?? "";
+  if (sessionId === "risk") return <RiskShareRecipient />;
+  return <SessionRecipient sessionId={sessionId} />;
+}
+
+function SessionRecipient({ sessionId }: { sessionId: string }) {
   const [fetchState, setFetchState] = useState<FetchState>("idle");
   const [sessionMessage, setSessionMessage] = useState("");
   const [sessionPayload, setSessionPayload] = useState<ShareSessionPayload | null>(null);

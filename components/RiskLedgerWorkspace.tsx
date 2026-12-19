@@ -20,6 +20,7 @@ import { ApiError, call, memberSession, type Org } from "@/lib/risk-v0/ledger-cl
 import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
 
 import { useMaterialReceipts } from "./risk-finish/useMaterialReceipts";
+import { RiskSharePanel, ShareCandidates } from "./RiskSharePanel";
 import { SharingRecord, issueTime, type MaterialReceipt, type SharingInput } from "./risk-finish/SharingForm";
 import { RiskTbmJournal, type CardRisk } from "./RiskTbmJournal";
 import { RiskAfterDownload } from "./RiskAfterDownload";
@@ -1460,6 +1461,15 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                 ) : null}
               </section>
             ) : null}
+            {scope && cycle && !confirmed && <ShareCandidates key={cycleId} scope={{ ...scope, cycleId }}
+              existing={assessments.map(row => row.fields.hazard)} disabled={Boolean(busy)}
+              onAdd={hazard => run("share-add", async () => {
+                const { assessment } = await call<{ assessment: Assessment }>("POST", "assessments", { ...scope, cycleId, fields: { hazard, identificationMethod: "근로자 의견" } });
+                setAssessments(all => [...all, assessment]);
+                rowCount.current += 1;
+                setDownload(null);
+                await refreshLifecycle();
+              })} />}
             {cycle ? <RiskHazardSuggestPanel fetchSuggestions={async (query) => {
               const result = await call<HazardSuggestResult>("GET", "hazard-suggestions", undefined, query);
               sendUsage(scope, "suggest_view", { rowCount: result.items.length });
@@ -1564,6 +1574,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                 <p className={styles.muted}>평가 결과는 실시 시기·담당자, 참여 노동자·노동자대표, 유해·위험 요인, 위험성 수준 결정 결과, 개선대책 수립 내용·이행 결과를 남기고, 개선대책 수립을 마친 다음 날부터 3년 보존해요.</p>
                 {retention.length > 0 && <p aria-label="보존 항목 입력 확인">보존 항목 입력 확인 · {retention.filter(item => item.recorded).length}/5 — {retention.map(({ label, recorded }) => `${label} ${recorded ? "입력됨" : "확인 필요"}`).join(" · ")}. 입력된 칸만 봐요. 참여한 사람을 확인할 명단·서명부는 따로 보관해 주세요.</p>}
               </section>
+              {scope && <RiskSharePanel key={cycle.id} scope={{ ...scope, cycleId }} refresh={() => run("records", () => refreshLifecycle())} />}
               <div className={styles.finishGrid}>
                 <section className={styles.finishPaper}>
                   <h3>평가표 첫 장</h3>
