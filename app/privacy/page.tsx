@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: "SafeClaw가 처리하는 개인정보 항목, 처리 목적, 보관 위치와 보유기간, 외부 전송을 안내합니다."
 };
 
-const UPSTASH_REGION_LABEL = "【확인 중】";
+const UPSTASH_REGION_LABEL = "일본(도쿄)";
 
 function PrivacyTable({ headers, rows }: { headers: string[]; rows: string[][] }) {
   return (

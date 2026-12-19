@@ -582,15 +582,15 @@
     "recordedAt": "2026-12-18"
   },
   {
-    "sourceIdentity": "3e743a0e135d187b8f9317c9a00c5f93459c2f36da839f4a9b70afb67a1c51fa",
+    "sourceIdentity": "da7156c538a686ab36cd0f9bb2e116bf3b5b5b978ffe1a36fb545b9ce24dda0e",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "이용약관·개인정보 처리방침을 2026년 12월 24일 원고로 교체하고 조별 링크와 표 가로 스크롤 추가. 작업자 명부·공유 화면에 처리위탁 동의 카드 추가. 제안 화면 사진 카드·일괄 반영 추가. 로그인 화면을 계정 목록형으로 변경하고 최근 사용 방법과 가입 안내를 표시. 로그인 화면만 1280px·390px 양쪽 테마를 확인하고 전체 브라우저 매트릭스는 미갱신",
-    "recordedAt": "2026-12-19"
+    "reason": "이용약관·개인정보 처리방침을 2026년 12월 24일 원고로 교체하고 조별 링크와 표 가로 스크롤 추가. 작업자 명부·공유 화면에 처리위탁 동의 카드 추가. 제안 화면 사진 카드·일괄 반영 추가. Upstash 국가를 일본(도쿄)으로 확정",
+    "recordedAt": "2026-12-18"
   },
   {
-    "sourceIdentity": "54456576b74a6c3d3581626e8ca112959c4b315c1d67f1add72b42eb68a7e10d",
+    "sourceIdentity": "b77f54331e6f0a2991eb4ca087a647c77792d2a852d3f7b716d9d75db832b0c5",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "로그인에 성공한 방법만 최근 사용으로 표시하고 구글 버튼에 기존 테마 색상 변수를 적용. 로그인 화면과 콜백은 별도 Chromium 시험으로 검증하며 전체 브라우저 매트릭스는 미갱신",
+    "reason": "로그인 화면을 「계정으로 계속하기」 목록형으로 바꾸고 로그인 성공 뒤에만 「최근 사용」 배지 기록(#231). 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-19"
   }
 ]
