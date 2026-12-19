@@ -1,40 +1,71 @@
 import type { BlurRect } from "@/lib/video-face-blur";
+import type { FaceReply } from "./photo-face-worker";
 
-async function loadDetector() {
-  const { FaceDetector, FilesetResolver } = await import("@mediapipe/tasks-vision");
-  const vision = await FilesetResolver.forVisionTasks("/mediapipe");
-  return FaceDetector.createFromOptions(vision, {
-    baseOptions: { modelAssetPath: "/mediapipe/blaze_face_short_range.tflite" },
-    runningMode: "IMAGE"
+const INIT_MS = 15_000;
+const DETECT_MS = 8_000;
+
+async function withTimeout<T>(task: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new DOMException("Face detection timed out", "TimeoutError")), ms);
   });
+  try {
+    return await Promise.race([task, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-let detector: ReturnType<typeof loadDetector> | undefined;
+// MediaPipe inference is synchronous. Run it off the UI thread so even a stuck WASM call can be stopped.
+let detector: { worker: Worker; ready: Promise<BlurRect[]> } | undefined;
+let sequence = 0;
+
+function request(worker: Worker, ms: number, image?: ImageData) {
+  const id = image ? ++sequence : 0;
+  const listeners = new AbortController();
+  const result = new Promise<BlurRect[]>((resolve, reject) => {
+    worker.addEventListener("message", ({ data }: MessageEvent<FaceReply>) => {
+      if (data.id !== id) return;
+      if ("error" in data) reject(new Error(data.error));
+      else resolve(data.rects);
+    }, { signal: listeners.signal });
+    worker.addEventListener("error", event => reject(new Error(event.message)), { signal: listeners.signal });
+    if (image) worker.postMessage({ id, image }, [image.data.buffer]);
+  });
+  return withTimeout(result, ms).finally(() => listeners.abort());
+}
+
+function startDetector() {
+  const worker = new Worker(new URL("./photo-face-worker.ts", import.meta.url));
+  return { worker, ready: request(worker, INIT_MS) };
+}
 
 export async function detectPhotoFaces(canvas: HTMLCanvasElement): Promise<BlurRect[]> {
   const NativeDetector = (globalThis as { FaceDetector?: new (options: { maxDetectedFaces: number }) => {
     detect: (source: HTMLCanvasElement) => Promise<{ boundingBox: BlurRect }[]>;
   } }).FaceDetector;
+  const start = performance.now();
   if (NativeDetector) {
     try {
-      return (await new NativeDetector({ maxDetectedFaces: 100 }).detect(canvas)).map(face => face.boundingBox);
+      const faces = await withTimeout(new NativeDetector({ maxDetectedFaces: 100 }).detect(canvas), DETECT_MS);
+      if (faces.length) return faces.map(face => face.boundingBox);
     } catch (error) {
+      if (error instanceof DOMException && error.name === "TimeoutError") throw error;
       console.warn("Native face detection failed, trying MediaPipe", error);
     }
   }
-  const pending = detector ??= loadDetector();
+  const remaining = DETECT_MS - (performance.now() - start);
+  const pending = detector ??= startDetector();
   try {
-    const model = await pending;
-    return model.detect(canvas).detections.map(({ boundingBox }) => {
-      if (!boundingBox) throw new Error("Missing face bounds");
-      const { originX: x, originY: y, width, height } = boundingBox;
-      if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) {
-        throw new Error("Invalid face bounds");
-      }
-      return { x, y, width, height };
-    });
+    await pending.ready;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas 2D context unavailable");
+    return await request(pending.worker, remaining, context.getImageData(0, 0, canvas.width, canvas.height));
   } catch (error) {
-    if (detector === pending) detector = undefined;
+    if (detector === pending) {
+      pending.worker.terminate();
+      detector = undefined;
+    }
     throw error;
   }
 }

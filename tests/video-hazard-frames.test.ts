@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { extractVideoScenes } from "@/lib/video-hazard-browser";
 
 import { pixelateRects, expandBlurRect, requiresFaceConsent } from "@/lib/video-face-blur";
 import {
@@ -18,6 +19,36 @@ import {
   VIDEO_SCENES_PER_REQUEST,
   type FrameSample
 } from "@/lib/video-hazard-frames";
+
+it("does not claim a blurred video scene for an off-screen box", async () => {
+  const video = Object.assign(new EventTarget(), {
+    duration: 4, readyState: 4, videoWidth: 100, videoHeight: 100,
+    removeAttribute: vi.fn(), load: vi.fn()
+  });
+  Object.defineProperty(video, "currentTime", { set: () => queueMicrotask(() => video.dispatchEvent(new Event("seeked"))) });
+  const context = {
+    drawImage: vi.fn(), putImageData: vi.fn(),
+    getImageData: (_x: number, _y: number, width: number, height: number) =>
+      ({ width, height, data: solidFrame(width, height, [10, 20, 30]) })
+  };
+  const canvas = { getContext: () => context, toBlob: (done: BlobCallback) => done(new Blob(["frame"])) };
+  vi.stubGlobal("window", globalThis);
+  vi.stubGlobal("FaceDetector", class {
+    async detect() { return [{ boundingBox: { x: 100, y: 40, width: 40, height: 40 } }]; }
+  });
+  vi.stubGlobal("document", { createElement: (tag: string) => {
+    if (tag !== "video") return canvas;
+    queueMicrotask(() => video.dispatchEvent(new Event("loadedmetadata")));
+    return video;
+  } });
+  try {
+    const { scenes } = await extractVideoScenes(new File(["video"], "scene.mp4"));
+    for (const scene of scenes) URL.revokeObjectURL(scene.previewUrl);
+    expect(scenes[0]).toMatchObject({ faceCount: 0, faceStatus: "unavailable" });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 function solidFrame(width: number, height: number, rgb: [number, number, number]) {
   const data = new Uint8ClampedArray(width * height * 4);

@@ -6,9 +6,11 @@ import { build } from "vite";
 
 let browser: Browser;
 let page: Page;
-let html: string;
+type TestPage = { html: string; assets: Map<string, string | Uint8Array> };
+let proposalPage: TestPage;
 
-beforeAll(async () => {
+async function buildPage(entry: string): Promise<TestPage> {
+  const assets = new Map<string, string | Uint8Array>();
   const result = await build({
     configFile: false, envDir: false, publicDir: false, logLevel: "error",
     resolve: { alias: { "@": resolve(".") } }, oxc: { jsx: { runtime: "automatic", development: false } },
@@ -17,25 +19,34 @@ beforeAll(async () => {
       "process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY": JSON.stringify("fixture"),
       "process.env.NODE_ENV": JSON.stringify("production")
     },
-    build: { write: false, lib: { entry: resolve("tests/helpers/first-time-industry-page.ts"), name: "Flow", formats: ["iife"] } }
+    build: { write: false, lib: { entry: resolve(`tests/helpers/${entry}.ts`), name: "Flow", formats: ["es"] } }
   });
   const bundle = Array.isArray(result) ? result[0] : result;
   if (!("output" in bundle)) throw new Error("Missing test bundle");
-  const js = bundle.output.find(o => o.type === "chunk");
+  for (const asset of bundle.output) {
+    if (asset.type === "chunk") assets.set("/" + asset.fileName, asset.code);
+    if (asset.type === "asset" && asset.fileName.endsWith(".js")) assets.set("/" + asset.fileName, asset.source);
+  }
+  const js = bundle.output.find(o => o.type === "chunk" && o.isEntry);
   const css = bundle.output.find(o => o.type === "asset" && o.fileName.endsWith(".css"));
-  if (!js || css?.type !== "asset") throw new Error("Missing workspace assets");
-  html = `<!doctype html><html lang="ko"><meta charset="utf-8"><style>${css.source}</style><div id="root"></div>
-    <script>window.process={env:{},browser:true};</script><script>${js.code.replace(/<\/script/gi, "<\\/script")}</script></html>`;
+  if (js?.type !== "chunk" || css?.type !== "asset") throw new Error("Missing workspace assets");
+  const html = `<!doctype html><html lang="ko"><meta charset="utf-8"><style>${css.source}</style><div id="root"></div>
+    <script>window.process={env:{},browser:true};</script><script type="module" src="/${js.fileName}"></script></html>`;
+  return { html, assets };
+}
+
+beforeAll(async () => {
+  proposalPage = await buildPage("first-time-industry-page");
   browser = await chromium.launch();
-}, 60000);
+}, 120000);
 
 beforeEach(async () => {
   page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(25000);
   page.on("pageerror", error => console.error(error));
 });
 afterEach(async () => { await page?.close(); });
-afterAll(async () => { await browser?.close(); }, 30000);
+afterAll(async () => { await browser?.close(); }, 120000);
 
 const labels = ["추락", "끼임", "넘어짐"];
 const limitMessage = "오늘 쓸 수 있는 사진 분석 횟수를 모두 썼어요.";
@@ -63,7 +74,10 @@ async function open(options: { guest?: boolean; denied?: boolean; failFirst?: bo
   await page.route("**/*", async route => {
     const request = route.request();
     const { pathname } = new URL(request.url());
-    if (request.isNavigationRequest()) return route.fulfill({ contentType: "text/html", body: html });
+    if (request.isNavigationRequest()) return route.fulfill({ contentType: "text/html", body: proposalPage.html });
+    const asset = proposalPage.assets.get(pathname);
+    if (asset) return route.fulfill({ contentType: "text/javascript", body: Buffer.from(asset) });
+    if (pathname.startsWith("/mediapipe/")) return route.fulfill({ path: resolve("public" + pathname) });
     if (pathname === "/fixture-session") return route.fulfill({ json: options.guest ? null : session });
     if (pathname === "/api/input-photos/hazard-analysis") {
       uploads.push(request.postDataBuffer()!);
@@ -109,6 +123,85 @@ async function choose(count = 1) {
     name: `scene-${i}.png`, mimeType: "image/png", buffer: Buffer.from(png, "base64")
   })));
 }
+
+describe("document photo attachments", () => {
+  let commandPage: TestPage;
+  beforeAll(async () => { commandPage = await buildPage("command-photo-page"); }, 120000);
+
+  async function openComposer() {
+    const uploads: string[] = [];
+    await page.route("**/*", route => {
+      const { pathname } = new URL(route.request().url());
+      if (route.request().isNavigationRequest()) return route.fulfill({ contentType: "text/html", body: commandPage.html });
+      const asset = commandPage.assets.get(pathname);
+      if (asset && !pathname.includes("photo-face-worker")) return route.fulfill({ contentType: "text/javascript", body: Buffer.from(asset) });
+      if (pathname === "/api/input-photos/hazard-analysis") {
+        uploads.push(pathname);
+        const candidates = ["추락", "협착"].map(label => ({
+          label, detail: "현장 확인", sourcePhotoNames: ["site.jpg"],
+          harness: { authority: "safeclaw-db-mcp", status: "confirmed", confirmedAt: "2026-12-18",
+            evidence: [{ sourceId: "ref", sourceType: "safeclaw-db", title: "작업대 점검" }],
+            confirmedControls: [{ text: "난간 점검", evidenceSourceIds: ["ref"] }] },
+          userDecision: { status: "pending", allowed: ["accepted"], requiresHarnessConfirmation: true }
+        }));
+        return route.fulfill({ json: { ok: true, analysis: { status: "analyzed", summary: "사진 A 요약", candidates } } });
+      }
+      if (pathname === "/api/export/pdf") return route.fulfill({ json: { admission: { ready: true } } });
+      return route.abort();
+    });
+    await page.addInitScript(() => {
+      localStorage.setItem("sb-127-auth-token", JSON.stringify({
+        access_token: "synthetic-token", refresh_token: "fixture", expires_at: 4102444800,
+        user: { id: "test", aud: "authenticated", user_metadata: {}, app_metadata: {} }
+      }));
+      Object.defineProperty(window, "FaceDetector", { configurable: true, value: class {
+        async detect() { return [{ boundingBox: { x: 4, y: 4, width: 10, height: 10 } }]; }
+      } });
+    });
+    await page.goto("http://127.0.0.1/workspace");
+    const input = page.locator('input[type="file"][multiple]').first();
+    await input.waitFor({ state: "attached", timeout: 5000 });
+    const buffer = Buffer.from(await page.evaluate(() => document.createElement("canvas").toDataURL().split(",")[1]), "base64");
+    const photo = { name: "site.png", mimeType: "image/png", buffer };
+    return { input, photo, uploads };
+  }
+
+  const broken = { name: "bad.heic", mimeType: "image/heic", buffer: Buffer.from("bad") };
+  it.each(["cancel", "decode"])("preserves analysis and both decisions on %s", async reason => {
+    const { input, photo, uploads } = await openComposer();
+    await input.setInputFiles(photo);
+    const panel = page.locator(".input-photo-hazard-panel");
+    await panel.getByRole("button", { name: "추가", exact: true }).first().click({ timeout: 5000 });
+    await panel.getByRole("button", { name: "무시" }).last().click();
+    if (reason === "cancel") {
+      await page.evaluate(() => { Object.defineProperty(window, "FaceDetector", { value: undefined }); });
+      const dialog = page.waitForEvent("dialog");
+      const picked = input.setInputFiles(photo);
+      await (await dialog).dismiss();
+      await picked;
+    } else await input.setInputFiles(broken);
+    await page.waitForFunction(() => !document.querySelector<HTMLInputElement>('input[type="file"][multiple]')?.disabled);
+    expect(await panel.innerText()).toContain("사진 A 요약");
+    expect(await panel.getByText("추가됨").count()).toBe(1);
+    expect(await panel.getByText(/협착/).count()).toBe(0);
+    expect(await panel.locator("img").count()).toBe(1);
+    expect(uploads).toHaveLength(1);
+  });
+
+  it("shows a visible preparation alert at 390px without an upload", async () => {
+    const { input, uploads } = await openComposer();
+    await input.setInputFiles(broken);
+    const error = page.getByRole("alert").filter({ hasText: "사진을 읽거나 JPEG로 변환하지 못했어요" });
+    await error.waitFor({ timeout: 4000 });
+    const box = await error.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+    expect(uploads).toHaveLength(0);
+  });
+});
 
 describe("photo proposals", { timeout: 30000 }, () => {
   it("sends the mosaicked thumbnail JPEG alone, stripping the source bytes", async () => {
@@ -198,7 +291,6 @@ describe("photo proposals", { timeout: 30000 }, () => {
   it("detects a public-domain synthetic face using only local MediaPipe assets", async () => {
     const { uploads } = await open();
     await page.evaluate(() => {
-      Object.defineProperty(window, "FaceDetector", { value: undefined });
       document.addEventListener("change", () => performance.mark("selection"), true);
       const original = window.fetch.bind(window);
       window.fetch = (url, init) => {

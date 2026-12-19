@@ -8,9 +8,9 @@ export type PreparedPhoto = {
   faceStatus: SceneFaceStatus;
 };
 
-export const photoPrivacyNotice = "사진 속 얼굴은 보내기 전에 자동으로 흐려요. 이름표는 보이지 않게 찍어 주세요. 사진은 분석을 위해 해외 AI 사업자에게 보내지고, SafeClaw에는 저장하지 않아요.";
+export const photoPrivacyNotice = "사진 속 얼굴은 보내기 전에 자동으로 흐려요. 놓칠 수 있으니 사람과 이름표는 되도록 나오지 않게 찍어 주세요. 사진은 분석을 위해 해외 AI 사업자에게 보내지고, SafeClaw에는 저장하지 않아요.";
 
-async function preparePhoto(file: File): Promise<PreparedPhoto> {
+async function preparePhoto(file: File, name: string): Promise<PreparedPhoto> {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
@@ -44,16 +44,24 @@ async function preparePhoto(file: File): Promise<PreparedPhoto> {
 
   const jpeg = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", 0.85));
   if (!jpeg?.size || jpeg.type !== "image/jpeg") throw new Error("JPEG encoding unavailable");
-  const name = file.name.replace(/\.[^.]+$/, "") + ".jpg";
   return { name, file: new File([jpeg], name, { type: jpeg.type }), faceCount, faceStatus };
 }
 
 /** Decode sequentially. Only JPEG copies from the current selection may leave this function. */
-export async function prepareHazardPhotos(files: File[], signal?: AbortSignal): Promise<PreparedPhoto[] | null> {
+export async function prepareHazardPhotos(
+  files: File[], signal?: AbortSignal, attachedNames: readonly string[] = []
+): Promise<PreparedPhoto[] | null> {
+  // Match the source name normalization in buildHazardPhotoCandidateKey.
+  const key = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+  const used = new Set(attachedNames.map(key));
   const photos: PreparedPhoto[] = [];
   for (const file of files) {
     if (signal?.aborted) return null;
-    photos.push(await preparePhoto(file));
+    const stem = file.name.replace(/\.[^.]+$/, "");
+    let name = stem + ".jpg";
+    for (let n = 2; used.has(key(name)); n++) name = `${stem} (${n}).jpg`;
+    used.add(key(name));
+    photos.push(await preparePhoto(file, name));
   }
   if (signal?.aborted) return null;
   if (requiresFaceConsent(photos.map(photo => photo.faceStatus)) &&

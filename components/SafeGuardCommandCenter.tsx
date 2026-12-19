@@ -959,6 +959,8 @@ export function SafeGuardCommandCenter({
   const [afterPhoto, setAfterPhoto] = useState<LocalPhoto | null>(null);
   const [inputHazardPhotos, setInputHazardPhotos] = useState<LocalPhoto[]>([]);
   const [preparingPhotos, setPreparingPhotos] = useState(false);
+  const [photoPreparationError, setPhotoPreparationError] = useState("");
+  const photoPreparationGateRef = useRef(createLatestOnlyRequestGate());
   const [inputHazardPhotoAnalysis, setInputHazardPhotoAnalysis] = useState<InputHazardPhotoAnalysis>(() => createEmptyInputHazardPhotoAnalysis<InputHazardCandidate>());
   const [acceptedInputHazardCandidateKeys, setAcceptedInputHazardCandidateKeys] = useState<string[]>([]);
   const [dismissedInputHazardCandidateKeys, setDismissedInputHazardCandidateKeys] = useState<string[]>([]);
@@ -1036,6 +1038,7 @@ export function SafeGuardCommandCenter({
   }, [afterPhoto]);
 
   useEffect(() => () => {
+    photoPreparationGateRef.current.abortCurrent();
     inputHazardPhotoRequestGateRef.current.abortCurrent();
     inputHazardPhotosRef.current.forEach((photo) => URL.revokeObjectURL(photo.url));
   }, []);
@@ -1220,22 +1223,24 @@ export function SafeGuardCommandCenter({
       setMessage(`현장 사진은 최대 ${MAX_INPUT_HAZARD_PHOTO_FILES}장까지 첨부할 수 있습니다.`);
       return;
     }
-    resetInputHazardAnalysis("첨부할 사진을 준비하고 있습니다.");
-    const preparation = inputHazardPhotoRequestGateRef.current.begin();
+    const preparation = photoPreparationGateRef.current.begin();
+    setPhotoPreparationError("");
     setPreparingPhotos(true);
     let prepared;
     try {
-      prepared = await prepareHazardPhotos(incoming.slice(0, remaining), preparation.signal);
+      prepared = await prepareHazardPhotos(incoming.slice(0, remaining), preparation.signal, currentPhotos.map(photo => photo.name));
     } catch (error) {
       if (preparation.signal.aborted) return;
       console.warn("Could not prepare photos", error);
-      setPreparingPhotos(false);
-      resetInputHazardAnalysis("사진을 준비하지 못했습니다. 다시 골라 주세요.");
+      setPhotoPreparationError("사진을 읽거나 JPEG로 변환하지 못했어요. 다른 사진을 골라 주세요.");
       return;
+    } finally {
+      if (!preparation.signal.aborted) {
+        photoPreparationGateRef.current.finish(preparation.requestId);
+        setPreparingPhotos(false);
+      }
     }
-    if (preparation.signal.aborted) return;
-    setPreparingPhotos(false);
-    if (!prepared) return resetInputHazardAnalysis();
+    if (!prepared || preparation.signal.aborted) return;
     const nextAllPhotos = [...currentPhotos, ...prepared.map(photo => ({
       ...photo, url: URL.createObjectURL(photo.file)
     }))];
@@ -1252,6 +1257,7 @@ export function SafeGuardCommandCenter({
     const nextPhotos = currentPhotos.filter((_, itemIndex) => itemIndex !== index);
     inputHazardPhotosRef.current = nextPhotos;
     setInputHazardPhotos(nextPhotos);
+    setPhotoPreparationError("");
     resetInputHazardAnalysis(nextPhotos.length ? "사진 구성이 바뀌었습니다. 위험요인을 다시 분석합니다." : "");
     if (nextPhotos.length) void analyzeInputHazardPhotos(nextPhotos);
   }
@@ -1989,6 +1995,11 @@ export function SafeGuardCommandCenter({
               <p className="input-helper input-helper-error" id="field-command-error" role="alert">
                 {inputError}
               </p>
+            ) : null}
+            {photoPreparationError ? (
+              <p className="input-helper input-admission-status" role="alert">{photoPreparationError}</p>
+            ) : preparingPhotos ? (
+              <p className="input-helper input-admission-status" role="status">첨부할 사진을 준비하고 있습니다.</p>
             ) : null}
             <div className="input-composer-tray" aria-label="현장 입력 첨부">
               <label className="composer-attach-button" aria-label="현장 사진 첨부">

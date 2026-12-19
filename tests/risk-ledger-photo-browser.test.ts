@@ -66,7 +66,7 @@ it.skipIf(!port && !offline).each(["fresh", "scales unavailable"])("adds a strea
       return route.fulfill({ json: data[key ?? ""] ?? {} });
     });
     await page.addInitScript(() => {
-      Object.defineProperty(window, "FaceDetector", { value: class { async detect() { return []; } } });
+      Object.defineProperty(window, "FaceDetector", { value: class { async detect() { return [{ boundingBox: { x: 4, y: 4, width: 16, height: 16 } }]; } } });
       localStorage.setItem("sb-127-auth-token", JSON.stringify({
         access_token: "synthetic-token", refresh_token: "fixture", expires_at: 4102444800,
         user: { id: "test", aud: "authenticated", user_metadata: {}, app_metadata: {} }
