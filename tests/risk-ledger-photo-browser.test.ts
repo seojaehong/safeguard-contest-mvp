@@ -57,7 +57,7 @@ it.skipIf(!port && !offline).each(["fresh", "scales unavailable"])("adds a strea
         return route.fulfill({ status: 503, json: { message: "척도 조회 실패" } });
       }
       const data: Record<string, unknown> = {
-        context: { organizations: [{ id: "org", name: "조직", sites: [{ id: "site", name: "현장" }] }] },
+        context: { canAnalyzePhotos: true, organizations: [{ id: "org", name: "조직", sites: [{ id: "site", name: "현장" }] }] },
         cycles: { cycles }, assessments: { cycle, assessments: rows, bindings: [], scales: [] },
         scales: { builtins: [], registered: [] }, actions: { actions: [] }, decisions: { decisions: [] },
         records: { participation: [], sharing: [], tbmCards: [] },
@@ -66,6 +66,7 @@ it.skipIf(!port && !offline).each(["fresh", "scales unavailable"])("adds a strea
       return route.fulfill({ json: data[key ?? ""] ?? {} });
     });
     await page.addInitScript(() => {
+      Object.defineProperty(window, "FaceDetector", { value: class { async detect() { return []; } } });
       localStorage.setItem("sb-127-auth-token", JSON.stringify({
         access_token: "synthetic-token", refresh_token: "fixture", expires_at: 4102444800,
         user: { id: "test", aud: "authenticated", user_metadata: {}, app_metadata: {} }

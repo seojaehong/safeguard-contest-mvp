@@ -49,6 +49,9 @@ describe("workspace TBM in Chromium", () => {
     const requests: string[] = [];
     if (mode !== "guest") {
       await page.addInitScript(() => {
+        Object.defineProperty(window, "FaceDetector", { value: class {
+          async detect() { return [{ boundingBox: { x: 4, y: 4, width: 16, height: 16 } }]; }
+        } });
         const user = { id: "worker", aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {} };
         const jwt = [btoa('{"alg":"HS256"}'), btoa(JSON.stringify({ sub: user.id, exp: 4102444800 })), "fixture"].join(".");
         localStorage.setItem("sb-tbm-fixture-auth-token", JSON.stringify({
@@ -84,10 +87,14 @@ describe("workspace TBM in Chromium", () => {
       await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
       await page.getByLabel("오늘 작업", { exact: true }).fill("입고장에서 지게차로 자재 옮기기");
       if (mode === "saved") {
+        const png = await page.evaluate(() => document.createElement("canvas").toDataURL().split(",")[1]);
         await page.getByLabel("오늘 사진 (선택)").setInputFiles({
           name: "입고장.png", mimeType: "image/png",
-          buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a6i8AAAAASUVORK5CYII=", "base64")
+          buffer: Buffer.from(png, "base64")
         });
+        await page.getByText("얼굴 1곳을 흐렸어요").waitFor();
+        await page.getByAltText("현장 사진 1").waitFor();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       }
       await page.getByRole("button", { name: "위험요인 확인", exact: true }).last().click();
       const picker = page.getByRole("button", { name: "위험성평가에서 불러오기" });

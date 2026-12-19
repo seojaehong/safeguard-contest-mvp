@@ -40,7 +40,7 @@ import {
   type InputHazardPhotoAnalysisState
 } from "@/lib/operation-improvements";
 import { createLatestOnlyRequestGate } from "@/lib/request-version-guard";
-import { resizeHazardPhoto } from "@/lib/photo-client-resize";
+import { prepareHazardPhotos, type PreparedPhoto } from "@/lib/photo-client-resize";
 import {
   OPERATION_IMPROVEMENTS_STORAGE_KEY,
   operationImprovementsToHarnessImprovements,
@@ -139,11 +139,7 @@ type DocumentSourceRailItem = {
   href?: string;
 };
 
-type LocalPhoto = {
-  name: string;
-  url: string;
-  file: File;
-};
+type LocalPhoto = PreparedPhoto & { url: string };
 
 type InputHazardCandidate = HazardPhotoGenerationCandidate & { source: "vision" | "local" };
 type InputHazardPhotoAnalysis = InputHazardPhotoAnalysisState<InputHazardCandidate>;
@@ -1182,11 +1178,20 @@ export function SafeGuardCommandCenter({
     }
   }
 
-  function attachImprovementPhoto(kind: "before" | "after", fileList: FileList | null) {
+  async function attachImprovementPhoto(kind: "before" | "after", fileList: FileList | null) {
     const file = fileList?.[0];
     if (!file) return;
-    const url = URL.createObjectURL(file);
-    const nextPhoto = { name: file.name, url, file };
+    let prepared;
+    try {
+      prepared = await prepareHazardPhotos([file]);
+    } catch (error) {
+      console.warn("Could not prepare improvement photo", error);
+      setMessage("사진을 준비하지 못했습니다. 다시 골라 주세요.");
+      return;
+    }
+    if (!prepared) return;
+    const [photo] = prepared;
+    const nextPhoto = { ...photo, url: URL.createObjectURL(photo.file) };
     if (kind === "before") {
       if (beforePhoto) URL.revokeObjectURL(beforePhoto.url);
       setBeforePhoto(nextPhoto);
@@ -1218,18 +1223,24 @@ export function SafeGuardCommandCenter({
     resetInputHazardAnalysis("첨부할 사진을 준비하고 있습니다.");
     const preparation = inputHazardPhotoRequestGateRef.current.begin();
     setPreparingPhotos(true);
-    const prepared: File[] = [];
-    for (const original of incoming.slice(0, remaining)) {
-      const file = await resizeHazardPhoto(original);
+    let prepared;
+    try {
+      prepared = await prepareHazardPhotos(incoming.slice(0, remaining), preparation.signal);
+    } catch (error) {
       if (preparation.signal.aborted) return;
-      prepared.push(file);
+      console.warn("Could not prepare photos", error);
+      setPreparingPhotos(false);
+      resetInputHazardAnalysis("사진을 준비하지 못했습니다. 다시 골라 주세요.");
+      return;
     }
-    const nextAllPhotos = [...currentPhotos, ...prepared.map(file => ({
-      file, name: file.name, url: URL.createObjectURL(file)
+    if (preparation.signal.aborted) return;
+    setPreparingPhotos(false);
+    if (!prepared) return resetInputHazardAnalysis();
+    const nextAllPhotos = [...currentPhotos, ...prepared.map(photo => ({
+      ...photo, url: URL.createObjectURL(photo.file)
     }))];
     inputHazardPhotosRef.current = nextAllPhotos;
     setInputHazardPhotos(nextAllPhotos);
-    setPreparingPhotos(false);
     setMessage(`현장 사진 ${nextAllPhotos.length}장을 첨부했습니다. 위험요인을 자동 분석합니다.`);
     void analyzeInputHazardPhotos(nextAllPhotos);
   }
@@ -2063,6 +2074,7 @@ export function SafeGuardCommandCenter({
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={photo.url} alt="" />
                       <span>{photo.name}</span>
+                      {!!photo.faceCount && <span>얼굴 {photo.faceCount}곳을 흐렸어요</span>}
                       <button type="button" onClick={() => removeInputHazardPhoto(index)} disabled={busy || preparingPhotos || inputHazardPhotoAnalysis.status === "analyzing"}>
                         제거
                       </button>

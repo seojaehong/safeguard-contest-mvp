@@ -43,7 +43,11 @@ const button = (name: string) => page.getByRole("button", { name, exact: true })
 const card = () => page.getByRole("region", { name: "사진에서 찾은 위험" });
 
 async function open(options: { guest?: boolean; denied?: boolean; failFirst?: boolean; fix?: boolean; limit?: string; blocked?: boolean } = {}) {
+  const uploads: Buffer[] = [];
   const writes: unknown[] = [];
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "FaceDetector", { configurable: true, value: class { async detect() { return []; } } });
+  });
   const usage: string[] = [];
   const cycle = { id: "draft", status: "draft", cycle_label: "합성 평가표", assessment_type: "initial" };
   const rows = FIRST_TIME_JOBS.map(job => ({ key: job.id + ":test", job: job.label, group: "화상", question: "뜨겁나요?", hazard: "화상 위험", controlMeasure: "장갑" }));
@@ -62,6 +66,7 @@ async function open(options: { guest?: boolean; denied?: boolean; failFirst?: bo
     if (request.isNavigationRequest()) return route.fulfill({ contentType: "text/html", body: html });
     if (pathname === "/fixture-session") return route.fulfill({ json: options.guest ? null : session });
     if (pathname === "/api/input-photos/hazard-analysis") {
+      uploads.push(request.postDataBuffer()!);
       if (options.limit) return route.fulfill({ status: 429, json: { code: options.limit, message: limitMessage } });
       return route.fulfill({ json: { ok: true, analysis: { status: "analyzed", candidates } } });
     }
@@ -95,7 +100,7 @@ async function open(options: { guest?: boolean; denied?: boolean; failFirst?: bo
     await button("다음").click();
     await page.getByText("남긴 위험 7개").waitFor();
   }
-  return { writes, usage };
+  return { writes, usage, uploads };
 }
 
 async function choose(count = 1) {
@@ -106,6 +111,122 @@ async function choose(count = 1) {
 }
 
 describe("photo proposals", { timeout: 30000 }, () => {
+  it("sends the mosaicked thumbnail JPEG alone, stripping the source bytes", async () => {
+    const { uploads } = await open();
+    await page.evaluate(() => {
+      Object.defineProperty(window, "FaceDetector", { value: class {
+        async detect() {
+          return [{ boundingBox: { x: 30, y: 30, width: 40, height: 40 } }];
+        }
+      } });
+    });
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 100;
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, 100, 100);
+      ctx.fillStyle = "#000";
+      for (let x = 0; x < 100; x += 2) ctx.fillRect(x, 0, 1, 100);
+      return canvas.toDataURL().split(",")[1];
+    });
+    const source = Buffer.from(png, "base64");
+    await page.locator('input[type="file"]:visible').setInputFiles({ name: "site.png", mimeType: "image/png", buffer: source });
+    await card().getByText("얼굴 1곳을 흐렸어요", { exact: true }).waitFor();
+    const preview = await card().locator("img").evaluate(async image => {
+      const blob = await (await fetch((image as HTMLImageElement).src)).blob();
+      const bitmap = await createImageBitmap(blob);
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      ctx.drawImage(bitmap, 0, 0);
+      const pixel = (x: number) => ctx.getImageData(x, 50, 1, 1).data[0];
+      return { bytes: Array.from(new Uint8Array(await blob.arrayBuffer())), type: blob.type,
+        center: [pixel(50), pixel(51)], edge: [pixel(0), pixel(1)] };
+    });
+    expect(preview.type).toBe("image/jpeg");
+    expect(preview.center.every(value => value > 100 && value < 155)).toBe(true);
+    expect(preview.edge[1] - preview.edge[0]).toBeGreaterThan(200);
+    expect(uploads).toHaveLength(1);
+    expect(uploads[0].includes(source)).toBe(false);
+    expect(uploads[0].includes(Buffer.from(preview.bytes))).toBe(true);
+    expect(uploads[0].toString("latin1").match(/filename="/g)).toHaveLength(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+
+  it("strips JPEG metadata even when there are no detections", async () => {
+    const { uploads } = await open();
+    const jpeg = Buffer.from(await page.evaluate(() => document.createElement("canvas")
+      .toDataURL("image/jpeg").split(",")[1]), "base64");
+    const exif = Buffer.from("Exif\0\0II*\0\x08\0\0\0\0\0\0\0\0\0site-location-marker", "binary");
+    const source = Buffer.concat([jpeg.subarray(0, 2), Buffer.from([255, 225, 0, exif.length + 2]), exif, jpeg.subarray(2)]);
+    await page.locator('input[type="file"]:visible').setInputFiles({ name: "site.jpg", mimeType: "image/jpeg", buffer: source });
+    await card().waitFor();
+    expect(uploads).toHaveLength(1);
+    expect(uploads[0].includes("site-location-marker")).toBe(false);
+    expect(uploads[0].includes("image/jpeg")).toBe(true);
+    expect(await card().getByText(/곳을 흐렸어요/).count()).toBe(0);
+  });
+
+  it("requires fresh consent on detection failure and never falls back to the PNG", async () => {
+    const { uploads } = await open();
+    await page.evaluate(() => {
+      Object.defineProperty(window, "FaceDetector", { value: class {
+        async detect() { throw new Error("Unavailable"); }
+      } });
+    });
+    await page.route("**/mediapipe/**", route => route.abort());
+    for (const allow of [false, true]) {
+      const dialog = page.waitForEvent("dialog");
+      const picked = choose();
+      const prompt = await dialog;
+      expect(uploads).toHaveLength(0);
+      expect(prompt.message()).toBe("얼굴 흐림을 할 수 없어요. 사람 얼굴이 없는 사진이면 그대로 보낼 수 있어요");
+      if (allow) await prompt.accept();
+      else await prompt.dismiss();
+      await picked;
+      if (!allow) {
+        await page.getByText("사진을 준비하고 있습니다.").waitFor({ state: "hidden" });
+        expect(uploads).toHaveLength(0);
+      }
+    }
+    await card().waitFor();
+    expect(uploads).toHaveLength(1);
+    expect(uploads[0].includes("image/jpeg")).toBe(true);
+    expect(uploads[0].includes("image/png")).toBe(false);
+    expect(await card().getByText(/곳을 흐렸어요/).count()).toBe(0);
+  });
+
+  it("detects a public-domain synthetic face using only local MediaPipe assets", async () => {
+    const { uploads } = await open();
+    await page.evaluate(() => {
+      Object.defineProperty(window, "FaceDetector", { value: undefined });
+      document.addEventListener("change", () => performance.mark("selection"), true);
+      const original = window.fetch.bind(window);
+      window.fetch = (url, init) => {
+        if (url === "/api/input-photos/hazard-analysis") performance.measure("prepare", "selection");
+        return original(url, init);
+      };
+    });
+    const assets: string[] = [];
+    await page.route("**/mediapipe/**", route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== "http://127.0.0.1") return route.abort();
+      assets.push(url.pathname);
+      return route.fulfill({ path: resolve("public" + url.pathname) });
+    });
+    const input = page.locator('input[type="file"]:visible');
+    for (const phase of ["cold", "warm"]) {
+      const sent = page.waitForRequest("**/api/input-photos/hazard-analysis");
+      await input.setInputFiles(resolve("tests/fixtures/stylegan2-face.jpg"));
+      await sent;
+      const duration = await page.evaluate(() => performance.getEntriesByName("prepare").at(-1)?.duration);
+      console.info("Photo preparation to request", phase, duration, "ms");
+      await card().getByText(/얼굴 [1-9]\d*곳을 흐렸어요/).waitFor();
+    }
+    expect(uploads).toHaveLength(2);
+    expect(assets.filter(path => path.endsWith(".wasm"))).toHaveLength(1);
+    expect(assets.filter(path => path.endsWith(".tflite"))).toHaveLength(1);
+  });
+
   it.each([{ guest: true }, { denied: true }])("hides the photo entry for %o", async options => {
     await open(options);
     const flow = page.getByTestId("risk-first-time");
