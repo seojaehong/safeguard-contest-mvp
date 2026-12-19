@@ -95,7 +95,9 @@ export function useRiskPhotoAnalysis(onView: Props["onView"] | undefined, clearD
 
   let status = notice;
   if (analysis.status === "failed" || analysis.status === "unconfigured") {
+    // 모든 후보가 근거 표현 검사에서 빠진 경우는 고장이 아니다 — 다시 시도해도 같으므로 「못 찾음」으로 알린다
     status = analysis.limitReached || analysis.message === photoSizeMessage ? analysis.message
+      : analysis.message.includes("확정할 후보 없음") ? "사진에서 위험요인 후보를 찾지 못했습니다. 위험한 곳이 잘 보이게 다시 찍어 보세요."
       : analysis.message.includes("로그인") ? "로그인한 뒤 다시 시도해 주세요." : "사진을 분석하지 못했습니다. 다시 시도해 주세요.";
   } else if (analysis.status === "analyzed" || analysis.status === "partial") {
     status = analysis.candidates.length ? "" : "사진에서 위험요인 후보를 찾지 못했습니다.";

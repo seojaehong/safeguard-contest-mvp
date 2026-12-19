@@ -604,5 +604,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "평가표 참여·공유 기록 저장 후 입력값 유지·단계 이동·기록 지우기·같은 입력 재저장 막기(#234, #232 병합 뒤). 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-19"
+  },
+  {
+    "sourceIdentity": "e8ac709a84817797603769a7955359a149778b55d12037ee7007a5fc42dd21ff",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "사진 분석에서 후보가 모두 빠졌을 때 「다시 시도」 대신 「찾지 못함」 안내(문구만). 전체 브라우저 매트릭스는 미갱신",
+    "recordedAt": "2026-12-19"
   }
 ]
