@@ -9,10 +9,10 @@ export const AUTH_TRANSACTION_STORAGE_KEY = "safeclaw.auth.callback.transaction"
 const AUTH_TRANSACTION_MAX_AGE_MS = 15 * 60_000;
 const LAST_LOGIN_METHOD = "safeclaw:last-login-method";
 
-export type LoginMethod = "kakao" | "google" | "email";
+export type LoginMethod = "kakao" | "naver" | "google" | "email";
 
 function isLoginMethod(value: unknown): value is LoginMethod {
-  return value === "kakao" || value === "google" || value === "email";
+  return value === "kakao" || value === "naver" || value === "google" || value === "email";
 }
 
 export function readLastMethod(): LoginMethod | null {

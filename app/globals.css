@@ -10172,6 +10172,12 @@ body:has(.safeclaw-landing) :is(
   color: rgb(0 0 0 / 85%);
 }
 
+.safeclaw-login-social button.naver {
+  border-color: #03c75a;
+  background: #03c75a; /* Naver login brand guidelines */
+  color: #fff;
+}
+
 .safeclaw-login-social button.google {
   border-color: var(--ink-3);
   background: var(--paper);
