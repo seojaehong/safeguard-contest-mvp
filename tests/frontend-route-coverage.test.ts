@@ -18,22 +18,15 @@ const { counts: currentFrontendInventory } = JSON.parse(
 function runBrowserContractProbe(expression: string): unknown {
   const moduleUrl = pathToFileURL(path.join(root, "scripts/frontend_consistency_browser_audit.mjs")).href;
   const source = `import * as audit from ${JSON.stringify(moduleUrl)}; console.log(JSON.stringify(${expression}));`;
-  return JSON.parse(execFileSync(process.execPath, ["--input-type=module", "--eval", source], { encoding: "utf8" }));
+  // The append-only evidence list can exceed Windows' command-line limit.
+  return JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-"], { input: source, encoding: "utf8" }));
 }
 
-function runFrontendIdentityProbe(directory: string): {
+type FrontendIdentityProbe = (directory: string) => {
   sourceIdentity: string;
   newestMtime: number;
   files: string[];
-} {
-  const moduleUrl = pathToFileURL(path.join(root, "scripts/frontend_audit_source_identity.mjs")).href;
-  const source = `import * as identity from ${JSON.stringify(moduleUrl)}; console.log(JSON.stringify(identity.canonicalFrontendSourceIdentity(${JSON.stringify(directory)})));`;
-  return JSON.parse(execFileSync(process.execPath, ["--input-type=module", "--eval", source], { encoding: "utf8" })) as {
-    sourceIdentity: string;
-    newestMtime: number;
-    files: string[];
-  };
-}
+};
 
 type CssDeclarations = Record<string, string>;
 type CssRule = { selectors: string[]; declarations: CssDeclarations };
@@ -397,7 +390,11 @@ describe("frontend route classification", () => {
 });
 
 describe("browser evidence reconciliation", () => {
-  it("includes every app TSX surface and invalidates stale identity after a boundary mutation", () => {
+  it("includes every app TSX surface and invalidates stale identity after a boundary mutation", async () => {
+    const moduleUrl = pathToFileURL(path.join(root, "scripts/frontend_audit_source_identity.mjs")).href;
+    const { canonicalFrontendSourceIdentity: runFrontendIdentityProbe } = await import(moduleUrl) as {
+      canonicalFrontendSourceIdentity: FrontendIdentityProbe;
+    };
     const identity = runFrontendIdentityProbe(root);
     const appTsxFiles = listTsxFiles(path.join(root, "app"))
       .map((filePath) => path.relative(root, filePath).replaceAll("\\", "/"))
@@ -416,11 +413,12 @@ describe("browser evidence reconciliation", () => {
 
     const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "safeclaw-frontend-identity-"));
     try {
-      for (const relativePath of identity.files) {
+      const directories = new Set(identity.files.map(file => path.dirname(path.join(fixtureRoot, file))));
+      await Promise.all([...directories].map(directory => fs.promises.mkdir(directory, { recursive: true })));
+      await Promise.all(identity.files.map(relativePath => {
         const destination = path.join(fixtureRoot, relativePath);
-        fs.mkdirSync(path.dirname(destination), { recursive: true });
-        fs.copyFileSync(path.join(root, relativePath), destination);
-      }
+        return fs.promises.copyFile(path.join(root, relativePath), destination);
+      }));
       const fixtureIdentity = runFrontendIdentityProbe(fixtureRoot);
       expect(fixtureIdentity.sourceIdentity).toBe(identity.sourceIdentity);
 
@@ -716,6 +714,17 @@ describe("browser evidence reconciliation", () => {
     expect(nextConfig).not.toMatch(
       /process\.env\.SAFECLAW_FRONTEND_AUDIT === "1"\r?\n\s+\? "lib\/frontend-audit\/GlobalBoundaryProbe\.audit\.tsx"/u,
     );
+  });
+
+  it("preserves the consent evidence when appending the share loop identity", () => {
+    const entries = JSON.parse(read(browserEvidenceLagPath)) as { sourceIdentity: string }[];
+    const index = entries.findIndex(entry => entry.sourceIdentity === "7076ce5fcf8f2e44b9fb2b06a3f687310e9f5eb901770ca7033cac472b1643a2");
+    expect(entries[index - 1]).toEqual({
+      sourceIdentity: "da7156c538a686ab36cd0f9bb2e116bf3b5b5b978ffe1a36fb545b9ce24dda0e",
+      browserReportSourceIdentity: "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+      reason: "이용약관·개인정보 처리방침을 2026년 12월 24일 원고로 교체하고 조별 링크와 표 가로 스크롤 추가. 작업자 명부·공유 화면에 처리위탁 동의 카드 추가. 제안 화면 사진 카드·일괄 반영 추가. Upstash 국가를 일본(도쿄)으로 확정",
+      recordedAt: "2026-12-18",
+    });
   });
 
   it("allows a lagging browser report only for an explicitly listed current identity", () => {

@@ -93,9 +93,15 @@ export type ShareLoopStore = ReturnType<typeof shareLoopStore>;
 export type OwnerShares = Omit<ShareLoopStore, "active" | "history" | "commit">;
 
 export async function acknowledge(store: Pick<ShareLoopStore, "active" | "history" | "commit">, token: string, input: ShareLoopAckInput) {
-  for (let attempt = 0; attempt < 5; attempt++) {
+  // A competing write advances the revision. Keep retrying while the link
+  // makes progress, within the public write lease, even for a full burst.
+  const deadline = Date.now() + 12_000;
+  let previousRevision = -1;
+  while (Date.now() < deadline) {
     const link = await store.active(token);
     if (!link) return false;
+    if (link.revision <= previousRevision) throw new Error("Share link revision did not advance");
+    previousRevision = link.revision;
     const history = await store.history(link.id);
     if (history.length !== link.revision) continue;
     const ack = { ...input, ackedAt: new Date().toISOString() };

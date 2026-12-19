@@ -1,3 +1,5 @@
+import { parseLooseDate } from "./quality";
+
 export type ShareLoopTiming = "before" | "after";
 export type ShareLoopCycleSnapshot = {
   siteName: string;
@@ -40,7 +42,7 @@ export function buildShareLoopContent(snapshot: ShareLoopCycleSnapshot, timing: 
       hazard: visible(row.hazard) || "-",
       riskLevel: visible(row.riskLevel) || "-",
       controls: visible(row.controls) || "-",
-      result: visible(row.completedAt).match(/^\d{4}-\d{2}-\d{2}/)?.[0] || (row.status?.trim() ? "진행 중" : "-"),
+      result: parseLooseDate(visible(row.completedAt)) ?? (row.status?.trim() ? "진행 중" : "-"),
     })),
   };
 }

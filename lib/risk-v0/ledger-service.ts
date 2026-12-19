@@ -60,7 +60,7 @@ import { RISK_V0_ACCEPTABLE, rowKey } from "@/lib/risk-v0/row";
 import { SCALE_IDS, isScaleId } from "@/lib/risk-v0/scale-registry";
 import { boundaryGrades, type GradeManagement, type ScaleBoundary, applyRiskInput, BUILTIN_SPECS, shapeOf, specFromRow, validateCustomScale, viewOf, type CustomScaleInput, type ScaleSpec, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import type { Json } from "@/lib/supabase-admin";
-import { buildShareLoopContent } from "./share-loop";
+import { buildShareLoopContent, shareLoopParticipation, summarizeShareLoopAcks } from "./share-loop";
 import type { AckRow, OwnerShares } from "./share-loop-store";
 
 export type RunOfficeJob = <T>(request: OfficeJobRequest) => Promise<OfficeJobSuccess<T>>;
@@ -360,20 +360,40 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     return evaluateQuality(await qualityInput(scope, cycle, codes));
   }
 
-  async function cycleRecords(scope: Scope, cycleId: string) {
-    const [manualParticipation, manualSharing, links] = await Promise.all([
-      store.listParticipation(scope, cycleId), store.listSharing(scope, cycleId), deps.shares?.records(scope, cycleId),
+  async function linkRecords(scope: Scope, cycleId: string, withRoster: boolean) {
+    const shares = deps.shares;
+    if (!shares) return { links: [], acks: [] };
+    if (!withRoster) return { links: await shares.records(scope, cycleId), acks: [] };
+
+    // Derive both sheets from the same replies. Only timing comes from the link.
+    const acks = await shares.acks(scope, cycleId);
+    const byLink = new Map<string, AckRow[]>();
+    for (const ack of acks) {
+      const group = byLink.get(ack.linkId);
+      if (group) group.push(ack);
+      else byLink.set(ack.linkId, [ack]);
+    }
+    const links = acks.length ? await shares.links(scope, cycleId) : [];
+    return { acks, links: links.map(link => {
+      const replies = byLink.get(link.id) ?? [];
+      return { id: link.id, sharing: summarizeShareLoopAcks(replies, link), participation: shareLoopParticipation(replies, link) };
+    }) };
+  }
+
+  async function cycleRecords(scope: Scope, cycleId: string, withRoster = false) {
+    const [manualParticipation, manualSharing, { links, acks }] = await Promise.all([
+      store.listParticipation(scope, cycleId), store.listSharing(scope, cycleId), linkRecords(scope, cycleId, withRoster),
     ]);
     const participation = [...manualParticipation];
     const sharing = [...manualSharing];
-    for (const link of links ?? []) {
+    for (const link of links) {
       const base = { id: link.id, organization_id: scope.organizationId, site_id: scope.siteId, cycle_id: cycleId };
       if (link.sharing) sharing.push({ ...base, ...link.sharing, method_detail: "", created_at: link.sharing.shared_at });
       if (link.participation) participation.push({ ...base, ...link.participation, created_at: link.participation.held_at });
     }
     participation.sort((a, b) => Date.parse(a.held_at) - Date.parse(b.held_at));
     sharing.sort((a, b) => Date.parse(a.shared_at) - Date.parse(b.shared_at));
-    return { participation, sharing };
+    return { participation, sharing, acks };
   }
 
   async function qualityInput(scope: Scope, cycle: CycleRow, codes: ContentCodes = {}): Promise<QualityInput> {
@@ -1513,12 +1533,16 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         scheduleText: start && end && end !== start ? `${start} ~ ${end}` : start,
         rows: rows.map(row => {
           const fields = fieldsOf(row);
+          const { scale, ops } = rawValuesOf(row);
+          const decision = ops?.needsImprovement === "yes" ? "추가 개선 필요"
+            : ops?.needsImprovement === "no" ? "추가 개선 불필요" : null;
           const measures = actions.filter(action => action.assessment_id === row.id);
           const dates = measures.flatMap(a => a.status === "effect_verified" && a.effect_checked_on ? [a.effect_checked_on] : []);
           return {
-            hazard: row.hazard_text, riskLevel: String(rawValuesOf(row).scale?.riskLevel ?? ""),
+            hazard: row.hazard_text, riskLevel: String(scale?.riskLevel ?? "").trim() || decision,
             controls: [...new Set([fields.controlMeasure, ...measures.map(a => a.measure)].filter(Boolean))].join(" · "),
-            completedAt: fields.completedDate || (dates.length === measures.length ? dates.sort().pop() ?? null : null),
+            completedAt: measures.length === 0 ? fields.completedDate || null
+              : dates.length === measures.length ? dates.sort().pop() ?? null : null,
             status: measures[0]?.status ?? null,
           };
         }),
@@ -1614,11 +1638,10 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     async exportStandardWorkbook(userId: string, scope: Scope, input: { cycleId: string; siteName?: string }) {
       await guard(userId, scope);
       const cycle = await cycleIn(scope, input.cycleId);
-      const [rows, scales, { participation, sharing }, acks] = await Promise.all([
+      const [rows, scales, { participation, sharing, acks }] = await Promise.all([
         store.listAssessments(scope, cycle.id),
         store.listScales(scope, cycle.id),
-        cycleRecords(scope, cycle.id),
-        deps.shares?.acks(scope, cycle.id)
+        cycleRecords(scope, cycle.id, true)
       ]);
       if (!rows.length) throw new LedgerServiceError(422, "NO_ROWS", "평가 행이 없는 회차는 내려받지 않는다");
       const keyOf = new Map(scales.map((s) => [s.id, s.scale_key]));
@@ -1629,7 +1652,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         { siteName: site, cycle: cycle.cycle_label, basisAt: today(), status: confirmed ? { label: "확정", version: cycle.revision_no } : { label: "초안" } },
         v0Rows
       );
-      fillWorkbookRecords(spec, participation.map(withoutRoster), sharing, acks ?? []);
+      fillWorkbookRecords(spec, participation.map(withoutRoster), sharing, acks);
       const artifactId = deps.newId();
       const outPath = artifactPath(scope, cycle.id, artifactId, "xlsx");
       const outputUrl = await files.signUpload(outPath);
