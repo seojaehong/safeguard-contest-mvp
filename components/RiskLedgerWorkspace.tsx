@@ -225,6 +225,8 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   const [userId, setUserId] = useState("");
   const { receipts, items: issuedMaterials, remember } = useMaterialReceipts(userId, scope?.organizationId, scope?.siteId, cycleId);
   const recordRequest = useRef(false);
+  // 값이 유지되므로 마지막 단계처럼 같은 입력을 다시 내지 않게(이중 클릭)
+  const lastParticipation = useRef({ key: "" });
   const [lastExcel, setLastExcel] = useState("");
   const [recordMaterials, setRecordMaterials] = useState<(MaterialReceipt & { kind: "broadcast" | "education" })[]>([]);
   const participantPanel = useRef<HTMLDetailsElement>(null);
@@ -598,10 +600,16 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
 
   async function saveParticipation() {
     if (!scope || !cycleId) return;
+    const key = JSON.stringify([cycleId, partDraft]);
+    if (key === lastParticipation.current.key) {
+      setMessage({ tone: "error", text: "방금 저장한 기록이에요. 다른 단계를 고른 뒤 저장해 주세요." });
+      return;
+    }
     const rep = partDraft.workerRepParticipated;
     await call("POST", "participation", { ...scope, cycleId, ...partDraft, participantCount: Number(partDraft.participantCount), workerRepParticipated: rep === "" ? null : rep === "true", workerRepRequested: partDraft.workerRepRequested || null });
     // 참여 인원 「수」만(이름·직책 없음)
     sendUsage(scope, "participation", { personCount: Number(partDraft.participantCount) || 0, cycleId });
+    lastParticipation.current = { key };
     const index = PARTICIPATION_STAGES.findIndex(step => step.key === partDraft.stage);
     setPartDraft(draft => ({
       ...draft, stage: PARTICIPATION_STAGES[index + 1]?.key ?? partDraft.stage,
@@ -1621,7 +1629,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                   </label>
                   <label className={styles.field}>
                     <span>방법</span>
-                    <select value={partDraft.method} onChange={(e) => setPartDraft({ ...partDraft, walkthroughExceptionReason: "", method: e.target.value })}>
+                    <select value={partDraft.method} onChange={(e) => setPartDraft({ ...partDraft, walkthroughExceptionReason: "", methodDetail: e.target.value === partDraft.method ? partDraft.methodDetail : "", method: e.target.value })}>
                       {PARTICIPATION_METHODS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                     </select>
                   </label>

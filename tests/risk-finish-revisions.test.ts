@@ -49,6 +49,16 @@ it("advances participation through the last stage and keeps only reusable inputs
       participantCount: 3, participantRoles: "작업자", workerRepRequested: "true", workerRepParticipated: true,
       consultation: "오전 전 공정", note: i ? "" : "회의록", walkthroughExceptionReason: i ? "" : "설비 정비" });
   }
+  // 마지막 단계는 그대로 남으므로 같은 입력을 다시 누르면 저장하지 않는다(이중 클릭)
+  await button(page, "참여 기록 추가").click();
+  await expect.poll(() => page.getByText("방금 저장한 기록이에요", { exact: false }).count()).toBe(1);
+  expect(f.tables.participation.length).toBe(PARTICIPATION_STAGES.length);
+  // 방법을 바꾸면 그 방법의 설명은 따라가지 않는다
+  await page.getByRole("combobox", { name: "방법", exact: true }).selectOption("site_walkthrough");
+  await page.getByRole("combobox", { name: "참여 단계", exact: true }).selectOption(PARTICIPATION_STAGES[0].key);
+  await button(page, "참여 기록 추가").click();
+  await expect.poll(() => f.tables.participation.length).toBe(PARTICIPATION_STAGES.length + 1);
+  expect(f.posts.filter(p => p.path === "participation").at(-1)?.body).toMatchObject({ method: "site_walkthrough", methodDetail: "" });
 }, 30_000);
 
 it("advances schedule sharing to results and retains method, audience, date and count", async () => {
@@ -73,6 +83,10 @@ it("advances schedule sharing to results and retains method, audience, date and 
   expect(f.posts.filter(p => p.path === "sharing").map(p => p.body)).toMatchObject(
     ["before", "after"].map(timing => ({ timing, method: "document", sharedAt: date, audience: "하역반", audienceCount: 5 })));
   expect(await timing.inputValue()).toBe("after");
+  // 같은 시점·같은 날 기록을 다시 누르면 저장하지 않는다(이중 클릭)
+  await button(page, "공유 기록 저장").click();
+  await expect.poll(() => form.getByText("방금 저장한 기록이에요", { exact: false }).count()).toBe(1);
+  expect(f.tables.sharing.length).toBe(2);
 }, 30_000);
 
 it("confirms deletion inline at 390px and refreshes both record warnings", async () => {

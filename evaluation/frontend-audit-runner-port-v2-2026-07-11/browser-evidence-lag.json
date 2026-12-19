@@ -588,9 +588,9 @@
     "recordedAt": "2026-12-18"
   },
   {
-    "sourceIdentity": "f10cb826f2033d07c3d952516bbfe68b87b042c3754f5c8d759abdd8f98b88a0",
+    "sourceIdentity": "c2bed5ac2ec6ba19e57817674f8ae5fa17c7878532c86c0f260813aebc4d62c9",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "평가표 참여·공유 기록 저장 후 입력값 유지와 단계·시점 이동, 초안 기록별 지우기 확인 추가. 마무리 화면은 별도 합성 시험으로 확인하며 전체 브라우저 매트릭스는 미갱신",
+    "reason": "평가표 참여·공유 기록 저장 후 입력값 유지와 단계·시점 이동, 초안 기록별 지우기 확인 추가, 같은 입력 재저장 막기·방법 바꾸면 설명 비우기. 마무리 화면은 별도 합성 시험으로 확인하며 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-19"
   }
 ]
