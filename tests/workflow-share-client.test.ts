@@ -139,6 +139,17 @@ describe("authenticated workflow share client", () => {
     );
   });
 
+  it("distinguishes the agreement prompt from other share conflicts", async () => {
+    const { createAuthenticatedShareSession } = await loadClient();
+    const { ProcessingAgreementRequiredError } = await import("@/lib/processing-agreement");
+    const create = (code: string) => createAuthenticatedShareSession(
+      async () => Response.json({ code }, { status: 409 }),
+      { authToken: "access-token", workpackId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", workerIds: ["11111111-1111-4111-8111-111111111111"] }
+    );
+    await expect(create("processing_agreement_required")).rejects.toBeInstanceOf(ProcessingAgreementRequiredError);
+    await expect(create("unrelated")).rejects.not.toBeInstanceOf(ProcessingAgreementRequiredError);
+  });
+
   it("creates a share session with real worker UUIDs and Bearer auth", async () => {
     const { createAuthenticatedShareSession } = await loadClient();
     const fetcher = vi.fn(async (_input: string, _init: RequestInit) => new Response(JSON.stringify({

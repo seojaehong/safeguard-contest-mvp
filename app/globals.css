@@ -7044,6 +7044,53 @@ ul {
   letter-spacing: var(--tracking-body);
 }
 
+.processing-agreement {
+  display: grid;
+  gap: var(--space-4);
+  width: min(100%, 640px);
+  margin: var(--space-4) auto;
+  padding: var(--space-5);
+  border: 1px solid var(--workspace-rule, var(--rule-soft));
+  border-radius: var(--radius-panel);
+  background: var(--workspace-surface-1, var(--paper));
+  color: var(--workspace-ink, var(--ink));
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.processing-agreement h2 {
+  margin: 0;
+  font-weight: 700;
+  font-size: var(--text-component-title);
+  line-height: var(--leading-component-title);
+  letter-spacing: var(--tracking-component-title);
+}
+
+.processing-agreement p,
+.processing-agreement .consent-check {
+  margin: 0;
+  font-weight: 500;
+  color: inherit;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-body);
+}
+
+.processing-agreement a {
+  text-decoration: underline;
+}
+
+.processing-agreement .consent-check {
+  padding-block: var(--space-2);
+  cursor: pointer;
+}
+
+.processing-agreement .consent-check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
 .worker-language-preview {
   display: grid;
   gap: 12px;

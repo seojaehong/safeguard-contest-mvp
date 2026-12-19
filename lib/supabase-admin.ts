@@ -2,6 +2,7 @@ import "server-only";
 
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { isInvitedAdmin, WorkspaceInviteRequiredError } from "@/lib/admin-invite";
+import type { SignerRole } from "@/lib/processing-agreement";
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
@@ -12,6 +13,12 @@ export type WorkspaceDatabase = {
         Row: { id: string; name: string; owner_id: string | null; created_at: string; updated_at: string };
         Insert: { id?: string; name: string; owner_id?: string | null; created_at?: string; updated_at?: string };
         Update: { name?: string; owner_id?: string | null; updated_at?: string };
+        Relationships: [];
+      };
+      processing_agreements: {
+        Row: { id: string; organization_id: string; user_id: string; version: string; signer_role: SignerRole; agreed_at: string };
+        Insert: { organization_id: string; user_id: string; version: string; signer_role: SignerRole };
+        Update: never;
         Relationships: [];
       };
       sites: {

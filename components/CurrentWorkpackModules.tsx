@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { type Session } from "@supabase/supabase-js";
 import { CitationList } from "@/components/CitationList";
 import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-client";
+import { useProcessingAgreement } from "@/components/ProcessingAgreementCard";
+import { isProcessingAgreementRequired } from "@/lib/processing-agreement";
 import { WorkflowSharePanel } from "@/components/WorkflowSharePanel";
 import {
   WorkpackEditor,
@@ -1911,8 +1913,23 @@ export function CurrentEvidenceModule({ sample }: { sample: AskResponse }) {
   );
 }
 
+function useCurrentProcessingAgreement(isCurrent: boolean) {
+  const [token, setToken] = useState<string>();
+  useEffect(() => {
+    if (!isCurrent) return;
+    const client = createBrowserSupabaseClient();
+    if (!client) return;
+    const { data } = client.auth.onAuthStateChange((_event, session) => {
+      setToken(session?.access_token);
+    });
+    return () => data.subscription.unsubscribe();
+  }, [isCurrent]);
+  return useProcessingAgreement(isCurrent ? token : undefined);
+}
+
 export function CurrentWorkersModule({ sample }: { sample: AskResponse }) {
   const current = useCurrentWorkpack(sample);
+  const agreement = useCurrentProcessingAgreement(current.isCurrent);
   const [editableWorkers, setEditableWorkers] = useState<WorkerProfile[]>(() => currentRouteWorkers(current));
   const [draft, setDraft] = useState<WorkerProfile>(() => defaultWorkerDraft());
   const [editingWorkerId, setEditingWorkerId] = useState<string | null>(null);
@@ -2004,6 +2021,7 @@ export function CurrentWorkersModule({ sample }: { sample: AskResponse }) {
       });
       return;
     }
+    if (agreement.blocked) return;
     const session = await readSession();
     if (!session) {
       setWorkerSaveState({
@@ -2027,6 +2045,11 @@ export function CurrentWorkersModule({ sample }: { sample: AskResponse }) {
         })
       });
       const payload: unknown = await response.json().catch((): unknown => ({}));
+      if (isProcessingAgreementRequired(response.status, payload)) {
+        agreement.requireAgreement();
+        setWorkerSaveState({ status: "local", message: "동의 후 명단을 다시 저장해 주세요." });
+        return;
+      }
       if (!response.ok) {
         setWorkerSaveState({
           status: "error",
@@ -2050,6 +2073,7 @@ export function CurrentWorkersModule({ sample }: { sample: AskResponse }) {
   return (
     <>
       <CurrentWorkpackBanner isCurrent={current.isCurrent} savedAt={current.savedAt} />
+      {agreement.card}
       <section className="safeclaw-module-grid four">
         <article><span>선택</span><strong>{summary.selectedCount}명</strong></article>
         <article><span>외국인</span><strong>{summary.foreignCount}명</strong></article>
@@ -2076,14 +2100,14 @@ export function CurrentWorkersModule({ sample }: { sample: AskResponse }) {
                   <p className="muted small">외국인 안내: {worker.languageLabel} 미리보기로 안내문 확인(실발송 없음)</p>
                 ) : null}
                 <div className="command-actions">
-                  <button type="button" className="button secondary" onClick={() => startEditWorker(worker)}>수정</button>
+                  <button type="button" className="button secondary" disabled={agreement.blocked} onClick={() => startEditWorker(worker)}>수정</button>
                 </div>
               </article>
             );
           })}
         </div>
       </section>
-      <section className="safeclaw-module-panel">
+      {!agreement.blocked && <section className="safeclaw-module-panel">
         <span>{editingWorkerId ? "작업자 정보 수정" : "작업자 빠른 추가"}</span>
         <h2>{editingWorkerId ? "선택한 작업자의 연락처와 교육 상태를 바로 고칩니다." : "역할·국적·언어를 선택해서 전파 대상까지 연결합니다."}</h2>
         <p className="muted small">
@@ -2225,13 +2249,14 @@ export function CurrentWorkersModule({ sample }: { sample: AskResponse }) {
             {workerSaveState.status === "saving" ? "서버 저장 중" : "관리자 이력 저장"}
           </button>
         </div>
-      </section>
+      </section>}
     </>
   );
 }
 
 export function CurrentDispatchModule({ sample }: { sample: AskResponse }) {
   const current = useCurrentWorkpack(sample);
+  const agreement = useCurrentProcessingAgreement(current.isCurrent);
   const workers = currentRouteWorkers(current);
   const recipientSuggestions = current.dispatchSnapshot?.recipientSuggestions.length
     ? filterRealRecipientSuggestions(current.dispatchSnapshot.recipientSuggestions)
@@ -2244,9 +2269,11 @@ export function CurrentDispatchModule({ sample }: { sample: AskResponse }) {
   return (
     <>
       <CurrentWorkpackBanner isCurrent={current.isCurrent} savedAt={current.savedAt} />
+      {agreement.card}
       <section className="safeclaw-module-grid two">
         {current.isCurrent ? (
           <WorkflowSharePanel
+            agreement={agreement}
             data={current.data}
             generationFingerprint={current.generationFingerprint}
             recipientSuggestions={recipientSuggestions}

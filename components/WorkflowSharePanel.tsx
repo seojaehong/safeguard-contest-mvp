@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { ProcessingAgreementRequiredError } from "@/lib/processing-agreement";
 import styles from "@/components/WorkflowSharePanel.module.css";
 import type { AskResponse } from "@/lib/types";
 import type { WorkpackReadiness } from "@/lib/workpack-readiness";
@@ -70,6 +71,7 @@ type WorkflowSharePanelProps = {
   recipientSuggestions?: RecipientSuggestion[];
   targetWorkers?: WorkerDispatchTarget[];
   authToken?: string;
+  agreement?: { blocked: boolean; requireAgreement: () => void };
   workpackId?: string | null;
   workerIds?: string[];
   ensureWorkpackSaved?: () => Promise<{ workpackId: string; workerIds: string[] } | null>;
@@ -551,6 +553,7 @@ export function WorkflowSharePanel({
   recipientSuggestions = [],
   targetWorkers = [],
   authToken,
+  agreement,
   workpackId,
   workerIds = [],
   ensureWorkpackSaved,
@@ -898,7 +901,7 @@ export function WorkflowSharePanel({
   }
 
   async function dispatchWorkflow() {
-    if (dispatchInFlightRef.current) return;
+    if (dispatchInFlightRef.current || agreement?.blocked) return;
     if (!providerDispatchUi.canDispatch) return;
     let evidenceScopeKey = dispatchEvidenceScopeKey;
     const activeChannels = selectedChannels.filter((channel): channel is ActiveChannel => (
@@ -1127,6 +1130,10 @@ export function WorkflowSharePanel({
         }, evidenceScopeKey);
       }
     } catch (error) {
+      if (error instanceof ProcessingAgreementRequiredError && agreement) {
+        agreement.requireAgreement();
+        return;
+      }
       console.error("workflow dispatch request failed", error);
       updateDispatchEvidence({
         type: "set_result",
@@ -1187,6 +1194,7 @@ export function WorkflowSharePanel({
     : null;
   const primaryDisabled = Boolean(
     providerDispatchUi.primaryDisabled
+    || agreement?.blocked
     || !authToken
     || shareBlocked
     || isSending

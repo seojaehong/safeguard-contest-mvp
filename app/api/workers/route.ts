@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireProcessingAgreement } from "@/lib/processing-agreement-store";
 import { WorkspaceInviteRequiredError, workspaceInviteRequiredResponse } from "@/lib/admin-invite";
 import { createSupabaseAdminClient, ensureWorkspaceContext, getWorkspaceUser } from "@/lib/supabase-admin";
 import { isRecord, parseScenarioContext, parseWorkerProfiles } from "@/lib/workspace-api";
@@ -74,6 +75,9 @@ export async function POST(request: NextRequest) {
     if (error instanceof WorkspaceInviteRequiredError) return workspaceInviteRequiredResponse({ workerMap: {} });
     throw error;
   }
+  const blocked = await requireProcessingAgreement(client, context.organizationId);
+  if (blocked) return blocked;
+
   const rows = workers.map((worker) => ({
     organization_id: context.organizationId,
     site_id: context.siteId,
