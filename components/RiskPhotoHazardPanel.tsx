@@ -105,7 +105,7 @@ export function RiskPhotoPicker({ photo, disabled, readAccessToken }: Pick<Props
   return <>
     <label className={styles.field}>
       <span>현장 사진 고르기 (1~{MAX_INPUT_HAZARD_PHOTO_FILES}장)</span>
-      <input type="file" multiple accept="image/*" disabled={disabled} onChange={event => {
+      <input type="file" className={f.photoInput} multiple accept="image/*" disabled={disabled} onChange={event => {
         const files = Array.from(event.currentTarget.files ?? []);
         event.currentTarget.value = "";
         void photo.choose(files, readAccessToken);

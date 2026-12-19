@@ -408,3 +408,10 @@
 .flow {
   min-width: 0;
 }
+
+/* 파일 입력은 안쪽 여백·테두리까지 폭 안에 넣는다(390px 에서 3px 넘침) */
+.photoInput {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
