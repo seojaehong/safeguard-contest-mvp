@@ -8,6 +8,7 @@ import { createConcurrencyGuard, createRateLimiter } from "@/lib/rate-limit";
 import { GUEST_MAX_BODY_BYTES, handleGuestFirstTime } from "@/lib/risk-v0/first-time/guest";
 import { supabaseHazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
 import { riskLedgerEnabled } from "@/lib/risk-v0/ledger-enabled";
+import { checkProposalLimit, PROPOSAL_LIMIT_MESSAGE } from "@/lib/risk-v0/proposal-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 
 export const dynamic = "force-dynamic";
@@ -52,6 +53,13 @@ async function handlePost(request: Request, context: Context, ip: string) {
   }
   const clientKey = createHash("sha256").update(ip).digest("hex").slice(0, 16);
   const { action } = await context.params;
+  if (action === "preview") {
+    const limited = await checkProposalLimit({ request, guestHash: clientKey, body });
+    if (limited) {
+      limited.headers.set("cache-control", "no-store");
+      return limited;
+    }
+  }
   const client = createSupabaseAdminClient();
   const result = await handleGuestFirstTime({ method: request.method, action, body, clientKey }, {
     enabled: true, allIndustries: process.env.SAFECLAW_FIRST_TIME_ALL_INDUSTRIES === "true",
@@ -66,7 +74,7 @@ export async function POST(request: Request, context: Context) {
   const decision = await checkPublicRateLimit({
     request, namespace, ...ratePolicy, identifier: ip, instanceLimiter, requireDistributedInProduction: true
   });
-  const limited = publicRateLimitResponse(decision);
+  const limited = publicRateLimitResponse(decision, PROPOSAL_LIMIT_MESSAGE);
   if (limited) {
     limited.headers.set("cache-control", "no-store");
     return limited;

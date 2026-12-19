@@ -582,9 +582,9 @@
     "recordedAt": "2026-12-18"
   },
   {
-    "sourceIdentity": "2d7f1c7fa73683c76a1864d6679e90351b4748394b81bc5d931c2962ccd6dd6d",
+    "sourceIdentity": "af639afca2911c455a29a8c27a82ed2b3b6eae95efc3e02b964c84d30e0f6d3a",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "작업자 명부와 공유 화면에 사업장별 개인정보 처리위탁 동의 카드를 추가함. 전체 브라우저 매트릭스는 갱신 전임.",
+    "reason": "이용약관·개인정보 처리방침을 2026년 12월 24일 원고로 교체하고 조별 링크와 표 가로 스크롤 추가. 작업자 명부·공유 화면에 처리위탁 동의 카드 추가",
     "recordedAt": "2026-12-18"
   }
 ]

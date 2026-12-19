@@ -719,6 +719,7 @@ async function postOpenAiVisionImages(input: {
         model: input.model,
         input: [{ role: "user", content }],
         temperature: 0.1,
+        store: false,
         ...(input.textFormat ? { text: { format: input.textFormat } } : {})
       }),
       signal: controller.signal

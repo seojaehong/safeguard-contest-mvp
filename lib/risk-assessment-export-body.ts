@@ -10,6 +10,7 @@
 import type { AskResponse } from "@/lib/types";
 
 export const RISK_ASSESSMENT_EXPORT_TITLE = "위험성평가표";
+export const RISK_EXPORT_SOURCE = "SafeClaw (safeclaw.kr)";
 
 export const RISK_ASSESSMENT_FORM_PROFILE = {
   code: "SC-RISK-01",
