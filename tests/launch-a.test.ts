@@ -244,7 +244,7 @@ it("offers recovery and respects anonymous sessions and return links", () => {
 });
 
 it("updates public account disclosure and launch headings", () => {
-  expect(source("app/privacy/page.tsx")).toMatch(/누구나 가입.*카카오·구글·이메일/);
+  expect(source("app/privacy/page.tsx")).toMatch(/카카오·구글로 가입하면 그 계정의 식별자·이메일[\s\S]*로그인 인증번호 메일 발송\(이메일 인증번호로 로그인하는 경우\)/);
   expect(source("app/trust/page.tsx")).not.toMatch(/베타 참여|인터뷰|기상/);
   for (const file of ["app/privacy/page.tsx", "app/trust/page.tsx", "app/tools/risk-ledger/page.tsx", "components/AdminLoginPanel.tsx", "components/AuthCallbackClient.tsx"]) {
     expect(source(file)).not.toMatch(/title="[^"]+\."|<h1>[^<]+\.<\/h1>/);

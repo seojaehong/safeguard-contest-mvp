@@ -531,8 +531,10 @@ describe("SEC-04 — /privacy 처리방침", () => {
     expect(html).toContain("개인정보 처리방침 | SafeClaw");
     expect(html).toContain("수탁자");
     expect(html).toContain("만료 뒤 30일");
-    expect(html).toContain("미리보기 전용");
-    expect(html).toContain("아직 확인하지 못한 사항");
+    expect(html).toContain("로그인 인증번호 메일 발송(이메일 인증번호로 로그인하는 경우)");
+    expect(html).toContain('const UPSTASH_REGION_LABEL = "【확인 중】"');
+    expect(html).toContain('"Upstash, Inc.(privacy@upstash.com)", UPSTASH_REGION_LABEL');
+    expect(html).not.toContain("아직 확인하지 못한 사항");
   });
 
   it("is listed in the sitemap and in the route contract", async () => {
