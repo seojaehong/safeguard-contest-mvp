@@ -16,6 +16,7 @@ import { buildContentReference } from "@/lib/risk-v0/content-reference";
 import { createLedgerService } from "@/lib/risk-v0/ledger-service";
 import { supabaseLedgerStore } from "@/lib/risk-v0/ledger-store";
 import { qualityPolicyFromEnv } from "@/lib/risk-v0/quality";
+import { checkProposalLimit } from "@/lib/risk-v0/proposal-limit";
 import { supabaseUsageSink, usageRecorder } from "@/lib/risk-v0/usage-events";
 import { OfficeJobError, officeWorkerConfigFromEnv, runOfficeJob, type OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
 
@@ -46,6 +47,16 @@ async function handle(request: NextRequest, context: { params: Promise<{ action:
   const bucket = process.env.RISK_FILES_BUCKET || "ra-files";
   const hazards = supabaseHazardSuggestionReader(client);
   const { action } = await context.params;
+  const suggest = request.method === "GET" && action[0] === "hazard-suggestions";
+  if (!action[1] && (suggest || (request.method === "POST" && action[0] === "first-time-preview"))) {
+    const limited = await checkProposalLimit({
+      request, userId: user.id, body, query: suggest ? request.nextUrl.searchParams : undefined,
+    });
+    if (limited) {
+      limited.headers.set("cache-control", "no-store");
+      return limited;
+    }
+  }
   const service = createLedgerService({
     workspace: action[0] === "context" && request.method === "POST" ? ledgerWorkspaceWriter(request.headers) : undefined,
     store: supabaseLedgerStore(client),

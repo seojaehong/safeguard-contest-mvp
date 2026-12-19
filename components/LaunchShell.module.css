@@ -124,3 +124,15 @@
 .document ul { margin-bottom: 0; padding-left: var(--space-5); }
 .document p, .document li, .document span { display: block; margin-top: var(--space-2); }
 .document li { display: list-item; }
+.document article { min-width: 0; }
+.document ol { list-style: none; margin: 0; padding-left: var(--space-5); }
+.tableScroll { overflow-x: auto; margin-top: var(--space-3); }
+.tableScroll table { width: 100%; border-collapse: collapse; }
+.tableScroll th, .tableScroll td {
+  min-width: 9rem;
+  padding: var(--space-3);
+  border: 1px solid var(--rule-soft);
+  text-align: left;
+  vertical-align: top;
+}
+.tableScroll th { background: var(--desk); }
