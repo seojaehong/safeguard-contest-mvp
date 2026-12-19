@@ -9941,12 +9941,6 @@ body:has(.safeclaw-landing) :is(
   .safeclaw-login-page :is(.brand-wordmark, .footer-wordmark) {
     filter: brightness(0) invert(1);
   }
-
-  .safeclaw-login-page .safeclaw-login-social button.google {
-    border-color: #8e918f;
-    background: #131314;
-    color: #e3e3e3;
-  }
 }
 
 .safeclaw-login-topbar {
@@ -10179,9 +10173,9 @@ body:has(.safeclaw-landing) :is(
 }
 
 .safeclaw-login-social button.google {
-  border-color: #747775;
-  background: #ffffff;
-  color: #1f1f1f;
+  border-color: var(--ink-3);
+  background: var(--paper);
+  color: var(--ink);
 }
 
 .safeclaw-login-page .safeclaw-login-form button[data-recent] {

@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
+  type LoginMethod,
+  readLastMethod,
+  rememberLoginMethod,
   storeAuthTransaction,
   transactionKey,
   buildAuthCallbackUrl,
@@ -13,19 +16,6 @@ import {
 import { LAUNCH_HOME } from "@/lib/launch-home";
 import { SignOutButton } from "./PublicHomeAccountLink";
 import { getBrowserSupabaseClient, syncOperatorSession } from "@/lib/public-home-account";
-
-type LoginMethod = "kakao" | "google" | "email";
-const LAST_LOGIN_METHOD = "safeclaw:last-login-method";
-
-function readLastMethod(): LoginMethod | null {
-  try {
-    const value = window.localStorage.getItem(LAST_LOGIN_METHOD);
-    return value === "kakao" || value === "google" || value === "email" ? value : null;
-  } catch {
-    console.warn("Could not read the last login method");
-    return null;
-  }
-}
 
 // Google Sign-In web asset (20px), with the shared blur defined once.
 function GoogleLogo() {
@@ -72,7 +62,7 @@ export function AdminLoginPanel() {
   const [message, setMessage] = useState("");
   const [lastMethod, setLastMethod] = useState<LoginMethod | null>(null);
   const [isSending, setIsSending] = useState(false);
-  const [isSocialStarting, setIsSocialStarting] = useState(false);
+  const [startingProvider, setStartingProvider] = useState<"kakao" | "google" | null>(null);
   const [nextPath, setNextPath] = useState(LAUNCH_HOME);
   // 코드를 보낸 이메일과 그때 만든 로그인 기록(메일 속 예비 링크용). null 이면 이메일 입력 단계.
   const [codeSentTo, setCodeSentTo] = useState<{ email: string; state: string } | null>(null);
@@ -94,24 +84,14 @@ export function AdminLoginPanel() {
     return () => listener.subscription.unsubscribe();
   }, [client]);
 
-  function rememberMethod(method: LoginMethod) {
-    setLastMethod(method);
-    try {
-      window.localStorage.setItem(LAST_LOGIN_METHOD, method);
-    } catch {
-      console.warn("Could not save the last login method");
-    }
-  }
-
   async function sendLoginCode() {
     const target = email.trim();
     if (!client || !target) return;
-    rememberMethod("email");
     setIsSending(true);
     setMessage("");
     const transaction = createAuthTransaction();
     try {
-      storeAuthTransaction(window.localStorage, transaction);
+      storeAuthTransaction(window.localStorage, { ...transaction, method: "email" });
       // 메일에는 6자리 코드와 예비 링크가 함께 간다. 링크로 들어와도 /auth/callback 이 처리한다.
       const { error } = await client.auth.signInWithOtp({
         email: target,
@@ -143,6 +123,7 @@ export function AdminLoginPanel() {
       if (error) throw error;
       if (!data.session) throw new Error("Missing session");
       discardLogin(codeSentTo.state);
+      rememberLoginMethod("email");
       // 운영자 쿠키는 운영 화면 전용이다. 맞추지 못해도 회원 로그인은 끝난 것으로 보고 이동한다.
       try {
         await syncOperatorSession(data.session.access_token);
@@ -166,12 +147,11 @@ export function AdminLoginPanel() {
 
   async function signInWithProvider(provider: "kakao" | "google") {
     if (!client) return;
-    rememberMethod(provider);
-    setIsSocialStarting(true);
+    setStartingProvider(provider);
     setMessage("");
     const transaction = createAuthTransaction();
     try {
-      storeAuthTransaction(window.localStorage, transaction);
+      storeAuthTransaction(window.localStorage, { ...transaction, method: provider });
       const { error } = await client.auth.signInWithOAuth({
         provider,
         options: {
@@ -182,7 +162,7 @@ export function AdminLoginPanel() {
     } catch (error) {
       discardLogin(transaction.state);
       console.error("admin social login failed", error);
-      setIsSocialStarting(false);
+      setStartingProvider(null);
       setMessage("로그인을 시작하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
     }
   }
@@ -228,12 +208,12 @@ export function AdminLoginPanel() {
               className="kakao"
               data-recent={lastMethod === "kakao" || undefined}
               onClick={() => void signInWithProvider("kakao")}
-              disabled={isSocialStarting}
+              disabled={startingProvider !== null}
             >
               <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="#000" d="M12 1.5C5.373 1.5 0 5.735 0 10.96c0 3.377 2.246 6.34 5.625 8.012l-1.43 5.235c-.072.264.23.473.46.32l6.27-4.164c.354.025.712.038 1.075.038 6.627 0 12-4.235 12-9.46S18.627 1.5 12 1.5Z" transform="translate(0 -1)" />
               </svg>
-              {isSocialStarting && lastMethod === "kakao" ? "연결 중" : "카카오로 계속하기"}
+              {startingProvider === "kakao" ? "연결 중" : "카카오로 계속하기"}
               {lastMethod === "kakao" && <span className="safeclaw-login-badge">최근 사용</span>}
             </button>
             <button
@@ -241,10 +221,10 @@ export function AdminLoginPanel() {
               className="google"
               data-recent={lastMethod === "google" || undefined}
               onClick={() => void signInWithProvider("google")}
-              disabled={isSocialStarting}
+              disabled={startingProvider !== null}
             >
               <GoogleLogo />
-              {isSocialStarting && lastMethod === "google" ? "연결 중" : "구글로 계속하기"}
+              {startingProvider === "google" ? "연결 중" : "구글로 계속하기"}
               {lastMethod === "google" && <span className="safeclaw-login-badge">최근 사용</span>}
             </button>
           </div>

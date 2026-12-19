@@ -7,17 +7,44 @@ export type AuthHashSession = {
 
 export const AUTH_TRANSACTION_STORAGE_KEY = "safeclaw.auth.callback.transaction";
 const AUTH_TRANSACTION_MAX_AGE_MS = 15 * 60_000;
+const LAST_LOGIN_METHOD = "safeclaw:last-login-method";
+
+export type LoginMethod = "kakao" | "google" | "email";
+
+function isLoginMethod(value: unknown): value is LoginMethod {
+  return value === "kakao" || value === "google" || value === "email";
+}
+
+export function readLastMethod(): LoginMethod | null {
+  try {
+    const value = window.localStorage.getItem(LAST_LOGIN_METHOD);
+    return isLoginMethod(value) ? value : null;
+  } catch {
+    console.warn("Could not read the last login method");
+    return null;
+  }
+}
+
+export function rememberLoginMethod(method: LoginMethod) {
+  try {
+    window.localStorage.setItem(LAST_LOGIN_METHOD, method);
+  } catch {
+    console.warn("Could not save the last login method");
+  }
+}
 
 export type AuthTransaction = {
   state: string;
   createdAt: number;
+  // Keep pending methods separate across tabs, including email links opened in a new tab.
+  method?: LoginMethod;
 };
 
 type AuthTransactionStorage = Pick<Storage, "getItem" | "removeItem">;
 
 export function createAuthTransaction(
   createdAt = Date.now(),
-  state = crypto.randomUUID()
+  state: string = crypto.randomUUID()
 ): AuthTransaction {
   return { state, createdAt };
 }
@@ -45,24 +72,27 @@ export function consumeAuthTransaction(
   storage: AuthTransactionStorage,
   receivedState: string | null | undefined,
   now = Date.now()
-): boolean {
-  if (!receivedState) return false;
+): AuthTransaction | null {
+  if (!receivedState) return null;
   const key = transactionKey(receivedState);
   const pending = storage.getItem(key);
   // Accept links sent before the rollout until their original expiry.
   const serialized = pending ?? storage.getItem(AUTH_TRANSACTION_STORAGE_KEY);
-  if (!serialized) return false;
+  if (!serialized) return null;
 
   try {
     const parsed = JSON.parse(serialized) as unknown;
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return false;
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
     const record = parsed as Record<string, unknown>;
-    if (record.state !== receivedState || typeof record.createdAt !== "number") return false;
+    if (record.state !== receivedState || typeof record.createdAt !== "number") return null;
     storage.removeItem(pending === null ? AUTH_TRANSACTION_STORAGE_KEY : key);
-    if (!Number.isSafeInteger(record.createdAt) || record.createdAt > now) return false;
-    return now - record.createdAt <= AUTH_TRANSACTION_MAX_AGE_MS;
+    if (!Number.isSafeInteger(record.createdAt) || record.createdAt > now || now - record.createdAt > AUTH_TRANSACTION_MAX_AGE_MS) return null;
+    const transaction: AuthTransaction = { state: receivedState, createdAt: record.createdAt };
+    if (isLoginMethod(record.method)) transaction.method = record.method;
+    return transaction;
   } catch {
-    return false;
+    console.warn("Could not consume pending sign-in");
+    return null;
   }
 }
 

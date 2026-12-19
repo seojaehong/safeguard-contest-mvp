@@ -1,13 +1,13 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-19T07:17:17.458Z",
-  "sourceSha": "4e170eaf2be80948e8e0236bd9906cf363bf927b",
-  "sourceIdentity": "3e743a0e135d187b8f9317c9a00c5f93459c2f36da839f4a9b70afb67a1c51fa",
+  "generatedAt": "2026-12-19T07:42:28.470Z",
+  "sourceSha": "58d74e2a64f53c61db47c8549361814ee4cd4c92",
+  "sourceIdentity": "54456576b74a6c3d3581626e8ca112959c4b315c1d67f1add72b42eb68a7e10d",
   "status": "pass",
   "counts": {
     "pageFiles": 42,
     "componentFiles": 52,
-    "cssLines": 26008,
+    "cssLines": 26002,
     "importantDeclarations": 0
   },
   "coverage": {
