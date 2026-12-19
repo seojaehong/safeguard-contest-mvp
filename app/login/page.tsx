@@ -5,13 +5,15 @@ import { LaunchShell } from "@/components/LaunchShell";
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
   title: "로그인 | SafeClaw",
-  description: "SafeClaw 위험성평가에 로그인합니다."
+  description: "카카오, 구글 또는 이메일 인증번호로 SafeClaw에 로그인하세요."
 };
 
 export default function LoginPage() {
   return (
-    <LaunchShell width="narrow">
-      <AdminLoginPanel />
-    </LaunchShell>
+    <div className="safeclaw-login-page">
+      <LaunchShell width="narrow">
+        <AdminLoginPanel />
+      </LaunchShell>
+    </div>
   );
 }

@@ -8,6 +8,7 @@ import {
   consumeAuthTransaction,
   hasAuthErrorParams,
   parseAuthHashSession,
+  rememberLoginMethod,
   resolveSafeNextPath
 } from "@/lib/auth-callback";
 import { getBrowserSupabaseClient, syncOperatorSession } from "@/lib/public-home-account";
@@ -29,19 +30,21 @@ export function AuthCallbackClient() {
     }
     const supabase = client;
 
+    const transaction = consumeAuthTransaction(window.localStorage, params.get("auth_tx"));
     if (hasAuthErrorParams(window.location.search, window.location.hash)) {
       window.history.replaceState(null, "", `/auth/callback?next=${encodeURIComponent(safeNextPath)}`);
       setMessage("로그인 시간이 지났거나 중간에 끊겼어요. 다시 로그인해 주세요.");
       return;
     }
 
-    if (!consumeAuthTransaction(window.localStorage, params.get("auth_tx"))) {
+    if (!transaction) {
       window.history.replaceState(null, "", `/auth/callback?next=${encodeURIComponent(safeNextPath)}`);
       setMessage("이 브라우저에서 시작하지 않은 로그인 링크입니다. 로그인 화면에서 새 링크를 받아 주세요.");
       return;
     }
 
     async function finishAndRedirect(token: string) {
+      if (transaction?.method) rememberLoginMethod(transaction.method);
       window.history.replaceState(null, "", `/auth/callback?next=${encodeURIComponent(safeNextPath)}`);
       // 운영자 쿠키는 운영 화면 전용이다. 맞추지 못해도 회원 로그인은 끝난 것으로 보고 이동한다.
       try {

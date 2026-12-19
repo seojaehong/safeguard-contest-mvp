@@ -18,7 +18,7 @@ const { counts: currentFrontendInventory } = JSON.parse(
 function runBrowserContractProbe(expression: string): unknown {
   const moduleUrl = pathToFileURL(path.join(root, "scripts/frontend_consistency_browser_audit.mjs")).href;
   const source = `import * as audit from ${JSON.stringify(moduleUrl)}; console.log(JSON.stringify(${expression}));`;
-  // The full browser evidence history exceeds the Windows command-line limit.
+  // The full browser evidence lag list can exceed the Windows command line limit.
   return JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-"], { input: source, encoding: "utf8" }));
 }
 
