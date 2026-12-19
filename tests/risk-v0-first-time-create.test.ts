@@ -241,6 +241,14 @@ describe("라우터 — POST workplace · first-time-preview · first-time", () 
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ ok: true, rowCount: 1, needsCheck: 1 });
     expect(JSON.stringify([preview.body, res.body])).not.toMatch(/T0\d{4}/u);
+
+    const photoOnly = req("first-time", { ...body, hasPhotoCandidates: true,
+      answers: { ...body.answers, presence: { "cooking:C-C": "no" } } });
+    const denied = await handleLedgerApi(service, USER_A, photoOnly, { hazards: reader });
+    expect(denied.body.code ?? denied.body.error).toBe("NO_ROWS");
+    const allowed = await handleLedgerApi(service, USER_A, photoOnly, { hazards: reader, canAnalyzePhotos: true });
+    expect(allowed.body).toMatchObject({ ok: true, rowCount: 0, assessmentType: "regular" });
+    expect(allowed.body.cycleId).not.toBe(res.body.cycleId);
   });
 });
 

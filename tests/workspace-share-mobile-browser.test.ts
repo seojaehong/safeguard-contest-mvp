@@ -9,6 +9,7 @@ import {
   CURRENT_WORKPACK_STORAGE_KEY,
   type CurrentWorkerSnapshot
 } from "@/lib/current-workpack";
+import { PROCESSING_AGREEMENT_VERSION } from "@/lib/processing-agreement";
 import { buildSampleWorkpack } from "@/lib/sample-workpack";
 import type { AskResponse, QualityContractItem } from "@/lib/types";
 import {
@@ -932,6 +933,9 @@ describe("workspace mobile share presentation", () => {
             })
           });
         });
+        await page.route("**/api/processing-agreement", (route) => route.fulfill({
+          json: { ok: true, agreed: true, version: PROCESSING_AGREEMENT_VERSION }
+        }));
         await page.route("**/api/workers", async (route) => {
           await route.fulfill({
             status: 200,

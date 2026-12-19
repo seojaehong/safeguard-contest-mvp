@@ -8,6 +8,8 @@ import { answerOf, beginDetail, confirmRows, deferRows, reconcileRows, toSubmitt
 import { FIRST_TIME_BUSINESSES, FIRST_TIME_JOBS, GUEST_JOB_LIMIT_MESSAGE, GUEST_MAX_JOBS } from "@/lib/risk-v0/first-time/choices";
 import { planQuestions, presenceFromGroupAnswers, type GroupAnswer, type Presence, type Question } from "@/lib/risk-v0/first-time/questions";
 import { initialProposalJobs, type PreviewRow, type ProposalMark } from "@/lib/risk-v0/first-time/proposal";
+import { addPhotoCandidates, photoKey, useRiskPhotoAnalysis } from "./RiskPhotoHazardPanel";
+import { canAcceptHazardPhotoCandidate } from "@/lib/operation-improvements";
 import { RiskFirstTimeProposal } from "./RiskFirstTimeProposal";
 import { IndustryPicker, JobPicker } from "./RiskFirstTimeIndustryPicker";
 import { suggestIndustries, type IndustryOption, type JobOption } from "@/lib/risk-v0/first-time/industry-search";
@@ -84,7 +86,12 @@ function HarmDetails({ jobs, items, mode, answers, disabled, onConfirm }: {
 }
 
 type DraftRow = { job: string; hazard: string; controlMeasure: string; needsCheck: boolean };
-type FlowProps = { industries?: IndustryOption[]; busy: boolean; onExit?: () => void } & (
+type FlowProps = {
+  canAnalyzePhotos?: boolean;
+  readAccessToken?: () => Promise<string | null>;
+  onPhotoView?: (count: number) => void;
+  onPhotoAdd?: (cycleId: string) => void;
+  industries?: IndustryOption[]; busy: boolean; onExit?: () => void } & (
   | { guest: true; siteName?: never; resume?: never; scope?: never; api?: never; onCreated?: never }
   | { guest?: false; siteName?: string; resume?: FirstTimeAnswers; scope: Scope; api: Api; onCreated: (cycleId: string, summary: string, next: "fix" | "results" | "finish") => Promise<void> }
 );
@@ -101,7 +108,11 @@ async function guestApi<T>(method: string, action: string, body?: unknown): Prom
   return result;
 }
 
-export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy, onCreated, industries, onExit, resume }: FlowProps) {
+export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy, onCreated, industries, onExit, resume, canAnalyzePhotos, readAccessToken, onPhotoView, onPhotoAdd }: FlowProps) {
+  const [photoMarks, setPhotoMarks] = useState<Record<string, ProposalMark>>({});
+  const photo = useRiskPhotoAnalysis(onPhotoView, () => setPhotoMarks({}));
+  const photoEnabled = !guest && canAnalyzePhotos && readAccessToken;
+  const keptPhotos = photoEnabled ? photo.analysis.candidates.filter(candidate => photoMarks[photoKey(candidate)] !== "removed") : [];
   const saveSiteName = guest ? undefined : siteName?.trim();
   const [step, setStep] = useState<Step>(resume ? "proposal" : guest || industries ? "business" : "biz");
   const [draftRows, setDraftRows] = useState<DraftRow[] | null>(null);
@@ -130,7 +141,7 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
   const { index: qIndex, review } = questionPath[questionPath.length - 1];
   // 「있어요」를 누른 뒤 「어느 일에서요?」를 고르는 중인 묶음
   const [picking, setPicking] = useState<string[] | null>(null);
-  const [done, setDone] = useState<{ cycleId: string; summary: string; rowCount: number; needsCheck: number; excluded: number; unreviewedCount?: number } | null>(null);
+  const [done, setDone] = useState<{ cycleId: string; summary: string; photoNotice: string; rowCount: number; needsCheck: number; excluded: number; unreviewedCount?: number } | null>(null);
   // 이미 평가한 회차가 있으면 최초가 아니다 — 정기(기본)·수시를 고른다
   const [earlier, setEarlier] = useState(false);
   const [kind, setKind] = useState<"regular" | "ad_hoc">("regular");
@@ -183,6 +194,7 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
   function selectBusiness(id: string) {
     setShowResumeNotice(false);
     if (business !== id) {
+      photo.reset();
       setRows(null);
       setAnswers({});
     }
@@ -302,10 +314,23 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
       const res = await api<{ cycleId: string; cycleLabel: string; rowCount: number; needsCheck: number; excluded: number; unreviewedCount?: number }>("POST", "first-time", {
         ...scope,
         answers: finalAnswers,
+        ...(keptPhotos.some(canAcceptHazardPhotoCandidate) ? { hasPhotoCandidates: true } : {}),
         ...(earlier ? { assessmentType: kind } : {})
       });
+      const { saved, failed } = await addPhotoCandidates(keptPhotos, async hazard => {
+        await api("POST", "assessments", { ...scope, cycleId: res.cycleId, fields: { hazard, identificationMethod: "사진 분석 후보" } });
+        onPhotoAdd?.(res.cycleId);
+        return true;
+      });
+      const skipped = keptPhotos.length - saved - failed;
+      const photoNotice = [
+        failed ? `사진에서 찾은 위험 ${failed}개를 넣지 못했어요.` : "",
+        skipped ? `근거가 확인되지 않은 위험 ${skipped}개는 제외했어요.` : ""
+      ].filter(Boolean).join(" ");
+      photo.reset();
+      const rowCount = res.rowCount + saved;
       const check = res.needsCheck ? ` · 현장에서 확인할 위험 ${res.needsCheck}개` : "";
-      setDone({ ...res, summary: `「${res.cycleLabel}」 초안을 만들었어요 — 위험 ${res.rowCount}개${check}.` });
+      setDone({ ...res, rowCount, photoNotice, summary: `「${res.cycleLabel}」 초안을 만들었어요 — 위험 ${rowCount}개${check}.${photoNotice ? " " + photoNotice : ""}` });
     }, setNote, "creating");
 
   /** 완성 체크리스트에서 고른 다음 할 일로 원장 화면을 연다 */
@@ -494,6 +519,8 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
             {onExit && <button type="button" onClick={onExit} disabled={disabled}>처음 화면으로</button>}
           </div>}
           <RiskFirstTimeProposal rows={rows} answers={answers} onMark={onMark} fieldJobs={fieldJobs} customJobs={selection.customJob ? 1 : 0} disabled={disabled} guest={guest} siteName={saveSiteName}
+            canAnalyzePhotos={canAnalyzePhotos} readAccessToken={readAccessToken} photo={photo} photoMarks={photoMarks}
+            keptPhotos={keptPhotos} onPhotoMark={setPhotoMarks}
             onEditJobs={editJobs} onQuestions={() => { setQuestionPath([{ index: nextUnanswered(0), review: false }]); setStep("presence"); }}
             onCreate={() => earlier ? setChooseKind(true) : void create()} />
         </>
@@ -640,6 +667,7 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
       {done ? (
         <div className={f.flow} data-industries={industries ? true : undefined} data-testid="first-time-done">
           <p className={f.doneTitle}>평가표 초안이 생겼어요</p>
+          {done.photoNotice && <p role="status" className={styles.notice}>{done.photoNotice}</p>}
           {saveSiteName && <p className={f.sub}>{saveSiteName}에 저장했어요</p>}
           <p className={f.sub}>
             위험 {done.rowCount}개{!industries && done.needsCheck ? ` · 가게에서 확인할 것 ${done.needsCheck}개` : ""}{done.excluded ? ` · 없다고 답한 것 ${done.excluded}개` : ""}

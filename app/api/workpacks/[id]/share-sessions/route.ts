@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireProcessingAgreement } from "@/lib/processing-agreement-store";
 import {
   createSupabaseAdminClient,
   getWorkspaceUser,
@@ -110,6 +111,8 @@ export async function POST(request: NextRequest, context: RouteContext) {
   if (!owned.ok) {
     return NextResponse.json({ ok: false, configured: true, shareSessionId: null, message: owned.message }, { status: owned.status });
   }
+  const blocked = await requireProcessingAgreement(client, owned.context.organizationId);
+  if (blocked) return blocked;
   if (!owned.context.shareAuthority.readiness.canShare || !owned.context.shareAuthority.workpack) {
     return NextResponse.json({
       ok: false,

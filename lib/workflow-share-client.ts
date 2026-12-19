@@ -1,3 +1,4 @@
+import { isProcessingAgreementRequired, ProcessingAgreementRequiredError } from "@/lib/processing-agreement";
 import type { AskResponse } from "@/lib/types";
 import type {
   ProviderDispatchCapability,
@@ -660,6 +661,7 @@ export async function createAuthenticatedShareSession(
   });
   const body = await readResponseBody(response);
   if (!response.ok || body.ok !== true) {
+    if (isProcessingAgreementRequired(response.status, body)) throw new ProcessingAgreementRequiredError();
     throw buildHttpError(body, response, "공유 세션 생성에 실패했습니다.");
   }
 
