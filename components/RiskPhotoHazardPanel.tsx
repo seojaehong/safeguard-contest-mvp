@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import {
   buildHazardPhotoCandidateKey, canAcceptHazardPhotoCandidate, createEmptyInputHazardPhotoAnalysis,
   MAX_INPUT_HAZARD_PHOTO_FILES, photoEvidenceLabel, photoSizeMessage, runInputHazardPhotoAnalysis,
-  type HazardPhotoGenerationCandidate, type InputHazardPhotoAnalysisPhoto
+  type HazardPhotoGenerationCandidate
 } from "@/lib/operation-improvements";
 import { resizeHazardPhoto } from "@/lib/photo-client-resize";
 import { createLatestOnlyRequestGate } from "@/lib/request-version-guard";
+import f from "./RiskFirstTimeFlow.module.css";
 import styles from "./RiskLedgerWorkspace.module.css";
 
 type Props = {
@@ -17,97 +18,185 @@ type Props = {
   onAdd: (hazard: string) => Promise<boolean>;
 };
 
-export function RiskPhotoHazardPanel({ disabled, readAccessToken, onView, onAdd }: Props) {
+export function photoKey(candidate: HazardPhotoGenerationCandidate) {
+  return candidate.id || buildHazardPhotoCandidateKey(candidate);
+}
+
+export async function addPhotoCandidates(candidates: HazardPhotoGenerationCandidate[], add: (hazard: string, key: string) => Promise<boolean>) {
+  let saved = 0;
+  let failed = 0;
+  for (const candidate of candidates) {
+    if (!canAcceptHazardPhotoCandidate(candidate)) continue;
+    try {
+      if (await add([candidate.label, candidate.detail].join(" · "), photoKey(candidate))) saved++;
+      else failed++;
+    } catch (error) {
+      console.warn("Could not add photo candidate", error);
+      failed++;
+    }
+  }
+  return { saved, failed };
+}
+
+export function useRiskPhotoAnalysis(onView: Props["onView"] | undefined, clearDecisions: () => void) {
   const [gate] = useState(createLatestOnlyRequestGate);
   const [analysis, setAnalysis] = useState(() => createEmptyInputHazardPhotoAnalysis());
   const [notice, setNotice] = useState("");
-  const [added, setAdded] = useState<string[]>([]);
-  const [saving, setSaving] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
   const viewed = useRef(false);
+  const pending = analysis.status === "analyzing" || analysis.candidates.some(candidate => candidate.evidenceCheck === "pending");
   useEffect(() => () => gate.abortCurrent(), [gate]);
   useEffect(() => {
-    if (!viewed.current && (analysis.candidates.length || analysis.status === "analyzed" || analysis.status === "partial")) {
+    if (!viewed.current && !pending && (analysis.candidates.length || analysis.status === "analyzed" || analysis.status === "partial")) {
       viewed.current = true;
-      onView(analysis.candidates.length);
+      onView?.(analysis.candidates.length);
     }
-  }, [analysis, onView]);
+  }, [analysis, onView, pending]);
 
-  async function choose(files: File[]) {
-    if (disabled || saving || !files.length) return;
-    const preparation = gate.begin();
+  function reset() {
+    gate.abortCurrent();
+    setFiles([]);
+    setNotice("");
     setAnalysis(createEmptyInputHazardPhotoAnalysis());
-    setAdded([]);
+    clearDecisions();
     viewed.current = false;
-    if (files.length > MAX_INPUT_HAZARD_PHOTO_FILES) {
+  }
+
+  async function choose(selected: File[], readAccessToken: Props["readAccessToken"]) {
+    if (!selected.length) return;
+    reset();
+    if (selected.length > MAX_INPUT_HAZARD_PHOTO_FILES) {
       setNotice(`사진을 ${MAX_INPUT_HAZARD_PHOTO_FILES}장 이하로 다시 골라 주세요.`);
       return;
     }
+    const preparation = gate.begin();
+    setAnalysis({ ...createEmptyInputHazardPhotoAnalysis(), status: "analyzing" });
     setNotice("사진을 준비하고 있습니다.");
-    const photos: InputHazardPhotoAnalysisPhoto[] = [];
-    for (const file of files) {
+    const photos: { name: string; file: File }[] = [];
+    for (const file of selected) {
       const resized = await resizeHazardPhoto(file);
       if (preparation.signal.aborted) return;
       photos.push({ name: resized.name, file: resized });
     }
+    setFiles(photos.map(photo => photo.file));
     setNotice("사진에서 위험요인을 찾고 있습니다.");
     await runInputHazardPhotoAnalysis({
       question: "현장 사진에서 위험요인을 찾아 주세요.", photos, requestGate: gate, readAccessToken,
-      clearCandidateDecisions: () => setAdded([]), setAnalysis, mapCandidate: candidate => candidate,
+      clearCandidateDecisions: clearDecisions, setAnalysis, mapCandidate: candidate => candidate,
       setMessage: () => setNotice("")
     });
   }
 
-  async function add(candidate: HazardPhotoGenerationCandidate, key: string) {
-    if (disabled || saving || added.includes(key) || !canAcceptHazardPhotoCandidate(candidate)) return;
-    setSaving(true);
-    try {
-      if (await onAdd([candidate.label, candidate.detail].join(" · "))) {
-        setAdded(previous => [...previous, key]);
-      }
-    } finally {
-      setSaving(false);
-    }
-  }
-
   let status = notice;
   if (analysis.status === "failed" || analysis.status === "unconfigured") {
-    status = analysis.message === photoSizeMessage ? photoSizeMessage
+    status = analysis.limitReached || analysis.message === photoSizeMessage ? analysis.message
       : analysis.message.includes("로그인") ? "로그인한 뒤 다시 시도해 주세요." : "사진을 분석하지 못했습니다. 다시 시도해 주세요.";
   } else if (analysis.status === "analyzed" || analysis.status === "partial") {
     status = analysis.candidates.length ? "" : "사진에서 위험요인 후보를 찾지 못했습니다.";
     const skipped = analysis.counts.rejected + analysis.counts.failed + analysis.counts.unconfigured;
     if (skipped) status = `분석하지 못한 사진이 ${skipped}장 있습니다. ${status}`.trim();
   }
+  return { analysis, status, files, choose, reset, analyzing: pending };
+}
+
+type PhotoState = ReturnType<typeof useRiskPhotoAnalysis>;
+
+export function RiskPhotoPicker({ photo, disabled, readAccessToken }: Pick<Props, "disabled" | "readAccessToken"> & { photo: PhotoState }) {
+  return <>
+    <label className={styles.field}>
+      <span>현장 사진 고르기 (1~{MAX_INPUT_HAZARD_PHOTO_FILES}장)</span>
+      <input type="file" className={f.photoInput} multiple accept="image/*" disabled={disabled} onChange={event => {
+        const files = Array.from(event.currentTarget.files ?? []);
+        event.currentTarget.value = "";
+        void photo.choose(files, readAccessToken);
+      }} />
+    </label>
+    <p className={styles.muted}>사람 얼굴이나 이름표가 보이지 않게 찍은 사진을 올려 주세요. 사진은 분석을 위해 해외 AI 사업자에게 보내지고, SafeClaw에는 저장하지 않아요.</p>
+    <p role="status" className={styles.muted}>{photo.status}</p>
+  </>;
+}
+
+function PhotoThumbnails({ files }: { files: File[] }) {
+  const [urls, setUrls] = useState<string[]>([]);
+  useEffect(() => {
+    const next = files.map(file => URL.createObjectURL(file));
+    setUrls(next);
+    return () => next.forEach(url => URL.revokeObjectURL(url));
+  }, [files]);
+  return <div className={f.photoGrid}>
+    {urls.map((url, index) => <img key={url} src={url} alt={`현장 사진 ${index + 1}`} />)}
+  </div>;
+}
+
+export function RiskPhotoCard({ photo: { analysis, files }, actions, mark, controls }: {
+  photo: PhotoState;
+  actions: React.ReactNode;
+  mark?: (key: string) => string;
+  controls: (candidate: HazardPhotoGenerationCandidate, key: string) => React.ReactNode;
+}) {
+  const [open, setOpen] = useState(true);
+  if (!analysis.candidates.length) return null;
+  return <section className={f.proposalCard} aria-label="사진에서 찾은 위험">
+    <h4><button type="button" className={f.categoryTitle} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <span>사진에서 찾은 위험 · {analysis.candidates.length}개</span><span aria-hidden="true">{open ? "−" : "+"}</span>
+    </button></h4>
+    {open && <>
+      <PhotoThumbnails files={files} />
+      <div className={f.markButtons} role="group" aria-label="사진 묶음 표시">{actions}</div>
+      {analysis.candidates.map(candidate => {
+        const key = photoKey(candidate);
+        return <article key={key} className={f.proposalRow}>
+          <small>{mark && <>{mark(key)} · </>}<span>{photoEvidenceLabel(candidate)}</span></small>
+          <p>{candidate.label}</p>
+          <details open={!mark}>
+            <summary>근거 보기</summary>
+            <p>{candidate.detail}</p>
+            {candidate.harness?.evidence.map(item => (
+              <p key={item.sourceId}>{item.title}{item.excerpt && ` · ${item.excerpt}`}</p>
+            ))}
+          </details>
+          <div className={f.markButtons}>{controls(candidate, key)}</div>
+        </article>;
+      })}
+    </>}
+  </section>;
+}
+
+export function RiskPhotoHazardPanel({ disabled, readAccessToken, onView, onAdd }: Props) {
+  const [added, setAdded] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(0);
+  const photo = useRiskPhotoAnalysis(onView, () => { setAdded([]); setFailed(0); });
+  const available = photo.analysis.candidates.filter(candidate => !added.includes(photoKey(candidate)) && canAcceptHazardPhotoCandidate(candidate));
+
+  async function add(candidates: HazardPhotoGenerationCandidate[]) {
+    if (disabled || saving) return;
+    setSaving(true);
+    try {
+      const result = await addPhotoCandidates(candidates, async (hazard, key) => {
+        if (!await onAdd(hazard)) return false;
+        setAdded(previous => [...previous, key]);
+        return true;
+      });
+      setFailed(result.failed);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <section className={styles.block} data-testid="risk-photo-hazard">
       <h2>사진으로 위험요인 찾기</h2>
-      <label className={styles.field}>
-        <span>현장 사진 고르기 (1~{MAX_INPUT_HAZARD_PHOTO_FILES}장)</span>
-        <input type="file" multiple accept="image/*" disabled={disabled || saving} onChange={event => {
-          const files = Array.from(event.currentTarget.files ?? []);
-          event.currentTarget.value = "";
-          void choose(files);
-        }} />
-      </label>
-      <p role="status" className={styles.muted}>{status}</p>
-      {analysis.candidates.length > 0 && (
-        <ul className={styles.findings}>
-          {analysis.candidates.map(candidate => {
-            const key = candidate.id || buildHazardPhotoCandidateKey(candidate);
-            return (
-              <li key={key} className={styles.suggestion}>
-                <p className={styles.suggestionHead}><strong>{candidate.label}</strong> <span className={styles.tag}>{photoEvidenceLabel(candidate)}</span></p>
-                <p>{candidate.detail}</p>
-                {candidate.harness?.evidence.map(item => (
-                  <p key={item.sourceId} className={styles.muted}>{item.title}{item.excerpt && ` · ${item.excerpt}`}</p>
-                ))}
-                <button type="button" disabled={disabled || saving || added.includes(key) || !canAcceptHazardPhotoCandidate(candidate)}
-                  onClick={() => void add(candidate, key)}>{added.includes(key) ? "평가표에 넣었어요" : "평가표에 넣기"}</button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <RiskPhotoPicker photo={photo} disabled={disabled || saving} readAccessToken={readAccessToken} />
+      {failed > 0 && <p role="status" className={styles.notice}>사진에서 찾은 위험 {failed}개를 넣지 못했어요.</p>}
+      <div className={f.flow}>
+        <RiskPhotoCard photo={photo} actions={
+          <button type="button" disabled={disabled || saving || !available.length} onClick={() => void add(available)}>모두 넣기</button>
+        } controls={(candidate, key) => (
+          <button type="button" disabled={disabled || saving || !available.includes(candidate)}
+            onClick={() => void add([candidate])}>{added.includes(key) ? "평가표에 넣었어요" : "평가표에 넣기"}</button>
+        )} />
+      </div>
     </section>
   );
 }

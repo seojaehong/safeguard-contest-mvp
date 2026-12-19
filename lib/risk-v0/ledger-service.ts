@@ -649,10 +649,10 @@ export function createLedgerService(deps: LedgerServiceDeps) {
      * 같은 이름의 빈 초안 회차(지난번 실패)가 있으면 그것을 다시 쓰고, 행이 있으면 「(2)」처럼 이름을 늘린다.
      * 행마다 raw_values.origin 에 답 코드·질문 목록 판·개념·라이브러리 판을 남긴다(재현 기록).
      */
-    async createFirstTimeCycle(userId: string, scope: Scope, input: FirstTimeInput & { assessmentType?: unknown }) {
+    async createFirstTimeCycle(userId: string, scope: Scope, input: FirstTimeInput & { assessmentType?: unknown; hasPhotoCandidates?: boolean }) {
       await guard(userId, scope);
       const draft = await firstTimeDraft(input);
-      if (draft.rows.length === 0) {
+      if (draft.rows.length === 0 && !input.hasPhotoCandidates) {
         throw new LedgerServiceError(
           400,
           "NO_ROWS",

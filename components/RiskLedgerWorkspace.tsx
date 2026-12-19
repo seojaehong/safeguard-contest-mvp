@@ -138,6 +138,14 @@ function clearBaseline(cycleId: string) {
 }
 const kstDate = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 
+async function readPhotoAccessToken() {
+  try { return (await memberSession())?.access_token ?? null; }
+  catch (error) {
+    console.warn("Could not read photo analysis session", error);
+    return null;
+  }
+}
+
 // 사용 측정(022) — 정해진 낱말·숫자만 보낸다(파일 이름·셀 값·오류 메시지 없음). 실패해도 화면은 그대로 간다
 function sendUsage(scope: { organizationId: string; siteId: string }, event: string, payload: UsagePayload = {}) {
   void call("POST", "usage", { ...scope, event, sessionId: usageSessionId(), ...payload }).catch(() => undefined);
@@ -1025,6 +1033,9 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   const organizationName = organization?.name.trim();
   const saveSiteName = sharedSiteName && organizationName ? `${organizationName} · ${siteName}` : siteName;
   const firstTimeFlow = entryChoice === "new" ? <RiskFirstTimeFlow industries={industries} key={`${scope.organizationId}:${scope.siteId}`} scope={scope} resume={resume} siteName={saveSiteName}
+    canAnalyzePhotos={canAnalyzePhotos} readAccessToken={readPhotoAccessToken}
+    onPhotoView={rowCount => sendUsage(scope, "photo_suggest_view", { rowCount })}
+    onPhotoAdd={cycleId => sendUsage(scope, "photo_suggest_add", { cycleId, rowCount: 1 })}
     api={(method, path, body) => call(method, path, body)} busy={Boolean(busy)} onCreated={openFirstTimeCycle} onExit={() => setEntryChoice(null)} /> : null;
 
   const useSource = bindings.length > 0 && format === "source";
@@ -1455,13 +1466,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
               return result;
             }} disabled={Boolean(busy)} /> : null}
             {canAnalyzePhotos ? <RiskPhotoHazardPanel key={`${cycleId}:${confirmed}`} disabled={!cycle || confirmed || Boolean(busy)}
-              readAccessToken={async () => {
-                try { return (await memberSession())?.access_token ?? null; }
-                catch (error) {
-                  console.warn("Could not read photo analysis session", error);
-                  return null;
-                }
-              }}
+              readAccessToken={readPhotoAccessToken}
               onView={(rowCount) => sendUsage(scope, "photo_suggest_view", { cycleId, rowCount })}
               onAdd={async (hazard) => {
                 if (!cycle || confirmed || busy) return false;

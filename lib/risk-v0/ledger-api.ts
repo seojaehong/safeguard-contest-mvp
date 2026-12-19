@@ -14,6 +14,7 @@ export type LedgerApiResponse = { status: number; body: Record<string, unknown> 
 export type LedgerApiExtras = {
   hazards?: HazardSuggestionReader;
   allIndustries?: boolean;
+  canAnalyzePhotos?: boolean;
   hazardDefaults?: HazardSuggestDefaults;
   usage?: UsageRecorder | null;
   lookupWorkplaces?: (bizNo: string) => Promise<LookupResult>;
@@ -236,6 +237,7 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         const out = await service.createFirstTimeCycle(userId, scopeOf(body), {
           answers: parseFirstTimeAnswers(body.answers, { presenceRequired: true, allIndustries: extras.allIndustries }),
           assessmentType: body.assessmentType,
+          hasPhotoCandidates: extras.canAnalyzePhotos === true && body.hasPhotoCandidates === true,
           searchLibrary: reader.firstTimeKeywordCandidates,
           readIndustry: extras.allIndustries ? reader.firstTimeIndustry : undefined,
           suggest: createFirstTimeSuggest(reader, extras.hazardDefaults)

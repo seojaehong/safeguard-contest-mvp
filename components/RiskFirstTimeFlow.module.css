@@ -341,6 +341,19 @@
   font: inherit;
 }
 
+.photoGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr));
+  gap: var(--space-2);
+}
+
+.photoGrid img {
+  width: 100%;
+  max-height: 160px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
 .proposalRow {
   border-top: 1px solid var(--rule-soft);
   padding-block: var(--space-3);
@@ -378,4 +391,27 @@
 
 .checkSummary > span {
   display: inline-block;
+}
+
+/* 좁은 화면(390px)에서 사진 카드가 몇 픽셀 넘치지 않도록 줄어들 수 있게 한다 */
+.proposalCard, .proposalRow, .photoGrid {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.photoGrid img {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.flow {
+  min-width: 0;
+}
+
+/* 파일 입력은 안쪽 여백·테두리까지 폭 안에 넣는다(390px 에서 3px 넘침) */
+.photoInput {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
 }
