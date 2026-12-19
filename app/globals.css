@@ -9858,9 +9858,89 @@ body:has(.safeclaw-landing) :is(
 }
 
 .safeclaw-login-page {
+  --control-height: var(--space-12);
   min-height: 100vh;
   background: var(--desk);
   color: var(--ink);
+}
+
+.safeclaw-login-page .site-nav .nav-link {
+  min-height: var(--control-height);
+}
+
+.safeclaw-login-page .safeclaw-login-panel {
+  width: 100%;
+  margin: var(--space-4) auto;
+  padding: var(--space-8);
+  border-color: var(--rule-soft);
+  overflow-wrap: anywhere;
+}
+
+.safeclaw-login-heading {
+  display: grid;
+  gap: var(--space-2);
+  text-align: center;
+  word-break: keep-all;
+}
+
+.safeclaw-login-panel .safeclaw-login-heading p,
+.safeclaw-login-code p[aria-live] {
+  font-size: var(--text-body);
+  font-weight: 500;
+  letter-spacing: var(--tracking-body);
+  line-height: var(--leading-body);
+}
+
+.safeclaw-login-panel p:empty {
+  position: absolute;
+}
+
+.safeclaw-login-panel .safeclaw-login-terms {
+  text-align: center;
+  font-weight: 500;
+  letter-spacing: var(--tracking-body);
+  font-size: var(--text-table);
+  line-height: var(--leading-table);
+  word-break: keep-all;
+}
+
+.safeclaw-login-terms span {
+  display: block;
+}
+
+.safeclaw-login-terms a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (max-width: 480px) {
+  .safeclaw-login-page .safeclaw-login-panel {
+    margin: 0 auto;
+    padding: var(--space-6) var(--space-5);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .safeclaw-login-page,
+  .safeclaw-login-page > div {
+    color-scheme: dark;
+    --desk: #0f1011;
+    --desk-2: #292b30;
+    --paper: #18191a;
+    --ink: #f7f8f8;
+    --ink-2: #c4c8ce;
+    --ink-3: #a0a5ae;
+    --rule: #646971;
+    --rule-soft: #3b3d44;
+    --sign-blue: var(--night-sign-blue);
+    --sign-blue-hover: var(--night-sign-blue-hover);
+    --on-sign: var(--desk);
+  }
+
+  .safeclaw-login-page :is(.brand-wordmark, .footer-wordmark) {
+    filter: brightness(0) invert(1);
+  }
 }
 
 .safeclaw-login-topbar {
@@ -9931,9 +10011,8 @@ body:has(.safeclaw-landing) :is(
 .safeclaw-login-form,
 .safeclaw-login-session {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  border-top: 1px solid var(--rule-soft);
-  padding-top: var(--space-6);
 }
 
 .safeclaw-login-form label {
@@ -9947,6 +10026,8 @@ body:has(.safeclaw-landing) :is(
 }
 
 .safeclaw-login-form input {
+  min-width: 0;
+  width: 100%;
   min-height: var(--control-height);
   border: 1px solid var(--rule);
   border-radius: var(--radius-control);
@@ -10015,14 +10096,61 @@ body:has(.safeclaw-landing) :is(
 
 .safeclaw-login-social {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-4);
+}
+
+.safeclaw-login-social button svg {
+  position: absolute;
+  left: var(--space-4);
+}
+
+.safeclaw-login-form button {
+  position: relative;
+}
+
+.safeclaw-login-badge {
+  position: absolute;
+  top: 0;
+  right: var(--space-3);
+  transform: translateY(-50%);
+  border-radius: var(--radius-control);
+  background: var(--sign-blue);
+  color: var(--on-sign);
+  padding: 2px var(--space-2);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  letter-spacing: var(--tracking-body);
+  font-weight: 600;
+}
+
+.safeclaw-login-form button:focus-visible,
+.safeclaw-login-panel a:focus-visible {
+  outline: 2px solid var(--sign-blue);
+  outline-offset: var(--space-1);
+}
+
+.safeclaw-login-form button:enabled:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 /* 이메일 6자리 코드(261218). 이메일 입력 → 코드 입력 두 단계가 같은 자리를 쓴다. */
 .safeclaw-login-code {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   margin: 0;
+}
+
+.safeclaw-login-code label {
+  margin-bottom: calc(-1 * var(--space-2));
+}
+
+.safeclaw-login-code button:disabled {
+  opacity: 1;
+  background: var(--desk-2);
+  border-color: var(--desk-2);
+  color: var(--ink-2);
 }
 
 .safeclaw-login-code #admin-email-code {
@@ -10039,14 +10167,19 @@ body:has(.safeclaw-landing) :is(
 
 .safeclaw-login-social button.kakao {
   border-color: #fee500;
+  --radius-control: 12px; /* Kakao login brand guidelines */
   background: #fee500;
-  color: #191600;
+  color: rgb(0 0 0 / 85%);
 }
 
 .safeclaw-login-social button.google {
-  border-color: #dadce0;
-  background: #ffffff;
-  color: #1f1f1f;
+  border-color: var(--ink-3);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.safeclaw-login-page .safeclaw-login-form button[data-recent] {
+  border: 2px solid var(--sign-blue);
 }
 
 .safeclaw-login-actions {
@@ -10055,9 +10188,22 @@ body:has(.safeclaw-landing) :is(
   gap: var(--space-2);
 }
 
+.safeclaw-login-form .safeclaw-login-actions {
+  justify-content: center;
+}
+
+.safeclaw-login-form > .safeclaw-login-actions a {
+  border: 0;
+  color: var(--sign-blue);
+}
+
+.safeclaw-login-form > .safeclaw-login-actions a:hover {
+  text-decoration: underline;
+}
+
 .safeclaw-login-session dl {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 1px;
   overflow: hidden;
   border: 1px solid var(--rule-soft);
@@ -10096,10 +10242,6 @@ body:has(.safeclaw-landing) :is(
     align-items: flex-start;
     flex-direction: column;
     padding-block: var(--space-4);
-  }
-
-  .safeclaw-login-session dl {
-    grid-template-columns: 1fr;
   }
 }
 

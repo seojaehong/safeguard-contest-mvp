@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { type Provider, type Session } from "@supabase/supabase-js";
+import type { Session } from "@supabase/supabase-js";
 import {
+  type LoginMethod,
+  readLastMethod,
+  rememberLoginMethod,
   storeAuthTransaction,
   transactionKey,
   buildAuthCallbackUrl,
@@ -13,6 +16,33 @@ import {
 import { LAUNCH_HOME } from "@/lib/launch-home";
 import { SignOutButton } from "./PublicHomeAccountLink";
 import { getBrowserSupabaseClient, syncOperatorSession } from "@/lib/public-home-account";
+
+// Google Sign-In web asset (20px), with the shared blur defined once.
+function GoogleLogo() {
+  return (
+    <svg width="20" height="20" viewBox="10 10 20 20" aria-hidden="true">
+      <defs>
+        <clipPath id="google-g">
+          <path d="M29.3987 18.1814H19.9849V22.0445H25.3598C25.1286 23.294 24.4294 24.3596 23.3676 25.0712C22.4746 25.6716 21.3266 26.0211 19.9849 26.0211C17.3864 26.0211 15.1823 24.2666 14.3947 21.9004C14.1952 21.2989 14.0853 20.6599 14.0853 19.9983C14.0853 19.3367 14.1952 18.6966 14.3947 18.0962C15.1823 15.7311 17.3864 13.9755 19.9849 13.9755C21.4524 13.9755 22.767 14.4816 23.8039 15.4713L26.6653 12.6057C24.936 10.9908 22.6786 10 19.9849 10C16.0832 10 12.705 12.2414 11.0618 15.5076C10.383 16.8592 10 18.3834 10 19.9994C10 21.6155 10.383 23.1396 11.0618 24.4913C12.705 27.7597 16.0832 30 19.9849 30C22.6797 30 24.9485 29.1137 26.6018 27.5861C28.4887 25.8452 29.5732 23.2702 29.5732 20.2275C29.5732 19.5182 29.5131 18.835 29.3987 18.1825V18.1814Z"/>
+        </clipPath>
+        <filter id="google-blur" colorInterpolationFilters="sRGB" x="-50%" y="-75%" width="200%" height="250%">
+          <feGaussianBlur stdDeviation="1" />
+        </filter>
+      </defs>
+      <g clipPath="url(#google-g)">
+        <foreignObject x="10" y="10" width="20" height="20">
+          <div style={{ width: "100%", height: "100%", background: "conic-gradient(from 45deg at 48.41% 48.96%,#FF4641 0deg,#FF4641 4.14555deg,#3186FF 39.154deg,#3186FF 72.0044deg,#00A5B7 96.7463deg,#0EBC5F 120.897deg,#0EBC5F 154.722deg,#6CC400 179.136deg,#FFCC00 203.588deg,#FFD314 226.915deg,#FFCC00 251.688deg,#FF6A2B 273.129deg,#FD4641 289.305deg,#FF4641 359.593deg,#FF4641 360deg)" }} />
+        </foreignObject>
+        <ellipse filter="url(#google-blur)" cx="20.0496" cy="20.2413" rx="5.39634" ry="2.83537" transform="rotate(24.4473 20.0496 20.2413)" fill="#3186FF"/>
+        <ellipse filter="url(#google-blur)" cx="33.3538" cy="18.2155" rx="7.43918" ry="3.09357" fill="#3186FF"/>
+        <ellipse filter="url(#google-blur)" cx="25.2744" cy="16.2195" rx="7.40854" ry="2.37805" fill="#FF4641"/>
+        <ellipse filter="url(#google-blur)" cx="29.5427" cy="12.9268" rx="7.40854" ry="2.37805" fill="#FF5B8B"/>
+        <ellipse filter="url(#google-blur)" cx="24.4817" cy="19.878" rx="8.5061" ry="3.10976" fill="#3186FF"/>
+        <ellipse filter="url(#google-blur)" cx="25.1842" cy="14.0197" rx="4.53882" ry="2.37805" transform="rotate(-28.6599 25.1842 14.0197)" fill="#FF4641"/>
+      </g>
+    </svg>
+  );
+}
 
 function discardLogin(state: string) {
   try { window.localStorage.removeItem(transactionKey(state)); }
@@ -29,9 +59,10 @@ export function AdminLoginPanel() {
   const client = getBrowserSupabaseClient();
   const [email, setEmail] = useState("");
   const [session, setSession] = useState<Session | null>(null);
-  const [message, setMessage] = useState("로그인하면 만든 평가표가 계정에 저장됩니다.");
+  const [message, setMessage] = useState("");
+  const [lastMethod, setLastMethod] = useState<LoginMethod | null>(null);
   const [isSending, setIsSending] = useState(false);
-  const [isSocialStarting, setIsSocialStarting] = useState(false);
+  const [startingProvider, setStartingProvider] = useState<"kakao" | "google" | null>(null);
   const [nextPath, setNextPath] = useState(LAUNCH_HOME);
   // 코드를 보낸 이메일과 그때 만든 로그인 기록(메일 속 예비 링크용). null 이면 이메일 입력 단계.
   const [codeSentTo, setCodeSentTo] = useState<{ email: string; state: string } | null>(null);
@@ -39,6 +70,7 @@ export function AdminLoginPanel() {
   const [isVerifying, setIsVerifying] = useState(false);
 
   useEffect(() => {
+    setLastMethod(readLastMethod());
     const params = new URLSearchParams(window.location.search);
     setNextPath(resolveSafeNextPath(params.get("next")));
     if (params.get("auth_error")) setMessage("로그인 시간이 지났거나 중간에 끊겼어요. 다시 로그인해 주세요.");
@@ -59,7 +91,7 @@ export function AdminLoginPanel() {
     setMessage("");
     const transaction = createAuthTransaction();
     try {
-      storeAuthTransaction(window.localStorage, transaction);
+      storeAuthTransaction(window.localStorage, { ...transaction, method: "email" });
       // 메일에는 6자리 코드와 예비 링크가 함께 간다. 링크로 들어와도 /auth/callback 이 처리한다.
       const { error } = await client.auth.signInWithOtp({
         email: target,
@@ -72,11 +104,11 @@ export function AdminLoginPanel() {
       if (codeSentTo) discardLogin(codeSentTo.state);
       setCodeSentTo({ email: target, state: transaction.state });
       setCode("");
-      setMessage(`${target} 로 6자리 숫자를 보냈습니다. 메일을 확인하고 이 탭으로 돌아와 숫자를 입력해 주세요.`);
+      setMessage(`${target} 주소로 인증번호를 보냈어요. 메일을 확인하고 이 탭으로 돌아와 6자리 숫자를 입력해 주세요.`);
     } catch (error) {
       discardLogin(transaction.state);
       console.error("admin otp send failed", error);
-      setMessage("코드를 보내지 못했습니다. 이메일 주소를 확인하고 잠시 뒤 다시 시도해 주세요.");
+      setMessage("인증번호를 보내지 못했어요. 이메일 주소를 확인하고 다시 시도해 주세요.");
     } finally {
       setIsSending(false);
     }
@@ -91,6 +123,7 @@ export function AdminLoginPanel() {
       if (error) throw error;
       if (!data.session) throw new Error("Missing session");
       discardLogin(codeSentTo.state);
+      rememberLoginMethod("email");
       // 운영자 쿠키는 운영 화면 전용이다. 맞추지 못해도 회원 로그인은 끝난 것으로 보고 이동한다.
       try {
         await syncOperatorSession(data.session.access_token);
@@ -100,7 +133,7 @@ export function AdminLoginPanel() {
       window.location.replace(nextPath);
     } catch (error) {
       console.error("admin otp verify failed", error);
-      setMessage("숫자가 맞지 않거나 시간이 지났습니다. 메일의 숫자를 다시 확인하거나 코드를 다시 받아 주세요.");
+      setMessage("인증번호가 맞지 않거나 시간이 지났어요. 번호를 확인하거나 다시 받아 주세요.");
       setIsVerifying(false);
     }
   }
@@ -112,13 +145,13 @@ export function AdminLoginPanel() {
     setMessage("");
   }
 
-  async function signInWithProvider(provider: Provider) {
+  async function signInWithProvider(provider: "kakao" | "google") {
     if (!client) return;
-    setIsSocialStarting(true);
+    setStartingProvider(provider);
     setMessage("");
     const transaction = createAuthTransaction();
     try {
-      storeAuthTransaction(window.localStorage, transaction);
+      storeAuthTransaction(window.localStorage, { ...transaction, method: provider });
       const { error } = await client.auth.signInWithOAuth({
         provider,
         options: {
@@ -129,7 +162,7 @@ export function AdminLoginPanel() {
     } catch (error) {
       discardLogin(transaction.state);
       console.error("admin social login failed", error);
-      setIsSocialStarting(false);
+      setStartingProvider(null);
       setMessage("로그인을 시작하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
     }
   }
@@ -148,11 +181,10 @@ export function AdminLoginPanel() {
 
   return (
     <section className="safeclaw-login-panel" aria-label="로그인">
-      <h1>로그인하고 평가표를 저장하세요</h1>
-      <p>
-        카카오·구글·이메일 중 편한 것으로 들어오세요. 로그인하지 않아도 먼저 써 볼 수 있습니다.{" "}
-        <Link href="/privacy">개인정보 처리방침</Link>
-      </p>
+      <div className="safeclaw-login-heading">
+        <h1>{session || lastMethod ? "다시 오셨네요" : "SafeClaw 시작하기"}</h1>
+        <p>{session ? "이 계정으로 평가표를 이어서 열 수 있어요." : "로그인하면 만든 평가표가 계정에 저장돼요."}</p>
+      </div>
 
       {session ? (
         <div className="safeclaw-login-session">
@@ -174,27 +206,35 @@ export function AdminLoginPanel() {
             <button
               type="button"
               className="kakao"
+              data-recent={lastMethod === "kakao" || undefined}
               onClick={() => void signInWithProvider("kakao")}
-              disabled={isSocialStarting}
+              disabled={startingProvider !== null}
             >
-              {isSocialStarting ? "연결 중" : "카카오로 계속하기"}
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#000" d="M12 1.5C5.373 1.5 0 5.735 0 10.96c0 3.377 2.246 6.34 5.625 8.012l-1.43 5.235c-.072.264.23.473.46.32l6.27-4.164c.354.025.712.038 1.075.038 6.627 0 12-4.235 12-9.46S18.627 1.5 12 1.5Z" transform="translate(0 -1)" />
+              </svg>
+              {startingProvider === "kakao" ? "연결 중" : "카카오로 계속하기"}
+              {lastMethod === "kakao" && <span className="safeclaw-login-badge">최근 사용</span>}
             </button>
             <button
               type="button"
               className="google"
+              data-recent={lastMethod === "google" || undefined}
               onClick={() => void signInWithProvider("google")}
-              disabled={isSocialStarting}
+              disabled={startingProvider !== null}
             >
-              {isSocialStarting ? "연결 중" : "구글로 계속하기"}
+              <GoogleLogo />
+              {startingProvider === "google" ? "연결 중" : "구글로 계속하기"}
+              {lastMethod === "google" && <span className="safeclaw-login-badge">최근 사용</span>}
             </button>
           </div>
-          <div className="safeclaw-login-divider" role="presentation"><span>또는 이메일로</span></div>
+          <div className="safeclaw-login-divider" role="presentation"><span>또는</span></div>
           {codeSentTo ? (
             <form
               className="safeclaw-login-code"
               onSubmit={(event) => { event.preventDefault(); void verifyLoginCode(); }}
             >
-              <label htmlFor="admin-email-code">메일로 받은 6자리 숫자</label>
+              <label htmlFor="admin-email-code">메일로 받은 6자리 인증번호</label>
               <input
                 id="admin-email-code"
                 type="text"
@@ -213,7 +253,7 @@ export function AdminLoginPanel() {
               <p aria-live="polite">{message}</p>
               <div className="safeclaw-login-actions">
                 <button type="button" className="link" onClick={() => void sendLoginCode()} disabled={isSending}>
-                  {isSending ? "보내는 중" : "코드 다시 받기"}
+                  {isSending ? "보내는 중" : "인증번호 다시 받기"}
                 </button>
                 <button type="button" className="link" onClick={changeEmail}>이메일 바꾸기</button>
               </div>
@@ -232,8 +272,9 @@ export function AdminLoginPanel() {
                 placeholder="name@example.com"
                 autoComplete="email"
               />
-              <button type="submit" disabled={isSending || !email.trim()}>
-                {isSending ? "코드 보내는 중" : "이메일로 6자리 코드 받기"}
+              <button type="submit" data-recent={lastMethod === "email" || undefined} disabled={isSending || !email.trim()}>
+                {isSending ? "보내는 중" : "인증번호 받기"}
+                {lastMethod === "email" && <span className="safeclaw-login-badge">최근 사용</span>}
               </button>
               <p aria-live="polite">{message}</p>
             </form>
@@ -241,6 +282,10 @@ export function AdminLoginPanel() {
           <div className="safeclaw-login-actions">
             <Link href={LAUNCH_HOME}>비회원으로 먼저 사용</Link>
           </div>
+          <p className="safeclaw-login-terms">
+            가입하면 <Link href="/terms">이용약관</Link>이 적용되고,{" "}
+            <span>개인정보는 <Link href="/privacy">개인정보 처리방침</Link>에 따라 처리됩니다.</span>
+          </p>
         </div>
       )}
     </section>
