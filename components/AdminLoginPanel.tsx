@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { Session } from "@supabase/supabase-js";
+import type { Provider, Session } from "@supabase/supabase-js";
 import {
   type LoginMethod,
   readLastMethod,
@@ -16,6 +16,12 @@ import {
 import { LAUNCH_HOME } from "@/lib/launch-home";
 import { SignOutButton } from "./PublicHomeAccountLink";
 import { getBrowserSupabaseClient, syncOperatorSession } from "@/lib/public-home-account";
+
+type SocialProvider = "kakao" | "naver" | "google";
+// Supabase 사용자 정의 OAuth2 제공자 이름(대시보드에서 만든 것과 같아야 한다)
+const NAVER_PROVIDER = "custom:naver" as Provider;
+// 네이버 검수·제공자 설정 전에는 버튼을 숨긴다
+const NAVER_LOGIN_ENABLED = process.env.NEXT_PUBLIC_NAVER_LOGIN_ENABLED === "true";
 
 // Google Sign-In web asset (20px), with the shared blur defined once.
 function GoogleLogo() {
@@ -62,7 +68,7 @@ export function AdminLoginPanel() {
   const [message, setMessage] = useState("");
   const [lastMethod, setLastMethod] = useState<LoginMethod | null>(null);
   const [isSending, setIsSending] = useState(false);
-  const [startingProvider, setStartingProvider] = useState<"kakao" | "google" | null>(null);
+  const [startingProvider, setStartingProvider] = useState<SocialProvider | null>(null);
   const [nextPath, setNextPath] = useState(LAUNCH_HOME);
   // 코드를 보낸 이메일과 그때 만든 로그인 기록(메일 속 예비 링크용). null 이면 이메일 입력 단계.
   const [codeSentTo, setCodeSentTo] = useState<{ email: string; state: string } | null>(null);
@@ -145,7 +151,7 @@ export function AdminLoginPanel() {
     setMessage("");
   }
 
-  async function signInWithProvider(provider: "kakao" | "google") {
+  async function signInWithProvider(provider: SocialProvider) {
     if (!client) return;
     setStartingProvider(provider);
     setMessage("");
@@ -153,7 +159,7 @@ export function AdminLoginPanel() {
     try {
       storeAuthTransaction(window.localStorage, { ...transaction, method: provider });
       const { error } = await client.auth.signInWithOAuth({
-        provider,
+        provider: provider === "naver" ? NAVER_PROVIDER : provider,
         options: {
           redirectTo: buildAuthCallbackUrl(window.location.origin, nextPath, transaction.state)
         }
@@ -216,6 +222,21 @@ export function AdminLoginPanel() {
               {startingProvider === "kakao" ? "연결 중" : "카카오로 계속하기"}
               {lastMethod === "kakao" && <span className="safeclaw-login-badge">최근 사용</span>}
             </button>
+            {NAVER_LOGIN_ENABLED && (
+              <button
+                type="button"
+                className="naver"
+                data-recent={lastMethod === "naver" || undefined}
+                onClick={() => void signInWithProvider("naver")}
+                disabled={startingProvider !== null}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#fff" d="M16.27 12.84 7.46 0H0v24h7.73V11.16L16.54 24H24V0h-7.73z" />
+                </svg>
+                {startingProvider === "naver" ? "연결 중" : "네이버로 계속하기"}
+                {lastMethod === "naver" && <span className="safeclaw-login-badge">최근 사용</span>}
+              </button>
+            )}
             <button
               type="button"
               className="google"
