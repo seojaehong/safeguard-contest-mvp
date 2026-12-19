@@ -3,12 +3,12 @@
 import { useEffect, useId, useState } from "react";
 import { PROCESSING_AGREEMENT_VERSION, SIGNER_ROLES, type SignerRole } from "@/lib/processing-agreement";
 
-async function requestAgreement(token: string, signerRole?: SignerRole) {
+async function requestAgreement(token: string, signerRole?: SignerRole, organizationId?: string) {
   const response = await fetch("/api/processing-agreement", {
     method: signerRole ? "POST" : "GET",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     cache: "no-store",
-    body: signerRole ? JSON.stringify({ signerRole, version: PROCESSING_AGREEMENT_VERSION }) : undefined
+    body: signerRole ? JSON.stringify({ signerRole, version: PROCESSING_AGREEMENT_VERSION, organizationId }) : undefined
   });
   const body: unknown = await response.json();
   if (!response.ok || !body || typeof body !== "object" || !("ok" in body) || body.ok !== true
@@ -60,7 +60,7 @@ export function useProcessingAgreement(token?: string) {
   };
 }
 
-export function ProcessingAgreementCard({ token, onAgreed }: { token: string; onAgreed: () => void }) {
+export function ProcessingAgreementCard({ token, onAgreed, organizationId }: { token: string; onAgreed: () => void; organizationId?: string }) {
   const group = useId();
   const [role, setRole] = useState<SignerRole>();
   const [checked, setChecked] = useState(false);
@@ -72,7 +72,7 @@ export function ProcessingAgreementCard({ token, onAgreed }: { token: string; on
     setSaving(true);
     setFailed(false);
     try {
-      if (!await requestAgreement(token, role)) throw new Error("Agreement was not recorded");
+      if (!await requestAgreement(token, role, organizationId)) throw new Error("Agreement was not recorded");
       onAgreed();
     } catch (error) {
       console.error("processing agreement save failed", error);

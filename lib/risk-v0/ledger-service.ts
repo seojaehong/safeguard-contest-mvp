@@ -60,10 +60,14 @@ import { RISK_V0_ACCEPTABLE, rowKey } from "@/lib/risk-v0/row";
 import { SCALE_IDS, isScaleId } from "@/lib/risk-v0/scale-registry";
 import { boundaryGrades, type GradeManagement, type ScaleBoundary, applyRiskInput, BUILTIN_SPECS, shapeOf, specFromRow, validateCustomScale, viewOf, type CustomScaleInput, type ScaleSpec, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import type { Json } from "@/lib/supabase-admin";
+import { buildShareLoopContent, shareLoopParticipation, summarizeShareLoopAcks } from "./share-loop";
+import type { AckRow, OwnerShares } from "./share-loop-store";
 
 export type RunOfficeJob = <T>(request: OfficeJobRequest) => Promise<OfficeJobSuccess<T>>;
 
 export type LedgerServiceDeps = {
+  shares?: OwnerShares;
+  ownerEmail?: string | null;
   store: LedgerStore;
   files: RiskFileStore;
   runJob: RunOfficeJob;
@@ -134,12 +138,18 @@ function withoutRoster<T extends object>(row: T): T {
 }
 
 // 원장 기록이 있을 때만 서식의 빈 안내 행을 기록으로 바꾼다. 없으면 손으로 채우는 기본 서식 그대로(master 바이트와 같게).
-function fillWorkbookRecords(spec: XlsxSpec, participation: readonly ParticipationRow[], sharing: readonly SharingRow[]) {
+function fillWorkbookRecords(spec: XlsxSpec, participation: readonly ParticipationRow[], sharing: readonly SharingRow[], acks: AckRow[]) {
   const participants = spec.sheets.find(sheet => sheet.name === V0_SHEET_NAMES[5]);
   const shares = spec.sheets.find(sheet => sheet.name === V0_SHEET_NAMES[6]);
   if (!participants || !shares) throw new Error("Missing standard workbook record sheets");
 
   const yesNo = (value: boolean | null) => value === null ? "미기재" : value ? "예" : "아니오";
+  const confirmations = (linkId: string, opinionsOnly: boolean) => acks
+    .filter(a => a.linkId === linkId && (!opinionsOnly || a.hazardNote))
+    .map(a => {
+      const local = new Date(Date.parse(a.ackedAt) + 9 * 3600000).toISOString().slice(0, 19).replace("T", " ");
+      return `확인 · ${a.displayName} · ${local}`;
+    });
   if (participation.length) participants.rows = participation.map(p => ({
     step: PARTICIPATION_STEPS[PARTICIPATION_STAGES.findIndex(s => s.key === p.stage)],
     date: kstToday(Date.parse(p.held_at)),
@@ -150,7 +160,7 @@ function fillWorkbookRecords(spec: XlsxSpec, participation: readonly Participati
     ].filter(Boolean).join(" · "),
     how: PARTICIPATION_LABELS[PARTICIPATION_METHODS.findIndex(m => m.key === p.method)],
     workerRep: `요구 ${yesNo(p.worker_rep_requested)} · 참여 ${yesNo(p.worker_rep_participated)}`,
-    note: [p.method_detail, p.walkthrough_exception_reason, p.note].filter(Boolean).join("\n")
+    note: [p.method_detail, p.walkthrough_exception_reason, p.note, ...confirmations(p.id, true)].filter(Boolean).join("\n")
   }));
   if (sharing.length) shares.rows = sharing.map(s => ({
     item: s.timing === "before" ? SHARING_ITEMS[0] : isResultSharingMethod(s) ? SHARING_ITEMS[1] : "결과 공유 확인 필요",
@@ -158,7 +168,7 @@ function fillWorkbookRecords(spec: XlsxSpec, participation: readonly Participati
     how: SHARING_LABELS[SHARING_METHODS.findIndex(m => m.key === s.method)],
     audience: s.audience_count == null ? s.audience : `${s.audience} · ${s.audience_count}명`,
     newWorkers: yesNo(s.for_new_or_changed_workers),
-    note: [s.method_detail, s.note, ...evidenceStrings(s.evidence_refs)].filter(Boolean).join("\n")
+    note: [s.method_detail, s.note, ...evidenceStrings(s.evidence_refs), ...confirmations(s.id, false)].filter(Boolean).join("\n")
   }));
 }
 
@@ -350,13 +360,48 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     return evaluateQuality(await qualityInput(scope, cycle, codes));
   }
 
+  async function linkRecords(scope: Scope, cycleId: string, withRoster: boolean) {
+    const shares = deps.shares;
+    if (!shares) return { links: [], acks: [] };
+    if (!withRoster) return { links: await shares.records(scope, cycleId), acks: [] };
+
+    // Derive both sheets from the same replies. Only timing comes from the link.
+    const acks = await shares.acks(scope, cycleId);
+    const byLink = new Map<string, AckRow[]>();
+    for (const ack of acks) {
+      const group = byLink.get(ack.linkId);
+      if (group) group.push(ack);
+      else byLink.set(ack.linkId, [ack]);
+    }
+    const links = acks.length ? await shares.links(scope, cycleId) : [];
+    return { acks, links: links.map(link => {
+      const replies = byLink.get(link.id) ?? [];
+      return { id: link.id, sharing: summarizeShareLoopAcks(replies, link), participation: shareLoopParticipation(replies, link) };
+    }) };
+  }
+
+  async function cycleRecords(scope: Scope, cycleId: string, withRoster = false) {
+    const [manualParticipation, manualSharing, { links, acks }] = await Promise.all([
+      store.listParticipation(scope, cycleId), store.listSharing(scope, cycleId), linkRecords(scope, cycleId, withRoster),
+    ]);
+    const participation = [...manualParticipation];
+    const sharing = [...manualSharing];
+    for (const link of links) {
+      const base = { id: link.id, organization_id: scope.organizationId, site_id: scope.siteId, cycle_id: cycleId };
+      if (link.sharing) sharing.push({ ...base, ...link.sharing, method_detail: "", created_at: link.sharing.shared_at });
+      if (link.participation) participation.push({ ...base, ...link.participation, created_at: link.participation.held_at });
+    }
+    participation.sort((a, b) => Date.parse(a.held_at) - Date.parse(b.held_at));
+    sharing.sort((a, b) => Date.parse(a.shared_at) - Date.parse(b.shared_at));
+    return { participation, sharing, acks };
+  }
+
   async function qualityInput(scope: Scope, cycle: CycleRow, codes: ContentCodes = {}): Promise<QualityInput> {
-    const [rows, scales, actions, participation, sharing, previous, reference] = await Promise.all([
+    const [rows, scales, actions, { participation, sharing }, previous, reference] = await Promise.all([
       store.listAssessments(scope, cycle.id),
       store.listScales(scope, cycle.id),
       store.listActions(scope, cycle.id),
-      store.listParticipation(scope, cycle.id),
-      store.listSharing(scope, cycle.id),
+      cycleRecords(scope, cycle.id),
       cycle.previous_cycle_id ? store.listAssessments(scope, cycle.previous_cycle_id) : Promise.resolve([] as AssessmentRow[]),
       // 참고 데이터는 보조 — 읽기 실패로 품질 점검·확정이 막히지 않게 한다
       deps.contentReference
@@ -1447,11 +1492,70 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       return { sharing };
     },
 
+    async shareLoop(userId: string, scope: Scope, cycleId: string, action: string, body: Record<string, unknown>) {
+      await guard(userId, scope);
+      const cycle = await cycleIn(scope, cycleId);
+      const shares = deps.shares;
+      if (!shares) throw new LedgerServiceError(503, "UNCONFIGURED", "공유 기능을 준비하고 있어요.");
+      switch (action) {
+        case "GET share-links": return { links: await shares.links(scope, cycleId) };
+        case "GET share-acks": return { acks: await shares.acks(scope, cycleId) };
+        case "GET share-opinions": return { opinions: await shares.acks(scope, cycleId, true) };
+        case "GET share-candidates": {
+          const cycles = await store.listCycles(scope);
+          const index = cycles.findIndex(c => c.id === cycleId);
+          const previous = cycle.previous_cycle_id ?? (index >= 0 ? cycles[index + 1]?.id : undefined);
+          const candidates = previous ? (await shares.acks(scope, previous, true))
+            .filter(a => a.candidate && a.hazardNote).map(a => ({ id: a.id, hazard: a.hazardNote })) : [];
+          return { candidates };
+        }
+        case "POST share-candidates": {
+          if (typeof body.ackId !== "string" || !UUID.test(body.ackId)) throw new LedgerServiceError(400, "BAD_INPUT", "의견을 선택해 주세요.");
+          await shares.markCandidate(scope, cycleId, body.ackId);
+          return { candidate: true };
+        }
+        case "POST share-links": break;
+        default: return notFound("공유 요청");
+      }
+      await shares.requireAgreement(scope.organizationId);
+      const timing = body.timing;
+      if (timing !== "before" && timing !== "after") throw new LedgerServiceError(400, "BAD_INPUT", "공유 시점을 골라 주세요.");
+      const [sites, rows, actions] = await Promise.all([
+        store.sitesOf([scope.organizationId]),
+        timing === "after" ? store.listAssessments(scope, cycle.id) : [],
+        timing === "after" ? store.listActions(scope, cycle.id) : [],
+      ]);
+      const start = cycle.conducted_from;
+      const end = cycle.conducted_to;
+      const content = buildShareLoopContent({
+        siteName: sites.find(s => s.id === scope.siteId)?.name ?? notFound("사업장"),
+        cycleLabel: cycle.cycle_label, ownerId: userId, ownerEmail: deps.ownerEmail ?? undefined,
+        scheduleText: start && end && end !== start ? `${start} ~ ${end}` : start,
+        rows: rows.map(row => {
+          const fields = fieldsOf(row);
+          const { scale, ops } = rawValuesOf(row);
+          const decision = ops?.needsImprovement === "yes" ? "추가 개선 필요"
+            : ops?.needsImprovement === "no" ? "추가 개선 불필요" : null;
+          const measures = actions.filter(action => action.assessment_id === row.id);
+          const dates = measures.flatMap(a => a.status === "effect_verified" && a.effect_checked_on ? [a.effect_checked_on] : []);
+          return {
+            hazard: row.hazard_text, riskLevel: String(scale?.riskLevel ?? "").trim() || decision,
+            controls: [...new Set([fields.controlMeasure, ...measures.map(a => a.measure)].filter(Boolean))].join(" · "),
+            completedAt: measures.length === 0 ? fields.completedDate || null
+              : dates.length === measures.length ? dates.sort().pop() ?? null : null,
+            status: measures[0]?.status ?? null,
+          };
+        }),
+      }, timing);
+      if ("error" in content) throw new LedgerServiceError(400, "SCHEDULE_REQUIRED", content.error);
+      return { link: await shares.create(scope, cycleId, content) };
+    },
+
     async listRecords(userId: string, scope: Scope, cycleId: string) {
       await guard(userId, scope);
       await cycleIn(scope, cycleId);
-      const [participation, sharing, artifacts] = await Promise.all([
-        store.listParticipation(scope, cycleId), store.listSharing(scope, cycleId), store.listRecordArtifacts(scope, cycleId)
+      const [{ participation, sharing }, artifacts] = await Promise.all([
+        cycleRecords(scope, cycleId), store.listRecordArtifacts(scope, cycleId)
       ]);
       const materials = artifacts.filter(a => a.template_id !== "tbm").flatMap(a => {
         const education = a.template_id === "education" ? educationEdition(a.edition) : null;
@@ -1534,11 +1638,10 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     async exportStandardWorkbook(userId: string, scope: Scope, input: { cycleId: string; siteName?: string }) {
       await guard(userId, scope);
       const cycle = await cycleIn(scope, input.cycleId);
-      const [rows, scales, participation, sharing] = await Promise.all([
+      const [rows, scales, { participation, sharing, acks }] = await Promise.all([
         store.listAssessments(scope, cycle.id),
         store.listScales(scope, cycle.id),
-        store.listParticipation(scope, cycle.id),
-        store.listSharing(scope, cycle.id)
+        cycleRecords(scope, cycle.id, true)
       ]);
       if (!rows.length) throw new LedgerServiceError(422, "NO_ROWS", "평가 행이 없는 회차는 내려받지 않는다");
       const keyOf = new Map(scales.map((s) => [s.id, s.scale_key]));
@@ -1549,7 +1652,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         { siteName: site, cycle: cycle.cycle_label, basisAt: today(), status: confirmed ? { label: "확정", version: cycle.revision_no } : { label: "초안" } },
         v0Rows
       );
-      fillWorkbookRecords(spec, participation.map(withoutRoster), sharing);
+      fillWorkbookRecords(spec, participation.map(withoutRoster), sharing, acks);
       const artifactId = deps.newId();
       const outPath = artifactPath(scope, cycle.id, artifactId, "xlsx");
       const outputUrl = await files.signUpload(outPath);

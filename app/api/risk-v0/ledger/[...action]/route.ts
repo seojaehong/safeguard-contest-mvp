@@ -15,6 +15,7 @@ import { supabaseLedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
 import { buildContentReference } from "@/lib/risk-v0/content-reference";
 import { createLedgerService } from "@/lib/risk-v0/ledger-service";
 import { supabaseLedgerStore } from "@/lib/risk-v0/ledger-store";
+import { shareLoopStore } from "@/lib/risk-v0/share-loop-store";
 import { qualityPolicyFromEnv } from "@/lib/risk-v0/quality";
 import { checkProposalLimit } from "@/lib/risk-v0/proposal-limit";
 import { supabaseUsageSink, usageRecorder } from "@/lib/risk-v0/usage-events";
@@ -60,6 +61,8 @@ async function handle(request: NextRequest, context: { params: Promise<{ action:
   const service = createLedgerService({
     workspace: action[0] === "context" && request.method === "POST" ? ledgerWorkspaceWriter(request.headers) : undefined,
     store: supabaseLedgerStore(client),
+    shares: shareLoopStore(client),
+    ownerEmail: user.email,
     files: supabaseRiskFileStore(() => client.storage.from(bucket) as unknown as StorageBucketApi),
     runJob: <T,>(job: OfficeJobRequest) => {
       if (!worker) throw new OfficeJobError("MISCONFIGURED", 503, "변환·파싱 작업자(OFFICE_CONVERT_URL·OFFICE_CONVERT_TOKEN)가 설정되지 않았다");
