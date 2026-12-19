@@ -53,12 +53,13 @@ const limitMessage = "오늘 쓸 수 있는 사진 분석 횟수를 모두 썼�
 const button = (name: string) => page.getByRole("button", { name, exact: true });
 const card = () => page.getByRole("region", { name: "사진에서 찾은 위험" });
 
-async function open(options: { guest?: boolean; denied?: boolean; failFirst?: boolean; fix?: boolean; limit?: string; blocked?: boolean } = {}) {
+async function open(options: { guest?: boolean; denied?: boolean; failFirst?: boolean; fix?: boolean; limit?: string; blocked?: boolean; face?: boolean } = {}) {
   const uploads: Buffer[] = [];
   const writes: unknown[] = [];
-  await page.addInitScript(() => {
-    Object.defineProperty(window, "FaceDetector", { configurable: true, value: class { async detect() { return []; } } });
-  });
+  // 얼굴이 하나 있다고 답하면 MediaPipe 재검사를 건너뛴다 — 느린 CI 에서 화면 배치만 보는 시험이 검출 시간에 묶이지 않게
+  await page.addInitScript(face => {
+    Object.defineProperty(window, "FaceDetector", { configurable: true, value: class { async detect() { return face ? [{ boundingBox: { x: 0, y: 0, width: 4, height: 4 } }] : []; } } });
+  }, Boolean(options.face));
   const usage: string[] = [];
   const cycle = { id: "draft", status: "draft", cycle_label: "합성 평가표", assessment_type: "initial" };
   const rows = FIRST_TIME_JOBS.map(job => ({ key: job.id + ":test", job: job.label, group: "화상", question: "뜨겁나요?", hazard: "화상 위험", controlMeasure: "장갑" }));
@@ -327,7 +328,7 @@ describe("photo proposals", { timeout: 30000 }, () => {
   });
 
   it("shows the proposed hazards, their evidence and ten local thumbnails without horizontal overflow", async () => {
-    await open();
+    await open({ face: true });
     await choose(10);
     await card().getByText("사진에서 찾은 위험 · 3개").waitFor();
     await card().locator("img").nth(9).waitFor();
