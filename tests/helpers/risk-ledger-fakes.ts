@@ -5,6 +5,7 @@ import type { LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
 import type { TbmSnapshot } from "@/lib/risk-v0/tbm-snapshot";
 import type { RecordArtifact, ActionEventRow, ActionRow, ArtifactRow, AssessmentRow, BindingRow, CycleRow, DecisionRow, LedgerStore, ParticipationRow, ScaleRow, Scope, SharingRow, SourceFileRow } from "@/lib/risk-v0/ledger-store";
 import { LedgerStoreError } from "@/lib/risk-v0/ledger-store";
+import { TBM_LOG_LABEL } from "@/lib/risk-v0/legal-records";
 import type { ExtractXlsxRowsResult, FillCell, FillRows, XlsxSheetInfo } from "@/lib/risk-v0/office-contract";
 import type { MemoryRiskFileStore } from "@/lib/risk-v0/file-store";
 import type { OfficeJobRequest, OfficeJobSuccess, OfficeJobWarning } from "@/lib/risk-v0/office-worker-client";
@@ -238,6 +239,16 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
     },
     async listActions(scope, cycleId) {
       return actions.filter(inScope(scope)).filter((a) => a.cycle_id === cycleId);
+    },
+    async deleteRecord(scope, cycleId, kind, id) {
+      const rows = kind === "participation" ? participation : sharing;
+      const index = rows.findIndex(row => inScope(scope)(row) && row.cycle_id === cycleId && row.id === id);
+      if (index < 0) return false;
+      const row = rows[index];
+      if (kind === "sharing" && (row.method === "safety_education" ||
+        (row.method === "periodic_meeting" && row.method_detail === TBM_LOG_LABEL))) return false;
+      rows.splice(index, 1);
+      return true;
     },
     async listParticipation(scope, cycleId) {
       return participation.filter(inScope(scope)).filter((p) => p.cycle_id === cycleId);

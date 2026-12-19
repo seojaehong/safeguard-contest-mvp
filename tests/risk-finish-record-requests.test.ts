@@ -25,6 +25,22 @@ it.each(["education", "broadcast", "tbm", "participation"] as const)("each succe
   expect(kind === "participation" ? fixture.tables.participation : fixture.tables.sharing).toHaveLength(events.length);
 });
 
+it("keeps education and TBM logs even when they also count as result sharing", async () => {
+  const f = ledgerFixture();
+  const scope = await f.seed();
+  const lesson = education(scope, await issue(f, scope, "education"));
+  const meeting = { ...scope, artifactId: await issue(f, scope, "tbm"), assessmentId: f.tables.assessments[1].id,
+    taskLabel: "하역", hazard: hazards[1], workDate: date, facilitator: "반장", principalCount: 1, contractorCount: 0, confirmed: true };
+  for (const [path, input] of [["sharing", lesson], ["tbm-logs", meeting]] as const) {
+    const saved = await f.api("POST", path, { ...input, resultConfirmed: true });
+    expect(saved.status).toBe(201);
+    const id = (saved.body.sharing as { id: string }).id;
+    expect(await f.api("DELETE", "sharing/" + id, {}, new URLSearchParams(scope)))
+      .toMatchObject({ status: 404, body: { code: "NOT_FOUND" } });
+  }
+  expect(f.tables.sharing).toHaveLength(2);
+});
+
 it("validates card membership from the issued copy and accepts unlisted legacy cards", async () => {
   const f = ledgerFixture();
   const scope = await f.seed();
@@ -43,6 +59,23 @@ it("accepts education without a handout and rejects a different course on the is
   const valid = education(scope, await issue(f, scope, "education"));
   for (const materialId of [undefined, "", null]) expect.soft((await f.api("POST", "sharing", { ...valid, materialId })).status).toBe(201);
   expect((await f.api("POST", "sharing", { ...valid, course: "regular" })).status).toBe(400);
+});
+
+it.each(["participation", "sharing"] as const)("scopes the %s DELETE itself to one site, cycle and record", async kind => {
+  const client = createClient("http://127.0.0.1", "fixture", { global: { fetch: async (input, init) => {
+    const url = new URL(String(input));
+    expect(init?.method).toBe("DELETE");
+    expect(url.pathname).toBe("/rest/v1/ra_" + kind);
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      organization_id: "eq.org", site_id: "eq.site", cycle_id: "eq.cycle", id: "eq.record", select: "id"
+    });
+    if (kind === "sharing") {
+      expect(url.searchParams.get("method")).toBe("neq.safety_education");
+      expect(url.searchParams.get("or")).toBe("(method.neq.periodic_meeting,method_detail.neq.작업 전 안전회의 일지)");
+    }
+    return Response.json([]);
+  } } });
+  expect(await supabaseLedgerStore(client).deleteRecord({ organizationId: "org", siteId: "site" }, "cycle", kind, "record")).toBe(false);
 });
 
 it("keeps the issued card when newer materials fill the database response limit", async () => {

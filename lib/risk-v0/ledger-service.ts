@@ -194,7 +194,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function storeErrorToService(error: unknown): unknown {
   if (!(error instanceof LedgerStoreError)) return error;
   if (error.code === "23505") return new LedgerServiceError(409, "DUPLICATE", "이미 있는 항목이다(같은 회차에 같은 파일 등)");
-  if (error.code === "RA001") return new LedgerServiceError(409, "CONFIRMED", "확정 회차는 고칠 수 없다(새 판으로)");
+  if (error.code === "RA001" || error.code === "RA002") return new LedgerServiceError(409, "CONFIRMED", "확정 회차는 고칠 수 없다(새 판으로)");
   if (error.code === "RA003") return new LedgerServiceError(422, "CONFIRM_CONDITION", error.message);
   if (error.code === "23503") return new LedgerServiceError(403, "CROSS_SCOPE", "다른 조직·사업장·회차의 항목에 연결할 수 없다");
   if (error.code === "RA005") return new LedgerServiceError(409, "STATUS_CHANGED", "조치의 현재 상태가 바뀌었다(다시 불러와서)");
@@ -1445,6 +1445,25 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           throw storeErrorToService(error);
         });
       return { sharing };
+    },
+
+    async deleteRecord(userId: string, scope: Scope, cycleId: string, kind: "participation" | "sharing", id: string) {
+      if (!UUID.test(id) || !UUID.test(cycleId)) return notFound("기록");
+      try {
+        await guard(userId, scope);
+      } catch (error) {
+        if (error instanceof LedgerScopeError) return notFound("기록");
+        throw error;
+      }
+      const cycle = await store.getCycle(scope, cycleId);
+      if (!cycle) return notFound("기록");
+      if (cycle.status !== "draft") {
+        const records = kind === "participation" ? await store.listParticipation(scope, cycleId) : await store.listSharing(scope, cycleId);
+        if (!records.some(row => row.id === id && row.method !== "safety_education" &&
+          !(row.method === "periodic_meeting" && row.method_detail === TBM_LOG_LABEL))) return notFound("기록");
+        throw new LedgerServiceError(409, "CONFIRMED", "확정된 회차의 기록은 지울 수 없어요.");
+      }
+      if (!await store.deleteRecord(scope, cycleId, kind, id)) return notFound("기록");
     },
 
     async listRecords(userId: string, scope: Scope, cycleId: string) {

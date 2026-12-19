@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { COURSE_LABEL, RESULT_TOPICS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
 import styles from "../RiskLedgerWorkspace.module.css";
 
@@ -46,6 +46,9 @@ function SharingForm({ receipt, education, today, busy, onSave }: {
   const [detail, setDetail] = useState("");
   const [newWorkers, setNewWorkers] = useState(false);
   const [evidence, setEvidence] = useState(receipt?.fileName ?? "");
+  const [repeatNotice, setRepeatNotice] = useState(false);
+  // 대상·인원이 유지되므로 같은 시점·같은 날 기록을 다시 내지 않게(이중 클릭)
+  const lastSaved = useRef({ key: "" });
 
 
   async function submit(event: FormEvent) {
@@ -59,11 +62,23 @@ function SharingForm({ receipt, education, today, busy, onSave }: {
       ...(course ? { course, instructorRole: instructor.trim(), materialId: receipt?.id }
         : receipt ? { artifactId: receipt.id } : {}),
     };
+    const key = JSON.stringify([input.timing, input.sharedAt, input.method, input.audience, input.course ?? ""]);
+    if (key === lastSaved.current.key) {
+      setRepeatNotice(true);
+      return;
+    }
+    setRepeatNotice(false);
     if (await onSave(input)) {
+      lastSaved.current = { key };
       setResultConfirmed(false);
       setNewWorkers(false);
-      setTarget("");
-      setCount("");
+      if (course) {
+        setTarget("");
+        setCount("");
+      } else {
+        setTiming("after");
+        setEvidence("");
+      }
     }
   }
 
@@ -95,6 +110,7 @@ function SharingForm({ receipt, education, today, busy, onSave }: {
     <details><summary aria-label={(course ? "교육" : "결과 공유") + " 기록 증빙 위치 바꾸기"}>증빙 위치 바꾸기</summary><label className={styles.field}>증빙 위치(한 줄에 하나)<textarea value={evidence} onChange={e => setEvidence(e.target.value)} /></label></details>
     {busy && <span id={busyHint}>앞선 요청을 처리하고 있어요.</span>}
     <button type="submit" disabled={busy} aria-describedby={busy ? busyHint : undefined}>{course ? "교육 기록 저장" : "공유 기록 저장"}</button>
+    {repeatNotice && <p role="status">방금 저장한 기록이에요. 시점이나 날짜를 바꾼 뒤 저장해 주세요.</p>}
   </form>;
 }
 

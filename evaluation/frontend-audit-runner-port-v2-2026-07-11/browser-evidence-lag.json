@@ -598,5 +598,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "사진 전송 전 브라우저 얼굴 모자이크·검출 실패 확인·실패 안내(#232, #231 병합 뒤). 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-19"
+  },
+  {
+    "sourceIdentity": "d087e2c21825b6a092bf0aa4c8a3a1ba31342c22daa86bc2633759e87302e70b",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "평가표 참여·공유 기록 저장 후 입력값 유지·단계 이동·기록 지우기·같은 입력 재저장 막기(#234, #232 병합 뒤). 전체 브라우저 매트릭스는 미갱신",
+    "recordedAt": "2026-12-19"
   }
 ]

@@ -3,6 +3,7 @@
 // DB 겹(복합 FK·RLS·불변 트리거)은 013·014 마이그레이션이 맡는다.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Json } from "@/lib/supabase-admin";
+import { TBM_LOG_LABEL } from "@/lib/risk-v0/legal-records";
 
 export type Scope = { organizationId: string; siteId: string };
 
@@ -246,6 +247,7 @@ export interface LedgerStore {
   listActions(scope: Scope, cycleId: string): Promise<ActionRow[]>;
   listParticipation(scope: Scope, cycleId: string): Promise<ParticipationRow[]>;
   listSharing(scope: Scope, cycleId: string): Promise<SharingRow[]>;
+  deleteRecord(scope: Scope, cycleId: string, kind: "participation" | "sharing", id: string): Promise<boolean>;
   insertSourceFile(scope: Scope, row: Omit<SourceFileRow, "organization_id" | "site_id" | "received_at"> & { created_by: string }): Promise<SourceFileRow>;
   getSourceFile(scope: Scope, id: string): Promise<SourceFileRow | null>;
   listSourceFiles(scope: Scope, cycleId: string): Promise<SourceFileRow[]>;
@@ -361,6 +363,16 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       const { data, error } = await scoped("ra_actions", scope).eq("cycle_id", cycleId).order("created_at");
       if (error) fail("조치 조회", error);
       return (data ?? []) as ActionRow[];
+    },
+    async deleteRecord(scope, cycleId, kind, id) {
+      const query = client.from(kind === "participation" ? "ra_participation" : "ra_sharing").delete()
+        .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId).eq("cycle_id", cycleId).eq("id", id);
+      if (kind === "sharing") {
+        query.neq("method", "safety_education").or(`method.neq.periodic_meeting,method_detail.neq.${TBM_LOG_LABEL}`);
+      }
+      const { data, error } = await query.select("id");
+      if (error) fail("기록 삭제", error);
+      return data?.length === 1;
     },
     async listParticipation(scope, cycleId) {
       const { data, error } = await scoped("ra_participation", scope).eq("cycle_id", cycleId).order("held_at");

@@ -225,6 +225,8 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   const [userId, setUserId] = useState("");
   const { receipts, items: issuedMaterials, remember } = useMaterialReceipts(userId, scope?.organizationId, scope?.siteId, cycleId);
   const recordRequest = useRef(false);
+  // 값이 유지되므로 마지막 단계처럼 같은 입력을 다시 내지 않게(이중 클릭)
+  const lastParticipation = useRef({ key: "" });
   const [lastExcel, setLastExcel] = useState("");
   const [recordMaterials, setRecordMaterials] = useState<(MaterialReceipt & { kind: "broadcast" | "education" })[]>([]);
   const participantPanel = useRef<HTMLDetailsElement>(null);
@@ -237,6 +239,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   const [participation, setParticipation] = useState<ParticipationItem[]>([]);
   const [tbmCards, setTbmCards] = useState<TbmCard[]>([]);
   const [sharing, setSharing] = useState<SharingItem[]>([]);
+  const [pendingDelete, setPendingDelete] = useState("");
   const [partDraft, setPartDraft] = useState({ stage: PARTICIPATION_STAGES[0].key as string, method: PARTICIPATION_METHODS[0].key as string, heldAt: kstToday(), participantCount: "", participantRoles: "", workerRepParticipated: "", note: "", workerRepRequested: "", methodDetail: "", consultation: "", walkthroughExceptionReason: "" });
 
   // 확정 전 기록 칸 — 실시 시기·담당자(시행규칙 제37조의4제1항제1호). 저장은 PATCH cycles(빈 칸 = 지움이라 회차 값을 먼저 채워 둔다)
@@ -522,6 +525,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     setDecisionList([]);
     setParticipation([]);
     setSharing([]);
+    setPendingDelete("");
     setTbmCards([]);
     setCycleScales([]);
     setScaleOptions(null);
@@ -596,12 +600,21 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
 
   async function saveParticipation() {
     if (!scope || !cycleId) return;
+    const key = JSON.stringify([cycleId, partDraft]);
+    if (key === lastParticipation.current.key) {
+      setMessage({ tone: "error", text: "방금 저장한 기록이에요. 다른 단계를 고른 뒤 저장해 주세요." });
+      return;
+    }
     const rep = partDraft.workerRepParticipated;
     await call("POST", "participation", { ...scope, cycleId, ...partDraft, participantCount: Number(partDraft.participantCount), workerRepParticipated: rep === "" ? null : rep === "true", workerRepRequested: partDraft.workerRepRequested || null });
     // 참여 인원 「수」만(이름·직책 없음)
     sendUsage(scope, "participation", { personCount: Number(partDraft.participantCount) || 0, cycleId });
-    // 저장이 끝나면 인원·역할·메모를 비워 같은 기록을 다시 누르지 않게 한다(날짜·단계·방법은 유지)
-    setPartDraft(draft => ({ ...draft, participantCount: "", participantRoles: "", workerRepParticipated: "", note: "", workerRepRequested: "", methodDetail: "", consultation: "", walkthroughExceptionReason: "" }));
+    lastParticipation.current = { key };
+    const index = PARTICIPATION_STAGES.findIndex(step => step.key === partDraft.stage);
+    setPartDraft(draft => ({
+      ...draft, stage: PARTICIPATION_STAGES[index + 1]?.key ?? partDraft.stage,
+      note: "", walkthroughExceptionReason: ""
+    }));
     await refreshAfterSave();
   }
 
@@ -609,6 +622,21 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   async function refreshAfterSave() {
     try { await refreshLifecycle(); }
     catch { setMessage({ tone: "error", text: "기록은 저장했어요. 목록을 다시 불러오지 못했으니 새로고침해 주세요." }); }
+  }
+
+  async function deleteRecord(path: string) {
+    if (!scope || !cycleId || confirmed || recordRequest.current) return;
+    recordRequest.current = true;
+    try {
+      await run("delete-record", async () => {
+        await call("DELETE", path, undefined, { ...scope, cycleId });
+        setPendingDelete("");
+        try { await refreshLifecycle(); }
+        catch { setMessage({ tone: "error", text: "기록은 지웠어요. 목록과 점검 결과를 다시 불러오려면 새로고침해 주세요." }); }
+      });
+    } finally {
+      recordRequest.current = false;
+    }
   }
 
   async function addParticipation() {
@@ -1097,8 +1125,17 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     return names.join(", ");
   }
 
+  function deleteControl(path: string) {
+    if (confirmed) return null;
+    return pendingDelete === path ? <span className={styles.bar}>
+      <span>이 기록을 지울까요? 되돌릴 수 없어요</span>
+      <button type="button" disabled={Boolean(busy)} onClick={() => setPendingDelete("")}>취소</button>
+      <button type="button" disabled={Boolean(busy)} onClick={() => void deleteRecord(path)}>지우기 확인</button>
+    </span> : <button type="button" disabled={Boolean(busy)} onClick={() => setPendingDelete(path)}>지우기</button>;
+  }
+
   function recordHistory(records: SharingItem[]) {
-    return records.map(item => <p key={item.id}>{kstDate(item.shared_at)} · {labelOf(SHARING_METHODS, item.method)} · {labelOf(SHARING_TIMINGS, item.timing)} · {item.audience} {item.audience_count != null && item.audience_count + "명"} {item.method_detail} {item.note} {item.for_new_or_changed_workers && "새로 오거나 작업이 바뀐 사람에게 공유했어요"} {evidenceText(item)}</p>);
+    return records.map(item => <p key={item.id}>{kstDate(item.shared_at)} · {labelOf(SHARING_METHODS, item.method)} · {labelOf(SHARING_TIMINGS, item.timing)} · {item.audience} {item.audience_count != null && item.audience_count + "명"} {item.method_detail} {item.note} {item.for_new_or_changed_workers && "새로 오거나 작업이 바뀐 사람에게 공유했어요"} {evidenceText(item)} {item.method !== "safety_education" && !isJournal(item) && deleteControl(`sharing/${item.id}`)}</p>);
   }
 
   return (
@@ -1592,7 +1629,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                   </label>
                   <label className={styles.field}>
                     <span>방법</span>
-                    <select value={partDraft.method} onChange={(e) => setPartDraft({ ...partDraft, walkthroughExceptionReason: "", method: e.target.value })}>
+                    <select value={partDraft.method} onChange={(e) => setPartDraft({ ...partDraft, walkthroughExceptionReason: "", methodDetail: e.target.value === partDraft.method ? partDraft.methodDetail : "", method: e.target.value })}>
                       {PARTICIPATION_METHODS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                     </select>
                   </label>
@@ -1623,7 +1660,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                   <button type="button" onClick={addParticipation} aria-describedby="part-save-hint" disabled={!partDraft.heldAt || partDraft.participantCount === "" || Boolean(busy)}>참여 기록 추가</button>
                 </div>
                       <p id="part-save-hint">참여한 날과 인원을 적은 뒤 저장해 주세요. 저장할 때마다 참여 기록이 하나씩 추가돼요.</p>
-                      {participation.map(p => <p key={p.id}>{kstDate(p.held_at)} · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {p.participant_roles} {p.participant_count}명 · 근로자대표 요구 {p.worker_rep_requested == null ? "미기재" : p.worker_rep_requested ? "있음" : "없음"}{` · 참여 ${p.worker_rep_participated === true ? "확인" : p.worker_rep_participated === false ? "불참" : "미기재"}`}{p.walkthrough_exception_reason ? ` · 순회 점검 못 한 사정: ${p.walkthrough_exception_reason}` : ""} {p.note}</p>)}
+                      {participation.map(p => <p key={p.id}>{kstDate(p.held_at)} · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {p.participant_roles} {p.participant_count}명 · 근로자대표 요구 {p.worker_rep_requested == null ? "미기재" : p.worker_rep_requested ? "있음" : "없음"}{` · 참여 ${p.worker_rep_participated === true ? "확인" : p.worker_rep_participated === false ? "불참" : "미기재"}`}{p.walkthrough_exception_reason ? ` · 순회 점검 못 한 사정: ${p.walkthrough_exception_reason}` : ""} {p.note} {deleteControl(`participation/${p.id}`)}</p>)}
                     </details>
                   </article>
                   <article>

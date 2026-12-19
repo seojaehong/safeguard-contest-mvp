@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { chromium, type Browser, type Page } from "playwright";
 import { beforeAll, afterAll, beforeEach, afterEach, expect, it } from "vitest";
 import { SharingRecord } from "@/components/risk-finish/SharingForm";
+import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
 import { date, issue, ledgerFixture } from "./acceptance/helpers/launch-ux-d2-ledger";
 import { button, memberBundle, openCycle, today } from "./acceptance/helpers/launch-ux-d-page";
 
@@ -21,6 +22,96 @@ beforeAll(async () => { assets = await memberBundle(); browser = await chromium.
 afterAll(async () => { await browser?.close(); });
 beforeEach(async () => { page = await browser.newPage({ acceptDownloads: true }); page.setDefaultTimeout(4000); });
 afterEach(async () => { await page?.close(); });
+
+it("advances participation through the last stage and keeps only reusable inputs", async () => {
+  const f = ledgerFixture();
+  const scope = await f.seed();
+  await openCycle(page, assets, { selectedCycleId: scope.cycleId, connectLedger: p => f.connect(p) });
+  await page.getByText("근로자 참여 기록하기", { exact: true }).click();
+  const stage = page.getByRole("combobox", { name: "참여 단계", exact: true });
+  await page.getByRole("combobox", { name: "방법", exact: true }).selectOption("other");
+  await page.getByLabel("참여 방법 설명").fill("분임 토의");
+  await page.getByLabel("참여한 날").fill(date);
+  await page.getByLabel("참석 인원", { exact: true }).fill("3");
+  await page.getByLabel("참석 역할").fill("작업자");
+  await page.getByRole("combobox", { name: "근로자대표 참여", exact: true }).selectOption("true");
+  await page.getByLabel("근로자대표 참여 요구").selectOption("true");
+  await page.getByLabel("근로자대표와 협의한").fill("오전 전 공정");
+  await page.getByLabel("순회 점검을 못 한 사정").fill("설비 정비");
+  await page.getByLabel("근로자 참여 기록 증빙 위치 바꾸기").click();
+  await page.getByLabel("참여 증빙 위치").fill("회의록");
+  for (const [i, step] of PARTICIPATION_STAGES.entries()) {
+    await button(page, "참여 기록 추가").click();
+    await expect.poll(() => f.tables.participation.length).toBe(i + 1);
+    await expect.poll(() => stage.inputValue()).toBe(PARTICIPATION_STAGES[i + 1]?.key ?? step.key);
+    const post = f.posts.filter(p => p.path === "participation")[i].body;
+    expect(post).toMatchObject({ stage: step.key, method: "other", methodDetail: "분임 토의", heldAt: date,
+      participantCount: 3, participantRoles: "작업자", workerRepRequested: "true", workerRepParticipated: true,
+      consultation: "오전 전 공정", note: i ? "" : "회의록", walkthroughExceptionReason: i ? "" : "설비 정비" });
+  }
+  // 마지막 단계는 그대로 남으므로 같은 입력을 다시 누르면 저장하지 않는다(이중 클릭)
+  await button(page, "참여 기록 추가").click();
+  await expect.poll(() => page.getByText("방금 저장한 기록이에요", { exact: false }).count()).toBe(1);
+  expect(f.tables.participation.length).toBe(PARTICIPATION_STAGES.length);
+  // 방법을 바꾸면 그 방법의 설명은 따라가지 않는다
+  await page.getByRole("combobox", { name: "방법", exact: true }).selectOption("site_walkthrough");
+  await page.getByRole("combobox", { name: "참여 단계", exact: true }).selectOption(PARTICIPATION_STAGES[0].key);
+  await button(page, "참여 기록 추가").click();
+  await expect.poll(() => f.tables.participation.length).toBe(PARTICIPATION_STAGES.length + 1);
+  expect(f.posts.filter(p => p.path === "participation").at(-1)?.body).toMatchObject({ method: "site_walkthrough", methodDetail: "" });
+}, 30_000);
+
+it("advances schedule sharing to results and retains method, audience, date and count", async () => {
+  const f = ledgerFixture();
+  const scope = await f.seed();
+  await openCycle(page, assets, { selectedCycleId: scope.cycleId, connectLedger: p => f.connect(p) });
+  await page.getByText("결과 공유 기록하기", { exact: true }).click();
+  const form = page.locator("form").filter({ has: button(page, "공유 기록 저장") });
+  const timing = form.getByLabel("공유 시점");
+  await timing.selectOption("before");
+  await form.getByLabel("공유한 방법").selectOption("document");
+  await form.getByLabel("공유한 날").fill(date);
+  await form.getByLabel("대상(직무·부서)").fill("하역반");
+  await form.getByLabel("대상 인원").fill("5");
+  await form.getByLabel("결과 공유 기록 증빙 위치 바꾸기").click();
+  await form.locator("textarea").fill("일정표");
+  await button(page, "공유 기록 저장").click();
+  await expect.poll(() => timing.inputValue()).toBe("after");
+  expect(await form.locator("textarea").inputValue()).toBe("");
+  await button(page, "공유 기록 저장").click();
+  await expect.poll(() => f.tables.sharing.length).toBe(2);
+  expect(f.posts.filter(p => p.path === "sharing").map(p => p.body)).toMatchObject(
+    ["before", "after"].map(timing => ({ timing, method: "document", sharedAt: date, audience: "하역반", audienceCount: 5 })));
+  expect(await timing.inputValue()).toBe("after");
+  // 같은 시점·같은 날 기록을 다시 누르면 저장하지 않는다(이중 클릭)
+  await button(page, "공유 기록 저장").click();
+  await expect.poll(() => form.getByText("방금 저장한 기록이에요", { exact: false }).count()).toBe(1);
+  expect(f.tables.sharing.length).toBe(2);
+}, 30_000);
+
+it("confirms deletion inline at 390px and refreshes both record warnings", async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const f = ledgerFixture();
+  const scope = await f.seed();
+  await f.api("POST", "participation", { ...scope, stage: "risk_determination", method: "site_walkthrough", heldAt: date, participantCount: 2 });
+  await f.api("POST", "sharing", { ...scope, timing: "before", method: "posting", audience: "하역반", sharedAt: date });
+  await openCycle(page, assets, { selectedCycleId: scope.cycleId, connectLedger: p => f.connect(p) });
+  for (const [name, warning] of [["근로자 참여", "근로자 참여 기록이 없어요"], ["결과 공유", "실시 전 공유(일정) 기록이 없어요"]]) {
+    const panel = page.getByTestId("risk-records").locator("article").filter({ has: page.getByText(name + " 기록하기", { exact: true }) });
+    await panel.getByText(name + " 기록하기", { exact: true }).click();
+    const remove = panel.getByRole("button", { name: "지우기", exact: true });
+    const finding = panel.getByText(warning + ".", { exact: true });
+    expect(await finding.count()).toBe(0);
+    await remove.click();
+    await panel.getByText("이 기록을 지울까요? 되돌릴 수 없어요", { exact: true }).waitFor();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await panel.getByRole("button", { name: "취소" }).click();
+    await remove.click();
+    await panel.getByRole("button", { name: "지우기 확인" }).click();
+    await finding.waitFor();
+    expect(await remove.count()).toBe(0);
+  }
+}, 30_000);
 
 it("clears result confirmation when switching to schedule sharing and after saving", async () => {
   const f = ledgerFixture();
