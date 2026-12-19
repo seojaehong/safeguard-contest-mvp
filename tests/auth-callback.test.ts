@@ -89,8 +89,8 @@ describe("auth callback transaction", () => {
       removeItem: (key: string) => { values.delete(key); }
     };
 
-    expect(consumeAuthTransaction(storage, "tx-demo", 2_000)).toBe(true);
-    expect(consumeAuthTransaction(storage, "tx-demo", 2_000)).toBe(false);
+    expect(consumeAuthTransaction(storage, "tx-demo", 2_000)).toStrictEqual(transaction);
+    expect(consumeAuthTransaction(storage, "tx-demo", 2_000)).toBeNull();
   });
 
   it("rejects missing, mismatched, malformed, or expired transactions", () => {
@@ -103,10 +103,12 @@ describe("auth callback transaction", () => {
       }, received, now);
     };
 
-    expect(check(null, "tx-demo", 2_000)).toBe(false);
-    expect(check(JSON.stringify(createAuthTransaction(1_000, "tx-demo")), "other", 2_000)).toBe(false);
-    expect(check("not-json", "tx-demo", 2_000)).toBe(false);
-    expect(check(JSON.stringify(createAuthTransaction(1_000, "tx-demo")), "tx-demo", 1_000 + 15 * 60_000 + 1)).toBe(false);
+    const transaction = createAuthTransaction(1_000, "tx-demo");
+    expect(check(null, "tx-demo", 2_000)).toBeNull();
+    expect(check(JSON.stringify(transaction), "other", 2_000)).toBeNull();
+    expect(check("not-json", "tx-demo", 2_000)).toBeNull();
+    expect(check(JSON.stringify(transaction), "tx-demo", 1_000 + 15 * 60_000 + 1)).toBeNull();
+    expect(check(JSON.stringify({ ...transaction, method: "unknown" }), "tx-demo", 2_000)).toStrictEqual(transaction);
   });
 
   it("wires transaction validation before callback tokens and disables automatic URL session detection", () => {
@@ -116,6 +118,7 @@ describe("auth callback transaction", () => {
     const browserClientSource = fs.readFileSync(path.join(root, "lib", "supabase-browser-client.ts"), "utf8");
 
     expect(browserClientSource).toContain("detectSessionInUrl: false");
+    expect(callbackSource).toContain("consumeAuthTransaction(");
     expect(callbackSource.indexOf("consumeAuthTransaction(")).toBeLessThan(
       callbackSource.indexOf("parseAuthHashSession(window.location.hash)")
     );
@@ -171,12 +174,13 @@ it.each(["/%09/example.invalid", "/%00a", "/%1Fa", "/%7Fa", "/%5Cexample.invalid
 
 it("consumes concurrent login states independently, once, in either order", () => {
   for (const order of [["a", "b"], ["b", "a"]]) {
-    const values = new Map(order.map(state => [AUTH_TRANSACTION_STORAGE_KEY + ":" + state, JSON.stringify(createAuthTransaction(100, state))]));
+    const pending = (state: string) => ({ ...createAuthTransaction(100, state), method: state === "a" ? "google" : "kakao" });
+    const values = new Map(order.map(state => [AUTH_TRANSACTION_STORAGE_KEY + ":" + state, JSON.stringify(pending(state))]));
     const storage = { getItem: (key: string) => values.get(key) ?? null, removeItem: (key: string) => { values.delete(key); } };
-    expect(consumeAuthTransaction(storage, "unknown", 200)).toBe(false);
+    expect(consumeAuthTransaction(storage, "unknown", 200)).toBeNull();
     for (const state of order) {
-      expect(consumeAuthTransaction(storage, state, 200)).toBe(true);
-      expect(consumeAuthTransaction(storage, state, 200)).toBe(false);
+      expect(consumeAuthTransaction(storage, state, 200)).toStrictEqual(pending(state));
+      expect(consumeAuthTransaction(storage, state, 200)).toBeNull();
     }
     expect(values.size).toBe(0);
   }
