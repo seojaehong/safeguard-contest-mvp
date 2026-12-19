@@ -586,5 +586,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "이용약관·개인정보 처리방침을 2026년 12월 24일 원고로 교체하고 조별 링크와 표 가로 스크롤 추가. 작업자 명부·공유 화면에 처리위탁 동의 카드 추가. 제안 화면 사진 카드·일괄 반영 추가. Upstash 국가를 일본(도쿄)으로 확정",
     "recordedAt": "2026-12-18"
+  },
+  {
+    "sourceIdentity": "f10cb826f2033d07c3d952516bbfe68b87b042c3754f5c8d759abdd8f98b88a0",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "평가표 참여·공유 기록 저장 후 입력값 유지와 단계·시점 이동, 초안 기록별 지우기 확인 추가. 마무리 화면은 별도 합성 시험으로 확인하며 전체 브라우저 매트릭스는 미갱신",
+    "recordedAt": "2026-12-19"
   }
 ]

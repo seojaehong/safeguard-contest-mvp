@@ -139,6 +139,12 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         return { status: 201, body: { ok: true, ...(await service.addSharing(userId, scopeOf(body), str(body.cycleId), body, "tbm")) } };
       case "POST sharing":
         return { status: 201, body: { ok: true, ...(await service.addSharing(userId, scopeOf(body), str(body.cycleId), body)) } };
+      case "DELETE participation/:id":
+      case "DELETE sharing/:id": {
+        if (request.segments.length !== 2) return { status: 404, body: { ok: false, code: "NO_ROUTE" } };
+        await service.deleteRecord(userId, scopeOf(query), str(query.cycleId), action === "participation" ? "participation" : "sharing", id);
+        return { status: 200, body: { ok: true } };
+      }
       case "GET records":
         return { status: 200, body: { ok: true, ...(await service.listRecords(userId, scopeOf(query), str(query.cycleId))) } };
       case "GET decisions":

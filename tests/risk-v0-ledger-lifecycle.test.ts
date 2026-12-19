@@ -428,6 +428,50 @@ describe("조치 상태(FR-07) — ra_action_events 이력으로만, 허용 전�
 // ── 참여·공유 기록 ──────────────────────────────────────────
 
 describe("법정 기록(FR-13) — 참여·공유, 역할·인원수만", () => {
+  it.each([
+    ["participation", "RQ-P01", { stage: "risk_determination", method: "site_walkthrough", heldAt: "2026-11-02", participantCount: 3 }],
+    ["sharing", "RQ-S01", { timing: "before", method: "posting", sharedAt: "2026-11-02", audience: "생산팀" }]
+  ] as const)("deletes only the owner's draft %s record and restores %s", async (kind, warning, input) => {
+    const ctx = setup();
+    const cycleId = await newCycle(ctx, "초안");
+    const other = await newCycle(ctx, "다른 회차");
+    const query = `${QA}&cycleId=${cycleId}`;
+    const saved = await ctx.api(USER_A, "POST", kind, { ...A, cycleId, ...input });
+    expect(saved.status).toBe(201);
+    const id = (saved.body[kind] as { id: string }).id;
+    const remove = (user: string, key: string, q = query) => ctx.api(user, "DELETE", `${kind}/${key}`, {}, q);
+    const missing = await remove(USER_A, randomUUID());
+    expect(missing).toMatchObject({ status: 404, body: { code: "NOT_FOUND" } });
+    expect(await remove(USER_B, id)).toEqual(missing);
+    expect(await remove(USER_A, id, `${QA}&cycleId=${other}`)).toEqual(missing);
+    const quality = async () => ruleIds((await ctx.api(USER_A, "GET", "quality", {}, query)).body);
+    expect((await quality()).has(warning)).toBe(false);
+    expect((await remove(USER_A, id)).status).toBe(200);
+    expect((await quality()).has(warning)).toBe(true);
+    expect(await remove(USER_A, id)).toEqual(missing);
+  });
+
+  it("rejects participation and sharing deletion in a confirmed cycle", async () => {
+    const ctx = setup();
+    const cycleId = await newCycle(ctx, "확정");
+    await addRow(ctx, cycleId, { hazard: "합성 위험" });
+    expect((await ctx.api(USER_A, "POST", "confirm", { ...A, cycleId, measuresCompletedOn: "2026-11-20",
+      confirmedByName: "담당", overrideReason: "합성 시험" })).status).toBe(200);
+    for (const [kind, input] of [
+      ["participation", { stage: "risk_determination", method: "site_walkthrough", heldAt: "2026-11-02", participantCount: 3 }],
+      ["sharing", { timing: "before", method: "posting", sharedAt: "2026-11-02", audience: "생산팀" }]
+    ] as const) {
+      const saved = await ctx.api(USER_A, "POST", kind, { ...A, cycleId, ...input });
+      expect(saved.status).toBe(201);
+      const id = (saved.body[kind] as { id: string }).id;
+      expect(await ctx.api(USER_A, "DELETE", `${kind}/${randomUUID()}`, {}, `${QA}&cycleId=${cycleId}`))
+        .toMatchObject({ status: 404, body: { code: "NOT_FOUND" } });
+      expect(await ctx.api(USER_A, "DELETE", `${kind}/${id}`, {}, `${QA}&cycleId=${cycleId}`))
+        .toMatchObject({ status: 409, body: { code: "CONFIRMED" } });
+      expect(ctx.ledger.tables[kind]).toHaveLength(1);
+    }
+  });
+
   it("4단계 참여·실시 전/후 공유를 넣으면 참여·공유 규칙이 사라지고, 조회로 돌아온다", async () => {
     const ctx = setup();
     const cycleId = await newCycle(ctx, "2026 정기");

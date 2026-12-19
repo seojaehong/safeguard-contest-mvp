@@ -62,8 +62,13 @@ function SharingForm({ receipt, education, today, busy, onSave }: {
     if (await onSave(input)) {
       setResultConfirmed(false);
       setNewWorkers(false);
-      setTarget("");
-      setCount("");
+      if (course) {
+        setTarget("");
+        setCount("");
+      } else {
+        setTiming("after");
+        setEvidence("");
+      }
     }
   }
 

@@ -18,7 +18,8 @@ const { counts: currentFrontendInventory } = JSON.parse(
 function runBrowserContractProbe(expression: string): unknown {
   const moduleUrl = pathToFileURL(path.join(root, "scripts/frontend_consistency_browser_audit.mjs")).href;
   const source = `import * as audit from ${JSON.stringify(moduleUrl)}; console.log(JSON.stringify(${expression}));`;
-  return JSON.parse(execFileSync(process.execPath, ["--input-type=module", "--eval", source], { encoding: "utf8" }));
+  // Full browser reports can exceed the Windows command-line limit.
+  return JSON.parse(execFileSync(process.execPath, ["--input-type=module"], { input: source, encoding: "utf8" }));
 }
 
 function runFrontendIdentityProbe(directory: string): {
