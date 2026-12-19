@@ -11,6 +11,9 @@ export type BlurRect = { x: number; y: number; width: number; height: number };
 
 /** 얼굴 상자를 머리·목까지 덮도록 넓히고 이미지 경계 안으로 자른다. */
 export function expandBlurRect(rect: BlurRect, imageWidth: number, imageHeight: number, ratio = 0.35): BlurRect | null {
+  if (![rect.x, rect.y, rect.width, rect.height].every(Number.isFinite) ||
+      rect.width <= 0 || rect.height <= 0 || rect.x >= imageWidth || rect.y >= imageHeight ||
+      rect.x + rect.width <= 0 || rect.y + rect.height <= 0) return null;
   const padX = rect.width * ratio;
   const padY = rect.height * ratio;
   const x0 = Math.max(0, Math.floor(rect.x - padX));

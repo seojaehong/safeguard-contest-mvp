@@ -166,16 +166,17 @@ export async function extractVideoScenes(
         try {
           const faces = await detector.detect(canvas);
           const rects: BlurRect[] = faces.map((face) => face.boundingBox);
-          faceCount = rects.length;
           if (rects.length) {
             const image = context.getImageData(0, 0, size.width, size.height);
-            pixelateRects(image.data, size.width, size.height, rects);
-            context.putImageData(image, 0, 0);
-            faceStatus = "blurred";
+            faceCount = pixelateRects(image.data, size.width, size.height, rects);
+            if (faceCount) context.putImageData(image, 0, 0);
+            if (faceCount === rects.length) faceStatus = "blurred";
           } else {
             faceStatus = "none_found";
           }
-        } catch {
+        } catch (error) {
+          console.warn("Video face blur unavailable", error);
+          faceCount = 0;
           faceStatus = "unavailable";
         }
       }
