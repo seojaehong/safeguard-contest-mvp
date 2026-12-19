@@ -6,7 +6,8 @@ import { createSafeClawBrowserSupabaseClient } from "@/lib/supabase-browser-clie
 import {
   createEmptyInputHazardPhotoAnalysis, MAX_INPUT_HAZARD_PHOTO_FILES, photoSizeMessage, runInputHazardPhotoAnalysis
 } from "@/lib/operation-improvements";
-import { resizeHazardPhoto } from "@/lib/photo-client-resize";
+import { photoPrivacyNotice, prepareHazardPhotos, type PreparedPhoto } from "@/lib/photo-client-resize";
+import { PhotoThumbnails } from "./RiskPhotoHazardPanel";
 import { createLatestOnlyRequestGate } from "@/lib/request-version-guard";
 import {
   buildTodayHazards, buildTbmDocuments, loadWorkspaceCycles, loadWorkspaceRows,
@@ -48,6 +49,7 @@ function DailyFlow({ initialQuestion, token }: { initialQuestion: string; token:
   const [manualControl, setManualControl] = useState("");
   const [analysis, setAnalysis] = useState(() => createEmptyInputHazardPhotoAnalysis());
   const [photoNames, setPhotoNames] = useState<string[]>([]);
+  const [preparedPhotos, setPreparedPhotos] = useState<PreparedPhoto[]>([]);
   const [photoNotice, setPhotoNotice] = useState("");
   const [gate] = useState(createLatestOnlyRequestGate);
   const [documents, setDocuments] = useState<ReturnType<typeof buildTbmDocuments>>([]);
@@ -96,6 +98,7 @@ function DailyFlow({ initialQuestion, token }: { initialQuestion: string; token:
     setSelection(current => current.filter(id => !id.startsWith("photo:")));
     setAnalysis(createEmptyInputHazardPhotoAnalysis());
     setPhotoNames([]);
+    setPreparedPhotos([]);
     if (!files.length || files.length > MAX_INPUT_HAZARD_PHOTO_FILES) {
       setPhotoNotice(files.length ? `사진은 최대 ${MAX_INPUT_HAZARD_PHOTO_FILES}장까지 고를 수 있어요.` : "");
       return;
@@ -103,13 +106,14 @@ function DailyFlow({ initialQuestion, token }: { initialQuestion: string; token:
     setPhotoNames(files.map(file => file.name));
     setPhotoNotice("사진을 준비하고 있어요.");
     try {
-      const photos = [];
-      for (const original of files) {
-        const file = await resizeHazardPhoto(original);
-        if (preparation.signal.aborted) return;
-        photos.push({ name: file.name, file });
-      }
+      const photos = await prepareHazardPhotos(files, preparation.signal);
+      if (preparation.signal.aborted) return;
       setPhotoNotice("");
+      if (!photos) {
+        setPhotoNames([]);
+        return;
+      }
+      setPreparedPhotos(photos);
       await runInputHazardPhotoAnalysis({
         question: work, photos, requestGate: gate, readAccessToken: async () => token,
         clearCandidateDecisions: () => setSelection(current => current.filter(id => !id.startsWith("photo:"))),
@@ -180,7 +184,9 @@ function DailyFlow({ initialQuestion, token }: { initialQuestion: string; token:
             event.currentTarget.value = "";
             if (files.length) void choosePhotos(files);
           }} /></label>
-        {!!photoNames.length && <p>{photoNames.join(" · ")} <button type="button" onClick={() => void choosePhotos([])}>사진 지우기</button></p>}
+        <p className={flow.sub}>{photoPrivacyNotice}</p>
+        <PhotoThumbnails photos={preparedPhotos} />
+        {!!photoNames.length && <p style={{ overflowWrap: "anywhere" }}>{photoNames.join(" · ")} <button type="button" onClick={() => void choosePhotos([])}>사진 지우기</button></p>}
         <p role="status">{photoStatus}</p>
         <button className={flow.primary} disabled={!work.trim()} onClick={() => setStep(1)}>위험요인 확인</button>
       </>}
