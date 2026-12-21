@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   mergeSafetyReferenceHybridResults,
   mergeSafetyReferenceVectorBuckets,
+  resetSafetyReferenceCacheForTests,
   resetSafetyReferenceRankedRpcStateForTests,
   SAFETY_REFERENCE_KEYWORD_EXCLUDED_ITEM_TYPES,
   SAFETY_REFERENCE_VECTOR_BUCKETS,
@@ -61,6 +62,7 @@ vi.mock("@/evaluation/sif-embedding-gate/runtime-vector-verification.json", asyn
 });
 
 afterEach(() => {
+  resetSafetyReferenceCacheForTests();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();

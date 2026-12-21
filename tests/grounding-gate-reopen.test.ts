@@ -16,7 +16,7 @@ import {
   buildOntologyGroundingSources,
   resolveInjectionTaskLabels
 } from "@/lib/grounding-ontology-injection";
-import { searchSafetyReferences, type SafetyReferenceItem } from "@/lib/safety-reference-catalog";
+import { resetSafetyReferenceCacheForTests, searchSafetyReferences, type SafetyReferenceItem } from "@/lib/safety-reference-catalog";
 import type { SearchResult } from "@/lib/types";
 
 type Fixture = {
@@ -307,6 +307,7 @@ describe("국외 참고자료 — 패킷에는 참고 표시로만, 조문 매�
 
 describe("조회 — safety_reference 검색은 published 만 쓰고 taskId → task_ids 묶음으로 찾는다", () => {
   afterEach(() => {
+    resetSafetyReferenceCacheForTests();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
