@@ -2930,9 +2930,12 @@ function createReferenceCache<T>(capacity = 0, isSuccess?: (result: T) => boolea
     scope: string,
     key: string,
     signal: AbortSignal | undefined,
-    load: (signal: AbortSignal) => Promise<T>
+    load: (signal: AbortSignal) => Promise<T>,
+    // 차례를 기다리는 조회(사진)와 바로 나가는 조회는 결과만 나누고 대기는 나누지 않는다.
+    queued = false
   ): Promise<T> {
     signal?.throwIfAborted();
+    const pendingKey = (queued ? "queued:" : "") + key;
     // Rotate the whole scope on key changes instead of copying credentials into cache keys.
     if (scope !== credential) {
       clear();
@@ -2944,11 +2947,11 @@ function createReferenceCache<T>(capacity = 0, isSuccess?: (result: T) => boolea
       values.delete(key);
     }
 
-    let entry = pending.get(key);
+    let entry = pending.get(pendingKey);
     if (!entry) {
       const controller = new AbortController();
       const promise = load(controller.signal).then((value) => {
-        if (capacity > 0 && pending.get(key)?.controller === controller && isSuccess?.(value)) {
+        if (capacity > 0 && pending.get(pendingKey)?.controller === controller && isSuccess?.(value)) {
           if (values.size >= capacity) {
             const oldest = values.keys().next();
             if (!oldest.done) values.delete(oldest.value);
@@ -2957,17 +2960,17 @@ function createReferenceCache<T>(capacity = 0, isSuccess?: (result: T) => boolea
         }
         return value;
       }).finally(() => {
-        if (pending.get(key)?.controller === controller) pending.delete(key);
+        if (pending.get(pendingKey)?.controller === controller) pending.delete(pendingKey);
       });
       entry = { controller, consumers: 0, promise };
-      pending.set(key, entry);
+      pending.set(pendingKey, entry);
     }
 
     const shared = entry;
     shared.consumers++;
     const value = await waitForReference(shared.promise, signal, () => {
       if (--shared.consumers === 0) {
-        if (pending.get(key) === shared) pending.delete(key);
+        if (pending.get(pendingKey) === shared) pending.delete(pendingKey);
         shared.controller.abort(signal?.reason);
       }
     });
@@ -3000,7 +3003,7 @@ export function resetSafetyReferenceCacheForTests(): void {
 // Role selection, ranking and compatibility fallbacks stay outside this cache.
 function fetchCatalogRows(config: SupabaseConfig, url: string, body: string | undefined, signal?: AbortSignal) {
   return referenceRows.get(config.serviceRoleKey, JSON.stringify([url, body]), signal, (sharedSignal) =>
-    requestCatalogRows(config, url, body, sharedSignal));
+    requestCatalogRows(config, url, body, sharedSignal), Boolean(config.acquireDbSlot));
 }
 
 async function requestCatalogRows(
@@ -3188,7 +3191,8 @@ async function fetchRankedReferencesOnce(
   const url = `${config.url}/rest/v1/rpc/search_safety_references_ranked`;
   let response: CatalogRows;
   try {
-    response = await requestCatalogRows(config, url, JSON.stringify({
+    // 함수가 있는지 묻는 이 조회의 답은 모든 검색이 함께 기다린다. 사진 대기열에 세우지 않는다.
+    response = await requestCatalogRows({ ...config, acquireDbSlot: undefined }, url, JSON.stringify({
       q: query,
       result_limit: limit,
       item_type_filter: itemType ?? null
@@ -3833,7 +3837,7 @@ async function enrichProvenanceColumns(
   try {
     const url = buildRestUrl(config, "safety_reference_items", params);
     const { ok, data } = await publicationChecks.get(config.serviceRoleKey, url, signal, (sharedSignal) =>
-      requestCatalogRows(config, url, undefined, sharedSignal));
+      requestCatalogRows(config, url, undefined, sharedSignal), Boolean(config.acquireDbSlot));
     if (!ok || !Array.isArray(data)) return items;
     const byId = new Map<string, Record<string, unknown>>();
     for (const row of data) {

@@ -928,7 +928,9 @@ function resolveCandidateFromReferences(input: {
 }
 
 // Shared by all photo resolvers. A grant covers one DB request through body consumption.
-const PHOTO_DB_CONCURRENCY = 2;
+const PHOTO_DB_CONCURRENCY = 4;
+// 근거 단계가 함수 시간 제한(60초)을 다 쓰면 찾은 근거까지 버려진다. 넘은 후보만 「확인 실패」로 남긴다.
+const PHOTO_EVIDENCE_BUDGET_MS = 25_000;
 let activePhotoRequests = 0;
 const waitingPhotoRequests = new Set<() => void>();
 
@@ -965,14 +967,17 @@ async function acquirePhotoDbSlot(signal?: AbortSignal): Promise<() => void> {
 export function createSafeClawDbMcpHazardResolver(): HazardPhotoHarnessResolver {
   return {
     name: "safeclaw-db-mcp",
-    resolve: async ({ question, candidates, signal }) => mapWithConcurrency(
+    resolve: async ({ question, candidates, signal }) => {
+      const budget = AbortSignal.timeout(PHOTO_EVIDENCE_BUDGET_MS);
+      const searchSignal = signal ? AbortSignal.any([signal, budget]) : budget;
+      return mapWithConcurrency(
       candidates,
       HAZARD_PHOTO_HARNESS_CONCURRENCY,
       async (candidate) => {
         signal?.throwIfAborted();
         const query = buildHazardCandidateReferenceQuery({ question, candidate });
         try {
-          const search = { query, limit: 6, signal, acquireDbSlot: acquirePhotoDbSlot };
+          const search = { query, limit: 6, signal: searchSignal, acquireDbSlot: acquirePhotoDbSlot };
           const [direct, sif, supporting] = await Promise.all([
             searchSafetyReferences({ ...search, evidenceRole: "direct" }),
             searchSafetyReferences({ ...search, itemType: "sif-case" }),
@@ -1025,7 +1030,8 @@ export function createSafeClawDbMcpHazardResolver(): HazardPhotoHarnessResolver 
           };
         }
       }
-    )
+      );
+    }
   };
 }
 

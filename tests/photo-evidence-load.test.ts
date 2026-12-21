@@ -49,6 +49,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -67,7 +68,9 @@ function measureFetch() {
       if (!queries.has(query)) queries.set(query, queries.size + 1);
       return Response.json({ data: [{ embedding: Array(receipt.dimensions).fill(queries.get(query)) }] });
     }
-    counts.peakDb = Math.max(counts.peakDb, ++active);
+    // 함수가 있는지 묻는 조회 한 번은 대기열 밖이다.
+    const queued = !url.pathname.endsWith("/search_safety_references_ranked");
+    if (queued) counts.peakDb = Math.max(counts.peakDb, ++active);
     try {
       await new Promise((resolve) => setTimeout(resolve, 4));
       init?.signal?.throwIfAborted();
@@ -90,7 +93,7 @@ function measureFetch() {
       return Response.json(hazard && url.searchParams.get("item_type") !== "eq.sif-case"
         ? [row(hazard, "risk-manual"), row(hazard, "incident-case")] : []);
     } finally {
-      active--;
+      if (queued) active--;
     }
   });
   return () => ({ ...counts, distinctRest: urls.size, db: counts.rest + counts.ranked + counts.vector });
@@ -118,7 +121,7 @@ it.each(["one", "repeat", "five"] as const)("bounds photo DB requests and preser
   expect(counts.vector).toBe(candidates * 7);
   expect(counts.rest).toBe(counts.distinctRest);
   expect(counts.ranked).toBe(1);
-  expect(counts.peakDb).toBe(2);
+  expect(counts.peakDb).toBe(4);
 });
 
 it("cancels a queued photo without issuing its DB requests or losing slots", async () => {
@@ -148,7 +151,7 @@ it("cancels a queued photo without issuing its DB requests or losing slots", asy
   });
 
   const first = photo(0);
-  await vi.waitFor(() => expect(started).toBeGreaterThanOrEqual(2));
+  await vi.waitFor(() => expect(started).toBeGreaterThanOrEqual(4));
   const controller = new AbortController();
   const second = photo(1, controller.signal);
   await vi.waitFor(() => expect(cancelledVectors.size).toBeGreaterThan(0));
@@ -161,12 +164,45 @@ it("cancels a queued photo without issuing its DB requests or losing slots", asy
     release();
     await first;
   }
-  expect(beforeRelease).toBe(2);
+  expect(beforeRelease).toBe(4);
   expect(measure().vector).toBe(28);
   await photo(2);
-  expect(measure().peakDb).toBe(2);
+  expect(measure().peakDb).toBe(4);
   expect(measure().vector).toBe(56);
   expect(dispatchedCancelled).toBe(0);
+});
+
+it("근거 시간 예산이 끝나면 찾은 근거는 남기고 나머지만 확인 실패로 둔다", async () => {
+  measureFetch();
+  const base = globalThis.fetch;
+  const budget = new AbortController();
+  vi.spyOn(AbortSignal, "timeout").mockReturnValue(budget.signal);
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).endsWith("/embeddings") && String(init?.body).includes("용접 화재")) budget.abort();
+    return base(input, init);
+  });
+  const results = await photo(0);
+  expect(results).toHaveLength(4);
+  expect(results.slice(0, 2).map((item) => item.status)).toEqual(["confirmed", "confirmed"]);
+  expect(results[3]).toMatchObject({ status: "insufficient", lookupFailed: true });
+});
+
+it("사진이 아닌 검색은 사진 대기열에 묶이지 않는다", async () => {
+  measureFetch();
+  const base = globalThis.fetch;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let started = 0;
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).endsWith("/match_safety_reference_embeddings") && ++started <= 4) await gate;
+    return base(input, init);
+  });
+  const waiting = photo(0);
+  await vi.waitFor(() => expect(started).toBeGreaterThanOrEqual(4));
+  const other = await searchSafetyReferences({ query: "컨베이어", itemType: "machinery", limit: 4 });
+  expect(other.ok).toBe(true);
+  release();
+  await waiting;
 });
 
 const options = { query: "컨베이어", itemType: "machinery", limit: 4 };
