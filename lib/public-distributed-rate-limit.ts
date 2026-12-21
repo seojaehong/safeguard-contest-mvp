@@ -24,7 +24,8 @@ export const PUBLIC_DOCUMENT_EXPORT_ADMISSION_POLICY = {
 } as const;
 
 export const PUBLIC_PHOTO_ANALYSIS_ADMISSION_POLICY = {
-  concurrency: 2,
+  // Sonnet 5.5 Start 등급 출력 40만 토큰/분 기준: 20건 x 분당 3회 x 사진 3장 x 약 1,500토큰 = 27만. 비용은 월 예산이 막는다.
+  concurrency: 20,
   limit: 8,
   namespace: "photo-analysis",
   windowMs: 60_000,
