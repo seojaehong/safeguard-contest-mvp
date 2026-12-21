@@ -9,6 +9,7 @@ import {
 } from "@/lib/operation-improvements";
 import * as catalog from "@/lib/safety-reference-catalog";
 import { createLatestOnlyRequestGate } from "@/lib/request-version-guard";
+import { PUBLIC_PHOTO_ANALYSIS_ADMISSION_POLICY } from "@/lib/public-distributed-rate-limit";
 
 const resolveEvidence = vi.hoisted(() => vi.fn<HazardPhotoHarnessResolver["resolve"]>());
 vi.mock("@/lib/supabase-admin", async (original) => ({
@@ -167,19 +168,19 @@ describe("progressive photo evidence", () => {
     } finally { timer.mockRestore(); latch.resolve(); await work; }
   });
 
-  it("keeps the two admission slots until the pending evidence work finishes", async () => {
+  it("keeps every admission slot until the pending evidence work finishes", async () => {
     const latch = deferred();
     const normal = resolveEvidence.getMockImplementation()!;
     resolveEvidence.mockImplementation(async input => { await latch.promise; return normal(input); });
-    const first = workspace();
-    const second = workspace();
-    const active = [first.run("one.jpg", true), second.run("two.jpg", true)];
+    const names = Array.from({ length: PUBLIC_PHOTO_ANALYSIS_ADMISSION_POLICY.concurrency }, (_, index) => `slot-${index + 1}.jpg`);
+    const holders = names.map(() => workspace());
+    const active = holders.map((holder, index) => holder.run(names[index], true));
     try {
-      await vi.waitFor(() => expect([first.state.summary, second.state.summary]).toEqual(["one.jpg", "two.jpg"]));
-      const third = workspace();
-      await third.run("three.jpg", true);
-      expect(third.state.status).toBe("failed");
-      expect(resolveEvidence).toHaveBeenCalledTimes(2);
+      await vi.waitFor(() => expect(holders.map(holder => holder.state.summary)).toEqual(names));
+      const overflow = workspace();
+      await overflow.run("overflow.jpg", true);
+      expect(overflow.state.status).toBe("failed");
+      expect(resolveEvidence).toHaveBeenCalledTimes(names.length);
     } finally { latch.resolve(); await Promise.all(active); }
     const next = workspace();
     await next.run("next.jpg", true);
