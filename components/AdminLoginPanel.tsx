@@ -20,7 +20,7 @@ import { getBrowserSupabaseClient, syncOperatorSession } from "@/lib/public-home
 type SocialProvider = "kakao" | "naver" | "google";
 // Supabase 사용자 정의 OAuth2 제공자 이름(대시보드에서 만든 것과 같아야 한다)
 const NAVER_PROVIDER = "custom:naver" as Provider;
-// 네이버 검수·제공자 설정 전에는 버튼을 숨긴다
+// 네이버 검수가 끝나기 전에는 버튼을 숨긴다. 검수 캡처·시험은 /login?naver=review 로 들어온 사람에게만 보인다
 const NAVER_LOGIN_ENABLED = process.env.NEXT_PUBLIC_NAVER_LOGIN_ENABLED === "true";
 
 // Google Sign-In web asset (20px), with the shared blur defined once.
@@ -69,6 +69,7 @@ export function AdminLoginPanel() {
   const [lastMethod, setLastMethod] = useState<LoginMethod | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [startingProvider, setStartingProvider] = useState<SocialProvider | null>(null);
+  const [showNaver, setShowNaver] = useState(NAVER_LOGIN_ENABLED);
   const [nextPath, setNextPath] = useState(LAUNCH_HOME);
   // 코드를 보낸 이메일과 그때 만든 로그인 기록(메일 속 예비 링크용). null 이면 이메일 입력 단계.
   const [codeSentTo, setCodeSentTo] = useState<{ email: string; state: string } | null>(null);
@@ -79,6 +80,7 @@ export function AdminLoginPanel() {
     setLastMethod(readLastMethod());
     const params = new URLSearchParams(window.location.search);
     setNextPath(resolveSafeNextPath(params.get("next")));
+    if (params.get("naver") === "review") setShowNaver(true);
     if (params.get("auth_error")) setMessage("로그인 시간이 지났거나 중간에 끊겼어요. 다시 로그인해 주세요.");
 
     if (!client) return;
@@ -222,7 +224,7 @@ export function AdminLoginPanel() {
               {startingProvider === "kakao" ? "연결 중" : "카카오로 계속하기"}
               {lastMethod === "kakao" && <span className="safeclaw-login-badge">최근 사용</span>}
             </button>
-            {NAVER_LOGIN_ENABLED && (
+            {showNaver && (
               <button
                 type="button"
                 className="naver"
