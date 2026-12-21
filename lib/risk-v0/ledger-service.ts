@@ -54,7 +54,7 @@ import { findRecordTraces, type RecordTrace } from "@/lib/risk-v0/trial-records"
 import { decideSheets, proposeFromExtract, type SheetDecision, type SheetProposal } from "@/lib/risk-v0/proposal";
 import { planWriteback, writebackIntendedCells, type WritebackRow } from "@/lib/risk-v0/writeback";
 import { ledgerRowToV0Row, meetingHead } from "@/lib/risk-v0/meeting-export";
-import { buildMeetingSnapshot, fitMeetingMeasures } from "@/lib/risk-v0/meeting-snapshot";
+import { buildMeetingSnapshot } from "@/lib/risk-v0/meeting-snapshot";
 import { EDUCATION_MEASURE_FIT, TBM_MEASURE_FIT, buildTbmSnapshot, tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
 import { RISK_V0_ACCEPTABLE, rowKey } from "@/lib/risk-v0/row";
 import { SCALE_IDS, isScaleId } from "@/lib/risk-v0/scale-registry";
@@ -1713,7 +1713,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       // 엑셀 「번호」는 두 회차가 다 기본 서식일 때만(전 회차 없으면 이번만) — 올린 서식이 섞이면 원본 번호·ID 와 섞여 「번호」 열에 ID 가 찍힌다(PR C2 비평 2). 전파본은 번호를 안 쓴다
       const standard = !broadcast && bindings.length === 0 && (!prev || prevBindings.length === 0);
       const numbered = { current: standard, prior: standard && Boolean(prev) };
-      const snapshot = fitMeetingMeasures(buildMeetingSnapshot({ ...meetingHead(cycle, kind, site), rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales), numbered }));
+      const snapshot = buildMeetingSnapshot({ ...meetingHead(cycle, kind, site), rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales), numbered });
 
       const artifactId = deps.newId();
       const outPath = artifactPath(scope, cycle.id, artifactId, "pptx");

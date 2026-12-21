@@ -228,10 +228,19 @@ describe("대책 칸 맞춤", () => {
     expect(fitMeasure(four, TBM_MEASURE_FIT)).toBe("대차를 쓴다.\n함께 든다. (외 2가지)");
     expect(fitMeasure(four, TBM_MEASURE_FIT, "가".repeat(47))).toBe("대차를 쓴다. (외 3가지)");
   });
+  it("줄바꿈된 첫 대책의 행동 지시를 빠뜨리지 않는다", () => {
+    const wrapped = "1. 차단기가 내려가지 않으면\r\n   즉시 작업을 멈추고 관리자에게 알린다.\r\n2. 표지를 붙인다.\r\n3. 교육한다.";
+    expect(fitMeasure(wrapped, TBM_MEASURE_FIT, "가".repeat(47))).toBe("1. 차단기가 내려가지 않으면\n즉시 작업을 멈추고 관리자에게 알린다. (외 2가지)");
+    expect(fitMeasure("차단기가 내려가지 않으면\n즉시 작업을 멈춘다.\n표지를 붙인다.\n교육한다.", TBM_MEASURE_FIT)).toBe("차단기가 내려가지 않으면\n즉시 작업을 멈춘다. (외 2가지)");
+  });
+  it("줄여도 칸이 줄지 않으면 원문을 두고, 들어가는 대책은 글자 하나 바꾸지 않는다", () => {
+    for (const same of [`${"가".repeat(66)}\n나`, "1. 전원 차단\r\n  2. 잠금"]) expect(fitMeasure(same, TBM_MEASURE_FIT)).toBe(same);
+    expect(fitMeasure("끔\n".repeat(16000), TBM_MEASURE_FIT)).toBe("끔\n끔 (외 15998가지)");
+  });
   it("칸에 들어가면 그대로 두고, 길어도 첫 대책은 자르지 않는다", () => {
     expect(fitMeasure("대차를 쓴다.\n함께 든다.", TBM_MEASURE_FIT)).toBe("대차를 쓴다.\n함께 든다.");
     const long = "가".repeat(200);
     expect(fitMeasure(long, EDUCATION_MEASURE_FIT)).toBe(long);
-    expect(fitMeasure(" \n", TBM_MEASURE_FIT)).toBe("");
+    expect(fitMeasure("", TBM_MEASURE_FIT)).toBe("");
   });
 });

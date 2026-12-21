@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import JSZip from "jszip";
 import { compareRevisions } from "@/lib/risk-v0/compare";
-import { MIXED_SCALE_ID, buildMeetingSnapshot, type MeetingSnapshotInput, fitMeetingMeasures } from "@/lib/risk-v0/meeting-snapshot";
+import { MIXED_SCALE_ID, buildMeetingSnapshot, type MeetingSnapshotInput } from "@/lib/risk-v0/meeting-snapshot";
 import type { MeetingSnapshot } from "@/lib/risk-v0/office-contract";
 import type { RiskV0Row } from "@/lib/risk-v0/row";
 
@@ -322,17 +322,19 @@ describe("buildMeetingSnapshot", () => {
 });
 
 describe("회의 덱 대책 칸 맞춤", () => {
-  it("조치·위험·전 회차 대책을 칸에 맞추고 원본은 바꾸지 않는다", () => {
-    const long = ["구내 제한속도를 정해 표지로 알림", "짐은 바닥 가까이 내리고 주행", "운전석을 떠날 때 시동키를 뽑음", "좌석 안전띠를 매고 운전"].join("\n");
-    const base = { kind: "final", site: "합성", cycle: "2026", basisDate: "2026-12-21", status: { label: "확정", version: 1 }, scaleId: "none", scaleName: "척도 없음", photos: [], opinions: [], questions: [] };
-    const item = { id: "h1", hazard: "합성 위험", measure: long };
-    const snapshot = { ...base, prior: [item, { id: "h2", hazard: "대책 없음" }], hazards: [{ id: "h1", situation: "합성 위험", measures: { technical: long } }, { id: "h2", situation: "대책 없음" }], actions: [{ ...item, targetId: "h1" }] } as unknown as Parameters<typeof fitMeetingMeasures>[0];
-    const out = fitMeetingMeasures(snapshot);
-    const short = "구내 제한속도를 정해 표지로 알림\n짐은 바닥 가까이 내리고 주행 (외 2가지)";
-    expect(out.actions?.[0].measure).toBe(short);
-    expect(out.prior[0].measure).toBe(short);
-    expect(out.hazards[0].measures).toEqual({ technical: short });
-    expect(out.hazards[1]).not.toHaveProperty("measures");
-    expect(snapshot.actions?.[0].measure).toBe(long);
+  const long = ["1. 잠금", "2. 표지", `3. ${"가".repeat(200)}`, "4. 교육", "5. 보고"].join("\n");
+  it("검토안과 확정본의 생략 수가 같고, 비교는 원문으로 한다", () => {
+    const rows = [row({ hazardId: "h1", acceptable: "unacceptable", controlMeasure: long })];
+    const short = "1. 잠금\n2. 표지 (외 3가지)";
+    const final = buildMeetingSnapshot(base({ kind: "final", status: { label: "확정", version: 1 }, rows }));
+    expect(final.actions?.[0].measure).toBe(short);
+    const pre = buildMeetingSnapshot(base({ kind: "pre", status: { label: "초안" }, rows, prevRows: [row({ hazardId: "h1", acceptable: "unacceptable", controlMeasure: long.replace("보고", "기록") })] }));
+    expect(pre.hazards[0].measures).toEqual({ unclassified: short });
+    expect(pre.hazards[0].kind).toBe("changed");
+    expect(rows[0].controlMeasure).toBe(long);
+  });
+  it("회의 전 200자 제한을 생략 표시가 넘기지 않는다", () => {
+    const pre = buildMeetingSnapshot(base({ kind: "pre", status: { label: "초안" }, rows: [row({ hazardId: "h1", controlMeasure: `${"가".repeat(198)}\n나` })] }));
+    expect(pre.hazards[0].measures?.unclassified?.length).toBeLessThanOrEqual(200);
   });
 });

@@ -110,6 +110,13 @@ function toHazard(row: RiskV0Row, kind: string): HazardItem {
   return item;
 }
 
+/** 회의 덱 표의 대책 칸 크기 — 넘으면 표가 길어져 아래 행이 장 밖으로 밀린다. 전체 대책은 엑셀 평가표에 있다. */
+const MEETING_MEASURE_FIT: MeasureFit = { width: 18, lines: 3 };
+
+function fitRows(rows: readonly RiskV0Row[]): RiskV0Row[] {
+  return rows.map(row => ({ ...row, controlMeasure: fitMeasure(row.controlMeasure, MEETING_MEASURE_FIT) }));
+}
+
 const PRE_CELL_CHARS = 200;
 const PRE_EXTRA_BYTES = 500_000;
 
@@ -225,6 +232,9 @@ export function buildMeetingSnapshot(input: MeetingSnapshotInput): MeetingSnapsh
   assertUniqueIds(prevRows, "전 회차");
 
   const kindById = new Map(compareRevisions(prevRows, input.rows).map((item) => [item.key, item.kind]));
+  // 비교는 원문으로 끝냈다. 덱에 싣는 대책만 칸에 맞춘다(회의 전 200자·전체 바이트 제한보다 먼저)
+  const rows = fitRows(input.rows);
+  const shownPrev = fitRows(prevRows);
 
   const snapshot: MeetingSnapshot = {
     kind: input.kind,
@@ -232,34 +242,19 @@ export function buildMeetingSnapshot(input: MeetingSnapshotInput): MeetingSnapsh
     cycle: input.cycle,
     basisDate: input.basisDate,
     status: input.status.label === "확정" ? { label: "확정", version: input.status.version } : { label: "초안" },
-    ...scaleOf(input.rows),
+    ...scaleOf(rows),
     // 표시 번호 = 기본 엑셀 「번호」(같은 listAssessments 순서의 index + 1). 전 회차는 그 회차 엑셀 번호
-    prior: prevRows.map((row, index) => (input.numbered?.prior ? { ...toPrior(row), displayId: String(index + 1) } : toPrior(row))),
-    hazards: input.rows.map((row, index) => (input.numbered?.current ? { ...toHazard(row, kindById.get(rowKey(row)) ?? "new"), displayId: String(index + 1) } : toHazard(row, kindById.get(rowKey(row)) ?? "new"))),
+    prior: shownPrev.map((row, index) => (input.numbered?.prior ? { ...toPrior(row), displayId: String(index + 1) } : toPrior(row))),
+    hazards: rows.map((row, index) => (input.numbered?.current ? { ...toHazard(row, kindById.get(rowKey(row)) ?? "new"), displayId: String(index + 1) } : toHazard(row, kindById.get(rowKey(row)) ?? "new"))),
     photos: [],
     opinions: [],
     questions: [],
-    anchors: collectAnchors([...prevRows, ...input.rows])
+    anchors: collectAnchors([...prevRows, ...rows])
   };
   if (input.meetingDate !== undefined) snapshot.meetingDate = input.meetingDate;
   if (input.revision !== undefined) snapshot.revision = input.revision;
   if (input.author !== undefined) snapshot.author = input.author;
-  if (input.kind === "final") Object.assign(snapshot, finalLists(input.rows));
-  if (input.kind === "pre") snapshot.hazards = withPreFields(snapshot.hazards, input.rows);
+  if (input.kind === "final") Object.assign(snapshot, finalLists(rows));
+  if (input.kind === "pre") snapshot.hazards = withPreFields(snapshot.hazards, rows);
   return snapshot;
-}
-
-/** 회의 덱 표의 대책 칸 크기 — 넘으면 표가 길어져 아래 행이 장 밖으로 밀린다. 전체 대책은 엑셀 평가표에 있다. */
-const MEETING_MEASURE_FIT: MeasureFit = { width: 18, lines: 3 };
-
-export function fitMeetingMeasures(snapshot: MeetingSnapshot): MeetingSnapshot {
-  const fit = (text: string) => fitMeasure(text, MEETING_MEASURE_FIT);
-  return {
-    ...snapshot,
-    prior: snapshot.prior.map(item => item.measure ? { ...item, measure: fit(item.measure) } : item),
-    hazards: snapshot.hazards.map(item => item.measures
-      ? { ...item, measures: Object.fromEntries(Object.entries(item.measures).map(([key, text]) => [key, fit(text)])) }
-      : item),
-    ...(snapshot.actions ? { actions: snapshot.actions.map(item => ({ ...item, measure: fit(item.measure) })) } : {})
-  };
 }

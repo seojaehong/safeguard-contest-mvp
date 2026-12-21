@@ -47,20 +47,44 @@ function num(v: unknown): number | undefined {
   return undefined;
 }
 
-/** 앞 대책부터 줄 단위로 담는다. 첫 대책은 길어도 자르지 않고, 못 실은 수를 끝에 적는다. */
+const MEASURE_MARK = /^(?:\d{1,2}[.)]|\(\d{1,2}\)|[①-⑳]|[-*•·○●▪■□※])\s*/u;
+const UNFINISHED = /(?:[,:]|및|또는|[면고며서는은을를이가에의로와과때])$/u;
+
+/** 대책을 가지 단위로 묶는다. 번호·글머리표가 있으면 표시 없는 줄은 앞 대책에 붙이고, 없으면 문장이 덜 끝난 줄만 다음 줄과 묶는다. */
+function measureItems(text: string): string[][] {
+  const rows = text.split(/\r?\n/u).map(line => line.trim()).filter(Boolean);
+  const marked = rows.some(line => MEASURE_MARK.test(line));
+  const items: string[][] = [];
+  for (const line of rows) {
+    const last = items.at(-1);
+    if (last && (marked ? !MEASURE_MARK.test(line) : UNFINISHED.test(last[last.length - 1]))) last.push(line);
+    else items.push([line]);
+  }
+  return items;
+}
+
+/** 앞 대책부터 통째로 담고 못 실은 수를 끝에 적는다. 줄여도 칸을 덜 차지하지 않으면 원문 그대로 둔다. */
 export function fitMeasure(text: string, fit: MeasureFit, title = ""): string {
-  const { width } = fit;
-  const lines = fit.longTitle && title.length > fit.longTitle ? fit.lines - 1 : fit.lines;
-  const items = text.split(/\r?\n/u).map(item => item.trim()).filter(Boolean);
-  const height = (item: string) => Math.ceil(item.length / width);
-  const withRest = (count: number) => {
-    const kept = items.slice(0, count);
-    if (count < items.length) kept[count - 1] += ` (외 ${items.length - count}가지)`;
-    return kept;
-  };
-  let count = items.length;
-  while (count > 1 && withRest(count).reduce((sum, item) => sum + height(item), 0) > lines) count--;
-  return items.length ? withRest(count).join("\n") : "";
+  const limit = fit.longTitle && title.length > fit.longTitle ? fit.lines - 1 : fit.lines;
+  const height = (rows: string[]) => rows.reduce((sum, line) => sum + Math.ceil(line.length / fit.width), 0);
+  const items = measureItems(text);
+  const total = items.reduce((sum, item) => sum + height(item), 0);
+  if (total <= limit || items.length < 2) return text;
+  let best = "";
+  let bestHeight = total;
+  let before = 0;
+  for (let count = 1; count < items.length && (count === 1 || before < limit); count++) {
+    const last = [...items[count - 1]];
+    last[last.length - 1] += ` (외 ${items.length - count}가지)`;
+    const size = before + height(last);
+    if (count > 1 && size > limit) break;
+    if (size < total) {
+      best = [...items.slice(0, count - 1).flat(), ...last].join("\n");
+      bestHeight = size;
+    }
+    before += height(items[count - 1]);
+  }
+  return bestHeight < total ? best : text;
 }
 
 export function tbmTaskLabel(...parts: string[]): string {
