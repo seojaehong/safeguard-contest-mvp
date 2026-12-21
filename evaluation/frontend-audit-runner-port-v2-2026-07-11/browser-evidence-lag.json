@@ -646,5 +646,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "비회원 일 선택 한도 안내와 작업팩 보완 요청 인증 변경. 비회원 선택은 로컬 브라우저로 검증했으며 전체 브라우저 매트릭스는 갱신하지 않았습니다.",
     "recordedAt": "2026-12-21"
+  },
+  {
+    "sourceIdentity": "d11e41b0241fca0f1fac0b865c6a39fc1d6c6b1309e1b83a81693901bdcd54d2",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "비회원 일 선택 상한 안내·붐빌 때 자동 재시도 — 배치 변화 없음. 전체 브라우저 매트릭스는 미갱신",
+    "recordedAt": "2026-12-21"
   }
 ]
