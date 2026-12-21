@@ -349,12 +349,20 @@ export function applyPublicRateLimitHeader<T extends Response>(
 }
 
 // Stop growing the set at limit + 1. Only the request crossing the limit reports it.
+// Guest values are hashes. Store a marker instead of admitting the rejected hash.
+// Old over-limit sets without the marker stay closed until their original expiry.
+const OVERFLOW_MARKER = "overflow";
 const DISTINCT_WINDOW_SCRIPT = [
   "local count = redis.call('SCARD', KEYS[1])",
   "local limit = tonumber(ARGV[2])",
+  "local marker = ARGV[3]",
+  "if marker ~= '' and count >= limit and redis.call('SISMEMBER', KEYS[1], ARGV[4]) == 1 then",
+  "  if count == limit or redis.call('SISMEMBER', KEYS[1], marker) == 1 then return {limit, 0} end",
+  "end",
   "if count > limit then return {count, 0} end",
-  "for i = 3, #ARGV do",
-  "  count = count + redis.call('SADD', KEYS[1], ARGV[i])",
+  "for i = 4, #ARGV do",
+  "  local value = marker ~= '' and count == limit and marker or ARGV[i]",
+  "  count = count + redis.call('SADD', KEYS[1], value)",
   "  if count > limit then break end",
   "end",
   "if count > 0 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end",
@@ -368,6 +376,7 @@ export async function checkPublicDistinctLimit(input: {
   namespace: string;
   identifier: string;
   values: string[];
+  allowRevisit?: boolean;
   limit: number;
   windowMs: number;
   requireDistributedInProduction: boolean;
@@ -375,12 +384,14 @@ export async function checkPublicDistinctLimit(input: {
   const config = readUpstashConfiguration(process.env);
   const key = buildRateLimitKey(input.namespace, input.identifier);
   const mode = config.state === "absent" ? "instance" : "distributed";
+  const revisit = input.allowRevisit && input.values.length === 1 && input.values[0] !== OVERFLOW_MARKER;
   let count: number;
   let crossed: boolean;
   try {
     if (config.state === "ready") {
       const result = await runUpstashCommand(config, [
-        "EVAL", DISTINCT_WINDOW_SCRIPT, "1", key, String(input.windowMs), String(input.limit), ...input.values,
+        "EVAL", DISTINCT_WINDOW_SCRIPT, "1", key, String(input.windowMs), String(input.limit),
+        revisit ? OVERFLOW_MARKER : "", ...input.values,
       ]);
       if (!Array.isArray(result) || result.length !== 2 || !Number.isSafeInteger(result[0]) ||
           result[0] < (input.values.length ? 1 : 0) || ![0, 1].includes(result[1])) {
@@ -396,9 +407,13 @@ export async function checkPublicDistinctLimit(input: {
       for (const [id, entry] of instanceSets) if (entry.expires <= now) instanceSets.delete(id);
       const entry = instanceSets.get(key) ?? { expires: now + input.windowMs, values: new Set<string>() };
       const before = entry.values.size;
+      if (revisit && before >= input.limit && entry.values.has(input.values[0]) &&
+          (before === input.limit || entry.values.has(OVERFLOW_MARKER))) {
+        return { allowed: true, mode, reason: "instance_fallback" };
+      }
       for (const value of input.values) {
         if (entry.values.size > input.limit) break;
-        entry.values.add(value);
+        entry.values.add(revisit && before === input.limit ? OVERFLOW_MARKER : value);
       }
       count = entry.values.size;
       if (count) instanceSets.set(key, entry);

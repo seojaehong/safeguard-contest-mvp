@@ -16,6 +16,7 @@ import {
   type RubricDocumentKey,
   type RubricEvaluationItem
 } from "@/lib/safety-document-rubric";
+import { memberSession } from "@/lib/risk-v0/ledger-client";
 import { buildWorkpackGenerationFingerprint } from "@/lib/current-workpack";
 import { encodeSpreadsheetDelimitedCell } from "@/lib/spreadsheet-delimited-cell";
 import { buildPermitInspection, findPermitAttachmentRows, findPermitTypeInRows, groupStatutoryRows, renderPermitText, stripRowBullet } from "@/lib/permit-workplan-forms";
@@ -3720,9 +3721,11 @@ export function WorkpackEditor({
   async function requestRemediation(item: RubricEvaluationItem) {
     setRemediationLoadingId(item.id);
     try {
+      const token = (await memberSession())?.access_token;
       const response = await fetch("/api/workpack/remediate", {
         method: "POST",
         headers: {
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
           "Content-Type": "application/json"
         },
         body: JSON.stringify({

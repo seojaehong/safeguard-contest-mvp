@@ -19,14 +19,15 @@ type Dependencies = {
   checkDailyCap?: (request: Request, aiMode: AiMode) => Promise<boolean>;
 };
 
-async function defaultIsAuthenticated(request: Request): Promise<boolean> {
+export async function isInvitedWorkspaceUser(request: Request): Promise<boolean> {
   const authorization = request.headers.get("authorization") || "";
   if (!authorization.startsWith("Bearer ")) return false;
   const client = createSupabaseAdminClient();
   if (!client) return false;
   try {
     return Boolean(await getWorkspaceUser(client, request.headers));
-  } catch {
+  } catch (error) {
+    console.warn("Workspace authentication failed", error instanceof Error ? error.name : "unknown");
     return false;
   }
 }
@@ -42,7 +43,7 @@ export async function resolveAskModeAdmission(
 ): Promise<AskModeAdmission> {
   if (resolvedMode === "template") return { aiMode: "template", notice: null };
 
-  const isAuthenticated = dependencies.isAuthenticated ?? defaultIsAuthenticated;
+  const isAuthenticated = dependencies.isAuthenticated ?? isInvitedWorkspaceUser;
   if (!(await isAuthenticated(request))) {
     return {
       aiMode: "template",
