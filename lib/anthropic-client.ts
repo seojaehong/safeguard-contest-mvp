@@ -55,11 +55,14 @@ export function anthropicKeyCandidates(
   return [...new Set(keys)];
 }
 
-/** 그 계정 키로는 더 못 부르는 경우(크레딧 소진·키 무효)만 예비 키로 넘긴다. 요청 오류·속도 제한은 넘기지 않는다. */
+/** 그 계정 키로는 더 못 부르는 경우(크레딧 소진·키 무효·월 지출 한도 도달)만 예비 키로 넘긴다. 요청 오류·속도 제한은 넘기지 않는다. */
 export function isAnthropicKeyUnusable(error: unknown): boolean {
   if (!(error instanceof Anthropic.APIError)) return false;
   if (error.status === 401 || error.status === 403) return true;
-  return error.status === 400 && /credit balance/i.test(error.message);
+  // 직접 건 월 한도는 400, 등급 한도는 429(코드 enforced_spend_limit_reached)로 온다 — docs/en/api/rate-limits
+  if (error.status === 400) return /credit balance|usage limits/i.test(error.message);
+  const body = error.error as { error?: { details?: { error_code?: string } } } | undefined;
+  return error.status === 429 && body?.error?.details?.error_code === "enforced_spend_limit_reached";
 }
 
 export async function createAnthropicMessage(
