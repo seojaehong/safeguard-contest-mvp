@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stubWorkspaceClient } from "./helpers/workspace-invite";
 import { generateKnowledgeText } from "@/lib/ai";
 import {
   PUBLIC_KNOWLEDGE_REGENERATION_REQUEST_MAX_BYTES,
@@ -20,9 +21,11 @@ vi.mock("@/lib/ai", () => ({
 describe("knowledge candidate API", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    stubWorkspaceClient();
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
@@ -257,6 +260,22 @@ describe("knowledge candidate API", () => {
     expect(generateKnowledgeText).not.toHaveBeenCalled();
   });
 
+  it.each(["", "public", "anonymous", "invalid"])("rejects paid knowledge generation for token '%s'", async token => {
+    const { POST } = await import("@/app/api/knowledge/regenerate/route");
+    const response = await POST(new NextRequest("http://localhost/api/knowledge/regenerate", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({
+        question: "추락 위험 통제대책을 검토해줘", generate: true,
+        tenantContext: { organizationId: "org-1", siteId: "site-1" },
+        rawEvents: [{ source: "lawgo", sourceId: "law-42", capturedAt: "2026-07-14T10:00:00.000Z",
+          title: "현행 조문", payload: { article: "42" }, relatedHazardIds: ["hazard-fall"], reflectedDocuments: ["위험성평가표"] }]
+      })
+    }));
+    expect(generateKnowledgeText).not.toHaveBeenCalled();
+    expect(response.status).toBe(403);
+  });
+
   it("executes zero mutation gateway writes while returning a candidate", async () => {
     const mutationWrite = vi.fn(async () => undefined);
     const release = vi.fn(async () => undefined);
@@ -271,7 +290,7 @@ describe("knowledge candidate API", () => {
     });
     const response = await post(new NextRequest("http://localhost/api/knowledge/regenerate", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", authorization: "Bearer invited" },
       body: JSON.stringify({
         question: "추락 위험 통제대책을 검토해줘",
         generate: true,
@@ -400,7 +419,7 @@ describe("knowledge candidate API", () => {
     });
     const response = await post(new NextRequest("http://localhost/api/knowledge/regenerate", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", authorization: "Bearer invited" },
       body: JSON.stringify({
         question: "추락 위험 통제대책을 검토해줘",
         generate: true,
@@ -437,7 +456,7 @@ describe("knowledge candidate API", () => {
     const { POST } = await import("@/app/api/knowledge/regenerate/route");
     const response = await POST(new NextRequest("http://localhost/api/knowledge/regenerate", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", authorization: "Bearer invited" },
       body: JSON.stringify({
         question: "추락 위험 통제대책을 검토해줘",
         generate: true,
@@ -537,7 +556,7 @@ describe("knowledge candidate API", () => {
     const { POST } = await import("@/app/api/knowledge/regenerate/route");
     const pending = POST(new NextRequest("http://localhost/api/knowledge/regenerate", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.55" },
+      headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.55", authorization: "Bearer invited" },
       signal: controller.signal,
       body: JSON.stringify({
         question: "추락 위험 통제대책을 검토해줘",
@@ -570,7 +589,7 @@ describe("knowledge candidate API", () => {
     const { POST } = await import("@/app/api/knowledge/regenerate/route");
     const response = await POST(new NextRequest("http://localhost/api/knowledge/regenerate", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", authorization: "Bearer invited" },
       body: JSON.stringify({
         question: "현장 사고 통제대책을 검토해줘",
         generate: true,

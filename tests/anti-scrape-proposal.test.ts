@@ -201,3 +201,18 @@ it("embeds the source in document properties only for risk sheets and packs", as
     expect(zip.readAsText("xl/sharedStrings.xml")).not.toContain(source);
   }
 });
+
+it("lets guests revisit only admitted industries after overflow until KST midnight", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-18T14:59:59Z"));
+  vi.stubEnv("SAFECLAW_PROPOSAL_GUEST_INDUSTRY_DAILY", "2");
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const open = (business: string) => guest("192.0.2.51", "preview", business);
+  for (const code of ["korean", "chinese"]) expect((await open(code)).status).toBe(200);
+  await limited(await open("other"), sweepMessage);
+  for (const code of ["chinese", "korean"]) expect((await open(code)).status).toBe(200);
+  for (const code of ["other", "91004", ""]) await limited(await open(code), sweepMessage);
+  expect(warn).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(1000);
+  expect((await open("other")).status).toBe(200);
+});

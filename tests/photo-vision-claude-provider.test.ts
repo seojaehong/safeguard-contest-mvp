@@ -5,8 +5,13 @@ import { HAZARD_PHOTO_MODEL_OUTPUT_SCHEMA } from "@/lib/photo-vision-analysis-po
 import { publicPhotoAnalysis } from "@/lib/photo-vision-public";
 
 const create = vi.hoisted(() => vi.fn());
+const clientKeys: string[] = [];
 vi.mock("@anthropic-ai/sdk", () => ({
-  default: class { messages = { create }; }
+  default: class {
+    static APIError = APIError;
+    messages = { create };
+    constructor({ apiKey }: { apiKey: string }) { clientKeys.push(apiKey); }
+  }
 }));
 
 const bytes = Uint8Array.from([255, 216, 255, 224, 0, 1]);
@@ -36,6 +41,8 @@ const analyze = () => analyzeHazardPhotos(input, { harness: null });
 const httpError = (status: number) => APIError.generate(status, {}, undefined, new Headers());
 
 beforeEach(() => {
+  clientKeys.length = 0;
+  vi.stubEnv("ANTHROPIC_API_KEY_FALLBACK", "");
   create.mockReset().mockResolvedValue(message());
   openAi.mockClear();
   vi.stubGlobal("fetch", openAi);
@@ -46,6 +53,30 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("Claude hazard photo routing", () => {
+  it("analyzes with just the fallback key when the primary key is blank", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "  ");
+    vi.stubEnv("ANTHROPIC_API_KEY_FALLBACK", " backup ");
+    vi.stubEnv("OPENAI_API_KEY", "");
+    expect(getPhotoVisionReadiness()).toMatchObject({ ok: true, provider: "claude", apiKeyPresent: true });
+    expect(await analyze()).toMatchObject({ status: "analyzed", provider: "claude" });
+    expect(clientKeys).toEqual(["backup"]);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(openAi).not.toHaveBeenCalled();
+  });
+
+  it.each([[400, "credit balance is too low"], [401, "invalid key"]] as const)(
+    "retries Claude with the fallback key on %i", async (status, reason) => {
+      vi.stubEnv("ANTHROPIC_API_KEY", "primary");
+      vi.stubEnv("ANTHROPIC_API_KEY_FALLBACK", "backup");
+      create.mockRejectedValueOnce(APIError.generate(status, {
+        type: "error", error: { type: "invalid_request_error", message: reason }
+      }, reason, new Headers()));
+      expect(await analyze()).toMatchObject({ status: "analyzed", provider: "claude" });
+      expect(clientKeys).toEqual(["primary", "backup"]);
+      expect(openAi).not.toHaveBeenCalled();
+    }
+  );
+
   it("sends the existing prompt and base64 image through Messages and parses the result", async () => {
     vi.stubEnv("OPENAI_API_KEY", "");
     expect(getPhotoVisionReadiness()).toMatchObject({ ok: true, provider: "claude", model: "claude-sonnet-5-5" });

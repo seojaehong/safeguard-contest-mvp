@@ -1,6 +1,6 @@
 import { resolvePositiveIntEnv } from "@/lib/ai-deliverables-policy";
 import { DEFAULT_ANTHROPIC_MODEL } from "@/lib/ai-provider-policy";
-import { createAnthropicMessage } from "@/lib/anthropic-client";
+import { anthropicKeyCandidates, createAnthropicMessage } from "@/lib/anthropic-client";
 import { buildDbHarnessPacket } from "@/lib/db-harness";
 import { createLogger } from "@/lib/logger";
 import { MAX_INPUT_HAZARD_PHOTO_FILES } from "@/lib/operation-improvements";
@@ -367,7 +367,7 @@ function claudeVisionModel(env: Record<string, string | undefined>) {
 export function getPhotoVisionReadiness(
   env: Record<string, string | undefined> = process.env
 ): PhotoVisionReadiness {
-  const hasClaude = Boolean(env.ANTHROPIC_API_KEY?.trim());
+  const hasClaude = anthropicKeyCandidates(undefined, env).length > 0;
   const hasOpenAi = Boolean(configuredApiKey(env));
   const apiKeyPresent = hasClaude || hasOpenAi;
   const provider = hasClaude || !hasOpenAi ? "claude" : "openai";
@@ -795,7 +795,7 @@ export function createOpenAiHazardPhotoVisionProvider(
 export function createClaudeHazardPhotoVisionProvider(
   env: Record<string, string | undefined>
 ) {
-  const apiKey = env.ANTHROPIC_API_KEY?.trim();
+  const [apiKey] = anthropicKeyCandidates(undefined, env);
   if (!apiKey) return null;
   const model = claudeVisionModel(env);
   return {

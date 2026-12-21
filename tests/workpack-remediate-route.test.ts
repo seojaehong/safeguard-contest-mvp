@@ -1,5 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stubWorkspaceClient } from "./helpers/workspace-invite";
+import { readFileSync } from "node:fs";
 
 import { POST } from "@/app/api/workpack/remediate/route";
 import { generateKnowledgeText } from "@/lib/ai";
@@ -62,12 +64,13 @@ function archiveSifReference(): SafetyReferenceItem {
   };
 }
 
-function jsonRequest(body: unknown): NextRequest {
+function jsonRequest(body: unknown, token = "invited"): NextRequest {
   return new NextRequest("http://localhost/api/workpack/remediate", {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      "x-forwarded-for": "198.51.100.40"
+      "x-forwarded-for": "198.51.100.40",
+      ...(token ? { authorization: `Bearer ${token}` } : {})
     },
     body: JSON.stringify(body)
   });
@@ -76,6 +79,7 @@ function jsonRequest(body: unknown): NextRequest {
 describe("workpack remediation route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    stubWorkspaceClient();
     admissionMocks.acquirePublicAskWorkLease.mockResolvedValue({
       weight: 2,
       release: vi.fn(async () => undefined)
@@ -107,6 +111,7 @@ describe("workpack remediation route", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
@@ -134,6 +139,28 @@ describe("workpack remediation route", () => {
     expect(searchSafetyReferences).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledTimes(1);
     error.mockRestore();
+  });
+
+  it.each(["", "public", "anonymous", "invalid"])("returns rule-only remediation without provider work for token '%s'", async token => {
+    const response = await POST(jsonRequest({
+      question: "지하 기계실 배수펌프 점검", documentKey: "riskAssessmentDraft",
+      rubricItemId: "required-risk-reduction"
+    }, token));
+    expect(generateKnowledgeText).not.toHaveBeenCalled();
+    expect(searchSafetyReferences).not.toHaveBeenCalled();
+    expect(admissionMocks.acquirePublicAskWorkLease).not.toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      ok: true, configured: false, providerLabel: null, text: expect.stringContaining("[보완 제안:")
+    });
+  });
+
+  it("sends the member session token with editor remediation requests", () => {
+    const source = readFileSync("components/WorkpackEditor.tsx", "utf8");
+    const request = source.slice(source.indexOf("async function requestRemediation(")).split("body: JSON.stringify")[0];
+    expect(request).toContain("(await memberSession())?.access_token");
+    expect(request).toContain('fetch("/api/workpack/remediate"');
+    expect(request).toContain("authorization: `Bearer ${token}`");
   });
 
   it("uses readable SIF labels in remediation evidence without overwriting source title", async () => {
@@ -303,7 +330,8 @@ describe("workpack remediation route", () => {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "x-forwarded-for": "198.51.100.56"
+        "x-forwarded-for": "198.51.100.56",
+        authorization: "Bearer invited"
       },
       signal: controller.signal,
       body: JSON.stringify({
