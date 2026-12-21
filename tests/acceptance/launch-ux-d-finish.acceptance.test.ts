@@ -357,13 +357,16 @@ describe("회원 회차 마지막 화면", { timeout: 20_000 }, () => {
 // 갱신 261217 — 재홍님 허가로 writeback.ts 한 곳(맞는 점검 열이 없으면 기존 √ 를 지우지 않고 충돌로 알림)만 바꿨다.
 // 그 파일은 기준 커밋 대신 바꾼 뒤의 내용(git blob 해시)으로 다시 고정한다. 나머지는 종전대로 기준 커밋과 같아야 한다.
 // 갱신 261219 — 재홍님 허가로 처리위탁 동의 기록 표(026, 약관 제7조③) 한 파일만 더했다. 그 파일도 내용 해시로 고정한다.
+// 갱신 261221 — 재홍님 허가로 새 회원의 첫 회사·사업장 만들기 정책(028) 한 파일을 더했다. 내용 해시로 고정한다.
 it("D9 기준 커밋 대비 DB·엑셀 생성기 변경 없음", () => {
   const allowed = "supabase/migrations/026_processing_agreements.sql";
-  const paths = ["supabase", "lib/risk-v0/workbook-spec.ts", "lib/xlsx-builder.ts", `:(exclude)${allowed}`];
+  const memberPolicies = "supabase/migrations/028_member_workspace_policies.sql";
+  const paths = ["supabase", "lib/risk-v0/workbook-spec.ts", "lib/xlsx-builder.ts", `:(exclude)${allowed}`, `:(exclude)${memberPolicies}`];
   const git = (args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
   const base = "ee5c56f096b4459bff64c396642618973e2e6366";
   expect(git(["diff", "--name-only", base, "--", ...paths])).toBe("");
   expect(git(["ls-files", "--others", "--exclude-standard", "--", ...paths])).toBe("");
   expect(git(["hash-object", "lib/risk-v0/writeback.ts"])).toBe("b25bc3ab6ca6839473c57512d4d491e16b130125");
   expect(git(["hash-object", allowed])).toBe("1924aee0926e11a96f8fcfdb1619c47e0234cd27");
+  expect(git(["hash-object", memberPolicies])).toBe("179167ad5881431b9ee65c68fb1d3d60365a0035");
 });

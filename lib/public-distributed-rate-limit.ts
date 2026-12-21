@@ -24,6 +24,7 @@ export const PUBLIC_DOCUMENT_EXPORT_ADMISSION_POLICY = {
 } as const;
 
 export const PUBLIC_PHOTO_ANALYSIS_ADMISSION_POLICY = {
+  // AI 한도가 아니라 DB가 상한을 정한다. 261221 운영에서 동시 5건이면 근거 검색이 DB 시간 제한에 걸렸다(Micro). 올리기 전에 근거 검색부터 줄인다.
   concurrency: 2,
   limit: 8,
   namespace: "photo-analysis",
