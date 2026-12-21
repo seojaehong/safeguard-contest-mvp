@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { resetSafetyReferenceCacheForTests } from "@/lib/safety-reference-catalog";
 import type { SearchResult } from "@/lib/types";
 
 const mocks = vi.hoisted(() => ({
@@ -22,6 +23,7 @@ vi.mock("@/lib/korean-law-mcp", () => ({
 }));
 
 afterEach(() => {
+  resetSafetyReferenceCacheForTests();
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();

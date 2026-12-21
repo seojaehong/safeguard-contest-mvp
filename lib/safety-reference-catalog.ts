@@ -384,7 +384,10 @@ export function buildPublicSafetyReferenceItem(item: SafetyReferenceItem): Safet
   };
 }
 
+type AcquireDbSlot = (signal?: AbortSignal) => Promise<() => void>;
+
 type SupabaseConfig = {
+  acquireDbSlot?: AcquireDbSlot;
   url: string;
   serviceRoleKey: string;
 };
@@ -2890,19 +2893,157 @@ async function fetchRest<T>(
   }, signal, consume);
 }
 
+const REFERENCE_CACHE_TTL_MS = 10 * 60_000;
+
+type PendingReference<T> = {
+  controller: AbortController;
+  consumers: number;
+  promise: Promise<T>;
+};
+
+function waitForReference<T>(promise: Promise<T>, signal?: AbortSignal, onAbort?: () => void): Promise<T> {
+  if (!signal) return promise;
+  return new Promise((resolve, reject) => {
+    const abort = () => {
+      onAbort?.();
+      reject(signal.reason);
+    };
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+  });
+}
+
+// Only for public catalog reads. Never share a caller's signal or expose the stored object.
+function createReferenceCache<T>(capacity = 0, isSuccess?: (result: T) => boolean) {
+  const values = new Map<string, { expires: number; value: T }>();
+  const pending = new Map<string, PendingReference<T>>();
+  let credential: string | undefined;
+
+  function clear() {
+    values.clear();
+    pending.clear();
+    credential = undefined;
+  }
+
+  async function get(
+    scope: string,
+    key: string,
+    signal: AbortSignal | undefined,
+    load: (signal: AbortSignal) => Promise<T>,
+    // 차례를 기다리는 조회(사진)와 바로 나가는 조회는 결과만 나누고 대기는 나누지 않는다.
+    queued = false
+  ): Promise<T> {
+    signal?.throwIfAborted();
+    const pendingKey = (queued ? "queued:" : "") + key;
+    // Rotate the whole scope on key changes instead of copying credentials into cache keys.
+    if (scope !== credential) {
+      clear();
+      credential = scope;
+    }
+    const cached = values.get(key);
+    if (cached) {
+      if (cached.expires > Date.now()) return structuredClone(cached.value);
+      values.delete(key);
+    }
+
+    let entry = pending.get(pendingKey);
+    if (!entry) {
+      const controller = new AbortController();
+      const promise = load(controller.signal).then((value) => {
+        if (capacity > 0 && pending.get(pendingKey)?.controller === controller && isSuccess?.(value)) {
+          if (values.size >= capacity) {
+            const oldest = values.keys().next();
+            if (!oldest.done) values.delete(oldest.value);
+          }
+          values.set(key, { expires: Date.now() + REFERENCE_CACHE_TTL_MS, value });
+        }
+        return value;
+      }).finally(() => {
+        if (pending.get(pendingKey)?.controller === controller) pending.delete(pendingKey);
+      });
+      entry = { controller, consumers: 0, promise };
+      pending.set(pendingKey, entry);
+    }
+
+    const shared = entry;
+    shared.consumers++;
+    const value = await waitForReference(shared.promise, signal, () => {
+      if (--shared.consumers === 0) {
+        if (pending.get(pendingKey) === shared) pending.delete(pendingKey);
+        shared.controller.abort(signal?.reason);
+      }
+    });
+    signal?.throwIfAborted();
+    return structuredClone(value);
+  }
+
+  return { get, clear };
+}
+
+type CatalogRows = { ok: boolean; status: number; data: unknown };
+type QueryEmbedding = { ok: true; embedding: number[] } | { ok: false; message: string };
+
+const referenceRows = createReferenceCache<CatalogRows>(256, ({ ok, data }) =>
+  ok && Array.isArray(data) && data.every(isReferenceItem));
+const queryEmbeddings = createReferenceCache<QueryEmbedding>(64, (result) => result.ok);
+
+// Do not retain publication checks or ranked results after the shared request settles.
+const publicationChecks = createReferenceCache<CatalogRows>();
+const rankedLookups = createReferenceCache<Awaited<ReturnType<typeof fetchRankedReferences>>>();
+
+export function resetSafetyReferenceCacheForTests(): void {
+  publicationChecks.clear();
+  rankedLookups.clear();
+  referenceRows.clear();
+  queryEmbeddings.clear();
+}
+
+// The exact URL and wire payload include all filters, limits, and the actual embedding.
+// Role selection, ranking and compatibility fallbacks stay outside this cache.
+function fetchCatalogRows(config: SupabaseConfig, url: string, body: string | undefined, signal?: AbortSignal) {
+  return referenceRows.get(config.serviceRoleKey, JSON.stringify([url, body]), signal, (sharedSignal) =>
+    requestCatalogRows(config, url, body, sharedSignal), Boolean(config.acquireDbSlot));
+}
+
+async function requestCatalogRows(
+  config: SupabaseConfig,
+  url: string,
+  body: string | undefined,
+  signal?: AbortSignal
+): Promise<CatalogRows> {
+  // Queue time counts against the caller's deadline. The DB timeout starts at dispatch.
+  const release = config.acquireDbSlot ? await config.acquireDbSlot(signal) : undefined;
+  try {
+    signal?.throwIfAborted();
+    return await fetchWithDeadline(url, {
+      method: body ? "POST" : "GET",
+      headers: {
+        apikey: config.serviceRoleKey,
+        Authorization: `Bearer ${config.serviceRoleKey}`,
+        ...(body ? { "content-type": "application/json" } : {})
+      },
+      body,
+      cache: "no-store"
+    }, signal, async (response, deadlineSignal) => ({
+      ok: response.ok,
+      status: response.status,
+      data: response.ok ? await readBoundedJson(response, deadlineSignal) : undefined
+    }));
+  } finally {
+    release?.();
+  }
+}
+
 async function fetchReferenceItems(config: SupabaseConfig, params: URLSearchParams, signal?: AbortSignal): Promise<{
   ok: boolean;
   status: number;
   message: string;
   items: SafetyReferenceItem[];
 }> {
-  let response: Response;
-  let data: unknown;
+  let response: CatalogRows;
   try {
-    ({ response, data } = await fetchRest(config, "safety_reference_items", params, signal, async (nextResponse, deadlineSignal) => ({
-      response: nextResponse,
-      data: nextResponse.ok ? await readBoundedJson(nextResponse, deadlineSignal) : undefined,
-    })));
+    response = await fetchCatalogRows(config, buildRestUrl(config, "safety_reference_items", params), undefined, signal);
   } catch (error) {
     signal?.throwIfAborted();
     if (error instanceof SyntaxError) throw error;
@@ -2926,7 +3067,7 @@ async function fetchReferenceItems(config: SupabaseConfig, params: URLSearchPara
       items: []
     };
   }
-  const parsed = Array.isArray(data) ? await Promise.all(data.map(normalizeRemoteReferenceItem)) : [];
+  const parsed = Array.isArray(response.data) ? await Promise.all(response.data.map(normalizeRemoteReferenceItem)) : [];
   const items = parsed.filter((item): item is SafetyReferenceItem => item !== null);
   return {
     ok: true,
@@ -3004,7 +3145,7 @@ async function fetchRankedReferences(
   }
   let settleProbe: ((missing: boolean) => void) | undefined;
   if (known) {
-    if (await known) return null;
+    if (await waitForReference(known, signal)) return null;
   } else {
     rankedRpcMissingByUrl.set(config.url, new Promise<boolean>((resolve) => {
       settleProbe = resolve;
@@ -3048,26 +3189,14 @@ async function fetchRankedReferencesOnce(
   signal?: AbortSignal
 ): Promise<{ ok: boolean; status: number; message: string; items: SafetyReferenceItem[] } | null> {
   const url = `${config.url}/rest/v1/rpc/search_safety_references_ranked`;
-  let response: Response;
-  let data: unknown;
+  let response: CatalogRows;
   try {
-    ({ response, data } = await fetchWithDeadline(url, {
-      method: "POST",
-      headers: {
-        apikey: config.serviceRoleKey,
-        Authorization: `Bearer ${config.serviceRoleKey}`,
-        "content-type": "application/json"
-      },
-      body: JSON.stringify({
-        q: query,
-        result_limit: limit,
-        item_type_filter: itemType ?? null
-      }),
-      cache: "no-store"
-    }, signal, async (nextResponse, deadlineSignal) => ({
-      response: nextResponse,
-      data: nextResponse.ok ? await readBoundedJson(nextResponse, deadlineSignal) : undefined,
-    })));
+    // 함수가 있는지 묻는 이 조회의 답은 모든 검색이 함께 기다린다. 사진 대기열에 세우지 않는다.
+    response = await requestCatalogRows({ ...config, acquireDbSlot: undefined }, url, JSON.stringify({
+      q: query,
+      result_limit: limit,
+      item_type_filter: itemType ?? null
+    }), signal);
   } catch (error) {
     signal?.throwIfAborted();
     if (error instanceof SyntaxError) throw error;
@@ -3094,7 +3223,7 @@ async function fetchRankedReferencesOnce(
       items: []
     };
   }
-  const parsed = Array.isArray(data) ? await Promise.all(data.map(normalizeRemoteReferenceItem)) : [];
+  const parsed = Array.isArray(response.data) ? await Promise.all(response.data.map(normalizeRemoteReferenceItem)) : [];
   const items = parsed.filter((item): item is SafetyReferenceItem => item !== null);
   return {
     ok: true,
@@ -3123,23 +3252,26 @@ async function fetchQueryEmbedding(
   query: string,
   runtime: SafetyReferenceVectorRuntime,
   signal?: AbortSignal
-): Promise<{ ok: true; embedding: number[] } | { ok: false; message: string }> {
+): Promise<QueryEmbedding> {
   if (!runtime.apiKey) {
     return { ok: false, message: "OPENAI_API_KEY가 없어 query embedding을 생성하지 않았습니다." };
   }
 
-  const input = compactText(query, 1000);
-  const payload: Record<string, unknown> = {
-    model: runtime.model,
-    input,
-    dimensions: runtime.dimensions
-  };
+  const body = JSON.stringify({ model: runtime.model, input: compactText(query, 1000), dimensions: runtime.dimensions });
+  return queryEmbeddings.get(runtime.apiKey, body, signal, (sharedSignal) =>
+    requestQueryEmbedding(runtime, body, sharedSignal));
+}
 
+async function requestQueryEmbedding(
+  runtime: SafetyReferenceVectorRuntime,
+  body: string,
+  signal: AbortSignal
+): Promise<QueryEmbedding> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const controller = new AbortController();
-    const abortFromCaller = () => controller.abort(signal?.reason);
-    if (signal?.aborted) abortFromCaller();
-    else signal?.addEventListener("abort", abortFromCaller, { once: true });
+    const abortFromCaller = () => controller.abort(signal.reason);
+    if (signal.aborted) abortFromCaller();
+    else signal.addEventListener("abort", abortFromCaller, { once: true });
     const timeout = setTimeout(() => controller.abort(), VECTOR_SEARCH_TIMEOUT_MS);
     try {
       const response = await fetch("https://api.openai.com/v1/embeddings", {
@@ -3148,7 +3280,7 @@ async function fetchQueryEmbedding(
           Authorization: `Bearer ${runtime.apiKey}`,
           "content-type": "application/json"
         },
-        body: JSON.stringify(payload),
+        body,
         signal: controller.signal,
         cache: "no-store"
       });
@@ -3156,6 +3288,7 @@ async function fetchQueryEmbedding(
         label: "OpenAI safety-reference embedding response",
         maxBytes: SAFETY_REFERENCE_EMBEDDING_RESPONSE_MAX_BYTES,
       });
+      controller.signal.throwIfAborted();
       if (!response.ok) {
         if (attempt === 0) continue;
         return { ok: false, message: SAFETY_REFERENCE_VECTOR_FAILURE_MESSAGE };
@@ -3179,7 +3312,7 @@ async function fetchQueryEmbedding(
       }
       return { ok: true, embedding };
     } catch {
-      signal?.throwIfAborted();
+      signal.throwIfAborted();
       if (attempt === 0) continue;
       return {
         ok: false,
@@ -3187,7 +3320,7 @@ async function fetchQueryEmbedding(
       };
     } finally {
       clearTimeout(timeout);
-      signal?.removeEventListener("abort", abortFromCaller);
+      signal.removeEventListener("abort", abortFromCaller);
     }
   }
 
@@ -3313,26 +3446,13 @@ async function callMatchSafetyReferenceEmbeddings(
   signal?: AbortSignal
 ): Promise<MatchRpcOutcome> {
   const url = `${config.url}/rest/v1/rpc/match_safety_reference_embeddings`;
-  let response: Response;
-  let data: unknown;
+  let response: CatalogRows;
   try {
-    ({ response, data } = await fetchWithDeadline(url, {
-      method: "POST",
-      headers: {
-        apikey: config.serviceRoleKey,
-        Authorization: `Bearer ${config.serviceRoleKey}`,
-        "content-type": "application/json"
-      },
-      body: JSON.stringify({
-        query_embedding: embedding,
-        match_count: matchCount,
-        item_type_filter: itemType ?? null
-      }),
-      cache: "no-store"
-    }, signal, async (nextResponse, deadlineSignal) => ({
-      response: nextResponse,
-      data: nextResponse.ok ? await readBoundedJson(nextResponse, deadlineSignal) : undefined,
-    })));
+    response = await fetchCatalogRows(config, url, JSON.stringify({
+      query_embedding: embedding,
+      match_count: matchCount,
+      item_type_filter: itemType ?? null
+    }), signal);
   } catch (error) {
     signal?.throwIfAborted();
     if (error instanceof SyntaxError) throw error;
@@ -3348,7 +3468,7 @@ async function callMatchSafetyReferenceEmbeddings(
   if (response.status === 404) return { outcome: "missing" };
   if (!response.ok) return { outcome: "failed" };
 
-  const parsed = Array.isArray(data) ? await Promise.all(data.map(normalizeVectorReferenceRow)) : [];
+  const parsed = Array.isArray(response.data) ? await Promise.all(response.data.map(normalizeVectorReferenceRow)) : [];
   return { outcome: "ok", items: parsed.filter((item): item is SafetyReferenceItem => item !== null) };
 }
 
@@ -3361,10 +3481,6 @@ async function fetchVectorReferences(
   signal?: AbortSignal,
   evidenceRole?: "direct" | "supporting"
 ): Promise<VectorFetchResult> {
-  if (!runtime.enabled) {
-    return { status: runtime.status, items: [] };
-  }
-
   const embedding = await fetchQueryEmbedding(query, runtime, signal);
   if (!embedding.ok) {
     log.error("safety reference vector embedding failed", {
@@ -3474,6 +3590,8 @@ async function countRows(config: SupabaseConfig, spec: CountSpec): Promise<numbe
 }
 
 export type SafetyReferenceSearchOptions = {
+  /** Optional admission for each outgoing catalog request, after deduplication. */
+  acquireDbSlot?: AcquireDbSlot;
   query: string;
   limit?: number;
   itemType?: string;
@@ -3536,6 +3654,8 @@ export async function searchSafetyReferences(options: SafetyReferenceSearchOptio
     };
   }
 
+  config.acquireDbSlot = options.acquireDbSlot;
+
   // Track E-3: try the ranked RPC first when no specialised filters block it.
   // RPC handles only `query` + `itemType`. For sourceId/riskTag/taskIds we still use the
   // legacy REST path. evidenceRole is post-filtered on returned items.
@@ -3543,9 +3663,13 @@ export async function searchSafetyReferences(options: SafetyReferenceSearchOptio
   let vectorItems: SafetyReferenceItem[] = [];
   let rankedKeywordItems: SafetyReferenceItem[] | null = null;
   if (query && !options.sourceId && !options.riskTag && !sanitizeTaskIds(options.taskIds).length) {
-    const vector = await fetchVectorReferences(config, query, fetchLimit, options.itemType, vectorRuntime, options.signal, options.evidenceRole);
+    const vector = vectorRuntime.enabled
+      ? await fetchVectorReferences(config, query, fetchLimit, options.itemType, vectorRuntime, options.signal, options.evidenceRole)
+      : { status: vectorRuntime.status, items: [] };
     vectorSearch = vector.status;
-    const ranked = await fetchRankedReferences(config, query, fetchLimit, options.itemType, options.signal);
+    const rankedKey = JSON.stringify([config.url, query, fetchLimit, options.itemType]);
+    const ranked = await rankedLookups.get(config.serviceRoleKey, rankedKey, options.signal, (sharedSignal) =>
+      fetchRankedReferences(config, query, fetchLimit, options.itemType, sharedSignal));
     const rankedItems = ranked && ranked.ok ? ranked.items : [];
     // RPC(010 match_safety_reference_embeddings)는 review_status 를 거르지도 돌려주지도 않는다.
     // id 로 011 칸을 보강한 뒤 published 만 남긴다(TS 후처리 — RPC 교체 마이그레이션은 만들지 않는다).
@@ -3711,17 +3835,10 @@ async function enrichProvenanceColumns(
   params.set("id", `in.(${ids.map((id) => `"${id}"`).join(",")})`);
   params.set("limit", String(ids.length));
   try {
-    const { response, data } = await fetchWithDeadline(buildRestUrl(config, "safety_reference_items", params), {
-      headers: {
-        apikey: config.serviceRoleKey,
-        Authorization: `Bearer ${config.serviceRoleKey}`
-      },
-      cache: "no-store"
-    }, signal, async (nextResponse, deadlineSignal) => ({
-      response: nextResponse,
-      data: nextResponse.ok ? await readBoundedJson(nextResponse, deadlineSignal) : undefined,
-    }));
-    if (!response.ok || !Array.isArray(data)) return items;
+    const url = buildRestUrl(config, "safety_reference_items", params);
+    const { ok, data } = await publicationChecks.get(config.serviceRoleKey, url, signal, (sharedSignal) =>
+      requestCatalogRows(config, url, undefined, sharedSignal), Boolean(config.acquireDbSlot));
+    if (!ok || !Array.isArray(data)) return items;
     const byId = new Map<string, Record<string, unknown>>();
     for (const row of data) {
       if (isRecord(row) && typeof row.id === "string") byId.set(row.id, row);

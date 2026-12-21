@@ -58,7 +58,7 @@ describe("photo analysis aggregate admission", () => {
 
   it("bounds shared instance concurrency and releases capacity", async () => {
     const capacity = PUBLIC_PHOTO_ANALYSIS_ADMISSION_POLICY.concurrency;
-    expect(capacity).toBe(2);
+    expect(capacity).toBe(4);
     const releases: Array<() => void> = [];
     const running = Array.from({ length: capacity }, (_, index) => withPublicPhotoAnalysisAdmission(
       request(`198.51.100.${100 + index}`),

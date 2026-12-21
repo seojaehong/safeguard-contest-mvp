@@ -927,20 +927,61 @@ function resolveCandidateFromReferences(input: {
   };
 }
 
+// Shared by all photo resolvers. A grant covers one DB request through body consumption.
+const PHOTO_DB_CONCURRENCY = 4;
+// 근거 단계가 함수 시간 제한(60초)을 다 쓰면 찾은 근거까지 버려진다. 넘은 후보만 「확인 실패」로 남긴다.
+const PHOTO_EVIDENCE_BUDGET_MS = 25_000;
+let activePhotoRequests = 0;
+const waitingPhotoRequests = new Set<() => void>();
+
+function releasePhotoDbSlot(): void {
+  const next = waitingPhotoRequests.values().next();
+  if (next.done) {
+    activePhotoRequests--;
+    return;
+  }
+  waitingPhotoRequests.delete(next.value);
+  next.value();
+}
+
+async function acquirePhotoDbSlot(signal?: AbortSignal): Promise<() => void> {
+  signal?.throwIfAborted();
+  if (activePhotoRequests < PHOTO_DB_CONCURRENCY) {
+    activePhotoRequests++;
+    return releasePhotoDbSlot;
+  }
+  return new Promise((resolve, reject) => {
+    const grant = () => {
+      signal?.removeEventListener("abort", abort);
+      resolve(releasePhotoDbSlot);
+    };
+    const abort = () => {
+      waitingPhotoRequests.delete(grant);
+      reject(signal?.reason);
+    };
+    waitingPhotoRequests.add(grant);
+    signal?.addEventListener("abort", abort, { once: true });
+  });
+}
+
 export function createSafeClawDbMcpHazardResolver(): HazardPhotoHarnessResolver {
   return {
     name: "safeclaw-db-mcp",
-    resolve: async ({ question, candidates, signal }) => mapWithConcurrency(
+    resolve: async ({ question, candidates, signal }) => {
+      const budget = AbortSignal.timeout(PHOTO_EVIDENCE_BUDGET_MS);
+      const searchSignal = signal ? AbortSignal.any([signal, budget]) : budget;
+      return mapWithConcurrency(
       candidates,
       HAZARD_PHOTO_HARNESS_CONCURRENCY,
       async (candidate) => {
         signal?.throwIfAborted();
         const query = buildHazardCandidateReferenceQuery({ question, candidate });
         try {
+          const search = { query, limit: 6, signal: searchSignal, acquireDbSlot: acquirePhotoDbSlot };
           const [direct, sif, supporting] = await Promise.all([
-            searchSafetyReferences({ query, limit: 6, evidenceRole: "direct", signal }),
-            searchSafetyReferences({ query, limit: 6, itemType: "sif-case", signal }),
-            searchSafetyReferences({ query, limit: 6, evidenceRole: "supporting", signal })
+            searchSafetyReferences({ ...search, evidenceRole: "direct" }),
+            searchSafetyReferences({ ...search, itemType: "sif-case" }),
+            searchSafetyReferences({ ...search, evidenceRole: "supporting" })
           ]);
           const provenanceByReference = new Map<string, HazardPhotoReferenceRetrieval[]>();
           ([
@@ -989,7 +1030,8 @@ export function createSafeClawDbMcpHazardResolver(): HazardPhotoHarnessResolver 
           };
         }
       }
-    )
+      );
+    }
   };
 }
 

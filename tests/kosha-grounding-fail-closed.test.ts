@@ -11,6 +11,7 @@ import { buildSafetyReferenceRiskRows, buildSafetyReferenceSurfaceItem } from "@
 import {
   isSafetyReferenceDirectEligible,
   isSafetyReferenceRiskEligible,
+  resetSafetyReferenceCacheForTests,
   searchSafetyReferences as searchRemoteSafetyReferences,
   type SafetyReferenceItem,
   type SafetyReferenceSearchResult
@@ -230,6 +231,7 @@ function grounding(item: SafetyReferenceItem | undefined): GroundingProjection["
 }
 
 afterEach(() => {
+  resetSafetyReferenceCacheForTests();
   resetKoshaGuideCorpusCacheForTests();
   cleanupKoshaFixtures();
   vi.restoreAllMocks();
