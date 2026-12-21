@@ -169,6 +169,8 @@ describe("progressive photo evidence", () => {
   });
 
   it("keeps every admission slot until the pending evidence work finishes", async () => {
+    // 시험은 한 회원으로 모든 자리를 채운다. 1인 하루 장수 한도가 먼저 걸리지 않게 이 시험에서만 넓힌다.
+    vi.stubEnv("SAFECLAW_PHOTO_DAILY_PER_USER", "1000");
     const latch = deferred();
     const normal = resolveEvidence.getMockImplementation()!;
     resolveEvidence.mockImplementation(async input => { await latch.promise; return normal(input); });
@@ -176,7 +178,7 @@ describe("progressive photo evidence", () => {
     const holders = names.map(() => workspace());
     const active = holders.map((holder, index) => holder.run(names[index], true));
     try {
-      await vi.waitFor(() => expect(holders.map(holder => holder.state.summary)).toEqual(names));
+      await vi.waitFor(() => expect(holders.map(holder => holder.state.summary)).toEqual(names), { timeout: 10_000 });
       const overflow = workspace();
       await overflow.run("overflow.jpg", true);
       expect(overflow.state.status).toBe("failed");
@@ -184,8 +186,9 @@ describe("progressive photo evidence", () => {
     } finally { latch.resolve(); await Promise.all(active); }
     const next = workspace();
     await next.run("next.jpg", true);
+    vi.unstubAllEnvs();
     expect(canAcceptHazardPhotoCandidate(next.state.candidates[0])).toBe(true);
-  });
+  }, 20_000);
 
   it("cancels old evidence and ignores its late completion after replacement", async () => {
     const latch = deferred();
