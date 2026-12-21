@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import styles from "./LaunchShell.module.css";
 
 import { LogoutNotice, PublicHomeAccountLink } from "./PublicHomeAccountLink";
+import { CONTACT_EMAIL, CONTACT_MAILTO } from "@/lib/contact";
 import { LAUNCH_HOME } from "@/lib/launch-home";
 
 export function LaunchHeader({ assessmentHref = LAUNCH_HOME }: { assessmentHref?: typeof LAUNCH_HOME | "/?composer=1" }) {
@@ -42,7 +43,7 @@ export function LaunchFooter({ assessmentHref = LAUNCH_HOME }: { assessmentHref?
           </nav>
         </div>
         <div className="footer-meta">
-          <p>서비스와 개인정보 문의는 <Link prefetch={false} href="/privacy">개인정보 처리방침</Link>에 적힌 연락처로 보내 주세요.</p>
+          <p>문의·의견은 <a href={CONTACT_MAILTO}>{CONTACT_EMAIL}</a>로 보내 주세요. <Link prefetch={false} href="/privacy">개인정보 처리방침</Link></p>
           <p>© {new Date().getFullYear()} safeclaw · 안전 문서는 사람의 검토를 전제로 합니다.</p>
         </div>
       </div>

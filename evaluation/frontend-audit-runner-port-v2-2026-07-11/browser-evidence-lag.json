@@ -636,9 +636,15 @@
     "recordedAt": "2026-12-21"
   },
   {
-    "sourceIdentity": "e8334825d908c976762018fcaf62a3c7a2bdb508cad7f6453514523c865ce4c1",
+    "sourceIdentity": "6fb39c43023d2544128be8533fd6a181078907fb009de5764884df5db34fdf2e",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "원장 모바일 허용 입력·확정 기록·재시도 및 네이버 표시 변경. 원장 브라우저 시험은 로컬에서 실행했고 전체 매트릭스는 갱신하지 않음",
+    "reason": "푸터 문의를 메일 바로 보내기 링크로 변경 — 한 줄 문구만. 전체 브라우저 매트릭스는 미갱신",
+    "recordedAt": "2026-12-21"
+  },
+  {
+    "sourceIdentity": "132568b8381380452feb84aef99b726b127d42ca37e997f42e3f51a1fe748815",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "원장 모바일 허용 입력·확정 기록 표시·재시도, 네이버 표시 변경 — 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-21"
   }
 ]

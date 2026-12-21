@@ -57,42 +57,34 @@ describe("photo analysis aggregate admission", () => {
   });
 
   it("bounds shared instance concurrency and releases capacity", async () => {
-    let releaseFirst: () => void = () => undefined;
-    let releaseSecond: () => void = () => undefined;
-    const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve; });
-    const secondGate = new Promise<void>((resolve) => { releaseSecond = resolve; });
-    const firstWork = vi.fn(async () => {
-      await firstGate;
-      return new Response("first");
-    });
-    const secondWork = vi.fn(async () => {
-      await secondGate;
-      return new Response("second");
-    });
-
-    const first = withPublicPhotoAnalysisAdmission(request("198.51.100.73"), firstWork);
-    const second = withPublicPhotoAnalysisAdmission(request("198.51.100.74"), secondWork);
-    await vi.waitFor(() => {
-      expect(firstWork).toHaveBeenCalledOnce();
-      expect(secondWork).toHaveBeenCalledOnce();
-    });
+    const capacity = PUBLIC_PHOTO_ANALYSIS_ADMISSION_POLICY.concurrency;
+    expect(capacity).toBe(20);
+    const releases: Array<() => void> = [];
+    const running = Array.from({ length: capacity }, (_, index) => withPublicPhotoAnalysisAdmission(
+      request(`198.51.100.${100 + index}`),
+      async () => {
+        await new Promise<void>((resolve) => { releases.push(resolve); });
+        return new Response("done");
+      }
+    ));
+    await vi.waitFor(() => expect(releases).toHaveLength(capacity));
 
     const busy = await withPublicPhotoAnalysisAdmission(
       request("198.51.100.75"),
-      async () => new Response("third")
+      async () => new Response("over-capacity")
     );
     expect(busy.status).toBe(503);
     await expect(busy.json()).resolves.toMatchObject({ code: "PHOTO_ANALYSIS_CONCURRENCY_LIMIT" });
 
-    releaseFirst();
-    await expect(first).resolves.toMatchObject({ status: 200 });
+    releases[0]();
+    await expect(running[0]).resolves.toMatchObject({ status: 200 });
     const afterRelease = await withPublicPhotoAnalysisAdmission(
       request("198.51.100.76"),
       async () => new Response("after-release")
     );
     expect(afterRelease.status).toBe(200);
-    releaseSecond();
-    await expect(second).resolves.toMatchObject({ status: 200 });
+    releases.slice(1).forEach((release) => release());
+    for (const response of await Promise.all(running)) expect(response.status).toBe(200);
   });
 
   it("fails closed before work when distributed configuration is partial", async () => {
