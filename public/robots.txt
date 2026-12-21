@@ -39,16 +39,13 @@ Disallow: /system/settings
 Disallow: /docs
 Disallow: /api/
 
+# 모델 학습용 수집 봇은 전체 차단. 검색·답변용 봇(ChatGPT-User·OAI-SearchBot·Claude-SearchBot·Claude-User·PerplexityBot)은 위 * 규칙(공개 페이지만)을 따른다 — 261220
 User-agent: GPTBot
-User-agent: ChatGPT-User
-User-agent: OAI-SearchBot
 User-agent: ClaudeBot
-User-agent: Claude-SearchBot
 User-agent: anthropic-ai
 User-agent: CCBot
 User-agent: Google-Extended
 User-agent: Applebot-Extended
-User-agent: PerplexityBot
 User-agent: Bytespider
 User-agent: meta-externalagent
 User-agent: Amazonbot

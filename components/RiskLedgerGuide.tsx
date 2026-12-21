@@ -17,6 +17,7 @@ export function RiskLedgerGuide() {
       <ul className={styles.list}>
         <li>로그인 없이 견본 평가표 살펴보기</li>
         <li>로그인 후 내 엑셀을 점검하고 저장·내려받기</li>
+        <li>로그인 후 현장 사진을 올려 위험요인 후보 찾기</li>
         <li>평가표를 회차별로 확정해 기록 남기기</li>
         <li>회의 자료·전파본·교육 자료로 근로자 참여와 공유 기록 남기기</li>
       </ul>

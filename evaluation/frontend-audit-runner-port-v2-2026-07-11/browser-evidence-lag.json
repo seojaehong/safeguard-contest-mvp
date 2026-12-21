@@ -616,5 +616,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "네이버 로그인 버튼(스위치 꺼짐 — 화면 변화 없음)·userinfo 경로 추가(#237, #235 병합 뒤). 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-20"
+  },
+  {
+    "sourceIdentity": "84d5182735bda8fca777058a8483a804290d1d063f4e3f1be42844a68e02614b",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "홈 기능 카드·평가표 안내에 사진 위험요인 후보 문구 한 줄(배치 그대로). 전체 브라우저 매트릭스는 미갱신",
+    "recordedAt": "2026-12-21"
   }
 ]
