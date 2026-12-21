@@ -24,8 +24,8 @@ export const PUBLIC_DOCUMENT_EXPORT_ADMISSION_POLICY = {
 } as const;
 
 export const PUBLIC_PHOTO_ANALYSIS_ADMISSION_POLICY = {
-  // AI 한도가 아니라 DB가 상한을 정한다. 261221 근거 검색을 줄이기 전에는 동시 5건에서 DB 시간 초과 137건, 줄인 뒤 동시 2건에서 0건. 인스턴스가 모두 갈려도 DB 조회는 4x4=16개다. 더 올리려면 운영에서 먼저 잰다.
-  concurrency: 4,
+  // AI 한도가 아니라 DB가 상한을 정한다. 261221 근거 검색을 줄이기 전에는 동시 5건에서 DB 시간 초과 137건, 줄인 뒤 동시 2건 0건·3건에서 3건. 요청마다 서버가 따로 떠서 인스턴스별 DB 상한만으로는 막지 못한다. 더 올리려면 DB 조회나 사양부터 바꾼다.
+  concurrency: 2,
   limit: 8,
   namespace: "photo-analysis",
   windowMs: 60_000,
