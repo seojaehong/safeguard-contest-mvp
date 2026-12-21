@@ -53,7 +53,7 @@ const limitMessage = "오늘 쓸 수 있는 사진 분석 횟수를 모두 썼�
 const button = (name: string) => page.getByRole("button", { name, exact: true });
 const card = () => page.getByRole("region", { name: "사진에서 찾은 위험" });
 
-async function open(options: { guest?: boolean; denied?: boolean; failFirst?: boolean; fix?: boolean; limit?: string; blocked?: boolean; face?: boolean; excluded?: boolean } = {}) {
+async function open(options: { start?: boolean; partial?: boolean; confirmed?: boolean; carried?: boolean; guest?: boolean; denied?: boolean; failFirst?: boolean; busyStatus?: number; fix?: boolean; limit?: string; blocked?: boolean; face?: boolean; excluded?: boolean } = {}) {
   const uploads: Buffer[] = [];
   const writes: unknown[] = [];
   // 얼굴이 하나 있다고 답하면 MediaPipe 재검사를 건너뛴다 — 느린 CI 에서 화면 배치만 보는 시험이 검출 시간에 묶이지 않게
@@ -61,7 +61,8 @@ async function open(options: { guest?: boolean; denied?: boolean; failFirst?: bo
     Object.defineProperty(window, "FaceDetector", { configurable: true, value: class { async detect() { return face ? [{ boundingBox: { x: 0, y: 0, width: 4, height: 4 } }] : []; } } });
   }, Boolean(options.face));
   const usage: string[] = [];
-  const cycle = { id: "draft", status: "draft", cycle_label: "합성 평가표", assessment_type: "initial" };
+  const cycle = { id: "draft", status: options.confirmed ? "confirmed" : "draft", conducted_from: "2026-12-02", conducted_to: "2026-12-05", person_in_charge: "평가담당갑", cycle_label: "합성 평가표", assessment_type: "initial" };
+  const row = { id: "existing", fields: { hazard: "기존 위험" }, scale: {}, acceptable: "unknown", anchorRow: null, carriedFrom: options.carried ? "prior" : null };
   const rows = FIRST_TIME_JOBS.map(job => ({ key: job.id + ":test", job: job.label, group: "화상", question: "뜨겁나요?", hazard: "화상 위험", controlMeasure: "장갑" }));
   const candidates = labels.map((label, i) => ({
     id: String(i), label, detail: "현장 확인",
@@ -82,12 +83,23 @@ async function open(options: { guest?: boolean; denied?: boolean; failFirst?: bo
     if (pathname === "/fixture-session") return route.fulfill({ json: options.guest ? null : session });
     if (pathname === "/api/input-photos/hazard-analysis") {
       uploads.push(request.postDataBuffer()!);
+      if (options.busyStatus) return route.fulfill({ status: options.busyStatus, json: { code: options.busyStatus === 503 ? "PHOTO_ANALYSIS_CONCURRENCY_LIMIT" : "RATE_LIMIT_EXCEEDED" } });
       if (options.limit) return route.fulfill({ status: 429, json: { code: options.limit, message: limitMessage } });
       if (options.excluded) return route.fulfill({ status: 502, json: { ok: false, code: "PHOTO_ANALYSIS_FAILED", message: "사진에서 확정할 후보 없음", analysis: { status: "failed", candidates: [] } } });
       return route.fulfill({ json: { ok: true, analysis: { status: "analyzed", candidates } } });
     }
     const key = pathname.split("/").at(-1)!;
+    if (key === "context" && options.partial) return route.fulfill({ json: { organizations: [
+      { id: "org", name: "기존회사", sites: request.method() === "POST" ? [{ id: "site", name: "현장" }] : [] }
+    ] } });
     if (key === "usage") usage.push(request.postDataJSON().event);
+    if (key === "existing" && request.method() === "PATCH") {
+      const body = request.postDataJSON();
+      writes.push(body);
+      Object.assign(row.fields, body.fields);
+      if (body.acceptable) row.acceptable = body.acceptable;
+      return route.fulfill({ json: { assessment: row } });
+    }
     if (key === "assessments" && request.method() === "POST") {
       const body = request.postDataJSON();
       writes.push(body);
@@ -96,8 +108,8 @@ async function open(options: { guest?: boolean; denied?: boolean; failFirst?: bo
     }
     const data: Record<string, unknown> = {
       context: { organizations: [{ id: "org", name: "조직", sites: [{ id: "site", name: "현장" }] }], canAnalyzePhotos: !options.denied },
-      cycles: { cycles: options.fix ? [cycle] : [] }, assessments: { cycle, assessments: [{ id: "existing", fields: { hazard: "기존 위험" }, scale: {}, acceptable: "unknown" }], bindings: [], scales: [] },
-      scales: { builtins: [], registered: [] }, actions: { actions: [] }, decisions: { decisions: [] },
+      cycles: { cycles: options.fix ? [cycle] : [] }, assessments: { cycle, assessments: [row], bindings: [], scales: [] },
+      scales: { builtins: [], registered: [] }, actions: { actions: [] }, decisions: { decisions: options.confirmed ? [{ id: "d", meeting_on: "2026-12-03", decision: "교체 결정", confirmed_by_name: "확인자을", status: "modified", basis: "합성 근거" }] : [] },
       records: { participation: [], sharing: [], tbmCards: [] }, quality: { policy: "reason", summary: { required: 0, warning: 0 }, findings: [] },
       "first-time-preview": { rows }, preview: { rows },
       "first-time": { cycleId: cycle.id, cycleLabel: cycle.cycle_label, rowCount: rows.length, needsCheck: rows.length, excluded: 0 }
@@ -105,8 +117,10 @@ async function open(options: { guest?: boolean; denied?: boolean; failFirst?: bo
     return route.fulfill({ json: data[key] ?? {} });
   });
   await page.goto("http://127.0.0.1/tools/risk-ledger?restaurant#workspace-resume");
+  if (options.start) return { writes, usage, uploads };
   if (options.fix) {
-    await page.getByText("저장한 평가표 열기", { exact: true }).click();
+    await page.getByTestId("cycle-select").locator("option[value=draft]").waitFor({ state: "attached" });
+    if (!await page.getByTestId("cycle-select").isVisible()) await page.getByText("저장한 평가표 열기", { exact: true }).click();
     await page.getByTestId("cycle-select").selectOption("draft");
     await page.getByRole("button", { name: /^고치기 /u }).click();
   } else {
@@ -373,9 +387,9 @@ describe("photo proposals", { timeout: 30000 }, () => {
     await choose();
     await card().waitFor();
     await button("평가표 만들기").click();
-    const notice = page.getByTestId("first-time-done").getByRole("status");
-    await notice.waitFor();
-    expect(await notice.textContent()).toMatch(/위험 1개를 넣지 못했어요.*위험 1개는 제외/);
+    const done = page.getByTestId("first-time-done");
+    await done.getByText(/위험 8개/).waitFor();
+    expect(await done.textContent()).toMatch(/위험 1개를 넣지 못했어요.*위험 1개는 제외/);
     expect(writes).toHaveLength(2);
     expect(writes[1]).toMatchObject({ fields: { hazard: "넘어짐 · 현장 확인" } });
     await expect.poll(() => usage.filter(name => name === "photo_suggest_add")).toHaveLength(1);
@@ -419,3 +433,236 @@ describe("photo proposals", { timeout: 30000 }, () => {
     expect(await card().count()).toBe(0);
   });
 });
+
+it.each([429, 503])("22 shows a retry notice for HTTP %i", async busyStatus => {
+  await open({ busyStatus, face: true });
+  await choose();
+  await page.getByText(/분석하지 못했습니다|지금 이용자가 많아요/).first().waitFor();
+  expect(await page.getByText("지금 이용자가 많아요. 잠시 뒤 다시 시도해 주세요.", { exact: true }).count()).toBe(1);
+}, 30000);
+
+it("06 C2 reuses the submit UUID after a lost response and guards same-tick clicks", async () => {
+  await open();
+  const ids: string[] = [];
+  await page.route("**/ledger/first-time", route => {
+    ids.push(route.request().postDataJSON().requestId);
+    return ids.length === 1 ? route.fulfill({ status: 502, json: { message: "응답 중단" } }) : route.fallback();
+  });
+  await button("평가표 만들기").evaluate(el => { (el as HTMLElement).click(); (el as HTMLElement).click(); });
+  await expect.poll(() => ids.length).toBeGreaterThan(0);
+  await page.getByText(/응답 중단|초안을 만들었어요|위험 7개/).first().waitFor();
+  expect(ids[0]).toMatch(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i);
+  await page.getByText("응답 중단").waitFor();
+  expect(ids).toHaveLength(1);
+  await button("평가표 만들기").click();
+  await page.getByTestId("first-time-done").waitFor();
+  expect(ids).toEqual([ids[0], ids[0]]);
+}, 30000);
+
+it("16 preserves the read error and allows reopening the created cycle", async () => {
+  await open();
+  let reads = 0;
+  const cycle = { id: "draft", cycle_label: "합성 평가표", status: "draft", assessment_type: "initial" };
+  await page.route("**/ledger/cycles?*", route => route.fulfill({ json: { cycles: [cycle] } }));
+  await page.route("**/ledger/assessments?*", route => ++reads === 1
+    ? route.fulfill({ status: 500, json: { message: "행 재조회 오류" } }) : route.fallback());
+  await button("평가표 만들기").click();
+  await page.getByTestId("first-time-done").getByRole("button").first().click();
+  await expect.poll(() => reads).toBe(1);
+  await page.getByText(/행 재조회 오류|초안을 만들었어요/).first().waitFor();
+  expect(await page.getByText("행 재조회 오류").isVisible()).toBe(true);
+  expect(await page.getByTestId("cycle-select").inputValue()).toBe("");
+  await page.getByTestId("cycle-select").selectOption("draft");
+  await expect.poll(() => reads).toBe(2);
+}, 30000);
+
+const navigate = (step: RegExp) => page.getByRole("navigation", { name: "위험성평가 진행 단계" }).getByRole("button", { name: step }).click();
+
+it.each([390, 640, 641])("04 15 shows one acceptance input and retains the row draft at %ipx", async width => {
+  await page.setViewportSize({ width, height: 844 });
+  const { writes } = await open({ fix: true });
+  const editor = page.locator("#risk-edit-existing");
+  await editor.locator("summary").first().click();
+  const owner = editor.getByRole("textbox", { name: /담당자/ });
+  await owner.fill("미저장 담당");
+  const select = page.getByRole("combobox", { name: /허용 여부/ });
+  expect(await select.count()).toBe(1);
+  await select.selectOption("conditional");
+  await page.getByRole("textbox", { name: "허용 조건" }).fill("잠금 확인 후");
+  await button("조건 저장").click();
+  await expect.poll(() => writes.length).toBe(1);
+  await page.getByText("처리 중입니다…").waitFor({ state: "hidden" });
+  expect(writes[0]).toMatchObject({ acceptable: "conditional", fields: { acceptanceCondition: "잠금 확인 후" } });
+  expect(await editor.locator("input[aria-label$=담당자]").inputValue()).toBe("미저장 담당");
+  await select.selectOption("unacceptable");
+  await expect.poll(() => writes.length).toBe(2);
+  expect(writes[1]).toMatchObject({ acceptable: "unacceptable", fields: { acceptanceCondition: "" } });
+}, 30000);
+
+it("10 displays confirmed dates, owner and decisions without write controls", async () => {
+  await open({ fix: true, confirmed: true });
+  const record = page.getByTestId("risk-confirm-record");
+  expect(await record.isVisible()).toBe(true);
+  for (const [name, value] of [["실시 시작일", "2026-12-02"], ["실시 끝날", "2026-12-05"], ["평가 담당자", "평가담당갑"]]) {
+    const input = record.getByLabel(name);
+    expect(await input.inputValue()).toBe(value);
+    expect(await input.isEditable()).toBe(false);
+  }
+  const decisions = page.getByTestId("risk-decision");
+  expect(await decisions.innerText()).toMatch(/수정 채택.*2026-12-03.*교체 결정.*확인자을.*합성 근거/);
+  expect(await decisions.locator("input,select,button").count()).toBe(0);
+  expect(await record.locator("button").count()).toBe(0);
+}, 30000);
+
+it.each([true, false])("C4 expands saved cycles only when present (%s)", async fix => {
+  await open({ fix, start: true });
+  const picker = page.getByTestId("cycle-select");
+  await picker.waitFor({ state: "attached" });
+  if (fix) await picker.locator("option[value=draft]").waitFor({ state: "attached" });
+  expect(await picker.isVisible()).toBe(fix);
+});
+
+it.each([false, true])("13 keeps a separate upload except for explicit carry (%s)", async carried => {
+  await open({ fix: true, carried });
+  const requests: string[] = [];
+  await page.route("**/ledger/{cycles,uploads}", route => {
+    requests.push(route.request().url().split("/").at(-1)!);
+    return route.fulfill({ status: 503, json: { message: "stop at first write" } });
+  });
+  await navigate(/^시작하기/);
+  await page.getByText("쓰던 서식이 있어요", { exact: true }).click();
+  await page.getByTestId("start-upload").setInputFiles({ name: "test.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("xlsx") });
+  await expect.poll(() => requests.length).toBe(1);
+  expect(requests).toEqual([carried ? "uploads" : "cycles"]);
+}, 30000);
+
+it.each([0, 1])("N1 checks 50 MiB plus %i bytes before cycle creation", async extra => {
+  await open({ start: true });
+  const writes: string[] = [];
+  await page.route("**/ledger/cycles", route => {
+    writes.push(route.request().method());
+    return route.fulfill({ status: 500, json: {} });
+  });
+  await page.getByText("쓰던 서식이 있어요", { exact: true }).click();
+  await page.getByTestId("start-upload").evaluate((input, size) => {
+    const file = new File(["abc"], "big.xlsx");
+    Object.defineProperty(file, "size", { value: size });
+    Object.defineProperty(input, "files", { value: [file] });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }, 50 * 1024 * 1024 + extra);
+  await page.getByRole("status").filter({ hasText: /50MB|서식을 읽지 못했습니다/ }).first().waitFor();
+  expect(writes).toEqual(extra ? [] : ["POST"]);
+  if (extra) expect(await page.getByRole("status").filter({ hasText: /50MB/ }).count()).toBe(1);
+}, 30000);
+
+it("C2 guards a row save before the next render", async () => {
+  const { writes } = await open({ fix: true });
+  const editor = page.locator("#risk-edit-existing");
+  await editor.locator("summary").first().click();
+  await editor.getByRole("textbox", { name: /담당자/ }).fill("합성 담당");
+  await editor.getByRole("button", { name: /저장$/ }).evaluate(el => { (el as HTMLElement).click(); (el as HTMLElement).click(); });
+  await page.getByText(/위험성을 저장했습니다/).waitFor();
+  expect(writes).toHaveLength(1);
+}, 30000);
+
+it("C3 shows the saved company after resuming an incomplete setup", async () => {
+  await open({ start: true, partial: true });
+  const name = page.locator("input[name=companyName]");
+  expect(await name.inputValue()).toBe("기존회사");
+  await page.locator("input[name=siteName]").fill("현장");
+  await name.evaluate(input => (input as HTMLInputElement).form?.requestSubmit());
+  await page.getByTestId("risk-start").waitFor();
+  expect(await page.getByText(/기존회사/).filter({ visible: true }).count()).toBeGreaterThan(0);
+}, 30000);
+
+it("C2 ignores same-tick confirmation clicks", async () => {
+  await open({ fix: true });
+  let calls = 0;
+  await page.route("**/ledger/confirm", route => {
+    calls++;
+    return route.fulfill({ json: { cycle: { id: "draft", status: "confirmed" }, issued: 1 } });
+  });
+  await navigate(/^확정·내려받기/);
+  if (!await page.getByLabel(/완료일/).isVisible()) await page.locator("summary").filter({ hasText: /^평가 확정/ }).click();
+  await page.getByLabel(/수립 완료일/).fill("2026-12-21");
+  await page.getByLabel("확정한 사람").fill("확인자");
+  await button("평가 확정하기").evaluate(el => { (el as HTMLElement).click(); (el as HTMLElement).click(); });
+  await page.getByText("평가를 확정했어요.").waitFor();
+  expect(calls).toBe(1);
+}, 30000);
+
+it("11 invalidates the old workbook after adding and deleting participation", async () => {
+  await open({ fix: true });
+  let recorded = false;
+  await page.route("**/ledger/standard-exports", route => route.fulfill({ json: { artifact: { edition: "기본" },
+    download: { url: "http://127.0.0.1/test.xlsx", expiresInSeconds: 600 } } }));
+  await page.route("**/test.xlsx", route => route.fulfill({ headers: { "Content-Disposition": "attachment; filename=test.xlsx" }, body: "fixture" }));
+  await page.route("**/ledger/participation**", route => {
+    recorded = route.request().method() === "POST";
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/ledger/records?*", route => route.fulfill({ json: {
+    participation: recorded ? [{ id: "p", stage: "risk_determination", method: "interview", participant_roles: "반장", held_at: "2026-12-21", participant_count: 1 }] : [], sharing: [], tbmCards: []
+  } }));
+  await navigate(/^확정·내려받기/);
+  const retry = page.getByRole("link", { name: "엑셀 다시 받기" });
+  const download = async () => {
+    await Promise.all([page.waitForEvent("download"), button("엑셀 받기").click()]);
+    await retry.waitFor();
+  };
+  await download();
+  await page.getByText("근로자 참여 기록하기", { exact: true }).click();
+  await page.getByRole("spinbutton", { name: "참석 인원", exact: true }).fill("1");
+  await button("참여 기록 추가").click();
+  await button("지우기").waitFor();
+  expect.soft(await retry.count()).toBe(0);
+  await download();
+  await button("지우기").click();
+  await button("지우기 확인").click();
+  await expect.poll(() => recorded).toBe(false);
+  await page.getByText("처리하고 있어요…").waitFor({ state: "hidden" });
+  expect(await retry.count()).toBe(0);
+
+  const methods: string[] = [];
+  await page.route("**/ledger/sharing", route => {
+    methods.push(route.request().postDataJSON().method);
+    return route.fulfill({ json: { ok: true } });
+  });
+  for (const education of [false, true]) {
+    await download();
+    await page.getByText(education ? "교육 기록하기" : "결과 공유 기록하기", { exact: true }).click();
+    const save = button(education ? "교육 기록 저장" : "공유 기록 저장");
+    const form = page.locator("form").filter({ has: save });
+    await form.getByLabel(education ? "교육한 시점" : "공유 시점").selectOption("before");
+    if (education) await form.getByLabel("교육자 역할").fill("반장");
+    await form.getByLabel("대상(직무·부서)").fill("생산팀");
+    await form.getByLabel("대상 인원").fill("3");
+    await save.click();
+    await expect.poll(() => retry.count()).toBe(0);
+  }
+  expect(methods).toEqual(["posting", "safety_education"]);
+}, 45000);
+
+it("14 retries the only failed photo without completing an empty cycle", async () => {
+  const { writes } = await open({ face: true, failFirst: true });
+  let creates = 0;
+  await page.route("**/ledger/first-time", route => {
+    creates++;
+    return route.fulfill({ json: { cycleId: "one", cycleLabel: "사진 회차", rowCount: 0, needsCheck: 0, excluded: 7 } });
+  });
+  await choose();
+  const remove = card().getByRole("button", { name: "빼기", exact: true });
+  await remove.nth(2).click();
+  await remove.nth(1).click();
+  await button("모두 빼기").last().click();
+  await page.getByText("남긴 위험 1개", { exact: true }).waitFor();
+  await button("평가표 만들기").click();
+  await page.getByText(/사진에서 찾은 위험 1개를 넣지 못했어요/).waitFor();
+  expect(await page.getByTestId("first-time-done").count()).toBe(0);
+  await button("평가표 만들기").click();
+  await page.getByTestId("first-time-done").getByText(/위험 1개/).waitFor();
+  expect(creates).toBe(1);
+  expect(writes).toHaveLength(2);
+  expect(writes[1]).toEqual(writes[0]);
+  expect(writes[1]).toMatchObject({ cycleId: "one" });
+}, 35000);

@@ -696,6 +696,12 @@ export async function runInputHazardPhotoAnalysis<TCandidate extends HazardPhoto
         setMessage(parsed.message);
         return;
       }
+      if (response.status === 429 || (response.status === 503 && code === "PHOTO_ANALYSIS_CONCURRENCY_LIMIT")) {
+        const message = "지금 이용자가 많아요. 잠시 뒤 다시 시도해 주세요.";
+        setAnalysis({ ...createEmptyInputHazardPhotoAnalysis<TCandidate>(), status: "failed", limitReached: true, message });
+        setMessage(message);
+        return;
+      }
       throw new Error(readApiMessage(parsed, `사진 분석 요청 실패: HTTP ${response.status}`));
     }
 

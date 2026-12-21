@@ -219,10 +219,12 @@ it("reports partial creation and mismatched concurrent requests, and enforces th
   const svc = createLedgerService({ store: ledger.store, files: mem.store, runJob: fakeWorker(mem, []), scopeReader: ledger.reader, workspace, newId: randomUUID });
   workspace.createSite.mockRejectedValueOnce(new Error("offline"));
   await expect(svc.startWorkspace(id, "First", "본사")).rejects.toThrow("offline");
-  await expect(svc.startWorkspace(id, "Second", "본사")).rejects.toMatchObject({ code: "WORKSPACE_CHANGED" });
   expect(sites).toHaveLength(0);
   await expect(svc.startWorkspace(id, "First", "가".repeat(61))).rejects.toMatchObject({ code: "BAD_INPUT" });
-  await svc.startWorkspace(id, "First", "가".repeat(60));
+  const resumed = await svc.startWorkspace(id, "Second", "가".repeat(60));
+  expect(resumed.organizations).toEqual([{ id: orgs[0].id, name: "First", sites: [{ id: sites[0].id, name: "가".repeat(60) }] }]);
+  expect(sites[0].organization_id).toBe(orgs[0].id);
+  await expect(svc.startWorkspace(id, "Second", "가".repeat(60))).rejects.toMatchObject({ code: "WORKSPACE_CHANGED" });
   await expect(svc.startWorkspace(id, "First", "공장")).rejects.toMatchObject({ code: "WORKSPACE_CHANGED" });
   expect(sites).toHaveLength(1);
 });

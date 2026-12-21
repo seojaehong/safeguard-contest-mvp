@@ -17,3 +17,8 @@ describe("내 계정 로그인 방법", () => {
     expect(signInMethod({ app_metadata: {}, identities: undefined })).toBe("확인할 수 없어요");
   });
 });
+
+it("N3 labels custom:naver for both latest login and provider fallback", () => {
+  expect(signInMethod({ app_metadata: { provider: "custom:naver" }, identities: [] })).toBe("네이버");
+  expect(signInMethod({ app_metadata: { provider: "email" }, identities: [identity("custom:naver", "2026-12-21")] })).toBe("네이버");
+});

@@ -17,7 +17,7 @@ import styles from "./RiskLedgerWorkspace.module.css";
 import f from "./RiskFirstTimeFlow.module.css";
 
 type Scope = { organizationId: string; siteId: string };
-type Api = <T>(method: string, path: string, body?: unknown) => Promise<T>;
+type Api = <T>(method: string, path: string, body?: unknown, requestId?: string) => Promise<T>;
 type Workplace = { name: string; address: string; headcount: number | null; band: "under5" | "5to49" | "50plus" | "unknown"; restaurant: boolean; industry: string | null; industryCode?: string | null; ksicCode?: string | null };
 type Selection = { business: string | null; jobs: string[]; customJob?: string; customOnly?: true };
 type Step = "biz" | "business" | "jobs" | "similar" | "proposal" | "presence" | "resumeError";
@@ -154,8 +154,13 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
   const [kind, setKind] = useState<"regular" | "ad_hoc">("regular");
   const [working, setWorking] = useState<"loading" | "creating" | null>(null);
   const disabled = busy || working !== null;
+  const workingRef = useRef(false);
+  type Created = { cycleId: string; cycleLabel: string; rowCount: number; needsCheck: number; excluded: number; unreviewedCount?: number };
+  const submission = useRef<{ key: string; requestId: string; created?: Created; saved: Set<string> } | null>(null);
 
   async function guarded(fn: () => Promise<void>, onError: (message: string, error: unknown) => void = setNote, activity: "loading" | "creating" = "loading") {
+    if (workingRef.current) return;
+    workingRef.current = true;
     setWorking(activity);
     setNote(null);
     setLookupNote(null);
@@ -164,6 +169,7 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
     } catch (error) {
       onError((error as Error)?.message || "처리하지 못했어요. 다시 해 주세요.", error);
     } finally {
+      workingRef.current = false;
       setWorking(null);
     }
   }
@@ -318,24 +324,36 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
         setDraftRows(draft.rows);
         return;
       }
-      const res = await api<{ cycleId: string; cycleLabel: string; rowCount: number; needsCheck: number; excluded: number; unreviewedCount?: number }>("POST", "first-time", {
+      const body = {
         ...scope,
         answers: finalAnswers,
         ...(keptPhotos.some(canAcceptHazardPhotoCandidate) ? { hasPhotoCandidates: true } : {}),
         ...(earlier ? { assessmentType: kind } : {})
-      });
-      const { saved, failed } = await addPhotoCandidates(keptPhotos, async hazard => {
+      };
+      const key = JSON.stringify(body);
+      if (submission.current?.key !== key) submission.current = { key, requestId: crypto.randomUUID(), saved: new Set() };
+      const pending = submission.current;
+      const res = pending.created ??= await api<Created>("POST", "first-time", body, pending.requestId);
+      const remaining = keptPhotos.filter(candidate => !pending.saved.has(photoKey(candidate)));
+      const { saved, failed } = await addPhotoCandidates(remaining, async (hazard, candidateKey) => {
         await api("POST", "assessments", { ...scope, cycleId: res.cycleId, fields: { hazard, identificationMethod: "사진 분석 후보" } });
+        pending.saved.add(candidateKey);
         onPhotoAdd?.(res.cycleId);
         return true;
       });
-      const skipped = keptPhotos.length - saved - failed;
+      const skipped = remaining.length - saved - failed;
       const photoNotice = [
         failed ? `사진에서 찾은 위험 ${failed}개를 넣지 못했어요.` : "",
         skipped ? `근거가 확인되지 않은 위험 ${skipped}개는 제외했어요.` : ""
       ].filter(Boolean).join(" ");
+      const rowCount = res.rowCount + pending.saved.size;
+      // 넣은 위험이 하나라도 있으면 만든 초안을 연다. 여기서 멈추면 빠져나갈 길이 없고 회차가 하나 더 생긴다.
+      if (!rowCount) {
+        setNote(photoNotice + " 다시 시도해 주세요.");
+        return;
+      }
+      submission.current = null;
       photo.reset();
-      const rowCount = res.rowCount + saved;
       const check = res.needsCheck ? ` · 현장에서 확인할 위험 ${res.needsCheck}개` : "";
       setDone({ ...res, rowCount, photoNotice, summary: `「${res.cycleLabel}」 초안을 만들었어요 — 위험 ${rowCount}개${check}.${photoNotice ? " " + photoNotice : ""}` });
     }, setNote, "creating");
