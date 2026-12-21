@@ -79,6 +79,23 @@ describe("로그인 방법 선택", { timeout: 60_000 }, () => {
     expect(await page.getByText("최근 사용").count()).toBe(0);
   }, 30_000);
 
+  it("네이버 버튼은 검수용 주소로 들어온 때만 보이고 custom:naver 로 시작한다", async () => {
+    const naver = page.getByRole("button", { name: "네이버로 계속하기", exact: true });
+    expect(await naver.count()).toBe(0);
+    await page.goto(origin + "/login?naver=1");
+    await page.getByRole("heading", { name: "SafeClaw 시작하기" }).waitFor();
+    expect(await naver.count()).toBe(0);
+
+    await page.goto(origin + "/login?naver=review");
+    await naver.waitFor();
+    expect(await page.locator(".safeclaw-login-social button").allInnerTexts())
+      .toEqual(["카카오로 계속하기", "네이버로 계속하기", "구글로 계속하기"]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const request = page.waitForRequest(req => new URL(req.url()).pathname === "/auth/v1/authorize");
+    await naver.click();
+    expect(new URL((await request).url()).searchParams.get("provider")).toBe("custom:naver");
+  });
+
   async function startLogin([method, label]: readonly [LoginMethod, string]) {
     await page.getByLabel("이메일", { exact: true }).fill(email);
     const request = page.waitForRequest(req => new URL(req.url()).pathname ===
