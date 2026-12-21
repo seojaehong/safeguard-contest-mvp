@@ -161,6 +161,7 @@ export type AssessmentRow = {
   residual_raw: Json | null;
   /** 015 — 이 행을 가져온 전 확정 회차의 평가 행 */
   carried_from_assessment_id?: string | null;
+  created_at?: string;
 };
 
 export type ActionEventRow = {

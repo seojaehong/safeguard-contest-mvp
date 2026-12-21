@@ -236,14 +236,20 @@ describe("대책 칸 맞춤", () => {
     expect(measures({ controlMeasure: text, measureLines: true })[0]).toContain("(외 3가지)");
   });
   it("사람이 고치지 않은 제안 행만 줄일 수 있다고 표시한다", () => {
-    const of = (origin: unknown) => ledgerRowToV0Row({ id: randomUUID(), method: "frequency_severity", acceptable: "unknown", raw_values: { origin } } as never, { hazard: "합성 위험", controlMeasure: text }, null).measureLines;
-    expect(of({ kind: "first_time" })).toBe(true);
-    expect(of({ kind: "first_time", measureEdited: true })).toBeUndefined();
-    expect(of(undefined)).toBeUndefined();
+    const of = (origin: unknown, created_at?: string) => ledgerRowToV0Row({ id: randomUUID(), created_at, method: "frequency_severity", acceptable: "unknown", raw_values: { origin } } as never, { hazard: "합성 위험", controlMeasure: text }, null).measureLines;
+    const after = "2026-12-21T13:00:00+00:00";
+    expect(of({ kind: "first_time" }, after)).toBe(true);
+    // 배포 전에 만든 행과 시각을 모르는 행은 고쳤는지 알 수 없다
+    expect(of({ kind: "first_time" }, "2026-12-21T12:59:59+00:00")).toBeUndefined();
+    expect(of({ kind: "first_time" })).toBeUndefined();
+    expect(of({ kind: "first_time", measureEdited: true }, after)).toBeUndefined();
+    expect(of(undefined, after)).toBeUndefined();
   });
   it("줄여도 칸이 줄지 않으면 원문을 둔다", () => {
     const same = `${"가".repeat(66)}\n나`;
     expect(fitMeasure(same, TBM_MEASURE_FIT)).toBe(same);
+    const short = "전원 차단\n잠금 조치\n표지 부착\n환기";
+    expect(fitMeasure(short, { width: 18, lines: 3 })).toBe("전원 차단\n잠금 조치 (외 2가지)");
   });
   it("칸에 들어가면 그대로 두고, 길어도 첫 대책은 자르지 않는다", () => {
     expect(fitMeasure("대차를 쓴다.\n함께 든다.", TBM_MEASURE_FIT)).toBe("대차를 쓴다.\n함께 든다.");

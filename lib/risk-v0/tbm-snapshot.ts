@@ -56,12 +56,15 @@ export function fitMeasure(text: string, fit: MeasureFit, title = ""): string {
   const height = (rows: string[]) => rows.reduce((sum, line) => sum + Math.ceil(line.length / fit.width), 0);
   const items = text.split("\n");
   const total = height(items);
+  const bytes = (value: string) => new TextEncoder().encode(value).length;
   if (total <= limit) return text;
   for (let count = Math.min(items.length - 1, limit); count > 0; count--) {
     const kept = items.slice(0, count);
     kept[count - 1] += ` (외 ${items.length - count}가지)`;
     const size = height(kept);
-    if (size <= limit || (count === 1 && size < total)) return kept.join("\n");
+    const out = kept.join("\n");
+    // 짧은 대책을 표시로 바꾸면 도리어 길어질 수 있다 — 검토안의 전체 용량 제한을 넘기지 않게 짧아질 때만 쓴다
+    if ((size <= limit || (count === 1 && size < total)) && bytes(out) < bytes(text)) return out;
   }
   return text;
 }

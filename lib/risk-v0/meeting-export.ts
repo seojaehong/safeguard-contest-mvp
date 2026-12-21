@@ -18,6 +18,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** 이때부터 만든 행만 대책을 고쳤는지 기록이 남는다(PR #251 배포 뒤). 그 전 행은 고쳤는지 알 수 없어 줄이지 않는다 */
+const MEASURE_EDIT_TRACKED_FROM = Date.parse("2026-12-21T22:00:00+09:00");
+
 /** 원장 행 → RiskV0Row. fields = fieldsOf(row)(전용 칸 + raw_values.extra), scaleKey = 그 행 척도의 scale_key */
 export function ledgerRowToV0Row(row: AssessmentRow, fields: Partial<Record<LedgerField, string>>, scaleKey: string | null): RiskV0Row {
   const raw = isRecord(row.raw_values) ? row.raw_values : {};
@@ -51,7 +54,7 @@ export function ledgerRowToV0Row(row: AssessmentRow, fields: Partial<Record<Ledg
     verificationDate: f("verificationDate"),
     workerRepConfirmed: null
   };
-  if (isRecord(raw.origin) && raw.origin.kind === "first_time" && !raw.origin.measureEdited) out.measureLines = true;
+  if (isRecord(raw.origin) && raw.origin.kind === "first_time" && !raw.origin.measureEdited && Date.parse(row.created_at ?? "") >= MEASURE_EDIT_TRACKED_FROM) out.measureLines = true;
   // 덱에 찍히는 표시 번호 — uuid 앞 8자리(회차가 바뀌어도 같은 위험요인이면 같다). 짝짓기는 같은 규칙으로 줄인 값끼리 한다
   if (row.hazard_id) out.hazardId = shortId(row.hazard_id);
   // 초안 행은 위험요인 id 가 없다 — 원본 앵커로 가린다. 사람이 더한 행(앵커 없음)은 원장 행 id 를 줄여 쓴다
