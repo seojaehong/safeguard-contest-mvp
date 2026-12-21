@@ -96,6 +96,27 @@ describe("로그인 방법 선택", { timeout: 60_000 }, () => {
     expect(new URL((await request).url()).searchParams.get("provider")).toBe("custom:naver");
   });
 
+  it("Claude 버튼은 검수용 주소로 들어온 때만 보이고 custom:claude 로 시작한다", async () => {
+    await page.goto(origin + "/login");
+    await page.getByRole("heading", { name: "SafeClaw 시작하기" }).waitFor();
+    const claude = page.getByRole("button", { name: "Continue with Claude", exact: true });
+    expect(await claude.count()).toBe(0);
+    await page.goto(origin + "/login?claude=1");
+    await page.getByRole("heading", { name: "SafeClaw 시작하기" }).waitFor();
+    expect(await claude.count()).toBe(0);
+
+    await page.goto(origin + "/login?claude=review");
+    await claude.waitFor();
+    expect(await page.locator(".safeclaw-login-social button").allInnerTexts())
+      .toEqual(["카카오로 계속하기", "구글로 계속하기", "Continue with Claude"]);
+    expect(await claude.locator("svg").getAttribute("aria-hidden")).toBe("true");
+    expect(await claude.evaluate(el => getComputedStyle(el).backgroundColor)).toBe("rgb(255, 255, 255)");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const request = page.waitForRequest(req => new URL(req.url()).pathname === "/auth/v1/authorize");
+    await claude.click();
+    expect(new URL((await request).url()).searchParams.get("provider")).toBe("custom:claude");
+  });
+
   async function startLogin([method, label]: readonly [LoginMethod, string]) {
     await page.getByLabel("이메일", { exact: true }).fill(email);
     const request = page.waitForRequest(req => new URL(req.url()).pathname ===
