@@ -61,6 +61,12 @@ export function normalizeEmailCode(raw: string): string {
   return raw.replace(/\D/gu, "").slice(0, EMAIL_CODE_LENGTH);
 }
 
+// 네이버 회원은 확인된 이메일이 없어 이름으로 계정을 알린다
+function accountName(session: Session): string {
+  const name: unknown = session.user.user_metadata?.name;
+  return typeof name === "string" ? name.trim() : "";
+}
+
 export function AdminLoginPanel() {
   const client = getBrowserSupabaseClient();
   const [email, setEmail] = useState("");
@@ -199,7 +205,7 @@ export function AdminLoginPanel() {
           <dl>
             <div>
               <dt>지금 계정</dt>
-              <dd>{session.user.email || "이메일 확인 필요"}</dd>
+              <dd>{session.user.email || accountName(session) || "내 계정"}</dd>
             </div>
           </dl>
           <p>{message}</p>
