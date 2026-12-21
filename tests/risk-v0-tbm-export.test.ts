@@ -6,10 +6,11 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
+import { ledgerRowToV0Row } from "@/lib/risk-v0/meeting-export";
 import { createLedgerService } from "@/lib/risk-v0/ledger-service";
 import type { OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
 import type { RiskV0Row } from "@/lib/risk-v0/row";
-import { buildTbmSnapshot } from "@/lib/risk-v0/tbm-snapshot";
+import { buildTbmSnapshot, EDUCATION_MEASURE_FIT, fitMeasure, TBM_MEASURE_FIT } from "@/lib/risk-v0/tbm-snapshot";
 import { fakeWorker, memoryLedger } from "./helpers/risk-ledger-fakes";
 
 const USER_A = "00000000-0000-4000-8000-0000000000aa";
@@ -218,4 +219,42 @@ it("keeps the printed hazard text and disables a changed assessment in an issued
   expect(html).toMatch(/<option[^>]*disabled[^>]*>하역 — 발행 당시 위험/u);
   expect(html).not.toContain("수정된 위험");
   expect(html).toContain("새 카드를 받아 주세요");
+});
+
+describe("대책 칸 맞춤", () => {
+  const text = "구내 제한속도를 정해 표지로 알리고 과속을 수시로 단속\n짐은 바닥 가까이 내린 상태로만 주행하도록 운전 수칙에 명시\n운전석을 떠날 때는 포크를 바닥에 내리고 시동키를 뽑음\n운전자는 좌석 안전띠를 매고 운전";
+  it("칸을 넘는 대책은 빼고 뺀 수를 적는다", () => {
+    expect(fitMeasure(text, TBM_MEASURE_FIT)).toBe("구내 제한속도를 정해 표지로 알리고 과속을 수시로 단속 (외 3가지)");
+    const four = "대차를 쓴다.\n함께 든다.\n쉰다.\n알린다.";
+    expect(fitMeasure(four, TBM_MEASURE_FIT)).toBe("대차를 쓴다.\n함께 든다. (외 2가지)");
+    expect(fitMeasure(four, TBM_MEASURE_FIT, "가".repeat(47))).toBe("대차를 쓴다. (외 3가지)");
+  });
+  it("사람이 쓴 대책과 기존 안전조치는 TBM 카드에서도 줄이지 않는다", () => {
+    const measures = (over: Partial<RiskV0Row>) => buildTbmSnapshot({ ...HEAD, rows: [row({ hazardId: "h1", hazard: "합성 위험", ...over })], prevRows: [], measureFit: TBM_MEASURE_FIT }).tasks[0].hazards[0].measures;
+    expect(measures({ controlMeasure: text })).toEqual([text]);
+    expect(measures({ controlMeasure: "", currentControls: text, measureLines: true })).toEqual([text]);
+    expect(measures({ controlMeasure: text, measureLines: true })[0]).toContain("(외 3가지)");
+  });
+  it("사람이 고치지 않은 제안 행만 줄일 수 있다고 표시한다", () => {
+    const of = (origin: unknown, created_at?: string) => ledgerRowToV0Row({ id: randomUUID(), created_at, method: "frequency_severity", acceptable: "unknown", raw_values: { origin } } as never, { hazard: "합성 위험", controlMeasure: text }, null).measureLines;
+    const after = "2026-12-21T13:00:00+00:00";
+    expect(of({ kind: "first_time" }, after)).toBe(true);
+    // 배포 전에 만든 행과 시각을 모르는 행은 고쳤는지 알 수 없다
+    expect(of({ kind: "first_time" }, "2026-12-21T12:59:59+00:00")).toBeUndefined();
+    expect(of({ kind: "first_time" })).toBeUndefined();
+    expect(of({ kind: "first_time", measureEdited: true }, after)).toBeUndefined();
+    expect(of(undefined, after)).toBeUndefined();
+  });
+  it("줄여도 칸이 줄지 않으면 원문을 둔다", () => {
+    const same = `${"가".repeat(66)}\n나`;
+    expect(fitMeasure(same, TBM_MEASURE_FIT)).toBe(same);
+    const short = "전원 차단\n잠금 조치\n표지 부착\n환기";
+    expect(fitMeasure(short, { width: 18, lines: 3 })).toBe("전원 차단\n잠금 조치 (외 2가지)");
+  });
+  it("칸에 들어가면 그대로 두고, 길어도 첫 대책은 자르지 않는다", () => {
+    expect(fitMeasure("대차를 쓴다.\n함께 든다.", TBM_MEASURE_FIT)).toBe("대차를 쓴다.\n함께 든다.");
+    const long = "가".repeat(200);
+    expect(fitMeasure(long, EDUCATION_MEASURE_FIT)).toBe(long);
+    expect(fitMeasure("", TBM_MEASURE_FIT)).toBe("");
+  });
 });

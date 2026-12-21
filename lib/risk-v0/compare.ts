@@ -32,10 +32,10 @@ function sameValue(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** 원문 위치(sourceAnchor)만 빼고 모든 칸을 본다 — 행이 다른 칸으로 옮겨져도 changed 가 아니다. */
+/** 원문 위치(sourceAnchor)와 덱 표시용 measureLines 만 빼고 모든 칸을 본다 — 행이 다른 칸으로 옮겨져도 changed 가 아니다. */
 function differs(prev: RiskV0Row, next: RiskV0Row): boolean {
-  const { sourceAnchor: _a, ...prevRest } = prev;
-  const { sourceAnchor: _b, ...nextRest } = next;
+  const { sourceAnchor: _a, measureLines: _c, ...prevRest } = prev;
+  const { sourceAnchor: _b, measureLines: _d, ...nextRest } = next;
   const keys = new Set([...Object.keys(prevRest), ...Object.keys(nextRest)]);
   for (const key of keys) {
     if (!sameValue((prevRest as Record<string, unknown>)[key], (nextRest as Record<string, unknown>)[key])) return true;

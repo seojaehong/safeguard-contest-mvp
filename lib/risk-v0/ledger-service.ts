@@ -55,7 +55,7 @@ import { decideSheets, proposeFromExtract, type SheetDecision, type SheetProposa
 import { planWriteback, writebackIntendedCells, type WritebackRow } from "@/lib/risk-v0/writeback";
 import { ledgerRowToV0Row, meetingHead } from "@/lib/risk-v0/meeting-export";
 import { buildMeetingSnapshot } from "@/lib/risk-v0/meeting-snapshot";
-import { buildTbmSnapshot, tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
+import { EDUCATION_MEASURE_FIT, TBM_MEASURE_FIT, buildTbmSnapshot, tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
 import { RISK_V0_ACCEPTABLE, rowKey } from "@/lib/risk-v0/row";
 import { SCALE_IDS, isScaleId } from "@/lib/risk-v0/scale-registry";
 import { boundaryGrades, type GradeManagement, type ScaleBoundary, applyRiskInput, BUILTIN_SPECS, shapeOf, specFromRow, validateCustomScale, viewOf, type CustomScaleInput, type ScaleSpec, type ScaleView } from "@/lib/risk-v0/scale-spec";
@@ -1250,7 +1250,9 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         // 허용 여부는 사람이 정한다(척도 값에서 추론하지 않는다 — FR-06)
         if (input.acceptable !== undefined && !ACCEPTABLE.includes(input.acceptable as AssessmentRow["acceptable"])) throw new LedgerServiceError(400, "BAD_INPUT", "허용 여부는 acceptable·unacceptable·conditional·unknown");
         const ops = opsInput(input.ops, rawValuesOf(row).ops);
-        const patch = { ...assessmentColumns(fields, scale, rawValuesOf(row).cells ?? {}, ops, rawValuesOf(row).origin), ...(input.acceptable !== undefined ? { acceptable: input.acceptable as AssessmentRow["acceptable"] } : {}) };
+        const origin = rawValuesOf(row).origin;
+        const measureEdited = (fields.controlMeasure ?? "") !== (fieldsOf(row).controlMeasure ?? "");
+        const patch = { ...assessmentColumns(fields, scale, rawValuesOf(row).cells ?? {}, ops, origin && measureEdited ? { ...origin, measureEdited: true } : origin), ...(input.acceptable !== undefined ? { acceptable: input.acceptable as AssessmentRow["acceptable"] } : {}) };
         const firstTimeResult = rawValuesOf(row).firstTimeResult;
         if (firstTimeResult) patch.raw_values = { ...patch.raw_values as RawValues, firstTimeResult } as unknown as Json;
         const updated = await store.updateAssessment(scope, row.id, patch as Partial<AssessmentRow>, row.updated_at).catch((error) => {
@@ -1779,7 +1781,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         if (riskByKey.has(rowKey(row))) row.hazardId = rows[index].id;
         riskByKey.set(rowKey(row), { id: rows[index].id, task: tbmTaskLabel(row.process, row.task) || "작업 미기재", hazard: row.hazard.trim() });
       });
-      const snapshot = buildTbmSnapshot({ site, workDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: cardRows, prevRows: toV0(prevRows, prevScales) });
+      const snapshot = buildTbmSnapshot({ site, workDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: cardRows, prevRows: toV0(prevRows, prevScales), measureFit: TBM_MEASURE_FIT });
       if (!snapshot.tasks.length) throw new LedgerServiceError(422, "NO_ROWS", "위험요인이 적힌 평가 행이 없는 회차는 TBM 카드를 만들지 않는다");
 
       const artifactId = deps.newId();
@@ -1846,7 +1848,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       };
       const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
       const head = meetingHead(cycle, "pre", site);
-      const grouped = buildTbmSnapshot({ site, workDate: educationDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales) });
+      const grouped = buildTbmSnapshot({ site, workDate: educationDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales), measureFit: EDUCATION_MEASURE_FIT });
       const hazards = grouped.tasks.flatMap((t) => t.hazards);
       if (!hazards.length) throw new LedgerServiceError(422, "NO_ROWS", "위험요인이 적힌 평가 행이 없는 회차는 교안을 만들지 않는다");
       const snapshot = { site, basisDate: head.basisDate, educationDate, course, cycle: cycle.cycle_label, hazards };

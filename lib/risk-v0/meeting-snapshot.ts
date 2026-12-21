@@ -14,6 +14,7 @@ import type {
 } from "@/lib/risk-v0/office-contract";
 import { anchorText, rowKey, type RiskV0Acceptable, type RiskV0Row } from "@/lib/risk-v0/row";
 import { getScale, gradeOf } from "@/lib/risk-v0/scale-registry";
+import { fitMeasure, type MeasureFit } from "@/lib/risk-v0/tbm-snapshot";
 
 /** 한 revision 에 척도가 둘 이상일 때의 표식. 등록부 6개에 없는 값이라 엔진이 어떤 prior 와도 수치 비교하지 않는다. */
 export const MIXED_SCALE_ID = "mixed";
@@ -107,6 +108,13 @@ function toHazard(row: RiskV0Row, kind: string): HazardItem {
   if (measures) item.measures = measures;
   if (row.identificationMethod.trim()) item.sourceType = row.identificationMethod;
   return item;
+}
+
+/** 회의 덱 표의 대책 칸 크기 — 넘으면 표가 길어져 아래 행이 장 밖으로 밀린다. 전체 대책은 엑셀 평가표에 있다. */
+const MEETING_MEASURE_FIT: MeasureFit = { width: 18, lines: 3 };
+
+function fitRows(rows: readonly RiskV0Row[]): RiskV0Row[] {
+  return rows.map(row => row.measureLines ? { ...row, controlMeasure: fitMeasure(row.controlMeasure, MEETING_MEASURE_FIT) } : row);
 }
 
 const PRE_CELL_CHARS = 200;
@@ -224,6 +232,9 @@ export function buildMeetingSnapshot(input: MeetingSnapshotInput): MeetingSnapsh
   assertUniqueIds(prevRows, "전 회차");
 
   const kindById = new Map(compareRevisions(prevRows, input.rows).map((item) => [item.key, item.kind]));
+  // 비교는 원문으로 끝냈다. 덱에 싣는 대책만 칸에 맞춘다(회의 전 200자·전체 바이트 제한보다 먼저)
+  const rows = fitRows(input.rows);
+  const shownPrev = fitRows(prevRows);
 
   const snapshot: MeetingSnapshot = {
     kind: input.kind,
@@ -231,19 +242,19 @@ export function buildMeetingSnapshot(input: MeetingSnapshotInput): MeetingSnapsh
     cycle: input.cycle,
     basisDate: input.basisDate,
     status: input.status.label === "확정" ? { label: "확정", version: input.status.version } : { label: "초안" },
-    ...scaleOf(input.rows),
+    ...scaleOf(rows),
     // 표시 번호 = 기본 엑셀 「번호」(같은 listAssessments 순서의 index + 1). 전 회차는 그 회차 엑셀 번호
-    prior: prevRows.map((row, index) => (input.numbered?.prior ? { ...toPrior(row), displayId: String(index + 1) } : toPrior(row))),
-    hazards: input.rows.map((row, index) => (input.numbered?.current ? { ...toHazard(row, kindById.get(rowKey(row)) ?? "new"), displayId: String(index + 1) } : toHazard(row, kindById.get(rowKey(row)) ?? "new"))),
+    prior: shownPrev.map((row, index) => (input.numbered?.prior ? { ...toPrior(row), displayId: String(index + 1) } : toPrior(row))),
+    hazards: rows.map((row, index) => (input.numbered?.current ? { ...toHazard(row, kindById.get(rowKey(row)) ?? "new"), displayId: String(index + 1) } : toHazard(row, kindById.get(rowKey(row)) ?? "new"))),
     photos: [],
     opinions: [],
     questions: [],
-    anchors: collectAnchors([...prevRows, ...input.rows])
+    anchors: collectAnchors([...prevRows, ...rows])
   };
   if (input.meetingDate !== undefined) snapshot.meetingDate = input.meetingDate;
   if (input.revision !== undefined) snapshot.revision = input.revision;
   if (input.author !== undefined) snapshot.author = input.author;
-  if (input.kind === "final") Object.assign(snapshot, finalLists(input.rows));
-  if (input.kind === "pre") snapshot.hazards = withPreFields(snapshot.hazards, input.rows);
+  if (input.kind === "final") Object.assign(snapshot, finalLists(rows));
+  if (input.kind === "pre") snapshot.hazards = withPreFields(snapshot.hazards, rows);
   return snapshot;
 }
