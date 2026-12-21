@@ -628,5 +628,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "네이버 버튼을 검수용 주소(/login?naver=review)에서만 표시 — 일반 로그인 화면 변화 없음. 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-21"
+  },
+  {
+    "sourceIdentity": "3eaf29a91348011a7ff8cda6f903ac39991c160297a9d96e20cabb4b84a4f3a8",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처리방침·약관에 네이버 로그인 문구 추가, 이메일 없는 회원은 이름으로 계정 표시 — 배치 변화 없음. 전체 브라우저 매트릭스는 미갱신",
+    "recordedAt": "2026-12-21"
   }
 ]
