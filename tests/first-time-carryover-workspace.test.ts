@@ -328,7 +328,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     await button("평가표 만들기").click();
     await page.getByRole("button", { name: /^평가표 고치기/ }).click();
     await page.getByText(/「합성 회차」 초안을 만들었어요/).waitFor();
-    expect(state.creates).toEqual([{ organizationId: "org", siteId: "site", answers }]);
+    expect(state.creates).toEqual([{ organizationId: "org", siteId: "site", answers, requestId: expect.any(String) }]);
     await expect.poll(() => state.previews.length).toBe(1);
   });
 

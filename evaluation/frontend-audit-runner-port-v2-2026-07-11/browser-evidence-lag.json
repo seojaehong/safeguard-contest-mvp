@@ -658,5 +658,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "자료 보호 묶음과 비용 방어 묶음 합침 — 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-21"
+  },
+  {
+    "sourceIdentity": "0408f54fdff3dbe726bc27764eec9d9659a9f12533d7ee3e397ff020bf6327bc",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "회차 열기 실패 때 완료 화면 유지 — 전체 브라우저 매트릭스는 미갱신",
+    "recordedAt": "2026-12-21"
   }
 ]

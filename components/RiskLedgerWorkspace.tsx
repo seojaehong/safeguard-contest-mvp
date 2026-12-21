@@ -858,10 +858,9 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
         resetCycle(id);
         await loadCycleRows(id, false);
       } catch (error) {
+        // 완료 화면이 이 오류를 보이고 다시 누를 수 있게 남긴다.
         resetCycle("");
-        setEntryChoice("upload");
-        setMessage({ tone: "error", text: error instanceof Error ? error.message : "요청을 마치지 못했어요." });
-        return;
+        throw error;
       } finally {
         setBusy("");
       }
