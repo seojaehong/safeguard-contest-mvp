@@ -1,5 +1,5 @@
 // TBM 스냅숏 — k-labor pptx.tbm(make_tbm_pptx_bytes)에 넘길 입력만 만든다. 카드(덱)는 엔진이 만든다.
-// 모양 = 엔진 src/lib/office/pptx/tbm.ts 의 TbmSnapshot. 문장은 원장 원문 그대로(지어 쓰지 않음), 실명 칸 없음. 칸을 넘는 대책 줄만 빼고 뺀 수를 적는다.
+// 모양 = 엔진 src/lib/office/pptx/tbm.ts 의 TbmSnapshot. 문장은 원장 원문 그대로(지어 쓰지 않음), 실명 칸 없음. 손대지 않은 제안 대책만 칸에 맞춰 줄이고 뺀 수를 적는다.
 // 고르는 순서(허용 불가 → 조건부 → 신규·변경 …)와 3개 이내 자르기는 엔진이 한다 — 여기서는 작업별로 묶어 다 넘긴다.
 import { compareRevisions } from "@/lib/risk-v0/compare";
 import { rowKey, type RiskV0Row } from "@/lib/risk-v0/row";
@@ -47,44 +47,23 @@ function num(v: unknown): number | undefined {
   return undefined;
 }
 
-const MEASURE_MARK = /^(?:\d{1,2}[.)]|\(\d{1,2}\)|[①-⑳]|[-*•·○●▪■□※])\s*/u;
-const UNFINISHED = /(?:[,:]|및|또는|[면고며서는은을를이가에의로와과때])$/u;
-
-/** 대책을 가지 단위로 묶는다. 번호·글머리표가 있으면 표시 없는 줄은 앞 대책에 붙이고, 없으면 문장이 덜 끝난 줄만 다음 줄과 묶는다. */
-function measureItems(text: string): string[][] {
-  const rows = text.split(/\r?\n/u).map(line => line.trim()).filter(Boolean);
-  const marked = rows.some(line => MEASURE_MARK.test(line));
-  const items: string[][] = [];
-  for (const line of rows) {
-    const last = items.at(-1);
-    if (last && (marked ? !MEASURE_MARK.test(line) : UNFINISHED.test(last[last.length - 1]))) last.push(line);
-    else items.push([line]);
-  }
-  return items;
-}
-
-/** 앞 대책부터 통째로 담고 못 실은 수를 끝에 적는다. 줄여도 칸을 덜 차지하지 않으면 원문 그대로 둔다. */
+/**
+ * 앞 대책부터 통째로 담고 못 실은 수를 끝에 적는다. 한 줄이 한 대책인 제안 문구(row.measureLines)에만 쓴다.
+ * 사람이 쓴 대책은 줄바꿈이 문장 중간일 수 있어 줄이지 않는다. 줄여도 칸이 줄지 않으면 원문 그대로 둔다.
+ */
 export function fitMeasure(text: string, fit: MeasureFit, title = ""): string {
   const limit = fit.longTitle && title.length > fit.longTitle ? fit.lines - 1 : fit.lines;
   const height = (rows: string[]) => rows.reduce((sum, line) => sum + Math.ceil(line.length / fit.width), 0);
-  const items = measureItems(text);
-  const total = items.reduce((sum, item) => sum + height(item), 0);
-  if (total <= limit || items.length < 2) return text;
-  let best = "";
-  let bestHeight = total;
-  let before = 0;
-  for (let count = 1; count < items.length && (count === 1 || before < limit); count++) {
-    const last = [...items[count - 1]];
-    last[last.length - 1] += ` (외 ${items.length - count}가지)`;
-    const size = before + height(last);
-    if (count > 1 && size > limit) break;
-    if (size < total) {
-      best = [...items.slice(0, count - 1).flat(), ...last].join("\n");
-      bestHeight = size;
-    }
-    before += height(items[count - 1]);
+  const items = text.split("\n");
+  const total = height(items);
+  if (total <= limit) return text;
+  for (let count = Math.min(items.length - 1, limit); count > 0; count--) {
+    const kept = items.slice(0, count);
+    kept[count - 1] += ` (외 ${items.length - count}가지)`;
+    const size = height(kept);
+    if (size <= limit || (count === 1 && size < total)) return kept.join("\n");
   }
-  return bestHeight < total ? best : text;
+  return text;
 }
 
 export function tbmTaskLabel(...parts: string[]): string {
@@ -110,7 +89,7 @@ export function buildTbmSnapshot(input: TbmSnapshotInput): TbmSnapshot {
     const kind = kindByKey?.get(id);
     const frequency = num(row.raw?.likelihood);
     const severity = num(row.raw?.severity);
-    const hazard: TbmHazardInput = { id, situation, measures: measure ? [input.measureFit ? fitMeasure(measure, input.measureFit, situation) : measure] : [] };
+    const hazard: TbmHazardInput = { id, situation, measures: measure ? [input.measureFit && row.measureLines && measure === row.controlMeasure ? fitMeasure(measure, input.measureFit, situation) : measure] : [] };
     if (t(row.cause)) hazard.cause = t(row.cause);
     if (t(row.accidentType)) hazard.consequence = t(row.accidentType);
     if (row.acceptable !== "unknown") hazard.acceptability = row.acceptable;

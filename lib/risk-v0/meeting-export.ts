@@ -51,6 +51,7 @@ export function ledgerRowToV0Row(row: AssessmentRow, fields: Partial<Record<Ledg
     verificationDate: f("verificationDate"),
     workerRepConfirmed: null
   };
+  if (isRecord(raw.origin) && raw.origin.kind === "first_time" && !raw.origin.measureEdited) out.measureLines = true;
   // 덱에 찍히는 표시 번호 — uuid 앞 8자리(회차가 바뀌어도 같은 위험요인이면 같다). 짝짓기는 같은 규칙으로 줄인 값끼리 한다
   if (row.hazard_id) out.hazardId = shortId(row.hazard_id);
   // 초안 행은 위험요인 id 가 없다 — 원본 앵커로 가린다. 사람이 더한 행(앵커 없음)은 원장 행 id 를 줄여 쓴다

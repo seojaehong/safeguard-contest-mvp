@@ -46,6 +46,8 @@ export type RiskV0Row = {
   // 식별
   /** 위험요인 고정 id(uuid). 회차 확정 때 원장(ra_hazards)이 발급한다. 초안 행에는 없다. */
   hazardId?: string;
+  /** 대책이 제안 문구 그대로라 한 줄이 한 대책이다 — 덱에서 줄여도 되는 행 */
+  measureLines?: true;
   sourceAnchor?: SourceAnchor;
   controlId?: string;
   // 대상

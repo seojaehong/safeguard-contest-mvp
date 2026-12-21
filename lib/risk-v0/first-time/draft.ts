@@ -35,6 +35,8 @@ export type FirstTimeOrigin = {
   presence: Presence;
   answered: boolean;
   fieldCheck?: true;
+  /** 사람이 대책을 고쳤다 — 한 줄이 한 대책이라는 보장이 없어 덱에서 줄이지 않는다 */
+  measureEdited?: true;
   /** 초안에 넣은 추천값(261201) — 지금 값과 같으면 「추천값 그대로(사람 확인 전)」 */
   recommended?: Pick<RecommendedRisk, "riskLevel" | "acceptable" | "severity">;
 };

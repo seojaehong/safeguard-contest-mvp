@@ -110,6 +110,19 @@ describe("처음 만들어요 — 답 → 새 최초 회차", () => {
     expect(r14.map((f) => f.target.assessmentId)).toEqual([rows[1].id]);
   });
 
+  it("대책을 고친 행만 「고쳤음」으로 남아 덱에서 줄이지 않는다 — 허용 여부만 바꾸면 그대로다", async () => {
+    const ctx = setup();
+    const out = await ctx.service.createFirstTimeCycle(USER_A, A, { answers, suggest: ctx.suggest });
+    const [first] = await ctx.ledger.store.listAssessments(A, out.cycleId);
+    const edited = async () => ((await ctx.ledger.store.getAssessment(A, first.id))?.raw_values as { origin?: { conceptId?: string; measureEdited?: boolean } }).origin;
+    await ctx.service.updateAssessment(USER_A, A, { assessmentId: first.id, acceptable: "unacceptable" });
+    expect(await edited()).not.toHaveProperty("measureEdited");
+    await ctx.service.updateAssessment(USER_A, A, { assessmentId: first.id, fields: { controlMeasure: "이상 발생 시\n즉시 멈춘다." } });
+    expect(await edited()).toMatchObject({ conceptId: "C-C", measureEdited: true });
+    await ctx.service.updateAssessment(USER_A, A, { assessmentId: first.id, fields: { owner: "합성 담당" } });
+    expect(await edited()).toMatchObject({ measureEdited: true });
+  });
+
   it("분류표 확인대기 행(「확인 중」)은 초안에 넣지 않는다", async () => {
     const ctx = setup();
     const out = await ctx.service.createFirstTimeCycle(USER_A, A, { answers, suggest: ctx.suggest });

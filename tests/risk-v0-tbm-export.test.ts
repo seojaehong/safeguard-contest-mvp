@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
+import { ledgerRowToV0Row } from "@/lib/risk-v0/meeting-export";
 import { createLedgerService } from "@/lib/risk-v0/ledger-service";
 import type { OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
 import type { RiskV0Row } from "@/lib/risk-v0/row";
@@ -228,14 +229,21 @@ describe("대책 칸 맞춤", () => {
     expect(fitMeasure(four, TBM_MEASURE_FIT)).toBe("대차를 쓴다.\n함께 든다. (외 2가지)");
     expect(fitMeasure(four, TBM_MEASURE_FIT, "가".repeat(47))).toBe("대차를 쓴다. (외 3가지)");
   });
-  it("줄바꿈된 첫 대책의 행동 지시를 빠뜨리지 않는다", () => {
-    const wrapped = "1. 차단기가 내려가지 않으면\r\n   즉시 작업을 멈추고 관리자에게 알린다.\r\n2. 표지를 붙인다.\r\n3. 교육한다.";
-    expect(fitMeasure(wrapped, TBM_MEASURE_FIT, "가".repeat(47))).toBe("1. 차단기가 내려가지 않으면\n즉시 작업을 멈추고 관리자에게 알린다. (외 2가지)");
-    expect(fitMeasure("차단기가 내려가지 않으면\n즉시 작업을 멈춘다.\n표지를 붙인다.\n교육한다.", TBM_MEASURE_FIT)).toBe("차단기가 내려가지 않으면\n즉시 작업을 멈춘다. (외 2가지)");
+  it("사람이 쓴 대책과 기존 안전조치는 TBM 카드에서도 줄이지 않는다", () => {
+    const measures = (over: Partial<RiskV0Row>) => buildTbmSnapshot({ ...HEAD, rows: [row({ hazardId: "h1", hazard: "합성 위험", ...over })], prevRows: [], measureFit: TBM_MEASURE_FIT }).tasks[0].hazards[0].measures;
+    expect(measures({ controlMeasure: text })).toEqual([text]);
+    expect(measures({ controlMeasure: "", currentControls: text, measureLines: true })).toEqual([text]);
+    expect(measures({ controlMeasure: text, measureLines: true })[0]).toContain("(외 3가지)");
   });
-  it("줄여도 칸이 줄지 않으면 원문을 두고, 들어가는 대책은 글자 하나 바꾸지 않는다", () => {
-    for (const same of [`${"가".repeat(66)}\n나`, "1. 전원 차단\r\n  2. 잠금"]) expect(fitMeasure(same, TBM_MEASURE_FIT)).toBe(same);
-    expect(fitMeasure("끔\n".repeat(16000), TBM_MEASURE_FIT)).toBe("끔\n끔 (외 15998가지)");
+  it("사람이 고치지 않은 제안 행만 줄일 수 있다고 표시한다", () => {
+    const of = (origin: unknown) => ledgerRowToV0Row({ id: randomUUID(), method: "frequency_severity", acceptable: "unknown", raw_values: { origin } } as never, { hazard: "합성 위험", controlMeasure: text }, null).measureLines;
+    expect(of({ kind: "first_time" })).toBe(true);
+    expect(of({ kind: "first_time", measureEdited: true })).toBeUndefined();
+    expect(of(undefined)).toBeUndefined();
+  });
+  it("줄여도 칸이 줄지 않으면 원문을 둔다", () => {
+    const same = `${"가".repeat(66)}\n나`;
+    expect(fitMeasure(same, TBM_MEASURE_FIT)).toBe(same);
   });
   it("칸에 들어가면 그대로 두고, 길어도 첫 대책은 자르지 않는다", () => {
     expect(fitMeasure("대차를 쓴다.\n함께 든다.", TBM_MEASURE_FIT)).toBe("대차를 쓴다.\n함께 든다.");

@@ -114,7 +114,7 @@ function toHazard(row: RiskV0Row, kind: string): HazardItem {
 const MEETING_MEASURE_FIT: MeasureFit = { width: 18, lines: 3 };
 
 function fitRows(rows: readonly RiskV0Row[]): RiskV0Row[] {
-  return rows.map(row => ({ ...row, controlMeasure: fitMeasure(row.controlMeasure, MEETING_MEASURE_FIT) }));
+  return rows.map(row => row.measureLines ? { ...row, controlMeasure: fitMeasure(row.controlMeasure, MEETING_MEASURE_FIT) } : row);
 }
 
 const PRE_CELL_CHARS = 200;

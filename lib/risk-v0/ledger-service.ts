@@ -1250,7 +1250,9 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         // 허용 여부는 사람이 정한다(척도 값에서 추론하지 않는다 — FR-06)
         if (input.acceptable !== undefined && !ACCEPTABLE.includes(input.acceptable as AssessmentRow["acceptable"])) throw new LedgerServiceError(400, "BAD_INPUT", "허용 여부는 acceptable·unacceptable·conditional·unknown");
         const ops = opsInput(input.ops, rawValuesOf(row).ops);
-        const patch = { ...assessmentColumns(fields, scale, rawValuesOf(row).cells ?? {}, ops, rawValuesOf(row).origin), ...(input.acceptable !== undefined ? { acceptable: input.acceptable as AssessmentRow["acceptable"] } : {}) };
+        const origin = rawValuesOf(row).origin;
+        const measureEdited = (fields.controlMeasure ?? "") !== (fieldsOf(row).controlMeasure ?? "");
+        const patch = { ...assessmentColumns(fields, scale, rawValuesOf(row).cells ?? {}, ops, origin && measureEdited ? { ...origin, measureEdited: true } : origin), ...(input.acceptable !== undefined ? { acceptable: input.acceptable as AssessmentRow["acceptable"] } : {}) };
         const firstTimeResult = rawValuesOf(row).firstTimeResult;
         if (firstTimeResult) patch.raw_values = { ...patch.raw_values as RawValues, firstTimeResult } as unknown as Json;
         const updated = await store.updateAssessment(scope, row.id, patch as Partial<AssessmentRow>, row.updated_at).catch((error) => {
