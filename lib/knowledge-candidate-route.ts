@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { workspaceInviteRequiredResponse } from "@/lib/admin-invite";
+import { isInvitedWorkspaceUser } from "@/lib/ask-mode-admission";
 import type { generateKnowledgeText } from "@/lib/ai";
 import {
   KnowledgeRawEvent,
@@ -333,6 +335,7 @@ export function createKnowledgeCandidatePostHandler(
 
     let generationLease: PublicAskWorkLease | null = null;
     if (shouldGenerate) {
+      if (!(await isInvitedWorkspaceUser(request))) return workspaceInviteRequiredResponse();
       try {
         generationLease = await dependencies.acquireGenerationLease();
       } catch (error) {

@@ -96,11 +96,18 @@ type FlowProps = {
   | { guest?: false; siteName?: string; resume?: FirstTimeAnswers; scope: Scope; api: Api; onCreated: (cycleId: string, summary: string, next: "fix" | "results" | "finish") => Promise<void> }
 );
 
-async function guestApi<T>(method: string, action: string, body?: unknown): Promise<T> {
+// 자리가 차면 서버가 503 을 준다. 화면에 알리기 전에 잠깐씩 기다려 다시 보낸다.
+const GUEST_BUSY_WAITS_MS = [1000, 2000, 3000];
+
+export async function guestApi<T>(method: string, action: string, body?: unknown, requestId?: string, attempt = 0): Promise<T> {
   const res = await fetch(`/api/risk-v0/first-time-guest/${action}`, {
     method, credentials: "omit", headers: { "content-type": "application/json" }, body: JSON.stringify(body)
   });
   const result = await res.json().catch(() => ({}));
+  if (res.status === 503 && result?.code === "GUEST_CONCURRENCY_LIMIT" && attempt < GUEST_BUSY_WAITS_MS.length) {
+    await new Promise(resolve => setTimeout(resolve, GUEST_BUSY_WAITS_MS[attempt] + Math.random() * 500));
+    return guestApi(method, action, body, requestId, attempt + 1);
+  }
   if (!result || typeof result !== "object" || !Object.keys(result).length || !res.ok) {
     // message 는 우리 문구, error 는 프레임워크·도우미 원문(영문)일 수 있어 화면에 내지 않는다
     throw new Error(result?.message || "잠시 뒤에 다시 시도해 주세요");

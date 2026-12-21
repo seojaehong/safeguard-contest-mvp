@@ -6,6 +6,7 @@ import {
   type RubricDocumentKey
 } from "@/lib/safety-document-rubric";
 import { matchSafetyKnowledge } from "@/lib/safety-knowledge";
+import { isInvitedWorkspaceUser } from "@/lib/ask-mode-admission";
 import { generateKnowledgeText } from "@/lib/ai";
 import { createRateLimiter } from "@/lib/rate-limit";
 import {
@@ -242,6 +243,23 @@ export async function POST(request: NextRequest) {
       NextResponse.json({ ok: false, message: parsed.message }, { status: 400 }),
       rateLimit
     );
+  }
+
+  if (!(await isInvitedWorkspaceUser(request))) {
+    // Reference search can call a paid embedding provider, too.
+    const item = publicSafetyDocumentRubric.find(item => item.id === parsed.request.rubricItemId);
+    if (!item) {
+      return applyPublicRateLimitHeader(
+        NextResponse.json({ ok: false, message: "rubric item not found" }, { status: 404 }), rateLimit
+      );
+    }
+    return applyPublicRateLimitHeader(NextResponse.json({
+      ok: true, configured: false, providerLabel: null, catalogStatus: null,
+      policyNote: "내장 점검 기준으로 보완 문구를 만들었습니다.",
+      rubricItem: { id: item.id, title: item.title, category: item.category, categoryLabel: rubricCategoryLabel(item.category) },
+      documentKey: parsed.request.documentKey,
+      text: buildFallbackText(item.title, item.improvementAction), sources: []
+    }), rateLimit);
   }
 
   let workLease: PublicAskWorkLease | null;

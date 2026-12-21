@@ -72,7 +72,16 @@ export function JobPicker({ industry, options, selected, onChange, customJob, on
   const [query, setQuery] = useState("");
   const noListedJobs = options.every(job => job.id === "unlisted");
   const [editing, setEditing] = useState(noListedJobs || Boolean(customJob));
-  const allSelected = options.length > 0 && selected.length >= Math.min(options.length, maxSelectable ?? options.length);
+  const customCount = customJob.trim() ? 1 : 0;
+  const capacity = maxSelectable === undefined ? options.length : maxSelectable - customCount;
+  const allSelected = options.length > 0 && selected.length >= Math.min(options.length, capacity);
+  function toggleAll() {
+    if (allSelected) return onChange([]);
+    const ids = options.map(job => job.id);
+    if (ids.length <= capacity) return onChange(ids);
+    const remaining = ids.filter(id => !selected.includes(id)).slice(0, capacity - selected.length);
+    onChange([...selected, ...remaining]);
+  }
   const visible = findJobs(options, query);
   return <div className={f.flow}>
     <PickerProgress step={2} onBack={onBack} disabled={disabled} />
@@ -81,8 +90,8 @@ export function JobPicker({ industry, options, selected, onChange, customJob, on
     <p className={f.sub}>{noListedJobs ? "준비된 일 목록이 없어요. 현장에서 하는 일을 아래에 직접 적어 주세요." : "우리 사업장에서 안 하는 일은 빼 주세요."}</p>
     {options.length > 15 && <label className={styles.field}><span>하는 일 검색</span>
       <input type="search" value={query} onChange={e => setQuery(e.target.value)} disabled={disabled} /></label>}
-    <div className={f.selection}><span aria-live="polite">고른 일 {selected.length + (customJob.trim() ? 1 : 0)}개</span>
-      <button type="button" className={styles.quiet} onClick={() => onChange(allSelected ? [] : options.map(job => job.id))} disabled={disabled}>{allSelected ? "선택 풀기" : "다 해요"}</button></div>
+    <div className={f.selection}><span aria-live="polite">고른 일 {selected.length + customCount}개{options.length > capacity && allSelected && ` (비회원 최대 ${maxSelectable}개)`}</span>
+      <button type="button" className={styles.quiet} onClick={toggleAll} disabled={disabled}>{allSelected ? "선택 풀기" : "다 해요"}</button></div>
     <div className={f.jobList} role="group" aria-label="하는 일">
       {visible.map(job => <label key={job.id} className={f.job}>
         <input type="checkbox" checked={selected.includes(job.id)} disabled={disabled}

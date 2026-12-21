@@ -82,9 +82,9 @@ export async function checkProposalLimit(input: ProposalRequest): Promise<Respon
   const daily = await checkCount("proposal-" + actor + "-daily", identifier, member ? limits.userDaily : limits.guestDaily, DAY);
   if (daily) return daily;
 
-  // Check even requests without a category so an existing block covers every preview.
+  // After overflow only a guest revisiting an admitted industry can proceed.
   const sweep = await checkPublicDistinctLimit({
-    namespace: "proposal-industries", identifier, limit: member ? limits.industryDaily : limits.guestIndustryDaily,
+    namespace: "proposal-industries", identifier, allowRevisit: !member, limit: member ? limits.industryDaily : limits.guestIndustryDaily,
     windowMs: untilMidnight, requireDistributedInProduction: true,
     values: industryKeys(input.body, input.query).map(key => createHash("sha256").update(key).digest("hex")),
   });

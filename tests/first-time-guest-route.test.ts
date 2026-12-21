@@ -83,3 +83,31 @@ it("admits rate and concurrency before reading and releases even for malformed J
   expect((await POST(request, context)).status).toBe(400);
   expect(release).toHaveBeenCalledTimes(1);
 });
+
+it("admits 4 site-wide guest jobs, blocks the 5th and releases capacity", async () => {
+  vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "true");
+  vi.stubEnv("SAFECLAW_FIRST_TIME_GUEST", "true");
+  vi.spyOn(admission, "checkPublicRateLimit").mockResolvedValue({
+    allowed: true, mode: "instance", reason: "instance_fallback"
+  });
+  const lease = vi.spyOn(admission, "acquirePublicConcurrencyLease").mockResolvedValue(undefined);
+  const handle = vi.spyOn(guest, "handleGuestFirstTime").mockResolvedValue({ status: 200, body: { ok: true } });
+  let release!: (params: { action: string }) => void;
+  const gate = new Promise<{ action: string }>(resolve => { release = resolve; });
+  const post = (id: number, params = Promise.resolve({ action: "jobs" })) => POST(new Request("http://localhost/jobs", {
+    method: "POST", body: "{}", headers: { "x-forwarded-for": `192.0.2.${id}` }
+  }), { params });
+  const pending = Array.from({ length: 4 }, (_, i) => post(i + 1, gate));
+  try {
+    const blocked = await post(5);
+    expect(lease).toHaveBeenLastCalledWith(expect.objectContaining({ namespace: "risk-first-time-guest", concurrency: 4 }));
+    expect(blocked.status).toBe(503);
+    expect(await blocked.json()).toMatchObject({ code: "GUEST_CONCURRENCY_LIMIT" });
+    expect(handle).not.toHaveBeenCalled();
+  } finally {
+    release({ action: "jobs" });
+    await Promise.all(pending);
+  }
+  expect(handle).toHaveBeenCalledTimes(4);
+  expect((await post(6)).status).toBe(200);
+});
