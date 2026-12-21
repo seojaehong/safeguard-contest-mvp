@@ -11,7 +11,7 @@ function requireLogin() {
   window.location.replace("/login?next=/account");
 }
 
-const PROVIDER_LABEL: Record<string, string> = { kakao: "카카오", google: "구글", email: "이메일 링크" };
+const PROVIDER_LABEL: Record<string, string> = { "custom:naver": "네이버", kakao: "카카오", google: "구글", email: "이메일 링크" };
 
 /** 이번에 로그인한 방법 — app_metadata.provider 는 계정을 처음 만든 방법이라 연결 계정 중 최근 로그인을 본다. */
 export function signInMethod(user: Pick<User, "app_metadata" | "identities">): string {

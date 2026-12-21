@@ -65,7 +65,7 @@ type Registered = { sourceFile: { id: string; file_name: string; sha256: string 
 /** 서식 없이 만든 회차(처음 만들어요)의 척도 안내 — 서식에서 읽을 것이 없으므로 시작 기준과 바꾸는 법을 알린다 */
 const FIRST_TIME_SCALE_NOTE = "처음 만든 평가표는 「위험성 수준 3단계(상·중·하)」로 시작해요. 회사에서 쓰는 다른 기준(3×3·5×4 등)이 있으면 아래에서 바꿀 수 있어요.";
 
-type Assessment = { id: string; hazardId: string | null; anchorRow: number | null; anchorSheet?: string | null; cells?: Record<string, unknown>; scaleId: string | null; ops?: { who?: string; needsImprovement?: "yes" | "no" | null }; acceptable: Acceptable; fields: Record<string, string>; scale: Record<string, unknown>; recommended?: { riskLevel: string; severity: number } | null };
+type Assessment = { id: string; carriedFrom?: string | null; hazardId: string | null; anchorRow: number | null; anchorSheet?: string | null; cells?: Record<string, unknown>; scaleId: string | null; ops?: { who?: string; needsImprovement?: "yes" | "no" | null }; acceptable: Acceptable; fields: Record<string, string>; scale: Record<string, unknown>; recommended?: { riskLevel: string; severity: number } | null };
 type ExportDownload = { url: string; fileName: string; expiresInSeconds: number };
 type ReadyDownload = { url: string; summary: string; expiresAt: number; expired?: boolean };
 type ExportReview = {
@@ -254,6 +254,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   const rowCount = useRef(0);
   const [activeStep, setActiveStep] = useState<RiskWorkflowStep>("start");
   const [uploadProgress, setUploadProgress] = useState<string[]>([]);
+  const cycleSelect = useRef<HTMLSelectElement>(null);
   const uploadInput = useRef<HTMLInputElement>(null);
   const loginCta = useRef<HTMLAnchorElement>(null);
   const stepHeading = useRef<HTMLHeadingElement>(null);
@@ -326,7 +327,11 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     lastStep.current = step;
   }, [scope, step]);
 
+  const saving = useRef(false);
   async function run<T>(label: string, task: () => Promise<T>): Promise<T | undefined> {
+    const write = ["setup", "record", "acceptable", "risk", "criteria", "cycle-scale", "decision", "action", "action-event", "create", "upload", "save", "confirm"].includes(label);
+    if (write && saving.current) return;
+    if (write) saving.current = true;
     setBusy(label);
     setMessage(null);
     try {
@@ -338,6 +343,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
         : unavailable && error.code === "NO_ROWS" ? "자료에 넣을 위험요인이 없어요. 평가표를 먼저 확인해 주세요." : text });
       return undefined;
     } finally {
+      if (write) saving.current = false;
       setBusy("");
     }
   }
@@ -422,6 +428,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       const data = await call<{ cycle: Cycle }>("PATCH", `cycles/${cycleId}`, { ...scope, ...recordDraft });
       setCycles((all) => all.map((item) => item.id === data.cycle.id ? { ...item, ...data.cycle } : item));
       setRecordDraft({ conductedFrom: data.cycle.conducted_from ?? "", conductedTo: data.cycle.conducted_to ?? "", personInCharge: data.cycle.person_in_charge ?? "" });
+      setDownload(null);
       setMessage({ tone: "ok", text: "실시 시기·담당자를 저장했습니다." });
       await refreshLifecycle();
     });
@@ -475,6 +482,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     if (!scope || !cycleId) return;
     await run("decision", async () => {
       await call("POST", "decisions", { ...scope, cycleId, ...decisionDraft, assessmentId: decisionDraft.assessmentId || null });
+      setDownload(null);
       setDecisionDraft({ ...decisionDraft, decision: "", basis: "" });
       setMessage({ tone: "ok", text: "회의 결정을 기록했습니다." });
       await refreshLifecycle();
@@ -535,10 +543,17 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   }
 
   async function chooseCycle(id: string) {
-    if (id === cycleId) return;
     resetCycle(id);
-    if (!id) return;
-    await run("assessments", () => loadCycleRows(id, true));
+    if (!id) return false;
+    return run("assessments", async () => {
+      try {
+        await loadCycleRows(id, true);
+        return true;
+      } catch (error) {
+        resetCycle("");
+        throw error;
+      }
+    });
   }
 
   async function loadCycleRows(id: string, openReview: boolean) {
@@ -620,6 +635,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
 
   // 저장은 끝났는데 목록만 못 불러온 경우 — 실패로 알리면 같은 기록을 다시 내게 된다
   async function refreshAfterSave() {
+    setDownload(null);
     try { await refreshLifecycle(); }
     catch { setMessage({ tone: "error", text: "기록은 저장했어요. 목록을 다시 불러오지 못했으니 새로고침해 주세요." }); }
   }
@@ -630,6 +646,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     try {
       await run("delete-record", async () => {
         await call("DELETE", path, undefined, { ...scope, cycleId });
+        setDownload(null);
         setPendingDelete("");
         try { await refreshLifecycle(); }
         catch { setMessage({ tone: "error", text: "기록은 지웠어요. 목록과 점검 결과를 다시 불러오려면 새로고침해 주세요." }); }
@@ -697,13 +714,19 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   async function upload(file: File | undefined) {
     if (!file || !scope || busy) return;
     setUploadNext("");
+    if (file.size > 50 * 1024 * 1024) {
+      if (uploadInput.current) uploadInput.current.value = "";
+      setUploadProgress([]);
+      setMessage({ tone: "error", text: "50MB 이하의 엑셀 파일을 올려 주세요." });
+      return;
+    }
     setUploadProgress(["파일을 확인하고 있습니다."]);
     const started = Date.now();
     sendUsage(scope, "upload_start");
     await run("upload", async () => {
       try {
         if (!/\.xlsx$/iu.test(file.name)) throw new ApiError(415, "XLSX_ONLY", "xlsx 파일만 올릴 수 있습니다.");
-        const id = !cycleId || bindings.length > 0 ? await startCycleFor() : cycleId;
+        const id = !cycleId || bindings.length > 0 || assessments.some(row => !row.carriedFrom) ? await startCycleFor() : cycleId;
         await readUpload(file, started, id);
       } catch (error) {
         if (uploadInput.current) uploadInput.current.value = "";
@@ -834,12 +857,20 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
         await refreshCycleList();
         resetCycle(id);
         await loadCycleRows(id, false);
+      } catch (error) {
+        resetCycle("");
+        setEntryChoice("upload");
+        setMessage({ tone: "error", text: error instanceof Error ? error.message : "요청을 마치지 못했어요." });
+        return;
       } finally {
         setBusy("");
       }
     } else {
       await refreshCycleList();
-      await chooseCycle(id);
+      if (!await chooseCycle(id)) {
+        setEntryChoice("upload");
+        return;
+      }
     }
     setEntryChoice("upload");
     setActiveStep(next);
@@ -1003,6 +1034,10 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
             companyName: fields.get("companyName"), siteName: fields.get("siteName")
           });
           openContext(data);
+          const saved = data.organizations.find(org => org.sites.length);
+          if (saved && (orgs.length || saved.name !== fields.get("companyName"))) {
+            setSetupNotice(`${saved.name} · ${saved.sites[0].name}`);
+          }
         } catch (error) {
           if (error instanceof ApiError && error.code === "WORKSPACE_CHANGED") {
             const saved = await call<LedgerContext>("GET", "context");
@@ -1064,7 +1099,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     canAnalyzePhotos={canAnalyzePhotos} readAccessToken={readPhotoAccessToken}
     onPhotoView={rowCount => sendUsage(scope, "photo_suggest_view", { rowCount })}
     onPhotoAdd={cycleId => sendUsage(scope, "photo_suggest_add", { cycleId, rowCount: 1 })}
-    api={(method, path, body) => call(method, path, body)} busy={Boolean(busy)} onCreated={openFirstTimeCycle} onExit={() => setEntryChoice(null)} /> : null;
+    api={(method, path, body, requestId) => call(method, path, requestId ? Object.assign({}, body, { requestId }) : body)} busy={Boolean(busy)} onCreated={openFirstTimeCycle} onExit={() => setEntryChoice(null)} /> : null;
 
   const useSource = bindings.length > 0 && format === "source";
   const educated = sharing.filter(item => item.method === "safety_education");
@@ -1160,8 +1195,13 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                 </button>
               </div>
               {firstTimeFlow}
-              <details className={styles.examples}>
-                <summary>저장한 평가표 열기</summary>
+              <details className={styles.examples} open={cycles.length > 0}>
+                <summary onClick={event => {
+                  if (cycles.length && event.currentTarget.parentElement?.hasAttribute("open")) {
+                    event.preventDefault();
+                    cycleSelect.current?.focus();
+                  }
+                }}>저장한 평가표 열기</summary>
                 <div className={styles.bar}>
                   <label className={styles.field}>
                     <span>사업장</span>
@@ -1178,7 +1218,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                   </label>
                   <label className={styles.field}>
                     <span>회차</span>
-                    <select disabled={Boolean(busy)} value={cycleId} onChange={(e) => void chooseCycle(e.target.value)} data-testid="cycle-select">
+                    <select ref={cycleSelect} disabled={Boolean(busy)} value={cycleId} onChange={(e) => void chooseCycle(e.target.value)} data-testid="cycle-select">
                       <option value="">회차를 골라 주세요</option>
                       {cycles.map((c) => <option key={c.id} value={c.id}>{cycleOptionText(c)}</option>)}
                     </select>
@@ -1387,6 +1427,10 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                           {needsDecision(a) && !confirmed ? <span className={styles.rowCardTodo}>정할 것</span> : null}
                         </span>
                       </button>
+                      <AcceptanceInput key={JSON.stringify([a.acceptable, a.fields.acceptanceCondition])}
+                        label={`${rowLabel(a.anchorRow, i + 1)} 허용 여부`} value={a.acceptable} condition={a.fields.acceptanceCondition ?? ""}
+                        readOnly={confirmed} disabled={Boolean(busy)}
+                        onSave={(value, condition) => void setAcceptable(a, value, condition)} />
                     </li>
                   ))}
                 </ul>
@@ -1432,7 +1476,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                       ? assessments.map((a, i) => (
                           <div key={a.id} id={`risk-edit-${a.id}`} tabIndex={-1}>
                           <RowRiskEditor
-                            key={`${a.scaleId}:${JSON.stringify(a.scale)}:${JSON.stringify(a.ops ?? {})}:${JSON.stringify(a.fields)}`}
+                            key={`${a.scaleId}:${JSON.stringify(a.scale)}:${JSON.stringify(a.ops ?? {})}:${JSON.stringify({ ...a.fields, acceptanceCondition: undefined })}`}
                             row={a}
                             order={i + 1}
                             scale={cycleScales.find((s) => s.id === a.scaleId) ?? null}
@@ -1444,21 +1488,21 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                       : null}
                   </section>
                 ) : null}
-                {cycle.status !== "confirmed" && assessments.length > 0 ? (
+                {assessments.length > 0 ? (
                   <fieldset className={styles.fieldset} data-testid="risk-confirm-record">
-                    <legend>확정 전 기록 — 실시 시기·담당자(시행규칙 제37조의4제1항)</legend>
+                    <legend>{confirmed ? "실시 시기·담당자" : "확정 전 기록 — 실시 시기·담당자(시행규칙 제37조의4제1항)"}</legend>
                     <div className={styles.bar}>
-                      <label className={styles.field}><span>실시 시작일</span><input type="date" value={recordDraft.conductedFrom} onChange={(e) => setRecordDraft({ ...recordDraft, conductedFrom: e.target.value })} /></label>
-                      <label className={styles.field}><span>실시 끝날</span><input type="date" value={recordDraft.conductedTo} onChange={(e) => setRecordDraft({ ...recordDraft, conductedTo: e.target.value })} /></label>
-                      <label className={styles.field}><span>평가 담당자</span><input value={recordDraft.personInCharge} maxLength={100} onChange={(e) => setRecordDraft({ ...recordDraft, personInCharge: e.target.value })} placeholder="예: 안전관리자" /></label>
-                      <button type="button" onClick={saveRecord} disabled={Boolean(busy)}>실시 시기·담당자 저장</button>
+                      <label className={styles.field}><span>실시 시작일</span><input type="date" readOnly={confirmed} value={recordDraft.conductedFrom} onChange={(e) => setRecordDraft({ ...recordDraft, conductedFrom: e.target.value })} /></label>
+                      <label className={styles.field}><span>실시 끝날</span><input type="date" readOnly={confirmed} value={recordDraft.conductedTo} onChange={(e) => setRecordDraft({ ...recordDraft, conductedTo: e.target.value })} /></label>
+                      <label className={styles.field}><span>평가 담당자</span><input readOnly={confirmed} value={recordDraft.personInCharge} maxLength={100} onChange={(e) => setRecordDraft({ ...recordDraft, personInCharge: e.target.value })} placeholder="예: 안전관리자" /></label>
+                      {!confirmed && <button type="button" onClick={saveRecord} disabled={Boolean(busy)}>실시 시기·담당자 저장</button>}
                     </div>
                   </fieldset>
                 ) : null}
-                {cycle.status !== "confirmed" && assessments.length > 0 ? (
+                {assessments.length > 0 ? (
                   <fieldset className={styles.fieldset} data-testid="risk-decision">
                     <legend>회의 결정(상태·확인자·근거 — 허용 여부는 위 표에서 행마다)</legend>
-                    <div className={styles.bar}>
+                    {!confirmed && <div className={styles.bar}>
                       <label className={styles.field}>
                         <span>회의</span>
                         <select value={decisionDraft.meetingKind} onChange={(e) => setDecisionDraft({ ...decisionDraft, meetingKind: e.target.value })}>
@@ -1483,7 +1527,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                       <label className={styles.field}><span>결정 확인자</span><input value={decisionDraft.confirmedByName} maxLength={100} onChange={(e) => setDecisionDraft({ ...decisionDraft, confirmedByName: e.target.value })} /></label>
                       <label className={styles.field}><span>결정 근거</span><input value={decisionDraft.basis} maxLength={2000} onChange={(e) => setDecisionDraft({ ...decisionDraft, basis: e.target.value })} placeholder="예: 회의록 2쪽" /></label>
                       <button type="button" onClick={addDecision} disabled={!decisionDraft.confirmedByName.trim() || !decisionDraft.basis.trim() || Boolean(busy)}>결정 기록</button>
-                    </div>
+                    </div>}
                     {decisionList.length ? (
                       <ul className={styles.findings}>
                         {decisionList.map((d) => (
@@ -1703,6 +1747,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                     try {
                       saved = await run("tbm-log", async () => {
                         await call("POST", "tbm-logs", { ...scope, cycleId, ...entry });
+                        setDownload(null);
                         return true;
                       });
                     } finally { recordRequest.current = false; }

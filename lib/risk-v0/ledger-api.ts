@@ -242,6 +242,7 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         const reader = extras.hazards;
         const out = await service.createFirstTimeCycle(userId, scopeOf(body), {
           answers: parseFirstTimeAnswers(body.answers, { presenceRequired: true, allIndustries: extras.allIndustries }),
+          requestId: body.requestId,
           assessmentType: body.assessmentType,
           hasPhotoCandidates: extras.canAnalyzePhotos === true && body.hasPhotoCandidates === true,
           searchLibrary: reader.firstTimeKeywordCandidates,

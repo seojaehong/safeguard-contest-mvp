@@ -291,11 +291,14 @@ describe("교차 조직 — 403/404", () => {
     expect(ctx.ledger.tables.assessments.every((a) => a.hazard_id === null)).toBe(true);
   });
 
-  it("같은 회차에 같은 파일을 두 번 접수하면 409", async () => {
+  it("같은 회차에 같은 파일을 두 번 접수하면 같은 범위의 원본만 재사용", async () => {
     const ctx = setup();
     const cycleA = await ownCycle(ctx, USER_A, A);
     expect((await upload(ctx, USER_A, A, cycleA, original())).status).toBe(201);
-    expect((await upload(ctx, USER_A, A, cycleA, original())).status).toBe(409);
+    expect((await upload(ctx, USER_A, A, cycleA, original())).status).toBe(201);
+    const cycleB = await ownCycle(ctx, USER_B, B);
+    expect((await upload(ctx, USER_B, B, cycleB, original())).status).toBe(201);
+    expect(ctx.ledger.tables.sources.map(s => s.cycle_id)).toEqual([cycleA, cycleB]);
   });
 
   it(".xlsx 가 아니면 415", async () => {
@@ -408,4 +411,114 @@ describe("공종 분류와 비정형 작업", () => {
     expect(ledger.tables.assessments[0].raw_values).toMatchObject({ extra: { taskDetail: fields.taskDetail, taskType: "비정형 작업" } });
     expect(await findings()).not.toContainEqual(expect.objectContaining({ ruleId: "RQ-C04" }));
   });
+});
+
+async function draftRows(ctx: ReturnType<typeof setup>, count = 1) {
+  const { cycle } = await ctx.service.createCycle(USER_A, A, { cycleLabel: "테스트", assessmentType: "initial" });
+  for (let i = 0; i < count; i++) await ctx.service.addAssessment(USER_A, A, { cycleId: cycle.id, fields: { hazard: "위험 " + i } });
+  return { cycleId: cycle.id, assessmentId: ctx.ledger.tables.assessments[0].id };
+}
+
+it("05 preserves concurrent owner and due edits on one row", async () => {
+  const ctx = setup();
+  const { assessmentId } = await draftRows(ctx);
+  const read = ctx.ledger.store.getAssessment;
+  ctx.ledger.store.getAssessment = async (...args) => structuredClone(await read(...args));
+  await Promise.all([{ owner: "담당 갑" }, { due: "2026-12-23" }].map(fields =>
+    ctx.service.updateAssessment(USER_A, A, { assessmentId, fields })));
+  const result = await ctx.service.updateAssessment(USER_A, A, { assessmentId, acceptable: "acceptable" });
+  expect(result.assessment.fields).toMatchObject({ owner: "담당 갑", due: "2026-12-23" });
+});
+
+it("05 returns 409 after three stale updates", async () => {
+  const ctx = setup();
+  const { assessmentId } = await draftRows(ctx);
+  let attempts = 0;
+  const read = ctx.ledger.store.getAssessment;
+  ctx.ledger.store.getAssessment = async (...args) => {
+    attempts++;
+    return { ...(await read(...args))!, updated_at: "2001-01-01T00:00:00.000Z" };
+  };
+  const response = await ctx.api(USER_A, "PATCH", "assessments/" + assessmentId, { ...A, fields: { owner: "갑" } });
+  expect(response.status).toBe(409);
+  expect(attempts).toBe(3);
+});
+
+it("C5 assigns 20 IDs in parallel and never confirms a failed batch", async () => {
+  const ctx = setup();
+  const { cycleId } = await draftRows(ctx, 41);
+  const update = ctx.ledger.store.updateAssessment;
+  let active = 0, peak = 0, calls = 0;
+  ctx.ledger.store.updateAssessment = async (...args) => {
+    peak = Math.max(peak, ++active);
+    const n = ++calls;
+    await Promise.resolve();
+    active--;
+    if (n === 21) throw new Error("write failed");
+    return update(...args);
+  };
+  const confirm = () => ctx.service.confirmCycle(USER_A, A, { cycleId, measuresCompletedOn: "2026-12-21", confirmedByName: "갑", overrideReason: "테스트 확인" });
+  await expect(confirm()).rejects.toThrow("write failed");
+  expect(ctx.ledger.tables.cycles[0].status).toBe("draft");
+  expect(peak).toBe(20);
+  expect(calls).toBe(40);
+  await confirm();
+  expect(ctx.ledger.tables.assessments.filter(row => row.hazard_id)).toHaveLength(41);
+  expect(ctx.ledger.tables.cycles[0].status).toBe("confirmed");
+});
+
+it("N1 reuses an unbound source after uploading the same workbook again", async () => {
+  const ctx = setup();
+  const { cycle } = await ctx.service.createCycle(USER_A, A, { cycleLabel: "초안", assessmentType: "initial" });
+  const first = await upload(ctx, USER_A, A, cycle.id, original());
+  const retry = await upload(ctx, USER_A, A, cycle.id, original());
+  expect(retry.status).toBe(201);
+  expect(retry.body.sourceFile).toEqual(first.body.sourceFile);
+  expect(retry.body.proposals).toEqual(first.body.proposals);
+  expect(ctx.ledger.tables.sources).toHaveLength(1);
+});
+
+it.each(["original", "standard", "meeting", "tbm", "education"] as const)("C1 signs the winning %s artifact on concurrent and repeat downloads", async kind => {
+  const ctx = setup();
+  const { service } = ctx;
+  const { cycle } = await service.createCycle(USER_A, A, { cycleLabel: "원본", assessmentType: "initial" });
+  const cycleId = cycle.id;
+  const result = await upload(ctx, USER_A, A, cycleId, original());
+  const { proposals, sourceFile, sheetDecisions } = result.body as unknown as Awaited<ReturnType<typeof service.registerSource>>;
+  await service.saveBinding(USER_A, A, { ...proposals[0].binding, sheet: proposals[0].sheet, sourceFileId: sourceFile.id, sheetDecisions });
+  await service.confirmCycle(USER_A, A, { cycleId, measuresCompletedOn: "2026-12-21", confirmedByName: "갑", overrideReason: "테스트 확인" });
+  const download = () => ({
+    original: () => service.exportWorkbook(USER_A, A, { cycleId }),
+    standard: () => service.exportStandardWorkbook(USER_A, A, { cycleId }),
+    meeting: () => service.exportMeeting(USER_A, A, { cycleId, kind: "final" }),
+    tbm: () => service.exportTbm(USER_A, A, { cycleId, workDate: "2026-12-21" }),
+    education: () => service.exportEducation(USER_A, A, { cycleId, educationDate: "2026-12-21", course: "hire" })
+  })[kind]();
+  const results = await Promise.all([download(), download(), download()]);
+  results.push(await download());
+  expect(ctx.ledger.tables.artifacts).toHaveLength(1);
+  for (const out of results) {
+    expect(out.artifact.id).toBe(ctx.ledger.tables.artifacts[0].id);
+    expect(decodeURIComponent(out.download.url)).toContain(ctx.ledger.tables.artifacts[0].storage_path);
+  }
+});
+
+it.each(["09", "10"])("%s preserves confirmed values in the standard workbook", async check => {
+  const ctx = setup();
+  const { cycleId, assessmentId } = await draftRows(ctx, 2);
+  await ctx.service.updateCycle(USER_A, A, { cycleId, conductedFrom: "2026-12-02", conductedTo: "2026-12-11", personInCharge: "평가담당갑" });
+  await ctx.service.updateAssessment(USER_A, A, { assessmentId, acceptable: "conditional", fields: { acceptanceCondition: "정지핀 고정 확인 후" } });
+  await ctx.service.addDecision(USER_A, A, { cycleId, assessmentId, meetingKind: "final", meetingOn: "2026-12-12", status: "modified", confirmedByName: "확인자을", basis: "현장검토근거", decision: "교체 결정" });
+  await ctx.service.confirmCycle(USER_A, A, { cycleId, measuresCompletedOn: "2026-12-21", confirmedByName: "갑", overrideReason: "테스트 확인" });
+  const { download } = await ctx.service.exportStandardWorkbook(USER_A, A, { cycleId });
+  const { spec } = JSON.parse(new TextDecoder().decode(ctx.mem.get(download.url)));
+  if (check === "09") {
+    expect(spec.sheets[3].rows[0]).toMatchObject({ acceptable: "조건부 허용", acceptanceCondition: "정지핀 고정 확인 후" });
+    expect(spec.sheets[3].columns).toContainEqual(expect.objectContaining({ key: "acceptanceCondition" }));
+    expect(JSON.stringify(spec.sheets[3].rows[1])).not.toContain("정지핀");
+  } else {
+    for (const value of ["2026-12-02", "2026-12-11", "평가담당갑"]) expect(JSON.stringify(spec.sheets[0].headerRows)).toContain(value);
+    for (const value of ["확인자을", "현장검토근거", "교체 결정", "2026-12-12", "수정"]) expect(JSON.stringify(spec.sheets[7].rows)).toContain(value);
+    expect(String(spec.sheets[7].rows[0].relatedNumbers)).toBe("1");
+  }
 });

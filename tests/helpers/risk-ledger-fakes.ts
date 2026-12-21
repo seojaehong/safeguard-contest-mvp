@@ -197,10 +197,12 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
       return cycles.filter(inScope(scope)).find((c) => c.id === id) ?? null;
     },
     async insertCycle(scope, row) {
+      if (row.id && cycles.some(c => c.id === row.id)) throw new LedgerStoreError("23505", "ra_cycles_pkey");
       // 013 ra_cycles_label_uq (site_id, cycle_label, revision_no) — 새 회차는 판 1
       if (cycles.some((c) => c.site_id === scope.siteId && c.cycle_label === row.cycle_label && c.revision_no === 1)) throw new LedgerStoreError("23505", "ra_cycles_label_uq");
       const cycle: CycleRow = {
-        id: randomUUID(),
+        id: row.id ?? randomUUID(),
+        created_by: row.created_by,
         organization_id: scope.organizationId,
         site_id: scope.siteId,
         cycle_label: row.cycle_label,
@@ -282,8 +284,9 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
       return { id: scale.id };
     },
     async insertAssessments(scope, rows) {
-      const out = rows.map((r) => ({ ...r, id: randomUUID(), organization_id: scope.organizationId, site_id: scope.siteId }) as AssessmentRow);
+      const out = rows.map((r) => ({ ...r, id: r.id ?? randomUUID(), updated_at: now(), organization_id: scope.organizationId, site_id: scope.siteId }) as AssessmentRow);
       for (const row of out) {
+        if (assessments.some(a => a.id === row.id)) throw new LedgerStoreError("23505", "ra_assessments_pkey");
         if (frozen(row.cycle_id)) throw new LedgerStoreError("RA001", "확정 회차");
         if (row.hazard_id && !hazards.some((h) => h.id === row.hazard_id && inScope(scope)(h))) throw new LedgerStoreError("23503", "FK");
         if (row.hazard_id && [...assessments, ...out].some((a) => a !== row && a.cycle_id === row.cycle_id && a.hazard_id === row.hazard_id)) throw new LedgerStoreError("23505", "(cycle_id, hazard_id)");
@@ -297,11 +300,12 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
     async getAssessment(scope, id) {
       return assessments.filter(inScope(scope)).find((a) => a.id === id) ?? null;
     },
-    async updateAssessment(scope, id, patch) {
+    async updateAssessment(scope, id, patch, expectedAt) {
       const row = assessments.filter(inScope(scope)).find((a) => a.id === id);
       if (!row) throw new LedgerStoreError("PGRST116", "없음");
       if (frozen(row.cycle_id)) throw new LedgerStoreError("RA001", "확정 회차");
-      Object.assign(row, patch);
+      if (expectedAt && row.updated_at !== expectedAt) throw new LedgerStoreError("STALE", "Version mismatch");
+      Object.assign(row, patch, { updated_at: new Date(Math.max(Date.now(), Date.parse(row.updated_at!) + 1)).toISOString() });
       return row;
     },
     async knownHazardIds(scope, ids) {
@@ -315,7 +319,11 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
     async listRecordArtifacts(scope, cycleId) {
       return artifacts.filter(inScope(scope)).filter((a) => a.cycle_id === cycleId && ["tbm", "education", "broadcast"].includes(a.template_id ?? "")) as RecordArtifact[];
     },
+    async findArtifact(scope, cycleId, sha256) {
+      return artifacts.filter(inScope(scope)).find(a => a.cycle_id === cycleId && a.sha256 === sha256) ?? null;
+    },
     async insertArtifact(scope, row) {
+      if (artifacts.some(a => a.cycle_id === row.cycle_id && a.sha256 === row.sha256)) throw new LedgerStoreError("23505", "ra_artifacts_cycle_sha");
       const artifact = { ...row, organization_id: scope.organizationId, site_id: scope.siteId, issued_at: now() } as unknown as ArtifactRow & { template_id: string | null };
       artifacts.push(artifact);
       return artifact;

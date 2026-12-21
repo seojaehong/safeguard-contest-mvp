@@ -237,7 +237,10 @@ describe("라우터 — POST workplace · first-time-preview · first-time", () 
     } as unknown as HazardSuggestionReader;
     const preview = await handleLedgerApi(service, USER_A, req("first-time-preview", body), { hazards: reader });
     expect(preview.body.rows).toEqual([expect.objectContaining({ key: "cooking:C-C" })]);
-    const res = await handleLedgerApi(service, USER_A, req("first-time", body), { hazards: reader });
+    const requestId = randomUUID();
+    const res = await handleLedgerApi(service, USER_A, req("first-time", { ...body, requestId }), { hazards: reader });
+    expect(res.body.cycleId).toBe(requestId);
+    expect(await handleLedgerApi(service, USER_A, req("first-time", { ...body, requestId }), { hazards: reader })).toEqual(res);
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ ok: true, rowCount: 1, needsCheck: 1 });
     expect(JSON.stringify([preview.body, res.body])).not.toMatch(/T0\d{4}/u);
@@ -382,4 +385,57 @@ describe("일반업종 현장 확인과 답 크기", () => {
     expect(quality.findings).toContainEqual(expect.objectContaining({ ruleId: "RQ-R14", target: expect.objectContaining({ assessmentId: row.id }),
       message: expect.stringContaining("위험이 생기는 상황을 현장에서 확인해 적어 주세요") }));
   });
+});
+
+it("06 replays a lost response, resumes an empty cycle and leaves legacy submits independent", async () => {
+  const { service, ledger, suggest } = setup();
+  const requestId = randomUUID();
+  const create = () => service.createFirstTimeCycle(USER_A, A, { answers, suggest, requestId });
+  const insert = ledger.store.insertAssessments;
+  ledger.store.insertAssessments = async () => { throw new Error("interrupted"); };
+  await expect(create()).rejects.toThrow("interrupted");
+  ledger.store.insertAssessments = insert;
+  const first = await create();
+  expect(first.cycleId).toBe(requestId);
+  await expect(service.createFirstTimeCycle(USER_A, A, { answers, requestId, suggest: async () => { throw new Error("library offline"); } })).resolves.toEqual(first);
+  expect(await create()).toEqual(first);
+  expect(ledger.tables.cycles).toHaveLength(1);
+  expect(ledger.tables.assessments).toHaveLength(2);
+  expect((await service.createFirstTimeCycle(USER_A, A, { answers, suggest })).cycleId).not.toBe(requestId);
+});
+
+it.each([false, true])("C2 overlapping submits write one set of rows (empty cycle already exists %s)", async empty => {
+  const { service, ledger, suggest } = setup();
+  const requestId = randomUUID();
+  if (empty) await ledger.store.insertCycle(A, { id: requestId, created_by: USER_A, cycle_label: "2026 최초 위험성평가", assessment_type: "initial", previous_cycle_id: null });
+  const create = () => service.createFirstTimeCycle(USER_A, A, { answers, suggest, requestId });
+  const [a, b] = await Promise.all([create(), create()]);
+  expect(a).toEqual(b);
+  expect(a.cycleId).toBe(requestId);
+  expect(ledger.tables.cycles).toHaveLength(1);
+  expect(ledger.tables.scales).toHaveLength(1);
+  expect(ledger.tables.assessments).toHaveLength(2);
+});
+
+it("06 rejects invalid identifiers and foreign cycles without returning their data", async () => {
+  const { service, ledger, suggest } = setup();
+  const create = (requestId: unknown) => service.createFirstTimeCycle(USER_A, A, { answers, suggest, requestId });
+  for (const invalid of ["", "bad", 1, null]) await expect(create(invalid)).rejects.toMatchObject({ status: 400 });
+  for (const [scope, owner] of [[{ ...A, siteId: randomUUID() }, USER_A], [A, USER_B]] as const) {
+    const requestId = randomUUID();
+    await ledger.store.insertCycle(scope, { id: requestId, created_by: owner, cycle_label: "비공개", assessment_type: "initial", previous_cycle_id: null });
+    await expect(create(requestId)).rejects.toMatchObject({ status: 409 });
+    ledger.tables.cycles.at(-1)!.cycle_label = requestId;
+  }
+  expect(ledger.tables.assessments).toHaveLength(0);
+});
+
+it("N2 photo-only cycle uses its saved scale on the first row", async () => {
+  const { service, suggest, ledger } = setup();
+  const { cycleId } = await service.createFirstTimeCycle(USER_A, A, {
+    answers: { business: "korean", jobs: ["washing"], presence: { "washing:C-E": "no" } }, suggest, hasPhotoCandidates: true
+  });
+  expect(ledger.tables.assessments).toHaveLength(0);
+  const { assessment } = await service.addAssessment(USER_A, A, { cycleId, fields: { hazard: "사진 후보", identificationMethod: "사진 분석 후보" } });
+  expect(assessment.scaleId).toBe(ledger.tables.scales[0].id);
 });
