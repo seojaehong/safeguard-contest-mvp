@@ -39,3 +39,12 @@ describe("런칭 틀(LaunchShell)", () => {
     expect(panel).toMatch(/카카오로 계속하기[\s\S]*구글로 계속하기[\s\S]*>또는<[\s\S]*id="admin-email"[\s\S]*"인증번호 받기"/u);
   });
 });
+
+it("푸터 문의는 주소가 보이는 메일 링크이고 제목·안내가 채워져 있다", async () => {
+  const { CONTACT_EMAIL, CONTACT_MAILTO } = await import("@/lib/contact");
+  expect(read("components/LaunchShell.tsx")).toContain("<a href={CONTACT_MAILTO}>{CONTACT_EMAIL}</a>");
+  const url = new URL(CONTACT_MAILTO);
+  expect(url.protocol + url.pathname).toBe(`mailto:${CONTACT_EMAIL}`);
+  expect(url.searchParams.get("subject")).toBe("[SafeClaw] 문의·의견");
+  expect(url.searchParams.get("body")).toContain("문의 내용:");
+});

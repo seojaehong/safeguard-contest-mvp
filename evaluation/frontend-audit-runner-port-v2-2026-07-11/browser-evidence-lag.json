@@ -634,5 +634,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "처리방침·약관에 네이버 로그인 문구 추가, 이메일 없는 회원은 이름으로 계정 표시 — 배치 변화 없음. 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-21"
+  },
+  {
+    "sourceIdentity": "6fb39c43023d2544128be8533fd6a181078907fb009de5764884df5db34fdf2e",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "푸터 문의를 메일 바로 보내기 링크로 변경 — 한 줄 문구만. 전체 브라우저 매트릭스는 미갱신",
+    "recordedAt": "2026-12-21"
   }
 ]
