@@ -32,3 +32,9 @@ create policy "members can create own sites"
   ));
 
 commit;
+
+-- 되돌리기(필요할 때만):
+--   drop policy if exists "members can create own sites" on public.sites;
+--   drop policy if exists "members can read own sites" on public.sites;
+--   drop policy if exists "members can create own organizations" on public.organizations;
+--   drop policy if exists "members can read own organizations" on public.organizations;

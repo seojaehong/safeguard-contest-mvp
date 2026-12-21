@@ -10,7 +10,7 @@ import {
   MAX_HAZARD_PHOTO_TOTAL_BYTES
 } from "@/lib/photo-vision-analysis";
 import { partialAnalysisMessage, publicPhotoAnalysis } from "@/lib/photo-vision-public";
-import { checkPhotoAnalysisBudget, photoBudgetMessage } from "@/lib/photo-analysis-budget";
+import { canMemberAnalyzePhotos, checkPhotoAnalysisBudget, photoBudgetMessage } from "@/lib/photo-analysis-budget";
 import { readInputHazardPhotoForm } from "@/lib/operation-improvements";
 import { withPublicPhotoAnalysisAdmission } from "@/lib/public-distributed-rate-limit";
 import { enforcePublicMultipartRequestBodyBudget } from "@/lib/public-work-budget";
@@ -51,7 +51,7 @@ async function handlePost(request: NextRequest) {
       message: "관리자 인증 저장소가 설정되지 않아 사진 분석을 시작할 수 없습니다."
     }, { status: 503 });
   }
-  const user = await getWorkspaceUser(client, request.headers);
+  const user = await getWorkspaceUser(client, request.headers, canMemberAnalyzePhotos(false));
   if (!user) {
     return NextResponse.json({
       ok: false,
