@@ -9,7 +9,7 @@ import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import { createLedgerService } from "@/lib/risk-v0/ledger-service";
 import type { OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
 import type { RiskV0Row } from "@/lib/risk-v0/row";
-import { buildTbmSnapshot } from "@/lib/risk-v0/tbm-snapshot";
+import { buildTbmSnapshot, EDUCATION_MEASURE_FIT, fitMeasure, TBM_MEASURE_FIT } from "@/lib/risk-v0/tbm-snapshot";
 import { fakeWorker, memoryLedger } from "./helpers/risk-ledger-fakes";
 
 const USER_A = "00000000-0000-4000-8000-0000000000aa";
@@ -218,4 +218,20 @@ it("keeps the printed hazard text and disables a changed assessment in an issued
   expect(html).toMatch(/<option[^>]*disabled[^>]*>하역 — 발행 당시 위험/u);
   expect(html).not.toContain("수정된 위험");
   expect(html).toContain("새 카드를 받아 주세요");
+});
+
+describe("대책 칸 맞춤", () => {
+  const text = "구내 제한속도를 정해 표지로 알리고 과속을 수시로 단속\n짐은 바닥 가까이 내린 상태로만 주행하도록 운전 수칙에 명시\n운전석을 떠날 때는 포크를 바닥에 내리고 시동키를 뽑음\n운전자는 좌석 안전띠를 매고 운전";
+  it("칸을 넘는 대책은 빼고 뺀 수를 적는다", () => {
+    expect(fitMeasure(text, TBM_MEASURE_FIT)).toBe("구내 제한속도를 정해 표지로 알리고 과속을 수시로 단속 (외 3가지)");
+    const four = "대차를 쓴다.\n함께 든다.\n쉰다.\n알린다.";
+    expect(fitMeasure(four, TBM_MEASURE_FIT)).toBe("대차를 쓴다.\n함께 든다. (외 2가지)");
+    expect(fitMeasure(four, TBM_MEASURE_FIT, "가".repeat(47))).toBe("대차를 쓴다. (외 3가지)");
+  });
+  it("칸에 들어가면 그대로 두고, 길어도 첫 대책은 자르지 않는다", () => {
+    expect(fitMeasure("대차를 쓴다.\n함께 든다.", TBM_MEASURE_FIT)).toBe("대차를 쓴다.\n함께 든다.");
+    const long = "가".repeat(200);
+    expect(fitMeasure(long, EDUCATION_MEASURE_FIT)).toBe(long);
+    expect(fitMeasure(" \n", TBM_MEASURE_FIT)).toBe("");
+  });
 });

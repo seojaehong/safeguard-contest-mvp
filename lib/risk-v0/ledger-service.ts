@@ -54,8 +54,8 @@ import { findRecordTraces, type RecordTrace } from "@/lib/risk-v0/trial-records"
 import { decideSheets, proposeFromExtract, type SheetDecision, type SheetProposal } from "@/lib/risk-v0/proposal";
 import { planWriteback, writebackIntendedCells, type WritebackRow } from "@/lib/risk-v0/writeback";
 import { ledgerRowToV0Row, meetingHead } from "@/lib/risk-v0/meeting-export";
-import { buildMeetingSnapshot } from "@/lib/risk-v0/meeting-snapshot";
-import { buildTbmSnapshot, tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
+import { buildMeetingSnapshot, fitMeetingMeasures } from "@/lib/risk-v0/meeting-snapshot";
+import { EDUCATION_MEASURE_FIT, TBM_MEASURE_FIT, buildTbmSnapshot, tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
 import { RISK_V0_ACCEPTABLE, rowKey } from "@/lib/risk-v0/row";
 import { SCALE_IDS, isScaleId } from "@/lib/risk-v0/scale-registry";
 import { boundaryGrades, type GradeManagement, type ScaleBoundary, applyRiskInput, BUILTIN_SPECS, shapeOf, specFromRow, validateCustomScale, viewOf, type CustomScaleInput, type ScaleSpec, type ScaleView } from "@/lib/risk-v0/scale-spec";
@@ -1713,7 +1713,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       // 엑셀 「번호」는 두 회차가 다 기본 서식일 때만(전 회차 없으면 이번만) — 올린 서식이 섞이면 원본 번호·ID 와 섞여 「번호」 열에 ID 가 찍힌다(PR C2 비평 2). 전파본은 번호를 안 쓴다
       const standard = !broadcast && bindings.length === 0 && (!prev || prevBindings.length === 0);
       const numbered = { current: standard, prior: standard && Boolean(prev) };
-      const snapshot = buildMeetingSnapshot({ ...meetingHead(cycle, kind, site), rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales), numbered });
+      const snapshot = fitMeetingMeasures(buildMeetingSnapshot({ ...meetingHead(cycle, kind, site), rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales), numbered }));
 
       const artifactId = deps.newId();
       const outPath = artifactPath(scope, cycle.id, artifactId, "pptx");
@@ -1779,7 +1779,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         if (riskByKey.has(rowKey(row))) row.hazardId = rows[index].id;
         riskByKey.set(rowKey(row), { id: rows[index].id, task: tbmTaskLabel(row.process, row.task) || "작업 미기재", hazard: row.hazard.trim() });
       });
-      const snapshot = buildTbmSnapshot({ site, workDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: cardRows, prevRows: toV0(prevRows, prevScales) });
+      const snapshot = buildTbmSnapshot({ site, workDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: cardRows, prevRows: toV0(prevRows, prevScales), measureFit: TBM_MEASURE_FIT });
       if (!snapshot.tasks.length) throw new LedgerServiceError(422, "NO_ROWS", "위험요인이 적힌 평가 행이 없는 회차는 TBM 카드를 만들지 않는다");
 
       const artifactId = deps.newId();
@@ -1846,7 +1846,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       };
       const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
       const head = meetingHead(cycle, "pre", site);
-      const grouped = buildTbmSnapshot({ site, workDate: educationDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales) });
+      const grouped = buildTbmSnapshot({ site, workDate: educationDate, basisDate: head.basisDate, cycle: cycle.cycle_label, revision: head.revision, rows: toV0(rows, scales), prevRows: toV0(prevRows, prevScales), measureFit: EDUCATION_MEASURE_FIT });
       const hazards = grouped.tasks.flatMap((t) => t.hazards);
       if (!hazards.length) throw new LedgerServiceError(422, "NO_ROWS", "위험요인이 적힌 평가 행이 없는 회차는 교안을 만들지 않는다");
       const snapshot = { site, basisDate: head.basisDate, educationDate, course, cycle: cycle.cycle_label, hazards };

@@ -14,6 +14,7 @@ import type {
 } from "@/lib/risk-v0/office-contract";
 import { anchorText, rowKey, type RiskV0Acceptable, type RiskV0Row } from "@/lib/risk-v0/row";
 import { getScale, gradeOf } from "@/lib/risk-v0/scale-registry";
+import { fitMeasure, type MeasureFit } from "@/lib/risk-v0/tbm-snapshot";
 
 /** 한 revision 에 척도가 둘 이상일 때의 표식. 등록부 6개에 없는 값이라 엔진이 어떤 prior 와도 수치 비교하지 않는다. */
 export const MIXED_SCALE_ID = "mixed";
@@ -246,4 +247,19 @@ export function buildMeetingSnapshot(input: MeetingSnapshotInput): MeetingSnapsh
   if (input.kind === "final") Object.assign(snapshot, finalLists(input.rows));
   if (input.kind === "pre") snapshot.hazards = withPreFields(snapshot.hazards, input.rows);
   return snapshot;
+}
+
+/** 회의 덱 표의 대책 칸 크기 — 넘으면 표가 길어져 아래 행이 장 밖으로 밀린다. 전체 대책은 엑셀 평가표에 있다. */
+const MEETING_MEASURE_FIT: MeasureFit = { width: 18, lines: 3 };
+
+export function fitMeetingMeasures(snapshot: MeetingSnapshot): MeetingSnapshot {
+  const fit = (text: string) => fitMeasure(text, MEETING_MEASURE_FIT);
+  return {
+    ...snapshot,
+    prior: snapshot.prior.map(item => item.measure ? { ...item, measure: fit(item.measure) } : item),
+    hazards: snapshot.hazards.map(item => item.measures
+      ? { ...item, measures: Object.fromEntries(Object.entries(item.measures).map(([key, text]) => [key, fit(text)])) }
+      : item),
+    ...(snapshot.actions ? { actions: snapshot.actions.map(item => ({ ...item, measure: fit(item.measure) })) } : {})
+  };
 }
