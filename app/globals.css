@@ -10195,6 +10195,14 @@ body:has(.safeclaw-landing) :is(
   background: #f5f4ed;
 }
 
+.safeclaw-login-social button.claude {
+  font-weight: 500;
+}
+
+.safeclaw-login-page .safeclaw-login-form button.claude[data-recent] {
+  border: 1px solid #87867f;
+}
+
 .safeclaw-login-page .safeclaw-login-form button[data-recent] {
   border: 2px solid var(--sign-blue);
 }

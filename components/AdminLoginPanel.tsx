@@ -278,9 +278,10 @@ export function AdminLoginPanel() {
                 data-recent={lastMethod === "claude" || undefined}
                 onClick={() => void signInWithProvider("claude")}
                 disabled={startingProvider !== null}
+                aria-busy={startingProvider === "claude" || undefined}
               >
                 <ClaudeLogo />
-                {startingProvider === "claude" ? "연결 중" : "Continue with Claude"}
+                Continue with Claude
                 {lastMethod === "claude" && <span className="safeclaw-login-badge">최근 사용</span>}
               </button>
             )}
