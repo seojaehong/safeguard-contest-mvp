@@ -67,6 +67,7 @@
 .field select,
 .table select,
 .table input,
+.cardAcceptance select,
 .fieldset input:not([type="radio"]) {
   min-height: 44px;
   padding: var(--space-2);
@@ -1080,6 +1081,12 @@
 }
 
 /* ── 261202 고치기 화면 휴대폰 카드 — PC 는 표, 휴대폰은 줄마다 카드 한 장 ── */
+.cardAcceptance {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-2) 0;
+}
+
 .fixCards {
   display: none;
   gap: var(--space-2);

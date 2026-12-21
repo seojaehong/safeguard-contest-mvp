@@ -646,5 +646,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "원장 모바일 허용 입력·확정 기록 표시·재시도, 네이버 표시 변경 — 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-21"
+  },
+  {
+    "sourceIdentity": "0cee5f1fa83b645228cb51b5ba2997dc41ac22f6819125846879c29392567561",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "휴대폰 카드 허용 여부 서식, 사진 일부 실패 시 초안 열기 — 전체 브라우저 매트릭스는 미갱신",
+    "recordedAt": "2026-12-21"
   }
 ]

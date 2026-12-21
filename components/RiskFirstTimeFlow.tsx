@@ -340,7 +340,8 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
         skipped ? `근거가 확인되지 않은 위험 ${skipped}개는 제외했어요.` : ""
       ].filter(Boolean).join(" ");
       const rowCount = res.rowCount + pending.saved.size;
-      if (failed || !rowCount) {
+      // 넣은 위험이 하나라도 있으면 만든 초안을 연다. 여기서 멈추면 빠져나갈 길이 없고 회차가 하나 더 생긴다.
+      if (!rowCount) {
         setNote(photoNotice + " 다시 시도해 주세요.");
         return;
       }

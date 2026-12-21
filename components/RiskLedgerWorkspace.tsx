@@ -958,7 +958,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       const requestedAt = Date.now();
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
       const data = await call<{ artifact: TbmCard; shownRisks: CardRisk[]; shownAssessmentIds: string[]; download: ExportDownload; slides: unknown[]; overflowEstimates: unknown[] }>("POST", "tbm-exports", { ...scope, cycleId, workDate: tbmDate, siteName });
-      setTbmCards((cards) => [data.artifact, ...cards]);
+      setTbmCards((cards) => [data.artifact, ...cards.filter((card) => card.id !== data.artifact.id)]);
       if (openExport(setMeetingDownload, data.download, "작업 전 점검 자료", requestedAt)) {
         remember("tbm", { id: data.artifact.id, fileName: data.download.fileName, date: tbmDate, shownAssessmentIds: data.shownAssessmentIds ?? [], shownRisks: data.shownRisks });
       }
@@ -1427,10 +1427,13 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                           {needsDecision(a) && !confirmed ? <span className={styles.rowCardTodo}>정할 것</span> : null}
                         </span>
                       </button>
-                      <AcceptanceInput key={JSON.stringify([a.acceptable, a.fields.acceptanceCondition])}
-                        label={`${rowLabel(a.anchorRow, i + 1)} 허용 여부`} value={a.acceptable} condition={a.fields.acceptanceCondition ?? ""}
-                        readOnly={confirmed} disabled={Boolean(busy)}
-                        onSave={(value, condition) => void setAcceptable(a, value, condition)} />
+                      <div className={styles.cardAcceptance}>
+                        <span>허용 여부</span>
+                        <AcceptanceInput key={JSON.stringify([a.acceptable, a.fields.acceptanceCondition])}
+                          label={`${rowLabel(a.anchorRow, i + 1)} 허용 여부`} value={a.acceptable} condition={a.fields.acceptanceCondition ?? ""}
+                          readOnly={confirmed} disabled={Boolean(busy)}
+                          onSave={(value, condition) => void setAcceptable(a, value, condition)} />
+                      </div>
                     </li>
                   ))}
                 </ul>

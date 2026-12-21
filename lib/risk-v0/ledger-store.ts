@@ -354,7 +354,7 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
     async setCycleScale(scope, cycleId, scaleId, method) {
       const { count, error } = await client
         .from("ra_assessments")
-        .update({ scale_id: scaleId, method }, { count: "exact" })
+        .update({ scale_id: scaleId, method, updated_at: new Date().toISOString() }, { count: "exact" })
         .eq("organization_id", scope.organizationId)
         .eq("site_id", scope.siteId)
         .eq("cycle_id", cycleId);

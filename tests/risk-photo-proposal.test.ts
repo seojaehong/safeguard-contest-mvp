@@ -387,19 +387,12 @@ describe("photo proposals", { timeout: 30000 }, () => {
     await choose();
     await card().waitFor();
     await button("평가표 만들기").click();
-    const notice = page.getByText(/위험 1개를 넣지 못했어요/);
-    await notice.waitFor();
-    expect(await notice.textContent()).toMatch(/위험 1개를 넣지 못했어요.*위험 1개는 제외/);
+    const done = page.getByTestId("first-time-done");
+    await done.getByText(/위험 8개/).waitFor();
+    expect(await done.textContent()).toMatch(/위험 1개를 넣지 못했어요.*위험 1개는 제외/);
     expect(writes).toHaveLength(2);
     expect(writes[1]).toMatchObject({ fields: { hazard: "넘어짐 · 현장 확인" } });
     await expect.poll(() => usage.filter(name => name === "photo_suggest_add")).toHaveLength(1);
-    expect(await card().isVisible()).toBe(true);
-    expect(await page.getByTestId("first-time-done").count()).toBe(0);
-    await button("평가표 만들기").click();
-    await page.getByTestId("first-time-done").getByText(/위험 9개/).waitFor();
-    expect(writes).toHaveLength(3);
-    expect(writes[2]).toEqual(writes[0]);
-    await expect.poll(() => usage.filter(name => name === "photo_suggest_add")).toHaveLength(2);
   });
 
   it("restores the original count on removal and enables creation for photo-only selections", async () => {
