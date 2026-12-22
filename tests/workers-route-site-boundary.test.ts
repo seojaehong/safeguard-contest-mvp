@@ -119,6 +119,24 @@ beforeEach(() => {
 });
 
 describe("worker route site boundary", () => {
+  it("lets an uninvited ledger owner agree only for the selected owned organization", async () => {
+    const fake = fakeClient({ agreed: false });
+    mocks.createSupabaseAdminClient.mockReturnValue(fake.client);
+    mocks.getWorkspaceUser.mockImplementation(async (_client, _headers, allowMember) =>
+      allowMember ? { id: "user-1", email: null } : null);
+    const agreement = await import("@/app/api/processing-agreement/route");
+    const url = "http://localhost/api/processing-agreement";
+    const sign = (organizationId: string) => agreement.POST(new NextRequest(url, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ signerRole: "대표자", version: PROCESSING_AGREEMENT_VERSION, organizationId })
+    }));
+    expect((await agreement.GET(new NextRequest(url + "?organizationId=org-1"))).status).toBe(200);
+    expect((await sign("org-2")).status).toBe(403);
+    expect((await sign("org-1")).status).toBe(200);
+    expect(fake.calls().filter(c => c.method === "agreement.insert")).toHaveLength(1);
+    expect(mocks.ensureWorkspaceContext).not.toHaveBeenCalled();
+  });
+
   function signRequest(signerRole = "대표자", version = PROCESSING_AGREEMENT_VERSION) {
     return new NextRequest("http://localhost/api/processing-agreement", {
       method: "POST", headers: { "content-type": "application/json" },
@@ -257,4 +275,12 @@ describe("worker route site boundary", () => {
       })
     ]);
   });
+});
+
+it("includes worker participation in the signed annex and requires the revised version", async () => {
+  const { readFileSync } = await import("node:fs");
+  const terms = readFileSync("app/terms/page.tsx", "utf8");
+  const annex = terms.slice(terms.indexOf('id="annex"'));
+  expect(annex).toContain("근로자 참여 기록(이름·작업·제보 내용·조치 및 확인 이력)");
+  expect(PROCESSING_AGREEMENT_VERSION).not.toBe("2026-12-24");
 });

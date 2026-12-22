@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { call } from "@/lib/risk-v0/ledger-client";
+import { ProcessingAgreementCard } from "@/components/ProcessingAgreementCard";
+import { PROCESSING_AGREEMENT_REQUIRED } from "@/lib/processing-agreement";
+import { ApiError, call, memberSession } from "@/lib/risk-v0/ledger-client";
 import type { Scope } from "@/lib/risk-v0/ledger-store";
 import styles from "./RiskLedgerWorkspace.module.css";
 
@@ -25,6 +27,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, refresh }: {
 }) {
   const [reports, setReports] = useState<Report[]>([]);
   const [links, setLinks] = useState<Link[]>([]);
+  const [agreementToken, setAgreementToken] = useState<string>();
   const [issued, setIssued] = useState<{ id: string; url: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -56,6 +59,13 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, refresh }: {
     try {
       await action();
     } catch (err) {
+      if (err instanceof ApiError && err.code === PROCESSING_AGREEMENT_REQUIRED) {
+        const token = (await memberSession())?.access_token;
+        if (token) {
+          setAgreementToken(token);
+          return;
+        }
+      }
       setError(err instanceof Error ? err.message : "처리하지 못했습니다. 다시 불러와 주세요.");
     } finally {
       setBusy(false);
@@ -97,6 +107,8 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, refresh }: {
       })}>제보 새로고침</button>
     </div>
     <p>이 사업장의 작업자에게 링크를 전달하세요. 링크는 30일 동안 쓸 수 있고, 폐기하면 기존 제보도 확인할 수 없습니다.</p>
+    {agreementToken && <ProcessingAgreementCard token={agreementToken} organizationId={scope.organizationId}
+      onAgreed={() => { setAgreementToken(undefined); void run(issue); }} />}
     {issued && <label className={styles.field}>지금 복사할 참여 링크
       <input readOnly value={issued.url} onFocus={e => e.currentTarget.select()} />
     </label>}
