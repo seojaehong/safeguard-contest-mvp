@@ -25,3 +25,16 @@ it("drops input breadcrumbs and clears body fields", () => {
   const crumb = scrubSentryBreadcrumb({ category: "fetch", data: { url: "/api/x", body: "본문", value: "값", status_code: 200 } });
   expect(crumb?.data).toEqual({ url: "/api/x", status_code: 200 });
 });
+
+it("redacts participation URLs and credentials from errors and navigation trails", () => {
+  const token = "a".repeat(64), receipt = "b".repeat(64);
+  const from = "/participate/" + token;
+  const url = "https://example.test/api/risk-v0" + from + "/mine?receipt=" + receipt;
+  const breadcrumb = { category: "navigation", data: { from, to: url, url, "x-report-receipt": receipt } };
+  const event = scrubSentryEvent({ type: undefined, request: { url }, transaction: from, breadcrumbs: [structuredClone(breadcrumb)] });
+  for (const item of [event, scrubSentryBreadcrumb(breadcrumb)]) {
+    expect(JSON.stringify(item)).not.toContain(token);
+    expect(JSON.stringify(item)).not.toContain(receipt);
+    expect(JSON.stringify(item)).toContain("/participate/");
+  }
+});

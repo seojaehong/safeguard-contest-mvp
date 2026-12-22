@@ -6,14 +6,26 @@ const isProduction = process.env.NODE_ENV === "production";
 
 export const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN || undefined;
 
+function scrubPath(value: string) {
+  return value.replace(/(\/participate\/)[^/?#\s]+/giu, "$1[redacted]")
+    .replace(/[?#][^\s]*/gu, "");
+}
+
 // 위 dataCollection 설정이 바뀌어도 요청 본문·입력값이 나가지 않게 한 번 더 지운다.
 export function scrubSentryEvent(event: ErrorEvent): ErrorEvent {
   if (event.request) {
+    if (event.request.url) event.request.url = scrubPath(event.request.url);
     delete event.request.data;
     delete event.request.cookies;
     delete event.request.headers;
     delete event.request.query_string;
   }
+  if (event.transaction) event.transaction = scrubPath(event.transaction);
+  if (event.message?.includes("/participate/")) event.message = scrubPath(event.message);
+  for (const exception of event.exception?.values ?? []) {
+    if (exception.value?.includes("/participate/")) exception.value = scrubPath(exception.value);
+  }
+  if (event.breadcrumbs) event.breadcrumbs = event.breadcrumbs.flatMap(b => scrubSentryBreadcrumb(b) ?? []);
   delete event.extra;
   delete event.user;
   return event;
@@ -22,7 +34,14 @@ export function scrubSentryEvent(event: ErrorEvent): ErrorEvent {
 // 입력칸 값·네트워크 본문이 담긴 이동 기록(breadcrumb)은 버리거나 비운다.
 export function scrubSentryBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
   if (breadcrumb.category === "ui.input") return null;
+  if (breadcrumb.message?.includes("/participate/")) breadcrumb.message = scrubPath(breadcrumb.message);
   if (breadcrumb.data) {
+    for (const [key, value] of Object.entries(breadcrumb.data)) {
+      if (/receipt|headers/i.test(key)) delete breadcrumb.data[key];
+      else if (typeof value === "string" && (["url", "from", "to"].includes(key) || value.includes("/participate/"))) {
+        breadcrumb.data[key] = scrubPath(value);
+      }
+    }
     for (const key of ["body", "request_body", "response_body", "input", "value"]) {
       delete breadcrumb.data[key];
     }
