@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import type { Page } from "playwright";
+import type { Locator, Page } from "playwright";
 import { build } from "vite";
 
 const origin = "http://127.0.0.1";
@@ -37,9 +37,17 @@ export async function memberBundle() {
   return { js: js.code, css: Buffer.from(css.source) };
 }
 
-export const button = (p: Page, name: string | RegExp) => p.getByRole("button", { name, exact: true });
+export const button = (p: Page | Locator, name: string | RegExp) => p.getByRole("button", { name, exact: true });
 export const disclosure = (p: Page, name: RegExp) => button(p, name)
   .or(p.getByRole("link", { name })).or(p.locator("summary:visible").filter({ hasText: name }));
+
+export async function openConfirmedMaterials(page: Page) {
+  const summary = page.locator("details > summary").filter({ hasText: /^회의·교육 자료$/ });
+  const group = summary.locator("..");
+  if (await group.getAttribute("open") === null) await summary.click();
+  await group.and(page.locator("details[open]")).waitFor();
+  return group;
+}
 
 export async function openCycle(page: Page, assets: Awaited<ReturnType<typeof memberBundle>>, opt: Options = {}) {
   const writes: { path: string; body: Json }[] = [];

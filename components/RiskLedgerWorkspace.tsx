@@ -1134,6 +1134,27 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       <p key={item.ruleId + item.message} className={styles.muted}>{finishFindingText(item.message)}</p>);
   }
   const busyHint = busy ? "finish-busy" : undefined;
+  const meetingReview = <button type="button" aria-describedby={busyHint} disabled={Boolean(busy)} onClick={() => exportMeeting("pre")}>회의 전 검토안 PPT 받기</button>;
+  const meetingFinal = <button type="button" aria-describedby={!confirmed ? "final-hint" : busyHint} disabled={Boolean(busy) || !confirmed} onClick={() => exportMeeting("final")}>회의 후 확정본 받기</button>;
+  const meetingBroadcast = <button type="button" aria-describedby={!confirmed ? "broadcast-hint" : busyHint} disabled={Boolean(busy) || !confirmed} onClick={() => exportMeeting("broadcast")}>회의 결과 전파본 받기</button>;
+  const educationExport = (
+    <div className={styles.bar}>
+      <label className={styles.field}>교육 종류<select value={eduCourse} onChange={e => setEduCourse(e.target.value as typeof eduCourse)}>
+        {Object.entries(COURSE_LABEL).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+      </select></label>
+      <label className={styles.field}>교안에 넣을 날짜<input type="date" value={educationDate} onChange={e => setEducationDate(e.target.value)} /></label>
+      <button type="button" aria-describedby={!educationDate ? "edu-hint" : busyHint} disabled={Boolean(busy) || !educationDate} onClick={exportEducation}>교육 교안 PPT 받기</button>
+      {!educationDate && <p id="edu-hint">교안에 넣을 날짜를 골라 주세요.</p>}
+    </div>
+  );
+  const tbmExport = (
+    <div className={styles.bar}>
+      <label className={styles.field}>작업일<input type="date" value={tbmDate} onChange={e => setTbmDate(e.target.value)} /></label>
+      <button type="button" aria-describedby={!tbmDate ? "card-hint" : busyHint} disabled={Boolean(busy) || !tbmDate} onClick={exportTbm}>작업 전 점검(TBM) 자료 받기</button>
+      {!tbmDate && <p id="card-hint">작업일을 골라 주세요.</p>}
+    </div>
+  );
+  const pptRetry = meetingDownload && <div className={styles.bar}>{meetingDownload.summary} {renderRetry(meetingDownload, "PPT 다시 받기", setMeetingDownload)}</div>;
   function materialsFor(kind: "education" | "broadcast") {
     const local = issuedMaterials.filter(item => item.kind === kind);
     const issued = recordMaterials.filter(item => item.kind === kind);
@@ -1636,6 +1657,15 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                   {(!hasRows || (useSource && !exportReview)) && <p id="excel-hint">{!hasRows ? "평가 행을 먼저 추가해 주세요." : "원본과 바뀐 칸을 먼저 확인해요."}</p>}
                   {lastExcel && <p>마지막으로 받은 파일 · {lastExcel} (한국 시각)</p>}
                 </div>
+                {confirmed && (
+                  <details className={styles.finishMaterials}>
+                    <summary>회의·교육 자료</summary>
+                    <div className={styles.bar}>{meetingReview}{meetingFinal}{meetingBroadcast}</div>
+                    {educationExport}
+                    {tbmExport}
+                    {pptRetry}
+                  </details>
+                )}
                 {useSource && Boolean(exportReview?.conflicts.length) && <p className={styles.finishConflict}>
                   원본에서 바꿀 수 없는 칸이 있어요. <a href="#finish-changes">변경 내용 보기</a>
                 </p>}
@@ -1657,11 +1687,10 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                   <h3>이 문서로 할 수 있는 일</h3>
                   <article>
                     <div className={styles.finishRowHead}><h4>근로자 참여</h4>{badge(done[0], Boolean(receipts.pre || receipts.final))}</div>
-                    <div className={styles.bar}>
-                      <button type="button" aria-describedby={busyHint} disabled={Boolean(busy)} onClick={() => exportMeeting("pre")}>회의 전 검토안 PPT 받기</button>
-                      <button type="button" aria-describedby={!confirmed ? "final-hint" : busyHint} disabled={Boolean(busy) || !confirmed} onClick={() => exportMeeting("final")}>회의 후 확정본 받기</button>
-                    </div>
-                    {!confirmed && <p id="final-hint">평가를 확정하면 받을 수 있어요</p>}
+                    {!confirmed && <>
+                      <div className={styles.bar}>{meetingReview}{meetingFinal}</div>
+                      <p id="final-hint">회의 후 확정본은 <span>평가를 확정하면 받을 수 있어요</span>.</p>
+                    </>}
                     {recordTrace("participation")}
                     {recordWarnings("RQ-P")}
                     <details ref={participantPanel}><summary>근로자 참여 기록하기</summary>
@@ -1711,8 +1740,10 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                   </article>
                   <article>
                     <div className={styles.finishRowHead}><h4>결과 공유</h4>{badge(done[1], Boolean(receipts.broadcast))}</div>
-                    <button type="button" aria-describedby={!confirmed ? "broadcast-hint" : busyHint} disabled={Boolean(busy) || !confirmed} onClick={() => exportMeeting("broadcast")}>회의 결과 전파본 받기</button>
-                    {!confirmed && <p id="broadcast-hint">전파본은 평가를 확정한 뒤에 받을 수 있어요.</p>}
+                    {!confirmed && <>
+                      {meetingBroadcast}
+                      <p id="broadcast-hint">전파본은 평가를 확정한 뒤에 받을 수 있어요.</p>
+                    </>}
                     {recordTrace("sharing")}
                     {recordWarnings("RQ-S")}
                     <details key={receipts.broadcast?.id ?? "manual"} open={receipts.broadcast ? true : undefined}>
@@ -1723,24 +1754,13 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                   </article>
                   <article>
                     <div className={styles.finishRowHead}><h4>교육</h4>{badge(done[2], Boolean(receipts.education || receipts.tbm))}</div>
-                    <div className={styles.bar}>
-                      <label className={styles.field}>교육 종류<select value={eduCourse} onChange={e => setEduCourse(e.target.value as typeof eduCourse)}>
-                        {Object.entries(COURSE_LABEL).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
-                      </select></label>
-                      <label className={styles.field}>교안에 넣을 날짜<input type="date" value={educationDate} onChange={e => setEducationDate(e.target.value)} /></label>
-                      <button type="button" aria-describedby={!educationDate ? "edu-hint" : busyHint} disabled={Boolean(busy) || !educationDate} onClick={exportEducation}>교육 교안 PPT 받기</button>
-                      {!educationDate && <p id="edu-hint">교안에 넣을 날짜를 골라 주세요.</p>}
-                    </div>
+                    {!confirmed && educationExport}
                     <details key={receipts.education?.id ?? "education"} open={receipts.education ? true : undefined}>
                       <summary>교육 기록하기</summary>
                       <SharingRecord materials={materialsFor("education")} education today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
                       {recordHistory(educated)}
                     </details>
-                    <div className={styles.bar}>
-                      <label className={styles.field}>작업일<input type="date" value={tbmDate} onChange={e => setTbmDate(e.target.value)} /></label>
-                      <button type="button" aria-describedby={!tbmDate ? "card-hint" : busyHint} disabled={Boolean(busy) || !tbmDate} onClick={exportTbm}>작업 전 점검(TBM) 자료 받기</button>
-                      {!tbmDate && <p id="card-hint">작업일을 골라 주세요.</p>}
-                    </div>
+                    {!confirmed && tbmExport}
                 <RiskTbmJournal key={receipts.tbm?.id ?? cycle.id} received={receipts.tbm} rows={assessments} cards={tbmCards.map(card => ({ ...card, ...issuedMaterials.find(item => item.kind === "tbm" && item.id === card.id) }))} records={sharing} today={kstToday()} busy={Boolean(busy)}
                   onSave={async (entry) => {
                     if (!scope || recordRequest.current) return false;
@@ -1759,7 +1779,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                     return Boolean(saved);
                   }} />
                   </article>
-                  {meetingDownload && <div className={styles.bar}>{meetingDownload.summary} {renderRetry(meetingDownload, "PPT 다시 받기", setMeetingDownload)}</div>}
+                  {!confirmed && pptRetry}
                 </section>
               </div>
             {bindings.length ? <section id="finish-changes" className={styles.block}>

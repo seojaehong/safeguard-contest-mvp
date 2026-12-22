@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 import { expect, it } from "vitest";
-import { button, disclosure, memberBundle, openCycle, scope, today } from "./acceptance/helpers/launch-ux-d-page";
+import { button, disclosure, memberBundle, openConfirmedMaterials, openCycle, scope, today } from "./acceptance/helpers/launch-ux-d-page";
 
 it("restores this tab's education receipt after a reload and keeps manual sharing available after a download", async () => {
   const assets = await memberBundle();
@@ -8,8 +8,9 @@ it("restores this tab's education receipt after a reload and keeps manual sharin
   try {
     const page = await browser.newPage({ acceptDownloads: true });
     const writes = await openCycle(page, assets, { confirmed: true });
-    await page.getByRole("combobox", { name: "교육 종류", exact: true }).selectOption("hire");
-    await Promise.all([page.waitForEvent("download"), button(page, "교육 교안 PPT 받기").click()]);
+    const materials = await openConfirmedMaterials(page);
+    await materials.getByRole("combobox", { name: "교육 종류", exact: true }).selectOption("hire");
+    await Promise.all([page.waitForEvent("download"), button(materials, "교육 교안 PPT 받기").click()]);
     await page.reload();
     await disclosure(page, /^저장한 평가표 열기$/).click();
     await page.getByRole("combobox", { name: "회차", exact: true }).selectOption(scope.cycleId);
@@ -18,7 +19,8 @@ it("restores this tab's education receipt after a reload and keeps manual sharin
     await education.waitFor();
     expect(await education.getByLabel("교육한 날").inputValue()).toBe(today);
     expect(await education.getByText("채용 시 교육", { exact: true }).isVisible()).toBe(true);
-    await Promise.all([page.waitForEvent("download"), button(page, "회의 결과 전파본 받기").click()]);
+    const reopened = await openConfirmedMaterials(page);
+    await Promise.all([page.waitForEvent("download"), button(reopened, "회의 결과 전파본 받기").click()]);
     await page.getByLabel("기록에 쓸 자료").selectOption("");
     await page.getByLabel("공유 시점").selectOption("before");
     const form = page.locator("form").filter({ has: page.getByLabel("공유 시점") });

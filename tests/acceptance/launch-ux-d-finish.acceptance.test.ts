@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { button, disclosure, label, member, memberBundle, openCycle, scope, site, today } from "./helpers/launch-ux-d-page";
+import { button, disclosure, label, member, memberBundle, openConfirmedMaterials, openCycle, scope, site, today } from "./helpers/launch-ux-d-page";
 
 const excel = "엑셀 받기";
 const confirm = "평가 확정하기";
@@ -26,9 +26,10 @@ async function receive(control: Locator) {
   return download.suggestedFilename();
 }
 async function receiveMaterial(name: string, legacy: string) {
-  const date = page.getByLabel(/^작업일$/, { exact: true }).filter({ visible: true });
+  const group = await openConfirmedMaterials(page);
+  const date = group.getByLabel(/^작업일$/, { exact: true }).filter({ visible: true });
   if (await date.count() === 1 && !(await date.inputValue())) await date.fill(today);
-  return receive(button(page, name).or(button(page, legacy)));
+  return receive(button(group, name).or(button(group, legacy)));
 }
 // Associate each download with its visible record and badge without prescribing card markup.
 async function rowContains(control: Locator, record: string, expected: string) {
