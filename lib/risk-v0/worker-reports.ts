@@ -52,16 +52,36 @@ function idOf(value: unknown) {
   return value;
 }
 
+// Korean words do not have ASCII \b boundaries. Fold spelling variants for
+// matching and mask old submissions again before they leave the inbox.
+function reporterPattern(name: string) {
+  const letters = [...name.normalize("NFKC").replace(/[\s\p{P}\p{Cf}]/gu, "")];
+  const spelling = letters.map(ch => ch.replace(/[.*+?^$()|[\]\\]/gu, "\\function publicView(row: Report) {")).join("[\\s\\p{P}\\p{Cf}]*");
+  const particle = letters.length >= 3 ? "|은|는|이|가|을|를|의|도|에게|께서" : "";
+  return new RegExp("(?<![\\p{L}\\p{N}])" + spelling +
+    "(?=(?:(?:님|씨)(?:은|는|이|가|을|를|의|도|께서)?" + particle + ")?(?![\\p{L}\\p{N}]))", "giu");
+}
+
+function mentionsReporter(text: string, name: string) {
+  return reporterPattern(name).test(text.normalize("NFKC"));
+}
+
+function withoutReporter(text: string, name: string) {
+  if (!mentionsReporter(text, name)) return text;
+  return text.normalize("NFKC").replace(reporterPattern(name), "작업자");
+}
+
 function publicView(row: Report) {
   return {
-    id: row.id, taskKey: row.task_key, taskLabel: row.task_label, reportKind: "hazard",
-    description: row.description, status: row.status, createdAt: row.created_at,
-    measure: row.measure, dueOn: row.due_on, publicResult: row.public_result,
+    id: row.id, taskKey: row.task_key, taskLabel: withoutReporter(row.task_label, row.worker_name), reportKind: "hazard",
+    description: withoutReporter(row.description, row.worker_name), status: row.status, createdAt: row.created_at,
+    measure: row.measure && withoutReporter(row.measure, row.worker_name), dueOn: row.due_on,
+    publicResult: row.public_result && withoutReporter(row.public_result, row.worker_name),
     acceptedAt: row.accepted_at, actionDoneAt: row.action_done_at, workerConfirmedAt: row.worker_confirmed_at
   };
 }
 function managerView(row: Report) {
-  return { ...publicView(row), workerName: row.worker_name, cycleId: row.cycle_id };
+  return { ...publicView(row), description: row.description, workerName: row.worker_name, cycleId: row.cycle_id };
 }
 
 export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
@@ -98,22 +118,52 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
     return data ?? missing();
   }
 
+  async function history(link: Link, input: unknown) {
+    if (!Array.isArray(input) || input.length > 100) invalid();
+    const credentials = new Map<string, string>();
+    for (const ticket of input) {
+      if (typeof ticket?.reportId === "string" && uuid.test(ticket.reportId)
+        && typeof ticket.receipt === "string" && /^[a-f0-9]{64}$/u.test(ticket.receipt)) {
+        credentials.set(ticket.reportId, hash(ticket.receipt));
+      }
+    }
+    if (!credentials.size) return { reports: [] };
+    const { data, error } = await db.from("ra_worker_reports").select("*")
+      .match(tenantOf(scopeOf(link))).eq("link_id", link.id).in("id", [...credentials.keys()])
+      .returns<(Report & { receipt_hash: string })[]>();
+    check(error);
+    const reports = (data ?? []).filter(r => credentials.get(r.id) === r.receipt_hash).map(publicView);
+    return { reports };
+  }
+
+  async function recordReceipt(tenant: Tenant, id: string, created: string) {
+    check((await db.from("ra_worker_report_events").upsert({
+      ...tenant, report_id: id, event_kind: "received", occurred_at: created
+    }, { onConflict: "report_id,event_kind", ignoreDuplicates: true })).error);
+  }
+
   async function submit(link: Link, body: Body, credential: string) {
     const workerName = required(body.workerName, 50);
     const description = required(body.description, 500);
     const requestId = idOf(body.requestId);
     if (body.reportKind !== "hazard" || "siteId" in body || "organizationId" in body || "cycleId" in body) invalid();
-    if (description.includes(workerName)) invalid("설명에서 이름을 빼 주세요.");
+    if (!/[\p{L}\p{N}]/u.test(workerName)) invalid("이름을 확인해 주세요.");
     if (credential && !/^[a-f0-9]{64}$/u.test(credential)) invalid();
     const receipt = credential || secret();
     const tenant = tenantOf(scopeOf(link));
-    const existing = await db.from("ra_worker_reports").select("id,receipt_hash,status")
+    const existing = await db.from("ra_worker_reports").select("id,receipt_hash,status,worker_name,task_key,description,created_at")
       .match(tenant).eq("link_id", link.id).eq("request_id", requestId).maybeSingle();
     check(existing.error);
     if (existing.data) {
       if (!credential || existing.data.receipt_hash !== hash(receipt)) conflict();
+      if (existing.data.worker_name !== workerName || existing.data.task_key !== body.taskKey
+        || existing.data.description !== description) {
+        throw new LedgerServiceError(409, "REPORT_CONTENT_CHANGED", "이전에 보낸 내용이 이미 접수됐어요. 변경한 내용은 접수되지 않았어요.");
+      }
+      await recordReceipt(tenant, existing.data.id, existing.data.created_at);
       return { reportId: existing.data.id, receipt, status: existing.data.status };
     }
+    if (mentionsReporter(description, workerName)) invalid("설명에서 이름을 빼 주세요.");
     const task = (await tasks(link)).find(t => t.key === body.taskKey);
     if (!task) invalid("작업 목록을 다시 열어 주세요.");
     const id = randomUUID();
@@ -124,14 +174,12 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       description, status: "received", created_at: created
     });
     check(error);
-    check((await db.from("ra_worker_report_events").insert({
-      ...tenant, report_id: id, event_kind: "received", occurred_at: created
-    })).error);
+    await recordReceipt(tenant, id, created);
     return { reportId: id, receipt, status: "received" };
   }
 
   // A retry after a lost response must use the first event's IDs, time and payload.
-  async function reserve(row: Report, kind: Status, cycleId: string, values: Body) {
+  async function reserve(row: Report, kind: Status, cycleId: string, values: Body, allowNew = true) {
     const key = { ...tenantOf(scopeOf(row)), report_id: row.id, event_kind: kind };
     const existing = await db.from("ra_worker_report_events").select("*").match(key).maybeSingle<ReportEvent>();
     check(existing.error);
@@ -139,6 +187,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       if (existing.data.cycle_id !== cycleId) conflict();
       return existing.data;
     }
+    if (!allowNew) conflict();
     const event = { ...key, ...values, id: randomUUID(), cycle_id: cycleId, occurred_at: now() };
     check((await db.from("ra_worker_report_events").insert(event)).error);
     return event as ReportEvent;
@@ -171,22 +220,29 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
     check(error);
     if (!row) missing();
     if (body.action === "accept") {
-      if (row.status !== "received") conflict();
       const measure = required(body.measure, 1000);
       const due = required(body.dueOn, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/u.test(due) || !Number.isFinite(Date.parse(due))
         || new Date(due).toISOString().slice(0, 10) !== due) invalid("기한을 확인해 주세요.");
-      if (measure.includes(row.worker_name)) invalid("조치 내용에서 제보자 이름을 빼 주세요.");
+      if (row.status !== "received") {
+        if (row.cycle_id === cycleId && row.measure === measure && row.due_on === due) return row;
+        conflict();
+      }
+      if (mentionsReporter(measure, row.worker_name)) invalid("조치 내용에서 제보자 이름을 빼 주세요.");
       const cycle = await store.getCycle(scope, cycleId);
       if (!cycle) missing();
-      if (cycle.status !== "draft") conflict();
       const event = await reserve(row, "accepted", cycleId, {
         actor_user_id: userId, measure, due_on: due, assessment_id: randomUUID(), action_id: randomUUID()
-      });
-      if (event.measure !== measure || event.due_on !== due) conflict();
+      }, cycle.status === "draft");
+      if (!event.assessment_id || !event.action_id || event.measure !== measure || event.due_on !== due) conflict();
       const shared = { ...tenant, cycle_id: cycleId };
-      check((await db.from("ra_assessments").upsert({
-        ...shared, id: event.assessment_id, task: row.task_label, hazard_text: row.description,
+      // A confirmed cycle rejects even an INSERT ... ON CONFLICT DO NOTHING.
+      // Only finish the reserved action when its assessment already exists.
+      const saved = await store.getAssessment(scope, event.assessment_id);
+      if (saved ? saved.cycle_id !== cycleId : cycle.status !== "draft") conflict();
+      if (!saved) check((await db.from("ra_assessments").upsert({
+        ...shared, id: event.assessment_id, task: withoutReporter(row.task_label, row.worker_name),
+        hazard_text: withoutReporter(row.description, row.worker_name),
         hazard_id: null, acceptable: "unknown", raw_values: {
           origin: { kind: "worker_report", reportKind: "hazard" },
           extra: { identificationMethod: "근로자 제보", controlMeasure: measure, due }
@@ -203,14 +259,18 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       });
     }
     if (body.action !== "action_done") invalid();
-    if (row.status !== "accepted" || row.cycle_id !== cycleId || !row.action_id) conflict();
+    if (row.cycle_id !== cycleId || !row.action_id) conflict();
     const result = required(body.publicResult, 500);
-    if (result.includes(row.worker_name)) invalid("결과에서 제보자 이름을 빼 주세요.");
-    const event = await reserve(row, "action_done", cycleId, { actor_user_id: userId, public_result: result });
-    if (event.public_result !== result) conflict();
+    if (row.status !== "accepted") {
+      if (row.action_done_at && row.public_result === result) return row;
+      conflict();
+    }
+    if (mentionsReporter(result, row.worker_name)) invalid("결과에서 제보자 이름을 빼 주세요.");
     const action = await store.getAction(scope, row.action_id);
     if (!action || action.cycle_id !== cycleId) missing();
     if (action.status === "on_hold") conflict();
+    const event = await reserve(row, "action_done", cycleId, { actor_user_id: userId, public_result: result });
+    if (event.public_result !== result) conflict();
     const audit = { ...tenant, cycle_id: cycleId, action_id: action.id, created_by: userId, occurred_at: event.occurred_at };
     if (action.status === "planned" || action.status === "redo") {
       check((await db.from("ra_action_events").insert({
@@ -254,10 +314,14 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
         return { id };
       }
       if (route === "GET worker-reports") {
-        const { data, error } = await db.from("ra_worker_reports").select("*").match(tenant)
-          .order("created_at", { ascending: false }).returns<Report[]>();
-        check(error);
-        return { reports: (data ?? []).map(managerView) };
+        const reports = [];
+        for (;;) {
+          const { data, error } = await db.from("ra_worker_reports").select("*").match(tenant)
+            .order("created_at", { ascending: false }).order("id").range(reports.length, reports.length + 999).returns<Report[]>();
+          check(error);
+          reports.push(...(data ?? []).map(managerView));
+          if (!data || data.length < 1000) return { reports };
+        }
       }
       return { report: managerView(await review(scope, userId, id, body)) };
     },
@@ -272,14 +336,16 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
         return { siteName: data.name, tasks: await tasks(link) };
       }
       if (route === "POST reports") return submit(link, body, receipt);
+      if (route === "POST mine") return history(link, body.tickets);
       if (route !== "GET mine" && route !== "POST responses") missing();
       const row = await mine(link, body.reportId, receipt);
       if (route === "GET mine") return { reports: [publicView(row)] };
       if (body.response !== "confirmed") invalid();
-      if (row.status !== "action_done" || !row.cycle_id) conflict();
+      if (!row.cycle_id || (row.status !== "action_done" && row.status !== "worker_confirmed")) conflict();
       const event = await reserve(row, "worker_confirmed", row.cycle_id, {});
+      // The report update serializes with link revocation. Never issue evidence before it succeeds.
+      if (row.status === "action_done") await move(row, "worker_confirmed", { worker_confirmed_at: event.occurred_at });
       await participation(row, event, "post_control_check");
-      await move(row, "worker_confirmed", { worker_confirmed_at: event.occurred_at });
       return { reportId: row.id, status: "worker_confirmed" };
     }
   };

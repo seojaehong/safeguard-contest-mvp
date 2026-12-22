@@ -26,7 +26,7 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ token: string; 
   if (!riskLedgerEnabled(process.env)) return json({ code: "NOT_FOUND" }, 404);
   const { token, action = [] } = await ctx.params;
   if (action.length > 1) return json({ code: "NOT_FOUND" }, 404);
-  const write = req.method === "POST";
+  const write = req.method === "POST" && action[0] !== "mine";
   const budget = write ? writes : reads;
   for (const axis of ["caller", "token"] as const) {
     const decision = await checkPublicRateLimit({
@@ -38,7 +38,7 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ token: string; 
     if (limited) return limited;
   }
   let body: unknown = { reportId: req.nextUrl.searchParams.get("reportId") };
-  if (write) {
+  if (req.method === "POST") {
     const input = await enforcePublicJsonRequestBodyBudget(req, PUBLIC_SHARE_ACK_REQUEST_MAX_BYTES, "입력 내용이 너무 깁니다.");
     if (!input.ok) return input.response.status === 413
       ? json({ code: "BAD_INPUT", message: "입력 내용이 너무 깁니다." }, 400) : input.response;

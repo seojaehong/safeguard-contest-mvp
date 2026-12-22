@@ -1,0 +1,166 @@
+import { createHash, randomUUID } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
+import { expect, it } from "vitest";
+import type { WorkspaceDatabase } from "@/lib/supabase-admin";
+import { workerReports } from "@/lib/risk-v0/worker-reports";
+
+type Row = Record<string, unknown>;
+const owner = randomUUID(), cycleId = randomUUID(), link = randomUUID();
+const scope = { organizationId: randomUUID(), siteId: randomUUID() };
+const tenant = { organization_id: scope.organizationId, site_id: scope.siteId };
+const token = "a".repeat(64), receipt = "b".repeat(64);
+const hash = (s: string) => createHash("sha256").update(s).digest("hex");
+const payload = { requestId: randomUUID(), reportKind: "hazard", workerName: "김합성",
+  taskKey: hash(link + ":운반"), description: "발판이 깨졌어요" };
+
+// Exercise the real SDK with a capped, failure-injectable in-memory transport.
+function fixture() {
+  const rows: Record<string, Row[]> = {
+    organizations: [{ id: scope.organizationId, owner_id: owner }],
+    sites: [{ ...tenant, id: scope.siteId }],
+    ra_report_links: [{ ...tenant, id: link, token_hash: hash(token), expires_at: "2099-01-01" }],
+    ra_cycles: [{ ...tenant, id: cycleId, status: "draft" }],
+    ra_assessments: [{ ...tenant, id: randomUUID(), cycle_id: cycleId, task: "운반" }],
+    ra_actions: [], ra_participation: [], ra_worker_reports: [], ra_worker_report_events: [], ra_action_events: []
+  };
+  let failure = "";
+  const db = createClient<WorkspaceDatabase>("https://offline.invalid", "fixture", {
+    auth: { persistSession: false }, global: { fetch: async (input, init) => {
+      const req = new Request(input, init);
+      const { pathname, searchParams: q } = new URL(req.url);
+      const table = pathname.split("/").at(-1)!;
+      if (failure === req.method + " " + table) {
+        failure = "";
+        return Response.json({ code: "offline" }, { status: 400 });
+      }
+      const data = rows[table];
+      const selected = data.filter(row => [...q].every(([k, v]) => {
+        if (v.startsWith("eq.")) return row[k] === v.slice(3);
+        if (v.startsWith("in.(")) return v.slice(4, -1).split(",").includes(String(row[k]));
+        return true;
+      }));
+      if (req.method === "POST") {
+        const row: Row = await req.json();
+        const keys = (q.get("on_conflict") ?? "id").split(",");
+        if (!data.some(r => keys.every(k => row[k] && row[k] === r[k]))) data.push({ id: randomUUID(), ...row });
+        if (table === "ra_action_events") rows.ra_actions[0].status = row.to_status;
+        return Response.json([row]);
+      }
+      if (req.method === "PATCH") {
+        const patch: Row = await req.json();
+        for (const row of selected) Object.assign(row, patch);
+      }
+      const offset = Number(q.get("offset"));
+      return Response.json(selected.slice(offset, offset + Number(q.get("limit") ?? 1000)));
+    } }
+  });
+  const api = workerReports(db);
+  const send = (extra: Row = {}) => api.participate(token, "POST reports", { ...payload, ...extra }, receipt);
+  const review = (action: string, extra: Row) => api.manager(owner, scope, "POST worker-reports/:id",
+    String(rows.ra_worker_reports[0].id), { cycleId, action, ...extra });
+  const accept = (measure = "발판 교체") => review("accept", { measure, dueOn: "2026-12-26" });
+  const done = (publicResult = "교체했어요") => review("action_done", { publicResult });
+  const confirm = () => api.participate(token, "POST responses", { reportId: rows.ra_worker_reports[0].id, response: "confirmed" }, receipt);
+  return { rows, api, send, accept, done, confirm, fail: (op: string) => { failure = op; } };
+}
+
+it("repairs a missing receipt event without changing the report or receipt date", async () => {
+  const f = fixture();
+  f.fail("POST ra_worker_report_events");
+  await expect(f.send()).rejects.toThrow();
+  await f.send();
+  await f.send();
+  expect(f.rows.ra_worker_reports).toHaveLength(1);
+  expect(f.rows.ra_worker_report_events).toMatchObject([{ event_kind: "received", occurred_at: f.rows.ra_worker_reports[0].created_at }]);
+});
+
+it.each(["POST ra_actions", "POST ra_participation", "PATCH ra_worker_reports"])("finishes acceptance after %s fails and the cycle closes", async op => {
+  const f = fixture();
+  await f.send();
+  f.fail(op);
+  await expect(f.accept()).rejects.toThrow();
+  f.rows.ra_cycles[0].status = "confirmed";
+  await f.accept();
+  await f.accept();
+  expect(f.rows.ra_assessments).toHaveLength(2);
+  expect(f.rows.ra_actions).toHaveLength(1);
+  expect(f.rows.ra_participation).toHaveLength(1);
+  expect(f.rows.ra_worker_reports[0]).toMatchObject({ status: "accepted", action_id: f.rows.ra_actions[0].id });
+});
+
+it.each(["PATCH ra_worker_reports", "POST ra_participation", "PATCH ra_worker_report_events"])("recovers confirmation after %s without an unconfirmed participation", async op => {
+  const f = fixture();
+  await f.send();
+  await f.accept();
+  await f.done();
+  f.fail(op);
+  await expect(f.confirm()).rejects.toThrow();
+  if (f.rows.ra_worker_reports[0].status === "action_done") expect(f.rows.ra_participation).toHaveLength(1);
+  await f.confirm();
+  await f.confirm();
+  expect(f.rows.ra_participation).toHaveLength(2);
+  expect(f.rows.ra_worker_reports[0].status).toBe("worker_confirmed");
+  expect(f.rows.ra_worker_report_events.at(-1)?.participation_id).toBe(f.rows.ra_participation[1].id);
+});
+
+it("does not reserve a rejected result on hold", async () => {
+  const f = fixture();
+  await f.send();
+  await f.accept();
+  f.rows.ra_actions[0].status = "on_hold";
+  await expect(f.done("보류 결과")).rejects.toMatchObject({ status: 409 });
+  expect(JSON.stringify(f.rows.ra_worker_report_events)).not.toContain("보류 결과");
+  f.rows.ra_actions[0].status = "in_progress";
+  await f.done("정정 결과");
+  expect(f.rows.ra_worker_reports[0].public_result).toBe("정정 결과");
+});
+
+it.each([{ description: "다른 내용" }, { workerName: "다른이" }, { taskKey: "other" }])("rejects changed submissions for the same ticket %o", async change => {
+  const f = fixture();
+  await f.send();
+  await expect(f.send(change)).rejects.toMatchObject({ status: 409, message: expect.stringContaining("내용") });
+  expect(f.rows.ra_worker_reports).toHaveLength(1);
+});
+
+it("keeps the pending report after a full page of reports", async () => {
+  const f = fixture();
+  await f.send();
+  const data = f.rows.ra_worker_reports;
+  data.unshift(...Array.from({ length: 1000 }, () => ({ ...data[0], id: randomUUID(), status: "accepted" })));
+  const list = await f.api.manager(owner, scope, "GET worker-reports", "", {});
+  expect(list).toMatchObject({ reports: expect.arrayContaining([expect.objectContaining({ status: "received" })]) });
+});
+
+it("returns authorized tickets when one ticket in a batch has expired", async () => {
+  const f = fixture();
+  await f.send();
+  const reportId = f.rows.ra_worker_reports[0].id;
+  const tickets = [{ reportId, receipt }, { reportId: randomUUID(), receipt }];
+  const data = await f.api.participate(token, "POST mine", { tickets }, "");
+  expect(data).toMatchObject({ reports: [{ id: reportId, description: payload.description }] });
+  expect(JSON.stringify(data)).not.toContain(payload.workerName);
+  expect(JSON.stringify(data)).not.toContain(receipt);
+});
+
+it("accepts a short name embedded in an ordinary word but rejects a separate name", async () => {
+  const f = fixture();
+  await expect(f.send({ workerName: "하나", description: "하나 직접 확인" })).rejects.toMatchObject({ status: 400 });
+  await f.send({ workerName: "하나", description: "고정 나사 하나가 빠졌어요" });
+  await f.accept("하나씩 고정");
+  await f.done("하나씩 확인");
+});
+
+it.each(["김 합성", "김·합성", "김\u200b합성", "김합성".normalize("NFD")])("keeps alternative spelling %s out of assessment and public output", async name => {
+  const f = fixture();
+  await f.send();
+  const report = f.rows.ra_worker_reports[0];
+  report.description = name + "님이 발견한 발판 파손";
+  const mine = await f.api.participate(token, "GET mine", { reportId: report.id }, receipt);
+  await expect(f.accept(name + " 점검")).rejects.toMatchObject({ status: 400 });
+  await f.accept();
+  await expect(f.done(name + " 확인")).rejects.toMatchObject({ status: 400 });
+  for (const item of [mine, f.rows.ra_assessments[1]]) {
+    expect(JSON.stringify(item)).toContain("발판 파손");
+    expect(JSON.stringify(item)).not.toContain(name);
+  }
+});
