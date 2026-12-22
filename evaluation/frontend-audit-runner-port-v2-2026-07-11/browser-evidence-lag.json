@@ -676,5 +676,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "근로자 제보 모바일 화면·관리자 받은 위험·처리방침 추가. 제보 전용 브라우저 시험으로 확인하며 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-22"
+  },
+  {
+    "sourceIdentity": "db86467c11412092b25cef9b8a00f398916c67be0221bc48b9625fa0f950627a",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "참여 링크 동의·미처리 배지·회차 전환·접수 이력과 약관 별지를 수정해 제보 브라우저 시험으로 확인하며 전체 매트릭스는 미갱신",
+    "recordedAt": "2026-12-23"
   }
 ]
