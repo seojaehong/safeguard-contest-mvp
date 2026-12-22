@@ -38,3 +38,17 @@ it("redacts participation URLs and credentials from errors and navigation trails
     expect(JSON.stringify(item)).toContain("/participate/");
   }
 });
+
+it("clears encoded participation paths and receipt headers in browser error details", () => {
+  const token = "a".repeat(64), receipt = "b".repeat(64);
+  const path = "/participate/" + token;
+  const event = scrubSentryEvent({
+    type: undefined, request: { url: "https://example.test" + path },
+    tags: { location: encodeURIComponent(path), "x-report-receipt": receipt },
+    contexts: { browser: { url: path } },
+    exception: { values: [{ value: "x-report-receipt: " + receipt, stacktrace: { frames: [{ filename: path }] } }] },
+    breadcrumbs: [{ category: "fetch", data: { url: path, headers: { "x-report-receipt": receipt } } }]
+  });
+  expect(JSON.stringify(event)).not.toContain(token);
+  expect(JSON.stringify(event)).not.toContain(receipt);
+});

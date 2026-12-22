@@ -155,3 +155,31 @@ it("merges receipts across tabs and delayed partial history, batches requests an
   expect(await first.getByLabel("어떤 위험").inputValue()).toBe("수정 내용");
   await ctx.close();
 }, 120_000);
+
+it("signs the selected organization's annex before retrying link issuance", async () => {
+  const page = await browser.newPage();
+  let signed = false;
+  const writes: Record<string, unknown>[] = [];
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await manager(p);
+    await p.route("**/api/processing-agreement", r => {
+      const body = r.request().postDataJSON();
+      writes.push(body);
+      signed = true;
+      return r.fulfill({ json: { ok: true, version: body.version, agreed: true } });
+    });
+    await p.route("**/ledger/report-links**", r => {
+      if (r.request().method() === "GET") return r.fulfill({ json: { links: [] } });
+      return signed ? r.fulfill({ json: { id: "link", token: "fixture", expiresAt: "2027-01-01" } })
+        : r.fulfill({ status: 409, json: { code: "processing_agreement_required" } });
+    });
+  } });
+  await page.locator("summary:visible").filter({ hasText: "받은 위험" }).first().click();
+  await button(page, "참여 링크 만들기").click();
+  await page.getByRole("radio", { name: "대표자입니다" }).check();
+  await page.getByRole("checkbox", { name: /개인정보 처리위탁/ }).check();
+  await button(page, "동의하고 계속").click();
+  await page.getByLabel("지금 복사할 참여 링크").waitFor();
+  expect(writes).toMatchObject([{ organizationId: scope.organizationId, signerRole: "대표자" }]);
+  await page.close();
+}, 90_000);

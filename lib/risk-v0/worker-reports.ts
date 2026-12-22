@@ -57,9 +57,12 @@ function idOf(value: unknown) {
 function reporterPattern(name: string) {
   const letters = [...name.normalize("NFKC").replace(/[\s\p{P}\p{Cf}]/gu, "")];
   const spelling = letters.map(ch => /[\p{L}\p{N}]/u.test(ch) ? ch : "\\u{" + ch.codePointAt(0)!.toString(16) + "}").join("[\\s\\p{P}\\p{Cf}]*");
-  const particle = letters.length >= 3 ? "|은|는|이|가|을|를|의|도|에게|께서" : "";
+  const particle = "은|는|이|가|을|를|의|도|에게|께서|한테|과|와|이랑|랑";
+  const ending = "입니다|이에요|예요|이라고|라고|인데|입니다만";
+  const suffix = "(?:님|씨)(?:" + particle + "|" + ending + ")?|" + ending
+    + (letters.length >= 3 ? "|" + particle : "");
   return new RegExp("(?<![\\p{L}\\p{N}])" + spelling +
-    "(?=(?:(?:님|씨)(?:은|는|이|가|을|를|의|도|께서)?" + particle + ")?(?![\\p{L}\\p{N}]))", "giu");
+    "(?=(?:" + suffix + ")?(?![\\p{L}\\p{N}]))", "giu");
 }
 
 function mentionsReporter(text: string, name: string) {
@@ -94,6 +97,9 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       .select("id,organization_id,site_id,revoked_at,expires_at").eq("token_hash", hash(token)).maybeSingle<Link>();
     check(error);
     if (!data || data.revoked_at || !(Date.parse(data.expires_at) > Date.now())) missing();
+    const denied = await requireProcessingAgreement(client, data.organization_id);
+    if (denied?.status === 409) missing();
+    if (denied) throw new LedgerServiceError(503, "STORAGE_ERROR", "참여 링크를 확인하지 못했어요. 다시 시도해 주세요.");
     return data;
   }
 

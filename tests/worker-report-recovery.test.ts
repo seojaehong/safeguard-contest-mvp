@@ -2,6 +2,12 @@ import { createHash, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { expect, it } from "vitest";
 import type { WorkspaceDatabase } from "@/lib/supabase-admin";
+import { createLedgerService } from "@/lib/risk-v0/ledger-service";
+import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
+import type { AssessmentRow } from "@/lib/risk-v0/ledger-store";
+import type { OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
+import { fakeWorker, memoryLedger } from "./helpers/risk-ledger-fakes";
+import { PROCESSING_AGREEMENT_VERSION } from "@/lib/processing-agreement";
 import { workerReports } from "@/lib/risk-v0/worker-reports";
 
 type Row = Record<string, unknown>;
@@ -18,6 +24,7 @@ function fixture() {
   const rows: Record<string, Row[]> = {
     organizations: [{ id: scope.organizationId, owner_id: owner }],
     sites: [{ ...tenant, id: scope.siteId }],
+    processing_agreements: [{ ...tenant, version: PROCESSING_AGREEMENT_VERSION }],
     ra_report_links: [{ ...tenant, id: link, token_hash: hash(token), expires_at: "2099-01-01" }],
     ra_cycles: [{ ...tenant, id: cycleId, status: "draft" }],
     ra_assessments: [{ ...tenant, id: randomUUID(), cycle_id: cycleId, task: "운반" }],
@@ -193,4 +200,42 @@ it("recovers the original receipt on a changed retry after the event insert fail
     code: "REPORT_CONTENT_CHANGED", details: { reportId }
   });
   expect(f.rows.ra_worker_report_events).toMatchObject([{ report_id: reportId, event_kind: "received" }]);
+});
+
+it("keeps the hazard and removes name variants from meeting, broadcast, training and TBM inputs", async () => {
+  const f = fixture();
+  await f.send();
+  f.rows.ra_worker_reports[0].description = "김·합 성입니다. 발판이 깨졌어요";
+  await f.accept();
+  const ledger = memoryLedger([{ id: scope.organizationId, name: "합성 조직", owner_id: owner }],
+    [{ id: scope.siteId, organization_id: scope.organizationId, name: "합성 현장" }]);
+  const files = memoryRiskFileStore("http://127.0.0.1");
+  const jobs: OfficeJobRequest[] = [];
+  const service = createLedgerService({ store: ledger.store, scopeReader: ledger.reader, files: files.store,
+    runJob: fakeWorker(files, jobs), newId: randomUUID });
+  const { cycle } = await service.createCycle(owner, scope, { cycleLabel: "겨울", assessmentType: "ad_hoc" });
+  const day = "2026-12-23";
+  Object.assign(ledger.tables.cycles[0], { status: "confirmed", confirmed_at: day, measures_completed_on: day });
+  ledger.tables.assessments.push({ ...f.rows.ra_assessments[1], cycle_id: cycle.id } as AssessmentRow);
+  const input = { cycleId: cycle.id };
+  for (const kind of ["pre", "final", "broadcast"]) await service.exportMeeting(owner, scope, { ...input, kind });
+  await service.exportEducation(owner, scope, { ...input, educationDate: day, course: "hire" });
+  await service.exportTbm(owner, scope, { ...input, workDate: day });
+  expect(jobs).toHaveLength(5);
+  for (const job of jobs) {
+    const snapshot = JSON.stringify(job.args?.snapshot);
+    expect(snapshot, job.op).toContain("발판이 깨졌어요");
+    expect(snapshot.replace(/[·\s]/gu, ""), job.op).not.toContain(payload.workerName);
+  }
+});
+
+it("keeps an existing link closed until its owner signs the revised annex", async () => {
+  const f = fixture();
+  f.rows.processing_agreements[0].version = "2026-12-24";
+  await expect(f.api.manager(owner, scope, "POST report-links", "", {})).rejects.toMatchObject({ status: 409 });
+  await expect(f.send()).rejects.toMatchObject({ status: 404 });
+  expect(f.rows.ra_worker_reports).toHaveLength(0);
+  f.rows.processing_agreements[0].version = PROCESSING_AGREEMENT_VERSION;
+  await expect(f.api.manager(owner, scope, "POST report-links", "", {})).resolves.toHaveProperty("token");
+  await expect(f.send()).resolves.toHaveProperty("reportId");
 });
