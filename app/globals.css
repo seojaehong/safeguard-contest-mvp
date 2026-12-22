@@ -10184,6 +10184,25 @@ body:has(.safeclaw-landing) :is(
   color: var(--ink);
 }
 
+/* Sign in with Claude button guidelines: light variant colors, logo #D97757 */
+.safeclaw-login-social button.claude {
+  border-color: #87867f;
+  background: #fff;
+  color: #141413;
+}
+
+.safeclaw-login-social button.claude:hover:not(:disabled) {
+  background: #f5f4ed;
+}
+
+.safeclaw-login-social button.claude {
+  font-weight: 500;
+}
+
+.safeclaw-login-page .safeclaw-login-form button.claude[data-recent] {
+  border: 1px solid #87867f;
+}
+
 .safeclaw-login-page .safeclaw-login-form button[data-recent] {
   border: 2px solid var(--sign-blue);
 }

@@ -22,3 +22,8 @@ it("N3 labels custom:naver for both latest login and provider fallback", () => {
   expect(signInMethod({ app_metadata: { provider: "custom:naver" }, identities: [] })).toBe("네이버");
   expect(signInMethod({ app_metadata: { provider: "email" }, identities: [identity("custom:naver", "2026-12-21")] })).toBe("네이버");
 });
+
+it("custom:claude 로그인은 Claude 로 표시한다", () => {
+  expect(signInMethod({ app_metadata: { provider: "custom:claude" }, identities: [] })).toBe("Claude");
+  expect(signInMethod({ app_metadata: { provider: "kakao" }, identities: [identity("custom:claude", "2026-12-22")] })).toBe("Claude");
+});

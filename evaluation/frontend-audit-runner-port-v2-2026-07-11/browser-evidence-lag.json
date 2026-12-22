@@ -664,5 +664,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "회차 열기 실패 때 완료 화면 유지 — 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-21"
+  },
+  {
+    "sourceIdentity": "83775ba278fcc7a035cc35115ab975debfe6e152b1307cc2ec995362766a0999",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "Claude 로그인 버튼을 검수용 주소(/login?claude=review)에서만 표시 — 일반 로그인 화면 변화 없음. 전체 브라우저 매트릭스는 미갱신",
+    "recordedAt": "2026-12-22"
   }
 ]
