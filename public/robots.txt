@@ -6,6 +6,7 @@ Disallow: /ops$
 Disallow: /account
 Disallow: /auth/callback
 Disallow: /share/
+Disallow: /participate/
 Disallow: /dryrun
 Disallow: /system/api
 Disallow: /home

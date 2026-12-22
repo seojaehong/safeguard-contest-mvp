@@ -1,0 +1,286 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { WorkspaceDatabase } from "@/lib/supabase-admin";
+import { requireProcessingAgreement } from "@/lib/processing-agreement-store";
+import { LedgerServiceError } from "./ledger-error";
+import { assertLedgerScope, supabaseLedgerScopeReader } from "./ledger-scope";
+import { supabaseLedgerStore, type Scope } from "./ledger-store";
+
+type Body = Record<string, unknown>;
+type Tenant = { organization_id: string; site_id: string };
+type Link = Tenant & { id: string; revoked_at: string | null; expires_at: string };
+type Status = "received" | "accepted" | "dismissed" | "action_done" | "worker_confirmed" | "still_dangerous";
+type Report = Tenant & {
+  id: string; link_id: string; worker_name: string; task_label: string; task_key: string;
+  description: string; status: Status; created_at: string; cycle_id: string | null;
+  measure: string | null; due_on: string | null; public_result: string | null;
+  accepted_at: string | null; action_done_at: string | null; worker_confirmed_at: string | null;
+  action_id: string | null;
+};
+type ReportEvent = {
+  id: string; occurred_at: string; cycle_id: string; measure?: string; due_on?: string;
+  assessment_id?: string; action_id?: string; public_result?: string;
+};
+const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu;
+const secret = () => randomBytes(32).toString("hex");
+const hash = (value: string) => createHash("sha256").update(value).digest("hex");
+const now = () => new Date().toISOString();
+const tenantOf = (s: Scope) => ({ organization_id: s.organizationId, site_id: s.siteId });
+const scopeOf = (r: Tenant) => ({ organizationId: r.organization_id, siteId: r.site_id });
+
+function invalid(message = "입력 내용을 확인해 주세요."): never {
+  throw new LedgerServiceError(400, "BAD_INPUT", message);
+}
+function conflict(): never {
+  throw new LedgerServiceError(409, "REPORT_CONFLICT", "처리 상태가 바뀌었습니다. 다시 불러와 주세요.");
+}
+function missing(): never {
+  throw new LedgerServiceError(404, "NOT_FOUND", "링크나 접수 내역을 확인할 수 없습니다.");
+}
+function check(error: { code: string } | null) {
+  if (!error) return;
+  if (error.code === "23505" || error.code === "RA001" || error.code === "RA005") conflict();
+  if (error.code === "RA006") missing();
+  throw new Error(`Report storage failed (${error.code})`);
+}
+function required(value: unknown, max: number) {
+  if (typeof value !== "string" || !value.trim() || value.length > max || /[\u0000-\u001f]/u.test(value)) invalid();
+  return value.trim();
+}
+function idOf(value: unknown) {
+  if (typeof value !== "string" || !uuid.test(value)) invalid();
+  return value;
+}
+
+function publicView(row: Report) {
+  return {
+    id: row.id, taskKey: row.task_key, taskLabel: row.task_label, reportKind: "hazard",
+    description: row.description, status: row.status, createdAt: row.created_at,
+    measure: row.measure, dueOn: row.due_on, publicResult: row.public_result,
+    acceptedAt: row.accepted_at, actionDoneAt: row.action_done_at, workerConfirmedAt: row.worker_confirmed_at
+  };
+}
+function managerView(row: Report) {
+  return { ...publicView(row), workerName: row.worker_name, cycleId: row.cycle_id };
+}
+
+export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
+  const db: SupabaseClient = client;
+  const store = supabaseLedgerStore(client);
+
+  async function activeLink(token: string) {
+    if (!/^[a-f0-9]{64}$/u.test(token)) missing();
+    const { data, error } = await db.from("ra_report_links")
+      .select("id,organization_id,site_id,revoked_at,expires_at").eq("token_hash", hash(token)).maybeSingle<Link>();
+    check(error);
+    if (!data || data.revoked_at || !(Date.parse(data.expires_at) > Date.now())) missing();
+    return data;
+  }
+
+  async function tasks(link: Link) {
+    const scope = scopeOf(link);
+    const cycles = await store.listCycles(scope);
+    for (const cycle of cycles) {
+      if (cycle.status !== "draft") continue;
+      const rows = await store.listAssessments(scope, cycle.id);
+      const labels = new Set(rows.map(r => r.task?.trim() || r.process?.trim()).filter(Boolean));
+      if (labels.size) return [...labels].map(label => ({ key: hash(link.id + ":" + label), label }));
+    }
+    return [];
+  }
+
+  async function mine(link: Link, reportId: unknown, receipt: string) {
+    if (!/^[a-f0-9]{64}$/u.test(receipt)) missing();
+    const { data, error } = await db.from("ra_worker_reports").select("*")
+      .match(tenantOf(scopeOf(link))).eq("link_id", link.id).eq("id", idOf(reportId))
+      .eq("receipt_hash", hash(receipt)).maybeSingle<Report>();
+    check(error);
+    return data ?? missing();
+  }
+
+  async function submit(link: Link, body: Body, credential: string) {
+    const workerName = required(body.workerName, 50);
+    const description = required(body.description, 500);
+    const requestId = idOf(body.requestId);
+    if (body.reportKind !== "hazard" || "siteId" in body || "organizationId" in body || "cycleId" in body) invalid();
+    if (description.includes(workerName)) invalid("설명에서 이름을 빼 주세요.");
+    if (credential && !/^[a-f0-9]{64}$/u.test(credential)) invalid();
+    const receipt = credential || secret();
+    const tenant = tenantOf(scopeOf(link));
+    const existing = await db.from("ra_worker_reports").select("id,receipt_hash,status")
+      .match(tenant).eq("link_id", link.id).eq("request_id", requestId).maybeSingle();
+    check(existing.error);
+    if (existing.data) {
+      if (!credential || existing.data.receipt_hash !== hash(receipt)) conflict();
+      return { reportId: existing.data.id, receipt, status: existing.data.status };
+    }
+    const task = (await tasks(link)).find(t => t.key === body.taskKey);
+    if (!task) invalid("작업 목록을 다시 열어 주세요.");
+    const id = randomUUID();
+    const created = now();
+    const { error } = await db.from("ra_worker_reports").insert({
+      ...tenant, id, link_id: link.id, request_id: requestId, receipt_hash: hash(receipt),
+      worker_name: workerName, task_key: task.key, task_label: task.label, report_kind: "hazard",
+      description, status: "received", created_at: created
+    });
+    check(error);
+    check((await db.from("ra_worker_report_events").insert({
+      ...tenant, report_id: id, event_kind: "received", occurred_at: created
+    })).error);
+    return { reportId: id, receipt, status: "received" };
+  }
+
+  // A retry after a lost response must use the first event's IDs, time and payload.
+  async function reserve(row: Report, kind: Status, cycleId: string, values: Body) {
+    const key = { ...tenantOf(scopeOf(row)), report_id: row.id, event_kind: kind };
+    const existing = await db.from("ra_worker_report_events").select("*").match(key).maybeSingle<ReportEvent>();
+    check(existing.error);
+    if (existing.data) {
+      if (existing.data.cycle_id !== cycleId) conflict();
+      return existing.data;
+    }
+    const event = { ...key, ...values, id: randomUUID(), cycle_id: cycleId, occurred_at: now() };
+    check((await db.from("ra_worker_report_events").insert(event)).error);
+    return event as ReportEvent;
+  }
+
+  async function participation(row: Report, event: ReportEvent, stage: "hazard_identification" | "post_control_check") {
+    const tenant = tenantOf(scopeOf(row));
+    const initial = stage === "hazard_identification";
+    check((await db.from("ra_participation").upsert({
+      ...tenant, id: event.id, cycle_id: event.cycle_id, stage, method: "other",
+      method_detail: initial ? "근로자 제보" : "제보자 조치 결과 확인",
+      participant_count: 1, participant_roles: "작업자", held_at: initial ? row.created_at : event.occurred_at
+    }, { ignoreDuplicates: true })).error);
+    check((await db.from("ra_worker_report_events").update({ participation_id: event.id })
+      .match(tenant).eq("report_id", row.id).eq("id", event.id)).error);
+  }
+
+  async function move(row: Report, status: Status, patch: Body) {
+    const { data, error } = await db.from("ra_worker_reports").update({ ...patch, status })
+      .match(tenantOf(scopeOf(row))).eq("id", row.id).eq("status", row.status).select("*").maybeSingle<Report>();
+    check(error);
+    return data ?? conflict();
+  }
+
+  async function review(scope: Scope, userId: string, id: string, body: Body) {
+    const cycleId = idOf(body.cycleId);
+    const tenant = tenantOf(scope);
+    const { data: row, error } = await db.from("ra_worker_reports").select("*")
+      .match(tenant).eq("id", idOf(id)).maybeSingle<Report>();
+    check(error);
+    if (!row) missing();
+    if (body.action === "accept") {
+      if (row.status !== "received") conflict();
+      const measure = required(body.measure, 1000);
+      const due = required(body.dueOn, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/u.test(due) || !Number.isFinite(Date.parse(due))
+        || new Date(due).toISOString().slice(0, 10) !== due) invalid("기한을 확인해 주세요.");
+      if (measure.includes(row.worker_name)) invalid("조치 내용에서 제보자 이름을 빼 주세요.");
+      const cycle = await store.getCycle(scope, cycleId);
+      if (!cycle) missing();
+      if (cycle.status !== "draft") conflict();
+      const event = await reserve(row, "accepted", cycleId, {
+        actor_user_id: userId, measure, due_on: due, assessment_id: randomUUID(), action_id: randomUUID()
+      });
+      if (event.measure !== measure || event.due_on !== due) conflict();
+      const shared = { ...tenant, cycle_id: cycleId };
+      check((await db.from("ra_assessments").upsert({
+        ...shared, id: event.assessment_id, task: row.task_label, hazard_text: row.description,
+        hazard_id: null, acceptable: "unknown", raw_values: {
+          origin: { kind: "worker_report", reportKind: "hazard" },
+          extra: { identificationMethod: "근로자 제보", controlMeasure: measure, due }
+        }
+      }, { ignoreDuplicates: true })).error);
+      check((await db.from("ra_actions").upsert({
+        ...shared, id: event.action_id, assessment_id: event.assessment_id, measure, due_on: due,
+        status: "planned", created_by: userId
+      }, { ignoreDuplicates: true })).error);
+      await participation(row, event, "hazard_identification");
+      return move(row, "accepted", {
+        cycle_id: cycleId, assessment_id: event.assessment_id, action_id: event.action_id,
+        measure, due_on: due, accepted_at: event.occurred_at
+      });
+    }
+    if (body.action !== "action_done") invalid();
+    if (row.status !== "accepted" || row.cycle_id !== cycleId || !row.action_id) conflict();
+    const result = required(body.publicResult, 500);
+    if (result.includes(row.worker_name)) invalid("결과에서 제보자 이름을 빼 주세요.");
+    const event = await reserve(row, "action_done", cycleId, { actor_user_id: userId, public_result: result });
+    if (event.public_result !== result) conflict();
+    const action = await store.getAction(scope, row.action_id);
+    if (!action || action.cycle_id !== cycleId) missing();
+    if (action.status === "on_hold") conflict();
+    const audit = { ...tenant, cycle_id: cycleId, action_id: action.id, created_by: userId, occurred_at: event.occurred_at };
+    if (action.status === "planned" || action.status === "redo") {
+      check((await db.from("ra_action_events").insert({
+        ...audit, from_status: action.status, to_status: "in_progress"
+      })).error);
+    }
+    if (action.status !== "evidence_submitted" && action.status !== "effect_verified") {
+      check((await db.from("ra_action_events").insert({
+        ...audit, from_status: "in_progress", to_status: "evidence_submitted", evidence_refs: [result]
+      })).error);
+    }
+    return move(row, "action_done", { public_result: result, action_done_at: event.occurred_at });
+  }
+
+  return {
+    async manager(userId: string, scope: Scope, route: string, id: string, body: Body) {
+      await assertLedgerScope(supabaseLedgerScopeReader(client), { userId, ...scope });
+      const tenant = tenantOf(scope);
+      if (route === "POST report-links") {
+        const denied = await requireProcessingAgreement(client, scope.organizationId);
+        if (denied) throw new LedgerServiceError(denied.status, "processing_agreement_required", "회사 설정에서 개인정보 처리 위탁에 동의해 주세요.");
+        const token = secret();
+        const linkId = randomUUID();
+        const expiresAt = new Date(Date.now() + 30 * 86400000).toISOString();
+        check((await db.from("ra_report_links").insert({
+          ...tenant, id: linkId, token_hash: hash(token), expires_at: expiresAt, created_by: userId
+        })).error);
+        return { id: linkId, token, expiresAt };
+      }
+      if (route === "GET report-links") {
+        const { data, error } = await db.from("ra_report_links").select("id,created_at,expires_at").match(tenant)
+          .is("revoked_at", null).gt("expires_at", now()).order("created_at", { ascending: false });
+        check(error);
+        return { links: data };
+      }
+      if (route === "DELETE report-links/:id") {
+        const { data, error } = await db.from("ra_report_links").update({ revoked_at: now() })
+          .match(tenant).eq("id", idOf(id)).select("id").maybeSingle();
+        check(error);
+        if (!data) missing();
+        return { id };
+      }
+      if (route === "GET worker-reports") {
+        const { data, error } = await db.from("ra_worker_reports").select("*").match(tenant)
+          .order("created_at", { ascending: false }).returns<Report[]>();
+        check(error);
+        return { reports: (data ?? []).map(managerView) };
+      }
+      return { report: managerView(await review(scope, userId, id, body)) };
+    },
+
+    async participate(token: string, route: string, body: Body, receipt: string) {
+      const link = await activeLink(token);
+      if (route === "GET") {
+        const { data, error } = await client.from("sites").select("name").eq("id", link.site_id)
+          .eq("organization_id", link.organization_id).maybeSingle();
+        check(error);
+        if (!data) missing();
+        return { siteName: data.name, tasks: await tasks(link) };
+      }
+      if (route === "POST reports") return submit(link, body, receipt);
+      if (route !== "GET mine" && route !== "POST responses") missing();
+      const row = await mine(link, body.reportId, receipt);
+      if (route === "GET mine") return { reports: [publicView(row)] };
+      if (body.response !== "confirmed") invalid();
+      if (row.status !== "action_done" || !row.cycle_id) conflict();
+      const event = await reserve(row, "worker_confirmed", row.cycle_id, {});
+      await participation(row, event, "post_control_check");
+      await move(row, "worker_confirmed", { worker_confirmed_at: event.occurred_at });
+      return { reportId: row.id, status: "worker_confirmed" };
+    }
+  };
+}

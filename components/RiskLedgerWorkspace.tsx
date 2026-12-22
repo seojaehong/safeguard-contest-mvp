@@ -36,6 +36,7 @@ import { RiskSheetPreview, type PreviewFocus } from "./RiskSheetPreview";
 import { RiskWorkflowMenu, riskWorkflowSteps, type RiskWorkflowStep } from "./RiskWorkflowMenu";
 
 import styles from "./RiskLedgerWorkspace.module.css";
+import { WorkerReportInbox } from "./WorkerReportInbox";
 
 // 위험성평가 원장 수직 조각 화면. 파일은 브라우저가 서명 URL 로 저장소에 바로 올리고, 서버는 파일을 열지 않는다
 // (읽기·채우기는 변환 작업자). 열 바인딩 후보는 머리글 사전에서 나오고 사람이 확정한다.
@@ -1647,6 +1648,8 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                 <p className={styles.muted}>평가 결과는 실시 시기·담당자, 참여 노동자·노동자대표, 유해·위험 요인, 위험성 수준 결정 결과, 개선대책 수립 내용·이행 결과를 남기고, 개선대책 수립을 마친 다음 날부터 3년 보존해요.</p>
                 {retention.length > 0 && <p aria-label="보존 항목 입력 확인">보존 항목 입력 확인 · {retention.filter(item => item.recorded).length}/5 — {retention.map(({ label, recorded }) => `${label} ${recorded ? "입력됨" : "확인 필요"}`).join(" · ")}. 입력된 칸만 봐요. 참여한 사람을 확인할 명단·서명부는 따로 보관해 주세요.</p>}
               </section>
+              {cycle && <WorkerReportInbox key={cycleId} scope={scope} cycleId={cycleId} confirmed={confirmed}
+                refresh={async () => { await refreshAssessments(); await refreshLifecycle(); }} />}
               <div className={styles.finishGrid}>
                 <section className={styles.finishPaper}>
                   <h3>평가표 첫 장</h3>

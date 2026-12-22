@@ -134,7 +134,7 @@ function withoutRoster<T extends object>(row: T): T {
 }
 
 // 원장 기록이 있을 때만 서식의 빈 안내 행을 기록으로 바꾼다. 없으면 손으로 채우는 기본 서식 그대로(master 바이트와 같게).
-function fillWorkbookRecords(spec: XlsxSpec, participation: readonly ParticipationRow[], sharing: readonly SharingRow[]) {
+function fillWorkbookRecords(spec: XlsxSpec, participation: readonly ParticipationRow[], sharing: readonly SharingRow[], names?: ReadonlyMap<string, string>) {
   const participants = spec.sheets.find(sheet => sheet.name === V0_SHEET_NAMES[5]);
   const shares = spec.sheets.find(sheet => sheet.name === V0_SHEET_NAMES[6]);
   if (!participants || !shares) throw new Error("Missing standard workbook record sheets");
@@ -144,7 +144,7 @@ function fillWorkbookRecords(spec: XlsxSpec, participation: readonly Participati
     step: PARTICIPATION_STEPS[PARTICIPATION_STAGES.findIndex(s => s.key === p.stage)],
     date: kstToday(Date.parse(p.held_at)),
     participants: [
-      `${p.participant_count}명`, p.participant_roles,
+      `${p.participant_count}명`, p.participant_roles, names?.get(p.id),
       p.principal_worker_count != null && `도급인 ${p.principal_worker_count}명`,
       p.contractor_worker_count != null && `수급인 ${p.contractor_worker_count}명`
     ].filter(Boolean).join(" · "),
@@ -206,9 +206,9 @@ export function storeErrorToService(error: unknown): unknown {
 
 /** ops = 핵심요인 기술법(OPS) 행 입력 중 원장 칸에 없는 것(누가 위험한가·추가 개선 필요 여부) — 원값으로만 둔다 */
 export type OpsRaw = { who?: string; needsImprovement?: "yes" | "no" | null };
-/** origin = 처음 만들어요 초안 행의 재현 기록(답 코드·질문 목록 판·개념·라이브러리 판). 행을 고쳐도 그대로 둔다 */
+type AssessmentOrigin = FirstTimeOrigin | { kind: "worker_report"; reportKind: "hazard" };
 type FirstTimeResult = { cycleId: string; cycleLabel: string; assessmentType: CycleRow["assessment_type"]; rowCount: number; needsCheck: number; unreviewedCount: number; excluded: number; qsetVersion: string };
-type RawValues = { firstTimeResult?: FirstTimeResult; cells?: Record<string, CellOriginal>; extra?: Partial<Record<LedgerField, string>>; scale?: Partial<Record<ScaleAxis, XlsxRaw>>; ops?: OpsRaw; origin?: FirstTimeOrigin };
+type RawValues = { firstTimeResult?: FirstTimeResult; cells?: Record<string, CellOriginal>; extra?: Partial<Record<LedgerField, string>>; scale?: Partial<Record<ScaleAxis, XlsxRaw>>; ops?: OpsRaw; origin?: AssessmentOrigin };
 
 function rawValuesOf(row: AssessmentRow): RawValues {
   return isRecord(row.raw_values) ? (row.raw_values as RawValues) : {};
@@ -238,7 +238,7 @@ function assessmentView(row: AssessmentRow) {
     fields: fieldsOf(row),
     scale: raw.scale ?? {},
     ops: raw.ops ?? {},
-    recommended: raw.origin?.recommended ?? null,
+    recommended: raw.origin?.kind === "worker_report" ? null : raw.origin?.recommended ?? null,
     cells: Object.fromEntries(Object.entries(raw.cells ?? {}).map(([col, cell]) => [col, cell?.raw ?? null]))
   };
 }
@@ -253,7 +253,7 @@ function assessmentColumns(
   scale: Partial<Record<ScaleAxis, XlsxRaw>>,
   cells: Record<string, CellOriginal>,
   ops?: OpsRaw,
-  origin?: FirstTimeOrigin
+  origin?: AssessmentOrigin
 ) {
   const extra: Partial<Record<LedgerField, string>> = {};
   const dedicated: Record<string, string> = {};
@@ -385,7 +385,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       cycle: { conductedFrom: cycle.conducted_from, personInCharge: cycle.person_in_charge },
       scales: scales.map((s) => ({ id: s.id, formula: s.formula, axes: s.axes, scaleKey: s.scale_key, spec: specFromRow(s) })),
       rows: rows.map(r => {
-        const { origin, scale, ops } = rawValuesOf(r);
+        const { origin: source, scale, ops } = rawValuesOf(r);
+        const origin = source?.kind === "worker_report" ? undefined : source;
         return { id: r.id, hazardId: r.hazard_id, anchorRow: r.anchor_row, scaleId: r.scale_id, acceptable: r.acceptable,
           fields: fieldsOf(r), scale: scale ?? {}, needsFieldCheck: origin?.fieldCheck && origin.presence === "yes" ? "situation" : origin?.presence === "unknown",
           recommended: origin?.recommended ?? null, ops: ops ? { needsImprovement: ops.needsImprovement ?? null } : undefined };
@@ -1252,7 +1253,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         const ops = opsInput(input.ops, rawValuesOf(row).ops);
         const origin = rawValuesOf(row).origin;
         const measureEdited = (fields.controlMeasure ?? "") !== (fieldsOf(row).controlMeasure ?? "");
-        const patch = { ...assessmentColumns(fields, scale, rawValuesOf(row).cells ?? {}, ops, origin && measureEdited ? { ...origin, measureEdited: true } : origin), ...(input.acceptable !== undefined ? { acceptable: input.acceptable as AssessmentRow["acceptable"] } : {}) };
+        const patch = { ...assessmentColumns(fields, scale, rawValuesOf(row).cells ?? {}, ops, origin && origin.kind !== "worker_report" && measureEdited ? { ...origin, measureEdited: true } : origin), ...(input.acceptable !== undefined ? { acceptable: input.acceptable as AssessmentRow["acceptable"] } : {}) };
         const firstTimeResult = rawValuesOf(row).firstTimeResult;
         if (firstTimeResult) patch.raw_values = { ...patch.raw_values as RawValues, firstTimeResult } as unknown as Json;
         const updated = await store.updateAssessment(scope, row.id, patch as Partial<AssessmentRow>, row.updated_at).catch((error) => {
@@ -1630,11 +1631,23 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const v0Rows = rows.map((r) => ledgerRowToV0Row(r, fieldsOf(r), r.scale_id ? (keyOf.get(r.scale_id) ?? null) : null));
       const confirmed = cycle.status === "confirmed";
       const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
+      // Keep the supplied calendar and initial/regular workbook outputs intact.
+      // Re-exporting an unchanged ad hoc or continuous cycle must keep its data date.
+      const records = [...rows, cycle, ...scales, ...participation, ...sharing, ...decisions];
+      const latest = records.reduce((max, record) => {
+        const updated = "updated_at" in record && typeof record.updated_at === "string" ? record.updated_at : "";
+        const created = "created_at" in record ? record.created_at : "";
+        return Math.max(max, Date.parse(updated || created || "") || 0);
+      }, Date.parse(cycle.confirmed_at ?? "") || 0);
+      const useDataDate = cycle.assessment_type === "ad_hoc" || cycle.assessment_type === "continuous";
+      const basisAt = useDataDate && latest && !deps.today ? kstToday(latest) : today();
       const spec = buildV0WorkbookSpec(
-        { siteName: site, cycle: cycle.cycle_label, basisAt: today(), status: confirmed ? { label: "확정", version: cycle.revision_no } : { label: "초안" } },
+        { siteName: site, cycle: cycle.cycle_label, basisAt, status: confirmed ? { label: "확정", version: cycle.revision_no } : { label: "초안" } },
         v0Rows
       );
-      fillWorkbookRecords(spec, participation.map(withoutRoster), sharing);
+      const names = participation.some(p => p.method === "other" && ["근로자 제보", "제보자 조치 결과 확인"].includes(p.method_detail))
+        ? await store.reportParticipantNames?.(scope, cycle.id) : undefined;
+      fillWorkbookRecords(spec, participation.map(withoutRoster), sharing, names);
       const [cover, , , assessment, , , , meetings] = spec.sheets;
       const conditions = rows.map(row => row.acceptable === "conditional" ? fieldsOf(row).acceptanceCondition : undefined);
       if (conditions.some(Boolean)) {

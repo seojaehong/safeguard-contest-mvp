@@ -576,6 +576,8 @@ export function supabaseHazardSuggestionReader(typed: SupabaseClient): HazardSug
             .select("concept_id,harm_code,harm_label,severity")
             .in("status", [...VISIBLE_LIBRARY_STATUSES])
             .order("concept_id")
+            // Optional reference data must not stall repeated participation checks on transport failure.
+            .retry(false)
             .range(from, from + PAGE - 1),
           "safeclaw_hazard_library"
         );
