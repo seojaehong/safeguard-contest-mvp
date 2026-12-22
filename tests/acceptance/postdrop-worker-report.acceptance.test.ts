@@ -51,7 +51,7 @@ let mem: files.MemoryRiskFileStore;
 let tables: Record<string, Row[]>;
 
 // Like tests/helpers/hazard-reference-server, exercise the SDK against an isolated transport.
-// There are no report rules, permission checks, counters or idempotency in this fixture.
+// Table requests use generic filters. Only the confirmation RPC models a transaction.
 function matches(row: Row, column: string, filter: string) {
   const value = row[column] ?? null;
   const arg = filter.slice(filter.indexOf(".") + 1);
@@ -65,9 +65,44 @@ function matches(row: Row, column: string, filter: string) {
   throw new Error("Unhandled fixture filter " + column + "." + filter);
 }
 
+function confirmWorkerReport({ p_link_id: linkId, p_report_id: reportId, p_receipt_hash: receiptHash }: Row) {
+  const time = Date.now();
+  const link = tables.ra_report_links?.find(row =>
+    row.id === linkId && row.revoked_at == null && Date.parse(String(row.expires_at)) > time);
+  const report = tables.ra_worker_reports?.find(row => row.id === reportId && row.link_id === linkId);
+  if (!link || !report || typeof receiptHash !== "string" || !receiptHash || report.receipt_hash !== receiptHash) {
+    return Response.json({ code: "RA006" }, { status: 400 });
+  }
+  if (report.status === "worker_confirmed") return Response.json(report.id);
+  if (report.status !== "action_done") return Response.json({ code: "RA007" }, { status: 400 });
+
+  const now = new Date(time).toISOString();
+  const scope = { organization_id: report.organization_id, site_id: report.site_id, cycle_id: report.cycle_id };
+  const participation = {
+    ...scope, id: randomUUID(), stage: "post_control_check", held_at: now, participant_count: 1,
+    participant_roles: "작업자", method: "other", method_detail: "제보자 조치 결과 확인",
+  };
+  const event = {
+    ...scope, id: randomUUID(), report_id: report.id, participation_id: participation.id,
+    event_kind: "worker_confirmed", occurred_at: now,
+  };
+  const confirmed = { ...report, status: "worker_confirmed", worker_confirmed_at: now, updated_at: now };
+  tables = {
+    ...tables,
+    ra_worker_report_events: [...(tables.ra_worker_report_events ?? []), event],
+    ra_participation: [...(tables.ra_participation ?? []), participation],
+    ra_worker_reports: tables.ra_worker_reports.map(row => row === report ? confirmed : row),
+  };
+  return Response.json(report.id);
+}
+
 async function postgrest(input: RequestInfo | URL, init?: RequestInit) {
   const req = new Request(input, init);
   const url = new URL(req.url);
+  if (req.method === "POST" && url.pathname === "/rest/v1/rpc/ra_confirm_worker_report") {
+    return confirmWorkerReport(await req.json());
+  }
+  if (req.method === "GET" && url.pathname === "/rest/v1/safeclaw_hazard_library") return Response.json([]);
   const table = url.pathname.match(/^\/rest\/v1\/(\w+)$/u)?.[1];
   if (!table || !(table in tables || table.startsWith("ra_"))) throw new Error("Unexpected fixture path " + url.pathname);
   const rows = tables[table] ??= [];
@@ -414,6 +449,26 @@ describe("G2-1 받은 위험과 원장", { timeout: 30_000 }, () => {
     const stamps = [entry.acceptedAt ?? entry.accepted_at, entry.actionDoneAt ?? entry.action_done_at,
       entry.workerConfirmedAt ?? entry.worker_confirmed_at];
     expect(stamps.map(v => Date.parse(String(v)))).toEqual(times.slice(1).map(Date.parse));
+  });
+
+  it("5·8. 확인을 다시 해도 같은 제보 한 건이고 링크 만료 시점부터는 거절한다", async () => {
+    const scope = await seed();
+    const t = await flow(scope, await openLink());
+    const evidence = () => [tables.ra_worker_reports, tables.ra_worker_report_events, tables.ra_participation];
+    const confirmed = structuredClone(evidence());
+    const checks = tables.ra_participation.filter(row => row.stage === "post_control_check");
+    expect(checks).toHaveLength(1);
+    expect(tables.ra_worker_report_events.filter(row => row.event_kind === "worker_confirmed")).toMatchObject([
+      { report_id: t.reportId, participation_id: checks[0].id, occurred_at: checks[0].held_at },
+    ]);
+    vi.setSystemTime(Date.now() + 1000);
+    expect(ok(await confirm(t)).reportId).toBe(t.reportId);
+    expect(evidence()).toEqual(confirmed);
+
+    const link = tables.ra_report_links.find(row => row.id === t.id)!;
+    vi.setSystemTime(new Date(String(link.expires_at)));
+    expect([401, 403, 404, 410]).toContain((await confirm(t)).status);
+    expect(evidence()).toEqual(confirmed);
   });
 
   it("5. 파악은 제보 시각, 이행 후 확인은 작업자 확인 시각이다. 공유·교육은 그대로다", async () => {
