@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import ExcelJS from "exceljs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { memoryRiskFileStore, type MemoryRiskFileStore } from "@/lib/risk-v0/file-store";
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import { createLedgerService, type RunOfficeJob } from "@/lib/risk-v0/ledger-service";
@@ -520,5 +520,21 @@ it.each(["09", "10"])("%s preserves confirmed values in the standard workbook", 
     for (const value of ["2026-12-02", "2026-12-11", "평가담당갑"]) expect(JSON.stringify(spec.sheets[0].headerRows)).toContain(value);
     for (const value of ["확인자을", "현장검토근거", "교체 결정", "2026-12-12", "수정"]) expect(JSON.stringify(spec.sheets[7].rows)).toContain(value);
     expect(String(spec.sheets[7].rows[0].relatedNumbers)).toBe("1");
+  }
+});
+
+it.each(["ad_hoc", "continuous"])("uses the download day for %s without reports", async assessmentType => {
+  const ctx = setup();
+  try {
+    vi.setSystemTime(new Date("2026-12-20T00:00:00Z"));
+    const creation = await ctx.api(USER_A, "POST", "cycles", { ...A, cycleLabel: "겨울 평가", assessmentType });
+    const cycleId = (creation.body.cycle as { id: string }).id;
+    expect((await ctx.api(USER_A, "POST", "assessments", { ...A, cycleId, fields: { hazard: "낙하" } })).status).toBe(201);
+    vi.setSystemTime(new Date("2026-12-22T16:00:00Z"));
+    const { download } = await ctx.service.exportStandardWorkbook(USER_A, A, { cycleId });
+    const book = JSON.parse(new TextDecoder().decode(ctx.mem.get(download.url)));
+    expect(JSON.stringify(book.spec.sheets[0].headerRows)).toContain("2026-12-23");
+  } finally {
+    vi.useRealTimers();
   }
 });

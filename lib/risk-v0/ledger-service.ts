@@ -1631,18 +1631,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const v0Rows = rows.map((r) => ledgerRowToV0Row(r, fieldsOf(r), r.scale_id ? (keyOf.get(r.scale_id) ?? null) : null));
       const confirmed = cycle.status === "confirmed";
       const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
-      // Keep the supplied calendar and initial/regular workbook outputs intact.
-      // Re-exporting an unchanged ad hoc or continuous cycle must keep its data date.
-      const records = [...rows, cycle, ...scales, ...participation, ...sharing, ...decisions];
-      const latest = records.reduce((max, record) => {
-        const updated = "updated_at" in record && typeof record.updated_at === "string" ? record.updated_at : "";
-        const created = "created_at" in record ? record.created_at : "";
-        return Math.max(max, Date.parse(updated || created || "") || 0);
-      }, Date.parse(cycle.confirmed_at ?? "") || 0);
-      const useDataDate = cycle.assessment_type === "ad_hoc" || cycle.assessment_type === "continuous";
-      const basisAt = useDataDate && latest && !deps.today ? kstToday(latest) : today();
       const spec = buildV0WorkbookSpec(
-        { siteName: site, cycle: cycle.cycle_label, basisAt, status: confirmed ? { label: "확정", version: cycle.revision_no } : { label: "초안" } },
+        { siteName: site, cycle: cycle.cycle_label, basisAt: today(), status: confirmed ? { label: "확정", version: cycle.revision_no } : { label: "초안" } },
         v0Rows
       );
       const names = participation.some(p => p.method === "other" && ["근로자 제보", "제보자 조치 결과 확인"].includes(p.method_detail))

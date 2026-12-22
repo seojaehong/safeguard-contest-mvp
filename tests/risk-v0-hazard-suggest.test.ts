@@ -1,3 +1,5 @@
+import { createClient } from "@supabase/supabase-js";
+import { supabaseHazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
 import { describe, expect, it } from "vitest";
 import { handleGuestFirstTime } from "@/lib/risk-v0/first-time/guest";
 import { firstTimePreview } from "@/lib/risk-v0/first-time/assessment";
@@ -402,4 +404,13 @@ describe("원장 API GET hazard-suggestions", () => {
     expect((await handleLedgerApi(service, "user-1", request("procCd=T777"))).status).toBe(503);
     expect((await handleLedgerApi(service, "user-1", request(""), { hazards: fakeHazardReader({}) })).status).toBe(400);
   });
+});
+
+it("recovers library harms after a transient first response", async () => {
+  let reads = 0;
+  const db = createClient("https://offline.invalid", "fixture", { global: {
+    fetch: async () => ++reads === 1 ? Response.json({}, { status: 503, headers: { "retry-after": "0" } }) : Response.json([CRANE])
+  } });
+  expect(await supabaseHazardSuggestionReader(db).libraryHarms!()).toEqual([CRANE]);
+  expect(reads).toBe(2);
 });
