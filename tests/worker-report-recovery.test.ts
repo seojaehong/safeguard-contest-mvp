@@ -173,3 +173,24 @@ it("treats names containing punctuation literally and filters mismatched receipt
   const tickets = [{ reportId, receipt: "c".repeat(64) }, { reportId: randomUUID(), receipt }];
   expect(await f.api.participate(token, "POST mine", { tickets }, "")).toEqual({ reports: [] });
 });
+
+it("does not leave confirmation events on a rejected status transition", async () => {
+  const f = fixture();
+  await f.send();
+  await f.accept();
+  await f.done();
+  f.fail("PATCH ra_worker_reports");
+  await expect(f.confirm()).rejects.toThrow();
+  expect(f.rows.ra_worker_report_events.map(e => e.event_kind)).not.toContain("worker_confirmed");
+});
+
+it("recovers the original receipt on a changed retry after the event insert failed", async () => {
+  const f = fixture();
+  f.fail("POST ra_worker_report_events");
+  await expect(f.send()).rejects.toThrow();
+  const reportId = f.rows.ra_worker_reports[0].id;
+  await expect(f.send({ description: "수정 내용" })).rejects.toMatchObject({
+    code: "REPORT_CONTENT_CHANGED", details: { reportId }
+  });
+  expect(f.rows.ra_worker_report_events).toMatchObject([{ report_id: reportId, event_kind: "received" }]);
+});

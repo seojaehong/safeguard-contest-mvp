@@ -136,10 +136,17 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
     return { reports };
   }
 
-  async function recordReceipt(tenant: Tenant, id: string, created: string) {
+  async function recordReceipt(tenant: Tenant, id: string, created: string, retry = false) {
+    const key = { ...tenant, report_id: id, event_kind: "received" };
+    if (retry) {
+      const existing = await db.from("ra_worker_report_events").select("id").match(key).maybeSingle();
+      check(existing.error);
+      if (existing.data) return;
+    }
+    // The receipt event shares the report's UUID, including concurrent repairs.
     check((await db.from("ra_worker_report_events").upsert({
-      ...tenant, report_id: id, event_kind: "received", occurred_at: created
-    }, { onConflict: "report_id,event_kind", ignoreDuplicates: true })).error);
+      ...key, id, occurred_at: created
+    }, { ignoreDuplicates: true })).error);
   }
 
   async function submit(link: Link, body: Body, credential: string) {
@@ -156,11 +163,13 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
     check(existing.error);
     if (existing.data) {
       if (!credential || existing.data.receipt_hash !== hash(receipt)) conflict();
+      await recordReceipt(tenant, existing.data.id, existing.data.created_at, true);
       if (existing.data.worker_name !== workerName || existing.data.task_key !== body.taskKey
         || existing.data.description !== description) {
-        throw new LedgerServiceError(409, "REPORT_CONTENT_CHANGED", "이전에 보낸 내용이 이미 접수됐어요. 변경한 내용은 접수되지 않았어요.");
+        throw new LedgerServiceError(409, "REPORT_CONTENT_CHANGED", "이전에 보낸 내용이 이미 접수됐어요. 변경한 내용은 접수되지 않았어요. 새 제보로 보내려면 다시 보내기를 눌러 주세요.", {
+          reportId: existing.data.id
+        });
       }
-      await recordReceipt(tenant, existing.data.id, existing.data.created_at);
       return { reportId: existing.data.id, receipt, status: existing.data.status };
     }
     if (mentionsReporter(description, workerName)) invalid("설명에서 이름을 빼 주세요.");
@@ -188,7 +197,9 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       return existing.data;
     }
     if (!allowNew) conflict();
-    const event = { ...key, ...values, id: randomUUID(), cycle_id: cycleId, occurred_at: now() };
+    const occurred_at = kind === "worker_confirmed" ? row.worker_confirmed_at : now();
+    if (!occurred_at) conflict();
+    const event = { ...key, ...values, id: randomUUID(), cycle_id: cycleId, occurred_at };
     check((await db.from("ra_worker_report_events").insert(event)).error);
     return event as ReportEvent;
   }
@@ -342,10 +353,11 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       if (route === "GET mine") return { reports: [publicView(row)] };
       if (body.response !== "confirmed") invalid();
       if (!row.cycle_id || (row.status !== "action_done" && row.status !== "worker_confirmed")) conflict();
-      const event = await reserve(row, "worker_confirmed", row.cycle_id, {});
-      // The report update serializes with link revocation. Never issue evidence before it succeeds.
-      if (row.status === "action_done") await move(row, "worker_confirmed", { worker_confirmed_at: event.occurred_at });
-      await participation(row, event, "post_control_check");
+      // The link trigger must succeed before any confirmation evidence is saved.
+      const confirmed = row.status === "action_done"
+        ? await move(row, "worker_confirmed", { worker_confirmed_at: now() }) : row;
+      const event = await reserve(confirmed, "worker_confirmed", row.cycle_id, {});
+      await participation(confirmed, event, "post_control_check");
       return { reportId: row.id, status: "worker_confirmed" };
     }
   };

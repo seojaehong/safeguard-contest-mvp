@@ -414,3 +414,12 @@ it("recovers library harms after a transient first response", async () => {
   expect(await supabaseHazardSuggestionReader(db).libraryHarms!()).toEqual([CRANE]);
   expect(reads).toBe(2);
 });
+
+it("bounds repeated reference transport errors to two reads", async () => {
+  let reads = 0;
+  const db = createClient("https://offline.invalid", "fixture", { global: {
+    fetch: async () => { reads++; throw new Error("temporary offline"); }
+  } });
+  await expect(supabaseHazardSuggestionReader(db).libraryHarms!()).rejects.toThrow();
+  expect(reads).toBe(2);
+}, 20000);
