@@ -25634,6 +25634,15 @@ button.safeclaw-home-submit:hover {
 }
 .public-home .hero-title { min-width: 0; padding-block: 8px; margin-bottom: 20px; color: var(--ink); text-wrap: balance; }
 .public-home .hero-desc { margin-bottom: 32px; color: var(--ink-2); max-width: 42ch; }
+.public-home .hero-note {
+  margin-top: 8px;
+  color: var(--ink-2);
+  font-size: var(--text-support);
+  font-weight: 500;
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-body);
+  text-wrap: balance;
+}
 .public-home .keep-dot { white-space: nowrap; }
 
 .public-home .specimen-stage { min-width: 0; position: relative; padding-bottom: 8px; }
@@ -25934,6 +25943,7 @@ button.safeclaw-home-submit:hover {
   .public-home .site-nav { flex-shrink: 0; }
   .public-home .site-nav:has(.nav-link-account) > .nav-link:first-child { display: none; }
   .public-home .btn-primary { width: 100%; }
+  .public-home .hero-note { text-align: center; }
   .public-home .header-inner { min-height: 56px; gap: 12px; }
   .public-home .brand-wordmark { max-height: 34px; height: auto; }
   .public-home .site-nav { gap: 4px; }

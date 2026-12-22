@@ -257,6 +257,7 @@ export default async function HomePage({ searchParams }: HomeProps) {
               <h1 id="home-title" className="hero-title">{enabled ? "쓰던 평가표 그대로, 확인할 칸부터 짚어 드립니다" : "작업 내용을 적고 안전 문서를 만드세요"}</h1>
               <p className="hero-desc">{enabled ? guestAccessText() : "작업 설명을 입력해 안전 문서 작성을 시작합니다."}</p>
               {startLink}
+              {enabled && <p className="hero-note">5분이면 됩니다 · 저장은 로그인 뒤 · 올린 엑셀 원본은 바뀌지 않아요</p>}
             </div>
             {enabled && <AssessmentSample />}
           </div>

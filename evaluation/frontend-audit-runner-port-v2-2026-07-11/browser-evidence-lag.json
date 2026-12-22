@@ -670,5 +670,17 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "Claude 로그인 버튼을 검수용 주소(/login?claude=review)에서만 표시 — 일반 로그인 화면 변화 없음. 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-22"
+  },
+  {
+    "sourceIdentity": "2605372e0065918070d41dde10e31d8182239f56cce5c9ae2bd2a21130eba42e",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "확정된 평가표의 엑셀 버튼과 회의·교육 자료 묶음을 1280px·390px에서 확인. 전체 브라우저 매트릭스는 미갱신",
+    "recordedAt": "2026-12-22"
+  },
+  {
+    "sourceIdentity": "e071409dcea6199964ddff60fe258cad61c221a5d4db40980b654335fe4b906c",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "위험성평가 시작 버튼 아래 안내 문구를 1280px·390px에서 확인. 전체 브라우저 매트릭스는 미갱신",
+    "recordedAt": "2026-12-22"
   }
 ]
