@@ -56,7 +56,10 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ token: string; 
     const result = await workerReports(client).participate(token, route, body, req.headers.get("x-report-receipt") ?? "");
     return json(result, route === "POST reports" ? 201 : 200);
   } catch (error) {
-    if (error instanceof LedgerServiceError) return json({ code: error.code, message: error.message }, error.status);
+    if (error instanceof LedgerServiceError) return json({
+      code: error.code, message: error.message,
+      ...(error.code === "REPORT_CONTENT_CHANGED" && { reportId: error.details?.reportId })
+    }, error.status);
     console.error("Worker report request failed", { name: (error as Error).name });
     return json({ code: "INTERNAL", message: "요청을 처리하지 못했습니다." }, 500);
   }

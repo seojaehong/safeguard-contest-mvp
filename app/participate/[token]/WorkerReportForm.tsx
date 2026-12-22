@@ -14,6 +14,28 @@ const labels = {
   worker_confirmed: "확인을 마쳤어요", dismissed: "반영하지 않았어요", still_dangerous: "다시 알렸어요"
 };
 
+class ReportChanged extends Error {
+  constructor(message: string, readonly reportId?: string) { super(message); }
+}
+
+function savedTickets(key: string): Ticket[] {
+  // Keep legacy lists readable. New receipts use separate keys so tabs never replace each other's writes.
+  const saved = new Map<string, Ticket>();
+  const legacy: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+  if (Array.isArray(legacy)) {
+    for (const t of legacy) {
+      if (typeof t?.reportId === "string" && typeof t.receipt === "string") saved.set(t.reportId, t);
+    }
+  }
+  for (const name of Object.keys(localStorage)) {
+    if (!name.startsWith(key + ":")) continue;
+    const reportId = name.slice(key.length + 1);
+    const receipt = localStorage.getItem(name);
+    if (receipt) saved.set(reportId, { reportId, receipt });
+  }
+  return [...saved.values()];
+}
+
 async function request<T>(url: string, receipt?: string, body?: object): Promise<T> {
   const response = await fetch(url, {
     method: body ? "POST" : "GET", cache: "no-store", credentials: "omit",
@@ -21,6 +43,7 @@ async function request<T>(url: string, receipt?: string, body?: object): Promise
     body: body ? JSON.stringify(body) : undefined
   });
   const data = await response.json();
+  if (!response.ok && data.code === "REPORT_CONTENT_CHANGED") throw new ReportChanged(data.message, data.reportId);
   if (!response.ok) throw new Error(data.message || "링크를 확인하거나 잠시 후 다시 시도해 주세요.");
   return data;
 }
@@ -37,7 +60,8 @@ export function WorkerReportForm({ token }: { token: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
-  const tickets = useRef<Ticket[]>([]);
+  const tickets = useRef(new Map<string, Ticket>());
+  const [partial, setPartial] = useState(false);
   const pending = useRef<{ requestId: string; receipt: string } | null>(null);
 
   useEffect(() => {
@@ -46,16 +70,46 @@ export function WorkerReportForm({ token }: { token: string }) {
       const current = await request<Worksite>(api);
       if (!active) return;
       setSite(current);
-      const saved: Ticket[] = JSON.parse(localStorage.getItem(key) ?? "[]");
-      tickets.current = saved;
-      const history = await Promise.all(saved.map(t =>
-        request<{ reports: Report[] }>(api + "/mine?reportId=" + encodeURIComponent(t.reportId), t.receipt)));
-      if (active) setReports(history.flatMap(entry => entry.reports));
+      const saved = savedTickets(key);
+      for (const ticket of saved) tickets.current.set(ticket.reportId, ticket);
+      let incomplete = false;
+      // 100 UUID/receipt pairs fit the public 16 KiB body limit.
+      for (let offset = 0; offset < saved.length; offset += 100) {
+        const group = saved.slice(offset, offset + 100);
+        try {
+          const { reports: rows } = group.length === 1
+            ? await request<{ reports: Report[] }>(api + "/mine?reportId=" + encodeURIComponent(group[0].reportId), group[0].receipt)
+            : await request<{ reports: Report[] }>(api + "/mine", undefined, { tickets: group });
+          if (!active) return;
+          if (rows.length < group.length) incomplete = true;
+          setReports(items => {
+            const merged = new Map(items.map(item => [item.id, item]));
+            for (const row of rows) {
+              if (merged.get(row.id)?.status !== "worker_confirmed") merged.set(row.id, row);
+            }
+            return [...merged.values()];
+          });
+        } catch (error) {
+          if (!active) return;
+          console.warn("Report history batch unavailable", (error as Error).name);
+          incomplete = true;
+        }
+      }
+      if (active) setPartial(incomplete);
     }
     setError("");
     void load().catch(err => { if (active) setError(message(err)); });
     return () => { active = false; };
   }, [api, key, reload]);
+
+  function remember(ticket: Ticket) {
+    tickets.current.set(ticket.reportId, ticket);
+    try {
+      localStorage.setItem(key + ":" + ticket.reportId, ticket.receipt);
+    } catch {
+      setError("보냈지만 이 기기에 접수 내역을 저장하지 못했어요. 창을 닫으면 다시 확인하기 어렵습니다.");
+    }
+  }
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -74,28 +128,26 @@ export function WorkerReportForm({ token }: { token: string }) {
         requestId: attempt.requestId, workerName: input.get("workerName"), taskKey: input.get("taskKey"),
         reportKind: "hazard", description: input.get("description")
       });
-      const next = [{ reportId: ticket.reportId, receipt: ticket.receipt }, ...tickets.current];
+      remember(ticket);
       form.reset();
       setReports(items => [{
         id: ticket.reportId, taskLabel: site?.tasks.find(t => t.key === input.get("taskKey"))?.label ?? "",
         description: String(input.get("description")), status: "received"
       }, ...items]);
-      tickets.current = next;
       pending.current = null;
-      try {
-        localStorage.setItem(key, JSON.stringify(next));
-      } catch {
-        setError("보냈지만 이 기기에 접수 내역을 저장하지 못했어요. 창을 닫으면 다시 확인하기 어렵습니다.");
-      }
     } catch (err) {
       setError(message(err));
+      if (err instanceof ReportChanged && pending.current) {
+        if (err.reportId) remember({ reportId: err.reportId, receipt: pending.current.receipt });
+        pending.current = null;
+      }
     } finally {
       setBusy(false);
     }
   }
 
   async function confirm(reportId: string) {
-    const ticket = tickets.current.find(t => t.reportId === reportId);
+    const ticket = tickets.current.get(reportId);
     if (busy || !ticket) return;
     setBusy(true);
     setError("");
@@ -116,8 +168,9 @@ export function WorkerReportForm({ token }: { token: string }) {
     </header>
     {error && <p role="alert">{error}</p>}
     {!site && !error && <p role="status">작업 목록을 불러오고 있어요.</p>}
-    {reports.length > 0 && <section aria-live="polite">
+    {(partial || reports.length > 0) && <section aria-live="polite">
       <h2>내가 보낸 위험</h2>
+      {partial && <p role="status">일부 접수 내역을 불러오지 못했어요. 결과를 다시 불러와 주세요.</p>}
       {reports.map(r => <article key={r.id}>
         <strong>{labels[r.status]}</strong>
         <p>{r.taskLabel} · {r.description}</p>
