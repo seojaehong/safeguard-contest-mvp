@@ -4,7 +4,9 @@ import { expect, it } from "vitest";
 import type { WorkspaceDatabase } from "@/lib/supabase-admin";
 import { createLedgerService } from "@/lib/risk-v0/ledger-service";
 import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
-import type { AssessmentRow } from "@/lib/risk-v0/ledger-store";
+import { supabaseLedgerStore, type AssessmentRow } from "@/lib/risk-v0/ledger-store";
+import { supabaseLedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
+import type { XlsxSpec } from "@/lib/risk-v0/office-contract";
 import type { OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
 import { fakeWorker, memoryLedger } from "./helpers/risk-ledger-fakes";
 import { PROCESSING_AGREEMENT_VERSION } from "@/lib/processing-agreement";
@@ -26,16 +28,40 @@ function fixture() {
     sites: [{ ...tenant, id: scope.siteId }],
     processing_agreements: [{ ...tenant, version: PROCESSING_AGREEMENT_VERSION }],
     ra_report_links: [{ ...tenant, id: link, token_hash: hash(token), expires_at: "2099-01-01" }],
-    ra_cycles: [{ ...tenant, id: cycleId, status: "draft" }],
-    ra_assessments: [{ ...tenant, id: randomUUID(), cycle_id: cycleId, task: "운반" }],
+    ra_cycles: [{ ...tenant, id: cycleId, status: "draft", revision_no: 1, cycle_label: "겨울" }],
+    ra_assessments: [{ ...tenant, id: randomUUID(), cycle_id: cycleId, task: "운반", raw_values: {} }],
+    ra_scales: [], ra_sharing: [], ra_decisions: [], ra_artifacts: [],
     ra_actions: [], ra_participation: [], ra_worker_reports: [], ra_worker_report_events: [], ra_action_events: []
   };
   let failure = "";
   let attempt = 1;
+  const calls: Row[] = [];
+  // Model the RPC boundary. The PostgreSQL failure triggers live in supabase/tests/local.
+  function confirmation(args: Row) {
+    calls.push(args);
+    const report = rows.ra_worker_reports.find(r => r.id === args.p_report_id &&
+      r.link_id === args.p_link_id && r.receipt_hash === args.p_receipt_hash);
+    if (!report || failure === "inactive") return Response.json({ code: "RA006" }, { status: 400 });
+    if (report.status === "worker_confirmed") return Response.json(report.id);
+    if (report.status !== "action_done") return Response.json({ code: "RA007" }, { status: 400 });
+    const id = randomUUID(), time = new Date().toISOString();
+    const shared = { ...tenant, cycle_id: report.cycle_id, id };
+    const event = { ...shared, event_kind: "worker_confirmed", occurred_at: time, report_id: report.id };
+    const record = { ...shared, stage: "post_control_check", method: "other", method_detail: "제보자 조치 결과 확인",
+      held_at: time, participant_roles: "작업자", participant_count: 1 };
+    if (failure) return Response.json({ code: "offline" }, { status: 400 });
+    rows.ra_worker_report_events.push({ ...event, participation_id: id });
+    rows.ra_participation.push(record);
+    Object.assign(report, { status: "worker_confirmed", worker_confirmed_at: time });
+    return Response.json(report.id);
+  }
   const db = createClient<WorkspaceDatabase>("https://offline.invalid", "fixture", {
     auth: { persistSession: false }, global: { fetch: async (input, init) => {
       const req = new Request(input, init);
       const { pathname, searchParams: q } = new URL(req.url);
+      if (req.method === "POST" && pathname === "/rest/v1/rpc/ra_confirm_worker_report") {
+        return confirmation(await req.json());
+      }
       const table = pathname.split("/").at(-1)!;
       if (failure === req.method + " " + table && --attempt === 0) {
         failure = "";
@@ -52,7 +78,7 @@ function fixture() {
         const keys = (q.get("on_conflict") ?? "id").split(",");
         if (!data.some(r => keys.every(k => row[k] && row[k] === r[k]))) data.push({ id: randomUUID(), ...row });
         if (table === "ra_action_events") rows.ra_actions[0].status = row.to_status;
-        return Response.json([row]);
+        return Response.json(req.headers.get("accept")?.includes("vnd.pgrst.object") ? row : [row]);
       }
       if (req.method === "DELETE") {
         rows[table] = data.filter(row => !selected.includes(row));
@@ -67,13 +93,22 @@ function fixture() {
     } }
   });
   const api = workerReports(db);
+  async function workbookRows() {
+    const files = memoryRiskFileStore("http://127.0.0.1");
+    const jobs: OfficeJobRequest[] = [];
+    const service = createLedgerService({ store: supabaseLedgerStore(db), scopeReader: supabaseLedgerScopeReader(db),
+      files: files.store, runJob: fakeWorker(files, jobs), newId: randomUUID });
+    await service.exportStandardWorkbook(owner, scope, { cycleId });
+    const spec = jobs[0].args?.spec as XlsxSpec;
+    return spec.sheets.find(sheet => sheet.name === "5 참여 기록")!.rows!;
+  }
   const send = (extra: Row = {}) => api.participate(token, "POST reports", { ...payload, ...extra }, receipt);
   const review = (action: string, extra: Row) => api.manager(owner, scope, "POST worker-reports/:id",
     String(rows.ra_worker_reports[0].id), { cycleId, action, ...extra });
   const accept = (measure = "발판 교체") => review("accept", { measure, dueOn: "2026-12-26" });
   const done = (publicResult = "교체했어요") => review("action_done", { publicResult });
   const confirm = () => api.participate(token, "POST responses", { reportId: rows.ra_worker_reports[0].id, response: "confirmed" }, receipt);
-  return { rows, api, send, accept, done, confirm, fail: (op: string, nth = 1) => { failure = op; attempt = nth; } };
+  return { rows, api, send, accept, done, confirm, calls, workbookRows, fail: (op: string, nth = 1) => { failure = op; attempt = nth; } };
 }
 
 it("repairs a missing receipt event without changing the report or receipt date", async () => {
@@ -100,41 +135,41 @@ it.each(["POST ra_actions", "POST ra_participation", "PATCH ra_worker_reports"])
   expect(f.rows.ra_worker_reports[0]).toMatchObject({ status: "accepted", action_id: f.rows.ra_actions[0].id });
 });
 
-it.each(["PATCH ra_worker_reports", "POST ra_worker_report_events", "POST ra_participation", "PATCH ra_worker_report_events"])("recovers confirmation after %s without an unconfirmed participation", async op => {
+it.each(["draft", "confirmed"])("keeps the %s workbook and records unchanged on RPC failure, then confirms once", async status => {
   const f = fixture();
   await f.send();
   await f.accept();
   await f.done();
-  f.fail(op);
-  await expect(f.confirm()).rejects.toThrow();
+  f.rows.ra_cycles[0].status = status;
   const reportId = f.rows.ra_worker_reports[0].id;
-  const mine = await f.api.participate(token, "GET mine", { reportId }, receipt);
-  expect(mine).toMatchObject({ reports: [{ status: "action_done" }] });
-  expect(f.rows.ra_worker_reports[0].worker_confirmed_at ?? null).toBeNull();
-  expect(f.rows.ra_participation).toHaveLength(1);
-  await f.confirm();
-  await f.confirm();
+  const records = () => [f.rows.ra_worker_reports, f.rows.ra_worker_report_events, f.rows.ra_participation];
+  const before = structuredClone(records());
+  const original = await f.workbookRows();
+  expect(original).toEqual([expect.objectContaining({ step: "유해ㆍ위험 요인 파악", participants: expect.stringContaining(payload.workerName) })]);
+  for (const failure of ["inactive", "storage"]) {
+    f.fail(failure);
+    if (failure === "inactive") await expect(f.confirm()).rejects.toMatchObject({ status: 404 });
+    else await expect(f.confirm()).rejects.toThrow("Report storage failed");
+    expect(records()).toEqual(before);
+    expect(await f.workbookRows()).toEqual(original);
+    expect(await f.api.participate(token, "GET mine", { reportId }, receipt)).toMatchObject({ reports: [{ status: "action_done" }] });
+  }
+  f.fail("");
+  const expected = { reportId, status: "worker_confirmed" };
+  await expect(f.confirm()).resolves.toEqual(expected);
+  const after = structuredClone(records());
+  await expect(f.confirm()).resolves.toEqual(expected);
+  expect(records()).toEqual(after);
+  expect(f.calls).toEqual(Array(4).fill({ p_report_id: reportId, p_link_id: link, p_receipt_hash: hash(receipt) }));
   expect(f.rows.ra_participation).toHaveLength(2);
-  expect(f.rows.ra_worker_reports[0]).toMatchObject({
-    status: "worker_confirmed", worker_confirmed_at: f.rows.ra_participation[1].held_at
-  });
-  expect(f.rows.ra_worker_report_events.filter(e => e.event_kind === "worker_confirmed")).toHaveLength(1);
-  expect(f.rows.ra_worker_report_events.at(-1)?.participation_id).toBe(f.rows.ra_participation[1].id);
-});
-
-it("finishes a delayed confirmation without duplicating its already linked evidence", async () => {
-  const f = fixture();
-  await f.send();
-  await f.accept();
-  await f.done();
-  f.fail("PATCH ra_worker_reports", 2);
-  await expect(f.confirm()).rejects.toThrow();
-  expect(f.rows.ra_worker_reports[0]).toMatchObject({ status: "action_done", worker_confirmed_at: null });
   const evidence = f.rows.ra_participation[1];
-  expect(f.rows.ra_worker_report_events.at(-1)?.participation_id).toBe(evidence.id);
-  await f.confirm();
-  expect(f.rows.ra_participation).toHaveLength(2);
   expect(f.rows.ra_worker_reports[0]).toMatchObject({ status: "worker_confirmed", worker_confirmed_at: evidence.held_at });
+  expect(f.rows.ra_worker_report_events.filter(e => e.event_kind === "worker_confirmed")).toEqual([
+    expect.objectContaining({ occurred_at: evidence.held_at, participation_id: evidence.id })
+  ]);
+  expect(await f.workbookRows()).toEqual([...original, expect.objectContaining({
+    step: expect.stringContaining("이행 후"), participants: expect.stringContaining(payload.workerName)
+  })]);
 });
 
 it("does not reserve a rejected result on hold", async () => {
@@ -208,14 +243,16 @@ it("treats names containing punctuation literally and filters mismatched receipt
   expect(await f.api.participate(token, "POST mine", { tickets }, "")).toEqual({ reports: [] });
 });
 
-it("does not leave confirmation events on a rejected status transition", async () => {
+it("refuses a premature confirmation or a mismatched receipt without any confirmation writes", async () => {
   const f = fixture();
   await f.send();
   await f.accept();
+  await expect(f.confirm()).rejects.toMatchObject({ status: 409 });
   await f.done();
-  f.fail("PATCH ra_worker_reports");
-  await expect(f.confirm()).rejects.toThrow();
+  const body = { reportId: f.rows.ra_worker_reports[0].id, response: "confirmed" };
+  await expect(f.api.participate(token, "POST responses", body, "c".repeat(64))).rejects.toMatchObject({ status: 404 });
   expect(f.rows.ra_worker_report_events.map(e => e.event_kind)).not.toContain("worker_confirmed");
+  expect(f.rows.ra_participation).toHaveLength(1);
 });
 
 it("recovers the original receipt on a changed retry after the event insert failed", async () => {

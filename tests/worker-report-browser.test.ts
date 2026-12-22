@@ -27,10 +27,29 @@ async function manager(page: Page) {
 
 it("shows pending count before expanding the inbox", async () => {
   const page = await browser.newPage();
+  const loads: string[] = [];
+  page.on("request", req => {
+    if (new URL(req.url()).pathname.endsWith("/ledger/worker-reports")) loads.push(req.method());
+  });
   await openCycle(page, assets ??= await memberBundle(), { connectLedger: manager });
   const summary = page.locator("summary").filter({ hasText: "받은 위험" }).first();
   expect(await summary.evaluate(s => s.parentElement?.hasAttribute("open"))).toBe(false);
   await expect.poll(() => summary.textContent()).toMatch(/받은 위험\s*1/u);
+  expect(loads).toEqual(["GET"]);
+  await page.close();
+}, 90_000);
+
+it("keeps the existing workbook controls usable when the inbox response is incomplete", async () => {
+  const page = await browser.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", err => errors.push(err.message));
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await p.route("**/ledger/worker-reports**", route => route.fulfill({ json: {} }));
+  } });
+  await page.locator("summary:visible").filter({ hasText: "받은 위험" }).first().click();
+  await page.getByText("제보 목록을 불러오지 못했어요.").waitFor({ timeout: 5000 });
+  expect(await page.getByTestId("standard-export").isEnabled()).toBe(true);
+  expect(errors).toEqual([]);
   await page.close();
 }, 90_000);
 

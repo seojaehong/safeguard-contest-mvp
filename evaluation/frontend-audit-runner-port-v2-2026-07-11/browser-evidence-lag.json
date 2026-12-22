@@ -682,5 +682,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "참여 링크 동의·미처리 배지·회차 전환·접수 이력과 약관 별지를 수정해 제보 브라우저 시험으로 확인하며 전체 매트릭스는 미갱신",
     "recordedAt": "2026-12-23"
+  },
+  {
+    "sourceIdentity": "35f05307eae88ec7ac09237566b0143dfa2fbacd9511f9f0f3dc118ed5116697",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "확정·내려받기 단계에서만 받은 위험을 조회하고 잘못된 응답을 제보 영역에서 처리한다. 사진·비회원 이어 쓰기·제보 브라우저 시험으로 확인했고 전체 매트릭스는 갱신하지 않았다.",
+    "recordedAt": "2026-12-23"
   }
 ]

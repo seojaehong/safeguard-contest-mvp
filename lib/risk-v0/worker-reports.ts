@@ -19,7 +19,7 @@ type Report = Tenant & {
 };
 type ReportEvent = {
   id: string; occurred_at: string; cycle_id: string; measure?: string; due_on?: string;
-  assessment_id?: string; action_id?: string; public_result?: string; participation_id?: string | null;
+  assessment_id?: string; action_id?: string; public_result?: string;
 };
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu;
 const secret = () => randomBytes(32).toString("hex");
@@ -39,7 +39,7 @@ function missing(): never {
 }
 function check(error: { code: string } | null) {
   if (!error) return;
-  if (error.code === "23505" || error.code === "RA001" || error.code === "RA005") conflict();
+  if (error.code === "23505" || error.code === "RA001" || error.code === "RA005" || error.code === "RA007") conflict();
   if (error.code === "RA006") missing();
   throw new Error(`Report storage failed (${error.code})`);
 }
@@ -194,7 +194,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
   }
 
   // A retry after a lost response must use the first event's IDs, time and payload.
-  async function reserve(row: Report, kind: Status, cycleId: string, values: Body, allowNew = true) {
+  async function reserve(row: Report, kind: "accepted" | "action_done", cycleId: string, values: Body, allowNew = true) {
     const key = { ...tenantOf(scopeOf(row)), report_id: row.id, event_kind: kind };
     const existing = await db.from("ra_worker_report_events").select("*").match(key).maybeSingle<ReportEvent>();
     check(existing.error);
@@ -203,29 +203,20 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       return existing.data;
     }
     if (!allowNew) conflict();
-    const occurred_at = kind === "worker_confirmed" && row.worker_confirmed_at ? row.worker_confirmed_at : now();
-    const event = { ...key, ...values, id: randomUUID(), cycle_id: cycleId, occurred_at };
+    const event = { ...key, ...values, id: randomUUID(), cycle_id: cycleId, occurred_at: now() };
     check((await db.from("ra_worker_report_events").insert(event)).error);
     return event as ReportEvent;
   }
 
-  async function participation(row: Report, event: ReportEvent, stage: "hazard_identification" | "post_control_check") {
+  async function recordIdentification(row: Report, event: ReportEvent) {
     const tenant = tenantOf(scopeOf(row));
-    const initial = stage === "hazard_identification";
     const saved = await db.from("ra_participation").upsert({
-      ...tenant, id: event.id, cycle_id: event.cycle_id, stage, method: "other",
-      method_detail: initial ? "근로자 제보" : "제보자 조치 결과 확인",
-      participant_count: 1, participant_roles: "작업자", held_at: initial ? row.created_at : event.occurred_at
-    }, { ignoreDuplicates: true }).select("id");
+      ...tenant, id: event.id, cycle_id: event.cycle_id, stage: "hazard_identification", method: "other",
+      method_detail: "근로자 제보", participant_count: 1, participant_roles: "작업자", held_at: row.created_at
+    }, { ignoreDuplicates: true });
     check(saved.error);
     const linked = await db.from("ra_worker_report_events").update({ participation_id: event.id })
       .match(tenant).eq("report_id", row.id).eq("id", event.id).select("id").maybeSingle();
-    if (!initial && saved.data?.length && (linked.error || !linked.data)) {
-      // Only undo this attempt's insert. A committed link protects its row via the FK.
-      const cleanup = await db.from("ra_participation").delete().match(tenant)
-        .eq("cycle_id", event.cycle_id).eq("stage", stage).eq("id", event.id);
-      if (cleanup.error) console.error("Unlinked report participation cleanup failed", cleanup.error.code);
-    }
     check(linked.error);
     if (!linked.data) conflict();
   }
@@ -277,7 +268,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
         ...shared, id: event.action_id, assessment_id: event.assessment_id, measure, due_on: due,
         status: "planned", created_by: userId
       }, { ignoreDuplicates: true })).error);
-      await participation(row, event, "hazard_identification");
+      await recordIdentification(row, event);
       return move(row, "accepted", {
         cycle_id: cycleId, assessment_id: event.assessment_id, action_id: event.action_id,
         measure, due_on: due, accepted_at: event.occurred_at
@@ -362,19 +353,16 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       }
       if (route === "POST reports") return submit(link, body, receipt);
       if (route === "POST mine") return history(link, body.tickets);
-      if (route !== "GET mine" && route !== "POST responses") missing();
-      const row = await mine(link, body.reportId, receipt);
-      if (route === "GET mine") return { reports: [publicView(row)] };
+      if (route === "GET mine") return { reports: [publicView(await mine(link, body.reportId, receipt))] };
+      if (route !== "POST responses" || !/^[a-f0-9]{64}$/u.test(receipt)) missing();
       if (body.response !== "confirmed") invalid();
-      if (!row.cycle_id || (row.status !== "action_done" && row.status !== "worker_confirmed")) conflict();
-      // Run the open-link trigger before writing evidence, without publishing a confirmation.
-      if (row.status === "action_done") await move(row, "action_done", { worker_confirmed_at: null });
-      const event = await reserve(row, "worker_confirmed", row.cycle_id, {});
-      if (event.participation_id !== event.id) await participation(row, event, "post_control_check");
-      if (row.status === "action_done") {
-        await move(row, "worker_confirmed", { worker_confirmed_at: event.occurred_at });
-      }
-      return { reportId: row.id, status: "worker_confirmed" };
+      const reportId = idOf(body.reportId).toLowerCase();
+      const { data, error } = await db.rpc("ra_confirm_worker_report", {
+        p_link_id: link.id, p_report_id: reportId, p_receipt_hash: hash(receipt)
+      });
+      check(error);
+      if (data !== reportId) throw new Error("Unexpected confirmation result");
+      return { reportId, status: "worker_confirmed" };
     }
   };
 }

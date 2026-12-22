@@ -1,6 +1,6 @@
 // Sentry 공통 설정 — 오류 위치만 보내고 사용자 문서·개인정보는 보내지 않는다(261214 재홍님 결정).
 // 세션 리플레이·피드백 위젯·로그는 켜지 않는다. 평가표 본문·사업장 이름이 화면과 요청에 담기기 때문이다.
-import type { Integration } from "@sentry/core";
+import type { TracesSamplerSamplingContext, TransactionEvent } from "@sentry/core";
 import type { Breadcrumb, ErrorEvent } from "@sentry/nextjs";
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -60,34 +60,49 @@ export function scrubSentryBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null
   return breadcrumb;
 }
 
-// Streamed spans and transaction envelopes have different names for their attributes.
-function scrubSentryTrace<T extends object>(trace: T): T {
-  scrubReportFields(trace);
-  return trace;
+export function isParticipationPath(value: unknown) {
+  return typeof value === "string" && /(?:\/|%2f)participate(?:\/|%2f|[?#\s]|$)|(?:[?&]|%3f|%26)(?:x-report-)?receipt(?:=|%3d)/iu.test(value);
 }
 
-// The SDK also copies the root name into trace metadata outside the span payload.
-const reportTracePrivacy = {
-  name: "WorkerReportTracePrivacy",
-  setup(client) {
-    client.on("createDsc", context => {
-      if (context.transaction) context.transaction = scrubPath(context.transaction);
-    });
-  },
-  // Streamed traces bypass beforeSendTransaction. Retain support for transaction events too.
-  processEvent(event) {
-    if (event.type === "transaction") scrubReportFields(event);
-    return event;
+function onParticipationPage() {
+  return typeof window !== "undefined" && isParticipationPath(window.location.href);
+}
+
+function tracesSampler(context: TracesSamplerSamplingContext) {
+  if (onParticipationPage() || isParticipationPath(context.location?.href) ||
+      isParticipationPath(context.pathname) || isParticipationPath(context.location?.pathname) ||
+      isParticipationPath(context.normalizedRequest?.url) || isParticipationPath(context.name) ||
+      Object.values(context.attributes ?? {}).some(isParticipationPath)) return 0;
+  return context.parentSampled === undefined ? (isProduction ? 0.1 : 1) : Number(context.parentSampled);
+}
+
+function beforeSendTransaction(event: TransactionEvent) {
+  // Next may resolve the route only after child spans have finished.
+  if (onParticipationPage() || isParticipationPath(event.transaction) || isParticipationPath(event.request?.url) ||
+      isParticipationPath(event.sdkProcessingMetadata?.dynamicSamplingContext?.transaction) ||
+      Object.values(event.contexts?.trace?.data ?? {}).some(isParticipationPath) ||
+      event.spans?.some(span => isParticipationPath(span.description) ||
+        Object.values(span.data ?? {}).some(isParticipationPath))) return null;
+  return event;
+}
+
+// The browser SDK checks the pathname only for same-origin requests. Check the
+// source on every fetch/XHR too, including history navigation after SDK init.
+export class BrowserTraceTarget extends RegExp {
+  constructor() { super("^/(?!/)", "i"); }
+  override test(value: string) {
+    return !onParticipationPage() && !isParticipationPath(value) && super.test(value);
   }
-} satisfies Integration;
+}
 
 export const sentryBaseOptions = {
   dsn: sentryDsn,
-  integrations: [reportTracePrivacy],
   enabled: Boolean(sentryDsn),
   environment: process.env.VERCEL_ENV || process.env.NEXT_PUBLIC_VERCEL_ENV || process.env.NODE_ENV,
   release: process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA,
-  tracesSampleRate: isProduction ? 0.1 : 1.0,
+  // SDK 11 streams child spans before beforeSendTransaction unless explicitly disabled.
+  traceLifecycle: "static" as const,
+  tracesSampler,
   sendDefaultPii: false,
   dataCollection: {
     userInfo: false,
@@ -100,6 +115,6 @@ export const sentryBaseOptions = {
     stackFrameVariables: false
   },
   beforeSend: scrubSentryEvent,
-  beforeSendSpan: scrubSentryTrace,
+  beforeSendTransaction,
   beforeBreadcrumb: scrubSentryBreadcrumb
 };

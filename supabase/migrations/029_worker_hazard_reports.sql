@@ -101,6 +101,57 @@ create trigger ra_worker_report_open_link before insert on public.ra_worker_repo
 create trigger ra_worker_confirm_open_link before update of worker_confirmed_at on public.ra_worker_reports
   for each row execute function public.ra_require_open_report_link();
 
+-- Keep the link open against concurrent revocation and serialize retries per report.
+-- The final UPDATE's trigger checks expiry again. Never compensate with DELETE (RA002).
+create function public.ra_confirm_worker_report(p_link_id uuid, p_report_id uuid, p_receipt_hash text)
+returns uuid language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare
+  link public.ra_report_links%rowtype;
+  report public.ra_worker_reports%rowtype;
+  event_id uuid;
+  confirmed_at timestamptz;
+begin
+  select * into link from public.ra_report_links
+    where id = p_link_id for share;
+  if not found or link.revoked_at is not null or link.expires_at <= clock_timestamp() then
+    raise exception using errcode = 'RA006', message = 'Inactive report link';
+  end if;
+
+  select * into report from public.ra_worker_reports
+    where id = p_report_id and link_id = link.id and receipt_hash = p_receipt_hash
+      and organization_id = link.organization_id and site_id = link.site_id
+    for update;
+  if not found or link.expires_at <= clock_timestamp() then
+    raise exception using errcode = 'RA006', message = 'Unavailable report';
+  end if;
+  if report.status = 'worker_confirmed' then
+    return report.id;
+  end if;
+  if report.status <> 'action_done' or report.cycle_id is null then
+    raise exception using errcode = 'RA007', message = 'Report not ready for confirmation';
+  end if;
+
+  confirmed_at := clock_timestamp();
+  insert into public.ra_worker_report_events
+    (organization_id, site_id, cycle_id, report_id, event_kind, occurred_at)
+    values (report.organization_id, report.site_id, report.cycle_id, report.id, 'worker_confirmed', confirmed_at)
+    returning id into strict event_id;
+  insert into public.ra_participation
+    (id, organization_id, site_id, cycle_id, stage, method, method_detail, participant_count, participant_roles, held_at)
+    values (event_id, report.organization_id, report.site_id, report.cycle_id,
+      'post_control_check', 'other', '제보자 조치 결과 확인', 1, '작업자', confirmed_at);
+  update public.ra_worker_report_events set participation_id = event_id
+    where id = event_id and report_id = report.id
+    returning participation_id into strict event_id;
+  update public.ra_worker_reports set status = 'worker_confirmed', worker_confirmed_at = confirmed_at
+    where id = report.id and status = 'action_done'
+    returning * into strict report;
+  return report.id;
+end;
+$$;
+revoke all on function public.ra_confirm_worker_report(uuid, uuid, text) from public, anon, authenticated;
+grant execute on function public.ra_confirm_worker_report(uuid, uuid, text) to service_role;
+
 alter table public.ra_report_links enable row level security;
 alter table public.ra_worker_reports enable row level security;
 alter table public.ra_worker_report_events enable row level security;

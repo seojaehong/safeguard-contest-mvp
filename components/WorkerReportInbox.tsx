@@ -22,8 +22,8 @@ function localTime(time: string) {
   return new Date(time).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
 }
 
-export function WorkerReportInbox({ scope, cycleId, confirmed, refresh }: {
-  scope: Scope; cycleId: string; confirmed: boolean; refresh: () => Promise<void>;
+export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh }: {
+  scope: Scope; cycleId: string; confirmed: boolean; visible: boolean; refresh: () => Promise<void>;
 }) {
   const [reports, setReports] = useState<Report[]>([]);
   const [links, setLinks] = useState<Link[]>([]);
@@ -35,20 +35,23 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, refresh }: {
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
+    if (!visible) return;
     let active = true;
     async function load() {
       const list = await call<{ reports: Report[] }>("GET", "worker-reports", undefined, scope);
       if (!active) return;
+      if (!Array.isArray(list?.reports)) throw new Error("제보 목록을 불러오지 못했어요.");
       setReports(list.reports);
       if (open) {
         const available = await call<{ links: Link[] }>("GET", "report-links", undefined, scope);
+        if (!Array.isArray(available?.links)) throw new Error("참여 링크를 불러오지 못했어요.");
         if (active) setLinks(available.links);
       }
     }
     setError("");
     void load().catch(err => { if (active) setError(err.message); });
     return () => { active = false; };
-  }, [scope, open, version]);
+  }, [scope, visible, open, version]);
 
   async function run(action: () => Promise<void>) {
     if (busy) return;
