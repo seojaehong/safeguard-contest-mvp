@@ -1216,8 +1216,7 @@
   justify-content: center;
 }
 .finish .finishPrimary { background: var(--sign-blue); color: white; border-color: var(--sign-blue); font-weight: 700; }
-.finishHead[data-confirmed="true"] .finishPrimary { min-height: 52px; padding-inline: 24px; }
-.finishHead .pptRetry { width: 100%; }
+.finishHead .finishPrimary { min-height: 52px; padding-inline: 24px; }
 .finishMaterials { width: 100%; border-top: 1px solid var(--rule-soft); padding-top: 8px; }
 .finishMaterials > summary { min-height: 44px; line-height: 32px; }
 .finishMaterials > .bar + .bar { margin-top: 16px; }
