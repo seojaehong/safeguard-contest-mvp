@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { button, disclosure, label, memberBundle, openCycle, site, today } from "./helpers/launch-ux-d-page";
+import { button, disclosure, label, memberBundle, openConfirmedMaterials, openCycle, site, today } from "./helpers/launch-ux-d-page";
 import { date, education, hazards, issue, ledgerFixture, mime, type Body, type Fixture, type Scope } from "./helpers/launch-ux-d2-ledger";
 import { localEngine, slideTexts } from "./helpers/launch-ux-d2-engine";
 
@@ -127,22 +127,28 @@ describe("회원 회차에서 받은 자료로 기록하기", { timeout: 30_000 
   });
   afterEach(async () => { await page?.context().close(); });
 
-  async function open(f: Fixture, scope: Scope, stale = false) {
-    await openCycle(page, assets, { selectedCycleId: scope.cycleId, connectLedger: p => f.connect(p, stale) });
+  let materialsGroup: Locator | undefined;
+  async function open(f: Fixture, scope: Scope, screen: "draft" | "confirmed" | "stale" = "draft") {
+    await openCycle(page, assets, { selectedCycleId: scope.cycleId, connectLedger: p => f.connect(p, screen === "stale") });
+    // A stale browser still displays the confirmed cycle even when the server rejects the export.
+    materialsGroup = screen === "draft" ? undefined : await openConfirmedMaterials(page);
   }
   async function prepare(kind: Kind) {
+    const area = materialsGroup ?? page;
+    const control = button(area, materials[kind]);
     if (kind === "education" || kind === "tbm") {
-      const day = page.getByLabel(kind === "education" ? /^(작업일|교육일)$/ : /^작업일$/).filter({ visible: true });
+      const day = area.getByLabel(kind === "education" ? /^(작업일|교육일)$/ : /^작업일$/).filter({ visible: true });
       // The export date is in the same control group as the issue button on the legacy page.
-      const group = button(page, materials[kind]).locator("xpath=ancestor::*[.//input[@type='date']][1]");
+      const group = control.locator("xpath=ancestor::*[.//input[@type='date']][1]");
       const field = group.locator("input[type=date]:visible");
       await (await field.count() === 1 ? field : day).fill(date);
-      if (kind === "education") await page.getByRole("combobox", { name: "교육 종류", exact: true }).selectOption("hire");
+      if (kind === "education") await area.getByRole("combobox", { name: "교육 종류", exact: true }).selectOption("hire");
     }
+    return control;
   }
   async function receive(f: Fixture, scope: Scope, kind: Kind) {
-    await prepare(kind);
-    const [download] = await Promise.all([page.waitForEvent("download", { timeout: 8000 }), button(page, materials[kind]).click()]);
+    const control = await prepare(kind);
+    const [download] = await Promise.all([page.waitForEvent("download", { timeout: 8000 }), control.click()]);
     expect(await download.failure()).toBeNull();
     const req = postBodies(f, pathOf(kind)).at(-1);
     expect(req).toMatchObject({ ...scope, siteName: site, ...expectedFields(kind) });
@@ -167,22 +173,21 @@ describe("회원 회차에서 받은 자료로 기록하기", { timeout: 30_000 
     return page.getByText(title, { exact: true }).filter({ visible: true }).locator("xpath=ancestor-or-self::*[.//input][1]");
   }
   async function inRecordRow(kind: "education" | "broadcast", text: RegExp) {
-    const target = button(page, materials[kind]);
+    // Confirmed downloads belong to the disclosure. Forms and badges stay in their own record article.
+    const title = kind === "education" ? "교육" : "결과 공유";
+    const row = page.getByTestId("risk-records").getByRole("article").filter({
+      has: page.getByRole("heading", { name: title, exact: true }),
+    });
+    expect(await button(materialsGroup ?? row, materials[kind]).count()).toBe(1);
     const others = kind === "education" ? ["pre", "broadcast"] as const : ["pre", "education"] as const;
-    let parent = target.locator("..");
-    while (await parent.count()) {
-      for (const other of others) if (await parent.getByRole("button", { name: materials[other] }).count()) return false;
-      if (text.test(await parent.innerText())) return true;
-      if (await parent.evaluate(el => el.tagName === "BODY")) break;
-      parent = parent.locator("..");
-    }
-    return false;
+    for (const other of others) expect(await button(row, materials[other]).count()).toBe(0);
+    return text.test(await row.innerText());
   }
 
   it("D13 전파본에서 공유일까지 이어 쓰고 재클릭·재시도 뒤 경고 해소", async () => {
     const f = ledgerFixture();
     const scope = await f.seed(true);
-    await open(f, scope);
+    await open(f, scope, "confirmed");
     await receive(f, scope, "broadcast");
     const id = f.tables.artifacts[0].id;
     expect(f.tables.sharing).toHaveLength(0);
@@ -275,7 +280,7 @@ describe("회원 회차에서 받은 자료로 기록하기", { timeout: 30_000 
     engine ??= await localEngine();
     const f = ledgerFixture({ worker: engine.worker });
     const scope = await f.seed(true);
-    await open(f, scope);
+    await open(f, scope, "confirmed");
     const role = page.getByRole("textbox", { name: /^(참석\s*)?역할/ });
     if (!await role.isVisible()) await disclosure(page, /^근로자 참여/).click();
     const group = role.locator("xpath=ancestor::*[.//input[@type='number'] and .//button][1]");
@@ -322,12 +327,12 @@ describe("회원 회차에서 받은 자료로 기록하기", { timeout: 30_000 
     const scope = await f.seed(false, label, "하역", fault === "empty" ? [hazards[0]] : hazards);
     // An imported row can exist without displayable risk text. Manual row entry rejects it.
     if (fault === "empty") f.tables.assessments[0].hazard_text = "";
-    await open(f, scope, draft);
+    await open(f, scope, draft ? "stale" : "draft");
     const kind = draft ? fault : fault === "empty" ? "tbm" : "pre";
-    await prepare(kind);
+    const control = await prepare(kind);
     let downloads = 0;
     page.on("download", () => downloads++);
-    await button(page, materials[kind]).click();
+    await control.click();
     const reason = draft ? /확정.*회차|평가를 확정/ : fault === "empty" ? /위험요인.*없/ : fault === "worker" ? /작업자가 중단/ : /파일 형식을 거절/;
     await expect.poll(() => page.locator("body").innerText()).toMatch(reason);
     expect(singlePost(f, pathOf(kind))).toMatchObject({ ...scope, ...expectedFields(kind) });
@@ -346,7 +351,7 @@ describe("회원 회차에서 받은 자료로 기록하기", { timeout: 30_000 
     if (!engine.worker) return ctx.skip(engine.skip);
     const f = ledgerFixture({ worker: engine.worker });
     const scope = await f.seed(true);
-    await open(f, scope);
+    await open(f, scope, "confirmed");
     const download = await receive(f, scope, kind);
     const bytes = await readFile((await download.path())!);
     const artifact = f.tables.artifacts[0];
@@ -377,7 +382,7 @@ describe("회원 회차에서 받은 자료로 기록하기", { timeout: 30_000 
     if (kind === "pre") expect(text).toMatch(/검토안|회의 전/);
     if (kind === "final") expect(text).toMatch(/확정본|회의 후/);
     if (kind === "broadcast") expect(text).toMatch(/전파|결과 공유/);
-    const [again] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: /(?:PPT|자료|카드|교안|확정본|검토안|전파본).*다시 받기/ }).click()]);
+    const [again] = await Promise.all([page.waitForEvent("download"), (materialsGroup ?? page).getByRole("link", { name: /(?:PPT|자료|카드|교안|확정본|검토안|전파본).*다시 받기/ }).click()]);
     expect(bytes.equals(await readFile((await again.path())!))).toBe(true);
     expect(f.files.objects.size).toBe(1);
     expect(f.tables.artifacts).toHaveLength(1);
