@@ -682,5 +682,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "위험성평가 시작 버튼 아래 안내 문구를 1280px·390px에서 확인. 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-22"
+  },
+  {
+    "sourceIdentity": "7c3c5c76ec027eb5ec3298b452bc12f8ed6dd45b4a4990004609e48147d5584b",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "확정 전후 엑셀 버튼 크기, 재진입 시 내려받기 중복, 묶음 밖 PPT 재시도 안내를 1280px·390px 회귀 시험으로 점검. 전체 브라우저 매트릭스는 미갱신",
+    "recordedAt": "2026-12-22"
   }
 ]

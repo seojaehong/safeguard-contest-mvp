@@ -898,9 +898,9 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     setResult({ ...result, expired: true });
   }
 
-  function renderRetry(result: ReadyDownload, label: string, setResult: (result: ReadyDownload) => void) {
+  function renderRetry(result: ReadyDownload, label: string, setResult: (result: ReadyDownload) => void, retryFrom = "위 버튼으로") {
     return result.expired ? (
-      <span className={styles.muted}>받기 주소가 만료됐어요. 위 버튼으로 다시 만들어 주세요.</span>
+      <span className={styles.muted}>받기 주소가 만료됐어요. {retryFrom} 다시 만들어 주세요.</span>
     ) : (
       <a href={result.url} aria-label={label} aria-disabled={Boolean(busy)} onClick={(event) => retryExport(event, result, setResult)} className={styles.download}>다시 받기</a>
     );
@@ -1154,7 +1154,11 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       {!tbmDate && <p id="card-hint">작업일을 골라 주세요.</p>}
     </div>
   );
-  const pptRetry = meetingDownload && <div className={styles.bar}>{meetingDownload.summary} {renderRetry(meetingDownload, "PPT 다시 받기", setMeetingDownload)}</div>;
+  const pptRetry = meetingDownload && (
+    <div className={`${styles.bar} ${styles.pptRetry}`}>
+      {meetingDownload.summary} {renderRetry(meetingDownload, "PPT 다시 받기", setMeetingDownload, confirmed ? "‘회의·교육 자료’에서" : undefined)}
+    </div>
+  );
   function materialsFor(kind: "education" | "broadcast") {
     const local = issuedMaterials.filter(item => item.kind === kind);
     const issued = recordMaterials.filter(item => item.kind === kind);
@@ -1637,7 +1641,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
           </div>
           <div id="risk-step-finish" hidden={activeStep !== "finish"}>
             {cycle && <section key={cycle.id} className={styles.finish}>
-              <header className={styles.finishHead}>
+              <header className={styles.finishHead} data-confirmed={confirmed}>
                 <div><p>{siteName} · {cycle.cycle_label}</p>
                   <h2 tabIndex={-1} ref={activeStep === "finish" ? stepHeading : undefined}>평가표가 준비됐어요</h2>
                 </div>
@@ -1653,17 +1657,17 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                     {busy === "standard-export" || busy === "export" ? "만드는 중…" : "엑셀 받기"}
                   </button>
                   {busy && <span className={styles.srOnly} id="finish-busy">앞선 요청을 처리하고 있어요.</span>}
-                  {download && renderRetry(download, "엑셀 다시 받기", setDownload)}
+                  {download && (!confirmed || download.expired) && renderRetry(download, "엑셀 다시 받기", setDownload)}
                   {(!hasRows || (useSource && !exportReview)) && <p id="excel-hint">{!hasRows ? "평가 행을 먼저 추가해 주세요." : "원본과 바뀐 칸을 먼저 확인해요."}</p>}
                   {lastExcel && <p>마지막으로 받은 파일 · {lastExcel} (한국 시각)</p>}
                 </div>
+                {confirmed && pptRetry}
                 {confirmed && (
                   <details className={styles.finishMaterials}>
                     <summary>회의·교육 자료</summary>
                     <div className={styles.bar}>{meetingReview}{meetingFinal}{meetingBroadcast}</div>
                     {educationExport}
                     {tbmExport}
-                    {pptRetry}
                   </details>
                 )}
                 {useSource && Boolean(exportReview?.conflicts.length) && <p className={styles.finishConflict}>
