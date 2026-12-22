@@ -570,17 +570,15 @@ export function supabaseHazardSuggestionReader(typed: SupabaseClient): HazardSug
     libraryHarms: async () => {
       const out: LibraryHarmRow[] = [];
       for (let from = 0; ; from += PAGE) {
-        // The SDK otherwise attempts four reads. Retry a transient failure once per page.
-        const readPage = () => client.from("safeclaw_hazard_library")
-          .select("concept_id,harm_code,harm_label,severity")
-          .in("status", [...VISIBLE_LIBRARY_STATUSES])
-          .order("concept_id")
-          .range(from, from + PAGE - 1)
-          .retry(false);
-        let response = await readPage();
-        if (response.error && [0, 503, 520].includes(response.status)) response = await readPage();
-        if (response.error) throw new Error(`safeclaw_hazard_library 조회 실패: ${response.error.message}`);
-        const page = (response.data ?? []) as LibraryHarmRow[];
+        const page = await rows<LibraryHarmRow>(
+          client
+            .from("safeclaw_hazard_library")
+            .select("concept_id,harm_code,harm_label,severity")
+            .in("status", [...VISIBLE_LIBRARY_STATUSES])
+            .order("concept_id")
+            .range(from, from + PAGE - 1),
+          "safeclaw_hazard_library"
+        );
         out.push(...page);
         if (page.length < PAGE) return out;
       }

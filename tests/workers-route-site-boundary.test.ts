@@ -41,6 +41,7 @@ function workerRequest(): NextRequest {
 
 function fakeClient(options: {
   agreed?: boolean;
+  signedVersion?: string;
   ownerId?: string;
   agreementError?: boolean;
   list?: QueryResult<WorkerBinding[]>;
@@ -50,11 +51,18 @@ function fakeClient(options: {
   const calls: Array<{ method: string; args: unknown[] }> = [];
   let upserted: unknown = null;
   let agreed = options.agreed ?? true;
+  let matchesVersion = false;
   const agreement = {
     select() { return agreement; },
     eq(...args: unknown[]) { calls.push({ method: "agreement.eq", args }); return agreement; },
+    in(key: string, versions: string[]) {
+      calls.push({ method: "agreement.in", args: [key, versions] });
+      matchesVersion = versions.includes(options.signedVersion ?? PROCESSING_AGREEMENT_VERSION);
+      return agreement;
+    },
+    limit() { return agreement; },
     async maybeSingle() {
-      return { data: agreed ? { id: "signature" } : null, error: options.agreementError ? { message: "offline" } : null };
+      return { data: agreed && matchesVersion ? { id: "signature" } : null, error: options.agreementError ? { message: "offline" } : null };
     },
     async insert(row: unknown) {
       calls.push({ method: "agreement.insert", args: [row] });
@@ -144,6 +152,18 @@ describe("worker route site boundary", () => {
     });
   }
 
+  it("keeps the previously signed roster open in both the preflight and worker write", async () => {
+    const fake = fakeClient({ signedVersion: "2026-12-24" });
+    mocks.createSupabaseAdminClient.mockReturnValue(fake.client);
+    const workers = await import("@/app/api/workers/route");
+    const agreement = await import("@/app/api/processing-agreement/route");
+    const status = await agreement.GET(new NextRequest("http://localhost/api/processing-agreement"));
+    expect.soft(await status.json()).toMatchObject({ agreed: true });
+    expect((await workers.POST(workerRequest())).status).toBe(200);
+    expect(fake.upserted()).not.toBeNull();
+    expect(fake.calls().some(c => c.method === "agreement.insert")).toBe(false);
+  });
+
   it("blocks worker writes until the owner signs for this organization and version", async () => {
     const fake = fakeClient({ agreed: false });
     mocks.createSupabaseAdminClient.mockReturnValue(fake.client);
@@ -157,7 +177,7 @@ describe("worker route site boundary", () => {
     expect(fake.upserted()).toBeNull();
     expect(fake.calls().slice(-2)).toEqual([
       { method: "agreement.eq", args: ["organization_id", "org-1"] },
-      { method: "agreement.eq", args: ["version", PROCESSING_AGREEMENT_VERSION] }
+      { method: "agreement.in", args: ["version", [PROCESSING_AGREEMENT_VERSION, "2026-12-24"]] }
     ]);
     expect((await agreement.POST(signRequest("위탁계약 권한을 받은 사람"))).status).toBe(200);
     expect(fake.calls()).toContainEqual({ method: "agreement.insert", args: [{

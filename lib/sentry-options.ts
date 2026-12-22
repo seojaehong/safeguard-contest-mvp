@@ -1,14 +1,17 @@
 // Sentry 공통 설정 — 오류 위치만 보내고 사용자 문서·개인정보는 보내지 않는다(261214 재홍님 결정).
 // 세션 리플레이·피드백 위젯·로그는 켜지 않는다. 평가표 본문·사업장 이름이 화면과 요청에 담기기 때문이다.
+import type { Integration } from "@sentry/core";
 import type { Breadcrumb, ErrorEvent } from "@sentry/nextjs";
 
 const isProduction = process.env.NODE_ENV === "production";
 
 export const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN || undefined;
 
-function scrubPath(value: string) {
+export function scrubPath(value: string) {
   return value.replace(/((?:\/|%2f)participate(?:\/|%2f))[^/?#%\s]+/giu, "$1[redacted]")
-    .replace(/((?:x-report-receipt|receipt)\s*[:=]\s*)[^\s,;&]+/giu, "$1[redacted]");
+    .replace(/((?:x-report-receipt|receipt)\s*(?:[:=]|%3[ad])(?:\s|%20)*)[^\s,;&]+/giu, "$1[redacted]")
+    // A span may carry the bare credential without its URL or header name.
+    .replace(/\b[a-f0-9]{64}\b/giu, "[redacted]");
 }
 
 // Browser navigation, fetch details and stack frames may repeat the same URL.
@@ -17,7 +20,7 @@ function scrubReportFields(object: object, seen = new WeakSet<object>()) {
   seen.add(object);
   const fields = object as Record<string, unknown>;
   for (const [key, value] of Object.entries(fields)) {
-    if (/receipt|^headers$/iu.test(key)) delete fields[key];
+    if (/receipt|^headers$|(?:^|\.)token$/iu.test(key)) delete fields[key];
     else if (typeof value === "string") {
       const clean = scrubPath(value);
       if (clean !== value) fields[key] = clean;
@@ -57,8 +60,30 @@ export function scrubSentryBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null
   return breadcrumb;
 }
 
+// Streamed spans and transaction envelopes have different names for their attributes.
+function scrubSentryTrace<T extends object>(trace: T): T {
+  scrubReportFields(trace);
+  return trace;
+}
+
+// The SDK also copies the root name into trace metadata outside the span payload.
+const reportTracePrivacy = {
+  name: "WorkerReportTracePrivacy",
+  setup(client) {
+    client.on("createDsc", context => {
+      if (context.transaction) context.transaction = scrubPath(context.transaction);
+    });
+  },
+  // Streamed traces bypass beforeSendTransaction. Retain support for transaction events too.
+  processEvent(event) {
+    if (event.type === "transaction") scrubReportFields(event);
+    return event;
+  }
+} satisfies Integration;
+
 export const sentryBaseOptions = {
   dsn: sentryDsn,
+  integrations: [reportTracePrivacy],
   enabled: Boolean(sentryDsn),
   environment: process.env.VERCEL_ENV || process.env.NEXT_PUBLIC_VERCEL_ENV || process.env.NODE_ENV,
   release: process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA,
@@ -75,5 +100,6 @@ export const sentryBaseOptions = {
     stackFrameVariables: false
   },
   beforeSend: scrubSentryEvent,
+  beforeSendSpan: scrubSentryTrace,
   beforeBreadcrumb: scrubSentryBreadcrumb
 };

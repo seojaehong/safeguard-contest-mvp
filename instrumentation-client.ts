@@ -1,6 +1,8 @@
 import * as Sentry from "@sentry/nextjs";
-import { sentryBaseOptions } from "@/lib/sentry-options";
+import { scrubPath, sentryBaseOptions } from "@/lib/sentry-options";
 
 Sentry.init({ ...sentryBaseOptions });
 
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
+export function onRouterTransitionStart(href: string, navigationType: string) {
+  Sentry.captureRouterTransitionStart(scrubPath(href), navigationType);
+}

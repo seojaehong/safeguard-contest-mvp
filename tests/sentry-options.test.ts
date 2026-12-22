@@ -1,5 +1,73 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { scrubSentryBreadcrumb, scrubSentryEvent, sentryBaseOptions } from "@/lib/sentry-options";
+
+vi.mock("@sentry/nextjs", () => ({ init: vi.fn(), captureRouterTransitionStart: vi.fn() }));
+
+it("scrubs transaction names, child spans and streamed span attributes while preserving timing", () => {
+  const token = "a".repeat(64), receipt = "b".repeat(64);
+  const path = "/api/risk-v0/participate/" + token + "/mine";
+  const span = {
+    name: "GET " + path, start_timestamp: 123,
+    attributes: {
+      "url.full": { value: "https://example.test" + path, type: "string" },
+      "http.request.header.x-report-receipt": { value: receipt, type: "string" },
+      "next.params.token": token, "url.query": encodeURIComponent("receipt=" + receipt),
+      "http.response.status_code": 200
+    }
+  };
+  const ids = { trace_id: "1".repeat(32), span_id: "2".repeat(16) };
+  const transaction = sentryBaseOptions.integrations[0].processEvent({
+    type: "transaction", transaction: "GET " + path,
+    contexts: { trace: { ...ids, data: { "url.path": path, "x-report-receipt": receipt } } },
+    spans: [{ ...ids, start_timestamp: 123, timestamp: 124, status: "ok",
+      description: "POST " + encodeURIComponent(path), data: { receipt, url: path } }]
+  });
+  const streamed = sentryBaseOptions.beforeSendSpan(span);
+  for (const item of [transaction, streamed]) {
+    const serialized = JSON.stringify(item);
+    expect(serialized).not.toContain(token);
+    expect(serialized).not.toContain(receipt);
+    expect(serialized).toContain("/participate/[redacted]/mine");
+  }
+  expect(streamed).toMatchObject({ start_timestamp: 123, attributes: { "http.response.status_code": 200 } });
+});
+
+it("redacts the route before the browser starts a navigation span", async () => {
+  const sdk = await import("@sentry/nextjs");
+  const { onRouterTransitionStart } = await import("@/instrumentation-client");
+  onRouterTransitionStart("/participate/" + "c".repeat(64) + "?receipt=" + "d".repeat(64), "push");
+  expect(sdk.captureRouterTransitionStart).toHaveBeenCalledWith("/participate/[redacted]?receipt=[redacted]", "push");
+});
+
+it("keeps the transaction name out of the SDK trace header as well as the span payload", async () => {
+  const sdk = await import("@sentry/node");
+  const token = "e".repeat(64), receipt = "f".repeat(64);
+  const path = "/participate/" + token;
+  const envelopes: unknown[] = [];
+  sdk.init({
+    ...sentryBaseOptions, enabled: true, dsn: "https://fixture@example.invalid/1", tracesSampleRate: 1,
+    defaultIntegrations: false, sendClientReports: false,
+    transport: () => ({
+      send: async envelope => { envelopes.push(envelope); return { statusCode: 200 }; },
+      flush: async () => true
+    })
+  });
+  try {
+    await sdk.startSpan({ name: "GET " + path, op: "navigation" }, async () => {
+      await sdk.startSpan({
+        name: "POST " + path + "/mine", op: "http.client",
+        attributes: { "url.path": path, "x-report-receipt": receipt, "http.response.status_code": 200 }
+      }, async () => undefined);
+    });
+  } finally {
+    await sdk.close(5000);
+  }
+  const sent = JSON.stringify(envelopes);
+  expect(sent).toContain("/participate/[redacted]");
+  expect(sent).toContain("http.response.status_code");
+  expect(sent).not.toContain(token);
+  expect(sent).not.toContain(receipt);
+}, 30000);
 
 it("sends no user data, replay or bodies to Sentry", () => {
   expect(sentryBaseOptions.sendDefaultPii).toBe(false);

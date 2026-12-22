@@ -19,7 +19,7 @@ type Report = Tenant & {
 };
 type ReportEvent = {
   id: string; occurred_at: string; cycle_id: string; measure?: string; due_on?: string;
-  assessment_id?: string; action_id?: string; public_result?: string;
+  assessment_id?: string; action_id?: string; public_result?: string; participation_id?: string | null;
 };
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu;
 const secret = () => randomBytes(32).toString("hex");
@@ -203,8 +203,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       return existing.data;
     }
     if (!allowNew) conflict();
-    const occurred_at = kind === "worker_confirmed" ? row.worker_confirmed_at : now();
-    if (!occurred_at) conflict();
+    const occurred_at = kind === "worker_confirmed" && row.worker_confirmed_at ? row.worker_confirmed_at : now();
     const event = { ...key, ...values, id: randomUUID(), cycle_id: cycleId, occurred_at };
     check((await db.from("ra_worker_report_events").insert(event)).error);
     return event as ReportEvent;
@@ -213,13 +212,22 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
   async function participation(row: Report, event: ReportEvent, stage: "hazard_identification" | "post_control_check") {
     const tenant = tenantOf(scopeOf(row));
     const initial = stage === "hazard_identification";
-    check((await db.from("ra_participation").upsert({
+    const saved = await db.from("ra_participation").upsert({
       ...tenant, id: event.id, cycle_id: event.cycle_id, stage, method: "other",
       method_detail: initial ? "근로자 제보" : "제보자 조치 결과 확인",
       participant_count: 1, participant_roles: "작업자", held_at: initial ? row.created_at : event.occurred_at
-    }, { ignoreDuplicates: true })).error);
-    check((await db.from("ra_worker_report_events").update({ participation_id: event.id })
-      .match(tenant).eq("report_id", row.id).eq("id", event.id)).error);
+    }, { ignoreDuplicates: true }).select("id");
+    check(saved.error);
+    const linked = await db.from("ra_worker_report_events").update({ participation_id: event.id })
+      .match(tenant).eq("report_id", row.id).eq("id", event.id).select("id").maybeSingle();
+    if (!initial && saved.data?.length && (linked.error || !linked.data)) {
+      // Only undo this attempt's insert. A committed link protects its row via the FK.
+      const cleanup = await db.from("ra_participation").delete().match(tenant)
+        .eq("cycle_id", event.cycle_id).eq("stage", stage).eq("id", event.id);
+      if (cleanup.error) console.error("Unlinked report participation cleanup failed", cleanup.error.code);
+    }
+    check(linked.error);
+    if (!linked.data) conflict();
   }
 
   async function move(row: Report, status: Status, patch: Body) {
@@ -307,7 +315,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       await assertLedgerScope(supabaseLedgerScopeReader(client), { userId, ...scope });
       const tenant = tenantOf(scope);
       if (route === "POST report-links") {
-        const denied = await requireProcessingAgreement(client, scope.organizationId);
+        const denied = await requireProcessingAgreement(client, scope.organizationId, "issue-report-link");
         if (denied) throw new LedgerServiceError(denied.status, "processing_agreement_required", "회사 설정에서 개인정보 처리 위탁에 동의해 주세요.");
         const token = secret();
         const linkId = randomUUID();
@@ -359,11 +367,13 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       if (route === "GET mine") return { reports: [publicView(row)] };
       if (body.response !== "confirmed") invalid();
       if (!row.cycle_id || (row.status !== "action_done" && row.status !== "worker_confirmed")) conflict();
-      // The link trigger must succeed before any confirmation evidence is saved.
-      const confirmed = row.status === "action_done"
-        ? await move(row, "worker_confirmed", { worker_confirmed_at: now() }) : row;
-      const event = await reserve(confirmed, "worker_confirmed", row.cycle_id, {});
-      await participation(confirmed, event, "post_control_check");
+      // Run the open-link trigger before writing evidence, without publishing a confirmation.
+      if (row.status === "action_done") await move(row, "action_done", { worker_confirmed_at: null });
+      const event = await reserve(row, "worker_confirmed", row.cycle_id, {});
+      if (event.participation_id !== event.id) await participation(row, event, "post_control_check");
+      if (row.status === "action_done") {
+        await move(row, "worker_confirmed", { worker_confirmed_at: event.occurred_at });
+      }
       return { reportId: row.id, status: "worker_confirmed" };
     }
   };
