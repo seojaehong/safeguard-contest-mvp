@@ -164,3 +164,12 @@ it.each(["김 합성", "김·합성", "김\u200b합성", "김합성".normalize("
     expect(JSON.stringify(item)).not.toContain(name);
   }
 });
+
+it("treats names containing punctuation literally and filters mismatched receipt pairs", async () => {
+  const f = fixture();
+  await expect(f.send({ workerName: "A+B", description: "A+B 점검" })).rejects.toMatchObject({ status: 400 });
+  await f.send();
+  const reportId = f.rows.ra_worker_reports[0].id;
+  const tickets = [{ reportId, receipt: "c".repeat(64) }, { reportId: randomUUID(), receipt }];
+  expect(await f.api.participate(token, "POST mine", { tickets }, "")).toEqual({ reports: [] });
+});

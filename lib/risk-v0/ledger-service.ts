@@ -1551,7 +1551,10 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         return [{ kind: a.template_id, id: a.id, fileName: exportFileName(base, label, "pptx"), issuedAt: a.issued_at,
           date: kstToday(Date.parse(a.issued_at)), ...education }];
       });
-      return { participation: participation.map(withoutRoster), sharing, materials,
+      const automatic = participation.some(p => p.method === "other" && ["근로자 제보", "제보자 조치 결과 확인"].includes(p.method_detail))
+        ? await store.reportParticipationIds?.(scope, cycleId) : undefined;
+      return { participation: participation.map(p => automatic?.has(p.id)
+        ? { ...withoutRoster(p), fromWorkerReport: true } : withoutRoster(p)), sharing, materials,
         tbmCards: artifacts.filter(a => a.template_id === "tbm").map(cardDetails) };
     },
 

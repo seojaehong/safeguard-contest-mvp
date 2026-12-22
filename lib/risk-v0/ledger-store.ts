@@ -249,6 +249,7 @@ export interface LedgerStore {
   setCycleScale(scope: Scope, cycleId: string, scaleId: string, method: string): Promise<number>;
   listActions(scope: Scope, cycleId: string): Promise<ActionRow[]>;
   listParticipation(scope: Scope, cycleId: string): Promise<ParticipationRow[]>;
+  reportParticipationIds?(scope: Scope, cycleId: string): Promise<Set<string>>;
   reportParticipantNames?(scope: Scope, cycleId: string): Promise<Map<string, string>>;
   listSharing(scope: Scope, cycleId: string): Promise<SharingRow[]>;
   deleteRecord(scope: Scope, cycleId: string, kind: "participation" | "sharing", id: string): Promise<boolean>;
@@ -375,6 +376,13 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       const { data, error } = await query.select("id");
       if (error) fail("기록 삭제", error);
       return data?.length === 1;
+    },
+    async reportParticipationIds(scope, cycleId) {
+      const events = await pages<{ id: string }>("제보 참여 연결 조회",
+        client.from("ra_worker_report_events").select("id")
+          .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)
+          .eq("cycle_id", cycleId).in("event_kind", ["accepted", "worker_confirmed"]).order("id"));
+      return new Set(events.map(event => event.id));
     },
     async reportParticipantNames(scope, cycleId) {
       const events = await pages<{ participation_id: string; report_id: string }>("제보 참여 기록 조회",

@@ -82,7 +82,7 @@ type BindingView = { sheet: string; columns: Column[]; rowClassification?: {
 } };
 type Quality = { policy: "reason" | "block"; summary: { required: number; warning: number }; findings: Finding[]; retention?: { label: string; recorded: boolean }[] };
 type ActionItem = { id: string; assessment_id: string; measure: string; control_stage: ControlStage | null; owner: string; due_on: string | null; status: ActionStatus; allowedNext: ActionStatus[]; events: unknown[] };
-type ParticipationItem = { id: string; stage: string; method: string; held_at: string; participant_count: number; participant_roles: string; worker_rep_requested?: boolean | null; worker_rep_participated?: boolean | null; walkthrough_exception_reason?: string | null; note?: string };
+type ParticipationItem = { id: string; fromWorkerReport?: boolean; stage: string; method: string; held_at: string; participant_count: number; participant_roles: string; worker_rep_requested?: boolean | null; worker_rep_participated?: boolean | null; walkthrough_exception_reason?: string | null; note?: string };
 type TbmCard = Pick<ArtifactRow, "id" | "issued_at" | "edition">;
 type SharingItem = { id: string; timing: string; method: string; shared_at: string; audience: string; audience_count: number | null; method_detail?: string; note?: string; for_new_or_changed_workers: boolean; evidence_refs?: unknown[] };
 
@@ -184,6 +184,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   const [scope, setScope] = useState<{ organizationId: string; siteId: string } | null>(null);
   const [cycles, setCycles] = useState<Cycle[]>([]);
   const [cycleId, setCycleId] = useState("");
+  const currentCycle = useRef("");
   const [newLabel, setNewLabel] = useState("");
   const [newType, setNewType] = useState<AssessmentType>(DEFAULT_ASSESSMENT_TYPE);
   const [busy, setBusy] = useState("");
@@ -412,6 +413,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       call<{ cycle: Cycle; assessments: Assessment[]; scales: ScaleView[]; bindings?: BindingView[] }>("GET", "assessments", undefined, { ...scope, cycleId: id }),
       call<ScaleOptions>("GET", "scales", undefined, { ...scope, cycleId: id })
     ]);
+    if (id !== currentCycle.current || data.cycle.id !== id) return;
     setDownload(null);
     setAssessments([...data.assessments].sort((a, b) => (a.anchorRow ?? 1e9) - (b.anchorRow ?? 1e9)));
     setBindings((data.bindings ?? []).map((b) => ({ ...b, columns: Array.isArray(b.columns) ? b.columns : [] })));
@@ -518,6 +520,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   function resetCycle(id: string, keepUpload = false) {
     resetResult();
     setMessage(null);
+    currentCycle.current = id;
     setCycleId(id);
     setRegistered(null);
     setProposal(null);
@@ -586,6 +589,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       call<{ participation: ParticipationItem[]; sharing: SharingItem[]; tbmCards: TbmCard[]; materials?: typeof recordMaterials }>("GET", "records", undefined, q),
       call<{ decisions: DecisionItem[] }>("GET", "decisions", undefined, q)
     ]);
+    if (id !== currentCycle.current) return;
     acceptQuality(id, qual);
     setActions(act.actions);
     setDecisionList(dec.decisions);
@@ -1649,7 +1653,11 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                 {retention.length > 0 && <p aria-label="보존 항목 입력 확인">보존 항목 입력 확인 · {retention.filter(item => item.recorded).length}/5 — {retention.map(({ label, recorded }) => `${label} ${recorded ? "입력됨" : "확인 필요"}`).join(" · ")}. 입력된 칸만 봐요. 참여한 사람을 확인할 명단·서명부는 따로 보관해 주세요.</p>}
               </section>
               {cycle && <WorkerReportInbox key={cycleId} scope={scope} cycleId={cycleId} confirmed={confirmed}
-                refresh={async () => { await refreshAssessments(); await refreshLifecycle(); }} />}
+                refresh={async () => {
+                  if (cycleId !== currentCycle.current) return;
+                  await refreshAssessments(cycleId);
+                  if (cycleId === currentCycle.current) await refreshLifecycle(cycleId);
+                }} />}
               <div className={styles.finishGrid}>
                 <section className={styles.finishPaper}>
                   <h3>평가표 첫 장</h3>
@@ -1709,7 +1717,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                   <button type="button" onClick={addParticipation} aria-describedby="part-save-hint" disabled={!partDraft.heldAt || partDraft.participantCount === "" || Boolean(busy)}>참여 기록 추가</button>
                 </div>
                       <p id="part-save-hint">참여한 날과 인원을 적은 뒤 저장해 주세요. 저장할 때마다 참여 기록이 하나씩 추가돼요.</p>
-                      {participation.map(p => <p key={p.id}>{kstDate(p.held_at)} · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {p.participant_roles} {p.participant_count}명 · 근로자대표 요구 {p.worker_rep_requested == null ? "미기재" : p.worker_rep_requested ? "있음" : "없음"}{` · 참여 ${p.worker_rep_participated === true ? "확인" : p.worker_rep_participated === false ? "불참" : "미기재"}`}{p.walkthrough_exception_reason ? ` · 순회 점검 못 한 사정: ${p.walkthrough_exception_reason}` : ""} {p.note} {deleteControl(`participation/${p.id}`)}</p>)}
+                      {participation.map(p => <p key={p.id}>{kstDate(p.held_at)} · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {p.participant_roles} {p.participant_count}명 · 근로자대표 요구 {p.worker_rep_requested == null ? "미기재" : p.worker_rep_requested ? "있음" : "없음"}{` · 참여 ${p.worker_rep_participated === true ? "확인" : p.worker_rep_participated === false ? "불참" : "미기재"}`}{p.walkthrough_exception_reason ? ` · 순회 점검 못 한 사정: ${p.walkthrough_exception_reason}` : ""} {p.note} {!p.fromWorkerReport && deleteControl(`participation/${p.id}`)}</p>)}
                     </details>
                   </article>
                   <article>

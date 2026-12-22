@@ -35,16 +35,14 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, refresh }: {
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
-    if (!open) return;
     let active = true;
     async function load() {
-      const [list, available] = await Promise.all([
-        call<{ reports: Report[] }>("GET", "worker-reports", undefined, scope),
-        call<{ links: Link[] }>("GET", "report-links", undefined, scope)
-      ]);
-      if (active) {
-        setReports(list.reports);
-        setLinks(available.links);
+      const list = await call<{ reports: Report[] }>("GET", "worker-reports", undefined, scope);
+      if (!active) return;
+      setReports(list.reports);
+      if (open) {
+        const available = await call<{ links: Link[] }>("GET", "report-links", undefined, scope);
+        if (active) setLinks(available.links);
       }
     }
     setError("");
@@ -60,7 +58,10 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, refresh }: {
       await action();
     } catch (err) {
       if (err instanceof ApiError && err.code === PROCESSING_AGREEMENT_REQUIRED) {
-        const token = (await memberSession())?.access_token;
+        const token = (await memberSession().catch((error: unknown) => {
+          console.error("Agreement session unavailable", error);
+          return null;
+        }))?.access_token;
         if (token) {
           setAgreementToken(token);
           return;
@@ -98,7 +99,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, refresh }: {
   }
 
   return <details className={styles.finishConfirm} onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary>받은 위험 {open && <span className={styles.finishBadge}>{reports.filter(r => r.status === "received").length}</span>} · 근로자 참여 링크</summary>
+    <summary>받은 위험 <span className={styles.finishBadge}>{reports.filter(r => r.status === "received").length}</span> · 근로자 참여 링크</summary>
     <div className={styles.bar}>
       <button type="button" disabled={busy} onClick={() => run(issue)}>참여 링크 만들기</button>
       <button type="button" disabled={busy} onClick={() => run(async () => {
@@ -117,7 +118,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, refresh }: {
       <button type="button" disabled={busy} onClick={() => run(() => revoke(link.id))}>링크 폐기</button>
     </div>)}
     {error && <p role="alert">{error}</p>}
-    {reports.map(row => <article className={styles.block} key={row.id}>
+    {open && reports.map(row => <article className={styles.block} key={row.id}>
       <h4>{row.taskLabel} · {labels[row.status]}</h4>
       <p>{row.description}</p>
       <p>제보자 {row.workerName} · {localTime(row.createdAt)}</p>

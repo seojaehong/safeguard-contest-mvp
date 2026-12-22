@@ -56,7 +56,7 @@ function idOf(value: unknown) {
 // matching and mask old submissions again before they leave the inbox.
 function reporterPattern(name: string) {
   const letters = [...name.normalize("NFKC").replace(/[\s\p{P}\p{Cf}]/gu, "")];
-  const spelling = letters.map(ch => ch.replace(/[.*+?^$()|[\]\\]/gu, "\\function publicView(row: Report) {")).join("[\\s\\p{P}\\p{Cf}]*");
+  const spelling = letters.map(ch => /[\p{L}\p{N}]/u.test(ch) ? ch : "\\u{" + ch.codePointAt(0)!.toString(16) + "}").join("[\\s\\p{P}\\p{Cf}]*");
   const particle = letters.length >= 3 ? "|은|는|이|가|을|를|의|도|에게|께서" : "";
   return new RegExp("(?<![\\p{L}\\p{N}])" + spelling +
     "(?=(?:(?:님|씨)(?:은|는|이|가|을|를|의|도|께서)?" + particle + ")?(?![\\p{L}\\p{N}]))", "giu");
@@ -314,7 +314,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
         return { id };
       }
       if (route === "GET worker-reports") {
-        const reports = [];
+        const reports: ReturnType<typeof managerView>[] = [];
         for (;;) {
           const { data, error } = await db.from("ra_worker_reports").select("*").match(tenant)
             .order("created_at", { ascending: false }).order("id").range(reports.length, reports.length + 999).returns<Report[]>();
