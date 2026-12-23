@@ -237,6 +237,24 @@ describe("내 계정 — 다른 로그인 방법 연결", { timeout: 60_000 }, (
     ]);
   });
 
+  it("같은 회원의 인증이 갱신되면 로그인 방법과 연결 목록이 함께 바뀐다", async () => {
+    state.server = ["kakao", "google"];
+    await open();
+    await expect.poll(rows).toContain("구글 연결됨 연결 끊기");
+    const method = page.locator('dt:text-is("로그인 방법") + dd');
+    expect(await method.innerText()).toBe("카카오");
+
+    state.server = ["google"];
+    await page.evaluate(({ key, user }) => {
+      const channel = new BroadcastChannel(key);
+      const session = JSON.parse(localStorage.getItem(key)!);
+      channel.postMessage({ event: "SIGNED_IN", session: { ...session, user } });
+      channel.close();
+    }, { key: sessionKey, user: member(state.server) });
+    await expect.poll(() => method.innerText()).toBe("구글");
+    expect(await rows()).toEqual(["카카오 연결하기", "구글 연결됨 하나뿐인 로그인 방법이라 끊을 수 없어요"]);
+  });
+
   it("브라우저에 남은 옛 계정 정보보다 서버 목록을 따른다", async () => {
     state.session = ["kakao"];
     state.server = ["kakao", "google"];

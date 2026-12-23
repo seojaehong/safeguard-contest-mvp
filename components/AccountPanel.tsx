@@ -184,8 +184,9 @@ function MemberAccount({ user, ledgerEnabled }: { user: User; ledgerEnabled: boo
   const [orgs, setOrgs] = useState<Org[] | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  // 연결을 끊으면 「로그인 방법」도 바로 따라오도록 연결 목록을 여기서 쥔다
-  const [identities, setIdentities] = useState<UserIdentity[]>(user.identities ?? []);
+  // A lookup or unlink result belongs to the auth event that started it.
+  const [snapshot, setSnapshot] = useState<{ user: User; identities: UserIdentity[] } | null>(null);
+  const identities = snapshot?.user === user ? snapshot.identities : user.identities ?? [];
   useEffect(() => {
     if (!ledgerEnabled) return;
     let active = true;
@@ -209,7 +210,7 @@ function MemberAccount({ user, ledgerEnabled }: { user: User; ledgerEnabled: boo
       </dl>
       <SignOutButton />
     </section>
-    <LoginMethods identities={identities} onChange={setIdentities} />
+    <LoginMethods identities={identities} onChange={next => setSnapshot({ user, identities: next })} />
     {ledgerEnabled && <section aria-labelledby="account-sites">
       <div className={styles.accountHead}>
         <h2 id="account-sites">내 사업장</h2>
