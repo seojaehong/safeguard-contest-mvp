@@ -62,6 +62,11 @@ type Proposal = {
 };
 type SheetDecision = { name: string; status: "adopted" | "excluded" | "unknown"; reason?: string };
 type Registered = { sourceFile: { id: string; file_name: string; sha256: string }; sheetDecisions: SheetDecision[]; proposals: Proposal[]; reusedPreviousBinding: boolean };
+/** 시작 카드 — 큰 글씨는 하려던 일, 작은 꼬리표는 지금 상황. 버튼 이름은 꼬리표로 시작한다(수락 시험이 그 이름으로 찾는다) */
+const START_CARDS = {
+  new: { kicker: "처음 만들어요", title: "우리 업종 위험 바로 보기" },
+  upload: { kicker: "쓰던 서식이 있어요", title: "내 엑셀 점검받기" },
+} as const;
 /** 서식 없이 만든 회차(처음 만들어요)의 척도 안내 — 서식에서 읽을 것이 없으므로 시작 기준과 바꾸는 법을 알린다 */
 const FIRST_TIME_SCALE_NOTE = "처음 만든 평가표는 「위험성 수준 3단계(상·중·하)」로 시작해요. 회사에서 쓰는 다른 기준(3×3·5×4 등)이 있으면 아래에서 바꿀 수 있어요.";
 
@@ -989,13 +994,15 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
         <div id="risk-step-start" className={styles.wrap}>
           <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
           <div className={styles.choiceCards}>
-            <button type="button" aria-labelledby="risk-guest-new" aria-describedby="risk-guest-new-help" aria-pressed={guestEnabled ? guestOpen : undefined}
+            <button type="button" aria-labelledby="risk-guest-new-kicker risk-guest-new" aria-describedby="risk-guest-new-help" aria-pressed={guestEnabled ? guestOpen : undefined}
               onClick={() => { if (guestEnabled) setGuestOpen(true); else loginCta.current?.focus(); }}>
-              <strong id="risk-guest-new">처음 만들어요</strong>
+              <span id="risk-guest-new-kicker" className={styles.choiceKicker}>{START_CARDS.new.kicker}</span>
+              <strong id="risk-guest-new">{START_CARDS.new.title}</strong>
               <small id="risk-guest-new-help">{industries ? "업종을" : "음식점 종류를"} 고르면 살펴볼 위험을 제안해요</small>
             </button>
-            <button type="button" aria-labelledby="risk-guest-upload" aria-describedby="risk-guest-upload-help" onClick={() => window.location.assign(loginHref)}>
-              <strong id="risk-guest-upload">쓰던 서식이 있어요</strong>
+            <button type="button" aria-labelledby="risk-guest-upload-kicker risk-guest-upload" aria-describedby="risk-guest-upload-help" onClick={() => window.location.assign(loginHref)}>
+              <span id="risk-guest-upload-kicker" className={styles.choiceKicker}>{START_CARDS.upload.kicker}</span>
+              <strong id="risk-guest-upload">{START_CARDS.upload.title}</strong>
               <small id="risk-guest-upload-help">로그인하고 엑셀을 올리면 고칠 칸을 짚어 드려요</small>
             </button>
           </div>
@@ -1185,11 +1192,13 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
               <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
               <div className={styles.choiceCards}>
                 <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")} disabled={Boolean(busy)}>
-                  <strong>처음 만들어요</strong>
+                  <span className={styles.choiceKicker}>{START_CARDS.new.kicker}</span>{" "}
+                  <strong>{START_CARDS.new.title}</strong>{" "}
                   <small>업종을 고르면 우리 사업장에서 살펴볼 위험을 제안해요</small>
                 </button>
                 <button type="button" aria-pressed={entryChoice === "upload"} onClick={openOwnUpload} disabled={Boolean(busy)}>
-                  <strong>쓰던 서식이 있어요</strong>
+                  <span className={styles.choiceKicker}>{START_CARDS.upload.kicker}</span>{" "}
+                  <strong>{START_CARDS.upload.title}</strong>{" "}
                   <small>엑셀을 올리면 고칠 칸을 짚어 드려요</small>
                 </button>
               </div>

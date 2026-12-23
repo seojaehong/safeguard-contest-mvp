@@ -1028,6 +1028,14 @@
   font-size: 18px;
 }
 
+/* 지금 상황을 적는 작은 꼬리표 — 큰 글씨(하려던 일) 위에 둔다 */
+.choiceKicker {
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 .choiceCards small {
   color: var(--ink-3);
   font-size: 14px;
