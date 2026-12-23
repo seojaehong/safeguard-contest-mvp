@@ -373,7 +373,7 @@ function rowScore(extract: ExtractXlsxRowsResult, grid: Grid, row: number, lastC
     const cell = grid.get(row)?.get(col);
     if (row !== 1 && cell?.mergedFrom) continue; // 병합 이어짐은 세지 않는다
     const target = matchRules(headerCellText(extract, grid, row, col));
-    if (target && target !== "clear") score++;
+    if (target && target !== "clear" && target !== "field:acceptanceCondition") score++;
   }
   return score;
 }
@@ -480,8 +480,8 @@ function preferSentenceHazard(columns: ColumnBinding[], extract: ExtractXlsxRows
 }
 
 /**
- * 허용 여부 열은 본 표(위험요인 열에서 머리글이 빈 열 없이 이어지는 범위) 안에서만 받는다.
- * 빈 열로 떨어진 오른쪽 판정 기준표(「점수 | 등급 | 허용 여부」)의 열을 묶으면 평가 행마다 같은 행 기준표 글자가 허용 여부로 실린다.
+ * Bind acceptance and its condition only inside the contiguous header block
+ * containing the hazard. A separate legend must not become writable row data.
  */
 function besideTableAcceptable(columns: ColumnBinding[]): ColumnBinding[] {
   const hazard = columns.findIndex((c) => c.target === "field:hazard");
@@ -490,7 +490,7 @@ function besideTableAcceptable(columns: ColumnBinding[]): ColumnBinding[] {
   let to = hazard;
   while (from > 0 && columns[from - 1].header !== "") from--;
   while (to < columns.length - 1 && columns[to + 1].header !== "") to++;
-  return columns.map((c, i) => (c.target === "acceptable" && (i < from || i > to) ? { ...c, target: "unbound" } : c));
+  return columns.map((c, i) => ((c.target === "acceptable" || c.target === "field:acceptanceCondition") && (i < from || i > to) ? { ...c, target: "unbound" } : c));
 }
 
 /** 머리행을 사람이 바꿨을 때 열 머리·후보를 다시 만든다 */
