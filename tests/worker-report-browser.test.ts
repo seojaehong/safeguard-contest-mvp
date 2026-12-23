@@ -214,7 +214,7 @@ it("merges receipts across tabs and delayed partial history, batches requests an
       await gate;
       const tickets = r.request().postData() ? r.request().postDataJSON().tickets : [];
       return r.fulfill({ json: { reports: tickets.slice(1).map((t: { reportId: string }) => ({
-        id: t.reportId, status: "action_done", description: "기존 위험", taskLabel: "작업"
+        id: t.reportId, status: "action_done", publicResult: "조치 완료", description: "기존 위험", taskLabel: "작업"
       })) } });
     }
     return r.fulfill({ json: { siteName: "합성", tasks: [{ key: "t", label: "작업" }] } });
@@ -299,7 +299,9 @@ it("signs the selected organization's annex before retrying link issuance", asyn
   await page.close();
 }, 90_000);
 
-it("shows the server's current status when a lost submission is sent again", async () => {
+it.each(["action_done", "worker_confirmed"])("waits for the result and preserves %s on a lost submission retry", async status => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
   const js = await formBundle();
   const page = await browser.newPage();
   const reportId = randomUUID();
@@ -312,11 +314,14 @@ it("shows the server's current status when a lost submission is sent again", asy
     if (path.endsWith("/reports")) {
       // The first reply is lost after the server stored the report. The manager finishes before the retry.
       if (requestIds.push(r.request().postDataJSON().requestId) === 1) return r.abort();
-      return r.fulfill({ status: 201, json: { reportId, receipt: r.request().headers()["x-report-receipt"], status: "action_done" } });
+      return r.fulfill({ status: 201, json: { reportId, receipt: r.request().headers()["x-report-receipt"], status } });
     }
-    if (path.endsWith("/mine")) return r.fulfill({ json: { reports: [
-      { id: reportId, status: "action_done", taskLabel: "작업", description: "발판 깨짐", publicResult: "교체했어요" }
-    ] } });
+    if (path.endsWith("/mine")) {
+      await gate;
+      return r.fulfill({ json: { reports: [
+        { id: reportId, status: "action_done", taskLabel: "작업", description: "발판 깨짐", publicResult: "교체했어요" }
+      ] } });
+    }
     return r.fulfill({ json: { siteName: "합성", tasks: [{ key: "t", label: "작업" }] } });
   });
   await page.goto("http://127.0.0.1/#fixture");
@@ -326,11 +331,16 @@ it("shows the server's current status when a lost submission is sent again", asy
   await button(page, "보내기").click();
   await page.getByRole("alert").waitFor();
   await button(page, "보내기").click();
-  await page.getByText("조치 결과 · 교체했어요").waitFor();
+  await page.getByText(status === "action_done" ? "조치 결과가 왔어요" : "확인을 마쳤어요").waitFor();
+  const confirm = page.getByRole("button", { name: "확인했어요" });
+  expect.soft(await confirm.count()).toBe(0);
+  release();
+  await page.getByText("조치 결과 · 교체했어요").waitFor({ timeout: 5000 });
   expect(requestIds[1]).toBe(requestIds[0]);
   expect(await page.getByText(/발판 깨짐/u).count()).toBe(1);
   expect(await page.getByText("접수했어요").count()).toBe(0);
-  expect(await page.getByRole("button", { name: "확인했어요" }).count()).toBe(1);
+  expect(await confirm.count()).toBe(status === "action_done" ? 1 : 0);
+  if (status === "worker_confirmed") expect(await page.getByText("확인을 마쳤어요").count()).toBe(1);
   await page.close();
 }, 90_000);
 

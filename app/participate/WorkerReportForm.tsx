@@ -137,7 +137,10 @@ function LinkedReportForm({ token }: { token: string }) {
           setReports(items => {
             const merged = new Map(items.map(item => [item.id, item]));
             for (const row of rows) {
-              if (merged.get(row.id)?.status !== "worker_confirmed") merged.set(row.id, row);
+              const previous = merged.get(row.id);
+              merged.set(row.id, previous?.status === "worker_confirmed"
+                ? { ...previous, ...row, publicResult: row.publicResult || previous.publicResult, status: previous.status }
+                : row);
             }
             return [...merged.values()];
           });
@@ -232,7 +235,7 @@ function LinkedReportForm({ token }: { token: string }) {
         <p>{REPORT_KINDS[r.reportKind ?? "hazard"]} · {r.taskLabel} · {r.description}</p>
         {r.measure && <p>조치 계획 · {r.measure} ({r.dueOn}까지)</p>}
         {r.publicResult && <p>조치 결과 · {r.publicResult}</p>}
-        {r.status === "action_done" && <button disabled={busy} onClick={() => confirm(r.id)}>확인했어요</button>}
+        {r.status === "action_done" && r.publicResult?.trim() && <button disabled={busy} onClick={() => confirm(r.id)}>확인했어요</button>}
       </article>)}
       <button className={styles.refresh} disabled={busy} onClick={() => setReload(n => n + 1)}>결과 새로고침</button>
     </section>}
