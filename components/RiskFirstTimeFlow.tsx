@@ -453,7 +453,8 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
   return (
     <section className={styles.block} data-testid="risk-first-time">
       {(industries || resume) && working ? <p className={styles.muted} role="status">{working === "creating" ? "평가표를 만드는 중이에요…" : "잠시만 기다려 주세요…"}</p> : null}
-      {(lookupNote || note) && <p className={styles.notice} role="status">{lookupNote || note}</p>}
+      {/* 업종 고르기 단계에서는 조회 실패 문구를 「사업자번호로 찾기」 버튼 바로 밑에 둔다(모바일에서 맨 위 문구가 안 보였다, 261223) */}
+      {(step === "business" ? note : (lookupNote || note)) && <p className={styles.notice} role="status">{step === "business" ? note : (lookupNote || note)}</p>}
       {step === "resumeError" && <div className={styles.bar}>
         <button type="button" onClick={resumePreview} disabled={disabled}>다시 불러오기</button>
         {resumeInputRejected && <button type="button" onClick={editJobs} disabled={disabled}>일 고치기</button>}
@@ -479,6 +480,7 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
       {step === "business" && industries ? <IndustryPicker options={industries} suggested={suggested} disabled={disabled}
         query={bizNo} onQueryChange={value => { setBizNo(value); setFound(null); setLookupNote(null); }}
         onLookup={guest ? undefined : lookup} workplaceResults={workplaceResults}
+        notice={lookupNote && <p className={styles.notice} role="status">{lookupNote}</p>}
         onPick={pickIndustry} onBack={onExit} /> : null}
       {step === "business" && !industries ? (
         <div>

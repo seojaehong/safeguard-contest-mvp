@@ -110,6 +110,17 @@ describe("처음 만들어요 — 답 → 새 최초 회차", () => {
     expect(r14.map((f) => f.target.assessmentId)).toEqual([rows[1].id]);
   });
 
+  it("고른 일을 공종 칸에 담으므로 비어 있는 작업 칸은 알리지 않고, 공종까지 비면 알린다(261223)", async () => {
+    const ctx = setup();
+    const out = await ctx.service.createFirstTimeCycle(USER_A, A, { answers, suggest: ctx.suggest });
+    const [first] = await ctx.ledger.store.listAssessments(A, out.cycleId);
+    const r15 = async () => ((await ctx.service.quality(USER_A, A, out.cycleId)) as { findings: { ruleId: string; message: string; target: { assessmentId?: string } }[] })
+      .findings.filter((f) => f.ruleId === "RQ-R15");
+    expect(await r15()).toEqual([]);
+    await ctx.service.updateAssessment(USER_A, A, { assessmentId: first.id, fields: { process: "" } });
+    expect((await r15()).map((f) => f.target.assessmentId)).toEqual([first.id]);
+  });
+
   it("대책을 고친 행만 「고쳤음」으로 남아 덱에서 줄이지 않는다 — 허용 여부만 바꾸면 그대로다", async () => {
     const ctx = setup();
     const out = await ctx.service.createFirstTimeCycle(USER_A, A, { answers, suggest: ctx.suggest });

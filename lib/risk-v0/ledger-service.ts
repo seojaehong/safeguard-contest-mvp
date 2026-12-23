@@ -388,7 +388,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         const { origin, scale, ops } = rawValuesOf(r);
         return { id: r.id, hazardId: r.hazard_id, anchorRow: r.anchor_row, scaleId: r.scale_id, acceptable: r.acceptable,
           fields: fieldsOf(r), scale: scale ?? {}, needsFieldCheck: origin?.fieldCheck && origin.presence === "yes" ? "situation" : origin?.presence === "unknown",
-          recommended: origin?.recommended ?? null, ops: ops ? { needsImprovement: ops.needsImprovement ?? null } : undefined };
+          recommended: origin?.recommended ?? null, firstTime: origin?.kind === "first_time", ops: ops ? { needsImprovement: ops.needsImprovement ?? null } : undefined };
       }),
       actions: actions.map((a) => ({ id: a.id, assessmentId: a.assessment_id, measure: a.measure, controlStage: a.control_stage, owner: a.owner, dueOn: a.due_on, status: a.status })),
       participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested, workerRepParticipated: p.worker_rep_participated, participantCount: p.participant_count })),

@@ -55,7 +55,7 @@ function MemberAccount({ user, ledgerEnabled }: { user: User; ledgerEnabled: boo
     {ledgerEnabled && <section aria-labelledby="account-sites">
       <div className={styles.accountHead}>
         <h2 id="account-sites">내 사업장</h2>
-        {withSites.length ? <a href="/tools/risk-ledger">위험성평가 원장 열기 →</a> : null}
+        {withSites.length ? <a href="/tools/risk-ledger">위험성평가표 열기 →</a> : null}
       </div>
       {error ? <div role="alert">사업장을 불러오지 못했어요. <button onClick={() => setAttempt(attempt + 1)}>다시 시도</button></div>
         : !orgs ? <p>불러오고 있어요.</p>
