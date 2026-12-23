@@ -670,5 +670,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "Claude 로그인 버튼을 검수용 주소(/login?claude=review)에서만 표시 — 일반 로그인 화면 변화 없음. 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-22"
+  },
+  {
+    "sourceIdentity": "5b17bad7604a95d55b14d028ceb1e72e5a6143a0c2bf8b486af0c682e1624afb",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "업종 검색칸 안내 문구 변경·조회 안내를 검색칸 밑으로 이동(PR #259) — 전체 브라우저 매트릭스는 미갱신",
+    "recordedAt": "2026-12-23"
   }
 ]
