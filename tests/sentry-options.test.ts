@@ -8,6 +8,12 @@ it("sends no user data, replay or bodies to Sentry", () => {
   expect(JSON.stringify(Object.keys(sentryBaseOptions))).not.toMatch(/replay/i);
 });
 
+// 261223 운영 — 공공데이터포털 게이트웨이는 Sentry 가 붙이는 baggage 헤더가 있으면 400 「잘못된 요청 파라미터」로 거절한다
+// (공단 사업장 조회·기상청 전부 실패). 바깥으로 나가는 요청에 추적 헤더를 붙이지 않는다.
+it("does not attach trace headers (baggage) to outgoing requests", () => {
+  expect(sentryBaseOptions.tracePropagationTargets).toEqual([]);
+});
+
 it("strips request body, cookies, headers, query, extra and user from events", () => {
   const event = scrubSentryEvent({
     type: undefined,
