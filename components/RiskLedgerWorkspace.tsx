@@ -1086,11 +1086,18 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   const pendingSource = Boolean(registered && !saveResult);
   const hasRows = !pendingSource && assessments.length > 0;
   const hasResult = hasRows && quality !== null;
+  const required = quality?.summary.required ?? 0;
+  const pendingRows = new Set(quality?.findings.filter(item => item.level === "required" && item.target.kind !== "cycle")
+    .map(item => item.target.kind !== "cycle" ? item.target.assessmentId : "")).size;
+  const showRows = confirmed || activeStep === "finish";
+  const remaining = showRows ? pendingRows : resultSummary(cards, baseline).remaining;
   const steps = riskWorkflowSteps({
     hasSource: registered !== null,
     hasRows,
-    remaining: hasResult ? resultSummary(cards, baseline).remaining : null,
-    confirmed: cycle?.status === "confirmed",
+    remaining: hasResult ? remaining : null,
+    confirmed,
+    showRows,
+    needsRecordCheck: required > 0,
     downloadReady: download !== null,
   });
 
@@ -1113,12 +1120,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   const shared = sharing.filter(item => isResultSharingMethod(item) || (item.method !== "safety_education" && !isJournal(item)));
   const done = [participation.length > 0, shared.some(item => item.timing === "after"), educated.length > 0];
   const retention = quality?.retention ?? [];
-  const required = quality?.summary.required ?? 0;
-  const pendingRows = new Set(quality?.findings.filter(item => item.level === "required" && item.target.kind !== "cycle")
-    .map(item => item.target.kind !== "cycle" ? item.target.assessmentId : "")).size;
   const badge = (recorded: boolean, received: boolean) => <span className={styles.finishBadge} data-done={recorded}>{recorded ? "기록 남김" : received ? "자료 받음" : "안 함"}</span>;
-  const finishSteps = steps.map(item => item.id === "fix"
-    ? { ...item, status: pendingRows ? (confirmed ? "남긴 것 " : "정할 것 ") + pendingRows + "행" : required ? "기록 확인" : "끝남" } : item);
   const firstSheet = preview ? { ...preview, rows: preview.rows.slice(0, 8) } : {
     sheet: cycle?.cycle_label ?? "평가표",
     columns: [{ col: "A", header: "작업" }, { col: "B", header: "위험요인" }, { col: "C", header: "대책" }],
@@ -1185,7 +1187,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       {message ? <p className={message.tone === "error" ? styles.error : styles.ok} role="status">{message.text}</p> : null}
       {busy ? <p className={styles.notice}>{activeStep === "finish" ? "처리하고 있어요…" : "처리 중입니다…"}</p> : null}
       <div className={pickingFirstTime ? undefined : styles.workflow}>
-        {!pickingFirstTime && <RiskWorkflowMenu current={activeStep} steps={activeStep === "finish" ? finishSteps : steps} onStep={setActiveStep} busy={Boolean(busy)} />}
+        {!pickingFirstTime && <RiskWorkflowMenu current={activeStep} steps={steps} onStep={setActiveStep} busy={Boolean(busy)} />}
         <div>
           <div id="risk-step-start" hidden={activeStep !== "start"}>
             {pickingFirstTime ? firstTimeFlow : <section className={styles.block} data-testid="risk-start">

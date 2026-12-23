@@ -9,7 +9,7 @@ describe("확정 뒤 단계 안내", () => {
     const base = { hasSource: true, hasRows: true, remaining: 2, confirmed: false, downloadReady: false };
     const tail = (input: typeof base) => riskWorkflowSteps(input).map(step => step.status).slice(3);
     expect(tail(base)).toEqual(["고칠 것 2", "아직"]);
-    expect(tail({ ...base, confirmed: true })).toEqual(["남긴 것 2", "확정함"]);
+    expect(tail({ ...base, confirmed: true })).toEqual(["남긴 것 2행", "확정함"]);
     expect(tail({ ...base, remaining: 0, confirmed: true })).toEqual(["끝남", "확정함"]);
     expect(tail({ ...base, remaining: 0, confirmed: true, downloadReady: true })).toEqual(["끝남", "끝남"]);
   });
@@ -46,11 +46,47 @@ describe("확정 뒤 단계 안내", () => {
         expect(await page.locator("body").innerText()).not.toMatch(/정할 것\s*\d+행|고칠 것\s*\d+/);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-        // 다른 단계로 가도 같은 말로 알린다
-        await nav.getByRole("button", { name: /^고치기 / }).click();
+        // Two required rows are grouped into one card, even after confirmation.
+        for (const step of ["고치기", "점검 결과", "평가표 확인", "시작하기", "확정·내려받기"]) {
+          const target = nav.getByRole("button", { name: new RegExp("^" + step + " ") });
+          await target.click();
+          await expect.poll(() => target.getAttribute("aria-current")).toBe("step");
+          expect(await nav.getByRole("button", { name: "고치기 남긴 것 2행", exact: true }).count()).toBe(1);
+          expect(await nav.innerText()).not.toMatch(/고칠 것|정할 것/);
+        }
+      } finally {
+        await page.close();
+      }
+    });
+
+    it("확정 전에는 고치기 카드 수와 확정 화면의 미결 행 수를 구분한다", async () => {
+      const page = await browser.newPage();
+      try {
+        await openCycle(page, assets, { required: 2 });
+        const nav = page.getByRole("navigation", { name: "위험성평가 진행 단계" });
+        await nav.getByRole("button", { name: "고치기 정할 것 2행", exact: true }).click();
+        await expect.poll(() => nav.getByRole("button", { name: "고치기 고칠 것 1", exact: true }).count()).toBe(1);
+      } finally {
+        await page.close();
+      }
+    });
+
+    it("공유 기록만 미결이면 확정 뒤에도 남긴 행으로 세지 않는다", async () => {
+      const page = await browser.newPage();
+      try {
+        await openCycle(page, assets, {
+          confirmed: true,
+          connectLedger: async page => {
+            await page.route("**/api/risk-v0/ledger/quality**", route => route.fulfill({ json: {
+              policy: "reason", summary: { required: 1, warning: 0 },
+              findings: [{ ruleId: "RQ-S02", level: "required", message: "공유 기록을 확인해 주세요.", basis: [], target: { kind: "cycle" } }],
+            } }));
+          },
+        });
+        const nav = page.getByRole("navigation", { name: "위험성평가 진행 단계" });
+        await nav.getByRole("button", { name: "고치기 기록 확인", exact: true }).click();
         await page.getByRole("heading", { name: "고치기", exact: true }).waitFor();
-        expect(await nav.innerText()).not.toMatch(/고칠 것|정할 것/);
-        expect(await nav.innerText()).toMatch(/남긴 것\s*\d+/);
+        expect(await nav.getByRole("button", { name: "고치기 기록 확인", exact: true }).count()).toBe(1);
       } finally {
         await page.close();
       }
