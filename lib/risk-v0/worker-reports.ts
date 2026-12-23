@@ -67,28 +67,37 @@ function idOf(value: unknown) {
   return value;
 }
 
-// Korean words do not have ASCII \b boundaries. Fold spelling variants for
-// matching and mask old submissions again before they leave the inbox.
-function reporterPattern(name: string) {
+// Match the name anywhere on output, including older submissions and embedded text.
+function reporterSpelling(name: string) {
   const letters = [...name.normalize("NFKC").replace(/[\s\p{P}\p{Cf}]/gu, "")];
-  const spelling = letters.map(ch => /[\p{L}\p{N}]/u.test(ch) ? ch : "\\u{" + ch.codePointAt(0)!.toString(16) + "}").join("[\\s\\p{P}\\p{Cf}]*");
+  return letters.map(ch => "\\u{" + ch.codePointAt(0)!.toString(16) + "}").join("[\\s\\p{P}\\p{Cf}]*");
+}
+
+function introducesReporter(text: string, name: string) {
+  const spelling = reporterSpelling(name);
+  const compact = text.normalize("NFKC").replace(/[\s\p{Cf}]/gu, "");
+  return new RegExp("(?:(?:제보자|확인자|저는|제이름은):?" + spelling + "|" + spelling + "(?:입니다|씨|님))", "iu").test(compact);
+}
+
+// Keep the existing manager input checks. Always mask the text that reaches other records.
+function mentionsReporter(text: string, name: string | null) {
+  if (!name) return false;
+  const spelling = reporterSpelling(name);
+  const length = [...name.normalize("NFKC").replace(/[\s\p{P}\p{Cf}]/gu, "")].length;
   const particle = "은|는|이|가|을|를|의|도|에게|께서|한테|과|와|이랑|랑";
   const ending = "입니다|이에요|예요|이라고|라고|인데|입니다만";
   const title = "(?:님|씨)(?:" + particle + "|" + ending + ")?";
-  // A name of one or two letters is often an ordinary word (하나, 나라, 이슬), so only a
-  // title marks it as a person. Longer names also match bare or with a particle or ending.
-  const after = letters.length < 3 ? "\\s*" + title : "(?:" + title + "|" + ending + "|" + particle + ")?";
-  return new RegExp("(?<![\\p{L}\\p{N}])" + spelling + "(?=" + after + "(?![\\p{L}\\p{N}]))", "giu");
-}
-
-// An anonymous report has no name to look for.
-function mentionsReporter(text: string, name: string | null): name is string {
-  return name !== null && reporterPattern(name).test(text.normalize("NFKC"));
+  const after = length < 3 ? "\\s*" + title : "(?:" + title + "|" + ending + "|" + particle + ")?";
+  return new RegExp("(?<![\\p{L}\\p{N}])" + spelling + "(?=" + after + "(?![\\p{L}\\p{N}]))", "iu").test(text.normalize("NFKC"));
 }
 
 function withoutReporter(text: string, name: string | null) {
-  if (!mentionsReporter(text, name)) return text;
-  return text.normalize("NFKC").replace(reporterPattern(name), "작업자");
+  if (!name) return text;
+  const spelling = reporterSpelling(name);
+  if (!spelling) return text;
+  const normalized = text.normalize("NFKC");
+  const masked = normalized.replace(new RegExp(spelling, "giu"), "작업자");
+  return masked === normalized ? text : masked;
 }
 
 function publicView(row: Report) {
@@ -101,7 +110,7 @@ function publicView(row: Report) {
   };
 }
 function managerView(row: Report) {
-  return { ...publicView(row), description: row.description, workerName: row.worker_name, anonymous: row.anonymous, cycleId: row.cycle_id };
+  return { ...publicView(row), workerName: row.worker_name, anonymous: row.anonymous, cycleId: row.cycle_id };
 }
 
 export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
@@ -175,7 +184,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
     if (typeof anonymous !== "boolean" || (anonymous && body.workerName != null)) invalid();
     // A hidden name is neither read nor stored.
     const workerName = anonymous ? null : required(body.workerName, 50);
-    const description = required(body.description, 500);
+    const description = required(typeof body.description === "string" ? body.description.replace(/[\r\n\t]/gu, " ") : body.description, 500);
     const requestId = idOf(body.requestId);
     const kind = body.reportKind;
     if (!isKind(kind) || "siteId" in body || "organizationId" in body || "cycleId" in body) invalid();
@@ -198,7 +207,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       }
       return { reportId: existing.data.id, receipt, status: existing.data.status };
     }
-    if (mentionsReporter(description, workerName)) invalid("설명에서 이름을 빼 주세요.");
+    if (workerName && introducesReporter(description, workerName)) invalid("설명에서 이름을 빼 주세요.");
     const task = (await tasks(link)).find(t => t.key === body.taskKey);
     if (!task) invalid("작업 목록을 다시 열어 주세요.");
     const id = randomUUID();
@@ -281,11 +290,11 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
         hazard_text: withoutReporter(row.description, row.worker_name),
         hazard_id: null, acceptable: "unknown", raw_values: {
           origin: { kind: "worker_report", reportKind: row.report_kind },
-          extra: { identificationMethod: identifiedBy[row.report_kind], controlMeasure: measure, due }
+          extra: { identificationMethod: identifiedBy[row.report_kind], controlMeasure: withoutReporter(measure, row.worker_name), due }
         }
       }, { ignoreDuplicates: true })).error);
       check((await db.from("ra_actions").upsert({
-        ...shared, id: event.action_id, assessment_id: event.assessment_id, measure, due_on: due,
+        ...shared, id: event.action_id, assessment_id: event.assessment_id, measure: withoutReporter(measure, row.worker_name), due_on: due,
         status: "planned", created_by: userId
       }, { ignoreDuplicates: true })).error);
       await recordIdentification(row, event);
@@ -315,7 +324,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
     }
     if (action.status !== "evidence_submitted" && action.status !== "effect_verified") {
       check((await db.from("ra_action_events").insert({
-        ...audit, from_status: "in_progress", to_status: "evidence_submitted", evidence_refs: [result]
+        ...audit, from_status: "in_progress", to_status: "evidence_submitted", evidence_refs: [withoutReporter(result, row.worker_name)]
       })).error);
     }
     return move(row, "action_done", { public_result: result, action_done_at: event.occurred_at });

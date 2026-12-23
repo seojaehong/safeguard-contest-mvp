@@ -33,6 +33,47 @@ async function inbox(id: unknown) {
   return (list.body.reports as Row[]).find(row => row.id === id);
 }
 
+it.each([
+  ["하나", "안전모 하나 부족", 201],
+  ["허준", "허준이 직접 확인", 201],
+  ["허준", "제보자 허준입니다. 발판 파손", 400],
+  ["허준", "확인자 허준", 400],
+  ["허준", "허준 씨가 확인", 400],
+  ["허준", "허준님이 확인", 400],
+  ["김가람", "김가람입니다. 발판 파손", 400],
+  ["AB", "ＡＢ입니다. ⚠️", 400],
+  ["허준", "저는 허 준", 400],
+  ["이슬", "제 이름은 이슬", 400],
+  ["안전모", "안전모 부족", 201]
+] as const)("checks reporter context for %s in %s", async (workerName, description, status) => {
+  const { phone, taskKey } = await opened();
+  const sent = await phone.call("POST", "/reports", named(taskKey, { workerName, description }));
+  expect(sent.status).toBe(status);
+  if (status === 400) expect(f.tables.ra_worker_reports).toHaveLength(0);
+});
+
+it("masks every spelling in inbox and downstream assessment and action fields, even for old reports", async () => {
+  const { phone, taskKey } = await opened();
+  const sent = await phone.call("POST", "/reports", named(taskKey, { workerName: "AB" }));
+  const { reportId, receipt } = sent.body as { reportId: string; receipt: string };
+  Object.assign(f.tables.ra_worker_reports[0], {
+    description: "제보자 ＡＢ입니다. ab이 확인 A\nB", task_label: "작업AB구역"
+  });
+  expect(await inbox(reportId)).toMatchObject({
+    workerName: "AB", description: "제보자 작업자입니다. 작업자이 확인 작업자", taskLabel: "작업작업자구역"
+  });
+  expect((await review(reportId, "accept", { measure: "구역AB 교체", dueOn: "2026-12-26" })).status).toBe(200);
+  expect(f.tables.ra_assessments.at(-1)).toMatchObject({
+    task: "작업작업자구역", hazard_text: "제보자 작업자입니다. 작업자이 확인 작업자",
+    raw_values: { extra: { controlMeasure: "구역작업자 교체" } }
+  });
+  expect(f.tables.ra_actions.at(-1)).toMatchObject({ measure: "구역작업자 교체" });
+  expect((await review(reportId, "action_done", { publicResult: "구역ＡＢ 교체함" })).status).toBe(200);
+  const mine = await phone.call("GET", "/mine?reportId=" + reportId, undefined, receipt);
+  expect(mine.body.reports).toMatchObject([{ publicResult: "구역작업자 교체함" }]);
+  expect(f.tables.ra_action_events.at(-1)).toMatchObject({ evidence_refs: ["구역작업자 교체함"] });
+});
+
 it("stores no name for a report sent with the name hidden and shows it as anonymous to the manager", async () => {
   const { phone, taskKey } = await opened();
   const sent = await phone.call("POST", "/reports", hidden(taskKey));
