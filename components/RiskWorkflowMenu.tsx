@@ -10,22 +10,27 @@ const STEPS = [
 
 export type RiskWorkflowStep = (typeof STEPS)[number][0];
 
-export function riskWorkflowSteps({ hasSource, hasRows, remaining, confirmed, downloadReady }: {
+export function riskWorkflowSteps({ hasSource, hasRows, remaining, confirmed, downloadReady, showRows = confirmed, needsRecordCheck = false }: {
   hasSource: boolean;
   hasRows: boolean;
   remaining: number | null;
   confirmed: boolean;
   downloadReady: boolean;
+  showRows?: boolean;
+  needsRecordCheck?: boolean;
 }) {
   const hasResult = remaining !== null;
+  const fixStatus = showRows
+    ? remaining ? `${confirmed ? "남긴 것" : "정할 것"} ${remaining}행` : needsRecordCheck ? "기록 확인" : "끝남"
+    : remaining ? `고칠 것 ${remaining}` : hasResult ? "끝남" : "아직";
   const reason = hasRows ? "점검 결과를 먼저 불러와 주세요." : "평가표를 먼저 확인해 주세요.";
   return STEPS.map(([id, label], index) => {
     const status = [
       hasSource || hasRows ? "끝남" : "아직",
       hasRows ? "끝남" : "아직",
       hasResult ? "끝남" : "아직",
-      remaining ? `고칠 것 ${remaining}` : hasResult ? "끝남" : "아직",
-      confirmed && downloadReady ? "끝남" : "아직",
+      fixStatus,
+      confirmed ? (downloadReady ? "끝남" : "확정함") : "아직",
     ][index];
     const lock = [null, hasSource || hasRows ? null : "서식을 먼저 올려 주세요.", hasResult ? null : reason, hasResult ? null : reason, hasResult ? null : reason][index];
     return { id, label, status, reason: lock };

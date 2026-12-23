@@ -38,6 +38,8 @@ export type AuthTransaction = {
   createdAt: number;
   // Keep pending methods separate across tabs, including email links opened in a new tab.
   method?: LoginMethod;
+  // 로그인이 아니라 내 계정에서 시작한 「다른 로그인 방법 연결」
+  link?: true;
 };
 
 type AuthTransactionStorage = Pick<Storage, "getItem" | "removeItem">;
@@ -89,6 +91,7 @@ export function consumeAuthTransaction(
     if (!Number.isSafeInteger(record.createdAt) || record.createdAt > now || now - record.createdAt > AUTH_TRANSACTION_MAX_AGE_MS) return null;
     const transaction: AuthTransaction = { state: receivedState, createdAt: record.createdAt };
     if (isLoginMethod(record.method)) transaction.method = record.method;
+    if (record.link === true) transaction.link = true;
     return transaction;
   } catch {
     console.warn("Could not consume pending sign-in");
@@ -116,6 +119,18 @@ export function hasAuthErrorParams(search: string, hash: string): boolean {
   const query = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
   const fragment = new URLSearchParams(hash.startsWith("#") ? hash.slice(1) : hash);
   return [query, fragment].some(params => params.has("error") || params.has("error_code"));
+}
+
+// 계정 연결이 실패해 돌아오면 내 계정 화면에서 알린다. 주소에 실린 값은 그대로 넘기지 않고 아는 이유만 옮긴다.
+export function linkErrorPath(method: LoginMethod | undefined, search: string, hash: string): string {
+  const received = [search.replace(/^\?/, ""), hash.replace(/^#/, "")].map(part => new URLSearchParams(part));
+  // 오류 코드 없이 422 와 설명만 주는 서버 판도 있다
+  const taken = received.some(params => params.get("error_code") === "identity_already_exists"
+    || /already linked/i.test(params.get("error_description") ?? ""));
+  const params = new URLSearchParams();
+  if (method) params.set("link", method);
+  params.set("link_error", taken ? "identity_already_exists" : "failed");
+  return "/account?" + params.toString();
 }
 
 export function resolveSafeNextPath(nextPath: string | null | undefined, fallback = LAUNCH_HOME): string {

@@ -62,6 +62,11 @@ type Proposal = {
 };
 type SheetDecision = { name: string; status: "adopted" | "excluded" | "unknown"; reason?: string };
 type Registered = { sourceFile: { id: string; file_name: string; sha256: string }; sheetDecisions: SheetDecision[]; proposals: Proposal[]; reusedPreviousBinding: boolean };
+/** 시작 카드 — 큰 글씨는 하려던 일, 작은 꼬리표는 지금 상황. 버튼 이름은 꼬리표로 시작한다(수락 시험이 그 이름으로 찾는다) */
+const START_CARDS = {
+  new: { kicker: "처음 만들어요", title: "우리 업종 위험 바로 보기" },
+  upload: { kicker: "쓰던 서식이 있어요", title: "내 엑셀 점검받기" },
+} as const;
 /** 서식 없이 만든 회차(처음 만들어요)의 척도 안내 — 서식에서 읽을 것이 없으므로 시작 기준과 바꾸는 법을 알린다 */
 const FIRST_TIME_SCALE_NOTE = "처음 만든 평가표는 「위험성 수준 3단계(상·중·하)」로 시작해요. 회사에서 쓰는 다른 기준(3×3·5×4 등)이 있으면 아래에서 바꿀 수 있어요.";
 
@@ -989,13 +994,15 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
         <div id="risk-step-start" className={styles.wrap}>
           <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
           <div className={styles.choiceCards}>
-            <button type="button" aria-labelledby="risk-guest-new" aria-describedby="risk-guest-new-help" aria-pressed={guestEnabled ? guestOpen : undefined}
+            <button type="button" aria-labelledby="risk-guest-new-kicker risk-guest-new" aria-describedby="risk-guest-new-help" aria-pressed={guestEnabled ? guestOpen : undefined}
               onClick={() => { if (guestEnabled) setGuestOpen(true); else loginCta.current?.focus(); }}>
-              <strong id="risk-guest-new">처음 만들어요</strong>
+              <span id="risk-guest-new-kicker" className={styles.choiceKicker}>{START_CARDS.new.kicker}</span>
+              <strong id="risk-guest-new">{START_CARDS.new.title}</strong>
               <small id="risk-guest-new-help">{industries ? "업종을" : "음식점 종류를"} 고르면 살펴볼 위험을 제안해요</small>
             </button>
-            <button type="button" aria-labelledby="risk-guest-upload" aria-describedby="risk-guest-upload-help" onClick={() => window.location.assign(loginHref)}>
-              <strong id="risk-guest-upload">쓰던 서식이 있어요</strong>
+            <button type="button" aria-labelledby="risk-guest-upload-kicker risk-guest-upload" aria-describedby="risk-guest-upload-help" onClick={() => window.location.assign(loginHref)}>
+              <span id="risk-guest-upload-kicker" className={styles.choiceKicker}>{START_CARDS.upload.kicker}</span>
+              <strong id="risk-guest-upload">{START_CARDS.upload.title}</strong>
               <small id="risk-guest-upload-help">로그인하고 엑셀을 올리면 고칠 칸을 짚어 드려요</small>
             </button>
           </div>
@@ -1079,11 +1086,18 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   const pendingSource = Boolean(registered && !saveResult);
   const hasRows = !pendingSource && assessments.length > 0;
   const hasResult = hasRows && quality !== null;
+  const required = quality?.summary.required ?? 0;
+  const pendingRows = new Set(quality?.findings.filter(item => item.level === "required" && item.target.kind !== "cycle")
+    .map(item => item.target.kind !== "cycle" ? item.target.assessmentId : "")).size;
+  const showRows = confirmed || activeStep === "finish";
+  const remaining = showRows ? pendingRows : resultSummary(cards, baseline).remaining;
   const steps = riskWorkflowSteps({
     hasSource: registered !== null,
     hasRows,
-    remaining: hasResult ? resultSummary(cards, baseline).remaining : null,
-    confirmed: cycle?.status === "confirmed",
+    remaining: hasResult ? remaining : null,
+    confirmed,
+    showRows,
+    needsRecordCheck: required > 0,
     downloadReady: download !== null,
   });
 
@@ -1106,12 +1120,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   const shared = sharing.filter(item => isResultSharingMethod(item) || (item.method !== "safety_education" && !isJournal(item)));
   const done = [participation.length > 0, shared.some(item => item.timing === "after"), educated.length > 0];
   const retention = quality?.retention ?? [];
-  const required = quality?.summary.required ?? 0;
-  const pendingRows = new Set(quality?.findings.filter(item => item.level === "required" && item.target.kind !== "cycle")
-    .map(item => item.target.kind !== "cycle" ? item.target.assessmentId : "")).size;
   const badge = (recorded: boolean, received: boolean) => <span className={styles.finishBadge} data-done={recorded}>{recorded ? "기록 남김" : received ? "자료 받음" : "안 함"}</span>;
-  const finishSteps = steps.map(item => item.id === "fix"
-    ? { ...item, status: pendingRows ? "정할 것 " + pendingRows + "행" : required ? "기록 확인" : "끝남" } : item);
   const firstSheet = preview ? { ...preview, rows: preview.rows.slice(0, 8) } : {
     sheet: cycle?.cycle_label ?? "평가표",
     columns: [{ col: "A", header: "작업" }, { col: "B", header: "위험요인" }, { col: "C", header: "대책" }],
@@ -1178,18 +1187,20 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       {message ? <p className={message.tone === "error" ? styles.error : styles.ok} role="status">{message.text}</p> : null}
       {busy ? <p className={styles.notice}>{activeStep === "finish" ? "처리하고 있어요…" : "처리 중입니다…"}</p> : null}
       <div className={pickingFirstTime ? undefined : styles.workflow}>
-        {!pickingFirstTime && <RiskWorkflowMenu current={activeStep} steps={activeStep === "finish" ? finishSteps : steps} onStep={setActiveStep} busy={Boolean(busy)} />}
+        {!pickingFirstTime && <RiskWorkflowMenu current={activeStep} steps={steps} onStep={setActiveStep} busy={Boolean(busy)} />}
         <div>
           <div id="risk-step-start" hidden={activeStep !== "start"}>
             {pickingFirstTime ? firstTimeFlow : <section className={styles.block} data-testid="risk-start">
               <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
               <div className={styles.choiceCards}>
                 <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")} disabled={Boolean(busy)}>
-                  <strong>처음 만들어요</strong>
+                  <span className={styles.choiceKicker}>{START_CARDS.new.kicker}</span>{" "}
+                  <strong>{START_CARDS.new.title}</strong>{" "}
                   <small>업종을 고르면 우리 사업장에서 살펴볼 위험을 제안해요</small>
                 </button>
                 <button type="button" aria-pressed={entryChoice === "upload"} onClick={openOwnUpload} disabled={Boolean(busy)}>
-                  <strong>쓰던 서식이 있어요</strong>
+                  <span className={styles.choiceKicker}>{START_CARDS.upload.kicker}</span>{" "}
+                  <strong>{START_CARDS.upload.title}</strong>{" "}
                   <small>엑셀을 올리면 고칠 칸을 짚어 드려요</small>
                 </button>
               </div>
@@ -1772,7 +1783,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
             </section> : null}
               <details className={styles.finishConfirm}>
                 <summary>평가 확정 {confirmed ? "완료" : pendingRows ? "· 정할 것 " + pendingRows + "행" : required ? "· 기록 확인" : ""}</summary>
-                {confirmed ? <p>평가를 확정했어요.</p> : <>
+                {confirmed ? <p>{pendingRows ? pendingRows + "행은 정하지 않고 확정했어요. 확정한 평가표는 고칠 수 없어요." : "평가를 확정했어요."}</p> : <>
                   <div className={styles.bar}>
                     <label className={styles.field}>개선대책 수립 완료일<input type="date" value={completedOn} onChange={e => setCompletedOn(e.target.value)} /></label>
                     <label className={styles.field}>확정한 사람<input value={confirmName} onChange={e => setConfirmName(e.target.value)} /></label>

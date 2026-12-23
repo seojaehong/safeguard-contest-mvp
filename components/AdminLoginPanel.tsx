@@ -14,18 +14,17 @@ import {
   resolveSafeNextPath
 } from "@/lib/auth-callback";
 import { LAUNCH_HOME } from "@/lib/launch-home";
+import { CLAUDE_LOGIN_ENABLED, NAVER_LOGIN_ENABLED } from "@/lib/login-switches";
 import { SignOutButton } from "./PublicHomeAccountLink";
 import { getBrowserSupabaseClient, syncOperatorSession } from "@/lib/public-home-account";
 
 type SocialProvider = "kakao" | "naver" | "google" | "claude";
 // Supabase 사용자 정의 OAuth2 제공자 이름(대시보드에서 만든 것과 같아야 한다)
 const NAVER_PROVIDER = "custom:naver" as Provider;
-// 네이버 검수가 끝나기 전에는 버튼을 숨긴다. 검수 캡처·시험은 /login?naver=review 로 들어온 사람에게만 보인다
-const NAVER_LOGIN_ENABLED = process.env.NEXT_PUBLIC_NAVER_LOGIN_ENABLED === "true";
+// 네이버 검수가 끝나기 전에는 버튼을 숨긴다(NAVER_LOGIN_ENABLED). 검수 캡처·시험은 /login?naver=review 로 들어온 사람에게만 보인다
 // Sign in with Claude(OIDC, 발급자 https://identity.anthropic.com/users) — Supabase 사용자 정의 OIDC 제공자 이름
 const CLAUDE_PROVIDER = "custom:claude" as Provider;
-// 운영 스위치를 켜기 전에는 /login?claude=review 로 들어온 사람에게만 보인다
-const CLAUDE_LOGIN_ENABLED = process.env.NEXT_PUBLIC_CLAUDE_LOGIN_ENABLED === "true";
+// 운영 스위치(CLAUDE_LOGIN_ENABLED)를 켜기 전에는 /login?claude=review 로 들어온 사람에게만 보인다
 
 // Anthropic 「Sign in with Claude」 버튼 안내서의 로고 그대로(색·비율 변경 금지)
 function ClaudeLogo() {

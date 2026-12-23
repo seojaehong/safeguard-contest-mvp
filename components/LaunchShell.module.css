@@ -95,6 +95,10 @@
 .accountRows dt { color: var(--ink-3); flex: none; }
 .accountRows dd { margin: 0; text-align: right; font-weight: 600; min-width: 0; }
 .accountOrg strong { display: block; }
+/* 다른 로그인 방법 연결 — 한 줄에 이름·상태와 버튼, 좁으면 버튼이 아래로 내려간다 */
+.account .accountLinks { margin: 0; padding: 0; list-style: none; display: grid; }
+.accountLinks li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2) var(--space-3); flex-wrap: wrap; min-height: 44px; padding: var(--space-2) 0; border-bottom: 1px solid var(--rule-soft); }
+.accountLinks small { color: var(--ink-3); font-size: 14px; }
 .account > .accountSupport { grid-column: 1 / -1; color: var(--ink-3); font-size: 14px; }
 .account section, .document > section, .document article {
   background: var(--paper);

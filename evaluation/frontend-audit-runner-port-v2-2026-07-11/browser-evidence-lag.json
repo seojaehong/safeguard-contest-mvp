@@ -670,5 +670,17 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "Claude 로그인 버튼을 검수용 주소(/login?claude=review)에서만 표시 — 일반 로그인 화면 변화 없음. 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-22"
+  },
+  {
+    "sourceIdentity": "a6661d029d8e2943591d412e7dc70d63f311576430199450bc9cbd35e9d347d6",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "시작 카드 큰 글씨(하려던 일)·확정 뒤 단계 안내(남긴 것·확정함)·내 계정 「다른 로그인 방법 연결」을 1280px·390px에서 확인. 전체 브라우저 매트릭스는 미갱신",
+    "recordedAt": "2026-12-23"
+  },
+  {
+    "sourceIdentity": "441f05135fe05a5ca31d65794edcf57d6055541cc71d8ee30ac9551a52571e2d",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "계정 연결 확인·인증 갱신·콜백 실패·해제 겹침을 390px에서, 확정 뒤 단계별 행 수를 390px·1280px에서 합성 응답으로 확인했습니다. 전체 브라우저 매트릭스는 갱신하지 않았습니다.",
+    "recordedAt": "2026-12-23"
   }
 ]

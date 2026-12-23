@@ -7,6 +7,7 @@ import { LAUNCH_HOME } from "@/lib/launch-home";
 import {
   consumeAuthTransaction,
   hasAuthErrorParams,
+  linkErrorPath,
   parseAuthHashSession,
   rememberLoginMethod,
   resolveSafeNextPath
@@ -31,9 +32,17 @@ export function AuthCallbackClient() {
     const supabase = client;
 
     const transaction = consumeAuthTransaction(window.localStorage, params.get("auth_tx"));
+    function reportFailure(message: string) {
+      if (transaction?.link) {
+        window.location.replace(linkErrorPath(transaction.method, window.location.search, window.location.hash));
+        return;
+      }
+      setMessage(message);
+    }
+
     if (hasAuthErrorParams(window.location.search, window.location.hash)) {
-      window.history.replaceState(null, "", `/auth/callback?next=${encodeURIComponent(safeNextPath)}`);
-      setMessage("로그인 시간이 지났거나 중간에 끊겼어요. 다시 로그인해 주세요.");
+      if (!transaction?.link) window.history.replaceState(null, "", `/auth/callback?next=${encodeURIComponent(safeNextPath)}`);
+      reportFailure("로그인 시간이 지났거나 중간에 끊겼어요. 다시 로그인해 주세요.");
       return;
     }
 
@@ -44,7 +53,7 @@ export function AuthCallbackClient() {
     }
 
     async function finishAndRedirect(token: string) {
-      if (transaction?.method) rememberLoginMethod(transaction.method);
+      if (transaction?.method && !transaction.link) rememberLoginMethod(transaction.method);
       window.history.replaceState(null, "", `/auth/callback?next=${encodeURIComponent(safeNextPath)}`);
       // 운영자 쿠키는 운영 화면 전용이다. 맞추지 못해도 회원 로그인은 끝난 것으로 보고 이동한다.
       try {
@@ -64,9 +73,9 @@ export function AuthCallbackClient() {
         if (error) throw error;
         if (!data.session) throw new Error("Missing session");
         await finishAndRedirect(data.session.access_token);
-      } catch (error) {
-        console.error("auth callback session persistence failed", error);
-        setMessage("로그인 세션 저장에 실패했습니다. 새 로그인 링크를 다시 받아 주세요.");
+      } catch {
+        console.error("auth callback session persistence failed");
+        reportFailure("로그인 세션 저장에 실패했습니다. 새 로그인 링크를 다시 받아 주세요.");
       }
     }
 
@@ -76,9 +85,9 @@ export function AuthCallbackClient() {
         if (error) throw error;
         if (!data.session) throw new Error("Missing session");
         await finishAndRedirect(data.session.access_token);
-      } catch (error) {
-        console.error("auth callback oauth exchange failed", error);
-        setMessage("소셜 로그인을 마치지 못했어요. 다시 로그인해 주세요.");
+      } catch {
+        console.error("auth callback oauth exchange failed");
+        reportFailure("소셜 로그인을 마치지 못했어요. 다시 로그인해 주세요.");
       }
     }
 
@@ -94,7 +103,7 @@ export function AuthCallbackClient() {
       return;
     }
 
-    setMessage("로그인 링크가 만료되었거나 세션 정보가 없습니다. 다시 로그인 링크를 받아 주세요.");
+    reportFailure("로그인 링크가 만료되었거나 세션 정보가 없습니다. 다시 로그인 링크를 받아 주세요.");
   }, []);
 
   return (

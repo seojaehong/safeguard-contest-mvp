@@ -140,7 +140,8 @@ describe("auth callback transaction", () => {
     // 13번째: components/RiskLedgerWorkspace.tsx (위험성평가 원장, 2026-11-23)
     // 14번째: components/DailyTbmWorkspace.tsx (오늘 작업 전 점검 TBM, 2026-12-06)
     // 261214 PR-A: shared launch client now lives in lib.
-    expect(clientSurfaces).toHaveLength(13);
+    // 261223: components/AccountPanel.tsx (내 계정 — 다른 로그인 방법 연결)
+    expect(clientSurfaces).toHaveLength(14);
     expect(fs.readFileSync(path.join(root, "lib/public-home-account.ts"), "utf8")).toContain("createSafeClawBrowserSupabaseClient(url, key)");
     expect(fs.readFileSync(path.join(root, "lib/risk-v0/ledger-client.ts"), "utf8")).toContain("getBrowserSupabaseClient()");
     for (const filePath of browserFiles) {
