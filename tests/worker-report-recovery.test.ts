@@ -378,6 +378,7 @@ it("keeps RQ-P01 for anonymous participation through confirmation and clears it 
     { fromWorkerReport: true, anonymous: true, stage: "post_control_check" }
   ]);
   const named = await f.send({ requestId: randomUUID(), workerName: "실명작업자" });
+  if (!("reportId" in named)) throw new Error("Missing receipt for named report");
   await f.api.manager(owner, scope, "POST worker-reports/:id", String(named.reportId),
     { cycleId, action: "accept", measure: "발판 보강", dueOn: "2026-12-26" });
   expect(await missing()).toBe(false);
