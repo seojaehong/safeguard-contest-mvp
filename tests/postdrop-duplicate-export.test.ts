@@ -167,3 +167,47 @@ describe("파일 저장 어댑터 — 지우기", () => {
     await expect(mem.store.remove(path)).resolves.toBeUndefined();
   });
 });
+
+describe("초안·확정 파일 바이트가 같을 때 — 응답과 발행 기록의 판 표시", () => {
+  it("응답의 판 표시는 저장된 발행 기록과 같다", async () => {
+    const ctx = setup();
+    // 앞 회차를 확정해 위험요인 ID 가 실린 파일을 받는다
+    const first = await newCycle(ctx, "2026 정기");
+    await uploadAndBind(ctx, first, original());
+    expect((await ctx.api("POST", "confirm", { ...A, cycleId: first, ...CONFIRM })).status).toBe(200);
+    const withIds = ctx.mem.get((await exportSame(ctx, first)).download.url);
+
+    // 다음 회차 — 그 파일을 그대로 올리면 모든 행이 이미 ID 를 가진다
+    const next = await newCycle(ctx, "2027 정기", first);
+    await uploadAndBind(ctx, next, withIds);
+    const rows = ctx.ledger.tables.assessments.filter((a) => a.cycle_id === next);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((row) => row.hazard_id)).toBe(true);
+
+    const draft = await exportSame(ctx, next);
+    expect((await ctx.api("POST", "confirm", { ...A, cycleId: next, ...CONFIRM })).body).toMatchObject({ issued: 0, carried: rows.length });
+    const confirmed = await exportSame(ctx, next);
+
+    // 재현 전제 — 초안과 확정의 파일 바이트가 같다
+    expect(confirmed.artifact.sha256).toBe(draft.artifact.sha256);
+    const recorded = ctx.ledger.tables.artifacts.filter((a) => a.cycle_id === next);
+    expect(recorded).toHaveLength(1);
+    expect(confirmed.artifact.id).toBe(recorded[0].id);
+    expect(confirmed.artifact.edition).toBe(recorded[0].edition);
+    expect(draft.artifact.edition).toBe(recorded[0].edition);
+  });
+
+  it("바이트가 다르면 판 표시는 지금 회차 상태를 따른다", async () => {
+    const ctx = setup();
+    const cycleId = await newCycle(ctx, "2026 정기");
+    await uploadAndBind(ctx, cycleId, original());
+    const draft = await exportSame(ctx, cycleId);
+    expect((await ctx.api("POST", "confirm", { ...A, cycleId, ...CONFIRM })).status).toBe(200);
+    const confirmed = await exportSame(ctx, cycleId);
+
+    expect(confirmed.artifact.sha256).not.toBe(draft.artifact.sha256);
+    expect(draft.artifact.edition).toBe("2026 정기 r1 초안");
+    expect(confirmed.artifact.edition).toBe("2026 정기 r1 확정");
+    expect(ctx.ledger.tables.artifacts.map((a) => a.edition).sort()).toEqual(["2026 정기 r1 초안", "2026 정기 r1 확정"].sort());
+  });
+});
