@@ -219,3 +219,32 @@ it("removes a fragment token from analytics and error reports", () => {
   expect(event.message).toBe("failed at https://www.safeclaw.kr/participate#[redacted]");
   expect(event.tags?.location).toBe("%2Fparticipate%23[redacted]");
 });
+
+it.each([
+  ["https://other.invalid", "http://localhost/participate", "application/json", 403],
+  ["null", "http://localhost/participate", "application/json", 403],
+  [null, null, "application/json", 403],
+  [null, "http://localhost.invalid/participate", "application/json", 403],
+  [null, "invalid", "application/json", 403],
+  ["http://localhost", null, "text/plain", 415],
+  ["http://localhost", null, null, 415],
+  ["http://localhost", null, "application/jsonp", 415],
+  [null, "http://localhost/participate", "application/json; charset=utf-8", 201],
+  ["http://localhost", null, "application/json", 201]
+] as const)("restricts session issuance to same origin JSON (%s, %s, %s)", async (origin, referer, contentType, status) => {
+  const { token } = await f.issue();
+  const phone = f.device();
+  const result = await phone.call("POST", "/session", { token }, undefined, null, {
+    origin, referer, "content-type": contentType
+  });
+  expect(result.status).toBe(status);
+  expect(phone.setCookies).toHaveLength(status === 201 ? 1 : 0);
+  expect(f.tables.ra_report_sessions).toHaveLength(status === 201 ? 1 : 0);
+});
+
+it("requires a link id even with a valid session", async () => {
+  const { phone, taskKey } = await opened();
+  expect((await phone.call("GET", "", undefined, undefined, null)).status).toBe(401);
+  expect((await phone.call("POST", "/reports", report(taskKey), undefined, null)).status).toBe(401);
+  expect(f.tables.ra_worker_reports).toHaveLength(0);
+});

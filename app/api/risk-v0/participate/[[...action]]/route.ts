@@ -31,6 +31,14 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ action?: string
   if (action.length > 1) return json({ code: "NOT_FOUND" }, 404);
   const route = [req.method, ...action].join(" ");
   const opening = route === "POST session";
+  if (opening) {
+    const origin = req.headers.get("origin");
+    const referer = req.headers.get("referer");
+    const source = origin ?? (referer && URL.canParse(referer) ? new URL(referer).origin : null);
+    if (source !== req.nextUrl.origin) return json({ code: "FORBIDDEN" }, 403);
+    const mediaType = req.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
+    if (mediaType !== "application/json") return json({ code: "UNSUPPORTED_MEDIA_TYPE" }, 415);
+  }
   const kind = opening ? "open" : req.method === "POST" && action[0] !== "mine" ? "write" : "read";
   const budget = budgets[kind];
   const limited = async (axis: "caller" | "token", identifier?: string) => publicRateLimitResponse(await checkPublicRateLimit({
@@ -58,7 +66,7 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ action?: string
     const link = opening ? await reports.linkOfToken(body.token)
       : await reports.linkOfSession(req.cookies.get(sessionCookie)?.value ?? "");
     // Tabs for two workplaces share one cookie. Each tab names its link so the other renews instead of misdirecting.
-    if (!opening && (req.headers.get("x-report-link") ?? link.id) !== link.id) {
+    if (!opening && req.headers.get("x-report-link") !== link.id) {
       return json({ code: "SESSION_REQUIRED", message: "참여 링크를 다시 열어 주세요." }, 401);
     }
     // Everyone who shares a link shares its budget. A new session does not reset it.

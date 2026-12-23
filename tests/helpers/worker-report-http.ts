@@ -157,13 +157,21 @@ export function workerReportHttp() {
   function device(ip = "198.51.100." + (++caller % 250)) {
     const jar = new Map<string, string>();
     const setCookies: string[] = [];
-    async function call(method: string, path = "", body?: Row, receipt?: string, link?: string) {
+    let linkId: string | null = null;
+    async function call(method: string, path = "", body?: Row, receipt?: string, link: string | null = linkId,
+      overrides: Record<string, string | null> = {}) {
       const headers = new Headers({ "content-type": "application/json", "x-forwarded-for": ip });
       if (receipt) headers.set("x-report-receipt", receipt);
-      if (link) headers.set("x-report-link", link);
+      if (path === "/session") headers.set("origin", "http://localhost");
+      else if (link) headers.set("x-report-link", link);
+      for (const [key, value] of Object.entries(overrides)) {
+        if (value === null) headers.delete(key);
+        else headers.set(key, value);
+      }
       if (jar.size) headers.set("cookie", [...jar].map(([name, value]) => name + "=" + value).join("; "));
       const [pathname] = path.split("?");
       const res = await send(participateRoute, pathname.split("/").filter(Boolean), participate + path, method, headers, body);
+      if (path === "/session" && typeof res.body.linkId === "string") linkId = res.body.linkId;
       for (const cookie of res.headers.getSetCookie()) {
         setCookies.push(cookie);
         const [name, value] = cookie.split(";")[0].split("=");
