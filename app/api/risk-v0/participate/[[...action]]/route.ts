@@ -18,8 +18,8 @@ const windowMs = 60_000;
 function limits(limit: number) {
   return { limit, caller: createRateLimiter({ limit, windowMs }), token: createRateLimiter({ limit, windowMs }) };
 }
-const reads = limits(60);
-const writes = limits(20);
+// Opening the page has its own budget. A crew scanning one code at the start of a shift must not use up the reports.
+const budgets = { read: limits(60), write: limits(20), open: limits(60) };
 
 function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "cache-control": "no-store" } });
@@ -29,10 +29,12 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ action?: string
   if (!riskLedgerEnabled(process.env)) return json({ code: "NOT_FOUND" }, 404);
   const { action = [] } = await ctx.params;
   if (action.length > 1) return json({ code: "NOT_FOUND" }, 404);
-  const write = req.method === "POST" && action[0] !== "mine";
-  const budget = write ? writes : reads;
+  const route = [req.method, ...action].join(" ");
+  const opening = route === "POST session";
+  const kind = opening ? "open" : req.method === "POST" && action[0] !== "mine" ? "write" : "read";
+  const budget = budgets[kind];
   const limited = async (axis: "caller" | "token", identifier?: string) => publicRateLimitResponse(await checkPublicRateLimit({
-    request: req, namespace: `worker-report-${write ? "write" : "read"}-${axis}`, identifier,
+    request: req, namespace: `worker-report-${kind}-${axis}`, identifier,
     limit: budget.limit, windowMs, instanceLimiter: budget[axis], requireDistributedInProduction: true
   }));
   const busy = await limited("caller");
@@ -52,9 +54,7 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ action?: string
   const client = createSupabaseAdminClient();
   if (!client) return json({ code: "UNCONFIGURED" }, 503);
   try {
-    const route = [req.method, ...action].join(" ");
     const reports = workerReports(client);
-    const opening = route === "POST session";
     const link = opening ? await reports.linkOfToken(body.token)
       : await reports.linkOfSession(req.cookies.get(sessionCookie)?.value ?? "");
     // Tabs for two workplaces share one cookie. Each tab names its link so the other renews instead of misdirecting.

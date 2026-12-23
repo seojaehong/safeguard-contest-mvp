@@ -168,20 +168,32 @@ it("rejects malformed session requests without creating a session", async () => 
   expect(f.tables.ra_report_sessions).toEqual([]);
 });
 
-it("keeps the per-link request budget across sessions and devices", async () => {
+it("keeps the per-link report budget across sessions and devices", async () => {
   const link = await f.issue();
   const statuses: number[] = [];
-  // Twenty writes a minute per link. Opening a session is a write, too.
-  for (let i = 0; i < 12; i++) {
+  // Twenty reports a minute per link, whichever device or session sends them.
+  for (let i = 0; i < 22; i++) {
     const phone = f.device("203.0.113." + i);
-    statuses.push((await phone.open(link.token)).status);
+    expect((await phone.open(link.token)).status).toBe(201);
     const site = await phone.call("GET");
-    const taskKey = (site.body.tasks as { key: string }[] | undefined)?.[0].key;
-    statuses.push((await phone.call("POST", "/reports", report(taskKey))).status);
+    statuses.push((await phone.call("POST", "/reports", report((site.body.tasks as { key: string }[])[0].key))).status);
   }
-  expect(statuses.slice(0, 20).every(status => status === 201)).toBe(true);
-  expect(statuses.slice(20)).toEqual([429, 401, 429, 401]);
-  expect(f.tables.ra_worker_reports).toHaveLength(10);
+  expect(statuses).toEqual([...Array<number>(20).fill(201), 429, 429]);
+  expect(f.tables.ra_worker_reports).toHaveLength(20);
+});
+
+it("limits page opens per link on their own, so a crew scanning one code keeps the report budget", async () => {
+  const link = await f.issue();
+  const statuses: number[] = [];
+  for (let i = 0; i < 62; i++) statuses.push((await f.device("203.0.113." + (100 + i)).open(link.token)).status);
+  expect(statuses).toEqual([...Array<number>(60).fill(201), 429, 429]);
+  expect(f.tables.ra_report_sessions).toHaveLength(60);
+  // Sixty opens later the same link still takes reports.
+  const phone = f.device();
+  vi.setSystemTime(new Date("2026-12-23T00:01:01Z"));
+  expect((await phone.open(link.token)).status).toBe(201);
+  const site = await phone.call("GET");
+  expect((await phone.call("POST", "/reports", report((site.body.tasks as { key: string }[])[0].key))).status).toBe(201);
 });
 
 it("keeps the page uncached and unindexed at its token-free address", () => {
