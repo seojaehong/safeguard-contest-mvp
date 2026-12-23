@@ -80,6 +80,12 @@ export const sentryBaseOptions = {
   beforeBreadcrumb: scrubSentryBreadcrumb
 };
 
+// 추적을 끄면 브라우저 오류에 화면 경로 이름(transaction)이 비므로 현재 경로로 채운 뒤 가린다.
+export function scrubBrowserSentryEvent(event: ErrorEvent, pathname = globalThis.location?.pathname): ErrorEvent {
+  if (!event.transaction && pathname) event.transaction = pathname;
+  return scrubSentryEvent(event);
+}
+
 export function initServerSentry(init: typeof import("@sentry/nextjs").init) {
   // Node and Edge fall back to this variable when sampling options are absent.
   // Only hide it during synchronous SDK initialization.

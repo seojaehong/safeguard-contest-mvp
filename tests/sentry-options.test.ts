@@ -4,7 +4,7 @@ import { promisify } from "node:util";
 import { chromium } from "playwright";
 import { build } from "vite";
 import { expect, it } from "vitest";
-import { scrubSentryBreadcrumb, scrubSentryEvent, sentryBaseOptions } from "@/lib/sentry-options";
+import { scrubBrowserSentryEvent, scrubSentryBreadcrumb, scrubSentryEvent, sentryBaseOptions } from "@/lib/sentry-options";
 
 declare const Client: typeof import("@sentry/nextjs");
 
@@ -173,4 +173,13 @@ it("clears encoded participation paths and receipt headers in browser error deta
   });
   expect(JSON.stringify(event)).not.toContain(token);
   expect(JSON.stringify(event)).not.toContain(receipt);
+});
+
+it("fills the browser route name that tracing used to set, without the participation token", () => {
+  const token = "c".repeat(64);
+  expect(scrubBrowserSentryEvent({ type: undefined }, "/tools/risk-ledger").transaction).toBe("/tools/risk-ledger");
+  expect(scrubBrowserSentryEvent({ type: undefined, transaction: "/privacy" }, "/tools/risk-ledger").transaction).toBe("/privacy");
+  const participation = scrubBrowserSentryEvent({ type: undefined }, "/participate/" + token);
+  expect(participation.transaction).toBe("/participate/[redacted]");
+  expect(JSON.stringify(participation)).not.toContain(token);
 });
