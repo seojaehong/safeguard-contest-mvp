@@ -479,7 +479,8 @@ export function RiskFirstTimeFlow({ guest, scope, siteName, api = guestApi, busy
 
       {step === "business" && industries ? <IndustryPicker options={industries} suggested={suggested} disabled={disabled}
         query={bizNo} onQueryChange={value => { setBizNo(value); setFound(null); setLookupNote(null); }}
-        onLookup={guest ? undefined : lookup} workplaceResults={<>{lookupNote && <p className={styles.notice} role="status">{lookupNote}</p>}{workplaceResults}</>}
+        onLookup={guest ? undefined : lookup} workplaceResults={workplaceResults}
+        notice={lookupNote && <p className={styles.notice} role="status">{lookupNote}</p>}
         onPick={pickIndustry} onBack={onExit} /> : null}
       {step === "business" && !industries ? (
         <div>

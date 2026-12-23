@@ -15,9 +15,11 @@ function PickerProgress({ step, onBack, disabled }: { step: 1 | 2; onBack?: () =
   </div>;
 }
 
-export function IndustryPicker({ options, suggested, disabled, query, onQueryChange, onLookup, workplaceResults, onPick, onBack }: {
+export function IndustryPicker({ options, suggested, disabled, query, onQueryChange, onLookup, workplaceResults, notice, onPick, onBack }: {
   options: IndustryOption[]; suggested: IndustryOption[]; disabled: boolean;
   query: string; onQueryChange: (value: string) => void; onLookup?: () => void; workplaceResults: ReactNode;
+  /** 조회 결과 안내(실패·추천 없음) — 검색칸·「사업자번호로 찾기」 바로 밑에 보인다(모바일에서 맨 위 문구가 안 보였다, 261223) */
+  notice?: ReactNode;
   onPick: (option: IndustryOption) => void; onBack?: () => void;
 }) {
   const [limit, setLimit] = useState(6);
@@ -55,6 +57,7 @@ export function IndustryPicker({ options, suggested, disabled, query, onQueryCha
       <p className={f.sub} role="status">사업자번호로 찾으려면 로그인하세요.</p>
       <a href="/login?next=/tools/risk-ledger">로그인</a>
     </>)}
+    {notice}
     {query.trim() && !isBizNo ? <>
       {group("검색 결과", matches.slice(0, limit))}
       {!matches.length && <p className={f.sub} role="status">찾는 업종이 없어요. 짧은 낱말로 다시 찾아보세요.</p>}
