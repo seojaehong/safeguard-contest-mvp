@@ -670,5 +670,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "Claude 로그인 버튼을 검수용 주소(/login?claude=review)에서만 표시 — 일반 로그인 화면 변화 없음. 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-22"
+  },
+  {
+    "sourceIdentity": "ee646e19cbfa97fd90aff55ada41cbc98950319b9e1450ae0f55e840ad49528d",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "원장 화면 저장 줄 세우기·허용 여부 미저장 값 공유·사진 넣기 중복 방지 — 배치 변화 없음. 전체 브라우저 매트릭스는 미갱신",
+    "recordedAt": "2026-12-23"
   }
 ]
