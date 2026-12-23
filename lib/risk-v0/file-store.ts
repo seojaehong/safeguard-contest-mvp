@@ -11,6 +11,8 @@ export interface RiskFileStore {
   signUpload(path: string): Promise<SignedTransfer>;
   /** 내려받기 서명 URL(GET). downloadName 이 있으면 그 이름으로 내려받게 한다. */
   signDownload(path: string, options?: { downloadName?: string; expiresInSeconds?: number }): Promise<SignedTransfer>;
+  /** 객체 하나를 지운다. 어떤 기록도 가리키지 않는 새 객체(같은 내용 재발행으로 버려진 것)에만 쓴다. 없는 객체는 조용히 지나간다. */
+  remove(path: string): Promise<void>;
 }
 
 export type FileScope = { organizationId: string; siteId: string };
@@ -59,6 +61,7 @@ type StorageResult<T> = { data: T | null; error: { message: string } | null };
 export type StorageBucketApi = {
   createSignedUploadUrl(path: string): Promise<StorageResult<{ signedUrl: string; path: string; token: string }>>;
   createSignedUrl(path: string, expiresIn: number, options?: { download?: string | boolean }): Promise<StorageResult<{ signedUrl: string }>>;
+  remove?(paths: string[]): Promise<StorageResult<unknown>>;
 };
 
 /** bucket() 은 매번 supabase.storage.from(<버킷>) 을 돌려준다. 버킷은 비공개(운영 SQL = supabase/storage/ra_files_bucket.sql). */
@@ -84,6 +87,13 @@ export function supabaseRiskFileStore(bucket: () => StorageBucketApi): RiskFileS
         url = signed.href;
       }
       return { url, method: "GET", expiresInSeconds: expires };
+    },
+    async remove(path) {
+      assertStoragePath(path);
+      const api = bucket();
+      if (!api.remove) throw new Error("저장소가 지우기를 지원하지 않는다");
+      const { error } = await api.remove([path]);
+      if (error) throw new Error(`저장소 객체 지우기 실패: ${error.message}`);
     }
   };
 }
@@ -119,6 +129,10 @@ export function memoryRiskFileStore(baseUrl: string, secret = "memory-store-secr
     async signDownload(path, options) {
       assertStoragePath(path);
       return { url: `${baseUrl}/mem/${path}?token=${sign("GET", path)}`, method: "GET", expiresInSeconds: options?.expiresInSeconds ?? DEFAULT_EXPIRES };
+    },
+    async remove(path) {
+      assertStoragePath(path);
+      objects.delete(path);
     }
   };
   return {

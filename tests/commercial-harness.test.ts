@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto";
 
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// The provider clients capture their keys at module load.
+await vi.hoisted(async () => {
+  const { stubOfflineProviders } = await import("./helpers/offline-network");
+  stubOfflineProviders();
+});
 
 import {
   buildDbHarnessAnswer,
@@ -19,6 +25,7 @@ import { attachDbHarnessFallback, buildSafetyReferenceRiskRows, buildSafetyRefer
 import { buildSifEmbeddingBatchManifest, buildSifEmbeddingCorpus, isEmbeddableSifReferenceItem, toSifEmbeddingJsonl } from "@/lib/sif-embedding-corpus";
 import type { SafetyReferenceItem } from "@/lib/safety-reference-catalog";
 import { withNoSupabase } from "@/tests/helpers/kosha-offline-fixture";
+import { OFFICIAL_SAFETY_HOSTS, blockNetwork, stubOfflineProviders, type OfflineNetwork } from "@/tests/helpers/offline-network";
 import {
   buildWorkpackLearningFile,
   buildWorkpackLearningJsonl,
@@ -1244,6 +1251,30 @@ describe("DB harness packet", () => {
 });
 
 describe("runAsk DB harness mode", () => {
+  // runAsk 는 공식 자료 확인·교육과정 조회로 공단·노동부 사이트를 부른다. 실제 접속은 사이트가 느린 날 20초 제한에 걸렸다.
+  // CI 와 같은 조건(Supabase 연결값 없음)으로 고정하고, 외부 접속은 즉시 실패하는 대역으로 바꾼다.
+  let network: OfflineNetwork;
+
+  beforeEach(() => {
+    stubOfflineProviders();
+    vi.stubEnv("SUPABASE_URL", "");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    network = blockNetwork(OFFICIAL_SAFETY_HOSTS);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    // 알려진 공단·노동부 사이트 밖으로 나가려는 호출이 생기면 그 시험이 떨어진다
+    expect(network.unexpected()).toEqual([]);
+  });
+
+  it("keeps public provider credentials out of offline runs", () => {
+    const names = ["DATA_GO_KR_SERVICE_KEY", "PUBLIC_DATA_API_KEY", "KOSHA_ACCIDENT_PROXY_URL", "KOSHA_ACCIDENT_PROXY_TOKEN"];
+    expect(names.filter(name => process.env[name])).toEqual([]);
+  });
+
   it("turns safety reference matches into deterministic risk rows before generic baseline rows", () => {
     const response = buildMockAskResponse(
       "성수동 외벽 도장 작업, 이동식 비계 사용, 오후 강풍 예보",

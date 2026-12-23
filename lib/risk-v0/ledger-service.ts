@@ -346,7 +346,13 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     } catch (error) {
       if (error instanceof LedgerStoreError && error.code === "23505") {
         const existing = await store.findArtifact(scope, row.cycle_id, row.sha256);
-        if (existing) return existing;
+        if (existing) {
+          // 같은 내용 재발행 — 작업자가 방금 올린 새 객체는 어떤 발행 기록도 가리키지 않는다. 지우지 못해도 내려받기는 막지 않는다
+          if (existing.storage_path !== row.storage_path) {
+            await files.remove(row.storage_path).catch((cause) => console.warn("risk duplicate artifact cleanup failed", { message: (cause as Error)?.message }));
+          }
+          return existing;
+        }
       }
       throw storeErrorToService(error);
     }
@@ -1598,7 +1604,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const download = await signExport(artifact.storage_path, baseName, cycle.status === "confirmed" ? "확정" : "초안", "xlsx");
       return {
         review,
-        artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes },
+        artifact: { id: artifact.id, sha256: artifact.sha256, edition: artifact.edition, sizeBytes: artifact.size_bytes },
         download,
         plan: { idColumn: plan.idColumn, counts: plan.counts, conflicts: plan.conflicts },
         intendedCells: writebackIntendedCells(plan),
@@ -1681,7 +1687,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         issued_by: userId
       });
       const download = await signExport(artifact.storage_path, cycle.cycle_label, confirmed ? "확정" : "초안", "xlsx");
-      return { artifact: { id: artifact.id, sha256, edition, sizeBytes: bytes }, download, idsIncluded: false };
+      return { artifact: { id: artifact.id, sha256, edition: artifact.edition, sizeBytes: bytes }, download, idsIncluded: false };
     },
 
     /**
@@ -1743,7 +1749,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       });
       const download = await signExport(artifact.storage_path, cycle.cycle_label, label, "pptx");
       return {
-        artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes, issued_at: artifact.issued_at },
+        artifact: { id: artifact.id, sha256: artifact.sha256, edition: artifact.edition, sizeBytes: artifact.size_bytes, issued_at: artifact.issued_at },
         download,
         slides: made.data.slides,
         overflowEstimates: made.data.overflowEstimates,
@@ -1811,7 +1817,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       });
       const download = await signExport(artifact.storage_path, cycle.cycle_label, `TBM카드_${workDate}`, "pptx");
       return {
-        artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes, issued_at: artifact.issued_at },
+        artifact: { id: artifact.id, sha256: artifact.sha256, edition: artifact.edition, sizeBytes: artifact.size_bytes, issued_at: artifact.issued_at },
         download,
         workDate,
         shownRisks,
@@ -1875,7 +1881,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       });
       const download = await signExport(artifact.storage_path, cycle.cycle_label, educationFileLabel(course, educationDate), "pptx");
       return {
-        artifact: { id: artifact.id, sha256: artifact.sha256, edition, sizeBytes: artifact.size_bytes, issued_at: artifact.issued_at },
+        artifact: { id: artifact.id, sha256: artifact.sha256, edition: artifact.edition, sizeBytes: artifact.size_bytes, issued_at: artifact.issued_at },
         download,
         slides: made.data.slides,
         summary: made.data.summary,
