@@ -8,8 +8,8 @@ import { initServerSentry } from "../../lib/sentry-options.ts";
 
 // Each runtime installs process-wide fetch and OpenTelemetry hooks.
 const sdk = createRequire(import.meta.url)("@sentry/nextjs") as typeof import("@sentry/nextjs");
-const token = "e".repeat(64), receipt = "f".repeat(64);
-const path = "/participate/" + token;
+const token = "pl_" + "e".repeat(64), receipt = "pr_" + "f".repeat(64), digest = "9".repeat(64);
+const path = "/participate", link = path + "#" + token;
 const parent = {
   sentryTrace: "1".repeat(32) + "-" + "2".repeat(16) + "-1",
   baggage: "sentry-transaction=" + encodeURIComponent("GET " + path) + ",sentry-sampled=true"
@@ -57,9 +57,12 @@ try {
     assert.deepEqual(meta, []);
     await visit("/tools/risk-ledger");
     await visit(path);
-    sdk.addBreadcrumb({ category: "navigation", data: { to: path, "x-report-receipt": receipt } });
-    sdk.captureException(new Error("fixture error " + path + "?receipt=" + receipt));
+    sdk.addBreadcrumb({ category: "navigation", data: { to: link, "x-report-receipt": receipt } });
+    sdk.captureException(new Error("fixture error " + link + "?receipt=" + receipt + " checksum " + digest));
   });
+  // The Next.js onRequestError hook reports the path without a request URL.
+  sdk.captureRequestError(new Error("request fixture"), { path: path + "?from=sms", method: "GET", headers: {} },
+    { routerKind: "App Router", routePath: path, routeType: "render" });
   assert.equal(await sdk.flush(5000), true);
 } finally {
   server.close();
@@ -71,9 +74,12 @@ for (const headers of requests) {
   assert.ok(!JSON.stringify(headers).includes(token) && !JSON.stringify(headers).includes(receipt));
 }
 const types = envelopes.flatMap(([, items]) => items.map(([header]) => header.type));
-assert.equal(types.filter(type => type === "event").length, 1);
+assert.equal(types.filter(type => type === "event").length, 2);
 assert.ok(!types.includes("transaction") && !types.includes("span"));
 const sent = JSON.stringify(envelopes);
 assert.match(sent, /fixture error/);
-assert.match(sent, /\/participate\/\[redacted\]/);
+assert.ok(sent.includes("fixture error /participate#[redacted]?receipt=[redacted] checksum " + digest));
 assert.ok(!sent.includes(token) && !sent.includes(receipt));
+const events = envelopes.flatMap(([, items]) => items.flatMap(([header, body]) => header.type === "event" ? [body as import("@sentry/core").Event] : []));
+const requestError = events.find(event => event.exception?.values?.some(value => value.value === "request fixture"));
+assert.equal(requestError?.request?.url, path);

@@ -167,7 +167,7 @@ function LinkedReportForm({ token }: { token: string }) {
       // Keep the same random credential on a retry even if the first reply was lost.
       const attempt = pending.current ??= {
         requestId: crypto.randomUUID(),
-        receipt: Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("")
+        receipt: "pr_" + Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("")
       };
       const ticket = await call<Ticket>("/reports", {
         requestId: attempt.requestId, workerName: input.get("workerName"), taskKey: input.get("taskKey"),

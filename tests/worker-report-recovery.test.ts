@@ -16,7 +16,7 @@ type Row = Record<string, unknown>;
 const owner = randomUUID(), cycleId = randomUUID(), link = randomUUID();
 const scope = { organizationId: randomUUID(), siteId: randomUUID() };
 const tenant = { organization_id: scope.organizationId, site_id: scope.siteId };
-const token = "a".repeat(64), receipt = "b".repeat(64);
+const token = "pl_" + "a".repeat(64), receipt = "pr_" + "b".repeat(64), other = "pr_" + "c".repeat(64);
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const payload = { requestId: randomUUID(), reportKind: "hazard", workerName: "김합성",
   taskKey: hash(link + ":운반"), description: "발판이 깨졌어요" };
@@ -251,7 +251,7 @@ it("treats names containing punctuation literally and filters mismatched receipt
   await expect(f.send({ workerName: "A+B", description: "A+B 점검" })).rejects.toMatchObject({ status: 400 });
   await f.send();
   const reportId = f.rows.ra_worker_reports[0].id;
-  const tickets = [{ reportId, receipt: "c".repeat(64) }, { reportId: randomUUID(), receipt }];
+  const tickets = [{ reportId, receipt: other }, { reportId: randomUUID(), receipt }];
   expect(await f.participate("POST mine", { tickets }, "")).toEqual({ reports: [] });
 });
 
@@ -262,7 +262,7 @@ it("refuses a premature confirmation or a mismatched receipt without any confirm
   await expect(f.confirm()).rejects.toMatchObject({ status: 409 });
   await f.done();
   const body = { reportId: f.rows.ra_worker_reports[0].id, response: "confirmed" };
-  await expect(f.participate("POST responses", body, "c".repeat(64))).rejects.toMatchObject({ status: 404 });
+  await expect(f.participate("POST responses", body, other)).rejects.toMatchObject({ status: 404 });
   expect(f.rows.ra_worker_report_events.map(e => e.event_kind)).not.toContain("worker_confirmed");
   expect(f.rows.ra_participation).toHaveLength(1);
 });

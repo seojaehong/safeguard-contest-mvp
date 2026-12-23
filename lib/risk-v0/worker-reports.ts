@@ -24,7 +24,10 @@ type ReportEvent = {
 };
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu;
 const sessionMs = 3600_000;
-const secret = () => randomBytes(32).toString("hex");
+// pl_ link token, pr_ receipt, ps_ session. Error reports redact exactly these shapes (lib/sentry-options.ts).
+type Credential = "pl" | "pr" | "ps";
+const secret = (kind: Credential) => kind + "_" + randomBytes(32).toString("hex");
+const isCredential = (kind: Credential, value: string) => new RegExp("^" + kind + "_[a-f0-9]{64}$", "u").test(value);
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const now = () => new Date().toISOString();
 const tenantOf = (s: Scope) => ({ organization_id: s.organizationId, site_id: s.siteId });
@@ -120,7 +123,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
   }
 
   async function mine(link: Link, reportId: unknown, receipt: string) {
-    if (!/^[a-f0-9]{64}$/u.test(receipt)) missing();
+    if (!isCredential("pr", receipt)) missing();
     const { data, error } = await db.from("ra_worker_reports").select("*")
       .match(tenantOf(scopeOf(link))).eq("link_id", link.id).eq("id", idOf(reportId))
       .eq("receipt_hash", hash(receipt)).maybeSingle<Report>();
@@ -133,7 +136,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
     const credentials = new Map<string, string>();
     for (const ticket of input) {
       if (typeof ticket?.reportId === "string" && uuid.test(ticket.reportId)
-        && typeof ticket.receipt === "string" && /^[a-f0-9]{64}$/u.test(ticket.receipt)) {
+        && typeof ticket.receipt === "string" && isCredential("pr", ticket.receipt)) {
         credentials.set(ticket.reportId, hash(ticket.receipt));
       }
     }
@@ -165,8 +168,8 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
     const requestId = idOf(body.requestId);
     if (body.reportKind !== "hazard" || "siteId" in body || "organizationId" in body || "cycleId" in body) invalid();
     if (!/[\p{L}\p{N}]/u.test(workerName)) invalid("이름을 확인해 주세요.");
-    if (credential && !/^[a-f0-9]{64}$/u.test(credential)) invalid();
-    const receipt = credential || secret();
+    if (credential && !isCredential("pr", credential)) invalid();
+    const receipt = credential || secret("pr");
     const tenant = tenantOf(scopeOf(link));
     const existing = await db.from("ra_worker_reports").select("id,receipt_hash,status,worker_name,task_key,description,created_at")
       .match(tenant).eq("link_id", link.id).eq("request_id", requestId).maybeSingle();
@@ -312,7 +315,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       if (route === "POST report-links") {
         const denied = await requireProcessingAgreement(client, scope.organizationId, "issue-report-link");
         if (denied) throw new LedgerServiceError(denied.status, "processing_agreement_required", "회사 설정에서 개인정보 처리 위탁에 동의해 주세요.");
-        const token = secret();
+        const token = secret("pl");
         const linkId = randomUUID();
         const expiresAt = new Date(Date.now() + 30 * 86400000).toISOString();
         check((await db.from("ra_report_links").insert({
@@ -349,7 +352,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
     /** The link a participation token opens. The token only ever arrives in a request body. */
     async linkOfToken(token: unknown) {
       if (typeof token !== "string" || !token) invalid();
-      if (!/^[a-f0-9]{64}$/u.test(token)) missing();
+      if (!isCredential("pl", token)) missing();
       const { data, error } = await links().eq("token_hash", hash(token)).maybeSingle<Link>();
       check(error);
       return usable(data);
@@ -357,7 +360,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
 
     /** The link behind a session cookie. Revoking or expiring the link ends all of its sessions. */
     async linkOfSession(session: string) {
-      if (!/^[a-f0-9]{64}$/u.test(session)) sessionRequired();
+      if (!isCredential("ps", session)) sessionRequired();
       const found = await db.from("ra_report_sessions").select("organization_id,site_id,link_id,expires_at")
         .eq("session_hash", hash(session)).maybeSingle<Tenant & { link_id: string; expires_at: string }>();
       check(found.error);
@@ -369,7 +372,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
     },
 
     async openSession(link: Link) {
-      const session = secret();
+      const session = secret("ps");
       const tenant = tenantOf(scopeOf(link));
       const expiresAt = new Date(Math.min(Date.now() + sessionMs, Date.parse(link.expires_at))).toISOString();
       check((await db.from("ra_report_sessions").delete().match(tenant).eq("link_id", link.id).lt("expires_at", now())).error);
@@ -390,7 +393,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       if (route === "POST reports") return submit(link, body, receipt);
       if (route === "POST mine") return history(link, body.tickets);
       if (route === "GET mine") return { reports: [publicView(await mine(link, body.reportId, receipt))] };
-      if (route !== "POST responses" || !/^[a-f0-9]{64}$/u.test(receipt)) missing();
+      if (route !== "POST responses" || !isCredential("pr", receipt)) missing();
       if (body.response !== "confirmed") invalid();
       const reportId = idOf(body.reportId).toLowerCase();
       const { data, error } = await db.rpc("ra_confirm_worker_report", {

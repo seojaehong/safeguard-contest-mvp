@@ -42,8 +42,9 @@ it("exchanges the link token in a request body for a short HttpOnly session cook
   const [pair, ...attributes] = phone.setCookies[0].split(/;\s*/u);
   const [name, value] = pair.split("=");
   expect(name).toBe(cookie);
-  expect(value).toMatch(/^\S{32,}$/u);
-  expect(value).not.toContain(link.token);
+  // Each credential carries its kind, so error reports can redact exactly these values.
+  expect(link.token).toMatch(/^pl_[a-f0-9]{64}$/u);
+  expect(value).toMatch(/^ps_[a-f0-9]{64}$/u);
   const flags = attributes.map(a => a.toLowerCase());
   expect(flags).toEqual(expect.arrayContaining(["httponly", "secure", "samesite=strict", "path=/api/risk-v0/participate"]));
   const maxAge = Number(flags.find(a => a.startsWith("max-age="))?.slice(8));
@@ -142,6 +143,19 @@ it("makes a tab renew its session after another tab opened a different link", as
   expect((await phone.call("GET", "", undefined, undefined, two.id)).status).toBe(200);
   expect((await phone.open(one.token)).body).toMatchObject({ linkId: one.id });
   expect((await phone.call("GET", "", undefined, undefined, one.id)).status).toBe(200);
+});
+
+it("issues and accepts receipts only in the credential format", async () => {
+  const { phone, taskKey } = await opened();
+  const sent = await phone.call("POST", "/reports", report(taskKey));
+  expect(sent.status).toBe(201);
+  expect(sent.body.receipt).toMatch(/^pr_[a-f0-9]{64}$/u);
+  const own = "pr_" + "b".repeat(64);
+  expect((await phone.call("POST", "/reports", report(taskKey), own)).body).toMatchObject({ receipt: own });
+  expect((await phone.call("POST", "/reports", report(taskKey), "b".repeat(64))).status).toBe(400);
+  const mine = (receipt: string) => phone.call("GET", "/mine?reportId=" + sent.body.reportId, undefined, receipt);
+  expect((await mine(String(sent.body.receipt))).status).toBe(200);
+  expect((await mine(String(sent.body.receipt).slice(3))).status).toBe(404);
 });
 
 it("rejects malformed session requests without creating a session", async () => {
