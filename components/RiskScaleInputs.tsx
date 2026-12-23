@@ -435,25 +435,31 @@ export function ControlStageInput({ source, value, onStage, onProposal }: {
   </>;
 }
 
-export function AcceptanceInput({ label, value, condition, readOnly, disabled, onSave }: {
+/** 저장 전 허용 여부 입력 — 「조건부 허용」을 고르는 중인지와 적던 조건 */
+export type AcceptanceDraft = { editing: boolean; condition: string };
+
+// onDraft 를 주면 미저장 값을 부모가 맡는다 — 같은 행을 그리는 다른 입력(휴대폰 카드·표)과 나눠 쓰려는 것
+export function AcceptanceInput({ label, value, condition, readOnly, disabled, onSave, draft, onDraft }: {
   label: string; value: RiskV0Acceptable; condition: string; readOnly: boolean; disabled: boolean;
   onSave: (value: RiskV0Acceptable, condition: string) => void;
+  draft?: AcceptanceDraft; onDraft?: (draft: AcceptanceDraft) => void;
 }) {
-  const [editingCondition, setEditingCondition] = useState(value === "conditional");
-  const [draft, setDraft] = useState(condition);
+  const [own, setOwn] = useState<AcceptanceDraft>({ editing: value === "conditional", condition });
+  const state = onDraft ? draft ?? { editing: value === "conditional", condition } : own;
+  const change = onDraft ?? setOwn;
   if (readOnly) return <>{acceptableLabel(value)}{value === "conditional" && <p>{condition || "조건 미기재"}</p>}</>;
   return <>
-    <select aria-label={label} value={editingCondition ? "conditional" : value} disabled={disabled}
+    <select aria-label={label} value={state.editing ? "conditional" : value} disabled={disabled}
       onChange={(event) => {
         const next = event.target.value as RiskV0Acceptable;
-        setEditingCondition(next === "conditional");
+        change({ ...state, editing: next === "conditional" });
         if (next !== "conditional") onSave(next, "");
       }}>
       {ACCEPTABLE_OPTIONS.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
     </select>
-    {(editingCondition || value === "conditional") && <>
-      <label className={styles.field}><span>허용 조건</span><input value={draft} onChange={(event) => setDraft(event.target.value)} disabled={disabled} /></label>
-      <button type="button" disabled={disabled || !draft.trim()} onClick={() => onSave("conditional", draft.trim())}>조건 저장</button>
+    {(state.editing || value === "conditional") && <>
+      <label className={styles.field}><span>허용 조건</span><input value={state.condition} onChange={(event) => change({ ...state, condition: event.target.value })} disabled={disabled} /></label>
+      <button type="button" disabled={disabled || !state.condition.trim()} onClick={() => onSave("conditional", state.condition.trim())}>조건 저장</button>
     </>}
   </>;
 }
