@@ -17,3 +17,15 @@ it("keeps participation sessions hashed, tied to an open link and closed to brow
   expect(sql).not.toMatch(/create policy[^;]*ra_report_sessions/u);
   expect(sql).not.toMatch(/grant[^;]*\bto\b[^;]*\b(?:anon|authenticated|public)\b/u);
 });
+
+it("stores an anonymous report without a name and a named report with one", () => {
+  const change = /alter table public\.ra_worker_reports([^;]*);/u.exec(sql)?.[1] ?? "";
+  expect(change).toContain("add column anonymous boolean not null default false");
+  expect(change).toContain("alter column worker_name drop not null");
+  expect(change).toContain("drop constraint ra_worker_reports_worker_name_check");
+  expect(change.replace(/\s+/gu, " ")).toContain("add constraint ra_worker_reports_worker_name_check check ( case when anonymous then worker_name is null "
+    + "else worker_name is not null and length(btrim(worker_name)) between 1 and 50 end)");
+  // Migration 029 belongs to the first slice and its confirmation function is not redefined here.
+  expect(sql).not.toMatch(/create (?:or replace )?function/u);
+  expect(sql).not.toMatch(/grant[^;]*ra_worker_reports/u);
+});

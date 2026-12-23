@@ -390,11 +390,12 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
           .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)
           .eq("cycle_id", cycleId).not("participation_id", "is", null).order("id"));
       if (!events.length) return new Map();
-      const reports = await pages<{ id: string; worker_name: string }>("참여자 조회",
-        client.from("ra_worker_reports").select("id,worker_name")
+      const reports = await pages<{ id: string; worker_name: string | null; anonymous: boolean }>("참여자 조회",
+        client.from("ra_worker_reports").select("id,worker_name,anonymous")
           .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)
           .eq("cycle_id", cycleId).order("id"));
-      const byReport = new Map(reports.map(r => [r.id, r.worker_name]));
+      // The record keeps a name-hidden report apart from a named one.
+      const byReport = new Map(reports.map(r => [r.id, r.anonymous ? "익명 참여" : r.worker_name]));
       const names = new Map<string, string>();
       for (const event of events) {
         const name = byReport.get(event.report_id);

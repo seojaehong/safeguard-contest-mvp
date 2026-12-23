@@ -101,6 +101,23 @@ it("does not refresh a previous cycle after a delayed acceptance reply", async (
   await page.close();
 }, 90_000);
 
+it("shows an anonymous report without a name in the inbox", async () => {
+  const page = await browser.newPage();
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await manager(p);
+    await p.route("**/ledger/worker-reports**", r => r.fulfill({ json: { reports: [
+      { ...report, createdAt: "2026-12-12T01:00:00Z" },
+      { ...report, id: "hidden", description: "난간 흔들림", workerName: null, anonymous: true, createdAt: "2026-12-12T02:00:00Z" }
+    ] } }));
+  } });
+  await page.locator("summary:visible").filter({ hasText: "받은 위험" }).first().click();
+  const block = (text: string) => page.locator("article").filter({ hasText: text });
+  await block("난간 흔들림").getByText(/^익명 제보 · /u).waitFor();
+  expect(await block("난간 흔들림").getByText(/제보자|null/u).count()).toBe(0);
+  expect(await block("발판 깨짐").getByText(/^제보자 합성 · /u).count()).toBe(1);
+  await page.close();
+}, 90_000);
+
 it("keeps a completed action when an older list reply arrives late", async () => {
   const page = await browser.newPage();
   const accepted = { ...report, status: "accepted", cycleId: scope.cycleId, acceptedAt: "2026-12-12T01:00:00Z", measure: "교체", dueOn: "2026-12-26" };
@@ -144,7 +161,7 @@ it("keeps a completed action when an older list reply arrives late", async () =>
 
 const shell = '<!doctype html><html lang="ko"><meta charset="utf-8"><body><div id="root"></div><script>window.process={env:{},browser:true}</script><script src="/bundle.js"></script></body></html>';
 
-async function formBundle() {
+async function formAssets() {
   const result = await build({
     configFile: false, envDir: false, publicDir: false, logLevel: "error",
     resolve: { alias: { "@": resolve(".") } }, oxc: { jsx: { runtime: "automatic", development: false } },
@@ -153,8 +170,10 @@ async function formBundle() {
   });
   const bundle = Array.isArray(result) ? result[0] : result;
   if (!("output" in bundle)) throw new Error("No form bundle");
-  return bundle.output.find(x => x.type === "chunk")!.code;
+  const css = bundle.output.find(x => x.type === "asset" && x.fileName.endsWith(".css"));
+  return { js: bundle.output.find(x => x.type === "chunk")!.code, css: css?.type === "asset" ? String(css.source) : "" };
 }
+const formBundle = async () => (await formAssets()).js;
 
 it("merges receipts across tabs and delayed partial history, batches requests and surfaces changed retries", async () => {
   const js = await formBundle();
@@ -201,12 +220,12 @@ it("merges receipts across tabs and delayed partial history, batches requests an
     return r.fulfill({ json: { siteName: "합성", tasks: [{ key: "t", label: "작업" }] } });
   });
   await first.goto(base + "/#" + token);
-  await first.getByLabel("이름").waitFor({ timeout: 7500 });
+  await first.getByLabel("이름", { exact: true }).waitFor({ timeout: 7500 });
   await first.evaluate(list => localStorage.setItem("safeclaw:report:link-1", JSON.stringify(list)), history);
   await first.reload();
   await second.goto(base + "/#" + token);
   const send = async (p: Page, text: string) => {
-    await p.getByLabel("이름").fill("합성");
+    await p.getByLabel("이름", { exact: true }).fill("합성");
     await p.getByRole("combobox", { name: /작업/ }).selectOption("t");
     await p.getByLabel("어떤 위험").fill(text);
     await button(p, "보내기").click();
@@ -247,7 +266,7 @@ it("merges receipts across tabs and delayed partial history, batches requests an
     : r.fulfill({ contentType: "text/html", body: '<!doctype html><html lang="ko"><meta charset="utf-8"><body><div id="root"></div><script>window.process={env:{},browser:true}</script><script src="/bundle.js"></script></body></html>' }));
   await empty.goto(base);
   await empty.getByRole("alert").filter({ hasText: "참여 링크" }).waitFor();
-  expect(await empty.getByLabel("이름").count()).toBe(0);
+  expect(await empty.getByLabel("이름", { exact: true }).count()).toBe(0);
   await empty.close();
 }, 120_000);
 
@@ -301,7 +320,7 @@ it("shows the server's current status when a lost submission is sent again", asy
     return r.fulfill({ json: { siteName: "합성", tasks: [{ key: "t", label: "작업" }] } });
   });
   await page.goto("http://127.0.0.1/#fixture");
-  await page.getByLabel("이름").fill("합성");
+  await page.getByLabel("이름", { exact: true }).fill("합성");
   await page.getByRole("combobox", { name: /작업/ }).selectOption("t");
   await page.getByLabel("어떤 위험").fill("발판 깨짐");
   await button(page, "보내기").click();
@@ -312,5 +331,55 @@ it("shows the server's current status when a lost submission is sent again", asy
   expect(await page.getByText(/발판 깨짐/u).count()).toBe(1);
   expect(await page.getByText("접수했어요").count()).toBe(0);
   expect(await page.getByRole("button", { name: "확인했어요" }).count()).toBe(1);
+  await page.close();
+}, 90_000);
+
+it("sends no name when the worker chooses to hide it", async () => {
+  const { js, css } = await formAssets();
+  expect(css).toContain("min-height");
+  const page = await browser.newPage();
+  const bodies: Record<string, unknown>[] = [];
+  await page.route("**/*", async r => {
+    const path = new URL(r.request().url()).pathname;
+    if (path === "/") return r.fulfill({ contentType: "text/html", body: shell.replace("<body>", "<body><style>" + css + "</style>") });
+    if (path === "/bundle.js") return r.fulfill({ contentType: "text/javascript", body: js });
+    if (path.endsWith("/session")) return r.fulfill({ status: 201, json: { linkId: "link-3" } });
+    if (path.endsWith("/reports")) {
+      bodies.push(r.request().postDataJSON());
+      return r.fulfill({ status: 201, json: { reportId: randomUUID(), receipt: r.request().headers()["x-report-receipt"], status: "received" } });
+    }
+    return r.fulfill({ json: { siteName: "합성", tasks: [{ key: "t", label: "작업" }] } });
+  });
+  await page.goto("http://127.0.0.1/#fixture");
+  const name = page.getByLabel("이름", { exact: true });
+  const hide = page.getByRole("checkbox", { name: "이름 숨기고 보내기" });
+  await name.fill("합성");
+  expect(await hide.isChecked()).toBe(false);
+  await page.getByText("이름은 회사의 위험성평가 기록에 남습니다.").waitFor();
+  await hide.check();
+  expect(await name.count()).toBe(0);
+  await page.getByText("이름 없이 보냅니다. 회사 기록에는 익명 참여로 남습니다.").waitFor();
+  // The row is a full touch target, not only the box.
+  const row = await page.locator("label").filter({ hasText: "이름 숨기고 보내기" }).boundingBox();
+  expect(row!.height).toBeGreaterThanOrEqual(48);
+  await page.getByRole("combobox", { name: /작업/ }).selectOption("t");
+  await page.getByLabel("어떤 위험").fill("발판 깨짐");
+  await button(page, "보내기").click();
+  await page.getByText("접수했어요").waitFor();
+  expect(bodies[0]).toMatchObject({ anonymous: true, taskKey: "t", description: "발판 깨짐" });
+  expect(bodies[0]).not.toHaveProperty("workerName");
+  expect(JSON.stringify(bodies[0])).not.toContain("합성");
+  // With the box cleared the name is required again and sent as before.
+  await hide.uncheck();
+  await page.getByRole("combobox", { name: /작업/ }).selectOption("t");
+  await page.getByLabel("어떤 위험").fill("난간 흔들림");
+  await button(page, "보내기").click();
+  expect(await name.evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
+  expect(bodies).toHaveLength(1);
+  await name.fill("합성");
+  await button(page, "보내기").click();
+  await expect.poll(() => bodies.length).toBe(2);
+  expect(bodies[1]).toMatchObject({ workerName: "합성" });
+  expect(bodies[1].anonymous).not.toBe(true);
   await page.close();
 }, 90_000);

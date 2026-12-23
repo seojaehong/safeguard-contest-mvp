@@ -24,4 +24,13 @@ alter table public.ra_report_sessions enable row level security;
 revoke all on public.ra_report_sessions from public, anon, authenticated;
 grant select, insert, delete on public.ra_report_sessions to service_role;
 
+-- A worker may hide the name. Such a report stores no name at all.
+alter table public.ra_worker_reports
+  add column anonymous boolean not null default false,
+  alter column worker_name drop not null,
+  drop constraint ra_worker_reports_worker_name_check,
+  add constraint ra_worker_reports_worker_name_check check (
+    case when anonymous then worker_name is null
+    else worker_name is not null and length(btrim(worker_name)) between 1 and 50 end);
+
 commit;

@@ -12,7 +12,7 @@ type Link = Tenant & { id: string; revoked_at: string | null; expires_at: string
 export type ReportLink = Link;
 type Status = "received" | "accepted" | "dismissed" | "action_done" | "worker_confirmed" | "still_dangerous";
 type Report = Tenant & {
-  id: string; link_id: string; worker_name: string; task_label: string; task_key: string;
+  id: string; link_id: string; worker_name: string | null; anonymous: boolean; task_label: string; task_key: string;
   description: string; status: Status; created_at: string; cycle_id: string | null;
   measure: string | null; due_on: string | null; public_result: string | null;
   accepted_at: string | null; action_done_at: string | null; worker_confirmed_at: string | null;
@@ -74,11 +74,12 @@ function reporterPattern(name: string) {
   return new RegExp("(?<![\\p{L}\\p{N}])" + spelling + "(?=" + after + "(?![\\p{L}\\p{N}]))", "giu");
 }
 
-function mentionsReporter(text: string, name: string) {
-  return reporterPattern(name).test(text.normalize("NFKC"));
+// An anonymous report has no name to look for.
+function mentionsReporter(text: string, name: string | null): name is string {
+  return name !== null && reporterPattern(name).test(text.normalize("NFKC"));
 }
 
-function withoutReporter(text: string, name: string) {
+function withoutReporter(text: string, name: string | null) {
   if (!mentionsReporter(text, name)) return text;
   return text.normalize("NFKC").replace(reporterPattern(name), "작업자");
 }
@@ -93,7 +94,7 @@ function publicView(row: Report) {
   };
 }
 function managerView(row: Report) {
-  return { ...publicView(row), description: row.description, workerName: row.worker_name, cycleId: row.cycle_id };
+  return { ...publicView(row), description: row.description, workerName: row.worker_name, anonymous: row.anonymous, cycleId: row.cycle_id };
 }
 
 export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
@@ -163,21 +164,24 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
   }
 
   async function submit(link: Link, body: Body, credential: string) {
-    const workerName = required(body.workerName, 50);
+    const anonymous = body.anonymous ?? false;
+    if (typeof anonymous !== "boolean" || (anonymous && body.workerName != null)) invalid();
+    // A hidden name is neither read nor stored.
+    const workerName = anonymous ? null : required(body.workerName, 50);
     const description = required(body.description, 500);
     const requestId = idOf(body.requestId);
     if (body.reportKind !== "hazard" || "siteId" in body || "organizationId" in body || "cycleId" in body) invalid();
-    if (!/[\p{L}\p{N}]/u.test(workerName)) invalid("이름을 확인해 주세요.");
+    if (workerName !== null && !/[\p{L}\p{N}]/u.test(workerName)) invalid("이름을 확인해 주세요.");
     if (credential && !isCredential("pr", credential)) invalid();
     const receipt = credential || secret("pr");
     const tenant = tenantOf(scopeOf(link));
-    const existing = await db.from("ra_worker_reports").select("id,receipt_hash,status,worker_name,task_key,description,created_at")
+    const existing = await db.from("ra_worker_reports").select("id,receipt_hash,status,worker_name,anonymous,task_key,description,created_at")
       .match(tenant).eq("link_id", link.id).eq("request_id", requestId).maybeSingle();
     check(existing.error);
     if (existing.data) {
       if (!credential || existing.data.receipt_hash !== hash(receipt)) conflict();
       await recordReceipt(tenant, existing.data.id, existing.data.created_at, true);
-      if (existing.data.worker_name !== workerName || existing.data.task_key !== body.taskKey
+      if (existing.data.worker_name !== workerName || existing.data.anonymous !== anonymous || existing.data.task_key !== body.taskKey
         || existing.data.description !== description) {
         throw new LedgerServiceError(409, "REPORT_CONTENT_CHANGED", "이전에 보낸 내용이 이미 접수됐어요. 변경한 내용은 접수되지 않았어요. 새 제보로 보내려면 다시 보내기를 눌러 주세요.", {
           reportId: existing.data.id
@@ -192,7 +196,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
     const created = now();
     const { error } = await db.from("ra_worker_reports").insert({
       ...tenant, id, link_id: link.id, request_id: requestId, receipt_hash: hash(receipt),
-      worker_name: workerName, task_key: task.key, task_label: task.label, report_kind: "hazard",
+      worker_name: workerName, anonymous, task_key: task.key, task_label: task.label, report_kind: "hazard",
       description, status: "received", created_at: created
     });
     check(error);

@@ -85,6 +85,7 @@ function LinkedReportForm({ token }: { token: string }) {
   const [reload, setReload] = useState(0);
   const tickets = useRef(new Map<string, Ticket>());
   const [partial, setPartial] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const pending = useRef<{ requestId: string; receipt: string } | null>(null);
 
   function open(renew = false) {
@@ -170,7 +171,7 @@ function LinkedReportForm({ token }: { token: string }) {
         receipt: "pr_" + Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("")
       };
       const ticket = await call<Ticket>("/reports", {
-        requestId: attempt.requestId, workerName: input.get("workerName"), taskKey: input.get("taskKey"),
+        requestId: attempt.requestId, ...(hidden ? { anonymous: true } : { workerName: input.get("workerName") }), taskKey: input.get("taskKey"),
         reportKind: "hazard", description: input.get("description")
       }, attempt.receipt);
       remember({ reportId: ticket.reportId, receipt: ticket.receipt });
@@ -229,8 +230,11 @@ function LinkedReportForm({ token }: { token: string }) {
       <button className={styles.refresh} disabled={busy} onClick={() => setReload(n => n + 1)}>결과 새로고침</button>
     </section>}
     {site && (site.tasks.length ? <form onSubmit={send} autoComplete="off">
-      <label>이름<input name="workerName" required maxLength={50} placeholder="본인 이름" /></label>
-      <p>이름은 회사의 위험성평가 기록에 남습니다.</p>
+      {!hidden && <label>이름<input name="workerName" required maxLength={50} placeholder="본인 이름" /></label>}
+      <label className={styles.check}>
+        <input type="checkbox" checked={hidden} onChange={e => setHidden(e.currentTarget.checked)} />이름 숨기고 보내기
+      </label>
+      <p>{hidden ? "이름 없이 보냅니다. 회사 기록에는 익명 참여로 남습니다." : "이름은 회사의 위험성평가 기록에 남습니다."}</p>
       <label>작업<select name="taskKey" required defaultValue="">
         <option value="" disabled>하는 일을 골라 주세요</option>
         {site.tasks.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}

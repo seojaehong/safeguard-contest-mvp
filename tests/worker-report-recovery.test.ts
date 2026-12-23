@@ -213,6 +213,19 @@ it("returns authorized tickets when one ticket in a batch has expired", async ()
   expect(JSON.stringify(data)).not.toContain(receipt);
 });
 
+it("lists an anonymous report in the workbook's participation records as an anonymous participant", async () => {
+  const f = fixture();
+  await f.send({ workerName: undefined, anonymous: true });
+  await f.accept();
+  await f.done();
+  await f.confirm();
+  expect(f.rows.ra_worker_reports[0]).toMatchObject({ anonymous: true, worker_name: null, status: "worker_confirmed" });
+  expect(await f.workbookRows()).toEqual([
+    expect.objectContaining({ step: "유해ㆍ위험 요인 파악", participants: "1명 · 작업자 · 익명 참여" }),
+    expect.objectContaining({ step: expect.stringContaining("이행 후"), participants: "1명 · 작업자 · 익명 참여" })
+  ]);
+});
+
 it("accepts a short name that reads as an ordinary word and rejects it with a title", async () => {
   const f = fixture();
   for (const description of ["하나 씨가 직접 확인", "하나님이 발견", "하 나 씨 발견", "하나씨입니다"]) {

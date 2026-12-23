@@ -23,6 +23,13 @@ const unique: Record<string, string[][]> = {
   ra_worker_reports: [["id"], ["link_id", "request_id"], ["receipt_hash"]],
   ra_worker_report_events: [["id"], ["report_id", "event_kind"]]
 };
+// Mirrors the name and kind checks of migration 030.
+function validReport(row: Row) {
+  const name = row.worker_name ?? null;
+  const named = typeof name === "string" && name.trim().length >= 1 && name.trim().length <= 50;
+  return (row.anonymous === true ? name === null : row.anonymous === false && named)
+    && ["hazard", "near_miss", "suggestion"].includes(String(row.report_kind));
+}
 let caller = 0;
 
 function matches(row: Row, column: string, filter: string) {
@@ -94,6 +101,7 @@ export function workerReportHttp() {
         const taken = (unique[table] ?? [["id"]]).some(keys => rows.some(old => keys.every(k => old[k] === row[k])));
         if (taken && prefer.includes("resolution=ignore-duplicates")) continue;
         if (taken) return Response.json({ code: "23505" }, { status: 409 });
+        if (table === "ra_worker_reports" && !validReport(row)) return Response.json({ code: "23514" }, { status: 400 });
         if ((table === "ra_worker_reports" || table === "ra_report_sessions") && !openLink(row)) {
           return Response.json({ code: "RA006" }, { status: 400 });
         }
