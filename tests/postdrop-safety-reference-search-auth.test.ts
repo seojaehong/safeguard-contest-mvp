@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import receipt from "@/evaluation/sif-embedding-gate/runtime-vector-verification.json";
+import * as admin from "@/lib/supabase-admin";
 import { GET } from "@/app/api/safety-reference/search/route";
 import {
   resetSafetyReferenceCacheForTests,
@@ -14,7 +15,7 @@ const GUEST_TOKEN = "synthetic-guest-session-token";
 
 type Calls = { embedding: number; vectorRpc: number; auth: number; catalog: number };
 
-function stubNetwork(): Calls {
+function stubNetwork(onAuth?: (signal: AbortSignal | null) => void): Calls {
   const calls: Calls = { embedding: 0, vectorRpc: 0, auth: 0, catalog: 0 };
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
@@ -27,6 +28,7 @@ function stubNetwork(): Calls {
     if (url.hostname !== "catalog.invalid") throw new Error(`예상 밖 외부 호출: ${url.hostname}`);
     if (url.pathname === "/auth/v1/user") {
       calls.auth++;
+      onAuth?.(init?.signal ?? (input instanceof Request ? input.signal : null));
       const token = (headers.get("authorization") ?? "").replace(/^Bearer /u, "");
       if (token !== MEMBER_TOKEN && token !== GUEST_TOKEN) return Response.json({ code: 401, msg: "invalid JWT" }, { status: 401 });
       return Response.json({
@@ -46,11 +48,17 @@ function stubNetwork(): Calls {
   return calls;
 }
 
+function errorLogs() {
+  return JSON.stringify(vi.mocked(console.error).mock.calls, (_key, value: unknown) =>
+    value instanceof Error ? value.message : value);
+}
+
 let ip = 0;
-function search(query: string, token?: string) {
+function search(query: string, token?: string, options: { scheme?: string; filter?: string; signal?: AbortSignal } = {}) {
   ip += 1;
-  return GET(new NextRequest(`https://safeclaw.test/api/safety-reference/search?q=${encodeURIComponent(query)}`, {
-    headers: { "x-forwarded-for": `198.51.100.${ip}`, ...(token ? { authorization: `Bearer ${token}` } : {}) },
+  return GET(new NextRequest(`https://safeclaw.test/api/safety-reference/search?q=${encodeURIComponent(query)}${options.filter ?? ""}`, {
+    signal: options.signal,
+    headers: { "x-forwarded-for": `198.51.100.${ip}`, ...(token ? { authorization: `${options.scheme ?? "Bearer"} ${token}` } : {}) },
   }));
 }
 
@@ -81,6 +89,55 @@ afterEach(() => {
 });
 
 describe("안전 지식 검색 — 임베딩 호출은 로그인한 요청만", () => {
+  it("회원 확인 예외는 토큰 없이 기록하고 글자 검색으로 답한다", async () => {
+    const calls = stubNetwork();
+    vi.spyOn(admin, "getWorkspaceUser").mockRejectedValueOnce(new Error("failure " + MEMBER_TOKEN));
+    const response = await search("합성 인증 장애", MEMBER_TOKEN);
+    expect(response.status).toBe(200);
+    expect(calls.catalog).toBeGreaterThan(0);
+    expect(calls.embedding).toBe(0);
+    expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/safety.reference.*auth/i));
+    expect(errorLogs()).not.toContain(MEMBER_TOKEN);
+  });
+
+  it("인증 fetch 예외에 토큰이 포함돼도 로그에 남지 않는다", async () => {
+    const calls = stubNetwork(() => { throw new Error("failure " + MEMBER_TOKEN); });
+    const response = await search("합성 통신 장애", MEMBER_TOKEN);
+    expect(response.status).toBe(200);
+    expect(calls.catalog).toBeGreaterThan(0);
+    expect(calls.embedding).toBe(0);
+    expect(console.error).toHaveBeenCalled();
+    expect(errorLogs()).not.toContain(MEMBER_TOKEN);
+  });
+
+  it.each(["bearer", "bEaReR"])("인증 방식 %s도 회원을 확인한다", async scheme => {
+    const calls = stubNetwork();
+    await search("합성 표기 확인", MEMBER_TOKEN, { scheme });
+    expect(calls).toMatchObject({ auth: 1, embedding: 1 });
+  });
+
+  it.each([["   ", ""], ["용접", "&sourceId=fixture"], ["도장", "&riskTag=fixture"]])(
+    "글자 검색만 하는 요청은 회원 확인을 거치지 않는다 (%s %s)", async (query, filter) => {
+      const calls = stubNetwork();
+      const response = await search(query, MEMBER_TOKEN, { filter });
+      expect(response.status).toBe(200);
+      expect(calls).toMatchObject({ auth: 0, embedding: 0, vectorRpc: 0 });
+      expect(calls.catalog).toBeGreaterThan(0);
+    }
+  );
+
+  it("요청을 취소하면 회원 확인에 쓰인 fetch도 취소하고 검색을 시작하지 않는다", async () => {
+    const controller = new AbortController();
+    const signals: (AbortSignal | null)[] = [];
+    const calls = stubNetwork(signal => {
+      signals.push(signal);
+      controller.abort(new Error("cancelled fixture"));
+    });
+    await expect(search("합성 인증 중단", MEMBER_TOKEN, { signal: controller.signal })).rejects.toThrow("cancelled fixture");
+    expect(signals.map(signal => signal?.aborted)).toEqual([true]);
+    expect(calls).toMatchObject({ auth: 1, embedding: 0, catalog: 0 });
+  });
+
   it("로그인한 회원 요청은 벡터 검색까지 간다(재현 전제 — 이 구성에서 임베딩이 실제로 불린다)", async () => {
     const calls = stubNetwork();
     const response = await search("합성 질의 회원 외벽 도장", MEMBER_TOKEN);

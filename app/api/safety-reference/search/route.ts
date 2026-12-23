@@ -3,6 +3,7 @@ import {
   buildPublicSafetyReferenceItem,
   readSafetyReferenceLimit,
   resolveSafetyReferenceVectorSearchState,
+  supportsRankedReferenceSearch,
 } from "@/lib/safety-reference-catalog";
 import { searchSafetyReferences } from "@/lib/safety-reference-catalog-server";
 import { createRateLimiter } from "@/lib/rate-limit";
@@ -101,11 +102,20 @@ async function searchCoalesced(
 async function mayUseVectorSearch(request: NextRequest): Promise<boolean> {
   if (!request.headers.get("authorization")) return false;
   if (!resolveSafetyReferenceVectorSearchState().enabled) return false;
-  const client = createSupabaseAdminClient();
-  if (!client) return false;
   try {
+    const client = createSupabaseAdminClient(async (input, init) => {
+      try {
+        return await fetch(input, { ...init, signal: request.signal });
+      } catch {
+        // Supabase logs transport errors verbatim. Never pass through request details.
+        throw new Error("safety-reference search auth request failed");
+      }
+    });
+    if (!client) return false;
     return Boolean(await getWorkspaceUser(client, request.headers, true));
   } catch {
+    request.signal.throwIfAborted();
+    console.error("safety-reference search auth failed");
     return false;
   }
 }
@@ -148,7 +158,9 @@ export async function GET(request: NextRequest) {
   const providerLimited = publicRateLimitResponse(providerRateLimit);
   if (providerLimited) return providerLimited;
 
-  const allowVectorSearch = await mayUseVectorSearch(request);
+  request.signal.throwIfAborted();
+  const allowVectorSearch = supportsRankedReferenceSearch({ query, sourceId, riskTag }) && await mayUseVectorSearch(request);
+  request.signal.throwIfAborted();
 
   try {
     // allowVectorSearch 는 겹친 요청을 묶는 키에도 들어간다 — 비로그인 요청이 회원 요청의 벡터 검색에 묻어가지 않는다

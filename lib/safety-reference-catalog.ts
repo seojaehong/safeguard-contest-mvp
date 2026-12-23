@@ -3610,6 +3610,10 @@ export type SafetyReferenceSearchOptions = {
   signal?: AbortSignal;
 };
 
+export function supportsRankedReferenceSearch(options: SafetyReferenceSearchOptions): boolean {
+  return Boolean(options.query.trim() && !options.sourceId && !options.riskTag && !sanitizeTaskIds(options.taskIds).length);
+}
+
 export function deriveSafetyReferenceRetrievalModeFromItems(
   items: readonly SafetyReferenceItem[],
   fallback: SafetyReferenceRetrievalMode = "unconfigured"
@@ -3675,7 +3679,7 @@ export async function searchSafetyReferences(options: SafetyReferenceSearchOptio
   // 벡터 결과는 키워드(ranked, 없으면 REST ilike) 결과를 대체하지 않고 남는 칸을 보충한다(mergeKeywordAndVectorSafetyReferences).
   let vectorItems: SafetyReferenceItem[] = [];
   let rankedKeywordItems: SafetyReferenceItem[] | null = null;
-  if (query && !options.sourceId && !options.riskTag && !sanitizeTaskIds(options.taskIds).length) {
+  if (supportsRankedReferenceSearch(options)) {
     const vector = vectorRuntime.enabled
       ? await fetchVectorReferences(config, query, fetchLimit, options.itemType, vectorRuntime, options.signal, options.evidenceRole)
       : { status: vectorRuntime.status, items: [] };
