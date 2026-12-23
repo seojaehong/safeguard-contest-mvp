@@ -676,5 +676,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "원장 화면 저장 줄 세우기·허용 여부 미저장 값 공유·사진 넣기 중복 방지 — 배치 변화 없음. 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-23"
+  },
+  {
+    "sourceIdentity": "2fab0ff65a96c12f0ca377774329d998e088e450cdfd08dcae0326d2cb42cce4",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "원장의 저장 실패 안내를 항목별로 표시하고 개별 닫기를 추가. 오프라인 Chromium에서 뒤 저장·재저장·닫기 확인. 전체 브라우저 매트릭스는 미갱신",
+    "recordedAt": "2026-12-23"
   }
 ]

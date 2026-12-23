@@ -335,6 +335,27 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   }, [scope, step]);
 
   const [saves] = useState(createSaveQueue);
+  const [saveFailures, setSaveFailures] = useState<{ key: string; cycleId: string; title: string; text: string }[]>([]);
+
+  function dismissSaveFailure(key: string) {
+    setSaveFailures(all => all.some(item => item.key === key) ? all.filter(item => item.key !== key) : all);
+  }
+
+  // A successful refresh or a different edit must not clear a failed PATCH.
+  async function patchEdit<T>(field: string, path: string, body: unknown, row?: Assessment) {
+    const key = JSON.stringify([cycleId, path, field]);
+    try {
+      const data = await call<T>("PATCH", path, body);
+      dismissSaveFailure(key);
+      return data;
+    } catch (error) {
+      const title = row ? `${rowLabel(row.anchorRow, orderOf(row.id))} ${field}` : field;
+      const text = error instanceof Error ? error.message : "요청을 마치지 못했어요.";
+      setSaveFailures(all => [...all.filter(item => item.key !== key), { key, cycleId, title, text }]);
+      return undefined;
+    }
+  }
+
   // 겹쳐 도는 작업이 모두 끝나야 진행 표시를 푼다 — 먼저 끝난 읽기가 저장 중인 버튼을 다시 켜지 않게
   const [busyLabels] = useState(() => createBusyLabels(setBusy));
   // same: 같은 대상에 같은 값을 다시 보내는 저장인지 가르는 키 — 줄 끝의 저장과 같으면 한 번만 보낸다
@@ -439,7 +460,8 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   async function saveRecord() {
     if (!scope || !cycleId) return;
     await run("record", async () => {
-      const data = await call<{ cycle: Cycle }>("PATCH", `cycles/${cycleId}`, { ...scope, ...recordDraft });
+      const data = await patchEdit<{ cycle: Cycle }>("실시 시기·담당자", `cycles/${cycleId}`, { ...scope, ...recordDraft });
+      if (!data) return;
       setCycles((all) => all.map((item) => item.id === data.cycle.id ? { ...item, ...data.cycle } : item));
       setRecordDraft({ conductedFrom: data.cycle.conducted_from ?? "", conductedTo: data.cycle.conducted_to ?? "", personInCharge: data.cycle.person_in_charge ?? "" });
       setDownload(null);
@@ -452,7 +474,9 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   async function setAcceptable(row: Assessment, acceptable: Acceptable, condition: string) {
     if (!scope) return;
     await run("acceptable", async () => {
-      const { assessment } = await call<{ assessment: Assessment }>("PATCH", `assessments/${row.id}`, { ...scope, acceptable, fields: { acceptanceCondition: condition } });
+      const data = await patchEdit<{ assessment: Assessment }>("허용 여부", `assessments/${row.id}`, { ...scope, acceptable, fields: { acceptanceCondition: condition } }, row);
+      if (!data) return;
+      const { assessment } = data;
       setDownload(null);
       setAssessments((all) => all.map((a) => (a.id === row.id ? { ...a, ...assessment } : a)));
       setAcceptanceDrafts((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== row.id)));
@@ -464,7 +488,8 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   async function saveRisk(row: Assessment, save: RiskSave) {
     if (!scope) return;
     await run("risk", async () => {
-      const data = await call<{ assessment: Assessment }>("PATCH", `assessments/${row.id}`, { ...scope, scale: save.scale, fields: save.fields, ...(save.ops ? { ops: save.ops } : {}) });
+      const data = await patchEdit<{ assessment: Assessment }>("위험성", `assessments/${row.id}`, { ...scope, scale: save.scale, fields: save.fields, ...(save.ops ? { ops: save.ops } : {}) }, row);
+      if (!data) return;
       setDownload(null);
       setAssessments((all) => all.map((a) => (a.id === row.id ? { ...a, ...data.assessment } : a)));
       const qual = await call<Quality>("GET", "quality", undefined, { ...scope, cycleId });
@@ -476,7 +501,8 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   async function saveCriteria(scale: ScaleView, boundary: ScaleBoundary) {
     if (!scope || !cycleId || !scale.id) return;
     await run("criteria", async () => {
-      await call("PATCH", `scales/${scale.id}`, { ...scope, cycleId, boundary });
+      const data = await patchEdit("회차 판단 기준", `scales/${scale.id}`, { ...scope, cycleId, boundary });
+      if (!data) return;
       await refreshAssessments();
       await refreshLifecycle();
       setMessage({ tone: "ok", text: "회차 판단 기준을 저장했습니다." });
@@ -1192,6 +1218,12 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     <div className={styles.wrap} data-testid="risk-ledger" onClickCapture={() => clock.current.click()}>
       {activeStep === "start" && !pickingFirstTime && setupNotice && <p role="status">{setupNotice}</p>}
       {message ? <p className={message.tone === "error" ? styles.error : styles.ok} role="status">{message.text}</p> : null}
+      {saveFailures.filter(item => item.cycleId === cycleId).map(({ key, title, text }) => (
+        <p key={key} className={styles.error} role="alert">
+          {title} 저장에 실패했어요. {text}{" "}
+          <button type="button" aria-label={`${title} 저장 실패 안내 닫기`} onClick={() => dismissSaveFailure(key)}>닫기</button>
+        </p>
+      ))}
       {busy ? <p className={styles.notice}>{activeStep === "finish" ? "처리하고 있어요…" : "처리 중입니다…"}</p> : null}
       <div className={pickingFirstTime ? undefined : styles.workflow}>
         {!pickingFirstTime && <RiskWorkflowMenu current={activeStep} steps={activeStep === "finish" ? finishSteps : steps} onStep={setActiveStep} busy={Boolean(busy)} />}
