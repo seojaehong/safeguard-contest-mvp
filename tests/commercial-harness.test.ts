@@ -2,6 +2,12 @@ import { createHash } from "node:crypto";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// The provider clients capture their keys at module load.
+await vi.hoisted(async () => {
+  const { stubOfflineProviders } = await import("./helpers/offline-network");
+  stubOfflineProviders();
+});
+
 import {
   buildDbHarnessAnswer,
   buildDbHarnessPacket,
@@ -19,7 +25,7 @@ import { attachDbHarnessFallback, buildSafetyReferenceRiskRows, buildSafetyRefer
 import { buildSifEmbeddingBatchManifest, buildSifEmbeddingCorpus, isEmbeddableSifReferenceItem, toSifEmbeddingJsonl } from "@/lib/sif-embedding-corpus";
 import type { SafetyReferenceItem } from "@/lib/safety-reference-catalog";
 import { withNoSupabase } from "@/tests/helpers/kosha-offline-fixture";
-import { OFFICIAL_SAFETY_HOSTS, blockNetwork, type OfflineNetwork } from "@/tests/helpers/offline-network";
+import { OFFICIAL_SAFETY_HOSTS, blockNetwork, stubOfflineProviders, type OfflineNetwork } from "@/tests/helpers/offline-network";
 import {
   buildWorkpackLearningFile,
   buildWorkpackLearningJsonl,
@@ -1250,6 +1256,7 @@ describe("runAsk DB harness mode", () => {
   let network: OfflineNetwork;
 
   beforeEach(() => {
+    stubOfflineProviders();
     vi.stubEnv("SUPABASE_URL", "");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
@@ -1261,6 +1268,11 @@ describe("runAsk DB harness mode", () => {
     vi.unstubAllEnvs();
     // 알려진 공단·노동부 사이트 밖으로 나가려는 호출이 생기면 그 시험이 떨어진다
     expect(network.unexpected()).toEqual([]);
+  });
+
+  it("keeps public provider credentials out of offline runs", () => {
+    const names = ["DATA_GO_KR_SERVICE_KEY", "PUBLIC_DATA_API_KEY", "KOSHA_ACCIDENT_PROXY_URL", "KOSHA_ACCIDENT_PROXY_TOKEN"];
+    expect(names.filter(name => process.env[name])).toEqual([]);
   });
 
   it("turns safety reference matches into deterministic risk rows before generic baseline rows", () => {

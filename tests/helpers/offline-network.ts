@@ -3,6 +3,13 @@
 // 건 것은 vi.unstubAllGlobals() 로 푼다.
 import { vi } from "vitest";
 
+export function stubOfflineProviders() {
+  vi.stubEnv("DATA_GO_KR_SERVICE_KEY", "");
+  vi.stubEnv("PUBLIC_DATA_API_KEY", "");
+  vi.stubEnv("KOSHA_ACCIDENT_PROXY_URL", "");
+  vi.stubEnv("KOSHA_ACCIDENT_PROXY_TOKEN", "");
+}
+
 /** runAsk 가 공식 자료 확인·교육과정 조회로 부르는 공단·노동부 사이트 */
 export const OFFICIAL_SAFETY_HOSTS: readonly string[] = [
   "www.kosha.or.kr",

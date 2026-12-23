@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+// The provider clients capture their keys at module load.
+await vi.hoisted(async () => {
+  const { stubOfflineProviders } = await import("./helpers/offline-network");
+  stubOfflineProviders();
+});
 import { runAsk } from "@/lib/search";
-import { OFFICIAL_SAFETY_HOSTS, blockNetwork } from "./helpers/offline-network";
+import { OFFICIAL_SAFETY_HOSTS, blockNetwork, stubOfflineProviders } from "./helpers/offline-network";
 
 // tests/commercial-harness.test.ts 의 runAsk 시험은 공단·노동부 사이트에 실제로 접속했고, 사이트가 느린 날
 // 20초 제한에 걸려 떨어졌다. 그 묶음이 쓰는 네트워크 대역을 여기서 따로 고정한다.
@@ -34,6 +40,7 @@ describe("시험용 네트워크 차단 대역", () => {
 describe("runAsk — 외부 사이트가 닿지 않아도 결정적으로 끝난다", () => {
   it("공단·노동부 사이트만 시도하고, 응답 없이도 DB 하네스 행을 만든다", async () => {
     // CI 와 같은 조건 — Supabase 연결값 없음
+    stubOfflineProviders();
     vi.stubEnv("SUPABASE_URL", "");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
