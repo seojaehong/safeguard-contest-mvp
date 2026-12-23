@@ -1,17 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { REPORT_KINDS, type ReportKind } from "@/lib/risk-v0/report-kinds";
 import styles from "./participate.module.css";
 
 type Worksite = { siteName: string; tasks: { key: string; label: string }[] };
 type Ticket = { reportId: string; receipt: string; status?: Report["status"] };
 type Report = {
-  id: string; taskLabel: string; description: string; status: keyof typeof labels;
+  id: string; taskLabel: string; description: string; status: keyof typeof labels; reportKind?: ReportKind;
   publicResult?: string; measure?: string; dueOn?: string;
 };
 const labels = {
   received: "접수했어요", accepted: "평가표에 넣었어요", action_done: "조치 결과가 왔어요",
   worker_confirmed: "확인을 마쳤어요", dismissed: "반영하지 않았어요", still_dangerous: "다시 알렸어요"
+};
+
+const questions: Record<ReportKind, string> = {
+  hazard: "어떤 위험이 있나요?", near_miss: "어떤 일이 있었나요?", suggestion: "무엇을 바꾸면 좋을까요?"
 };
 
 const api = "/api/risk-v0/participate";
@@ -86,6 +91,7 @@ function LinkedReportForm({ token }: { token: string }) {
   const tickets = useRef(new Map<string, Ticket>());
   const [partial, setPartial] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const [kind, setKind] = useState<ReportKind>("hazard");
   const pending = useRef<{ requestId: string; receipt: string } | null>(null);
 
   function open(renew = false) {
@@ -172,7 +178,7 @@ function LinkedReportForm({ token }: { token: string }) {
       };
       const ticket = await call<Ticket>("/reports", {
         requestId: attempt.requestId, ...(hidden ? { anonymous: true } : { workerName: input.get("workerName") }), taskKey: input.get("taskKey"),
-        reportKind: "hazard", description: input.get("description")
+        reportKind: kind, description: input.get("description")
       }, attempt.receipt);
       remember({ reportId: ticket.reportId, receipt: ticket.receipt });
       form.reset();
@@ -180,8 +186,9 @@ function LinkedReportForm({ token }: { token: string }) {
       const status = ticket.status ?? "received";
       setReports(items => [{
         id: ticket.reportId, taskLabel: site?.tasks.find(t => t.key === input.get("taskKey"))?.label ?? "",
-        description: String(input.get("description")), status
+        description: String(input.get("description")), status, reportKind: kind
       }, ...items.filter(item => item.id !== ticket.reportId)]);
+      setKind("hazard");
       if (status !== "received") setReload(n => n + 1);
       pending.current = null;
     } catch (err) {
@@ -222,7 +229,7 @@ function LinkedReportForm({ token }: { token: string }) {
       {partial && <p role="status">일부 접수 내역을 불러오지 못했어요. 결과를 다시 불러와 주세요.</p>}
       {reports.map(r => <article key={r.id}>
         <strong>{labels[r.status]}</strong>
-        <p>{r.taskLabel} · {r.description}</p>
+        <p>{REPORT_KINDS[r.reportKind ?? "hazard"]} · {r.taskLabel} · {r.description}</p>
         {r.measure && <p>조치 계획 · {r.measure} ({r.dueOn}까지)</p>}
         {r.publicResult && <p>조치 결과 · {r.publicResult}</p>}
         {r.status === "action_done" && <button disabled={busy} onClick={() => confirm(r.id)}>확인했어요</button>}
@@ -239,8 +246,10 @@ function LinkedReportForm({ token }: { token: string }) {
         <option value="" disabled>하는 일을 골라 주세요</option>
         {site.tasks.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
       </select></label>
-      <label>종류<select name="reportKind"><option value="hazard">위험요인</option></select></label>
-      <label>어떤 위험이 있나요?<textarea name="description" rows={3} required maxLength={500} placeholder="예) 하역장 발판이 깨져 있어요" /></label>
+      <label>종류<select name="reportKind" value={kind} onChange={e => setKind(e.currentTarget.value as ReportKind)}>
+        {Object.entries(REPORT_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select></label>
+      <label>{questions[kind]}<textarea name="description" rows={3} required maxLength={500} placeholder="예) 하역장 발판이 깨져 있어요" /></label>
       <p>설명에는 이름을 쓰지 마세요. 보낸 뒤 이 기기에서 같은 링크를 열면 조치 결과를 볼 수 있어요.</p>
       <button type="submit" disabled={busy}>보내기</button>
     </form> : <p>지금은 선택할 작업이 없어요. 회사 담당자에게 알려 주세요.</p>)}

@@ -12,7 +12,7 @@ it("keeps participation sessions hashed, tied to an open link and closed to brow
   expect(table).toMatch(/foreign key \(organization_id, site_id, link_id\)\s+references public\.ra_report_links \(organization_id, site_id, id\)/u);
   expect(sql).toMatch(/before insert on public\.ra_report_sessions\s+for each row execute function public\.ra_require_open_report_link\(\)/u);
   expect(sql).toContain("alter table public.ra_report_sessions enable row level security");
-  expect(sql).toContain("revoke all on public.ra_report_sessions from public, anon, authenticated");
+  expect(sql).toContain("revoke all on public.ra_report_sessions from public, anon, authenticated, service_role;");
   expect(sql).toContain("grant select, insert, delete on public.ra_report_sessions to service_role");
   expect(sql).not.toMatch(/create policy[^;]*ra_report_sessions/u);
   expect(sql).not.toMatch(/grant[^;]*\bto\b[^;]*\b(?:anon|authenticated|public)\b/u);
@@ -28,4 +28,10 @@ it("stores an anonymous report without a name and a named report with one", () =
   // Migration 029 belongs to the first slice and its confirmation function is not redefined here.
   expect(sql).not.toMatch(/create (?:or replace )?function/u);
   expect(sql).not.toMatch(/grant[^;]*ra_worker_reports/u);
+});
+
+it("allows hazard, near-miss and suggestion reports", () => {
+  const change = /alter table public\.ra_worker_reports([^;]*);/u.exec(sql)?.[1] ?? "";
+  expect(change).toContain("drop constraint ra_worker_reports_report_kind_check");
+  expect(change).toContain("add constraint ra_worker_reports_report_kind_check check (report_kind in ('hazard', 'near_miss', 'suggestion'))");
 });

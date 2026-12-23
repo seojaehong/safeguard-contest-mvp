@@ -21,16 +21,19 @@ create trigger ra_report_session_open_link before insert on public.ra_report_ses
 
 -- No policy: only the server's service role reads or writes sessions.
 alter table public.ra_report_sessions enable row level security;
-revoke all on public.ra_report_sessions from public, anon, authenticated;
+revoke all on public.ra_report_sessions from public, anon, authenticated, service_role;
 grant select, insert, delete on public.ra_report_sessions to service_role;
 
 -- A worker may hide the name. Such a report stores no name at all.
+-- A report is a hazard, a near miss or a suggestion.
 alter table public.ra_worker_reports
   add column anonymous boolean not null default false,
   alter column worker_name drop not null,
   drop constraint ra_worker_reports_worker_name_check,
   add constraint ra_worker_reports_worker_name_check check (
     case when anonymous then worker_name is null
-    else worker_name is not null and length(btrim(worker_name)) between 1 and 50 end);
+    else worker_name is not null and length(btrim(worker_name)) between 1 and 50 end),
+  drop constraint ra_worker_reports_report_kind_check,
+  add constraint ra_worker_reports_report_kind_check check (report_kind in ('hazard', 'near_miss', 'suggestion'));
 
 commit;

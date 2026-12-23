@@ -24,6 +24,7 @@ import type { ReadFirstTimeIndustry } from "@/lib/risk-v0/first-time/industries"
 import type { FirstTimeOrigin } from "@/lib/risk-v0/first-time/draft";
 import { firstTimeDraft, firstTimeJobs, firstTimePreview, type FirstTimeInput } from "@/lib/risk-v0/first-time/assessment";
 import { LedgerServiceError } from "@/lib/risk-v0/ledger-error";
+import type { ReportKind } from "@/lib/risk-v0/report-kinds";
 
 /** 처음 하는 소규모 사업장 기본 척도 — 3단계 판단(상·중·하). 결과 화면에서 바꿀 수 있다(연구 문서 6절 3번) */
 export const FIRST_TIME_SCALE = "three_level_v1" as const;
@@ -206,7 +207,7 @@ export function storeErrorToService(error: unknown): unknown {
 
 /** ops = 핵심요인 기술법(OPS) 행 입력 중 원장 칸에 없는 것(누가 위험한가·추가 개선 필요 여부) — 원값으로만 둔다 */
 export type OpsRaw = { who?: string; needsImprovement?: "yes" | "no" | null };
-type AssessmentOrigin = FirstTimeOrigin | { kind: "worker_report"; reportKind: "hazard" };
+type AssessmentOrigin = FirstTimeOrigin | { kind: "worker_report"; reportKind: ReportKind };
 type FirstTimeResult = { cycleId: string; cycleLabel: string; assessmentType: CycleRow["assessment_type"]; rowCount: number; needsCheck: number; unreviewedCount: number; excluded: number; qsetVersion: string };
 type RawValues = { firstTimeResult?: FirstTimeResult; cells?: Record<string, CellOriginal>; extra?: Partial<Record<LedgerField, string>>; scale?: Partial<Record<ScaleAxis, XlsxRaw>>; ops?: OpsRaw; origin?: AssessmentOrigin };
 

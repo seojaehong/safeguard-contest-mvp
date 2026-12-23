@@ -5,6 +5,7 @@ import { ProcessingAgreementCard } from "@/components/ProcessingAgreementCard";
 import { PROCESSING_AGREEMENT_REQUIRED } from "@/lib/processing-agreement";
 import { ApiError, call, memberSession } from "@/lib/risk-v0/ledger-client";
 import type { Scope } from "@/lib/risk-v0/ledger-store";
+import { REPORT_KINDS, type ReportKind } from "@/lib/risk-v0/report-kinds";
 import styles from "./RiskLedgerWorkspace.module.css";
 
 const labels = {
@@ -12,7 +13,7 @@ const labels = {
   worker_confirmed: "작업자 확인", dismissed: "반영 안 함", still_dangerous: "아직 위험해요"
 };
 type Report = {
-  id: string; cycleId?: string; status: keyof typeof labels; workerName: string | null; anonymous?: boolean;
+  id: string; cycleId?: string; status: keyof typeof labels; workerName: string | null; anonymous?: boolean; reportKind?: ReportKind;
   description: string; taskLabel: string; createdAt: string; acceptedAt?: string; actionDoneAt?: string;
   workerConfirmedAt?: string; measure?: string; dueOn?: string; publicResult?: string;
 };
@@ -129,7 +130,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh 
     {open && reports.map(row => <article className={styles.block} key={row.id}>
       <h4>{row.taskLabel} · {labels[row.status]}</h4>
       <p>{row.description}</p>
-      <p>{row.anonymous ? "익명 제보" : "제보자 " + row.workerName} · {localTime(row.createdAt)}</p>
+      <p>{REPORT_KINDS[row.reportKind ?? "hazard"]} · {row.anonymous ? "익명 제보" : "제보자 " + row.workerName} · {localTime(row.createdAt)}</p>
       {row.acceptedAt && <p>평가표 반영 {localTime(row.acceptedAt)} · {row.measure} ({row.dueOn}까지)</p>}
       {row.actionDoneAt && <p>조치 완료 {localTime(row.actionDoneAt)} · {row.publicResult}</p>}
       {row.workerConfirmedAt && <p>작업자 확인 {localTime(row.workerConfirmedAt)}</p>}

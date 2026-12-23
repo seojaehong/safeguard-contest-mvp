@@ -5,6 +5,7 @@ import { requireProcessingAgreement } from "@/lib/processing-agreement-store";
 import { LedgerServiceError } from "./ledger-error";
 import { assertLedgerScope, supabaseLedgerScopeReader } from "./ledger-scope";
 import { supabaseLedgerStore, type Scope } from "./ledger-store";
+import { REPORT_KINDS, type ReportKind } from "./report-kinds";
 
 type Body = Record<string, unknown>;
 type Tenant = { organization_id: string; site_id: string };
@@ -12,7 +13,8 @@ type Link = Tenant & { id: string; revoked_at: string | null; expires_at: string
 export type ReportLink = Link;
 type Status = "received" | "accepted" | "dismissed" | "action_done" | "worker_confirmed" | "still_dangerous";
 type Report = Tenant & {
-  id: string; link_id: string; worker_name: string | null; anonymous: boolean; task_label: string; task_key: string;
+  id: string; link_id: string; worker_name: string | null; anonymous: boolean; report_kind: ReportKind;
+  task_label: string; task_key: string;
   description: string; status: Status; created_at: string; cycle_id: string | null;
   measure: string | null; due_on: string | null; public_result: string | null;
   accepted_at: string | null; action_done_at: string | null; worker_confirmed_at: string | null;
@@ -29,6 +31,11 @@ type Credential = "pl" | "pr" | "ps";
 const secret = (kind: Credential) => kind + "_" + randomBytes(32).toString("hex");
 const isCredential = (kind: Credential, value: string) => new RegExp("^" + kind + "_[a-f0-9]{64}$", "u").test(value);
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
+const isKind = (value: unknown): value is ReportKind => typeof value === "string" && Object.hasOwn(REPORT_KINDS, value);
+// Shown in the assessment row as how the hazard was found. A near miss must be assessed (notice 2026-73, article 10(3)).
+const identifiedBy: Record<ReportKind, string> = {
+  hazard: "근로자 제보", near_miss: "근로자 제보(아차사고, 고시 제10조제3항)", suggestion: "근로자 제보(개선 제안)"
+};
 const now = () => new Date().toISOString();
 const tenantOf = (s: Scope) => ({ organization_id: s.organizationId, site_id: s.siteId });
 const scopeOf = (r: Tenant) => ({ organizationId: r.organization_id, siteId: r.site_id });
@@ -86,7 +93,7 @@ function withoutReporter(text: string, name: string | null) {
 
 function publicView(row: Report) {
   return {
-    id: row.id, taskKey: row.task_key, taskLabel: withoutReporter(row.task_label, row.worker_name), reportKind: "hazard",
+    id: row.id, taskKey: row.task_key, taskLabel: withoutReporter(row.task_label, row.worker_name), reportKind: row.report_kind,
     description: withoutReporter(row.description, row.worker_name), status: row.status, createdAt: row.created_at,
     measure: row.measure && withoutReporter(row.measure, row.worker_name), dueOn: row.due_on,
     publicResult: row.public_result && withoutReporter(row.public_result, row.worker_name),
@@ -170,18 +177,20 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
     const workerName = anonymous ? null : required(body.workerName, 50);
     const description = required(body.description, 500);
     const requestId = idOf(body.requestId);
-    if (body.reportKind !== "hazard" || "siteId" in body || "organizationId" in body || "cycleId" in body) invalid();
+    const kind = body.reportKind;
+    if (!isKind(kind) || "siteId" in body || "organizationId" in body || "cycleId" in body) invalid();
     if (workerName !== null && !/[\p{L}\p{N}]/u.test(workerName)) invalid("이름을 확인해 주세요.");
     if (credential && !isCredential("pr", credential)) invalid();
     const receipt = credential || secret("pr");
     const tenant = tenantOf(scopeOf(link));
-    const existing = await db.from("ra_worker_reports").select("id,receipt_hash,status,worker_name,anonymous,task_key,description,created_at")
+    const existing = await db.from("ra_worker_reports").select("id,receipt_hash,status,worker_name,anonymous,report_kind,task_key,description,created_at")
       .match(tenant).eq("link_id", link.id).eq("request_id", requestId).maybeSingle();
     check(existing.error);
     if (existing.data) {
       if (!credential || existing.data.receipt_hash !== hash(receipt)) conflict();
       await recordReceipt(tenant, existing.data.id, existing.data.created_at, true);
-      if (existing.data.worker_name !== workerName || existing.data.anonymous !== anonymous || existing.data.task_key !== body.taskKey
+      if (existing.data.worker_name !== workerName || existing.data.anonymous !== anonymous
+        || existing.data.report_kind !== kind || existing.data.task_key !== body.taskKey
         || existing.data.description !== description) {
         throw new LedgerServiceError(409, "REPORT_CONTENT_CHANGED", "이전에 보낸 내용이 이미 접수됐어요. 변경한 내용은 접수되지 않았어요. 새 제보로 보내려면 다시 보내기를 눌러 주세요.", {
           reportId: existing.data.id
@@ -196,7 +205,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
     const created = now();
     const { error } = await db.from("ra_worker_reports").insert({
       ...tenant, id, link_id: link.id, request_id: requestId, receipt_hash: hash(receipt),
-      worker_name: workerName, anonymous, task_key: task.key, task_label: task.label, report_kind: "hazard",
+      worker_name: workerName, anonymous, task_key: task.key, task_label: task.label, report_kind: kind,
       description, status: "received", created_at: created
     });
     check(error);
@@ -271,8 +280,8 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
         ...shared, id: event.assessment_id, task: withoutReporter(row.task_label, row.worker_name),
         hazard_text: withoutReporter(row.description, row.worker_name),
         hazard_id: null, acceptable: "unknown", raw_values: {
-          origin: { kind: "worker_report", reportKind: "hazard" },
-          extra: { identificationMethod: "근로자 제보", controlMeasure: measure, due }
+          origin: { kind: "worker_report", reportKind: row.report_kind },
+          extra: { identificationMethod: identifiedBy[row.report_kind], controlMeasure: measure, due }
         }
       }, { ignoreDuplicates: true })).error);
       check((await db.from("ra_actions").upsert({

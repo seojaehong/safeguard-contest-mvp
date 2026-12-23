@@ -107,14 +107,14 @@ it("shows an anonymous report without a name in the inbox", async () => {
     await manager(p);
     await p.route("**/ledger/worker-reports**", r => r.fulfill({ json: { reports: [
       { ...report, createdAt: "2026-12-12T01:00:00Z" },
-      { ...report, id: "hidden", description: "난간 흔들림", workerName: null, anonymous: true, createdAt: "2026-12-12T02:00:00Z" }
+      { ...report, id: "hidden", description: "난간 흔들림", workerName: null, anonymous: true, reportKind: "near_miss", createdAt: "2026-12-12T02:00:00Z" }
     ] } }));
   } });
   await page.locator("summary:visible").filter({ hasText: "받은 위험" }).first().click();
   const block = (text: string) => page.locator("article").filter({ hasText: text });
-  await block("난간 흔들림").getByText(/^익명 제보 · /u).waitFor();
+  await block("난간 흔들림").getByText(/^아차사고 · 익명 제보 · /u).waitFor();
   expect(await block("난간 흔들림").getByText(/제보자|null/u).count()).toBe(0);
-  expect(await block("발판 깨짐").getByText(/^제보자 합성 · /u).count()).toBe(1);
+  expect(await block("발판 깨짐").getByText(/^위험요인 · 제보자 합성 · /u).count()).toBe(1);
   await page.close();
 }, 90_000);
 
@@ -381,5 +381,43 @@ it("sends no name when the worker chooses to hide it", async () => {
   await expect.poll(() => bodies.length).toBe(2);
   expect(bodies[1]).toMatchObject({ workerName: "합성" });
   expect(bodies[1].anonymous).not.toBe(true);
+  await page.close();
+}, 90_000);
+
+it("lets the worker choose the kind of report and shows it in the worker's list", async () => {
+  const js = await formBundle();
+  const page = await browser.newPage();
+  const bodies: Record<string, unknown>[] = [];
+  const old = { reportId: randomUUID(), receipt: "pr_" + "a".repeat(64) };
+  await page.addInitScript(ticket => localStorage.setItem("safeclaw:report:link-4:" + ticket.reportId, ticket.receipt), old);
+  await page.route("**/*", async r => {
+    const path = new URL(r.request().url()).pathname;
+    if (path === "/") return r.fulfill({ contentType: "text/html", body: shell });
+    if (path === "/bundle.js") return r.fulfill({ contentType: "text/javascript", body: js });
+    if (path.endsWith("/session")) return r.fulfill({ status: 201, json: { linkId: "link-4" } });
+    if (path.endsWith("/reports")) {
+      bodies.push(r.request().postDataJSON());
+      return r.fulfill({ status: 201, json: { reportId: randomUUID(), receipt: r.request().headers()["x-report-receipt"], status: "received" } });
+    }
+    if (path.endsWith("/mine")) return r.fulfill({ json: { reports: [
+      { id: old.reportId, status: "received", taskLabel: "작업", description: "난간 흔들림", reportKind: "suggestion" }
+    ] } });
+    return r.fulfill({ json: { siteName: "합성", tasks: [{ key: "t", label: "작업" }] } });
+  });
+  await page.goto("http://127.0.0.1/#fixture");
+  await page.getByText("개선 제안 · 작업 · 난간 흔들림").waitFor();
+  const kind = page.getByRole("combobox", { name: "종류" });
+  expect(await kind.locator("option").allTextContents()).toEqual(["위험요인", "아차사고", "개선 제안"]);
+  expect(await kind.inputValue()).toBe("hazard");
+  await page.getByLabel("어떤 위험이 있나요?").waitFor();
+  await kind.selectOption("suggestion");
+  await page.getByLabel("무엇을 바꾸면 좋을까요?").waitFor();
+  await kind.selectOption("near_miss");
+  await page.getByLabel("이름", { exact: true }).fill("합성");
+  await page.getByRole("combobox", { name: /작업/ }).selectOption("t");
+  await page.getByLabel("어떤 일이 있었나요?").fill("지게차에 부딪힐 뻔함");
+  await button(page, "보내기").click();
+  await page.getByText("아차사고 · 작업 · 지게차에 부딪힐 뻔함").waitFor();
+  expect(bodies).toMatchObject([{ reportKind: "near_miss", description: "지게차에 부딪힐 뻔함" }]);
   await page.close();
 }, 90_000);
