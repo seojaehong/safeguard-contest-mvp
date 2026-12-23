@@ -61,6 +61,8 @@ export type QualityRowInput = {
   needsFieldCheck?: boolean | "situation";
   /** 처음 만든 평가표에 넣은 추천값(raw_values.origin.recommended) — 지금 값과 같으면 사람 확인 전 */
   recommended?: { riskLevel: XlsxRaw; acceptable: "acceptable" | "unacceptable" } | null;
+  /** 「처음 만들어요」로 만든 행 — 고른 일을 공종(process) 칸에 담고 작업 칸은 비워 둔다 */
+  firstTime?: boolean;
   /** 핵심요인 기술법(OPS) 원값 — 추가 개선 필요 여부(보존 항목 「위험성 결정 결과」 확인용) */
   ops?: { needsImprovement?: "yes" | "no" | null };
 };
@@ -434,7 +436,9 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     if (!levelless && blank(row.scale.riskLevel)) add("RQ-R01", "required", target, `${where}: 위험성 수준(결정 결과)이 비어 있습니다. 확인 필요`, [B.record37_4, B.share37_3After], "riskLevel");
     if (input.checkTaskClassification) {
       // 세부작업은 나눠 적을 때만 쓰는 칸이라 빈칸을 경고하지 않는다(공종·작업만)
-      const missing = TASK_CLASS_FIELDS.filter((key) => key !== "taskDetail" && blank(row.fields[key]));
+      // 「처음 만들어요」 행은 고른 일이 공종 칸에 있어 작업 칸이 늘 비므로, 공종이 있으면 작업 빈칸을 알리지 않는다(261223)
+      const missing = TASK_CLASS_FIELDS.filter((key) => key !== "taskDetail" && blank(row.fields[key])
+        && !(key === "task" && row.firstTime && !blank(row.fields.process)));
       if (missing.length) add("RQ-R15", "warning", target, `${where}의 ${missing.map((key) => TASK_CLASSIFICATION[key]).join("·")} 칸이 비어 있습니다. 분류 확인 필요`, [], missing[0]);
     }
     if (row.recommended && String(row.scale.riskLevel ?? "") === String(row.recommended.riskLevel) && row.acceptable === row.recommended.acceptable) {
