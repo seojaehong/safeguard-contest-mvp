@@ -2,7 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { PROCESSING_AGREEMENT_REQUIRED, PROCESSING_AGREEMENT_VERSION } from "@/lib/processing-agreement";
+import { PREVIOUS_PROCESSING_AGREEMENT_VERSION, PROCESSING_AGREEMENT_REQUIRED, PROCESSING_AGREEMENT_VERSION } from "@/lib/processing-agreement";
 import type { WorkspaceDatabase } from "@/lib/supabase-admin";
 
 export async function requireProcessingAgreement(
@@ -12,7 +12,7 @@ export async function requireProcessingAgreement(
 ) {
   const versions = purpose === "issue-report-link"
     ? [PROCESSING_AGREEMENT_VERSION]
-    : [PROCESSING_AGREEMENT_VERSION, "2026-12-24"];
+    : [PROCESSING_AGREEMENT_VERSION, PREVIOUS_PROCESSING_AGREEMENT_VERSION];
   const { data, error } = await client.from("processing_agreements")
     .select("id")
     .eq("organization_id", organizationId)

@@ -1,4 +1,6 @@
 export const PROCESSING_AGREEMENT_VERSION = "2026-12-24-v2";
+/** The annex before worker reports were added. It still covers the roster. */
+export const PREVIOUS_PROCESSING_AGREEMENT_VERSION = "2026-12-24";
 export const PROCESSING_AGREEMENT_REQUIRED = "processing_agreement_required";
 export const SIGNER_ROLES = ["대표자", "위탁계약 권한을 받은 사람"] as const;
 export type SignerRole = typeof SIGNER_ROLES[number];

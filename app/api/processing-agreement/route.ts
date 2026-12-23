@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { WorkspaceInviteRequiredError, workspaceInviteRequiredResponse } from "@/lib/admin-invite";
-import { PROCESSING_AGREEMENT_VERSION, SIGNER_ROLES } from "@/lib/processing-agreement";
+import { PREVIOUS_PROCESSING_AGREEMENT_VERSION, PROCESSING_AGREEMENT_VERSION, SIGNER_ROLES } from "@/lib/processing-agreement";
 import { requireProcessingAgreement } from "@/lib/processing-agreement-store";
 import { AUTHENTICATED_WORKER_REQUEST_MAX_BYTES, enforceAuthenticatedJsonRequestBodyBudget } from "@/lib/public-work-budget";
 import { createSupabaseAdminClient, ensureWorkspaceContext, getWorkspaceUser } from "@/lib/supabase-admin";
@@ -40,9 +40,16 @@ export async function GET(request: NextRequest) {
     const selected = request.nextUrl.searchParams.get("organizationId") ?? undefined;
     const id = await ownedOrganization(client, user.id, selected);
     if (selected !== undefined && !id) return forbidden();
-    const blocked = id && await requireProcessingAgreement(client, id);
-    if (blocked && blocked.status !== 409) return blocked;
-    return NextResponse.json({ ok: true, agreed: Boolean(id && !blocked), version: PROCESSING_AGREEMENT_VERSION });
+    // version is the annex in force. signedVersion is the one this organization actually signed.
+    let signedVersion: string | null = null;
+    if (id) {
+      const revised = await requireProcessingAgreement(client, id, "issue-report-link");
+      if (revised && revised.status !== 409) return revised;
+      const missing = revised && await requireProcessingAgreement(client, id);
+      if (missing && missing.status !== 409) return missing;
+      signedVersion = !revised ? PROCESSING_AGREEMENT_VERSION : missing ? null : PREVIOUS_PROCESSING_AGREEMENT_VERSION;
+    }
+    return NextResponse.json({ ok: true, agreed: signedVersion !== null, version: PROCESSING_AGREEMENT_VERSION, signedVersion });
   } catch (error) {
     return storageError(error);
   }
