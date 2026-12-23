@@ -1,8 +1,9 @@
 import * as Sentry from "@sentry/nextjs";
-import { BrowserTraceTarget, scrubPath, sentryBaseOptions } from "@/lib/sentry-options";
+import { sentryBaseOptions } from "@/lib/sentry-options";
 
-Sentry.init({ ...sentryBaseOptions, tracePropagationTargets: [new BrowserTraceTarget()] });
+Sentry.init({
+  ...sentryBaseOptions,
+  integrations: defaults => defaults.filter(integration => integration.name !== "BrowserTracing")
+});
 
-export function onRouterTransitionStart(href: string, navigationType: string) {
-  Sentry.captureRouterTransitionStart(scrubPath(href), navigationType);
-}
+export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

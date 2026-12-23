@@ -1,16 +1,13 @@
 // Sentry 공통 설정 — 오류 위치만 보내고 사용자 문서·개인정보는 보내지 않는다(261214 재홍님 결정).
 // 세션 리플레이·피드백 위젯·로그는 켜지 않는다. 평가표 본문·사업장 이름이 화면과 요청에 담기기 때문이다.
-import type { TracesSamplerSamplingContext, TransactionEvent } from "@sentry/core";
 import type { Breadcrumb, ErrorEvent } from "@sentry/nextjs";
-
-const isProduction = process.env.NODE_ENV === "production";
 
 export const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN || undefined;
 
-export function scrubPath(value: string) {
+function scrubPath(value: string) {
   return value.replace(/((?:\/|%2f)participate(?:\/|%2f))[^/?#%\s]+/giu, "$1[redacted]")
     .replace(/((?:x-report-receipt|receipt)\s*(?:[:=]|%3[ad])(?:\s|%20)*)[^\s,;&]+/giu, "$1[redacted]")
-    // A span may carry the bare credential without its URL or header name.
+    // Errors can include a bare credential without its URL or header name.
     .replace(/\b[a-f0-9]{64}\b/giu, "[redacted]");
 }
 
@@ -60,49 +57,14 @@ export function scrubSentryBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null
   return breadcrumb;
 }
 
-export function isParticipationPath(value: unknown) {
-  return typeof value === "string" && /(?:\/|%2f)participate(?:\/|%2f|[?#\s]|$)|(?:[?&]|%3f|%26)(?:x-report-)?receipt(?:=|%3d)/iu.test(value);
-}
-
-function onParticipationPage() {
-  return typeof window !== "undefined" && isParticipationPath(window.location.href);
-}
-
-function tracesSampler(context: TracesSamplerSamplingContext) {
-  if (onParticipationPage() || isParticipationPath(context.location?.href) ||
-      isParticipationPath(context.pathname) || isParticipationPath(context.location?.pathname) ||
-      isParticipationPath(context.normalizedRequest?.url) || isParticipationPath(context.name) ||
-      Object.values(context.attributes ?? {}).some(isParticipationPath)) return 0;
-  return context.parentSampled === undefined ? (isProduction ? 0.1 : 1) : Number(context.parentSampled);
-}
-
-function beforeSendTransaction(event: TransactionEvent) {
-  // Next may resolve the route only after child spans have finished.
-  if (onParticipationPage() || isParticipationPath(event.transaction) || isParticipationPath(event.request?.url) ||
-      isParticipationPath(event.sdkProcessingMetadata?.dynamicSamplingContext?.transaction) ||
-      Object.values(event.contexts?.trace?.data ?? {}).some(isParticipationPath) ||
-      event.spans?.some(span => isParticipationPath(span.description) ||
-        Object.values(span.data ?? {}).some(isParticipationPath))) return null;
-  return event;
-}
-
-// The browser SDK checks the pathname only for same-origin requests. Check the
-// source on every fetch/XHR too, including history navigation after SDK init.
-export class BrowserTraceTarget extends RegExp {
-  constructor() { super("^/(?!/)", "i"); }
-  override test(value: string) {
-    return !onParticipationPage() && !isParticipationPath(value) && super.test(value);
-  }
-}
-
 export const sentryBaseOptions = {
   dsn: sentryDsn,
   enabled: Boolean(sentryDsn),
   environment: process.env.VERCEL_ENV || process.env.NEXT_PUBLIC_VERCEL_ENV || process.env.NODE_ENV,
   release: process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA,
-  // SDK 11 streams child spans before beforeSendTransaction unless explicitly disabled.
-  traceLifecycle: "static" as const,
-  tracesSampler,
+  // SDK 11 disables recording only when both sampling options are absent.
+  // Propagation is independent of recording, even for a sampled parent.
+  tracePropagationTargets: [],
   sendDefaultPii: false,
   dataCollection: {
     userInfo: false,
@@ -115,6 +77,19 @@ export const sentryBaseOptions = {
     stackFrameVariables: false
   },
   beforeSend: scrubSentryEvent,
-  beforeSendTransaction,
   beforeBreadcrumb: scrubSentryBreadcrumb
 };
+
+export function initServerSentry(init: typeof import("@sentry/nextjs").init) {
+  // Node and Edge fall back to this variable when sampling options are absent.
+  // Only hide it during synchronous SDK initialization.
+  const env = process.env;
+  const rate = env.SENTRY_TRACES_SAMPLE_RATE;
+  try {
+    if (rate !== undefined) delete env.SENTRY_TRACES_SAMPLE_RATE;
+    // The Next.js OpenTelemetry propagator can also inject baggage into HTML.
+    init({ ...sentryBaseOptions, enableOpenTelemetrySetup: false });
+  } finally {
+    if (rate !== undefined) env.SENTRY_TRACES_SAMPLE_RATE = rate;
+  }
+}

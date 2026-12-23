@@ -1,96 +1,47 @@
+import { execFile } from "node:child_process";
 import { resolve } from "node:path";
+import { promisify } from "node:util";
 import { chromium } from "playwright";
 import { build } from "vite";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { scrubSentryBreadcrumb, scrubSentryEvent, sentryBaseOptions } from "@/lib/sentry-options";
 
-vi.mock("@sentry/nextjs", () => ({ init: vi.fn(), captureRouterTransitionStart: vi.fn() }));
+declare const Client: typeof import("@sentry/nextjs");
 
 const token = "e".repeat(64), receipt = "f".repeat(64);
 const pagePath = "/participate/" + token;
 const apiPath = "/api/risk-v0" + pagePath + "/mine?receipt=" + receipt;
 
-it("excludes participation from sampling and final transactions even with a sampled parent", () => {
-  const { tracesSampler, beforeSendTransaction } = sentryBaseOptions;
-  const parent = { name: "GET", attributes: {}, parentSampled: true, inheritOrSampleWith: () => 1 };
-  expect(tracesSampler(parent)).toBe(1);
-  expect(tracesSampler({ ...parent, parentSampled: false })).toBe(0);
-  for (const path of [pagePath, apiPath, encodeURIComponent(apiPath), "/participate/[token]",
-    "/api/risk-v0/participate/[token]/[[...action]]", "/lookup?receipt=" + receipt]) {
-    expect(tracesSampler({ ...parent, name: "GET " + path })).toBe(0);
-    expect(tracesSampler({ ...parent, normalizedRequest: { url: "https://example.test" + path } })).toBe(0);
-    expect(tracesSampler({ ...parent, attributes: { "url.path": path } })).toBe(0);
-    expect(beforeSendTransaction({ type: "transaction", transaction: path })).toBeNull();
-    expect(beforeSendTransaction({ type: "transaction", transaction: "GET", request: { url: path } })).toBeNull();
-  }
-  expect(beforeSendTransaction({ type: "transaction", transaction: "/tools/risk-ledger" })).not.toBeNull();
+it("disables span recording and propagation for all runtimes", () => {
+  expect(sentryBaseOptions).not.toHaveProperty("tracesSampleRate");
+  expect(sentryBaseOptions).not.toHaveProperty("tracesSampler");
+  expect(sentryBaseOptions).not.toHaveProperty("beforeSendTransaction");
+  expect(sentryBaseOptions).not.toHaveProperty("traceLifecycle");
+  expect(sentryBaseOptions.tracePropagationTargets).toEqual([]);
 });
 
-it("redacts the route before the browser starts a navigation span", async () => {
-  const sdk = await import("@sentry/nextjs");
-  const { onRouterTransitionStart } = await import("@/instrumentation-client");
-  onRouterTransitionStart("/participate/" + "c".repeat(64) + "?receipt=" + "d".repeat(64), "push");
-  expect(sdk.captureRouterTransitionStart).toHaveBeenCalledWith("/participate/[redacted]?receipt=[redacted]", "push");
-});
+it.each([["node", "NodeClient"], ["edge", "VercelEdgeClient"]])(
+  "sends only scrubbed errors and no trace headers with the real Next.js %s SDK",
+  async (condition, client) => {
+    await promisify(execFile)(process.execPath, [
+      "--experimental-strip-types", "--conditions=" + condition, "tests/fixtures/sentry-runtime.ts", client
+    ], { timeout: 25000, env: { ...process.env, SENTRY_TRACES_SAMPLE_RATE: "1" } });
+  }, 30000
+);
 
-it("drops inherited, nested and late-named traces in the real SDK but still sends redacted errors", async () => {
-  const sdk = await import("@sentry/node");
-  const envelopes: unknown[] = [];
-  sdk.init({
-    ...sentryBaseOptions, enabled: true, dsn: "https://fixture@example.invalid/1",
-    defaultIntegrations: false, sendClientReports: false,
-    transport: () => ({
-      send: async envelope => { envelopes.push(envelope); return { statusCode: 200 }; },
-      flush: async () => true
-    })
-  });
-  const child = () => sdk.startSpan({ name: "nested work", op: "db" }, () => undefined);
-  try {
-    sdk.continueTrace({
-      sentryTrace: "1".repeat(32) + "-" + "2".repeat(16) + "-1",
-      baggage: "sentry-transaction=" + encodeURIComponent("GET " + pagePath) + ",sentry-sampled=true"
-    }, () => {
-      sdk.startSpan({ name: "GET " + pagePath, op: "navigation" }, span => {
-        expect(span.isRecording()).toBe(false);
-        child();
-      });
-      sdk.startSpan({ name: "POST", op: "http.server", attributes: { "url.full": apiPath } }, child);
-    });
-    sdk.startSpan({ name: "GET", op: "http.server" }, span => {
-      expect(span.isRecording()).toBe(true);
-      child();
-      span.updateName("GET " + apiPath);
-    });
-    sdk.startSpan({ name: "late route", op: "http.server" }, span => {
-      child();
-      span.setAttribute("http.route", pagePath);
-    });
-    sdk.startSpan({ name: "navigation", op: "navigation" }, () =>
-      sdk.startSpan({ name: "fetch", op: "http.client", attributes: { "url.full": apiPath } }, child));
-    await sdk.flush(5000);
-    expect(envelopes).toEqual([]);
-    sdk.startSpan({ name: "GET /tools/risk-ledger", op: "http.server" }, child);
-    sdk.continueTrace({
-      sentryTrace: "3".repeat(32) + "-" + "4".repeat(16) + "-1",
-      baggage: "sentry-transaction=" + encodeURIComponent(pagePath)
-    }, () => sdk.captureException(new Error("fixture error " + apiPath)));
-  } finally {
-    await sdk.close(5000);
-  }
-  const sent = JSON.stringify(envelopes);
-  expect(sent).toContain("GET /tools/risk-ledger");
-  expect(sent).toContain("nested work");
-  expect(sent).toContain("fixture error");
-  expect(sent).toContain("[redacted]");
-  expect(sent).not.toContain(token);
-  expect(sent).not.toContain(receipt);
-}, 30000);
-
-it("omits trace headers for fetch and XHR on participation pages even across browser navigation", async () => {
+it("keeps browser error reporting without tracing across ordinary and participation pages", async () => {
   const result = await build({
     configFile: false, envDir: false, publicDir: false, logLevel: "error",
     resolve: { alias: { "@": resolve(".") } },
     define: { "process.env.NEXT_PUBLIC_SENTRY_DSN": JSON.stringify("https://fixture@example.invalid/1") },
+    plugins: [{
+      name: "expose-test-sdk",
+      transform(code, id) {
+        if (id.endsWith("/instrumentation-client.ts")) {
+          return code + '\nexport { getClient, getCurrentScope, startSpan, continueTrace, captureException, flush } from "@sentry/nextjs";';
+        }
+      }
+    }],
     build: { write: false, lib: { entry: resolve("instrumentation-client.ts"), name: "Client", formats: ["iife"] } }
   });
   const bundle = Array.isArray(result) ? result[0] : result;
@@ -100,45 +51,73 @@ it("omits trace headers for fetch and XHR on participation pages even across bro
   try {
     const page = await browser.newPage();
     const errors: string[] = [], envelopes: string[] = [];
+    const headers: Record<string, string>[] = [];
+    const downstream = "http://127.0.0.1:8001/downstream";
+    const outbound: Record<string, string>[] = [];
+    const parent = {
+      sentryTrace: "1".repeat(32) + "-" + "2".repeat(16) + "-1",
+      baggage: "sentry-transaction=" + encodeURIComponent(pagePath) + ",sentry-sampled=true"
+    };
     page.on("pageerror", error => errors.push(error.message));
     await page.route("**/*", async route => {
       const req = route.request();
       if (req.isNavigationRequest()) return route.fulfill({ contentType: "text/html", body:
-        '<!doctype html><meta name="sentry-trace" content="' + "1".repeat(32) + "-" + "2".repeat(16) + '-1">' +
-        '<meta name="baggage" content="sentry-transaction=' + encodeURIComponent(pagePath) + '">' +
+        '<!doctype html><meta name="sentry-trace" content="' + parent.sentryTrace + '">' +
+        '<meta name="baggage" content="' + parent.baggage + '">' +
         '<script>window.process={env:{},browser:true}</script><script src="/client.js"></script>' });
       if (req.url().endsWith("/client.js")) return route.fulfill({ contentType: "text/javascript", body: code });
+      if (req.url() === downstream) {
+        outbound.push(await req.allHeaders());
+        return route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: {} });
+      }
       if (req.method() === "POST") envelopes.push(req.postData() ?? "");
+      else if (req.url().endsWith("/ordinary") || req.url().endsWith(apiPath)) headers.push(await req.allHeaders());
       return route.fulfill({ json: {} });
     });
-    async function request(path: string, xhr = false) {
-      const pending = page.waitForRequest(req => req.url().endsWith(path), { timeout: 5000 });
-      await page.evaluate(async ([url, useXhr]) => {
-        if (useXhr) {
-          const req = new XMLHttpRequest();
-          req.open("GET", url);
-          req.send();
-        } else await fetch(url);
-      }, [path, xhr] as const);
-      return (await pending).allHeaders();
+    await page.goto("http://127.0.0.1/tools/risk-ledger");
+    const integrations = await page.evaluate(() => Client.getClient()?.getOptions().integrations.map(i => i.name));
+    expect(integrations).toContain("Breadcrumbs");
+    expect(integrations).toContain("BrowserSession");
+    expect(integrations).not.toContain("Replay");
+    expect(integrations).not.toContain("BrowserTracing");
+    for (const path of ["/tools/risk-ledger", pagePath]) {
+      const result = await page.evaluate(async ({ path, apiPath, parent, downstream }) => {
+        history.pushState(null, "", path);
+        return Client.continueTrace(parent, () => Client.startSpan({ name: path, op: "navigation" }, async span => {
+          const inherited = Client.getCurrentScope().getPropagationContext().dsc?.transaction;
+          await fetch("/ordinary");
+          await fetch(apiPath);
+          await fetch(downstream);
+          await new Promise<void>((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open("GET", "/ordinary");
+            xhr.onload = () => resolve();
+            xhr.onerror = () => reject(new Error("XHR failed"));
+            xhr.send();
+          });
+          Client.captureException(new Error("browser fixture " + path + " " + apiPath));
+          return { inherited, recording: span.isRecording() };
+        }));
+      }, { path, apiPath, parent, downstream });
+      expect(result).toEqual({ inherited: pagePath, recording: false });
+      expect(await page.evaluate(() => Client.flush(5000))).toBe(true);
     }
-    await page.goto("http://127.0.0.1" + pagePath);
-    for (const xhr of [false, true]) {
-      for (const path of [apiPath, "/ordinary"]) {
-        const headers = await request(path, xhr);
-        expect(headers).not.toHaveProperty("sentry-trace");
-        expect(headers).not.toHaveProperty("baggage");
-      }
-    }
-    await page.waitForTimeout(1500);
     expect(errors).toEqual([]);
-    expect(envelopes.join("")).not.toMatch(/"type":"(?:transaction|span)"/u);
-    expect(envelopes.join("")).not.toContain(token);
-    await page.evaluate(() => history.pushState(null, "", "/tools/risk-ledger"));
-    expect(await request("/ordinary")).toHaveProperty("sentry-trace");
-    expect(await request(apiPath)).not.toHaveProperty("sentry-trace");
-    await page.evaluate(path => history.pushState(null, "", path), pagePath);
-    expect(await request("/ordinary")).not.toHaveProperty("baggage");
+    expect(headers).toHaveLength(6);
+    expect(outbound).toHaveLength(2);
+    expect(JSON.stringify(outbound)).not.toContain(token);
+    expect(JSON.stringify(outbound)).not.toContain(receipt);
+    for (const values of [...headers, ...outbound]) {
+      expect(values).not.toHaveProperty("sentry-trace");
+      expect(values).not.toHaveProperty("baggage");
+    }
+    const sent = envelopes.join("\n");
+    expect(sent.match(/"type":"event"/gu)).toHaveLength(2);
+    expect(sent).not.toMatch(/"type":"(?:transaction|span)"/u);
+    expect(sent).toContain("browser fixture /tools/risk-ledger");
+    expect(sent).toContain("browser fixture /participate/[redacted]");
+    expect(sent).not.toContain(token);
+    expect(sent).not.toContain(receipt);
   } finally {
     await browser.close();
   }
