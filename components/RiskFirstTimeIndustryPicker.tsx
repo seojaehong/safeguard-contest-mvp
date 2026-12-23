@@ -39,7 +39,7 @@ export function IndustryPicker({ options, suggested, disabled, query, onQueryCha
     <h3 className={f.question}>어떤 업종인가요?</h3>
     {group("조회한 업종과 가까워요", visibleSuggestions)}
     <label className={styles.field}><span>업종 검색</span>
-      <input type="search" value={query} placeholder={onLookup ? "업종 이름 또는 사업자등록번호" : "예) 창고, 건물 관리"} disabled={disabled}
+      <input type="search" value={query} placeholder={onLookup ? "사업자등록번호 10자리 또는 업종 이름" : "예) 창고, 건물 관리"} disabled={disabled}
         onKeyDown={e => {
           if (e.key === "Enter" && isBizNo && onLookup && !disabled && !e.nativeEvent.isComposing) {
             e.preventDefault();

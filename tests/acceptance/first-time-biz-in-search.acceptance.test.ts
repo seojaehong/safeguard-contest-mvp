@@ -233,7 +233,7 @@ describe("처음 만들어요 업종 검색창 사업자번호 조회", { timeou
       await visible(industryTitle(page));
       await visible(page.getByText("준비 1 / 2", { exact: true }));
       await visible(search(page));
-      expect(await search(page).getAttribute("placeholder")).toBe("업종 이름 또는 사업자등록번호");
+      expect(await search(page).getAttribute("placeholder")).toBe("사업자등록번호 10자리 또는 업종 이름");
       await visible(favorites(page));
       await absent(oldPrompt(page));
       await absent(button(page, "건너뛰기"));
