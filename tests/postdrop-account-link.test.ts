@@ -220,6 +220,19 @@ describe("내 계정 — 다른 로그인 방법 연결", { timeout: 60_000 }, (
     ]);
   });
 
+  it("해제가 거절되면 로그인 방법을 끊지 못했다고 알리고 연결을 유지한다", async () => {
+    state.session = state.server = ["kakao", "google"];
+    await page.route("**/auth/v1/user/identities/identity-google", route => route.fulfill({
+      status: 404, json: { code: 404, error_code: "manual_linking_disabled", msg: "Manual linking is disabled" },
+    }));
+    await open();
+    const unlink = section().getByRole("button", { name: "구글 연결 끊기" });
+    await unlink.click();
+    expect(await section().getByRole("alert").innerText()).toContain("로그인 방법을 끊지 못했어요.");
+    expect(await unlink.isEnabled()).toBe(true);
+    expect(await rows()).toContain("구글 연결됨 연결 끊기");
+  });
+
   it("화면에 남아 있던 옛 목록이 아니라 지금 서버 목록으로 판단한다", async () => {
     state.session = state.server = ["kakao", "google"];
     await open();

@@ -57,13 +57,14 @@ function unlinkBlockedReason(identities: Pick<UserIdentity, "provider">[], provi
 
 /** 연결·해제가 안 된 이유를 쉬운 말로 — code 는 수파베이스 오류 코드(auth-js error-codes). */
 export function linkFailureMessage(code: string | null | undefined, label: string, unlinking = false): string {
+  if (code === "single_identity_not_deletable") return "하나뿐인 로그인 방법이라 끊을 수 없어요.";
+  if (code === "email_conflict_identity_not_deletable") return `${label} 연결을 끊으면 계정 이메일이 다른 계정과 겹쳐서 끊을 수 없어요.`;
+  if (unlinking) return "로그인 방법을 끊지 못했어요. 잠시 뒤 다시 시도해 주세요.";
   switch (code) {
     // 그 수단으로 이미 따로 가입한 계정이 있다(네이버는 이메일 미인증이라 늘 별도 계정이 된다)
     case "identity_already_exists": return `이 ${label} 계정은 이미 다른 SafeClaw 계정에서 쓰고 있어요. 두 계정을 하나로 합치려면 ${SUPPORT_EMAIL} 로 알려 주세요.`;
     case "manual_linking_disabled": return `지금은 로그인 방법을 연결할 수 없어요. ${SUPPORT_EMAIL} 로 알려 주시면 확인할게요.`;
-    case "single_identity_not_deletable": return "하나뿐인 로그인 방법이라 끊을 수 없어요.";
-    case "email_conflict_identity_not_deletable": return `${label} 연결을 끊으면 계정 이메일이 다른 계정과 겹쳐서 끊을 수 없어요.`;
-    default: return `${label} 연결을 ${unlinking ? "끊지" : "마치지"} 못했어요. 잠시 뒤 다시 시도해 주세요.`;
+    default: return `${label} 연결을 마치지 못했어요. 잠시 뒤 다시 시도해 주세요.`;
   }
 }
 
@@ -124,7 +125,7 @@ function LoginMethods({ identities, onChange }: { identities: UserIdentity[]; on
     } catch (error) {
       try { window.localStorage.removeItem(transactionKey(transaction.state)); }
       catch (reason) { console.warn("Could not remove pending link", reason); }
-      console.error("account link failed", error);
+      console.error("account link failed");
       setBusy(false);
       setNotice({ failed: true, text: linkFailureMessage(errorCode(error), PROVIDER_LABEL[row.provider]) });
     }
@@ -150,7 +151,7 @@ function LoginMethods({ identities, onChange }: { identities: UserIdentity[]; on
       onChange(current.filter(identity => identity !== target));
       setNotice({ text: `${label} 연결을 끊었어요.` });
     } catch (error) {
-      console.error("account unlink failed", error);
+      console.error("account unlink failed");
       setNotice({ failed: true, text: linkFailureMessage(errorCode(error), label, true) });
     } finally {
       setBusy(false);
