@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import styles from "./participate.module.css";
 
 type Worksite = { siteName: string; tasks: { key: string; label: string }[] };
-type Ticket = { reportId: string; receipt: string };
+type Ticket = { reportId: string; receipt: string; status?: Report["status"] };
 type Report = {
   id: string; taskLabel: string; description: string; status: keyof typeof labels;
   publicResult?: string; measure?: string; dueOn?: string;
@@ -173,12 +173,15 @@ function LinkedReportForm({ token }: { token: string }) {
         requestId: attempt.requestId, workerName: input.get("workerName"), taskKey: input.get("taskKey"),
         reportKind: "hazard", description: input.get("description")
       }, attempt.receipt);
-      remember(ticket);
+      remember({ reportId: ticket.reportId, receipt: ticket.receipt });
       form.reset();
+      // A retry after a lost reply may find the report already handled. Show what the server holds.
+      const status = ticket.status ?? "received";
       setReports(items => [{
         id: ticket.reportId, taskLabel: site?.tasks.find(t => t.key === input.get("taskKey"))?.label ?? "",
-        description: String(input.get("description")), status: "received"
-      }, ...items]);
+        description: String(input.get("description")), status
+      }, ...items.filter(item => item.id !== ticket.reportId)]);
+      if (status !== "received") setReload(n => n + 1);
       pending.current = null;
     } catch (err) {
       setError(message(err));

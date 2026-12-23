@@ -101,6 +101,49 @@ it("does not refresh a previous cycle after a delayed acceptance reply", async (
   await page.close();
 }, 90_000);
 
+it("keeps a completed action when an older list reply arrives late", async () => {
+  const page = await browser.newPage();
+  const accepted = { ...report, status: "accepted", cycleId: scope.cycleId, acceptedAt: "2026-12-12T01:00:00Z", measure: "교체", dueOn: "2026-12-26" };
+  const done = { ...accepted, status: "action_done", actionDoneAt: "2026-12-12T02:00:00Z", publicResult: "교체했어요" };
+  let saved = false, hold = false;
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await manager(p);
+    await p.route("**/ledger/worker-reports**", async r => {
+      if (r.request().method() === "POST") {
+        saved = true;
+        return r.fulfill({ json: { report: done } });
+      }
+      // Each reply carries the state at the time of its request.
+      const reports = [saved ? done : accepted];
+      if (hold) {
+        hold = false;
+        await gate;
+      }
+      return r.fulfill({ json: { reports } });
+    });
+  } });
+  await page.locator("summary:visible").filter({ hasText: "받은 위험" }).first().click();
+  await page.getByLabel("작업자에게 보일 이행 결과").waitFor();
+  await page.waitForLoadState("networkidle");
+  hold = true;
+  const stale = page.waitForRequest(r => r.method() === "GET" && new URL(r.url()).pathname.endsWith("/ledger/worker-reports"));
+  await button(page, "제보 새로고침").click();
+  await stale;
+  await page.getByLabel("작업자에게 보일 이행 결과").fill("교체했어요");
+  await button(page, "조치 완료 등록").click();
+  await page.getByText(/조치 완료 · 작업자 확인 대기/u).first().waitFor();
+  release();
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(400);
+  expect(await page.getByText(/조치 완료 · 작업자 확인 대기/u).count()).toBeGreaterThan(0);
+  expect(await page.getByLabel("작업자에게 보일 이행 결과").count()).toBe(0);
+  await page.close();
+}, 90_000);
+
+const shell = '<!doctype html><html lang="ko"><meta charset="utf-8"><body><div id="root"></div><script>window.process={env:{},browser:true}</script><script src="/bundle.js"></script></body></html>';
+
 async function formBundle() {
   const result = await build({
     configFile: false, envDir: false, publicDir: false, logLevel: "error",
@@ -234,5 +277,40 @@ it("signs the selected organization's annex before retrying link issuance", asyn
   await page.getByLabel("지금 복사할 참여 링크").waitFor();
   expect(await page.getByLabel("지금 복사할 참여 링크").inputValue()).toMatch(/^https?:\/\/[^/]+\/participate#fixture$/u);
   expect(writes).toMatchObject([{ organizationId: scope.organizationId, signerRole: "대표자" }]);
+  await page.close();
+}, 90_000);
+
+it("shows the server's current status when a lost submission is sent again", async () => {
+  const js = await formBundle();
+  const page = await browser.newPage();
+  const reportId = randomUUID();
+  const requestIds: string[] = [];
+  await page.route("**/*", async r => {
+    const path = new URL(r.request().url()).pathname;
+    if (path === "/") return r.fulfill({ contentType: "text/html", body: shell });
+    if (path === "/bundle.js") return r.fulfill({ contentType: "text/javascript", body: js });
+    if (path.endsWith("/session")) return r.fulfill({ status: 201, json: { linkId: "link-2" } });
+    if (path.endsWith("/reports")) {
+      // The first reply is lost after the server stored the report. The manager finishes before the retry.
+      if (requestIds.push(r.request().postDataJSON().requestId) === 1) return r.abort();
+      return r.fulfill({ status: 201, json: { reportId, receipt: r.request().headers()["x-report-receipt"], status: "action_done" } });
+    }
+    if (path.endsWith("/mine")) return r.fulfill({ json: { reports: [
+      { id: reportId, status: "action_done", taskLabel: "작업", description: "발판 깨짐", publicResult: "교체했어요" }
+    ] } });
+    return r.fulfill({ json: { siteName: "합성", tasks: [{ key: "t", label: "작업" }] } });
+  });
+  await page.goto("http://127.0.0.1/#fixture");
+  await page.getByLabel("이름").fill("합성");
+  await page.getByRole("combobox", { name: /작업/ }).selectOption("t");
+  await page.getByLabel("어떤 위험").fill("발판 깨짐");
+  await button(page, "보내기").click();
+  await page.getByRole("alert").waitFor();
+  await button(page, "보내기").click();
+  await page.getByText("조치 결과 · 교체했어요").waitFor();
+  expect(requestIds[1]).toBe(requestIds[0]);
+  expect(await page.getByText(/발판 깨짐/u).count()).toBe(1);
+  expect(await page.getByText("접수했어요").count()).toBe(0);
+  expect(await page.getByRole("button", { name: "확인했어요" }).count()).toBe(1);
   await page.close();
 }, 90_000);

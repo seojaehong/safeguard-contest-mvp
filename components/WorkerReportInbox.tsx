@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ProcessingAgreementCard } from "@/components/ProcessingAgreementCard";
 import { PROCESSING_AGREEMENT_REQUIRED } from "@/lib/processing-agreement";
 import { ApiError, call, memberSession } from "@/lib/risk-v0/ledger-client";
@@ -33,14 +33,18 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh 
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
   const [version, setVersion] = useState(0);
+  const saves = useRef(0);
 
   useEffect(() => {
     if (!visible) return;
     let active = true;
-    async function load() {
+    async function load(): Promise<void> {
+      const seen = saves.current;
       const list = await call<{ reports: Report[] }>("GET", "worker-reports", undefined, scope);
       if (!active) return;
       if (!Array.isArray(list?.reports)) throw new Error("제보 목록을 불러오지 못했어요.");
+      // A list requested before a save here would undo it. Ask again.
+      if (seen !== saves.current) return load();
       setReports(list.reports);
       if (open) {
         const available = await call<{ links: Link[] }>("GET", "report-links", undefined, scope);
@@ -96,6 +100,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh 
       : { action: "action_done", publicResult: form.get("publicResult") };
     void run(async () => {
       const { report } = await call<{ report: Report }>("POST", "worker-reports/" + row.id, { ...scope, cycleId, ...fields });
+      saves.current++;
       setReports(items => items.map(r => r.id === row.id ? report : r));
       await refresh();
     });
