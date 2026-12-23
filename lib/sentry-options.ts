@@ -5,10 +5,13 @@ import type { Breadcrumb, ErrorEvent } from "@sentry/nextjs";
 export const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN || undefined;
 
 function scrubPath(value: string) {
-  return value.replace(/((?:\/|%2f)participate(?:\/|%2f))[^/?#%\s]+/giu, "$1[redacted]")
+  // Both current fragment links and old path links can appear in errors.
+  return value.replace(/((?:\/|%2f)participate(?:\/|%2f))(?!(?:reports|responses|mine|session)(?=[/?#%\s]|$))[^/?#%\s]+/giu, "$1[redacted]")
+    .replace(/((?:\/|%2f)participate(?:#|%23))[^/?&#%\s]+/giu, "$1[redacted]")
     .replace(/((?:x-report-receipt|receipt)\s*(?:[:=]|%3[ad])(?:\s|%20)*)[^\s,;&]+/giu, "$1[redacted]")
-    // Errors can include a bare credential without its URL or header name.
-    .replace(/\b[a-f0-9]{64}\b/giu, "[redacted]");
+    // Errors can include a bare credential without its URL or header name. Its prefix
+    // tells it apart from checksums and release names of the same length.
+    .replace(/\bp[lrs]_[a-f0-9]{64}\b/giu, "[redacted]");
 }
 
 // Browser navigation, fetch details and stack frames may repeat the same URL.
@@ -27,6 +30,9 @@ function scrubReportFields(object: object, seen = new WeakSet<object>()) {
 
 // 위 dataCollection 설정이 바뀌어도 요청 본문·입력값이 나가지 않게 한 번 더 지운다.
 export function scrubSentryEvent(event: ErrorEvent): ErrorEvent {
+  // The Next.js request error hook reports the path only as context, most visibly on Edge.
+  const path = event.contexts?.nextjs?.request_path;
+  if (typeof path === "string" && !event.request?.url) event.request = { ...event.request, url: path };
   if (event.request) {
     if (event.request.url) event.request.url = event.request.url.split(/[?#]/u)[0];
     delete event.request.data;

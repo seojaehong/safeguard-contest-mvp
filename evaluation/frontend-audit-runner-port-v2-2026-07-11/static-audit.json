@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-22T22:44:19.185Z",
-  "sourceSha": "78615c379f1716e094d6b58c72c75da3fc76b9ed",
-  "sourceIdentity": "35f05307eae88ec7ac09237566b0143dfa2fbacd9511f9f0f3dc118ed5116697",
+  "generatedAt": "2026-12-23T06:03:52.909Z",
+  "sourceSha": "7a566b88327d4cda63f2d111b9e6a441ada7ed92",
+  "sourceIdentity": "c84920a549647f87dfd6343df09a44da08dda161b513368a97a2f4daeed3583e",
   "status": "pass",
   "counts": {
     "pageFiles": 43,
@@ -84,7 +84,7 @@
     "standaloneRoutes": [
       "/about",
       "/account",
-      "/participate/[token]",
+      "/participate",
       "/privacy",
       "/terms",
       "/tools/leave",

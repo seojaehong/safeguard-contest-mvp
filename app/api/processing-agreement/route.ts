@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { WorkspaceInviteRequiredError, workspaceInviteRequiredResponse } from "@/lib/admin-invite";
-import { PROCESSING_AGREEMENT_VERSION, SIGNER_ROLES } from "@/lib/processing-agreement";
-import { requireProcessingAgreement } from "@/lib/processing-agreement-store";
+import { PREVIOUS_PROCESSING_AGREEMENT_VERSION, PROCESSING_AGREEMENT_VERSION, SIGNER_ROLES } from "@/lib/processing-agreement";
 import { AUTHENTICATED_WORKER_REQUEST_MAX_BYTES, enforceAuthenticatedJsonRequestBodyBudget } from "@/lib/public-work-budget";
 import { createSupabaseAdminClient, ensureWorkspaceContext, getWorkspaceUser } from "@/lib/supabase-admin";
 import { isRecord } from "@/lib/workspace-api";
@@ -40,9 +39,20 @@ export async function GET(request: NextRequest) {
     const selected = request.nextUrl.searchParams.get("organizationId") ?? undefined;
     const id = await ownedOrganization(client, user.id, selected);
     if (selected !== undefined && !id) return forbidden();
-    const blocked = id && await requireProcessingAgreement(client, id);
-    if (blocked && blocked.status !== 409) return blocked;
-    return NextResponse.json({ ok: true, agreed: Boolean(id && !blocked), version: PROCESSING_AGREEMENT_VERSION });
+    // version is the annex in force. signedVersion is the one this organization actually signed.
+    let signedVersion: string | null = null;
+    if (id) {
+      const { data, error } = await client.from("processing_agreements")
+        .select("version")
+        .eq("organization_id", id)
+        .in("version", [PROCESSING_AGREEMENT_VERSION, PREVIOUS_PROCESSING_AGREEMENT_VERSION])
+        .order("version", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) return storageError(error);
+      signedVersion = data?.version ?? null;
+    }
+    return NextResponse.json({ ok: true, agreed: signedVersion !== null, version: PROCESSING_AGREEMENT_VERSION, signedVersion });
   } catch (error) {
     return storageError(error);
   }

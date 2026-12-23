@@ -249,7 +249,7 @@ export interface LedgerStore {
   setCycleScale(scope: Scope, cycleId: string, scaleId: string, method: string): Promise<number>;
   listActions(scope: Scope, cycleId: string): Promise<ActionRow[]>;
   listParticipation(scope: Scope, cycleId: string): Promise<ParticipationRow[]>;
-  reportParticipationIds?(scope: Scope, cycleId: string): Promise<Set<string>>;
+  reportParticipation?(scope: Scope, cycleId: string): Promise<Map<string, { anonymous: boolean }>>;
   reportParticipantNames?(scope: Scope, cycleId: string): Promise<Map<string, string>>;
   listSharing(scope: Scope, cycleId: string): Promise<SharingRow[]>;
   deleteRecord(scope: Scope, cycleId: string, kind: "participation" | "sharing", id: string): Promise<boolean>;
@@ -377,12 +377,19 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       if (error) fail("기록 삭제", error);
       return data?.length === 1;
     },
-    async reportParticipationIds(scope, cycleId) {
-      const events = await pages<{ id: string }>("제보 참여 연결 조회",
-        client.from("ra_worker_report_events").select("id")
+    async reportParticipation(scope, cycleId) {
+      // The event id is reserved before participation_id is linked. Keep partial retries protected too.
+      const events = await pages<{ id: string; report_id: string }>("제보 참여 연결 조회",
+        client.from("ra_worker_report_events").select("id,report_id")
           .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)
           .eq("cycle_id", cycleId).in("event_kind", ["accepted", "worker_confirmed"]).order("id"));
-      return new Set(events.map(event => event.id));
+      if (!events.length) return new Map();
+      const reports = await pages<{ id: string; anonymous: boolean }>("제보 참여 구분 조회",
+        client.from("ra_worker_reports").select("id,anonymous")
+          .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)
+          .eq("cycle_id", cycleId).order("id"));
+      const named = new Set(reports.filter(r => r.anonymous === false).map(r => r.id));
+      return new Map(events.map(event => [event.id, { anonymous: !named.has(event.report_id) }]));
     },
     async reportParticipantNames(scope, cycleId) {
       const events = await pages<{ participation_id: string; report_id: string }>("제보 참여 기록 조회",
@@ -390,11 +397,12 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
           .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)
           .eq("cycle_id", cycleId).not("participation_id", "is", null).order("id"));
       if (!events.length) return new Map();
-      const reports = await pages<{ id: string; worker_name: string }>("참여자 조회",
-        client.from("ra_worker_reports").select("id,worker_name")
+      const reports = await pages<{ id: string; worker_name: string | null; anonymous: boolean }>("참여자 조회",
+        client.from("ra_worker_reports").select("id,worker_name,anonymous")
           .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)
           .eq("cycle_id", cycleId).order("id"));
-      const byReport = new Map(reports.map(r => [r.id, r.worker_name]));
+      // The record keeps a name-hidden report apart from a named one.
+      const byReport = new Map(reports.map(r => [r.id, r.anonymous ? "익명 참여" : r.worker_name]));
       const names = new Map<string, string>();
       for (const event of events) {
         const name = byReport.get(event.report_id);

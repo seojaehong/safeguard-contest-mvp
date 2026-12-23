@@ -8,9 +8,9 @@ import { scrubBrowserSentryEvent, scrubSentryBreadcrumb, scrubSentryEvent, sentr
 
 declare const Client: typeof import("@sentry/nextjs");
 
-const token = "e".repeat(64), receipt = "f".repeat(64);
-const pagePath = "/participate/" + token;
-const apiPath = "/api/risk-v0" + pagePath + "/mine?receipt=" + receipt;
+const token = "pl_" + "e".repeat(64), receipt = "pr_" + "f".repeat(64);
+const pagePath = "/participate", pageUrl = pagePath + "#" + token;
+const apiPath = "/api/risk-v0/participate/mine?receipt=" + receipt;
 
 it("disables span recording and propagation for all runtimes", () => {
   expect(sentryBaseOptions).not.toHaveProperty("tracesSampleRate");
@@ -80,7 +80,7 @@ it("keeps browser error reporting without tracing across ordinary and participat
     expect(integrations).toContain("BrowserSession");
     expect(integrations).not.toContain("Replay");
     expect(integrations).not.toContain("BrowserTracing");
-    for (const path of ["/tools/risk-ledger", pagePath]) {
+    for (const path of ["/tools/risk-ledger", pageUrl]) {
       const result = await page.evaluate(async ({ path, apiPath, parent, downstream }) => {
         history.pushState(null, "", path);
         return Client.continueTrace(parent, () => Client.startSpan({ name: path, op: "navigation" }, async span => {
@@ -115,7 +115,7 @@ it("keeps browser error reporting without tracing across ordinary and participat
     expect(sent.match(/"type":"event"/gu)).toHaveLength(2);
     expect(sent).not.toMatch(/"type":"(?:transaction|span)"/u);
     expect(sent).toContain("browser fixture /tools/risk-ledger");
-    expect(sent).toContain("browser fixture /participate/[redacted]");
+    expect(sent).toContain("browser fixture /participate#[redacted] /api/risk-v0/participate/mine?receipt=[redacted]");
     expect(sent).not.toContain(token);
     expect(sent).not.toContain(receipt);
   } finally {
@@ -149,21 +149,21 @@ it("drops input breadcrumbs and clears body fields", () => {
 });
 
 it("redacts participation URLs and credentials from errors and navigation trails", () => {
-  const token = "a".repeat(64), receipt = "b".repeat(64);
-  const from = "/participate/" + token;
-  const url = "https://example.test/api/risk-v0" + from + "/mine?receipt=" + receipt;
+  const token = "pl_" + "a".repeat(64), receipt = "pr_" + "b".repeat(64);
+  const from = "/participate#" + token;
+  const url = "https://example.test/api/risk-v0/participate/mine?receipt=" + receipt;
   const breadcrumb = { category: "navigation", data: { from, to: url, url, "x-report-receipt": receipt } };
   const event = scrubSentryEvent({ type: undefined, request: { url }, transaction: from, breadcrumbs: [structuredClone(breadcrumb)] });
   for (const item of [event, scrubSentryBreadcrumb(breadcrumb)]) {
     expect(JSON.stringify(item)).not.toContain(token);
     expect(JSON.stringify(item)).not.toContain(receipt);
-    expect(JSON.stringify(item)).toContain("/participate/");
+    expect(JSON.stringify(item)).toContain("/api/risk-v0/participate/mine");
   }
 });
 
 it("clears encoded participation paths and receipt headers in browser error details", () => {
-  const token = "a".repeat(64), receipt = "b".repeat(64);
-  const path = "/participate/" + token;
+  const token = "pl_" + "a".repeat(64), receipt = "pr_" + "b".repeat(64);
+  const path = "/participate#" + token;
   const event = scrubSentryEvent({
     type: undefined, request: { url: "https://example.test" + path },
     tags: { location: encodeURIComponent(path), "x-report-receipt": receipt },
@@ -176,10 +176,40 @@ it("clears encoded participation paths and receipt headers in browser error deta
 });
 
 it("fills the browser route name that tracing used to set, without the participation token", () => {
-  const token = "c".repeat(64);
   expect(scrubBrowserSentryEvent({ type: undefined }, "/tools/risk-ledger").transaction).toBe("/tools/risk-ledger");
   expect(scrubBrowserSentryEvent({ type: undefined, transaction: "/privacy" }, "/tools/risk-ledger").transaction).toBe("/privacy");
-  const participation = scrubBrowserSentryEvent({ type: undefined }, "/participate/" + token);
-  expect(participation.transaction).toBe("/participate/[redacted]");
-  expect(JSON.stringify(participation)).not.toContain(token);
+  expect(scrubBrowserSentryEvent({ type: undefined }, "/participate").transaction).toBe("/participate");
+});
+
+it("redacts participation credentials wherever they appear and keeps ordinary 64-digit hashes", () => {
+  const digest = "0123456789abcdef".repeat(4);
+  const credentials = ["pl_", "pr_", "ps_"].map(prefix => prefix + "d".repeat(64));
+  const event = scrubSentryEvent({
+    type: undefined, release: digest,
+    request: { url: "https://example.test/api/risk-v0/participate/reports" },
+    message: "checksum " + digest + " differs for upload " + credentials.join(" "),
+    exception: { values: [{ value: "bare " + credentials[2] + " after " + digest.toUpperCase() }] }
+  });
+  const sent = JSON.stringify(event);
+  for (const credential of credentials) expect(sent).not.toContain(credential);
+  expect(event.release).toBe(digest);
+  expect(event.message).toBe("checksum " + digest + " differs for upload [redacted] [redacted] [redacted]");
+  expect(event.exception?.values?.[0].value).toBe("bare [redacted] after " + digest.toUpperCase());
+  // The action name after the API path is not a credential.
+  expect(event.request?.url).toBe("https://example.test/api/risk-v0/participate/reports");
+});
+
+it("fills the request URL of a Next.js request error from its request path", () => {
+  const edge = scrubSentryEvent({
+    type: undefined, request: { method: "GET" },
+    contexts: { nextjs: { request_path: "/participate?from=sms#" + token, router_path: "/participate" } }
+  });
+  expect(edge.request).toEqual({ method: "GET", url: "/participate" });
+  const bare = scrubSentryEvent({ type: undefined, contexts: { nextjs: { request_path: "/tools/risk-ledger" } } });
+  expect(bare.request).toEqual({ url: "/tools/risk-ledger" });
+  const node = scrubSentryEvent({
+    type: undefined, request: { url: "https://www.safeclaw.kr/privacy" }, contexts: { nextjs: { request_path: "/other" } }
+  });
+  expect(node.request?.url).toBe("https://www.safeclaw.kr/privacy");
+  expect(scrubSentryEvent({ type: undefined }).request).toBeUndefined();
 });

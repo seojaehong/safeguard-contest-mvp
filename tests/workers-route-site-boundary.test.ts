@@ -54,6 +54,7 @@ function fakeClient(options: {
   let matchesVersion = false;
   const agreement = {
     select() { return agreement; },
+    order() { return agreement; },
     eq(...args: unknown[]) { calls.push({ method: "agreement.eq", args }); return agreement; },
     in(key: string, versions: string[]) {
       calls.push({ method: "agreement.in", args: [key, versions] });
@@ -62,7 +63,7 @@ function fakeClient(options: {
     },
     limit() { return agreement; },
     async maybeSingle() {
-      return { data: agreed && matchesVersion ? { id: "signature" } : null, error: options.agreementError ? { message: "offline" } : null };
+      return { data: agreed && matchesVersion ? { id: "signature", version: options.signedVersion ?? PROCESSING_AGREEMENT_VERSION } : null, error: options.agreementError ? { message: "offline" } : null };
     },
     async insert(row: unknown) {
       calls.push({ method: "agreement.insert", args: [row] });
@@ -158,7 +159,9 @@ describe("worker route site boundary", () => {
     const workers = await import("@/app/api/workers/route");
     const agreement = await import("@/app/api/processing-agreement/route");
     const status = await agreement.GET(new NextRequest("http://localhost/api/processing-agreement"));
-    expect.soft(await status.json()).toMatchObject({ agreed: true });
+    expect(fake.calls().filter(c => c.method === "agreement.in")).toHaveLength(1);
+    // The roster stays open, but the reply says the revised annex is not signed yet.
+    expect.soft(await status.json()).toEqual({ ok: true, agreed: true, version: PROCESSING_AGREEMENT_VERSION, signedVersion: "2026-12-24" });
     expect((await workers.POST(workerRequest())).status).toBe(200);
     expect(fake.upserted()).not.toBeNull();
     expect(fake.calls().some(c => c.method === "agreement.insert")).toBe(false);
@@ -170,7 +173,7 @@ describe("worker route site boundary", () => {
     const workers = await import("@/app/api/workers/route");
     const agreement = await import("@/app/api/processing-agreement/route");
     const status = () => agreement.GET(new NextRequest("http://localhost/api/processing-agreement"));
-    expect(await (await status()).json()).toMatchObject({ agreed: false });
+    expect(await (await status()).json()).toEqual({ ok: true, agreed: false, version: PROCESSING_AGREEMENT_VERSION, signedVersion: null });
     const blocked = await workers.POST(workerRequest());
     expect(blocked.status).toBe(409);
     expect(await blocked.json()).toEqual({ code: "processing_agreement_required" });
@@ -183,7 +186,7 @@ describe("worker route site boundary", () => {
     expect(fake.calls()).toContainEqual({ method: "agreement.insert", args: [{
       organization_id: "org-1", user_id: "user-1", version: PROCESSING_AGREEMENT_VERSION, signer_role: "위탁계약 권한을 받은 사람"
     }] });
-    expect(await (await status()).json()).toMatchObject({ agreed: true });
+    expect(await (await status()).json()).toMatchObject({ agreed: true, signedVersion: PROCESSING_AGREEMENT_VERSION });
     expect((await workers.POST(workerRequest())).status).toBe(200);
     expect(fake.upserted()).not.toBeNull();
   });

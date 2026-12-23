@@ -3,7 +3,7 @@ import { riskLedgerEnabled } from "@/lib/risk-v0/ledger-enabled";
 
 // Redirect before workspace/loading.tsx can commit a streamed 200 response.
 export function middleware(request: NextRequest) {
-  if (request.nextUrl.pathname.startsWith("/participate/")) {
+  if (request.nextUrl.pathname === "/participate") {
     const response = NextResponse.next();
     response.headers.set("Referrer-Policy", "no-referrer");
     response.headers.set("Cache-Control", "private, no-store");
@@ -16,4 +16,4 @@ export function middleware(request: NextRequest) {
   return NextResponse.redirect(target, 307);
 }
 
-export const config = { matcher: ["/workspace", "/documents", "/dispatch", "/tbm", "/evidence", "/participate/:token"] };
+export const config = { matcher: ["/workspace", "/documents", "/dispatch", "/tbm", "/evidence", "/participate"] };

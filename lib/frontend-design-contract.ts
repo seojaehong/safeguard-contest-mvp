@@ -224,7 +224,7 @@ export const standaloneToolRoutes = [
   // 꺼져 있으면 notFound. 브라우저 증빙(111행)을 찍기 전까지 명시적 예외로 둔다.
   "/tools/risk-ledger",
   // The worker form has its own mobile layout behind the ledger flag.
-  "/participate/[token]",
+  "/participate",
   // 회사·대표 소개(2026-12-13 검색 기초). LaunchShell 을 쓰는 정적 안내 화면이라 브라우저 증빙(111행)을
   // 찍기 전까지 명시적 예외로 둔다.
   "/about",

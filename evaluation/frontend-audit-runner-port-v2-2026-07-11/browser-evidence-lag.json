@@ -688,5 +688,17 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "확정·내려받기 단계에서만 받은 위험을 조회하고 잘못된 응답을 제보 영역에서 처리한다. 사진·비회원 이어 쓰기·제보 브라우저 시험으로 확인했고 전체 매트릭스는 갱신하지 않았다.",
     "recordedAt": "2026-12-23"
+  },
+  {
+    "sourceIdentity": "3567060995052e74ec5a9da1e8b6311ec9c79a48c2ae603bb0b4710671c45541",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "참여 화면을 /participate#토큰 주소와 세션 쿠키로 옮기고 이름 숨기고 보내기·제보 종류·받은 위험의 익명과 종류 표시를 더했다. 제보 브라우저 시험으로 확인했고 전체 매트릭스는 갱신하지 않았다.",
+    "recordedAt": "2026-12-23"
+  },
+  {
+    "sourceIdentity": "c84920a549647f87dfd6343df09a44da08dda161b513368a97a2f4daeed3583e",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "익명 제보 안내와 참여 건수, 재전송 결과 확인, 참여 화면 방문 통계 제외를 반영했다. 제보·오류 보고 브라우저 시험을 실행했고 전체 화면 매트릭스는 갱신하지 않았다.",
+    "recordedAt": "2026-12-23"
   }
 ]

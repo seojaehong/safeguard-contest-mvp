@@ -24,6 +24,7 @@ import type { ReadFirstTimeIndustry } from "@/lib/risk-v0/first-time/industries"
 import type { FirstTimeOrigin } from "@/lib/risk-v0/first-time/draft";
 import { firstTimeDraft, firstTimeJobs, firstTimePreview, type FirstTimeInput } from "@/lib/risk-v0/first-time/assessment";
 import { LedgerServiceError } from "@/lib/risk-v0/ledger-error";
+import type { ReportKind } from "@/lib/risk-v0/report-kinds";
 
 /** 처음 하는 소규모 사업장 기본 척도 — 3단계 판단(상·중·하). 결과 화면에서 바꿀 수 있다(연구 문서 6절 3번) */
 export const FIRST_TIME_SCALE = "three_level_v1" as const;
@@ -206,7 +207,7 @@ export function storeErrorToService(error: unknown): unknown {
 
 /** ops = 핵심요인 기술법(OPS) 행 입력 중 원장 칸에 없는 것(누가 위험한가·추가 개선 필요 여부) — 원값으로만 둔다 */
 export type OpsRaw = { who?: string; needsImprovement?: "yes" | "no" | null };
-type AssessmentOrigin = FirstTimeOrigin | { kind: "worker_report"; reportKind: "hazard" };
+type AssessmentOrigin = FirstTimeOrigin | { kind: "worker_report"; reportKind: ReportKind };
 type FirstTimeResult = { cycleId: string; cycleLabel: string; assessmentType: CycleRow["assessment_type"]; rowCount: number; needsCheck: number; unreviewedCount: number; excluded: number; qsetVersion: string };
 type RawValues = { firstTimeResult?: FirstTimeResult; cells?: Record<string, CellOriginal>; extra?: Partial<Record<LedgerField, string>>; scale?: Partial<Record<ScaleAxis, XlsxRaw>>; ops?: OpsRaw; origin?: AssessmentOrigin };
 
@@ -363,6 +364,11 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     return evaluateQuality(await qualityInput(scope, cycle, codes));
   }
 
+  function reportParticipation(scope: Scope, cycleId: string, rows: readonly ParticipationRow[]) {
+    return rows.some(p => p.method === "other" && ["근로자 제보", "제보자 조치 결과 확인"].includes(p.method_detail))
+      ? store.reportParticipation?.(scope, cycleId) : undefined;
+  }
+
   async function qualityInput(scope: Scope, cycle: CycleRow, codes: ContentCodes = {}): Promise<QualityInput> {
     const [rows, scales, actions, participation, sharing, previous, reference] = await Promise.all([
       store.listAssessments(scope, cycle.id),
@@ -379,6 +385,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           })
         : Promise.resolve(null)
     ]);
+    const automatic = await reportParticipation(scope, cycle.id, participation);
     const previousRows = new Map<string, ContentPreviousRow>(previous.filter((r) => r.hazard_id).map((r) => [r.hazard_id!, { fields: fieldsOf(r), scale: rawValuesOf(r).scale ?? {} }]));
     return {
       checkTaskClassification: true,
@@ -392,7 +399,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           recommended: origin?.recommended ?? null, ops: ops ? { needsImprovement: ops.needsImprovement ?? null } : undefined };
       }),
       actions: actions.map((a) => ({ id: a.id, assessmentId: a.assessment_id, measure: a.measure, controlStage: a.control_stage, owner: a.owner, dueOn: a.due_on, status: a.status })),
-      participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested, workerRepParticipated: p.worker_rep_participated, participantCount: p.participant_count })),
+      participation: participation.filter(p => !automatic?.get(p.id)?.anonymous).map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested, workerRepParticipated: p.worker_rep_participated, participantCount: p.participant_count })),
       sharing: sharing.map((s) => ({ timing: s.timing, resultSharingMethod: isResultSharingMethod(s), forNewOrChangedWorkers: s.for_new_or_changed_workers })),
       today: today(),
       content: { reference, previousRows }
@@ -1551,10 +1558,9 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         return [{ kind: a.template_id, id: a.id, fileName: exportFileName(base, label, "pptx"), issuedAt: a.issued_at,
           date: kstToday(Date.parse(a.issued_at)), ...education }];
       });
-      const automatic = participation.some(p => p.method === "other" && ["근로자 제보", "제보자 조치 결과 확인"].includes(p.method_detail))
-        ? await store.reportParticipationIds?.(scope, cycleId) : undefined;
+      const automatic = await reportParticipation(scope, cycleId, participation);
       return { participation: participation.map(p => automatic?.has(p.id)
-        ? { ...withoutRoster(p), fromWorkerReport: true } : withoutRoster(p)), sharing, materials,
+        ? { ...withoutRoster(p), fromWorkerReport: true, ...automatic.get(p.id) } : withoutRoster(p)), sharing, materials,
         tbmCards: artifacts.filter(a => a.template_id === "tbm").map(cardDetails) };
     },
 

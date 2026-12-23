@@ -5,13 +5,16 @@ import { requireProcessingAgreement } from "@/lib/processing-agreement-store";
 import { LedgerServiceError } from "./ledger-error";
 import { assertLedgerScope, supabaseLedgerScopeReader } from "./ledger-scope";
 import { supabaseLedgerStore, type Scope } from "./ledger-store";
+import { REPORT_KINDS, type ReportKind } from "./report-kinds";
 
 type Body = Record<string, unknown>;
 type Tenant = { organization_id: string; site_id: string };
 type Link = Tenant & { id: string; revoked_at: string | null; expires_at: string };
+export type ReportLink = Link;
 type Status = "received" | "accepted" | "dismissed" | "action_done" | "worker_confirmed" | "still_dangerous";
 type Report = Tenant & {
-  id: string; link_id: string; worker_name: string; task_label: string; task_key: string;
+  id: string; link_id: string; worker_name: string | null; anonymous: boolean; report_kind: ReportKind;
+  task_label: string; task_key: string;
   description: string; status: Status; created_at: string; cycle_id: string | null;
   measure: string | null; due_on: string | null; public_result: string | null;
   accepted_at: string | null; action_done_at: string | null; worker_confirmed_at: string | null;
@@ -22,8 +25,17 @@ type ReportEvent = {
   assessment_id?: string; action_id?: string; public_result?: string;
 };
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu;
-const secret = () => randomBytes(32).toString("hex");
+const sessionMs = 3600_000;
+// pl_ link token, pr_ receipt, ps_ session. Error reports redact exactly these shapes (lib/sentry-options.ts).
+type Credential = "pl" | "pr" | "ps";
+const secret = (kind: Credential) => kind + "_" + randomBytes(32).toString("hex");
+const isCredential = (kind: Credential, value: string) => new RegExp("^" + kind + "_[a-f0-9]{64}$", "u").test(value);
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
+const isKind = (value: unknown): value is ReportKind => typeof value === "string" && Object.hasOwn(REPORT_KINDS, value);
+// Shown in the assessment row as how the hazard was found. A near miss must be assessed (notice 2026-73, article 10(3)).
+const identifiedBy: Record<ReportKind, string> = {
+  hazard: "근로자 제보", near_miss: "근로자 제보(아차사고, 고시 제10조제3항)", suggestion: "근로자 제보(개선 제안)"
+};
 const now = () => new Date().toISOString();
 const tenantOf = (s: Scope) => ({ organization_id: s.organizationId, site_id: s.siteId });
 const scopeOf = (r: Tenant) => ({ organizationId: r.organization_id, siteId: r.site_id });
@@ -36,6 +48,9 @@ function conflict(): never {
 }
 function missing(): never {
   throw new LedgerServiceError(404, "NOT_FOUND", "링크나 접수 내역을 확인할 수 없습니다.");
+}
+function sessionRequired(): never {
+  throw new LedgerServiceError(401, "SESSION_REQUIRED", "참여 링크를 다시 열어 주세요.");
 }
 function check(error: { code: string } | null) {
   if (!error) return;
@@ -52,31 +67,47 @@ function idOf(value: unknown) {
   return value;
 }
 
-// Korean words do not have ASCII \b boundaries. Fold spelling variants for
-// matching and mask old submissions again before they leave the inbox.
-function reporterPattern(name: string) {
+// Match the name anywhere on output, including older submissions and embedded text.
+function reporterSpelling(name: string) {
   const letters = [...name.normalize("NFKC").replace(/[\s\p{P}\p{Cf}]/gu, "")];
-  const spelling = letters.map(ch => /[\p{L}\p{N}]/u.test(ch) ? ch : "\\u{" + ch.codePointAt(0)!.toString(16) + "}").join("[\\s\\p{P}\\p{Cf}]*");
+  return letters.map(ch => "\\u{" + ch.codePointAt(0)!.toString(16) + "}").join("[\\s\\p{P}\\p{Cf}]*");
+}
+
+function anonymousIntroduction(text: string) {
+  const compact = text.normalize("NFKC").replace(/[\s\p{Cf}]/gu, "");
+  return /제이름은|저는[\p{L}\p{N}·.-]{1,50}입니다|제보자:?[\p{L}\p{N}]/u.test(compact);
+}
+
+function introducesReporter(text: string, name: string) {
+  const spelling = reporterSpelling(name);
+  const compact = text.normalize("NFKC").replace(/[\s\p{Cf}]/gu, "");
+  return new RegExp("(?:(?:제보자|확인자|저는|제이름은):?" + spelling + "|" + spelling + "(?:입니다|씨|님))", "iu").test(compact);
+}
+
+// Keep the existing manager input checks. Always mask the text that reaches other records.
+function mentionsReporter(text: string, name: string | null) {
+  if (!name) return false;
+  const spelling = reporterSpelling(name);
+  const length = [...name.normalize("NFKC").replace(/[\s\p{P}\p{Cf}]/gu, "")].length;
   const particle = "은|는|이|가|을|를|의|도|에게|께서|한테|과|와|이랑|랑";
   const ending = "입니다|이에요|예요|이라고|라고|인데|입니다만";
-  const suffix = "(?:님|씨)(?:" + particle + "|" + ending + ")?|" + ending
-    + (letters.length >= 3 ? "|" + particle : "");
-  return new RegExp("(?<![\\p{L}\\p{N}])" + spelling +
-    "(?=(?:" + suffix + ")?(?![\\p{L}\\p{N}]))", "giu");
+  const title = "(?:님|씨)(?:" + particle + "|" + ending + ")?";
+  const after = length < 3 ? "\\s*" + title : "(?:" + title + "|" + ending + "|" + particle + ")?";
+  return new RegExp("(?<![\\p{L}\\p{N}])" + spelling + "(?=" + after + "(?![\\p{L}\\p{N}]))", "iu").test(text.normalize("NFKC"));
 }
 
-function mentionsReporter(text: string, name: string) {
-  return reporterPattern(name).test(text.normalize("NFKC"));
-}
-
-function withoutReporter(text: string, name: string) {
-  if (!mentionsReporter(text, name)) return text;
-  return text.normalize("NFKC").replace(reporterPattern(name), "작업자");
+function withoutReporter(text: string, name: string | null) {
+  if (!name) return text;
+  const spelling = reporterSpelling(name);
+  if (!spelling) return text;
+  const normalized = text.normalize("NFKC");
+  const masked = normalized.replace(new RegExp(spelling, "giu"), "작업자");
+  return masked === normalized ? text : masked;
 }
 
 function publicView(row: Report) {
   return {
-    id: row.id, taskKey: row.task_key, taskLabel: withoutReporter(row.task_label, row.worker_name), reportKind: "hazard",
+    id: row.id, taskKey: row.task_key, taskLabel: withoutReporter(row.task_label, row.worker_name), reportKind: row.report_kind,
     description: withoutReporter(row.description, row.worker_name), status: row.status, createdAt: row.created_at,
     measure: row.measure && withoutReporter(row.measure, row.worker_name), dueOn: row.due_on,
     publicResult: row.public_result && withoutReporter(row.public_result, row.worker_name),
@@ -84,24 +115,22 @@ function publicView(row: Report) {
   };
 }
 function managerView(row: Report) {
-  return { ...publicView(row), description: row.description, workerName: row.worker_name, cycleId: row.cycle_id };
+  return { ...publicView(row), workerName: row.worker_name, anonymous: row.anonymous, cycleId: row.cycle_id };
 }
 
 export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
   const db: SupabaseClient = client;
   const store = supabaseLedgerStore(client);
 
-  async function activeLink(token: string) {
-    if (!/^[a-f0-9]{64}$/u.test(token)) missing();
-    const { data, error } = await db.from("ra_report_links")
-      .select("id,organization_id,site_id,revoked_at,expires_at").eq("token_hash", hash(token)).maybeSingle<Link>();
-    check(error);
+  async function usable(data: Link | null) {
     if (!data || data.revoked_at || !(Date.parse(data.expires_at) > Date.now())) missing();
     const denied = await requireProcessingAgreement(client, data.organization_id);
     if (denied?.status === 409) missing();
     if (denied) throw new LedgerServiceError(503, "STORAGE_ERROR", "참여 링크를 확인하지 못했어요. 다시 시도해 주세요.");
     return data;
   }
+
+  const links = () => db.from("ra_report_links").select("id,organization_id,site_id,revoked_at,expires_at");
 
   async function tasks(link: Link) {
     const scope = scopeOf(link);
@@ -116,7 +145,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
   }
 
   async function mine(link: Link, reportId: unknown, receipt: string) {
-    if (!/^[a-f0-9]{64}$/u.test(receipt)) missing();
+    if (!isCredential("pr", receipt)) missing();
     const { data, error } = await db.from("ra_worker_reports").select("*")
       .match(tenantOf(scopeOf(link))).eq("link_id", link.id).eq("id", idOf(reportId))
       .eq("receipt_hash", hash(receipt)).maybeSingle<Report>();
@@ -129,7 +158,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
     const credentials = new Map<string, string>();
     for (const ticket of input) {
       if (typeof ticket?.reportId === "string" && uuid.test(ticket.reportId)
-        && typeof ticket.receipt === "string" && /^[a-f0-9]{64}$/u.test(ticket.receipt)) {
+        && typeof ticket.receipt === "string" && isCredential("pr", ticket.receipt)) {
         credentials.set(ticket.reportId, hash(ticket.receipt));
       }
     }
@@ -156,21 +185,26 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
   }
 
   async function submit(link: Link, body: Body, credential: string) {
-    const workerName = required(body.workerName, 50);
-    const description = required(body.description, 500);
+    const anonymous = body.anonymous ?? false;
+    if (typeof anonymous !== "boolean" || (anonymous && body.workerName != null)) invalid();
+    // A hidden name is neither read nor stored.
+    const workerName = anonymous ? null : required(body.workerName, 50);
+    const description = required(typeof body.description === "string" ? body.description.replace(/[\r\n\t]/gu, " ") : body.description, 500);
     const requestId = idOf(body.requestId);
-    if (body.reportKind !== "hazard" || "siteId" in body || "organizationId" in body || "cycleId" in body) invalid();
-    if (!/[\p{L}\p{N}]/u.test(workerName)) invalid("이름을 확인해 주세요.");
-    if (credential && !/^[a-f0-9]{64}$/u.test(credential)) invalid();
-    const receipt = credential || secret();
+    const kind = body.reportKind;
+    if (!isKind(kind) || "siteId" in body || "organizationId" in body || "cycleId" in body) invalid();
+    if (workerName !== null && !/[\p{L}\p{N}]/u.test(workerName)) invalid("이름을 확인해 주세요.");
+    if (credential && !isCredential("pr", credential)) invalid();
+    const receipt = credential || secret("pr");
     const tenant = tenantOf(scopeOf(link));
-    const existing = await db.from("ra_worker_reports").select("id,receipt_hash,status,worker_name,task_key,description,created_at")
+    const existing = await db.from("ra_worker_reports").select("id,receipt_hash,status,worker_name,anonymous,report_kind,task_key,description,created_at")
       .match(tenant).eq("link_id", link.id).eq("request_id", requestId).maybeSingle();
     check(existing.error);
     if (existing.data) {
       if (!credential || existing.data.receipt_hash !== hash(receipt)) conflict();
       await recordReceipt(tenant, existing.data.id, existing.data.created_at, true);
-      if (existing.data.worker_name !== workerName || existing.data.task_key !== body.taskKey
+      if (existing.data.worker_name !== workerName || existing.data.anonymous !== anonymous
+        || existing.data.report_kind !== kind || existing.data.task_key !== body.taskKey
         || existing.data.description !== description) {
         throw new LedgerServiceError(409, "REPORT_CONTENT_CHANGED", "이전에 보낸 내용이 이미 접수됐어요. 변경한 내용은 접수되지 않았어요. 새 제보로 보내려면 다시 보내기를 눌러 주세요.", {
           reportId: existing.data.id
@@ -178,14 +212,15 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       }
       return { reportId: existing.data.id, receipt, status: existing.data.status };
     }
-    if (mentionsReporter(description, workerName)) invalid("설명에서 이름을 빼 주세요.");
+    if (anonymous && anonymousIntroduction(description)) invalid("이름을 숨기려면 설명에도 이름을 적지 마세요");
+    if (workerName && introducesReporter(description, workerName)) invalid("설명에서 이름을 빼 주세요.");
     const task = (await tasks(link)).find(t => t.key === body.taskKey);
     if (!task) invalid("작업 목록을 다시 열어 주세요.");
     const id = randomUUID();
     const created = now();
     const { error } = await db.from("ra_worker_reports").insert({
       ...tenant, id, link_id: link.id, request_id: requestId, receipt_hash: hash(receipt),
-      worker_name: workerName, task_key: task.key, task_label: task.label, report_kind: "hazard",
+      worker_name: workerName, anonymous, task_key: task.key, task_label: task.label, report_kind: kind,
       description, status: "received", created_at: created
     });
     check(error);
@@ -260,12 +295,12 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
         ...shared, id: event.assessment_id, task: withoutReporter(row.task_label, row.worker_name),
         hazard_text: withoutReporter(row.description, row.worker_name),
         hazard_id: null, acceptable: "unknown", raw_values: {
-          origin: { kind: "worker_report", reportKind: "hazard" },
-          extra: { identificationMethod: "근로자 제보", controlMeasure: measure, due }
+          origin: { kind: "worker_report", reportKind: row.report_kind },
+          extra: { identificationMethod: identifiedBy[row.report_kind], controlMeasure: withoutReporter(measure, row.worker_name), due }
         }
       }, { ignoreDuplicates: true })).error);
       check((await db.from("ra_actions").upsert({
-        ...shared, id: event.action_id, assessment_id: event.assessment_id, measure, due_on: due,
+        ...shared, id: event.action_id, assessment_id: event.assessment_id, measure: withoutReporter(measure, row.worker_name), due_on: due,
         status: "planned", created_by: userId
       }, { ignoreDuplicates: true })).error);
       await recordIdentification(row, event);
@@ -295,7 +330,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
     }
     if (action.status !== "evidence_submitted" && action.status !== "effect_verified") {
       check((await db.from("ra_action_events").insert({
-        ...audit, from_status: "in_progress", to_status: "evidence_submitted", evidence_refs: [result]
+        ...audit, from_status: "in_progress", to_status: "evidence_submitted", evidence_refs: [withoutReporter(result, row.worker_name)]
       })).error);
     }
     return move(row, "action_done", { public_result: result, action_done_at: event.occurred_at });
@@ -308,7 +343,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       if (route === "POST report-links") {
         const denied = await requireProcessingAgreement(client, scope.organizationId, "issue-report-link");
         if (denied) throw new LedgerServiceError(denied.status, "processing_agreement_required", "회사 설정에서 개인정보 처리 위탁에 동의해 주세요.");
-        const token = secret();
+        const token = secret("pl");
         const linkId = randomUUID();
         const expiresAt = new Date(Date.now() + 30 * 86400000).toISOString();
         check((await db.from("ra_report_links").insert({
@@ -342,8 +377,40 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       return { report: managerView(await review(scope, userId, id, body)) };
     },
 
-    async participate(token: string, route: string, body: Body, receipt: string) {
-      const link = await activeLink(token);
+    /** The link a participation token opens. The token only ever arrives in a request body. */
+    async linkOfToken(token: unknown) {
+      if (typeof token !== "string" || !token) invalid();
+      if (!isCredential("pl", token)) missing();
+      const { data, error } = await links().eq("token_hash", hash(token)).maybeSingle<Link>();
+      check(error);
+      return usable(data);
+    },
+
+    /** The link behind a session cookie. Revoking or expiring the link ends all of its sessions. */
+    async linkOfSession(session: string) {
+      if (!isCredential("ps", session)) sessionRequired();
+      const found = await db.from("ra_report_sessions").select("organization_id,site_id,link_id,expires_at")
+        .eq("session_hash", hash(session)).maybeSingle<Tenant & { link_id: string; expires_at: string }>();
+      check(found.error);
+      if (!found.data || !(Date.parse(found.data.expires_at) > Date.now())) sessionRequired();
+      const { organization_id, site_id, link_id } = found.data;
+      const { data, error } = await links().match({ organization_id, site_id }).eq("id", link_id).maybeSingle<Link>();
+      check(error);
+      return usable(data);
+    },
+
+    async openSession(link: Link) {
+      const session = secret("ps");
+      const tenant = tenantOf(scopeOf(link));
+      const expiresAt = new Date(Math.min(Date.now() + sessionMs, Date.parse(link.expires_at))).toISOString();
+      check((await db.from("ra_report_sessions").delete().match(tenant).eq("link_id", link.id).lt("expires_at", now())).error);
+      check((await db.from("ra_report_sessions").insert({
+        ...tenant, id: randomUUID(), link_id: link.id, session_hash: hash(session), expires_at: expiresAt
+      })).error);
+      return { session, expiresAt };
+    },
+
+    async participate(link: Link, route: string, body: Body, receipt: string) {
       if (route === "GET") {
         const { data, error } = await client.from("sites").select("name").eq("id", link.site_id)
           .eq("organization_id", link.organization_id).maybeSingle();
@@ -354,7 +421,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       if (route === "POST reports") return submit(link, body, receipt);
       if (route === "POST mine") return history(link, body.tickets);
       if (route === "GET mine") return { reports: [publicView(await mine(link, body.reportId, receipt))] };
-      if (route !== "POST responses" || !/^[a-f0-9]{64}$/u.test(receipt)) missing();
+      if (route !== "POST responses" || !isCredential("pr", receipt)) missing();
       if (body.response !== "confirmed") invalid();
       const reportId = idOf(body.reportId).toLowerCase();
       const { data, error } = await db.rpc("ra_confirm_worker_report", {
