@@ -135,6 +135,9 @@ export const SAFETY_REFERENCE_VECTOR_FAILURE_CODE = "safety_reference_vector_fai
 export const SAFETY_REFERENCE_VECTOR_FAILURE_MESSAGE =
   "벡터 조회를 완료하지 못해 text/ranked 검색으로 대체합니다.";
 
+const SAFETY_REFERENCE_VECTOR_MEMBER_ONLY_MESSAGE =
+  "로그인하지 않은 요청은 vector 검색을 실행하지 않고 text/ranked 검색으로 답합니다.";
+
 const log = createLogger("safety-reference-catalog");
 
 export type SafetyReferenceVectorStatus = {
@@ -3602,6 +3605,8 @@ export type SafetyReferenceSearchOptions = {
   /** taskIds 와 함께 쓸 작업 프로필 키워드 — DB keywords 배열 겹침(ov). taskIds 가 없으면 무시한다. */
   keywords?: readonly string[];
   evidenceRole?: "direct" | "supporting";
+  /** false 면 임베딩(유료 외부 호출)과 vector RPC 를 건너뛰고 text/ranked 검색만 한다. 기본은 허용. */
+  allowVectorSearch?: boolean;
   signal?: AbortSignal;
 };
 
@@ -3639,7 +3644,15 @@ export async function searchSafetyReferences(options: SafetyReferenceSearchOptio
   const query = options.query.trim();
   const limit = Math.min(Math.max(options.limit || 12, 1), 50);
   const fetchLimit = options.evidenceRole ? Math.min(limit * SAFETY_REFERENCE_ROLE_OVERSAMPLE, 50) : limit;
-  const vectorRuntime = resolveSafetyReferenceVectorSearchState();
+  const resolvedVectorRuntime = resolveSafetyReferenceVectorSearchState();
+  const vectorRuntime: SafetyReferenceVectorRuntime = options.allowVectorSearch === false && resolvedVectorRuntime.enabled
+    ? {
+      ...resolvedVectorRuntime,
+      enabled: false,
+      apiKey: null,
+      status: { ...resolvedVectorRuntime.status, enabled: false, reason: "disabled", message: SAFETY_REFERENCE_VECTOR_MEMBER_ONLY_MESSAGE }
+    }
+    : resolvedVectorRuntime;
   let vectorSearch = vectorRuntime.status;
   if (!config) {
     return {

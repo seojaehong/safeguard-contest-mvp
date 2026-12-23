@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   buildPublicSafetyReferenceItem,
   readSafetyReferenceLimit,
+  resolveSafetyReferenceVectorSearchState,
 } from "@/lib/safety-reference-catalog";
 import { searchSafetyReferences } from "@/lib/safety-reference-catalog-server";
 import { createRateLimiter } from "@/lib/rate-limit";
@@ -22,6 +23,7 @@ import {
   checkPublicSearchProviderAdmission,
   publicSearchAdmissionErrorResponse,
 } from "@/lib/public-search-admission";
+import { createSupabaseAdminClient, getWorkspaceUser } from "@/lib/supabase-admin";
 
 export const dynamic = "force-dynamic";
 
@@ -92,6 +94,22 @@ async function searchCoalesced(
   }
 }
 
+/**
+ * 임베딩은 유료 외부 호출이다. 이 경로는 로그인 없이 열려 있으므로 벡터 검색이 켜져 있어도
+ * 로그인한 회원 요청에만 쓴다. 비로그인·익명 세션·틀린 토큰은 막지 않고 text/ranked 검색으로 답한다.
+ */
+async function mayUseVectorSearch(request: NextRequest): Promise<boolean> {
+  if (!request.headers.get("authorization")) return false;
+  if (!resolveSafetyReferenceVectorSearchState().enabled) return false;
+  const client = createSupabaseAdminClient();
+  if (!client) return false;
+  try {
+    return Boolean(await getWorkspaceUser(client, request.headers, true));
+  } catch {
+    return false;
+  }
+}
+
 export async function GET(request: NextRequest) {
   const rateLimit = await checkPublicRateLimit({
     request,
@@ -130,14 +148,18 @@ export async function GET(request: NextRequest) {
   const providerLimited = publicRateLimitResponse(providerRateLimit);
   if (providerLimited) return providerLimited;
 
+  const allowVectorSearch = await mayUseVectorSearch(request);
+
   try {
+    // allowVectorSearch 는 겹친 요청을 묶는 키에도 들어간다 — 비로그인 요청이 회원 요청의 벡터 검색에 묻어가지 않는다
     const result = await searchCoalesced({
       query,
       limit,
       itemType,
       sourceId,
       riskTag,
-      evidenceRole
+      evidenceRole,
+      allowVectorSearch
     }, request.signal);
     const publicResult = {
       ...result,
