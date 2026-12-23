@@ -223,6 +223,8 @@ export const standaloneToolRoutes = [
   // 위험성평가 원장 수직 조각(2026-11-23 PRD v1.1 5단계). 기능 플래그(SAFECLAW_RISK_LEDGER_ENABLED) 뒤 시험 화면이라
   // 꺼져 있으면 notFound. 브라우저 증빙(111행)을 찍기 전까지 명시적 예외로 둔다.
   "/tools/risk-ledger",
+  // The worker form has its own mobile layout behind the ledger flag.
+  "/participate/[token]",
   // 회사·대표 소개(2026-12-13 검색 기초). LaunchShell 을 쓰는 정적 안내 화면이라 브라우저 증빙(111행)을
   // 찍기 전까지 명시적 예외로 둔다.
   "/about",

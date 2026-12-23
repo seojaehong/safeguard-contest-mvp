@@ -13,6 +13,7 @@ export type LedgerApiResponse = { status: number; body: Record<string, unknown> 
 /** 원장 밖 참고 조회(service role 전용 표). 없으면 그 경로는 503. lookupWorkplaces = 공단 사업장 조회(키는 route.ts 가 넣는다) */
 export type LedgerApiExtras = {
   hazards?: HazardSuggestionReader;
+  reports?: ReturnType<typeof import("./worker-reports").workerReports>;
   allIndustries?: boolean;
   canAnalyzePhotos?: boolean;
   hazardDefaults?: HazardSuggestDefaults;
@@ -46,6 +47,16 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
   const route = `${request.method} ${action ?? ""}${id ? "/:id" : ""}`;
   try {
     switch (route) {
+      case "POST report-links":
+      case "GET report-links":
+      case "DELETE report-links/:id":
+      case "GET worker-reports":
+      case "POST worker-reports/:id": {
+        if (!extras.reports || request.segments.length > 2) throw new LedgerServiceError(404, "NO_ROUTE", "경로를 확인해 주세요.");
+        const scope = scopeOf(request.method === "POST" ? body : query);
+        const result = await extras.reports.manager(userId, scope, route, id, body);
+        return { status: route === "POST report-links" ? 201 : 200, body: { ok: true, ...result } };
+      }
       case "POST usage": {
         // 사용 측정 — 정해진 낱말·숫자만(usage-events). 내 범위인지 확인한 뒤 기록하고, 기록 실패·미설정은 조용히 202
         const row = parseUsageEvent(body);

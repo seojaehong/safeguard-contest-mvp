@@ -249,6 +249,8 @@ export interface LedgerStore {
   setCycleScale(scope: Scope, cycleId: string, scaleId: string, method: string): Promise<number>;
   listActions(scope: Scope, cycleId: string): Promise<ActionRow[]>;
   listParticipation(scope: Scope, cycleId: string): Promise<ParticipationRow[]>;
+  reportParticipationIds?(scope: Scope, cycleId: string): Promise<Set<string>>;
+  reportParticipantNames?(scope: Scope, cycleId: string): Promise<Map<string, string>>;
   listSharing(scope: Scope, cycleId: string): Promise<SharingRow[]>;
   deleteRecord(scope: Scope, cycleId: string, kind: "participation" | "sharing", id: string): Promise<boolean>;
   insertSourceFile(scope: Scope, row: Omit<SourceFileRow, "organization_id" | "site_id" | "received_at"> & { created_by: string }): Promise<SourceFileRow>;
@@ -374,6 +376,31 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       const { data, error } = await query.select("id");
       if (error) fail("기록 삭제", error);
       return data?.length === 1;
+    },
+    async reportParticipationIds(scope, cycleId) {
+      const events = await pages<{ id: string }>("제보 참여 연결 조회",
+        client.from("ra_worker_report_events").select("id")
+          .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)
+          .eq("cycle_id", cycleId).in("event_kind", ["accepted", "worker_confirmed"]).order("id"));
+      return new Set(events.map(event => event.id));
+    },
+    async reportParticipantNames(scope, cycleId) {
+      const events = await pages<{ participation_id: string; report_id: string }>("제보 참여 기록 조회",
+        client.from("ra_worker_report_events").select("participation_id,report_id")
+          .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)
+          .eq("cycle_id", cycleId).not("participation_id", "is", null).order("id"));
+      if (!events.length) return new Map();
+      const reports = await pages<{ id: string; worker_name: string }>("참여자 조회",
+        client.from("ra_worker_reports").select("id,worker_name")
+          .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)
+          .eq("cycle_id", cycleId).order("id"));
+      const byReport = new Map(reports.map(r => [r.id, r.worker_name]));
+      const names = new Map<string, string>();
+      for (const event of events) {
+        const name = byReport.get(event.report_id);
+        if (name) names.set(event.participation_id, name);
+      }
+      return names;
     },
     async listParticipation(scope, cycleId) {
       return pages<ParticipationRow>("참여 기록 조회", scoped("ra_participation", scope).eq("cycle_id", cycleId).order("held_at").order("id"));

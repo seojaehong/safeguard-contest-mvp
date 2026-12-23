@@ -1,0 +1,50 @@
+.page {
+  width: min(100%, 480px);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.page, .page * { box-sizing: border-box; }
+.page :is(h1, h2, p) { margin: 0; }
+.page h1 { font-size: var(--text-page-title); }
+.page h2 { font-size: var(--text-component-title); }
+.page strong { color: var(--sign-blue); }
+.page :is(form, section, article, label) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.page :is(form, section) {
+  padding: var(--space-4);
+  background: var(--paper);
+  border: 1px solid var(--rule-soft);
+  border-radius: 12px;
+  gap: var(--space-3);
+}
+.page article { padding: var(--space-3) 0; border-top: 1px solid var(--rule-soft); }
+.page label { font-weight: 600; }
+.page p { color: var(--ink-2); line-height: 1.6; }
+.page :is(input, textarea, select, button) {
+  min-height: 48px;
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+}
+.page button {
+  cursor: pointer;
+  background: var(--sign-blue);
+  color: var(--on-sign);
+  border-color: var(--sign-blue);
+  font-weight: 600;
+}
+.page button:disabled { opacity: 0.6; }
+.page .refresh { background: var(--paper); color: var(--sign-blue); }

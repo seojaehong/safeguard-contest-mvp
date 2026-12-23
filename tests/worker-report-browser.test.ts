@@ -1,0 +1,204 @@
+import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
+import { chromium, type Browser, type Page } from "playwright";
+import { build } from "vite";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { button, memberBundle, openCycle, scope } from "./acceptance/helpers/launch-ux-d-page";
+
+let browser: Browser;
+let assets: Awaited<ReturnType<typeof memberBundle>>;
+beforeAll(async () => {
+  browser = await chromium.launch();
+
+}, 120_000);
+afterAll(async () => browser?.close(), 120_000);
+const report = { id: "r", status: "received", taskLabel: "작업", description: "발판 깨짐", workerName: "합성" };
+
+async function manager(page: Page) {
+  await page.route("**/ledger/report-links**", r => r.fulfill({ json: { links: [] } }));
+  await page.route("**/ledger/worker-reports**", r => r.fulfill({ json: { reports: [report] } }));
+  await page.route("**/ledger/records**", r => r.fulfill({ json: {
+    participation: ["자동", "수동"].map((name, i) => ({
+      id: name, note: name + " 기록", stage: "hazard_identification", method: "other",
+      method_detail: "근로자 제보", held_at: "2026-12-13", participant_count: 1, fromWorkerReport: !i
+    })), sharing: [], tbmCards: []
+  } }));
+}
+
+it("shows pending count before expanding the inbox", async () => {
+  const page = await browser.newPage();
+  const loads: string[] = [];
+  page.on("request", req => {
+    if (new URL(req.url()).pathname.endsWith("/ledger/worker-reports")) loads.push(req.method());
+  });
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: manager });
+  const summary = page.locator("summary").filter({ hasText: "받은 위험" }).first();
+  expect(await summary.evaluate(s => s.parentElement?.hasAttribute("open"))).toBe(false);
+  await expect.poll(() => summary.textContent()).toMatch(/받은 위험\s*1/u);
+  expect(loads).toEqual(["GET"]);
+  await page.close();
+}, 90_000);
+
+it("keeps the existing workbook controls usable when the inbox response is incomplete", async () => {
+  const page = await browser.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", err => errors.push(err.message));
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await p.route("**/ledger/worker-reports**", route => route.fulfill({ json: {} }));
+  } });
+  await page.locator("summary:visible").filter({ hasText: "받은 위험" }).first().click();
+  await page.getByText("제보 목록을 불러오지 못했어요.").waitFor({ timeout: 5000 });
+  expect(await page.getByTestId("standard-export").isEnabled()).toBe(true);
+  expect(errors).toEqual([]);
+  await page.close();
+}, 90_000);
+
+it("only offers deletion for manual records", async () => {
+  const page = await browser.newPage();
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: manager });
+  const buttons = (name: string) => page.locator("p").filter({ hasText: name + " 기록" }).getByRole("button", { includeHidden: true });
+  expect(await buttons("수동").count()).toBeGreaterThan(0);
+  expect(await buttons("자동").count()).toBe(0);
+  await page.close();
+}, 90_000);
+
+it("does not refresh a previous cycle after a delayed acceptance reply", async () => {
+  const page = await browser.newPage();
+  const requests: string[] = [];
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const cycles = [scope.cycleId, "next"].map(id => ({ id, cycle_label: id, status: "draft", assessment_type: "initial" }));
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await manager(p);
+    await p.route("**/ledger/cycles**", r => r.fulfill({ json: { cycles } }));
+    await p.route("**/ledger/assessments**", r => {
+      const id = new URL(r.request().url()).searchParams.get("cycleId")!;
+      requests.push(id);
+      return r.fulfill({ json: { cycle: cycles.find(c => c.id === id), assessments: [
+        { id, fields: { hazard: id, controlMeasure: "고정" }, scale: {}, acceptable: "yes", cells: {} }
+      ], scales: [] } });
+    });
+    await p.route("**/ledger/worker-reports/r", async r => {
+      await gate;
+      await r.fulfill({ json: { report: { ...report, status: "accepted" } } });
+    });
+  } });
+  await page.locator("summary:visible").filter({ hasText: "받은 위험" }).first().click();
+  await page.getByLabel("조치 내용").fill("교체");
+  await page.getByLabel("기한", { exact: true }).filter({ visible: true }).fill("2026-12-26");
+  const sent = page.waitForRequest("**/ledger/worker-reports/r");
+  await button(page, "평가표에 넣기").click();
+  await sent;
+  await page.getByRole("navigation", { name: "위험성평가 진행 단계" }).getByRole("button").first().click();
+  await page.getByRole("combobox", { name: "회차", exact: true }).selectOption("next");
+  await expect.poll(() => requests.at(-1)).toBe("next");
+  const reply = page.waitForResponse("**/ledger/worker-reports/r");
+  release();
+  await reply;
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(400);
+  expect(requests.at(-1)).toBe("next");
+  await page.close();
+}, 90_000);
+
+async function formBundle() {
+  const result = await build({
+    configFile: false, envDir: false, publicDir: false, logLevel: "error",
+    resolve: { alias: { "@": resolve(".") } }, oxc: { jsx: { runtime: "automatic", development: false } },
+    define: { "process.env.NODE_ENV": JSON.stringify("production") },
+    build: { write: false, lib: { entry: resolve("tests/helpers/worker-report-page.ts"), name: "Form", formats: ["iife"] } }
+  });
+  const bundle = Array.isArray(result) ? result[0] : result;
+  if (!("output" in bundle)) throw new Error("No form bundle");
+  return bundle.output.find(x => x.type === "chunk")!.code;
+}
+
+it("merges receipts across tabs and delayed partial history, batches requests and surfaces changed retries", async () => {
+  const js = await formBundle();
+  const ctx = await browser.newContext();
+  ctx.setDefaultTimeout(7000);
+  const first = await ctx.newPage(), second = await ctx.newPage();
+  const base = "http://127.0.0.1";
+  first.on("pageerror", e => console.error("Worker form error", e.message));
+  const history = Array.from({ length: 61 }, (_, i) => ({ reportId: randomUUID(), receipt: String(i).padStart(64, "0") }));
+  const ids: string[] = [];
+  let queries = 0, conflict = false;
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await ctx.route("**/*", async r => {
+    const path = new URL(r.request().url()).pathname;
+    if (path === "/") return r.fulfill({ contentType: "text/html", body: '<!doctype html><html lang="ko"><meta charset="utf-8"><body><div id="root"></div><script>window.process={env:{},browser:true}</script><script src="/bundle.js"></script></body></html>' });
+    if (path === "/bundle.js") return r.fulfill({ contentType: "text/javascript", body: js });
+    if (path.endsWith("/reports")) {
+      if (conflict) return r.fulfill({ status: 409, json: { code: "REPORT_CONTENT_CHANGED", message: "변경한 내용은 접수되지 않았어요." } });
+      const id = randomUUID();
+      ids.push(id);
+      return r.fulfill({ json: { reportId: id, receipt: r.request().headers()["x-report-receipt"], status: "received" } });
+    }
+    if (path.endsWith("/mine")) {
+      queries++;
+      await gate;
+      const tickets = r.request().postData() ? r.request().postDataJSON().tickets : [];
+      return r.fulfill({ json: { reports: tickets.slice(1).map((t: { reportId: string }) => ({
+        id: t.reportId, status: "action_done", description: "기존 위험", taskLabel: "작업"
+      })) } });
+    }
+    return r.fulfill({ json: { siteName: "합성", tasks: [{ key: "t", label: "작업" }] } });
+  });
+  await first.goto(base);
+  await first.getByLabel("이름").waitFor({ timeout: 7500 });
+  await first.evaluate(list => localStorage.setItem("safeclaw:report:fixture", JSON.stringify(list)), history);
+  await first.reload();
+  await second.goto(base);
+  const send = async (p: Page, text: string) => {
+    await p.getByLabel("이름").fill("합성");
+    await p.getByRole("combobox", { name: /작업/ }).selectOption("t");
+    await p.getByLabel("어떤 위험").fill(text);
+    await button(p, "보내기").click();
+  };
+  await send(first, "첫 위험");
+  await first.getByText(/첫 위험/).waitFor();
+  await send(second, "둘째 위험");
+  await second.getByText(/둘째 위험/).waitFor();
+  release();
+  await first.waitForLoadState("networkidle");
+  await first.waitForTimeout(300);
+  expect.soft(queries).toBeLessThanOrEqual(4);
+  expect.soft(await first.getByText(/첫 위험/).count()).toBe(1);
+  expect.soft(await first.getByRole("button", { name: "확인했어요" }).count()).toBe(60);
+  const stored = await first.evaluate(() => JSON.stringify(localStorage));
+  for (const id of ids) expect.soft(stored.includes(id)).toBe(true);
+  conflict = true;
+  await send(first, "수정 내용");
+  await first.getByText("변경한 내용은 접수되지 않았어요.").waitFor();
+  expect(await first.getByLabel("어떤 위험").inputValue()).toBe("수정 내용");
+  await ctx.close();
+}, 120_000);
+
+it("signs the selected organization's annex before retrying link issuance", async () => {
+  const page = await browser.newPage();
+  let signed = false;
+  const writes: Record<string, unknown>[] = [];
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await manager(p);
+    await p.route("**/api/processing-agreement", r => {
+      const body = r.request().postDataJSON();
+      writes.push(body);
+      signed = true;
+      return r.fulfill({ json: { ok: true, version: body.version, agreed: true } });
+    });
+    await p.route("**/ledger/report-links**", r => {
+      if (r.request().method() === "GET") return r.fulfill({ json: { links: [] } });
+      return signed ? r.fulfill({ json: { id: "link", token: "fixture", expiresAt: "2027-01-01" } })
+        : r.fulfill({ status: 409, json: { code: "processing_agreement_required" } });
+    });
+  } });
+  await page.locator("summary:visible").filter({ hasText: "받은 위험" }).first().click();
+  await button(page, "참여 링크 만들기").click();
+  await page.getByRole("radio", { name: "대표자입니다" }).check();
+  await page.getByRole("checkbox", { name: /개인정보 처리위탁/ }).check();
+  await button(page, "동의하고 계속").click();
+  await page.getByLabel("지금 복사할 참여 링크").waitFor();
+  expect(writes).toMatchObject([{ organizationId: scope.organizationId, signerRole: "대표자" }]);
+  await page.close();
+}, 90_000);

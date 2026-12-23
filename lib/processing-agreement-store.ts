@@ -5,11 +5,19 @@ import { NextResponse } from "next/server";
 import { PROCESSING_AGREEMENT_REQUIRED, PROCESSING_AGREEMENT_VERSION } from "@/lib/processing-agreement";
 import type { WorkspaceDatabase } from "@/lib/supabase-admin";
 
-export async function requireProcessingAgreement(client: SupabaseClient<WorkspaceDatabase>, organizationId: string) {
+export async function requireProcessingAgreement(
+  client: SupabaseClient<WorkspaceDatabase>,
+  organizationId: string,
+  purpose: "existing" | "issue-report-link" = "existing"
+) {
+  const versions = purpose === "issue-report-link"
+    ? [PROCESSING_AGREEMENT_VERSION]
+    : [PROCESSING_AGREEMENT_VERSION, "2026-12-24"];
   const { data, error } = await client.from("processing_agreements")
     .select("id")
     .eq("organization_id", organizationId)
-    .eq("version", PROCESSING_AGREEMENT_VERSION)
+    .in("version", versions)
+    .limit(1)
     .maybeSingle();
 
   if (error) {

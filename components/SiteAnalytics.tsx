@@ -27,6 +27,7 @@ export function redactAnalyticsUrl(raw: string): string {
   url.search = kept.toString();
   url.hash = "";
   url.pathname = url.pathname.replace(/^\/share\/[^/]+/u, "/share/[session]");
+  url.pathname = url.pathname.replace(/^\/participate\/[^/]+/u, "/participate/[token]");
   return url.toString();
 }
 
