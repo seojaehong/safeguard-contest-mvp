@@ -125,6 +125,8 @@ export function rangeEnd(range: string): { col: string; row: number } | null {
 const RULES: [RegExp, TargetKey][] = [
   [/서명|날인|도장|결재/u, "clear"],
   [/^허용(가능)?여부$|^허용성$/u, "acceptable"],
+  // 기본 서식 내려받기가 「허용 여부」 옆에 싣는 조건 문구 열 — 다시 올릴 때 허용 조건 칸으로 돌아온다
+  [/^(조건부)?허용조건$/u, "field:acceptanceCondition"],
   // 「현재 위험성 가능·중대·위험」처럼 세 값을 한 열에 적은 머리글은 위험성 칸 하나로 묶는다 — 값을 buildRowDrafts 가 나눈다
   [/(개선후|잔류|잔여|재평가).*(가능|빈도).?(중대|강도|심각)/u, "scale:residualRiskLevel"],
   [/(가능|빈도).?(중대|강도|심각)/u, "scale:riskLevel"],
@@ -193,8 +195,8 @@ export function suggestTarget(header: string): TargetKey {
   const last = matchRules(parts[parts.length - 1]);
   const residualAbove = parts.slice(0, -1).some((p) => RESIDUAL_CONTEXT.test(squeeze(p)));
   if (last && TO_RESIDUAL[last] && residualAbove) return TO_RESIDUAL[last]!;
-  // 개선 후 허용 여부는 원장에 칸이 없다 — 현재 허용 여부로 묶지 않는다(원값은 cells 에 남는다)
-  if (last === "acceptable" && residualAbove) return "unbound";
+  // 개선 후 허용 여부·허용 조건은 원장에 칸이 없다 — 현재 허용 여부로 묶지 않는다(원값은 cells 에 남는다)
+  if ((last === "acceptable" || last === "field:acceptanceCondition") && residualAbove) return "unbound";
   return last ?? matchRules(header) ?? "unbound";
 }
 
