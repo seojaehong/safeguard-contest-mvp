@@ -127,3 +127,19 @@ it("treats a changed hidden choice on a retry as changed content", async () => {
   expect(res.body).toMatchObject({ code: "REPORT_CONTENT_CHANGED" });
   expect(f.tables.ra_worker_reports).toMatchObject([{ anonymous: false, worker_name: "김합성" }]);
 });
+
+it.each(["제 이름은 이슬", "저는 김가람입니다. 발판 파손", "제보자 윤서진입니다.", "제 보 자：ＡＢ", "저는\n김 가람 입 니 다"])(
+  "refuses an anonymous self-introduction: %s", async description => {
+    const { phone, taskKey } = await opened();
+    const sent = await phone.call("POST", "/reports", hidden(taskKey, { description }));
+    expect(sent.status).toBe(400);
+    expect(sent.body.message).toBe("이름을 숨기려면 설명에도 이름을 적지 마세요");
+    expect(f.tables.ra_worker_reports).toHaveLength(0);
+  }
+);
+
+it("allows ordinary anonymous text without an introduction", async () => {
+  const { phone, taskKey } = await opened();
+  const sent = await phone.call("POST", "/reports", hidden(taskKey, { description: "저는 안전모 하나가 부족해요" }));
+  expect(sent.status).toBe(201);
+});

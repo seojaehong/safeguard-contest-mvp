@@ -253,7 +253,8 @@ function LinkedReportForm({ token }: { token: string }) {
         {Object.entries(REPORT_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select></label>
       <label>{questions[kind]}<textarea name="description" rows={3} required maxLength={500} placeholder="예) 하역장 발판이 깨져 있어요" /></label>
-      <p>설명에는 이름을 쓰지 마세요. 보낸 뒤 이 기기에서 같은 링크를 열면 조치 결과를 볼 수 있어요.</p>
+      <p>{hidden ? "이름을 숨기려면 설명에도 이름을 적지 마세요" : "설명에는 이름을 쓰지 마세요."}</p>
+      <p>보낸 뒤 이 기기에서 같은 링크를 열면 조치 결과를 볼 수 있어요.</p>
       <button type="submit" disabled={busy}>보내기</button>
     </form> : <p>지금은 선택할 작업이 없어요. 회사 담당자에게 알려 주세요.</p>)}
   </main>;

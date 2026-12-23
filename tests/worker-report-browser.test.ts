@@ -368,6 +368,7 @@ it("sends no name when the worker chooses to hide it", async () => {
   await page.getByText("이름은 회사의 위험성평가 기록에 남습니다.").waitFor();
   await hide.check();
   expect(await name.count()).toBe(0);
+  expect(await page.getByText("이름을 숨기려면 설명에도 이름을 적지 마세요", { exact: true }).count()).toBe(1);
   await page.getByText("이름 없이 보냅니다. 회사 기록에는 익명 참여로 남습니다.").waitFor();
   // The row is a full touch target, not only the box.
   const row = await page.locator("label").filter({ hasText: "이름 숨기고 보내기" }).boundingBox();

@@ -73,6 +73,11 @@ function reporterSpelling(name: string) {
   return letters.map(ch => "\\u{" + ch.codePointAt(0)!.toString(16) + "}").join("[\\s\\p{P}\\p{Cf}]*");
 }
 
+function anonymousIntroduction(text: string) {
+  const compact = text.normalize("NFKC").replace(/[\s\p{Cf}]/gu, "");
+  return /제이름은|저는[\p{L}\p{N}·.-]{1,50}입니다|제보자:?[\p{L}\p{N}]/u.test(compact);
+}
+
 function introducesReporter(text: string, name: string) {
   const spelling = reporterSpelling(name);
   const compact = text.normalize("NFKC").replace(/[\s\p{Cf}]/gu, "");
@@ -207,6 +212,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       }
       return { reportId: existing.data.id, receipt, status: existing.data.status };
     }
+    if (anonymous && anonymousIntroduction(description)) invalid("이름을 숨기려면 설명에도 이름을 적지 마세요");
     if (workerName && introducesReporter(description, workerName)) invalid("설명에서 이름을 빼 주세요.");
     const task = (await tasks(link)).find(t => t.key === body.taskKey);
     if (!task) invalid("작업 목록을 다시 열어 주세요.");
