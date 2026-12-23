@@ -32,14 +32,17 @@ export function AuthCallbackClient() {
     const supabase = client;
 
     const transaction = consumeAuthTransaction(window.localStorage, params.get("auth_tx"));
-    if (hasAuthErrorParams(window.location.search, window.location.hash)) {
-      // 로그인 방법을 연결하다 실패한 것이면 이미 로그인돼 있다. 내 계정으로 돌아가 이유를 알린다.
+    function reportFailure(message: string) {
       if (transaction?.link) {
         window.location.replace(linkErrorPath(transaction.method, window.location.search, window.location.hash));
         return;
       }
-      window.history.replaceState(null, "", `/auth/callback?next=${encodeURIComponent(safeNextPath)}`);
-      setMessage("로그인 시간이 지났거나 중간에 끊겼어요. 다시 로그인해 주세요.");
+      setMessage(message);
+    }
+
+    if (hasAuthErrorParams(window.location.search, window.location.hash)) {
+      if (!transaction?.link) window.history.replaceState(null, "", `/auth/callback?next=${encodeURIComponent(safeNextPath)}`);
+      reportFailure("로그인 시간이 지났거나 중간에 끊겼어요. 다시 로그인해 주세요.");
       return;
     }
 
@@ -70,9 +73,9 @@ export function AuthCallbackClient() {
         if (error) throw error;
         if (!data.session) throw new Error("Missing session");
         await finishAndRedirect(data.session.access_token);
-      } catch (error) {
-        console.error("auth callback session persistence failed", error);
-        setMessage("로그인 세션 저장에 실패했습니다. 새 로그인 링크를 다시 받아 주세요.");
+      } catch {
+        console.error("auth callback session persistence failed");
+        reportFailure("로그인 세션 저장에 실패했습니다. 새 로그인 링크를 다시 받아 주세요.");
       }
     }
 
@@ -82,9 +85,9 @@ export function AuthCallbackClient() {
         if (error) throw error;
         if (!data.session) throw new Error("Missing session");
         await finishAndRedirect(data.session.access_token);
-      } catch (error) {
-        console.error("auth callback oauth exchange failed", error);
-        setMessage("소셜 로그인을 마치지 못했어요. 다시 로그인해 주세요.");
+      } catch {
+        console.error("auth callback oauth exchange failed");
+        reportFailure("소셜 로그인을 마치지 못했어요. 다시 로그인해 주세요.");
       }
     }
 
@@ -100,7 +103,7 @@ export function AuthCallbackClient() {
       return;
     }
 
-    setMessage("로그인 링크가 만료되었거나 세션 정보가 없습니다. 다시 로그인 링크를 받아 주세요.");
+    reportFailure("로그인 링크가 만료되었거나 세션 정보가 없습니다. 다시 로그인 링크를 받아 주세요.");
   }, []);
 
   return (

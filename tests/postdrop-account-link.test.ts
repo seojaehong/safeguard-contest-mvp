@@ -345,6 +345,38 @@ describe("내 계정 — 다른 로그인 방법 연결", { timeout: 60_000 }, (
       expect(await alert.innerText()).toContain("이 카카오 계정은 이미 다른 SafeClaw 계정에서 쓰고 있어요.");
     });
 
+    it.each(["코드 교환 실패", "세션 저장 실패", "세션 정보 누락"])("연결 중 %s도 내 계정에서 알린다", async failure => {
+      state.server = ["google"];
+      await pend(true);
+      const logs: string[] = [];
+      page.on("console", message => {
+        if (message.type() === "error") logs.push(message.text());
+      });
+      const error = { status: 400, json: { msg: "member@example.test synthetic-token" } };
+      let suffix = "";
+      if (failure === "코드 교환 실패") {
+        await page.route("**/auth/v1/token*", route => route.fulfill(error));
+        suffix = "&code=fixture";
+      } else if (failure === "세션 저장 실패") {
+        await page.route("**/auth/v1/user", route => route.fulfill(error), { times: 1 });
+        suffix = "#access_token=" + jwt + "&refresh_token=fixture&token_type=bearer&expires_in=3600";
+      }
+      state.session = ["google"];
+      await open(callback + suffix);
+      expect(page.url()).toBe(origin + "/account");
+      expect(await section().getByRole("alert").innerText()).toContain("카카오 연결을 마치지 못했어요");
+      expect(await section().getByRole("status").count()).toBe(0);
+      expect(logs.join(" ")).not.toMatch(/member@example\.test|synthetic-token/);
+      expect(await page.evaluate(() => localStorage.getItem("safeclaw:last-login-method"))).toBeNull();
+    });
+
+    it("일반 로그인에서 세션 정보가 없으면 로그인 확인 화면을 유지한다", async () => {
+      await pend(false);
+      await page.goto(origin + callback);
+      await page.getByText(/로그인 링크가 만료되었거나 세션 정보가 없습니다/).waitFor();
+      expect(new URL(page.url()).pathname).toBe("/auth/callback");
+    });
+
     it("로그인하다 난 오류는 지금처럼 로그인 확인 화면에서 알린다", async () => {
       await pend(false);
       await page.goto(origin + callback + "&error=server_error&error_code=bad_oauth_state");
