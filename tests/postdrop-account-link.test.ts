@@ -233,6 +233,56 @@ describe("내 계정 — 다른 로그인 방법 연결", { timeout: 60_000 }, (
     expect(await rows()).toContain("구글 연결됨 연결 끊기");
   });
 
+  it("해제 직전 재조회 중에는 같은 순간에 누른 다른 해제와 연결도 막는다", async () => {
+    state.server = ["kakao", "google", "custom:naver"];
+    await open("/account", { claude: true });
+    await expect.poll(rows).toContain("구글 연결됨 연결 끊기");
+    state.server = ["kakao", "custom:naver"];
+    const gate = Promise.withResolvers<void>();
+    await page.route("**/auth/v1/user", async route => {
+      await gate.promise;
+      await route.fallback();
+    });
+    const check = page.waitForRequest("**/auth/v1/user");
+    try {
+      await section().getByRole("button").evaluateAll(buttons => {
+        for (const button of buttons) (button as HTMLButtonElement).click();
+      });
+      await check;
+      expect(state.dialogs).toHaveLength(1);
+      expect(await section().locator("button:disabled").count()).toBe(4);
+    } finally {
+      gate.resolve();
+    }
+    expect(await section().getByRole("alert").innerText()).toContain("네이버 로그인은 지금 쓸 수 없어서");
+    expect(sent("GET", /^\/user$/)).toHaveLength(2);
+    expect(sent("DELETE", /./)).toEqual([]);
+    expect(sent("GET", /authorize/)).toEqual([]);
+    expect(await section().getByRole("button", { name: "구글 연결하기" }).isEnabled()).toBe(true);
+  });
+
+  it("서버에서 해제하는 동안 모든 연결과 해제 버튼을 비활성화한다", async () => {
+    state.server = ["kakao", "google"];
+    await open("/account", { naver: true });
+    await expect.poll(rows).toContain("구글 연결됨 연결 끊기");
+    const gate = Promise.withResolvers<void>();
+    await page.route("**/auth/v1/user/identities/identity-google", async route => {
+      await gate.promise;
+      await route.fallback();
+    });
+    const deleting = page.waitForRequest("**/auth/v1/user/identities/identity-google");
+    try {
+      await section().getByRole("button", { name: "구글 연결 끊기" }).click();
+      await deleting;
+      expect(await section().locator("button:disabled").count()).toBe(3);
+    } finally {
+      gate.resolve();
+    }
+    expect(await section().getByRole("status").innerText()).toBe("구글 연결을 끊었어요.");
+    expect(await section().locator("button:disabled").count()).toBe(0);
+    expect(sent("DELETE", /./)).toHaveLength(1);
+  });
+
   it("화면에 남아 있던 옛 목록이 아니라 지금 서버 목록으로 판단한다", async () => {
     state.session = state.server = ["kakao", "google"];
     await open();

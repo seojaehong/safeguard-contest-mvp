@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Provider, User, UserIdentity } from "@supabase/supabase-js";
 import { SignOutButton } from "./PublicHomeAccountLink";
 import { buildAuthCallbackUrl, createAuthTransaction, storeAuthTransaction, transactionKey, type LoginMethod } from "@/lib/auth-callback";
@@ -72,7 +72,13 @@ const errorCode = (error: unknown) => (error as { code?: unknown } | null)?.code
 
 /** 다른 로그인 방법 연결 — 같은 이메일이 아니어도(네이버 등) 한 계정으로 묶는다. 수파베이스 「Manual linking」 설정이 켜져 있어야 한다. */
 function LoginMethods({ identities, onChange }: { identities: UserIdentity[]; onChange: (identities: UserIdentity[]) => void }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusyState] = useState(false);
+  // Guard clicks in the same event turn, before React disables the buttons.
+  const changing = useRef(false);
+  function setBusy(value: boolean) {
+    changing.current = value;
+    setBusyState(value);
+  }
   const [notice, setNotice] = useState<{ failed?: boolean; text: string } | null>(null);
   // 연결을 마치고(또는 못 마치고) 돌아온 주소. 이 화면은 브라우저에서만 그린다.
   const [returned] = useState(() => new URLSearchParams(window.location.search));
@@ -110,7 +116,7 @@ function LoginMethods({ identities, onChange }: { identities: UserIdentity[]; on
 
   async function link(row: (typeof LINK_PROVIDERS)[number]) {
     const client = getBrowserSupabaseClient();
-    if (!client) return;
+    if (!client || changing.current) return;
     setBusy(true);
     setNotice(null);
     const transaction = createAuthTransaction();
@@ -134,13 +140,13 @@ function LoginMethods({ identities, onChange }: { identities: UserIdentity[]; on
   async function unlink(row: (typeof LINK_PROVIDERS)[number]) {
     const label = PROVIDER_LABEL[row.provider];
     const client = getBrowserSupabaseClient();
-    if (!client || !window.confirm(`${label} 연결을 끊을까요?\n끊으면 ${label}로는 이 계정에 들어올 수 없어요.`)) return;
+    if (!client || changing.current || !window.confirm(`${label} 연결을 끊을까요?\n끊으면 ${label}로는 이 계정에 들어올 수 없어요.`)) return;
     setBusy(true);
     setNotice(null);
     try {
       // 화면에 남은 목록이 아니라 지금 서버 목록으로 판단한다
       const fresh = await client.auth.getUserIdentities();
-      if (fresh.error) throw fresh.error;
+      if (fresh.error || !fresh.data) throw fresh.error ?? new Error("Identity lookup failed");
       const current = fresh.data.identities;
       onChange(current);
       const target = current.find(identity => identity.provider === row.provider);
