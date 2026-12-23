@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { startIsolatedNextBrowserHarness } from "./helpers/isolated-next-browser-harness";
+import { isolatedServerEnvironment, startIsolatedNextBrowserHarness } from "./helpers/isolated-next-browser-harness";
 
 const root = process.cwd();
 
@@ -183,4 +183,15 @@ describe("isolated next browser harness", () => {
       fs.rmSync(tempRoot, { recursive: true, force: true });
     }
   }, 120_000);
+});
+
+it("drops inherited Supabase settings and keeps explicit test overrides for the child", () => {
+  const inherited = {
+    PATH: "fixture", SUPABASE_URL: "inherited", SUPABASE_SERVICE_ROLE_KEY: "inherited",
+    NEXT_PUBLIC_SUPABASE_URL: "inherited", NEXT_PUBLIC_SUPABASE_ANON_KEY: "inherited"
+  };
+  expect(isolatedServerEnvironment(inherited, {})).toEqual({ PATH: "fixture", NEXT_TELEMETRY_DISABLED: "1" });
+  expect(isolatedServerEnvironment(inherited, { SUPABASE_URL: "http://127.0.0.1", SUPABASE_SERVICE_ROLE_KEY: "test" }))
+    .toEqual({ PATH: "fixture", NEXT_TELEMETRY_DISABLED: "1", SUPABASE_URL: "http://127.0.0.1", SUPABASE_SERVICE_ROLE_KEY: "test" });
+  expect(inherited.SUPABASE_URL).toBe("inherited");
 });

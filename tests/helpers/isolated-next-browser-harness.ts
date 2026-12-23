@@ -27,6 +27,16 @@ type HarnessOptions = {
   environment?: Readonly<Record<string, string | undefined>>;
 };
 
+export function isolatedServerEnvironment(
+  parent: Readonly<Record<string, string | undefined>>, overrides: HarnessOptions["environment"] = {}
+) {
+  const env = { ...parent };
+  for (const key of Object.keys(env)) {
+    if (/^(?:NEXT_PUBLIC_)?SUPABASE_/iu.test(key)) delete env[key];
+  }
+  return { ...env, ...overrides, NEXT_TELEMETRY_DISABLED: "1" };
+}
+
 export type IsolatedNextBrowserHarness = {
   baseUrl: string;
   browser: Browser;
@@ -286,7 +296,7 @@ async function startIsolatedNextBrowserHarnessAttempt(
       : [entry];
     server = spawn(process.execPath, args, {
       cwd: tempPaths?.temporaryDirectory ?? process.cwd(),
-      env: { ...process.env, ...options.environment, NEXT_TELEMETRY_DISABLED: "1" },
+      env: isolatedServerEnvironment(process.env, options.environment),
       windowsHide: true
     });
   } catch (error) {
