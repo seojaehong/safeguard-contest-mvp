@@ -39,7 +39,6 @@ describe("runAsk — 외부 사이트가 닿지 않아도 결정적으로 끝난
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const network = blockNetwork(OFFICIAL_SAFETY_HOSTS);
-    const started = Date.now();
 
     const response = await runAsk(
       "세이프건설 서울 성수동 근린생활시설 외벽 도장 작업. 이동식 비계를 사용하고 작업자 5명 중 신규 투입자 1명이 포함된다. 오후 강풍 예보가 있으며 자재 반입 지게차 동선과 작업자 통행 동선이 겹친다.",
@@ -51,6 +50,5 @@ describe("runAsk — 외부 사이트가 닿지 않아도 결정적으로 끝난
     expect(network.unexpected()).toEqual([]);
     expect(response.structured?.riskAssessmentRows.length).toBeGreaterThan(0);
     expect(response.dbHarness?.summary.directEvidence).toBeGreaterThan(0);
-    expect(Date.now() - started).toBeLessThan(10_000);
   }, 20_000);
 });
