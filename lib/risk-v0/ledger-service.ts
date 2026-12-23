@@ -1319,7 +1319,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       return { assessmentId: row.id, assessment: assessmentView(row) };
     },
 
-    /** 확정 — ID 없는 행에 위험요인 uuid 발급(재시도 가능: 빈 행만 발급) 후 회차 잠금 */
+    /** 확정 — ID 없는 행에 위험요인 uuid 발급(재시도 가능: 끊긴 시도가 발급해 둔 ID 부터 다시 쓰고 모자란 만큼만 발급) 후 회차 잠금 */
     async confirmCycle(userId: string, scope: Scope, input: { cycleId: string; measuresCompletedOn: string; confirmedByName: string; overrideReason?: string | null }) {
       await guard(userId, scope);
       const draft = await draftCycle(scope, input.cycleId);
@@ -1340,9 +1340,15 @@ export function createLedgerService(deps: LedgerServiceDeps) {
 
       const rows = await store.listAssessments(scope, input.cycleId);
       const pending = rows.filter((r) => r.hazard_id === null);
-      const ids = await store.issueHazards(scope, input.cycleId, pending.length).catch((error) => {
+      // 발급과 행 연결은 한 트랜잭션이 아니다. 앞선 확정 시도가 중간에 끊겼으면 이 회차에서 발급만 되고 어느 행에도 안 붙은 ID 가 남아 있다.
+      const issuedHere = await store.hazardsIssuedIn(scope, input.cycleId).catch((error) => {
         throw storeErrorToService(error);
       });
+      const spare = issuedHere.filter((hazard) => !hazard.assigned).map((hazard) => hazard.id).slice(0, pending.length);
+      const fresh = await store.issueHazards(scope, input.cycleId, pending.length - spare.length).catch((error) => {
+        throw storeErrorToService(error);
+      });
+      const ids = [...spare, ...fresh];
       if (ids.length !== pending.length) throw new LedgerServiceError(500, "MISSING_IDS", "위험요인 발급 수가 맞지 않습니다.");
       for (let start = 0; start < pending.length; start += 20) {
         const batch = await Promise.allSettled(pending.slice(start, start + 20).map((row, i) =>
@@ -1354,7 +1360,10 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         .catch((error) => {
           throw storeErrorToService(error);
         });
-      return { cycle, issued: ids.length, carried: rows.length - pending.length, quality: { policy: qualityPolicy, summary, reasonRecorded: reason !== null } };
+      // 이 회차에서 발급한 ID 를 가진 행은 다시 확정해도 「새로 발급」으로 센다(전 회차에서 온 ID 만 carried)
+      const issuedIds = new Set([...issuedHere.map((hazard) => hazard.id), ...fresh]);
+      const carried = rows.filter((row) => row.hazard_id !== null && !issuedIds.has(row.hazard_id)).length;
+      return { cycle, issued: rows.length - carried, carried, quality: { policy: qualityPolicy, summary, reasonRecorded: reason !== null } };
     },
 
     /** 회의 결정(FR-06) — 사람이 입력한 상태·확인자·근거. 누가(created_by)·언제(decided_at)는 서버가 넣는다. 초안 회차만(확정 뒤 RA001). */

@@ -159,7 +159,7 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
   const sources: (SourceFileRow & { created_by?: string })[] = [];
   const bindings: BindingRow[] = [];
   const assessments: AssessmentRow[] = [];
-  const hazards: { id: string; organization_id: string; site_id: string }[] = [];
+  const hazards: { id: string; organization_id: string; site_id: string; issued_in_cycle_id: string }[] = [];
   const artifacts: (ArtifactRow & { template_id: string | null })[] = [];
   const scales: ScaleRow[] = [];
   const actions: ActionRow[] = [];
@@ -311,10 +311,14 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
     async knownHazardIds(scope, ids) {
       return new Set(hazards.filter(inScope(scope)).filter((h) => ids.includes(h.id)).map((h) => h.id));
     },
-    async issueHazards(scope, _cycleId, count) {
+    async issueHazards(scope, cycleId, count) {
       const ids = Array.from({ length: count }, () => randomUUID());
-      hazards.push(...ids.map((id) => ({ id, organization_id: scope.organizationId, site_id: scope.siteId })));
+      hazards.push(...ids.map((id) => ({ id, organization_id: scope.organizationId, site_id: scope.siteId, issued_in_cycle_id: cycleId })));
       return ids;
+    },
+    async hazardsIssuedIn(scope, cycleId) {
+      const used = new Set(assessments.filter(inScope(scope)).map((a) => a.hazard_id));
+      return hazards.filter(inScope(scope)).filter((h) => h.issued_in_cycle_id === cycleId).map((h) => ({ id: h.id, assigned: used.has(h.id) }));
     },
     async listRecordArtifacts(scope, cycleId) {
       return artifacts.filter(inScope(scope)).filter((a) => a.cycle_id === cycleId && ["tbm", "education", "broadcast"].includes(a.template_id ?? "")) as RecordArtifact[];
