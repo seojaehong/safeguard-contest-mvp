@@ -186,12 +186,12 @@ describe("isolated next browser harness", () => {
 });
 
 it("drops inherited Supabase settings and keeps explicit test overrides for the child", () => {
-  const inherited = {
-    PATH: "fixture", SUPABASE_URL: "inherited", SUPABASE_SERVICE_ROLE_KEY: "inherited",
+  const inherited: NodeJS.ProcessEnv = {
+    NODE_ENV: "test", PATH: "fixture", SUPABASE_URL: "inherited", SUPABASE_SERVICE_ROLE_KEY: "inherited",
     NEXT_PUBLIC_SUPABASE_URL: "inherited", NEXT_PUBLIC_SUPABASE_ANON_KEY: "inherited"
   };
-  expect(isolatedServerEnvironment(inherited, {})).toEqual({ PATH: "fixture", NEXT_TELEMETRY_DISABLED: "1" });
+  expect(isolatedServerEnvironment(inherited, {})).toEqual({ NODE_ENV: "test", PATH: "fixture", NEXT_TELEMETRY_DISABLED: "1" });
   expect(isolatedServerEnvironment(inherited, { SUPABASE_URL: "http://127.0.0.1", SUPABASE_SERVICE_ROLE_KEY: "test" }))
-    .toEqual({ PATH: "fixture", NEXT_TELEMETRY_DISABLED: "1", SUPABASE_URL: "http://127.0.0.1", SUPABASE_SERVICE_ROLE_KEY: "test" });
+    .toEqual({ NODE_ENV: "test", PATH: "fixture", NEXT_TELEMETRY_DISABLED: "1", SUPABASE_URL: "http://127.0.0.1", SUPABASE_SERVICE_ROLE_KEY: "test" });
   expect(inherited.SUPABASE_URL).toBe("inherited");
 });

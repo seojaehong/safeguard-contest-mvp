@@ -28,7 +28,7 @@ type HarnessOptions = {
 };
 
 export function isolatedServerEnvironment(
-  parent: Readonly<Record<string, string | undefined>>, overrides: HarnessOptions["environment"] = {}
+  parent: NodeJS.ProcessEnv, overrides: HarnessOptions["environment"] = {}
 ) {
   const env = { ...parent };
   for (const key of Object.keys(env)) {
