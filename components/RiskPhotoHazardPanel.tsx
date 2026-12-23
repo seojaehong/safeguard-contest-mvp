@@ -23,6 +23,13 @@ export function photoKey(candidate: HazardPhotoGenerationCandidate) {
   return candidate.id || buildHazardPhotoCandidateKey(candidate);
 }
 
+/** 넣을 수 있고 아직 아무도 잡지 않은 후보만 골라 잡는다 — 같은 순간의 두 번째 누름은 빈 목록을 받는다 */
+export function claimPhotoCandidates(candidates: HazardPhotoGenerationCandidate[], taken: Set<string>) {
+  const mine = candidates.filter(candidate => canAcceptHazardPhotoCandidate(candidate) && !taken.has(photoKey(candidate)));
+  for (const candidate of mine) taken.add(photoKey(candidate));
+  return mine;
+}
+
 export async function addPhotoCandidates(candidates: HazardPhotoGenerationCandidate[], add: (hazard: string, key: string, controlMeasure: string) => Promise<boolean>) {
   let saved = 0;
   let failed = 0;
@@ -183,19 +190,28 @@ export function RiskPhotoHazardPanel({ onDirty, disabled, readAccessToken, onVie
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(0);
   const title = useRef<HTMLHeadingElement>(null);
-  const photo = useRiskPhotoAnalysis(onView, () => { setAdded([]); setFailed(0); });
+  // 넣는 중이거나 넣은 후보 — 화면이 다시 그려지기 전의 두 번째 누름을 여기서 거른다
+  const [taken] = useState(() => new Set<string>());
+  const photo = useRiskPhotoAnalysis(onView, () => { setAdded([]); setFailed(0); taken.clear(); });
   const available = photo.analysis.candidates.filter(candidate => !added.includes(photoKey(candidate)) && canAcceptHazardPhotoCandidate(candidate));
 
   useEffect(() => onDirty?.(photo.analyzing || !!available.length), [photo.analyzing, available.length, onDirty]);
 
   async function add(candidates: HazardPhotoGenerationCandidate[]) {
     if (disabled || saving) return;
+    const mine = claimPhotoCandidates(candidates, taken);
+    if (!mine.length) return;
     setSaving(true);
     try {
-      const result = await addPhotoCandidates(candidates, async (hazard, key, controlMeasure) => {
-        if (!await onAdd(hazard, controlMeasure)) return false;
-        setAdded(previous => [...previous, key]);
-        return true;
+      const result = await addPhotoCandidates(mine, async (hazard, key, controlMeasure) => {
+        let ok = false;
+        try {
+          ok = await onAdd(hazard, controlMeasure);
+        } finally {
+          if (!ok) taken.delete(key);
+        }
+        if (ok) setAdded(previous => [...previous, key]);
+        return ok;
       });
       setFailed(result.failed);
     } finally {
