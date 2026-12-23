@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { redactAnalyticsUrl } from "@/components/SiteAnalytics";
+import { beforeSend, redactAnalyticsUrl } from "@/components/SiteAnalytics";
 import { scrubSentryEvent } from "@/lib/sentry-options";
 import { config, middleware } from "@/middleware";
 import { sha256, workerReportHttp, type Row } from "./helpers/worker-report-http";
@@ -247,4 +247,20 @@ it("requires a link id even with a valid session", async () => {
   expect((await phone.call("GET", "", undefined, undefined, null)).status).toBe(401);
   expect((await phone.call("POST", "/reports", report(taskKey), undefined, null)).status).toBe(401);
   expect(f.tables.ra_worker_reports).toHaveLength(0);
+});
+
+it("drops participation visits and scrubs old path tokens from analytics and errors", () => {
+  const old = "e".repeat(64);
+  for (const path of ["/participate", "/participate/", "/participate#sample", "/participate/" + old]) {
+    expect(beforeSend({ type: "pageview", url: "https://www.safeclaw.kr" + path })).toBeNull();
+  }
+  expect(beforeSend({ type: "pageview", url: "https://www.safeclaw.kr/other?secret=x" })?.url)
+    .toBe("https://www.safeclaw.kr/other");
+  expect(redactAnalyticsUrl("https://www.safeclaw.kr/participate/" + old)).toBe("https://www.safeclaw.kr/participate/[token]");
+  const event = scrubSentryEvent({
+    type: undefined, request: { url: "/api/risk-v0/participate/" + old + "/reports" },
+    message: "/participate/" + old, tags: { legacy: encodeURIComponent("/participate/" + old) }
+  });
+  expect(JSON.stringify(event)).not.toContain(old);
+  expect(event.tags?.legacy).toBe("%2Fparticipate%2F[redacted]");
 });

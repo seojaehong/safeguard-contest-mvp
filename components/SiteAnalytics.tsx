@@ -27,10 +27,14 @@ export function redactAnalyticsUrl(raw: string): string {
   url.search = kept.toString();
   url.hash = "";
   url.pathname = url.pathname.replace(/^\/share\/[^/]+/u, "/share/[session]");
+  url.pathname = url.pathname.replace(/^\/participate\/[^/]+/u, "/participate/[token]");
   return url.toString();
 }
 
-function beforeSend(event: BeforeSendEvent): BeforeSendEvent {
+export function beforeSend(event: BeforeSendEvent): BeforeSendEvent | null {
+  if (!URL.canParse(event.url, "https://analytics.invalid")) return null;
+  const url = new URL(event.url, "https://analytics.invalid");
+  if (/^\/participate(?:\/|$)/u.test(url.pathname)) return null;
   return { ...event, url: redactAnalyticsUrl(event.url) };
 }
 
