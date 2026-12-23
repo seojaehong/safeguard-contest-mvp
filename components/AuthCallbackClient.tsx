@@ -7,6 +7,7 @@ import { LAUNCH_HOME } from "@/lib/launch-home";
 import {
   consumeAuthTransaction,
   hasAuthErrorParams,
+  linkErrorPath,
   parseAuthHashSession,
   rememberLoginMethod,
   resolveSafeNextPath
@@ -32,6 +33,11 @@ export function AuthCallbackClient() {
 
     const transaction = consumeAuthTransaction(window.localStorage, params.get("auth_tx"));
     if (hasAuthErrorParams(window.location.search, window.location.hash)) {
+      // 로그인 방법을 연결하다 실패한 것이면 이미 로그인돼 있다. 내 계정으로 돌아가 이유를 알린다.
+      if (transaction?.link) {
+        window.location.replace(linkErrorPath(transaction.method, window.location.search, window.location.hash));
+        return;
+      }
       window.history.replaceState(null, "", `/auth/callback?next=${encodeURIComponent(safeNextPath)}`);
       setMessage("로그인 시간이 지났거나 중간에 끊겼어요. 다시 로그인해 주세요.");
       return;
@@ -44,7 +50,7 @@ export function AuthCallbackClient() {
     }
 
     async function finishAndRedirect(token: string) {
-      if (transaction?.method) rememberLoginMethod(transaction.method);
+      if (transaction?.method && !transaction.link) rememberLoginMethod(transaction.method);
       window.history.replaceState(null, "", `/auth/callback?next=${encodeURIComponent(safeNextPath)}`);
       // 운영자 쿠키는 운영 화면 전용이다. 맞추지 못해도 회원 로그인은 끝난 것으로 보고 이동한다.
       try {
