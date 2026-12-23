@@ -264,8 +264,6 @@ export interface LedgerStore {
   /** 이 사업장의 ra_hazards 중 ids 에 있는 것만 */
   knownHazardIds(scope: Scope, ids: string[]): Promise<Set<string>>;
   issueHazards(scope: Scope, cycleId: string, count: number): Promise<string[]>;
-  /** 이 회차에서 발급한 위험요인 ID 전부. assigned = 같은 범위의 평가 행이 하나라도 쓰고 있다(확정이 중간에 끊기면 false 인 ID 가 남는다) */
-  hazardsIssuedIn(scope: Scope, cycleId: string): Promise<{ id: string; assigned: boolean }[]>;
   findArtifact(scope: Scope, cycleId: string, sha256: string): Promise<ArtifactRow | null>;
   insertArtifact(scope: Scope, row: Omit<ArtifactRow, "id" | "organization_id" | "site_id" | "issued_at"> & { issued_by: string; template_id: string | null }): Promise<ArtifactRow>;
 }
@@ -464,20 +462,6 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       const { error } = await client.from("ra_hazards").insert(rows);
       if (error) fail("위험요인 발급", error);
       return rows.map(row => row.id);
-    },
-    async hazardsIssuedIn(scope, cycleId) {
-      const issued = await pages<{ id: string }>("위험요인 조회", client.from("ra_hazards").select("id")
-        .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)
-        .eq("issued_in_cycle_id", cycleId).order("id"));
-      const assigned = new Set<string>();
-      for (let i = 0; i < issued.length; i += 100) {
-        const { data, error } = await client.from("ra_assessments").select("hazard_id")
-          .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)
-          .in("hazard_id", issued.slice(i, i + 100).map(row => row.id));
-        if (error) fail("위험요인 조회", error);
-        for (const row of data ?? []) if (row.hazard_id) assigned.add(row.hazard_id);
-      }
-      return issued.map(row => ({ id: row.id, assigned: assigned.has(row.id) }));
     },
     async listRecordArtifacts(scope, cycleId) {
       const groups = await Promise.all((["tbm", "education", "broadcast"] as const).map(async template => {
