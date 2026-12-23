@@ -82,15 +82,26 @@ function LoginMethods({ identities, onChange }: { identities: UserIdentity[]; on
     const label = row ? PROVIDER_LABEL[row.provider] : "로그인 방법";
     if (failed || returned.has("linked")) window.history.replaceState(null, "", window.location.pathname);
     if (failed) setNotice({ failed: true, text: linkFailureMessage(returned.get("link_error"), label) });
-    // 브라우저에 남은 계정 정보는 다른 기기에서 바꾼 연결을 모른다. 서버 목록으로 맞춘다.
-    void getBrowserSupabaseClient()?.auth.getUserIdentities().then(({ data }) => {
-      if (!active) return;
-      if (data) onChange(data.identities);
-      // 연결했다는 말은 실제로 연결된 때만 한다
-      if (!failed && row && (data?.identities ?? identities).some(identity => identity.provider === row.provider)) {
-        setNotice({ text: `${label} 로그인을 연결했어요. 이제 ${label}로 들어와도 같은 계정이에요.` });
+    async function refresh() {
+      try {
+        const result = await getBrowserSupabaseClient()?.auth.getUserIdentities();
+        if (!active) return;
+        if (!result?.data || result.error) throw new Error("Identity lookup failed");
+        const current = result.data.identities;
+        onChange(current);
+        if (failed || !returned.has("linked")) return;
+        if (row && current.some(identity => identity.provider === row.provider)) {
+          setNotice({ text: `${label} 로그인을 연결했어요. 이제 ${label}로 들어와도 같은 계정이에요.` });
+          return;
+        }
+      } catch {
+        if (!active) return;
+        console.error("Could not refresh linked sign-in methods");
+        if (failed || !returned.has("linked")) return;
       }
-    }).catch(error => console.warn("Could not refresh linked sign-in methods", error));
+      setNotice({ failed: true, text: "연결 결과를 확인하지 못했어요. 새로고침해 주세요." });
+    }
+    void refresh();
     return () => { active = false; };
     // 화면을 열 때 한 번만
     // eslint-disable-next-line react-hooks/exhaustive-deps

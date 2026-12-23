@@ -264,8 +264,33 @@ describe("내 계정 — 다른 로그인 방법 연결", { timeout: 60_000 }, (
     expect(await fits()).toBe(true);
   });
 
-  it("연결했다는 말은 실제로 연결된 때만 한다", async () => {
+  it.each(["서버 오류", "예외"])("서버 조회가 %s로 실패하면 캐시에 있어도 성공을 알리지 않는다", async failure => {
+    state.session = ["kakao", "google"];
+    const logs: string[] = [];
+    page.on("console", message => {
+      if (message.type() === "error") logs.push(message.text());
+    });
+    if (failure === "서버 오류") {
+      await page.route("**/auth/v1/user", route => route.fulfill({
+        status: 503, json: { msg: "member@example.test synthetic-token" },
+      }));
+    } else {
+      await page.addInitScript(() => Object.assign(globalThis, { __THROW_IDENTITY_LOOKUP: true }));
+    }
     await open("/account?linked=google");
+    await expect.poll(() => section().getByRole("alert").allTextContents()).toEqual([
+      "연결 결과를 확인하지 못했어요. 새로고침해 주세요.",
+    ]);
+    expect(await section().getByRole("status").count()).toBe(0);
+    expect(logs).toContain("Could not refresh linked sign-in methods");
+    expect(logs.join(" ")).not.toMatch(/member@example\.test|synthetic-token/);
+  });
+
+  it("서버 목록에 연결한 방법이 없으면 조회를 마친 뒤에도 성공을 알리지 않는다", async () => {
+    state.session = ["kakao", "google"];
+    await open("/account?linked=google");
+    await expect.poll(rows).toContain("구글 연결하기");
+    expect(await section().getByRole("alert").innerText()).toContain("연결 결과를 확인하지 못했어요");
     expect(await section().getByRole("status").count()).toBe(0);
     expect(page.url()).toBe(origin + "/account");
   });
