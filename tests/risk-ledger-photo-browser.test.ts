@@ -140,3 +140,72 @@ it.skipIf(!port && !offline).each(["fresh", "scales unavailable"])("adds a strea
     await browser.close();
   }
 }, 240_000);
+
+it.skipIf(!offline)("keeps each failed row visible across queued saves until retry or dismissal", async () => {
+  const html = await buildOfflinePage();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const cycle = { id: "draft", status: "draft", cycle_label: "합성", assessment_type: "regular" };
+    const rows = ["A", "B", "C"].map((id, i) => ({
+      id, fields: { hazard: id }, scale: {}, anchorRow: i + 4, scaleId: null, acceptable: "unknown"
+    }));
+    const data: Record<string, unknown> = {
+      context: { organizations: [{ id: "org", name: "조직", sites: [{ id: "site", name: "현장" }] }] },
+      cycles: { cycles: [cycle] }, assessments: { cycle, assessments: rows, bindings: [], scales: [] },
+      scales: { builtins: [], registered: [] }, actions: { actions: [] }, decisions: { decisions: [] },
+      records: { participation: [], sharing: [], tbmCards: [] },
+      quality: { policy: "reason", summary: { required: 0, warning: 0 }, findings: [] }
+    };
+    const writes: string[] = [];
+    const failures = new Set(["A", "C"]);
+    let finishB!: () => void;
+    const savingB = new Promise<void>(resolve => { finishB = resolve; });
+    await page.route("**/*", async route => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/") return route.fulfill({ contentType: "text/html", body: html });
+      if (!url.pathname.startsWith("/api/risk-v0/ledger/")) return route.abort();
+      const key = url.pathname.split("/").at(-1) ?? "";
+      if (route.request().method() === "PATCH") {
+        writes.push(key);
+        if (key === "B") await savingB;
+        if (failures.delete(key)) return route.fulfill({ status: 503, json: { message: key + " 저장 실패" } });
+        return route.fulfill({ json: { assessment: { id: key, acceptable: "acceptable" } } });
+      }
+      return route.fulfill({ json: data[key] ?? {} });
+    });
+    await page.addInitScript(() => localStorage.setItem("sb-127-auth-token", JSON.stringify({
+      access_token: "synthetic-token", refresh_token: "fixture", expires_at: 4102444800,
+      user: { id: "test", aud: "authenticated", user_metadata: {}, app_metadata: {} }
+    })));
+    await page.goto("http://127.0.0.1/");
+    await page.getByText("저장한 평가표 열기", { exact: true }).click();
+    await page.getByTestId("cycle-select").selectOption("draft");
+    await page.getByRole("navigation").getByRole("button", { name: /^고치기 /u }).click();
+    const inputs = page.locator('#risk-step-fix table select[aria-label$="행 허용 여부"]');
+    await inputs.first().waitFor();
+    await inputs.evaluateAll(selects => {
+      for (const select of selects) {
+        (select as HTMLSelectElement).value = "acceptable";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+    await expect.poll(() => writes.slice()).toEqual(["A", "B"]);
+    try {
+      expect(await page.getByTestId("risk-ledger").innerText()).toContain("A 저장 실패");
+    } finally {
+      finishB();
+    }
+    await expect.poll(() => writes.slice()).toEqual(["A", "B", "C"]);
+    await expect.poll(() => inputs.first().isEnabled()).toBe(true);
+    const notices = page.getByRole("alert");
+    expect(await notices.allTextContents()).toEqual([expect.stringMatching(/4행.*A 저장 실패/u), expect.stringMatching(/6행.*C 저장 실패/u)]);
+    await inputs.first().selectOption("acceptable");
+    await expect.poll(() => notices.allTextContents()).toEqual([expect.stringMatching(/6행.*C 저장 실패/u)]);
+    await notices.getByRole("button", { name: /닫기/u }).click();
+    expect(await notices.count()).toBe(0);
+    expect(writes).toEqual(["A", "B", "C", "A"]);
+  } finally {
+    await browser.close();
+  }
+}, 120_000);
