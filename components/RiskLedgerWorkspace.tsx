@@ -36,7 +36,7 @@ import { initialSite, RiskSiteBar, type SiteSession } from "./RiskSiteBar";
 import { RiskReadingChecks, RiskResultBoard } from "./RiskFindingList";
 import { RiskPhotoHazardPanel } from "./RiskPhotoHazardPanel";
 import { RiskSampleTrial } from "./RiskSampleTrial";
-import { AcceptanceInput, CycleCriteriaInput, CycleScalePicker, ControlStageInput, RowRiskEditor, ScalePicker, type RiskSave, type ScaleChoice, type ScaleOptions } from "./RiskScaleInputs";
+import { AcceptanceInput, type AcceptanceDraft, CycleCriteriaInput, CycleScalePicker, ControlStageInput, RowRiskEditor, ScalePicker, type RiskSave, type ScaleChoice, type ScaleOptions } from "./RiskScaleInputs";
 import { RiskSheetPreview, type PreviewFocus } from "./RiskSheetPreview";
 import { FirstTimeMenu, RiskWorkflowMenu, riskWorkflowSteps, type RiskWorkflowStep } from "./RiskWorkflowMenu";
 
@@ -330,6 +330,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const entryChoice = startedWithCarry ? "new" : entry;
   const jumpRow = useRef<string | null>(null);
   const [draftVersion, setDraftVersion] = useState(0);
+  // 저장 전 허용 여부 입력(행 id 별) — 휴대폰 카드와 표가 같은 값을 보게 화면이 들고 있는다
+  const [acceptanceDrafts, setAcceptanceDrafts] = useState<Record<string, AcceptanceDraft>>({});
   /** 고치기 화면에서 그 줄 편집기를 열고 그리로 간다(휴대폰 카드·결과 카드 공용) */
   function openRowEditor(id: string) {
     const row = document.getElementById(`risk-edit-${id}`);
@@ -551,6 +553,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
       const { assessment } = await call<{ assessment: Assessment }>("PATCH", `assessments/${row.id}`, { ...scope, acceptable, fields: { acceptanceCondition: condition } });
       setDownload(null);
       setAssessments((all) => all.map((a) => (a.id === row.id ? { ...a, ...assessment } : a)));
+      setAcceptanceDrafts((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== row.id)));
       await refreshLifecycle();
     }, [row.id, acceptable, condition]);
   }
@@ -644,6 +647,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     setJoinStart(emptyParticipation);
     setHeldPicked(false);
     setConfirmationStart({ confirmName: memberName.current, completedOn: kstToday() });
+    setAcceptanceDrafts({});
     setDraftVersion((version) => version + 1);
   }
 
@@ -1871,6 +1875,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                         <AcceptanceInput onDirty={markForm("condition:" + a.id)} key={JSON.stringify([a.acceptable, a.fields.acceptanceCondition])}
                           label={`${rowLabel(a.anchorRow, i + 1)} 허용 여부`} value={a.acceptable} condition={a.fields.acceptanceCondition ?? ""}
                           readOnly={confirmed} disabled={Boolean(busy)}
+                          draft={acceptanceDrafts[a.id]} onDraft={(draft) => setAcceptanceDrafts((all) => ({ ...all, [a.id]: draft }))}
                           onSave={(value, condition) => void setAcceptable(a, value, condition)} />
                       </div>
                     </li>
@@ -1892,6 +1897,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                             <AcceptanceInput onDirty={markForm("table-condition:" + a.id)} key={JSON.stringify([a.acceptable, a.fields.acceptanceCondition])}
                               label={`${rowLabel(a.anchorRow, i + 1)} 허용 여부`} value={a.acceptable} condition={a.fields.acceptanceCondition ?? ""}
                               readOnly={cycle.status === "confirmed"} disabled={Boolean(busy)}
+                              draft={acceptanceDrafts[a.id]} onDraft={(draft) => setAcceptanceDrafts((all) => ({ ...all, [a.id]: draft }))}
                               onSave={(value, condition) => void setAcceptable(a, value, condition)} />
                           </td>
                           <td>{a.fields.owner}</td>
