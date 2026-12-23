@@ -1111,7 +1111,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     .map(item => item.target.kind !== "cycle" ? item.target.assessmentId : "")).size;
   const badge = (recorded: boolean, received: boolean) => <span className={styles.finishBadge} data-done={recorded}>{recorded ? "기록 남김" : received ? "자료 받음" : "안 함"}</span>;
   const finishSteps = steps.map(item => item.id === "fix"
-    ? { ...item, status: pendingRows ? "정할 것 " + pendingRows + "행" : required ? "기록 확인" : "끝남" } : item);
+    ? { ...item, status: pendingRows ? (confirmed ? "남긴 것 " : "정할 것 ") + pendingRows + "행" : required ? "기록 확인" : "끝남" } : item);
   const firstSheet = preview ? { ...preview, rows: preview.rows.slice(0, 8) } : {
     sheet: cycle?.cycle_label ?? "평가표",
     columns: [{ col: "A", header: "작업" }, { col: "B", header: "위험요인" }, { col: "C", header: "대책" }],
@@ -1772,7 +1772,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
             </section> : null}
               <details className={styles.finishConfirm}>
                 <summary>평가 확정 {confirmed ? "완료" : pendingRows ? "· 정할 것 " + pendingRows + "행" : required ? "· 기록 확인" : ""}</summary>
-                {confirmed ? <p>평가를 확정했어요.</p> : <>
+                {confirmed ? <p>{pendingRows ? pendingRows + "행은 정하지 않고 확정했어요. 확정한 평가표는 고칠 수 없어요." : "평가를 확정했어요."}</p> : <>
                   <div className={styles.bar}>
                     <label className={styles.field}>개선대책 수립 완료일<input type="date" value={completedOn} onChange={e => setCompletedOn(e.target.value)} /></label>
                     <label className={styles.field}>확정한 사람<input value={confirmName} onChange={e => setConfirmName(e.target.value)} /></label>

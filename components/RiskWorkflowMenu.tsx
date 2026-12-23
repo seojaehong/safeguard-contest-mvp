@@ -24,8 +24,9 @@ export function riskWorkflowSteps({ hasSource, hasRows, remaining, confirmed, do
       hasSource || hasRows ? "끝남" : "아직",
       hasRows ? "끝남" : "아직",
       hasResult ? "끝남" : "아직",
-      remaining ? `고칠 것 ${remaining}` : hasResult ? "끝남" : "아직",
-      confirmed && downloadReady ? "끝남" : "아직",
+      // 확정한 회차는 고칠 수 없다 — 남은 수를 할 일처럼 부르지 않는다
+      remaining ? `${confirmed ? "남긴 것" : "고칠 것"} ${remaining}` : hasResult ? "끝남" : "아직",
+      confirmed ? (downloadReady ? "끝남" : "확정함") : "아직",
     ][index];
     const lock = [null, hasSource || hasRows ? null : "서식을 먼저 올려 주세요.", hasResult ? null : reason, hasResult ? null : reason, hasResult ? null : reason][index];
     return { id, label, status, reason: lock };
