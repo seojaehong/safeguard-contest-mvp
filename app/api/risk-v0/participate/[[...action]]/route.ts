@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { checkPublicRateLimit, publicRateLimitResponse } from "@/lib/public-distributed-rate-limit";
 import { enforcePublicJsonRequestBodyBudget, PUBLIC_SHARE_ACK_REQUEST_MAX_BYTES } from "@/lib/public-work-budget";
@@ -11,6 +10,10 @@ import { isRecord } from "@/lib/workspace-api";
 
 export const dynamic = "force-dynamic";
 
+// The link token arrives once, in the body of POST session. Every other request
+// carries only this cookie, so no participation URL or log line holds a credential.
+const sessionCookie = "safeclaw-participate";
+const cookiePath = "/api/risk-v0/participate";
 const windowMs = 60_000;
 function limits(limit: number) {
   return { limit, caller: createRateLimiter({ limit, windowMs }), token: createRateLimiter({ limit, windowMs }) };
@@ -22,21 +25,18 @@ function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "cache-control": "no-store" } });
 }
 
-async function handle(req: NextRequest, ctx: { params: Promise<{ token: string; action?: string[] }> }) {
+async function handle(req: NextRequest, ctx: { params: Promise<{ action?: string[] }> }) {
   if (!riskLedgerEnabled(process.env)) return json({ code: "NOT_FOUND" }, 404);
-  const { token, action = [] } = await ctx.params;
+  const { action = [] } = await ctx.params;
   if (action.length > 1) return json({ code: "NOT_FOUND" }, 404);
   const write = req.method === "POST" && action[0] !== "mine";
   const budget = write ? writes : reads;
-  for (const axis of ["caller", "token"] as const) {
-    const decision = await checkPublicRateLimit({
-      request: req, namespace: `worker-report-${write ? "write" : "read"}-${axis}`,
-      identifier: axis === "caller" ? undefined : createHash("sha256").update(token).digest("hex"),
-      limit: budget.limit, windowMs, instanceLimiter: budget[axis], requireDistributedInProduction: true
-    });
-    const limited = publicRateLimitResponse(decision);
-    if (limited) return limited;
-  }
+  const limited = async (axis: "caller" | "token", identifier?: string) => publicRateLimitResponse(await checkPublicRateLimit({
+    request: req, namespace: `worker-report-${write ? "write" : "read"}-${axis}`, identifier,
+    limit: budget.limit, windowMs, instanceLimiter: budget[axis], requireDistributedInProduction: true
+  }));
+  const busy = await limited("caller");
+  if (busy) return busy;
   let body: unknown = { reportId: req.nextUrl.searchParams.get("reportId") };
   if (req.method === "POST") {
     const input = await enforcePublicJsonRequestBodyBudget(req, PUBLIC_SHARE_ACK_REQUEST_MAX_BYTES, "입력 내용이 너무 깁니다.");
@@ -53,7 +53,27 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ token: string; 
   if (!client) return json({ code: "UNCONFIGURED" }, 503);
   try {
     const route = [req.method, ...action].join(" ");
-    const result = await workerReports(client).participate(token, route, body, req.headers.get("x-report-receipt") ?? "");
+    const reports = workerReports(client);
+    const opening = route === "POST session";
+    const link = opening ? await reports.linkOfToken(body.token)
+      : await reports.linkOfSession(req.cookies.get(sessionCookie)?.value ?? "");
+    // Tabs for two workplaces share one cookie. Each tab names its link so the other renews instead of misdirecting.
+    if (!opening && (req.headers.get("x-report-link") ?? link.id) !== link.id) {
+      return json({ code: "SESSION_REQUIRED", message: "참여 링크를 다시 열어 주세요." }, 401);
+    }
+    // Everyone who shares a link shares its budget. A new session does not reset it.
+    const full = await limited("token", link.id);
+    if (full) return full;
+    if (opening) {
+      const { session, expiresAt } = await reports.openSession(link);
+      const response = json({ linkId: link.id, expiresAt }, 201);
+      response.cookies.set(sessionCookie, session, {
+        path: cookiePath, httpOnly: true, sameSite: "strict", secure: true,
+        maxAge: Math.max(1, Math.floor((Date.parse(expiresAt) - Date.now()) / 1000))
+      });
+      return response;
+    }
+    const result = await reports.participate(link, route, body, req.headers.get("x-report-receipt") ?? "");
     return json(result, route === "POST reports" ? 201 : 200);
   } catch (error) {
     if (error instanceof LedgerServiceError) return json({

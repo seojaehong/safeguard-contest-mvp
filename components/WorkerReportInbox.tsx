@@ -78,7 +78,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh 
 
   async function issue() {
     const link = await call<{ id: string; token: string; expiresAt: string }>("POST", "report-links", scope);
-    setIssued({ id: link.id, url: window.location.origin + "/participate/" + link.token });
+    setIssued({ id: link.id, url: window.location.origin + "/participate#" + link.token });
     setLinks(items => [{ id: link.id, expires_at: link.expiresAt }, ...items.filter(item => item.id !== link.id)]);
   }
 

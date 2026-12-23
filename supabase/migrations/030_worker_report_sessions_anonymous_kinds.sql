@@ -1,0 +1,27 @@
+-- Worker hazard reports, second slice. Apply separately after review, after 029.
+begin;
+
+-- The participation token stays out of URLs. A browser trades it once, in a request body,
+-- for a short session. Only the session's hash is stored and it never outlives its link.
+create table public.ra_report_sessions (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null,
+  site_id uuid not null,
+  link_id uuid not null,
+  session_hash text not null unique check (session_hash ~ '^[0-9a-f]{64}$'),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  foreign key (organization_id, site_id, link_id)
+    references public.ra_report_links (organization_id, site_id, id)
+);
+create index ra_report_sessions_link on public.ra_report_sessions (link_id, expires_at);
+-- Serialise session issue with revocation, like a new report.
+create trigger ra_report_session_open_link before insert on public.ra_report_sessions
+  for each row execute function public.ra_require_open_report_link();
+
+-- No policy: only the server's service role reads or writes sessions.
+alter table public.ra_report_sessions enable row level security;
+revoke all on public.ra_report_sessions from public, anon, authenticated;
+grant select, insert, delete on public.ra_report_sessions to service_role;
+
+commit;

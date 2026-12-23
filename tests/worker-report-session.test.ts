@@ -1,0 +1,195 @@
+/// <reference types="vite/client" />
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { redactAnalyticsUrl } from "@/components/SiteAnalytics";
+import { scrubSentryEvent } from "@/lib/sentry-options";
+import { config, middleware } from "@/middleware";
+import { sha256, workerReportHttp, type Row } from "./helpers/worker-report-http";
+
+let f: ReturnType<typeof workerReportHttp>;
+beforeEach(() => {
+  vi.setSystemTime(new Date("2026-12-23T00:00:00Z"));
+  f = workerReportHttp();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
+
+const cookie = "safeclaw-participate";
+const report = (taskKey: unknown, extra: Row = {}) => ({
+  requestId: randomUUID(), workerName: "김합성", taskKey, reportKind: "hazard", description: "발판 깨짐", ...extra
+});
+async function opened() {
+  const link = await f.issue();
+  const phone = f.device();
+  expect((await phone.open(link.token)).status).toBe(201);
+  const site = await phone.call("GET");
+  expect(site.status).toBe(200);
+  return { link, phone, taskKey: (site.body.tasks as { key: string }[])[0].key };
+}
+
+it("exchanges the link token in a request body for a short HttpOnly session cookie", async () => {
+  const link = await f.issue();
+  const phone = f.device();
+  const res = await phone.open(link.token);
+  expect(res.status).toBe(201);
+  expect(res.headers.get("cache-control")).toBe("no-store");
+  expect(phone.setCookies).toHaveLength(1);
+  const [pair, ...attributes] = phone.setCookies[0].split(/;\s*/u);
+  const [name, value] = pair.split("=");
+  expect(name).toBe(cookie);
+  expect(value).toMatch(/^\S{32,}$/u);
+  expect(value).not.toContain(link.token);
+  const flags = attributes.map(a => a.toLowerCase());
+  expect(flags).toEqual(expect.arrayContaining(["httponly", "secure", "samesite=strict", "path=/api/risk-v0/participate"]));
+  const maxAge = Number(flags.find(a => a.startsWith("max-age="))?.slice(8));
+  expect(maxAge).toBeGreaterThan(0);
+  expect(maxAge).toBeLessThanOrEqual(3600);
+  // Neither secret is stored or echoed. Only the hash of the session reaches the database.
+  expect(JSON.stringify(res.body)).not.toContain(value);
+  expect(JSON.stringify(res.body)).not.toContain(link.token);
+  expect(f.tables.ra_report_sessions).toMatchObject([{ link_id: link.id, session_hash: sha256(value) }]);
+  expect(JSON.stringify(f.tables)).not.toContain(value);
+  expect(JSON.stringify(f.tables)).not.toContain(link.token);
+});
+
+it("serves every participation request from the cookie and never from a URL token", async () => {
+  const { link, phone, taskKey } = await opened();
+  const sent = await phone.call("POST", "/reports", report(taskKey));
+  expect(sent.status).toBe(201);
+  const { reportId, receipt } = sent.body as { reportId: string; receipt: string };
+  expect((await phone.call("GET", "/mine?reportId=" + reportId, undefined, receipt)).body).toMatchObject({ reports: [{ id: reportId, status: "received" }] });
+  expect((await phone.call("POST", "/mine", { tickets: [{ reportId, receipt }] })).body).toMatchObject({ reports: [{ id: reportId }] });
+  await f.manager("POST", "worker-reports/" + reportId, { cycleId: f.cycleId, action: "accept", measure: "발판 교체", dueOn: "2026-12-26" });
+  await f.manager("POST", "worker-reports/" + reportId, { cycleId: f.cycleId, action: "action_done", publicResult: "교체했어요" });
+  expect((await phone.call("POST", "/responses", { reportId, response: "confirmed" }, receipt)).body).toEqual({ reportId, status: "worker_confirmed" });
+
+  // The token is not a path segment, a query value, a header or a cookie on any route.
+  const stranger = f.device();
+  for (const res of [
+    await stranger.call("GET"), await stranger.call("GET", "/" + link.token), await stranger.call("GET", "?token=" + link.token),
+    await stranger.call("POST", "/" + link.token + "/reports", report(taskKey)), await stranger.call("POST", "/reports", report(taskKey)),
+    await stranger.call("GET", "/mine?reportId=" + reportId, undefined, receipt)
+  ]) {
+    expect([401, 404], res.url).toContain(res.status);
+    expect(res.body).not.toHaveProperty("tasks");
+    expect(res.body).not.toHaveProperty("reports");
+  }
+  stranger.jar.set(cookie, link.token);
+  expect((await stranger.call("GET")).status).toBe(401);
+  expect(f.tables.ra_worker_reports).toHaveLength(1);
+  expect(Object.keys(import.meta.glob("/app/**/participate/**/*.{ts,tsx}")).filter(file => file.includes("[token]"))).toEqual([]);
+});
+
+it("asks for a new session when the cookie is missing or expired, and renews it from the token", async () => {
+  const { link, phone, taskKey } = await opened();
+  expect((await f.device().call("GET")).body).toMatchObject({ code: "SESSION_REQUIRED" });
+  vi.setSystemTime(new Date("2026-12-23T01:00:01Z"));
+  for (const res of [await phone.call("GET"), await phone.call("POST", "/reports", report(taskKey))]) {
+    expect(res.status).toBe(401);
+    expect(res.body).toMatchObject({ code: "SESSION_REQUIRED" });
+  }
+  expect((await phone.open(link.token)).status).toBe(201);
+  expect((await phone.call("POST", "/reports", report(taskKey))).status).toBe(201);
+  // Expired sessions of the link are removed when a new one is issued.
+  expect(f.tables.ra_report_sessions).toHaveLength(1);
+});
+
+it("ends every session with the link: revocation, expiry and a withdrawn agreement", async () => {
+  const { link, phone, taskKey } = await opened();
+  const sent = await phone.call("POST", "/reports", report(taskKey));
+  const { reportId, receipt } = sent.body as { reportId: string; receipt: string };
+  const all = async () => [
+    await phone.call("GET"), await phone.call("POST", "/reports", report(taskKey)),
+    await phone.call("GET", "/mine?reportId=" + reportId, undefined, receipt),
+    await phone.call("POST", "/responses", { reportId, response: "confirmed" }, receipt), await phone.open(link.token)
+  ];
+  const agreements = f.tables.processing_agreements.splice(0);
+  for (const res of await all()) expect(res.status, res.url).toBe(404);
+  f.tables.processing_agreements.push(...agreements);
+  expect((await phone.call("GET")).status).toBe(200);
+
+  expect((await f.manager("DELETE", "report-links/" + link.id)).status).toBe(200);
+  for (const res of await all()) {
+    expect(res.status, res.url).toBe(404);
+    expect(JSON.stringify(res.body)).not.toContain("발판 깨짐");
+  }
+  expect(f.tables.ra_worker_reports).toHaveLength(1);
+
+  // A session never outlives its link, even when the link expires within the hour.
+  const late = await f.issue();
+  f.tables.ra_report_links.find(row => row.id === late.id)!.expires_at = "2026-12-23T00:10:00Z";
+  const other = f.device();
+  expect((await other.open(late.token)).status).toBe(201);
+  expect(Number(other.setCookies[0].match(/max-age=(\d+)/iu)?.[1])).toBeLessThanOrEqual(600);
+  vi.setSystemTime(new Date("2026-12-23T00:10:01Z"));
+  expect((await other.call("GET")).status).not.toBe(200);
+  expect((await other.open(late.token)).status).toBe(404);
+});
+
+it("makes a tab renew its session after another tab opened a different link", async () => {
+  const one = await f.issue(), two = await f.issue();
+  const phone = f.device();
+  await phone.open(one.token);
+  await phone.open(two.token);
+  const stale = await phone.call("GET", "", undefined, undefined, one.id);
+  expect(stale.status).toBe(401);
+  expect(stale.body).toMatchObject({ code: "SESSION_REQUIRED" });
+  expect((await phone.call("GET", "", undefined, undefined, two.id)).status).toBe(200);
+  expect((await phone.open(one.token)).body).toMatchObject({ linkId: one.id });
+  expect((await phone.call("GET", "", undefined, undefined, one.id)).status).toBe(200);
+});
+
+it("rejects malformed session requests without creating a session", async () => {
+  const phone = f.device();
+  for (const body of [{}, { token: 1 }, { token: "" }, { token: "x".repeat(64) }, { token: "a".repeat(64) }]) {
+    const res = await phone.call("POST", "/session", body);
+    expect([400, 404]).toContain(res.status);
+    expect(phone.setCookies).toEqual([]);
+  }
+  expect(f.tables.ra_report_sessions).toEqual([]);
+});
+
+it("keeps the per-link request budget across sessions and devices", async () => {
+  const link = await f.issue();
+  const statuses: number[] = [];
+  // Twenty writes a minute per link. Opening a session is a write, too.
+  for (let i = 0; i < 12; i++) {
+    const phone = f.device("203.0.113." + i);
+    statuses.push((await phone.open(link.token)).status);
+    const site = await phone.call("GET");
+    const taskKey = (site.body.tasks as { key: string }[] | undefined)?.[0].key;
+    statuses.push((await phone.call("POST", "/reports", report(taskKey))).status);
+  }
+  expect(statuses.slice(0, 20).every(status => status === 201)).toBe(true);
+  expect(statuses.slice(20)).toEqual([429, 401, 429, 401]);
+  expect(f.tables.ra_worker_reports).toHaveLength(10);
+});
+
+it("keeps the page uncached and unindexed at its token-free address", () => {
+  const response = middleware(new NextRequest("http://localhost/participate"));
+  expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+  expect(config.matcher).toContain("/participate");
+  expect(config.matcher.filter(path => path.includes(":token"))).toEqual([]);
+  expect(readFileSync("public/robots.txt", "utf8")).toMatch(/^Disallow: \/participate\r?$/mu);
+});
+
+it("removes a fragment token from analytics and error reports", () => {
+  const token = "c".repeat(64);
+  const url = "https://www.safeclaw.kr/participate#" + token;
+  expect(redactAnalyticsUrl(url)).toBe("https://www.safeclaw.kr/participate");
+  const event = scrubSentryEvent({
+    type: undefined, request: { url }, message: "failed at " + url,
+    tags: { location: encodeURIComponent("/participate#" + token) },
+    breadcrumbs: [{ category: "navigation", data: { from: "/participate#" + token, to: url } }]
+  });
+  expect(JSON.stringify(event)).not.toContain(token);
+  expect(event.message).toBe("failed at https://www.safeclaw.kr/participate#[redacted]");
+  expect(event.tags?.location).toBe("%2Fparticipate%23[redacted]");
+});

@@ -10,8 +10,8 @@ export const metadata: Metadata = {
   referrer: "no-referrer"
 };
 
-export default async function ParticipatePage({ params }: { params: Promise<{ token: string }> }) {
+// The link token is the URL fragment, which browsers never send. The form reads it.
+export default function ParticipatePage() {
   if (!riskLedgerEnabled(process.env)) notFound();
-  const { token } = await params;
-  return <WorkerReportForm key={token} token={token} />;
+  return <WorkerReportForm />;
 }

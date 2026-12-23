@@ -93,6 +93,8 @@ function fixture() {
     } }
   });
   const api = workerReports(db);
+  const participate = async (route: string, body: Row, credential: string) =>
+    api.participate(await api.linkOfToken(token), route, body, credential);
   async function workbookRows() {
     const files = memoryRiskFileStore("http://127.0.0.1");
     const jobs: OfficeJobRequest[] = [];
@@ -102,13 +104,13 @@ function fixture() {
     const spec = jobs[0].args?.spec as XlsxSpec;
     return spec.sheets.find(sheet => sheet.name === "5 참여 기록")!.rows!;
   }
-  const send = (extra: Row = {}) => api.participate(token, "POST reports", { ...payload, ...extra }, receipt);
+  const send = (extra: Row = {}) => participate("POST reports", { ...payload, ...extra }, receipt);
   const review = (action: string, extra: Row) => api.manager(owner, scope, "POST worker-reports/:id",
     String(rows.ra_worker_reports[0].id), { cycleId, action, ...extra });
   const accept = (measure = "발판 교체") => review("accept", { measure, dueOn: "2026-12-26" });
   const done = (publicResult = "교체했어요") => review("action_done", { publicResult });
-  const confirm = () => api.participate(token, "POST responses", { reportId: rows.ra_worker_reports[0].id, response: "confirmed" }, receipt);
-  return { rows, api, send, accept, done, confirm, calls, workbookRows, fail: (op: string, nth = 1) => { failure = op; attempt = nth; } };
+  const confirm = () => participate("POST responses", { reportId: rows.ra_worker_reports[0].id, response: "confirmed" }, receipt);
+  return { rows, api, participate, send, accept, done, confirm, calls, workbookRows, fail: (op: string, nth = 1) => { failure = op; attempt = nth; } };
 }
 
 it("repairs a missing receipt event without changing the report or receipt date", async () => {
@@ -152,7 +154,7 @@ it.each(["draft", "confirmed"])("keeps the %s workbook and records unchanged on 
     else await expect(f.confirm()).rejects.toThrow("Report storage failed");
     expect(records()).toEqual(before);
     expect(await f.workbookRows()).toEqual(original);
-    expect(await f.api.participate(token, "GET mine", { reportId }, receipt)).toMatchObject({ reports: [{ status: "action_done" }] });
+    expect(await f.participate("GET mine", { reportId }, receipt)).toMatchObject({ reports: [{ status: "action_done" }] });
   }
   f.fail("");
   const expected = { reportId, status: "worker_confirmed" };
@@ -205,7 +207,7 @@ it("returns authorized tickets when one ticket in a batch has expired", async ()
   await f.send();
   const reportId = f.rows.ra_worker_reports[0].id;
   const tickets = [{ reportId, receipt }, { reportId: randomUUID(), receipt }];
-  const data = await f.api.participate(token, "POST mine", { tickets }, "");
+  const data = await f.participate("POST mine", { tickets }, "");
   expect(data).toMatchObject({ reports: [{ id: reportId, description: payload.description }] });
   expect(JSON.stringify(data)).not.toContain(payload.workerName);
   expect(JSON.stringify(data)).not.toContain(receipt);
@@ -224,7 +226,7 @@ it.each(["김 합성", "김·합성", "김\u200b합성", "김합성".normalize("
   await f.send();
   const report = f.rows.ra_worker_reports[0];
   report.description = name + "님이 발견한 발판 파손";
-  const mine = await f.api.participate(token, "GET mine", { reportId: report.id }, receipt);
+  const mine = await f.participate("GET mine", { reportId: report.id }, receipt);
   await expect(f.accept(name + " 점검")).rejects.toMatchObject({ status: 400 });
   await f.accept();
   await expect(f.done(name + " 확인")).rejects.toMatchObject({ status: 400 });
@@ -240,7 +242,7 @@ it("treats names containing punctuation literally and filters mismatched receipt
   await f.send();
   const reportId = f.rows.ra_worker_reports[0].id;
   const tickets = [{ reportId, receipt: "c".repeat(64) }, { reportId: randomUUID(), receipt }];
-  expect(await f.api.participate(token, "POST mine", { tickets }, "")).toEqual({ reports: [] });
+  expect(await f.participate("POST mine", { tickets }, "")).toEqual({ reports: [] });
 });
 
 it("refuses a premature confirmation or a mismatched receipt without any confirmation writes", async () => {
@@ -250,7 +252,7 @@ it("refuses a premature confirmation or a mismatched receipt without any confirm
   await expect(f.confirm()).rejects.toMatchObject({ status: 409 });
   await f.done();
   const body = { reportId: f.rows.ra_worker_reports[0].id, response: "confirmed" };
-  await expect(f.api.participate(token, "POST responses", body, "c".repeat(64))).rejects.toMatchObject({ status: 404 });
+  await expect(f.participate("POST responses", body, "c".repeat(64))).rejects.toMatchObject({ status: 404 });
   expect(f.rows.ra_worker_report_events.map(e => e.event_kind)).not.toContain("worker_confirmed");
   expect(f.rows.ra_participation).toHaveLength(1);
 });

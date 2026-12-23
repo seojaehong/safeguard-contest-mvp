@@ -9,6 +9,7 @@ import { supabaseLedgerStore, type Scope } from "./ledger-store";
 type Body = Record<string, unknown>;
 type Tenant = { organization_id: string; site_id: string };
 type Link = Tenant & { id: string; revoked_at: string | null; expires_at: string };
+export type ReportLink = Link;
 type Status = "received" | "accepted" | "dismissed" | "action_done" | "worker_confirmed" | "still_dangerous";
 type Report = Tenant & {
   id: string; link_id: string; worker_name: string; task_label: string; task_key: string;
@@ -22,6 +23,7 @@ type ReportEvent = {
   assessment_id?: string; action_id?: string; public_result?: string;
 };
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu;
+const sessionMs = 3600_000;
 const secret = () => randomBytes(32).toString("hex");
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const now = () => new Date().toISOString();
@@ -36,6 +38,9 @@ function conflict(): never {
 }
 function missing(): never {
   throw new LedgerServiceError(404, "NOT_FOUND", "링크나 접수 내역을 확인할 수 없습니다.");
+}
+function sessionRequired(): never {
+  throw new LedgerServiceError(401, "SESSION_REQUIRED", "참여 링크를 다시 열어 주세요.");
 }
 function check(error: { code: string } | null) {
   if (!error) return;
@@ -91,17 +96,15 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
   const db: SupabaseClient = client;
   const store = supabaseLedgerStore(client);
 
-  async function activeLink(token: string) {
-    if (!/^[a-f0-9]{64}$/u.test(token)) missing();
-    const { data, error } = await db.from("ra_report_links")
-      .select("id,organization_id,site_id,revoked_at,expires_at").eq("token_hash", hash(token)).maybeSingle<Link>();
-    check(error);
+  async function usable(data: Link | null) {
     if (!data || data.revoked_at || !(Date.parse(data.expires_at) > Date.now())) missing();
     const denied = await requireProcessingAgreement(client, data.organization_id);
     if (denied?.status === 409) missing();
     if (denied) throw new LedgerServiceError(503, "STORAGE_ERROR", "참여 링크를 확인하지 못했어요. 다시 시도해 주세요.");
     return data;
   }
+
+  const links = () => db.from("ra_report_links").select("id,organization_id,site_id,revoked_at,expires_at");
 
   async function tasks(link: Link) {
     const scope = scopeOf(link);
@@ -342,8 +345,40 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       return { report: managerView(await review(scope, userId, id, body)) };
     },
 
-    async participate(token: string, route: string, body: Body, receipt: string) {
-      const link = await activeLink(token);
+    /** The link a participation token opens. The token only ever arrives in a request body. */
+    async linkOfToken(token: unknown) {
+      if (typeof token !== "string" || !token) invalid();
+      if (!/^[a-f0-9]{64}$/u.test(token)) missing();
+      const { data, error } = await links().eq("token_hash", hash(token)).maybeSingle<Link>();
+      check(error);
+      return usable(data);
+    },
+
+    /** The link behind a session cookie. Revoking or expiring the link ends all of its sessions. */
+    async linkOfSession(session: string) {
+      if (!/^[a-f0-9]{64}$/u.test(session)) sessionRequired();
+      const found = await db.from("ra_report_sessions").select("organization_id,site_id,link_id,expires_at")
+        .eq("session_hash", hash(session)).maybeSingle<Tenant & { link_id: string; expires_at: string }>();
+      check(found.error);
+      if (!found.data || !(Date.parse(found.data.expires_at) > Date.now())) sessionRequired();
+      const { organization_id, site_id, link_id } = found.data;
+      const { data, error } = await links().match({ organization_id, site_id }).eq("id", link_id).maybeSingle<Link>();
+      check(error);
+      return usable(data);
+    },
+
+    async openSession(link: Link) {
+      const session = secret();
+      const tenant = tenantOf(scopeOf(link));
+      const expiresAt = new Date(Math.min(Date.now() + sessionMs, Date.parse(link.expires_at))).toISOString();
+      check((await db.from("ra_report_sessions").delete().match(tenant).eq("link_id", link.id).lt("expires_at", now())).error);
+      check((await db.from("ra_report_sessions").insert({
+        ...tenant, id: randomUUID(), link_id: link.id, session_hash: hash(session), expires_at: expiresAt
+      })).error);
+      return { session, expiresAt };
+    },
+
+    async participate(link: Link, route: string, body: Body, receipt: string) {
       if (route === "GET") {
         const { data, error } = await client.from("sites").select("name").eq("id", link.site_id)
           .eq("organization_id", link.organization_id).maybeSingle();

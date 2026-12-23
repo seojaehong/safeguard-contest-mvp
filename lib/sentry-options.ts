@@ -5,7 +5,8 @@ import type { Breadcrumb, ErrorEvent } from "@sentry/nextjs";
 export const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN || undefined;
 
 function scrubPath(value: string) {
-  return value.replace(/((?:\/|%2f)participate(?:\/|%2f))[^/?#%\s]+/giu, "$1[redacted]")
+  // The token follows the page address as a fragment. Older paths carried it as a segment.
+  return value.replace(/((?:\/|%2f)participate(?:\/|%2f|#|%23))[^/?#%\s]+/giu, "$1[redacted]")
     .replace(/((?:x-report-receipt|receipt)\s*(?:[:=]|%3[ad])(?:\s|%20)*)[^\s,;&]+/giu, "$1[redacted]")
     // Errors can include a bare credential without its URL or header name.
     .replace(/\b[a-f0-9]{64}\b/giu, "[redacted]");

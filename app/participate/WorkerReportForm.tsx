@@ -14,9 +14,12 @@ const labels = {
   worker_confirmed: "확인을 마쳤어요", dismissed: "반영하지 않았어요", still_dangerous: "다시 알렸어요"
 };
 
+const api = "/api/risk-v0/participate";
+
 class ReportChanged extends Error {
   constructor(message: string, readonly reportId?: string) { super(message); }
 }
+class SessionRequired extends Error {}
 
 function savedTickets(key: string): Ticket[] {
   // Keep legacy lists readable. New receipts use separate keys so tabs never replace each other's writes.
@@ -36,13 +39,17 @@ function savedTickets(key: string): Ticket[] {
   return [...saved.values()];
 }
 
-async function request<T>(url: string, receipt?: string, body?: object): Promise<T> {
-  const response = await fetch(url, {
-    method: body ? "POST" : "GET", cache: "no-store", credentials: "omit",
-    headers: { "content-type": "application/json", ...(receipt && { "x-report-receipt": receipt }) },
+// The session cookie is HttpOnly. linkId names this tab's link in case another tab opened a different one.
+async function request<T>(path: string, body?: object, receipt?: string, linkId?: string): Promise<T> {
+  const response = await fetch(api + path, {
+    method: body ? "POST" : "GET", cache: "no-store", credentials: "same-origin",
+    headers: {
+      "content-type": "application/json", ...(receipt && { "x-report-receipt": receipt }), ...(linkId && { "x-report-link": linkId })
+    },
     body: body ? JSON.stringify(body) : undefined
   });
   const data = await response.json();
+  if (response.status === 401 && data.code === "SESSION_REQUIRED") throw new SessionRequired(data.message);
   if (!response.ok && data.code === "REPORT_CONTENT_CHANGED") throw new ReportChanged(data.message, data.reportId);
   if (!response.ok) throw new Error(data.message || "링크를 확인하거나 잠시 후 다시 시도해 주세요.");
   return data;
@@ -52,9 +59,25 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : "연결을 확인해 주세요.";
 }
 
-export function WorkerReportForm({ token }: { token: string }) {
-  const api = "/api/risk-v0/participate/" + encodeURIComponent(token);
-  const key = "safeclaw:report:" + token.slice(0, 16);
+// The token stays in the URL fragment, which is never sent, and is posted once per session.
+export function WorkerReportForm() {
+  const [token, setToken] = useState<string>();
+  useEffect(() => {
+    const read = () => setToken(window.location.hash.slice(1));
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+  if (token === undefined) return <main className={styles.page}>
+    <header><strong>SafeClaw</strong><h1>위험 알리기</h1></header>
+    <p role="status">작업 목록을 불러오고 있어요.</p>
+  </main>;
+  return <LinkedReportForm key={token} token={token} />;
+}
+
+function LinkedReportForm({ token }: { token: string }) {
+  const key = useRef("");
+  const linked = useRef<Promise<string>>(undefined);
   const [site, setSite] = useState<Worksite>();
   const [reports, setReports] = useState<Report[]>([]);
   const [busy, setBusy] = useState(false);
@@ -64,13 +87,35 @@ export function WorkerReportForm({ token }: { token: string }) {
   const [partial, setPartial] = useState(false);
   const pending = useRef<{ requestId: string; receipt: string } | null>(null);
 
+  function open(renew = false) {
+    if (renew || !linked.current) {
+      const opening = request<{ linkId: string }>("/session", { token }).then(session => session.linkId);
+      linked.current = opening;
+      opening.catch(() => { if (linked.current === opening) linked.current = undefined; });
+    }
+    return linked.current;
+  }
+
+  // A session lasts an hour. Renew it once from the token when the server asks.
+  async function call<T>(path: string, body?: object, receipt?: string): Promise<T> {
+    const linkId = await open();
+    try {
+      return await request<T>(path, body, receipt, linkId);
+    } catch (err) {
+      if (!(err instanceof SessionRequired)) throw err;
+      return request<T>(path, body, receipt, await open(true));
+    }
+  }
+
   useEffect(() => {
     let active = true;
     async function load() {
-      const current = await request<Worksite>(api);
+      if (!token) throw new Error("받은 참여 링크를 다시 눌러 열어 주세요.");
+      const current = await call<Worksite>("");
       if (!active) return;
       setSite(current);
-      const saved = savedTickets(key);
+      key.current = "safeclaw:report:" + await open();
+      const saved = savedTickets(key.current);
       for (const ticket of saved) tickets.current.set(ticket.reportId, ticket);
       let incomplete = false;
       // 100 UUID/receipt pairs fit the public 16 KiB body limit.
@@ -78,8 +123,8 @@ export function WorkerReportForm({ token }: { token: string }) {
         const group = saved.slice(offset, offset + 100);
         try {
           const { reports: rows } = group.length === 1
-            ? await request<{ reports: Report[] }>(api + "/mine?reportId=" + encodeURIComponent(group[0].reportId), group[0].receipt)
-            : await request<{ reports: Report[] }>(api + "/mine", undefined, { tickets: group });
+            ? await call<{ reports: Report[] }>("/mine?reportId=" + encodeURIComponent(group[0].reportId), undefined, group[0].receipt)
+            : await call<{ reports: Report[] }>("/mine", { tickets: group });
           if (!active) return;
           if (rows.length < group.length) incomplete = true;
           setReports(items => {
@@ -100,12 +145,12 @@ export function WorkerReportForm({ token }: { token: string }) {
     setError("");
     void load().catch(err => { if (active) setError(message(err)); });
     return () => { active = false; };
-  }, [api, key, reload]);
+  }, [token, reload]);
 
   function remember(ticket: Ticket) {
     tickets.current.set(ticket.reportId, ticket);
     try {
-      localStorage.setItem(key + ":" + ticket.reportId, ticket.receipt);
+      localStorage.setItem(key.current + ":" + ticket.reportId, ticket.receipt);
     } catch {
       setError("보냈지만 이 기기에 접수 내역을 저장하지 못했어요. 창을 닫으면 다시 확인하기 어렵습니다.");
     }
@@ -124,10 +169,10 @@ export function WorkerReportForm({ token }: { token: string }) {
         requestId: crypto.randomUUID(),
         receipt: Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("")
       };
-      const ticket = await request<Ticket>(api + "/reports", attempt.receipt, {
+      const ticket = await call<Ticket>("/reports", {
         requestId: attempt.requestId, workerName: input.get("workerName"), taskKey: input.get("taskKey"),
         reportKind: "hazard", description: input.get("description")
-      });
+      }, attempt.receipt);
       remember(ticket);
       form.reset();
       setReports(items => [{
@@ -152,7 +197,7 @@ export function WorkerReportForm({ token }: { token: string }) {
     setBusy(true);
     setError("");
     try {
-      await request(api + "/responses", ticket.receipt, { reportId, response: "confirmed" });
+      await call("/responses", { reportId, response: "confirmed" }, ticket.receipt);
       setReports(items => items.map(r => r.id === reportId ? { ...r, status: "worker_confirmed" } : r));
     } catch (err) {
       setError(message(err));

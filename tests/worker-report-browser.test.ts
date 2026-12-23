@@ -122,14 +122,26 @@ it("merges receipts across tabs and delayed partial history, batches requests an
   first.on("pageerror", e => console.error("Worker form error", e.message));
   const history = Array.from({ length: 61 }, (_, i) => ({ reportId: randomUUID(), receipt: String(i).padStart(64, "0") }));
   const ids: string[] = [];
-  let queries = 0, conflict = false;
+  const token = "fixture-token-secret", linkId = "link-1";
+  const seen: { url: string; link?: string; body: string | null }[] = [];
+  let queries = 0, conflict = false, sessions = 0, expired = true;
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await ctx.route("**/*", async r => {
     const path = new URL(r.request().url()).pathname;
     if (path === "/") return r.fulfill({ contentType: "text/html", body: '<!doctype html><html lang="ko"><meta charset="utf-8"><body><div id="root"></div><script>window.process={env:{},browser:true}</script><script src="/bundle.js"></script></body></html>' });
     if (path === "/bundle.js") return r.fulfill({ contentType: "text/javascript", body: js });
+    seen.push({ url: r.request().url(), link: r.request().headers()["x-report-link"], body: r.request().postData() });
+    if (path.endsWith("/session")) {
+      sessions++;
+      return r.fulfill({ status: 201, json: { linkId, expiresAt: "2026-12-23T01:00:00Z" } });
+    }
     if (path.endsWith("/reports")) {
+      // The first write finds its session expired. The form renews it from the fragment and retries.
+      if (expired) {
+        expired = false;
+        return r.fulfill({ status: 401, json: { code: "SESSION_REQUIRED" } });
+      }
       if (conflict) return r.fulfill({ status: 409, json: { code: "REPORT_CONTENT_CHANGED", message: "변경한 내용은 접수되지 않았어요." } });
       const id = randomUUID();
       ids.push(id);
@@ -145,11 +157,11 @@ it("merges receipts across tabs and delayed partial history, batches requests an
     }
     return r.fulfill({ json: { siteName: "합성", tasks: [{ key: "t", label: "작업" }] } });
   });
-  await first.goto(base);
+  await first.goto(base + "/#" + token);
   await first.getByLabel("이름").waitFor({ timeout: 7500 });
-  await first.evaluate(list => localStorage.setItem("safeclaw:report:fixture", JSON.stringify(list)), history);
+  await first.evaluate(list => localStorage.setItem("safeclaw:report:link-1", JSON.stringify(list)), history);
   await first.reload();
-  await second.goto(base);
+  await second.goto(base + "/#" + token);
   const send = async (p: Page, text: string) => {
     await p.getByLabel("이름").fill("합성");
     await p.getByRole("combobox", { name: /작업/ }).selectOption("t");
@@ -158,6 +170,7 @@ it("merges receipts across tabs and delayed partial history, batches requests an
   };
   await send(first, "첫 위험");
   await first.getByText(/첫 위험/).waitFor();
+  expect.soft(sessions).toBe(4);
   await send(second, "둘째 위험");
   await second.getByText(/둘째 위험/).waitFor();
   release();
@@ -172,7 +185,27 @@ it("merges receipts across tabs and delayed partial history, batches requests an
   await send(first, "수정 내용");
   await first.getByText("변경한 내용은 접수되지 않았어요.").waitFor();
   expect(await first.getByLabel("어떤 위험").inputValue()).toBe("수정 내용");
+  // The token leaves the page only in the body of a session request.
+  const api = seen.filter(request => new URL(request.url).pathname.startsWith("/api/"));
+  expect(api.filter(request => request.url.includes(token))).toEqual([]);
+  for (const request of api) {
+    expect(new URL(request.url).pathname).toMatch(/^\/api\/risk-v0\/participate(?:\/(?:session|reports|mine|responses))?$/u);
+    if (request.url.endsWith("/session")) expect(JSON.parse(request.body!)).toEqual({ token });
+    else {
+      expect(request.link).toBe(linkId);
+      expect(request.body ?? "").not.toContain(token);
+    }
+  }
+  expect(await first.evaluate(() => JSON.stringify(localStorage))).not.toContain(token);
   await ctx.close();
+  const empty = await browser.newPage();
+  await empty.route("**/*", r => new URL(r.request().url()).pathname === "/bundle.js"
+    ? r.fulfill({ contentType: "text/javascript", body: js })
+    : r.fulfill({ contentType: "text/html", body: '<!doctype html><html lang="ko"><meta charset="utf-8"><body><div id="root"></div><script>window.process={env:{},browser:true}</script><script src="/bundle.js"></script></body></html>' }));
+  await empty.goto(base);
+  await empty.getByRole("alert").filter({ hasText: "참여 링크" }).waitFor();
+  expect(await empty.getByLabel("이름").count()).toBe(0);
+  await empty.close();
 }, 120_000);
 
 it("signs the selected organization's annex before retrying link issuance", async () => {
@@ -199,6 +232,7 @@ it("signs the selected organization's annex before retrying link issuance", asyn
   await page.getByRole("checkbox", { name: /개인정보 처리위탁/ }).check();
   await button(page, "동의하고 계속").click();
   await page.getByLabel("지금 복사할 참여 링크").waitFor();
+  expect(await page.getByLabel("지금 복사할 참여 링크").inputValue()).toMatch(/^https?:\/\/[^/]+\/participate#fixture$/u);
   expect(writes).toMatchObject([{ organizationId: scope.organizationId, signerRole: "대표자" }]);
   await page.close();
 }, 90_000);
