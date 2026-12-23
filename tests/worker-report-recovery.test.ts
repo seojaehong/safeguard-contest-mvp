@@ -361,3 +361,27 @@ it("sends a masked hazard to both workbook sheets and all meeting, broadcast, ed
     expect(snapshot).not.toContain("허준");
   }
 }, 60_000);
+
+it("keeps RQ-P01 for anonymous participation through confirmation and clears it for a named report", async () => {
+  const f = fixture();
+  const { service } = f.outputs();
+  const missing = async () => (await service.quality(owner, scope, cycleId)).findings.some(item => item.ruleId === "RQ-P01");
+  await f.send({ workerName: undefined, anonymous: true });
+  await f.accept();
+  expect.soft(await missing()).toBe(true);
+  await f.done();
+  await f.confirm();
+  expect.soft(await missing()).toBe(true);
+  const records = await service.listRecords(owner, scope, cycleId);
+  expect(records.participation).toMatchObject([
+    { fromWorkerReport: true, anonymous: true, stage: "hazard_identification" },
+    { fromWorkerReport: true, anonymous: true, stage: "post_control_check" }
+  ]);
+  const named = await f.send({ requestId: randomUUID(), workerName: "실명작업자" });
+  await f.api.manager(owner, scope, "POST worker-reports/:id", String(named.reportId),
+    { cycleId, action: "accept", measure: "발판 보강", dueOn: "2026-12-26" });
+  expect(await missing()).toBe(false);
+  const mixed = await service.listRecords(owner, scope, cycleId);
+  expect(JSON.stringify(mixed)).not.toContain("실명작업자");
+  expect(mixed.participation.filter(row => "anonymous" in row && row.anonymous)).toHaveLength(2);
+});

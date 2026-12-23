@@ -432,3 +432,20 @@ it("lets the worker choose the kind of report and shows it in the worker's list"
   expect(bodies).toMatchObject([{ reportKind: "near_miss", description: "지게차에 부딪힐 뻔함" }]);
   await page.close();
 }, 90_000);
+
+it("counts anonymous reports once and leaves worker participation incomplete", async () => {
+  const page = await browser.newPage();
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await manager(p);
+    await p.route("**/ledger/records**", r => r.fulfill({ json: {
+      participation: ["hazard_identification", "post_control_check"].map(stage => ({
+        id: stage, stage, anonymous: true, fromWorkerReport: true, method: "other",
+        participant_roles: "작업자", participant_count: 1, held_at: "2026-12-23"
+      })), sharing: [], tbmCards: []
+    } }));
+  } });
+  await expect.poll(() => page.getByText("익명 제보 1건(참여자 확인 불가)", { exact: true }).count()).toBe(1);
+  expect(await page.locator("[data-complete=false]").filter({ hasText: "근로자 참여" }).count()).toBeGreaterThan(0);
+  expect(await page.getByTestId("risk-records").locator("p").filter({ hasText: "익명 참여" }).count()).toBe(2);
+  await page.close();
+}, 90_000);

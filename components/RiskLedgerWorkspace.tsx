@@ -82,7 +82,7 @@ type BindingView = { sheet: string; columns: Column[]; rowClassification?: {
 } };
 type Quality = { policy: "reason" | "block"; summary: { required: number; warning: number }; findings: Finding[]; retention?: { label: string; recorded: boolean }[] };
 type ActionItem = { id: string; assessment_id: string; measure: string; control_stage: ControlStage | null; owner: string; due_on: string | null; status: ActionStatus; allowedNext: ActionStatus[]; events: unknown[] };
-type ParticipationItem = { id: string; fromWorkerReport?: boolean; stage: string; method: string; held_at: string; participant_count: number; participant_roles: string; worker_rep_requested?: boolean | null; worker_rep_participated?: boolean | null; walkthrough_exception_reason?: string | null; note?: string };
+type ParticipationItem = { id: string; fromWorkerReport?: boolean; anonymous?: boolean; stage: string; method: string; held_at: string; participant_count: number; participant_roles: string; worker_rep_requested?: boolean | null; worker_rep_participated?: boolean | null; walkthrough_exception_reason?: string | null; note?: string };
 type TbmCard = Pick<ArtifactRow, "id" | "issued_at" | "edition">;
 type SharingItem = { id: string; timing: string; method: string; shared_at: string; audience: string; audience_count: number | null; method_detail?: string; note?: string; for_new_or_changed_workers: boolean; evidence_refs?: unknown[] };
 
@@ -1109,7 +1109,8 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   const educated = sharing.filter(item => item.method === "safety_education");
   const isJournal = (item: SharingItem) => item.method === "periodic_meeting" && item.method_detail === TBM_LOG_LABEL;
   const shared = sharing.filter(item => isResultSharingMethod(item) || (item.method !== "safety_education" && !isJournal(item)));
-  const done = [participation.length > 0, shared.some(item => item.timing === "after"), educated.length > 0];
+  const anonymousReports = participation.filter(p => p.anonymous && p.stage === "hazard_identification").length;
+  const done = [participation.some(p => !p.anonymous), shared.some(item => item.timing === "after"), educated.length > 0];
   const retention = quality?.retention ?? [];
   const required = quality?.summary.required ?? 0;
   const pendingRows = new Set(quality?.findings.filter(item => item.level === "required" && item.target.kind !== "cycle")
@@ -1646,6 +1647,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                 </p>}
               </header>
               <section className={styles.finishProgress} aria-label="기록 진행">
+                {anonymousReports > 0 && <p className={styles.muted}>익명 제보 {anonymousReports}건(참여자 확인 불가)</p>}
                 <strong>참여·공유·교육 기록 3가지 중 {done.filter(Boolean).length}가지 남김</strong>
                 <div>{["근로자 참여", "결과 공유", "교육"].map((name, i) => <span key={name} data-complete={done[i]}>{done[i] && <span aria-hidden="true">✓ </span>}{name}<small className={styles.srOnly}>{done[i] ? " 완료" : " 미완료"}</small></span>)}</div>
                 {/* 노동부 안내서(2026.12.) 61쪽 — 판정하지 않고 보존 항목 이름만 안내한다. */}
@@ -1717,7 +1719,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                   <button type="button" onClick={addParticipation} aria-describedby="part-save-hint" disabled={!partDraft.heldAt || partDraft.participantCount === "" || Boolean(busy)}>참여 기록 추가</button>
                 </div>
                       <p id="part-save-hint">참여한 날과 인원을 적은 뒤 저장해 주세요. 저장할 때마다 참여 기록이 하나씩 추가돼요.</p>
-                      {participation.map(p => <p key={p.id}>{kstDate(p.held_at)} · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {p.participant_roles} {p.participant_count}명 · 근로자대표 요구 {p.worker_rep_requested == null ? "미기재" : p.worker_rep_requested ? "있음" : "없음"}{` · 참여 ${p.worker_rep_participated === true ? "확인" : p.worker_rep_participated === false ? "불참" : "미기재"}`}{p.walkthrough_exception_reason ? ` · 순회 점검 못 한 사정: ${p.walkthrough_exception_reason}` : ""} {p.note} {!p.fromWorkerReport && deleteControl(`participation/${p.id}`)}</p>)}
+                      {participation.map(p => <p key={p.id}>{kstDate(p.held_at)} · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {p.anonymous ? "익명 참여" : `${p.participant_roles} ${p.participant_count}명`} · 근로자대표 요구 {p.worker_rep_requested == null ? "미기재" : p.worker_rep_requested ? "있음" : "없음"}{` · 참여 ${p.worker_rep_participated === true ? "확인" : p.worker_rep_participated === false ? "불참" : "미기재"}`}{p.walkthrough_exception_reason ? ` · 순회 점검 못 한 사정: ${p.walkthrough_exception_reason}` : ""} {p.note} {!p.fromWorkerReport && deleteControl(`participation/${p.id}`)}</p>)}
                     </details>
                   </article>
                   <article>
