@@ -213,12 +213,22 @@ it("returns authorized tickets when one ticket in a batch has expired", async ()
   expect(JSON.stringify(data)).not.toContain(receipt);
 });
 
-it("accepts a short name embedded in an ordinary word but rejects a separate name", async () => {
+it("accepts a short name that reads as an ordinary word and rejects it with a title", async () => {
   const f = fixture();
-  await expect(f.send({ workerName: "하나", description: "하나 직접 확인" })).rejects.toMatchObject({ status: 400 });
-  await f.send({ workerName: "하나", description: "고정 나사 하나가 빠졌어요" });
+  for (const description of ["하나 씨가 직접 확인", "하나님이 발견", "하 나 씨 발견", "하나씨입니다"]) {
+    await expect(f.send({ workerName: "하나", description })).rejects.toMatchObject({ status: 400 });
+  }
+  const description = "발판 하나 깨졌어요. 깨진 곳은 하나입니다. 고정 나사 하나가 빠졌어요";
+  await f.send({ workerName: "하나", description });
+  const reportId = f.rows.ra_worker_reports[0].id;
+  expect(await f.participate("GET mine", { reportId }, receipt)).toMatchObject({ reports: [{ description }] });
   await f.accept("하나씩 고정");
   await f.done("하나씩 확인");
+  expect(f.rows.ra_assessments[1]).toMatchObject({ hazard_text: description });
+  // Longer names keep the stricter rule: a bare mention is still refused.
+  const g = fixture();
+  await expect(g.send({ workerName: "김하나", description: "김하나 직접 확인" })).rejects.toMatchObject({ status: 400 });
+  await g.send({ workerName: "김하나", description: "발판 하나 깨졌어요" });
 });
 
 it.each(["김 합성", "김·합성", "김\u200b합성", "김합성".normalize("NFD")])("keeps alternative spelling %s out of assessment and public output", async name => {

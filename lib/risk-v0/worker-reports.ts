@@ -64,10 +64,11 @@ function reporterPattern(name: string) {
   const spelling = letters.map(ch => /[\p{L}\p{N}]/u.test(ch) ? ch : "\\u{" + ch.codePointAt(0)!.toString(16) + "}").join("[\\s\\p{P}\\p{Cf}]*");
   const particle = "은|는|이|가|을|를|의|도|에게|께서|한테|과|와|이랑|랑";
   const ending = "입니다|이에요|예요|이라고|라고|인데|입니다만";
-  const suffix = "(?:님|씨)(?:" + particle + "|" + ending + ")?|" + ending
-    + (letters.length >= 3 ? "|" + particle : "");
-  return new RegExp("(?<![\\p{L}\\p{N}])" + spelling +
-    "(?=(?:" + suffix + ")?(?![\\p{L}\\p{N}]))", "giu");
+  const title = "(?:님|씨)(?:" + particle + "|" + ending + ")?";
+  // A name of one or two letters is often an ordinary word (하나, 나라, 이슬), so only a
+  // title marks it as a person. Longer names also match bare or with a particle or ending.
+  const after = letters.length < 3 ? "\\s*" + title : "(?:" + title + "|" + ending + "|" + particle + ")?";
+  return new RegExp("(?<![\\p{L}\\p{N}])" + spelling + "(?=" + after + "(?![\\p{L}\\p{N}]))", "giu");
 }
 
 function mentionsReporter(text: string, name: string) {
