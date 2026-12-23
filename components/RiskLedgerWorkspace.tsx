@@ -16,6 +16,7 @@ import { READ_FAIL_NEXT, readFailReason } from "@/lib/risk-v0/usage-reasons";
 import { funnelClock, usageSessionId, type UsagePayload } from "@/lib/risk-v0/usage-client";
 import { subscribeToPublicHomeAccount } from "@/lib/public-home-account";
 import { ApiError, call, memberSession, type Org } from "@/lib/risk-v0/ledger-client";
+import { SKIPPED, createBusyLabels, createSaveQueue } from "@/lib/risk-v0/save-queue";
 
 import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
 
@@ -63,6 +64,10 @@ type Proposal = {
 type SheetDecision = { name: string; status: "adopted" | "excluded" | "unknown"; reason?: string };
 type Registered = { sourceFile: { id: string; file_name: string; sha256: string }; sheetDecisions: SheetDecision[]; proposals: Proposal[]; reusedPreviousBinding: boolean };
 /** 서식 없이 만든 회차(처음 만들어요)의 척도 안내 — 서식에서 읽을 것이 없으므로 시작 기준과 바꾸는 법을 알린다 */
+// 값이 실린 수정 — 다른 저장이 진행 중이면 버리지 않고 뒤이어 저장한다
+const EDIT_SAVES = new Set(["record", "acceptable", "risk", "criteria"]);
+// 한 번만 실행해야 하는 쓰기 — 다른 저장이 진행 중이면 실행하지 않는다(더블클릭으로 두 번 만들지 않게)
+const ONCE_SAVES = new Set(["setup", "cycle-scale", "decision", "action", "action-event", "create", "upload", "save", "confirm"]);
 const FIRST_TIME_SCALE_NOTE = "처음 만든 평가표는 「위험성 수준 3단계(상·중·하)」로 시작해요. 회사에서 쓰는 다른 기준(3×3·5×4 등)이 있으면 아래에서 바꿀 수 있어요.";
 
 type Assessment = { id: string; carriedFrom?: string | null; hazardId: string | null; anchorRow: number | null; anchorSheet?: string | null; cells?: Record<string, unknown>; scaleId: string | null; ops?: { who?: string; needsImprovement?: "yes" | "no" | null }; acceptable: Acceptable; fields: Record<string, string>; scale: Record<string, unknown>; recommended?: { riskLevel: string; severity: number } | null };
@@ -327,24 +332,31 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     lastStep.current = step;
   }, [scope, step]);
 
-  const saving = useRef(false);
-  async function run<T>(label: string, task: () => Promise<T>): Promise<T | undefined> {
-    const write = ["setup", "record", "acceptable", "risk", "criteria", "cycle-scale", "decision", "action", "action-event", "create", "upload", "save", "confirm"].includes(label);
-    if (write && saving.current) return;
-    if (write) saving.current = true;
-    setBusy(label);
-    setMessage(null);
+  const [saves] = useState(createSaveQueue);
+  // 겹쳐 도는 작업이 모두 끝나야 진행 표시를 푼다 — 먼저 끝난 읽기가 저장 중인 버튼을 다시 켜지 않게
+  const [busyLabels] = useState(() => createBusyLabels(setBusy));
+  // same: 같은 대상에 같은 값을 다시 보내는 저장인지 가르는 키 — 줄 끝의 저장과 같으면 한 번만 보낸다
+  async function run<T>(label: string, task: () => Promise<T>, same?: unknown): Promise<T | undefined> {
+    const job = async () => {
+      setMessage(null);
+      try {
+        return await task();
+      } catch (error) {
+        const text = error instanceof Error ? error.message : "요청을 마치지 못했어요.";
+        const unavailable = activeStep === "finish" && error instanceof ApiError;
+        setMessage({ tone: "error", text: unavailable && error.code === "NOT_CONFIRMED" ? "평가를 확정하면 받을 수 있어요."
+          : unavailable && error.code === "NO_ROWS" ? "자료에 넣을 위험요인이 없어요. 평가표를 먼저 확인해 주세요." : text });
+        return undefined;
+      }
+    };
+    const done = busyLabels.begin(label);
     try {
-      return await task();
-    } catch (error) {
-      const text = error instanceof Error ? error.message : "요청을 마치지 못했어요.";
-      const unavailable = activeStep === "finish" && error instanceof ApiError;
-      setMessage({ tone: "error", text: unavailable && error.code === "NOT_CONFIRMED" ? "평가를 확정하면 받을 수 있어요."
-        : unavailable && error.code === "NO_ROWS" ? "자료에 넣을 위험요인이 없어요. 평가표를 먼저 확인해 주세요." : text });
-      return undefined;
+      if (EDIT_SAVES.has(label)) return await saves.enqueue(job, same === undefined ? undefined : JSON.stringify([label, same]));
+      if (!ONCE_SAVES.has(label)) return await job();
+      const result = await saves.exclusive(job);
+      return result === SKIPPED ? undefined : result;
     } finally {
-      if (write) saving.current = false;
-      setBusy("");
+      done();
     }
   }
 
@@ -431,7 +443,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       setDownload(null);
       setMessage({ tone: "ok", text: "실시 시기·담당자를 저장했습니다." });
       await refreshLifecycle();
-    });
+    }, [cycleId, recordDraft]);
   }
 
   // 허용 여부는 사람이 행마다 정한다(척도 값·회의 결정에서 추론하지 않는다 — FR-06)
@@ -442,7 +454,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       setDownload(null);
       setAssessments((all) => all.map((a) => (a.id === row.id ? { ...a, ...assessment } : a)));
       await refreshLifecycle();
-    });
+    }, [row.id, acceptable, condition]);
   }
 
   // 행별 위험성 입력 — 한 행을 PATCH 한 번(척도 원값·담당자·예정일)으로 저장하고 품질 점검만 다시 읽는다
@@ -455,7 +467,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       const qual = await call<Quality>("GET", "quality", undefined, { ...scope, cycleId });
       acceptQuality(cycleId, qual);
       setMessage({ tone: "ok", text: `${rowLabel(row.anchorRow, orderOf(row.id))} 위험성을 저장했습니다.` });
-    });
+    }, [row.id, save]);
   }
 
   async function saveCriteria(scale: ScaleView, boundary: ScaleBoundary) {
@@ -465,7 +477,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       await refreshAssessments();
       await refreshLifecycle();
       setMessage({ tone: "ok", text: "회차 판단 기준을 저장했습니다." });
-    });
+    }, [scale.id, boundary]);
   }
 
   async function applyCycleScale(cycleChoice: ScaleChoice) {
