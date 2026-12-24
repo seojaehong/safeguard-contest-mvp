@@ -175,12 +175,22 @@ const nextConfig = {
   }
 };
 
-// 소스맵 올리기는 SENTRY_AUTH_TOKEN 이 있는 빌드에서만 한다(토큰은 Vercel 환경변수, 레포에 넣지 않음).
+// Preview is for build verification, not for sending data to Sentry.
+const isPreview = process.env.VERCEL_ENV === "preview";
+const authToken = isPreview ? undefined : process.env.SENTRY_AUTH_TOKEN;
+if (isPreview) {
+  nextConfig.env = { ...nextConfig.env, NEXT_PUBLIC_SENTRY_DSN: "" };
+}
+
+// Disable the unused auto-generated JavaScript tunnel; keep Next.js typed routes.
 export default withSentryConfig(nextConfig, {
   org: "safeclaw",
   project: "safeclaw-web",
-  authToken: process.env.SENTRY_AUTH_TOKEN,
+  authToken,
   silent: !process.env.CI,
+  tunnelRoute: false,
+  telemetry: false,
+  ...(isPreview ? { release: { create: false, finalize: false, inject: false } } : {}),
   widenClientFileUpload: true,
-  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN }
+  sourcemaps: { disable: !authToken }
 });
