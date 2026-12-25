@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { stripGuide } from "@/lib/risk-v0/first-time/review";
 
 import { TASK_CLASSIFICATION, TASK_CLASS_FIELDS, isNonRoutineTask } from "@/lib/risk-v0/sheet-binding";
 
@@ -232,7 +233,7 @@ export type RiskRow = {
   /** 처음 만든 평가표의 추천값(261201) — 지금 값과 같으면 이유 한 줄을 보인다 */
   recommended?: { riskLevel: string; severity: number } | null;
 };
-export type RiskSave = { scale: Record<string, unknown>; fields: Record<string, string>; ops?: OpsValues };
+export type RiskSave = { acceptable?: RiskV0Acceptable; scale: Record<string, unknown>; fields: Record<string, string>; ops?: OpsValues };
 
 const txt = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 const PHASES = [
@@ -241,8 +242,13 @@ const PHASES = [
 ] as const;
 
 /** 한 행의 위험성(개선 전·후)·담당자·완료 예정일 입력. 척도 모양에 맞춰 칸이 바뀐다 */
-export function RowRiskEditor(props: { row: RiskRow; order: number; scale: ScaleView | null; disabled: boolean; onSave: (save: RiskSave) => Promise<void> }) {
-  const { row, scale } = props;
+export function RowRiskEditor(props: { inline?: boolean; onDirty?: (dirty: boolean) => void; row: RiskRow & { acceptable?: RiskV0Acceptable }; order: number; scale: ScaleView | null; disabled: boolean; onSave: (save: RiskSave) => Promise<void> }) {
+  const { scale } = props;
+  // 펼쳐 둔 사이 다른 창의 값이 들어와도 이 창에서 고친 칸만 보낸다
+  const [opened] = useState(props.row);
+  const row = props.inline ? opened : props.row;
+  const [acceptable, setAcceptable] = useState<RiskV0Acceptable>(row.acceptable ?? "unknown");
+  const [condition, setCondition] = useState(row.fields.acceptanceCondition ?? "");
   const label = rowLabel(row.anchorRow, props.order);
   const initial = useMemo(() => {
     const out: Record<string, string> = {};
@@ -269,7 +275,7 @@ export function RowRiskEditor(props: { row: RiskRow; order: number; scale: Scale
   const shape = scale?.shape ?? "unregistered";
   const axis = (key: "likelihood" | "severity" | "riskLevel") => scale?.axes.find((a) => a.key === key);
 
-  async function save() {
+  function changes(): RiskSave {
     const changed: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(draft)) {
       if (v === initial[k]) continue;
@@ -290,16 +296,23 @@ export function RowRiskEditor(props: { row: RiskRow; order: number; scale: Scale
     const ops: OpsValues = {};
     if (who !== (row.ops?.who ?? "")) ops.who = who;
     if (needs !== (row.ops?.needsImprovement ?? "")) ops.needsImprovement = needs === "" ? null : (needs as "yes" | "no");
-    await props.onSave({ scale: changed, fields, ...(Object.keys(ops).length ? { ops } : {}) });
+    const changedAcceptance = props.inline && acceptable !== (row.acceptable ?? "unknown");
+    if (props.inline && acceptable === "conditional" && condition.trim() !== (row.fields.acceptanceCondition ?? "").trim()) {
+      fields.acceptanceCondition = condition.trim();
+    } else if (changedAcceptance && acceptable !== "conditional" && row.fields.acceptanceCondition) {
+      fields.acceptanceCondition = "";
+    }
+    return { scale: changed, fields, ...(changedAcceptance ? { acceptable } : {}), ...(Object.keys(ops).length ? { ops } : {}) };
   }
+  const patch = changes();
+  const dirty = Boolean(Object.keys(patch.fields).length || Object.keys(patch.scale).length || patch.ops || patch.acceptable);
+  const { onDirty } = props;
+  useEffect(() => { onDirty?.(dirty); }, [dirty, onDirty]);
+  const save = () => props.onSave(patch);
 
   const summary = shape === "none" ? `수준 칸 없음${row.ops?.needsImprovement ? ` · 추가 개선 ${row.ops.needsImprovement === "yes" ? "필요" : "불필요"}` : ""}` : [txt(row.scale.riskLevel) || "위험성 미입력", row.scale.residualRiskLevel ? `→ ${txt(row.scale.residualRiskLevel)}` : ""].join(" ");
 
-  return (
-    <details className={styles.fieldset} data-testid="risk-row-editor">
-      <summary>
-        {label} · {(row.fields.hazard ?? "").slice(0, 40)} · <strong>{summary}</strong>
-      </summary>
+  const taskFields = (
       <fieldset className={styles.fieldset} disabled={props.disabled}><legend>작업 분류</legend>
         {TASK_CLASS_FIELDS.map((key) => <label key={key} className={styles.field}><span>{TASK_CLASSIFICATION[key]}</span>
           <input value={classification[key]} onChange={(e) => setClassification({ ...classification, [key]: e.target.value })} /></label>)}
@@ -312,8 +325,8 @@ export function RowRiskEditor(props: { row: RiskRow; order: number; scale: Scale
           </select>
         </label>
       </fieldset>
-      <label className={styles.field}><span>위험요인 문장</span><input aria-label={`${label} 위험요인 문장`} value={hazard} onChange={(e) => setHazard(e.target.value)} disabled={props.disabled} /></label>
-      {PHASES.map((p) => {
+  );
+  const phases = PHASES.map((p) => {
         const values = { likelihood: draft[p.l], severity: draft[p.s], level: draft[p.r] };
         if (shape === "none")
           return p.key === "before" ? (
@@ -340,8 +353,8 @@ export function RowRiskEditor(props: { row: RiskRow; order: number; scale: Scale
           return (
             <div key={p.key} className={styles.bar}>
               <label className={styles.field}>
-                <span>{p.title} {a.label}</span>
-                <select aria-label={`${label} ${p.title} 위험성`} value={draft[p.r]} onChange={(e) => setDraft({ ...draft, [p.r]: e.target.value })} disabled={props.disabled}>
+                <span>{props.inline && p.key === "before" ? "위험성" : p.title + " " + a.label}</span>
+                <select aria-label={props.inline && p.key === "before" ? "위험성" : `${label} ${p.title} 위험성`} value={draft[p.r]} onChange={(e) => setDraft({ ...draft, [p.r]: e.target.value })} disabled={props.disabled}>
                   <option value="">미입력</option>
                   {a.values.map((v) => <option key={String(v)} value={String(v)}>{String(v)}</option>)}
                 </select>
@@ -400,7 +413,45 @@ export function RowRiskEditor(props: { row: RiskRow; order: number; scale: Scale
             </label>
           </div>
         );
-      })}
+      });
+  if (props.inline) {
+    const field = stripGuide(row.fields.hazard ?? "") !== row.fields.hazard;
+    const sentence = <label className={styles.field}>위험요인 문장<textarea value={hazard} onChange={e => setHazard(e.target.value)} /></label>;
+    return <fieldset className={styles.fieldset} disabled={props.disabled} data-testid="risk-row-editor">
+      {field && sentence}
+      {stripGuide(hazard) !== hazard && <button type="button" className={styles.quiet} onClick={() => setHazard(stripGuide(hazard))}>안내 문구 지우기</button>}
+      <div className={styles.inlineFields}>
+        {phases[0]}
+        <label className={styles.field}>허용 여부<select value={acceptable} onChange={e => setAcceptable(e.target.value as RiskV0Acceptable)}>
+          {ACCEPTABLE_OPTIONS.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}
+        </select></label>
+        {acceptable === "conditional" && <label className={styles.field}>허용 조건<input value={condition} onChange={e => setCondition(e.target.value)} /></label>}
+        {shape !== "none" && <label className={styles.field}>대책<textarea value={measure} onChange={e => setMeasure(e.target.value)} /></label>}
+        <label className={styles.field}>맡을 사람<input maxLength={100} value={owner} onChange={e => setOwner(e.target.value)} /></label>
+        <label className={styles.field}>기한<input type="date" value={due} onChange={e => setDue(e.target.value)} /></label>
+      </div>
+      <details><summary>더 적기</summary>
+        {!field && sentence}
+        {phases[1]}
+        {taskFields}
+        {shape !== "none" && <label className={styles.field}>현재 안전조치<input value={controls} onChange={e => setControls(e.target.value)} /></label>}
+        {([["interimMeasure", "잠정조치"], ["completedDate", "조치 마친 날"], ["verificationDate", "위험 감소 확인일"]] as const).map(([key, title]) =>
+          <label key={key} className={styles.field}><span>{title}</span>
+            <input aria-label={`${label} ${title}`} value={implementation[key]} placeholder={key === "interimMeasure" ? "장기 조치 시" : "YYYY-MM-DD"}
+              onChange={e => setImplementation({ ...implementation, [key]: e.target.value })} disabled={props.disabled} />
+          </label>)}
+      </details>
+      <button type="button" disabled={!hazard.trim() || (acceptable === "conditional" && !condition.trim())} onClick={() => void save()}>저장하고 다음 줄</button>
+    </fieldset>;
+  }
+  return (
+    <details className={styles.fieldset} data-testid="risk-row-editor">
+      <summary>
+        {label} · {(row.fields.hazard ?? "").slice(0, 40)} · <strong>{summary}</strong>
+      </summary>
+      {taskFields}
+      <label className={styles.field}><span>위험요인 문장</span><input aria-label={`${label} 위험요인 문장`} value={hazard} onChange={(e) => setHazard(e.target.value)} disabled={props.disabled} /></label>
+      {phases}
       {shape !== "none" ? <div className={styles.bar}>
         <label className={styles.field}><span>현재 안전조치</span><input aria-label={`${label} 현재 안전조치`} value={controls} onChange={(e) => setControls(e.target.value)} disabled={props.disabled} /></label>
         <label className={styles.field}><span>위험성 감소대책</span><input aria-label={`${label} 위험성 감소대책`} value={measure} onChange={(e) => setMeasure(e.target.value)} disabled={props.disabled} /></label>
@@ -435,12 +486,13 @@ export function ControlStageInput({ source, value, onStage, onProposal }: {
   </>;
 }
 
-export function AcceptanceInput({ label, value, condition, readOnly, disabled, onSave }: {
-  label: string; value: RiskV0Acceptable; condition: string; readOnly: boolean; disabled: boolean;
+export function AcceptanceInput({ onDirty, label, value, condition, readOnly, disabled, onSave }: {
+  onDirty?: (value: boolean) => void; label: string; value: RiskV0Acceptable; condition: string; readOnly: boolean; disabled: boolean;
   onSave: (value: RiskV0Acceptable, condition: string) => void;
 }) {
   const [editingCondition, setEditingCondition] = useState(value === "conditional");
   const [draft, setDraft] = useState(condition);
+  useEffect(() => onDirty?.(editingCondition && (value !== "conditional" || draft.trim() !== condition.trim())), [editingCondition, value, draft, condition, onDirty]);
   if (readOnly) return <>{acceptableLabel(value)}{value === "conditional" && <p>{condition || "조건 미기재"}</p>}</>;
   return <>
     <select aria-label={label} value={editingCondition ? "conditional" : value} disabled={disabled}
@@ -458,8 +510,8 @@ export function AcceptanceInput({ label, value, condition, readOnly, disabled, o
   </>;
 }
 
-export function CycleCriteriaInput({ scale, disabled, readOnly, onSave }: {
-  scale: ScaleView; disabled: boolean; readOnly: boolean; onSave: (boundary: ScaleBoundary) => void;
+export function CycleCriteriaInput({ onDirty, scale, disabled, readOnly, onSave }: {
+  onDirty?: (value: boolean) => void; scale: ScaleView; disabled: boolean; readOnly: boolean; onSave: (boundary: ScaleBoundary) => void;
 }) {
   const boundary = scale.acceptableBoundary;
   const grades = boundaryGrades(scale);
@@ -468,9 +520,20 @@ export function CycleCriteriaInput({ scale, disabled, readOnly, onSave }: {
     deadline: "", work: "", approver: "", ...boundary?.management?.find((item) => item.grade === grade)
   })));
   const [maximum, setMaximum] = useState(String(boundary?.maxAcceptableScore ?? ""));
+  const hasGradeBoundary = rows.some((row) => row.decision === "acceptable");
+  const next: ScaleBoundary = {
+    acceptableGrades: rows.filter((row) => row.decision === "acceptable").map((row) => row.grade),
+    conditionalGrades: rows.filter((row) => row.decision === "conditional").map((row) => row.grade),
+    ...(!hasGradeBoundary && maximum !== "" ? { maxAcceptableScore: Number(maximum) } : {}),
+    management: rows.map(({ grade, work, approver, deadline }) => ({ grade, work: work.trim(), approver: approver.trim(), deadline: deadline.trim() }))
+      .filter((row) => row.work || row.approver || row.deadline)
+  };
+  // 저장하면 같은 값이 되는 차이(앞뒤 빈칸 등)는 고친 것으로 치지 않는다
+  const current = JSON.stringify(next);
+  const [start] = useState(current);
+  useEffect(() => onDirty?.(current !== start), [onDirty, current, start]);
   const edit = (grade: string, key: "decision" | "deadline" | "work" | "approver", value: string) =>
     setRows((current) => current.map((row) => row.grade === grade ? { ...row, [key]: value } : row));
-  const hasGradeBoundary = rows.some((row) => row.decision === "acceptable");
   return <fieldset className={styles.fieldset} disabled={readOnly || disabled}>
     <legend>회차 판단 기준 · {scale.name}</legend>
     {grades.length > 0 && <div className={styles.scroll}><table className={styles.table}><caption>등급별 관리기준</caption>
@@ -486,21 +549,16 @@ export function CycleCriteriaInput({ scale, disabled, readOnly, onSave }: {
     {!grades.length && <p>이 척도에는 등급이 없습니다.</p>}
     {(scale.formula === "product" || scale.formula === "sum") && <label className={styles.field}><span>허용 상한값 (허용 등급을 고르지 않을 때)</span>
       <input type="number" disabled={hasGradeBoundary} value={maximum} onChange={(e) => setMaximum(e.target.value)} /></label>}
-    {!readOnly && (grades.length > 0 || scale.formula === "sum" || scale.formula === "product") && <button type="button" onClick={() => onSave({
-      acceptableGrades: rows.filter((row) => row.decision === "acceptable").map((row) => row.grade),
-      conditionalGrades: rows.filter((row) => row.decision === "conditional").map((row) => row.grade),
-      ...(!hasGradeBoundary && maximum !== "" ? { maxAcceptableScore: Number(maximum) } : {}),
-      management: rows.filter((row) => row.work || row.approver || row.deadline).map(({ grade, work, approver, deadline }) => ({ grade, work, approver, deadline }))
-    })}>이 척도의 기준 저장</button>}
+    {!readOnly && (grades.length > 0 || scale.formula === "sum" || scale.formula === "product") && <button type="button" onClick={() => onSave(next)}>이 척도의 기준 저장</button>}
   </fieldset>;
 }
 
-export function CycleScalePicker({ options, disabled, onApply, testId }: {
-  options: ScaleOptions | null; disabled: boolean; onApply: (choice: ScaleChoice) => void; testId?: string;
+export function CycleScalePicker({ onDirty, options, disabled, onApply, testId }: {
+  onDirty?: (value: boolean) => void; options: ScaleOptions | null; disabled: boolean; onApply: (choice: ScaleChoice) => void; testId?: string;
 }) {
   const [choice, setChoice] = useState<ScaleChoice | null>(null);
-  return <div className={styles.bar}>
-    <ScalePicker label="척도 바꾸기(이 회차 모든 행)" options={options} onChoice={setChoice} testId={testId} />
+  return <fieldset className={styles.inlineFields} disabled={disabled}>
+    <ScalePicker label="척도 바꾸기(이 회차 모든 행)" options={options} onChoice={next => { setChoice(next); onDirty?.(!!next); }} testId={testId} />
     <button type="button" disabled={!choice || disabled} onClick={() => choice && onApply(choice)}>이 회차 모든 행에 척도 적용</button>
-  </div>;
+  </fieldset>;
 }

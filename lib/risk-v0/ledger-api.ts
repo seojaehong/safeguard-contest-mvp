@@ -35,6 +35,23 @@ function str(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+// Serialize each member's name and quota checks within this instance.
+const pendingWorkspaces = new Map<string, Promise<void>>();
+
+async function addWorkspace(service: LedgerService, userId: string, body: Record<string, unknown>) {
+  const previous = pendingWorkspaces.get(userId);
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  pendingWorkspaces.set(userId, pending);
+  try {
+    await previous;
+    return await service.addWorkspace(userId, body);
+  } finally {
+    release();
+    if (pendingWorkspaces.get(userId) === pending) pendingWorkspaces.delete(userId);
+  }
+}
+
 function scopeOf(source: Record<string, unknown>) {
   return { organizationId: str(source.organizationId), siteId: str(source.siteId) };
 }
@@ -65,6 +82,12 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         return { status: 200, body: { ok: true, ...(await service.context(userId)) } };
       case "POST context":
         return { status: 200, body: { ok: true, ...(await service.startWorkspace(userId, str(body.companyName), str(body.siteName))) } };
+      case "POST workspaces":
+        return { status: 200, body: { ok: true, ...(await addWorkspace(service, userId, body)) } };
+      case "PATCH workspaces":
+        return { status: 200, body: { ok: true, ...(await service.renameWorkspace(userId, scopeOf(body), body.companyName, body.siteName)) } };
+      case "DELETE workspaces":
+        return { status: 200, body: { ok: true, ...(await service.deleteWorkspace(userId, scopeOf(body))) } };
       case "GET cycles":
         return { status: 200, body: { ok: true, ...(await service.listCycles(userId, scopeOf(query))) } };
       case "POST cycles":
@@ -181,10 +204,10 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
       case "POST assessments":
         return {
           status: 201,
-          body: { ok: true, ...(await service.addAssessment(userId, scopeOf(body), { cycleId: str(body.cycleId), fields: record(body.fields), scale: record(body.scale) })) }
+          body: { ok: true, ...(await service.addAssessment(userId, scopeOf(body), { cycleId: str(body.cycleId), defaultAssignment: body.defaultAssignment === true, fields: record(body.fields), scale: record(body.scale) })) }
         };
       case "PATCH assessments/:id":
-        return { status: 200, body: { ok: true, ...(await service.updateAssessment(userId, scopeOf(body), { assessmentId: id, fields: record(body.fields), scale: record(body.scale), acceptable: body.acceptable, ops: record(body.ops) })) } };
+        return { status: 200, body: { ok: true, ...(await service.updateAssessment(userId, scopeOf(body), { assessmentId: id, bulkAssignment: body.bulkAssignment === true, expectedAssignment: record(body.expectedAssignment), fields: record(body.fields), scale: record(body.scale), acceptable: body.acceptable, ops: record(body.ops) })) } };
       case "POST confirm":
         return {
           status: 200,
@@ -222,32 +245,31 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
       }
       case "POST first-time-jobs": {
         if (!extras.allIndustries) return { status: 404, body: { ok: false, code: "NO_ROUTE" } };
-        const jobs = await service.firstTimeJobs(userId, scopeOf(body), str(body.business), extras.hazards?.firstTimeIndustry);
+        const jobs = await service.firstTimeJobs(userId, scopeOf(body), str(body.business), extras.hazards?.firstTimeIndustry, body.typeId);
         return { status: 200, body: { ok: true, jobs } };
       }
       case "POST first-time-preview": {
-        if (!extras.hazards) return { status: 503, body: { ok: false, code: "UNCONFIGURED", message: "위험요인 참고표 연결 전입니다." } };
+        if (!extras.hazards && !(extras.allIndustries && (record(body.answers).typeId || record(body.answers).customOnly === true))) return { status: 503, body: { ok: false, code: "UNCONFIGURED", message: "위험요인 참고표 연결 전입니다." } };
         const reader = extras.hazards;
         const answers = parseFirstTimeAnswers(body.answers, { allIndustries: extras.allIndustries });
         const out = await service.previewFirstTime(userId, scopeOf(body), {
-          answers,
-          searchLibrary: reader.firstTimeKeywordCandidates,
-          readIndustry: extras.allIndustries ? reader.firstTimeIndustry : undefined,
-          suggest: createFirstTimeSuggest(reader, extras.hazardDefaults)
+          answers, requestId: body.requestId,
+          readIndustry: extras.allIndustries ? reader?.firstTimeIndustry : undefined,
+          suggest: reader ? createFirstTimeSuggest(reader, extras.hazardDefaults) : async () => { throw new LedgerServiceError(503, "UNCONFIGURED", "위험요인 참고표를 읽지 못했어요. 다시 시도해 주세요."); }
         });
         return { status: 200, body: { ok: true, ...out } };
       }
       case "POST first-time": {
-        if (!extras.hazards) return { status: 503, body: { ok: false, code: "UNCONFIGURED", message: "위험요인 참고표 연결 전입니다." } };
+        if (!extras.hazards && !(extras.allIndustries && (record(body.answers).typeId || record(body.answers).customOnly === true))) return { status: 503, body: { ok: false, code: "UNCONFIGURED", message: "위험요인 참고표 연결 전입니다." } };
         const reader = extras.hazards;
         const out = await service.createFirstTimeCycle(userId, scopeOf(body), {
           answers: parseFirstTimeAnswers(body.answers, { presenceRequired: true, allIndustries: extras.allIndustries }),
           requestId: body.requestId,
+          defaults: body.defaults,
           assessmentType: body.assessmentType,
           hasPhotoCandidates: extras.canAnalyzePhotos === true && body.hasPhotoCandidates === true,
-          searchLibrary: reader.firstTimeKeywordCandidates,
-          readIndustry: extras.allIndustries ? reader.firstTimeIndustry : undefined,
-          suggest: createFirstTimeSuggest(reader, extras.hazardDefaults)
+          readIndustry: extras.allIndustries ? reader?.firstTimeIndustry : undefined,
+          suggest: reader ? createFirstTimeSuggest(reader, extras.hazardDefaults) : async () => { throw new LedgerServiceError(503, "UNCONFIGURED", "위험요인 참고표를 읽지 못했어요. 다시 시도해 주세요."); }
         });
         return { status: 201, body: { ok: true, ...out } };
       }

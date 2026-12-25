@@ -94,6 +94,7 @@
 .accountRows > div:first-child { padding-top: 0; }
 .accountRows dt { color: var(--ink-3); flex: none; }
 .accountRows dd { margin: 0; text-align: right; font-weight: 600; min-width: 0; }
+.accountOrg { min-width: 0; overflow-wrap: anywhere; }
 .accountOrg strong { display: block; }
 .account > .accountSupport { grid-column: 1 / -1; color: var(--ink-3); font-size: 14px; }
 .account section, .document > section, .document article {

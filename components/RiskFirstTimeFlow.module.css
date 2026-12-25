@@ -311,6 +311,15 @@
   border-bottom: 1px solid currentColor;
 }
 .draftTable th:first-child, .draftTable th:last-child { width: 17%; }
+@media (max-width: 600px) {
+  .draftTable, .draftTable tbody, .draftTable tr, .draftTable td { display: block; }
+  .draftTable thead { display: none; }
+  .draftTable tr { padding: .75rem 0; border-bottom: 1px solid currentColor; }
+  .draftTable td { padding: .15rem 0; border: 0; }
+  .draftTable td:nth-child(2) { font-weight: 700; }
+  .draftTable td:nth-child(3)::before { content: "대책: "; }
+  .draftTable td:nth-child(4)::before { content: "현장 확인: "; }
+}
 
 .proposalCard {
   margin-top: var(--space-3);

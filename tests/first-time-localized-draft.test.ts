@@ -2,6 +2,8 @@ import { expect, it } from "vitest";
 import { firstTimeDraft, firstTimeJobs, firstTimePreview } from "@/lib/risk-v0/first-time/assessment";
 import { buildFirstTimeDraft } from "@/lib/risk-v0/first-time/draft";
 import { krasIndustryDefinition } from "@/lib/risk-v0/first-time/industries";
+import names from "@/lib/risk-v0/first-time/process-names.json";
+import { displayProcessName } from "@/lib/risk-v0/first-time/process-names";
 import { findJobs } from "@/lib/risk-v0/first-time/industry-search";
 import { processIndustryCode } from "@/lib/risk-v0/first-time/industry-borrow";
 import { planQuestions, presenceFromGroupAnswers } from "@/lib/risk-v0/first-time/questions";
@@ -21,6 +23,33 @@ function definition(id: string, processes: [string, string][]) {
     processes.map(([proc_cd, name], seq) => ({ parent_kind: "sclsf", parent_cd: source, proc_cd, name, seq })))!;
 }
 
+it("serves every display name with the original search alias and unchanged code", async () => {
+  const entries = Object.entries(names);
+  expect(entries).toHaveLength(629);
+  const def = definition("99888", entries.map(([label], i) => ["T" + String(i).padStart(5, "0"), label]));
+  const options = await firstTimeJobs(def.id, async () => def);
+  // 고친 이름이 같은 일은 한 줄로 합치되, 코드와 원래 이름 검색은 하나도 잃지 않는다
+  expect(options).toHaveLength(new Set(entries.map(([, label]) => label)).size);
+  expect(options.flatMap(option => option.codes ?? [option.id]).sort()).toEqual(def.jobs.map(job => job.id).sort());
+  for (const [index, [original, label]] of entries.entries()) {
+    const option = options.find(item => (item.codes ?? [item.id]).includes(def.jobs[index].id))!;
+    expect(displayProcessName(" " + original + " ")).toBe(label);
+    expect(option.label).toBe(label);
+    expect(option.displayLabel ?? option.label).toBe(label);
+    for (const term of [original, label]) expect(findJobs([option], term)).toEqual([option]);
+  }
+  for (const key of ["__proto__", "constructor", "toString", "  입력한 일  "]) expect(displayProcessName(key)).toBe(key);
+});
+
+it("preserves ordinary words in hazard sentences even when they are also process names", () => {
+  const def = definition("99888", [["T00001", "차량"]]);
+  const hazard = "차량이 후진하거나 옆 차량과 부딪힐 수 있다.";
+  const reviewed = { ...suggestion("C-TEST", hazard), source: "kosha" as const, citation: "fixture" };
+  const { rows } = buildFirstTimeDraft({ business: def.id, jobs: [], presence: {} }, new Map([["T00001", [reviewed]]]), def);
+  expect(rows[0].fields).toMatchObject({ process: names["차량"], hazard });
+  expect(rows[0].question.text).toBe(hazard);
+});
+
 it("localizes both stored fields for reviewed and field-check rows and searches either name", async () => {
   const def = definition("22406", [["T04574", "FRAME가공"], ["T06859", "BLANK작업"]]);
   const concept = "C-CAUGHT_IN-MIXER_CRUSHER-CHEM_HANDLING";
@@ -28,7 +57,7 @@ it("localizes both stored fields for reviewed and field-check rows and searches 
     suggest: async (code: string) => code === "T04574" ? [suggestion(concept, "원문")] : [] };
   const { rows } = await firstTimeDraft(input);
   expect(rows[0].fields).toMatchObject({ process: "프레임 가공", hazard: expect.stringMatching(/^프레임 가공 설비의/u) });
-  expect(rows[1].fields).toMatchObject({ process: "블랭킹 작업", hazard: expect.stringMatching(/^블랭킹 작업 — 준비된 질문/u) });
+  expect(rows[1].fields).toMatchObject({ process: "블랭킹 작업", hazard: "이 일에서 다칠 수 있는 상황을 적어 주세요" });
   expect((await firstTimePreview(input)).rows[0].hazard).toBe(rows[0].fields.hazard);
   const options = await firstTimeJobs(def.id, input.readIndustry);
   for (const term of ["BLANK작업", "블랭킹 작업"]) {
@@ -36,20 +65,17 @@ it("localizes both stored fields for reviewed and field-check rows and searches 
   }
 });
 
-it("keeps translated name collisions separate", async () => {
+it("같은 문장은 일과 열쇠가 달라도 한 줄, 한 질문으로 합친다", async () => {
   const def = definition("22406", [["T001", "FRAME가공"], ["T002", "프레임 가공"]]);
   const preview = await firstTimePreview({
     answers: { business: def.id, jobs: [] }, readIndustry: async () => ({ ...def, fitGroup: "restaurant" }),
     suggest: async () => Array.from({ length: 41 }, (_, i) => suggestion(`C-TEST-${i}`, "넘어질 위험"))
   });
-  const [family] = planQuestions(preview.rows);
-  expect(family.jobs?.map(job => job.name)).toEqual(["프레임 가공", "프레임 가공"]);
-  const keys = family.jobs![0].items[0].keys;
-  const answers = presenceFromGroupAnswers([family], { [family.group]: {
-    presence: "no", leaves: Object.fromEntries(keys.map(key => [key, "no" as const]))
-  } });
-  expect(Object.keys(answers)).toEqual(Array.from({ length: 41 }, (_, i) => `T001:C-TEST-${i}`));
-  expect(family.jobs![1].items[0].keys).toEqual(Array.from({ length: 41 }, (_, i) => `T002:C-TEST-${i}`));
+  const plan = planQuestions(preview.rows);
+  expect(plan).toHaveLength(1);
+  const keys = ["T001:C-TEST-0"];
+  expect(plan[0].items.map(i => i.key)).toEqual(keys);
+  expect(Object.keys(presenceFromGroupAnswers(plan, { [plan[0].group]: { presence: "no" } }))).toEqual(keys);
 });
 
 const fumes =suggestion("C-OTHER-NONE-COOKING", "급식 조리실에서 조리흄을 들이마실 수 있다.");
@@ -59,8 +85,10 @@ it.each(["T07280", "T07287"])("localizes the reviewed 91002 restaurant alias %s"
   const def = definition("91002", [[code, "조리"]]);
   const input = { answers: { business: def.id, jobs: [code], presence: {} },
     readIndustry: async () => def, suggest: async () => [fumes] };
-  expect((await firstTimePreview(input)).rows[0].hazard).toBe(kitchen);
-  expect((await firstTimeDraft(input)).rows[0].fields.hazard).toBe(kitchen);
+  expect((await firstTimePreview(input)).rows).toEqual([]);
+  await expect(firstTimeDraft({ ...input, answers: { ...input.answers, presence: { [`${code}:${fumes.id}`]: "yes" } } })).rejects.toThrow(/새로고침|초안에 없는 행/); // delta_12 §2
+  const draft = buildFirstTimeDraft(input.answers, new Map([[code, [fumes]]]), def);
+  expect(draft.rows[0].fields.hazard).toBe(kitchen);
 });
 
 it.each([["91002", "T07309"], ["90714", "T07258"], ["50106", "T1"], ["50109", "T1"], ["10301", "T1"]])(
@@ -71,11 +99,3 @@ it.each([["91002", "T07309"], ["90714", "T07258"], ["50106", "T1"], ["50109", "T
     expect(rows[0].fields.hazard).toBe(fumes.hazard);
   }
 );
-
-it("uses the same restaurant wording for custom candidates and the selected draft", async () => {
-  const input = { answers: { business: "korean", jobs: [], customOnly: true as const, customJob: "조리 보조", presence: {} },
-    suggest: async () => [], searchLibrary: async () => [{ concept: fumes.id, hazard: fumes.hazard }] };
-  expect((await firstTimePreview(input)).customJobCandidates).toEqual([{ concept: fumes.id, hazard: kitchen }]);
-  expect((await firstTimeDraft({ ...input, answers: { ...input.answers, customConcept: fumes.id } })).rows[0].fields)
-    .toMatchObject({ process: "조리 보조", hazard: kitchen });
-});

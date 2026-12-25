@@ -676,5 +676,167 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "업종 검색칸 안내 문구 변경·조회 안내를 검색칸 밑으로 이동·계정 화면 링크 문구(PR #259) — 전체 브라우저 매트릭스는 미갱신",
     "recordedAt": "2026-12-23"
+  },
+  {
+    "sourceIdentity": "1fd330ba7df6baa11fb7fd6fb0542f12f801be684287d913e1b1814a025684b8",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "여러 사업장 이어쓰기와 처음 만들어요의 정하기·받기 변경. 관련 화면은 합성 입력으로 순차 검증했고 전체 브라우저 매트릭스는 갱신하지 않음",
+    "recordedAt": "2026-12-23"
+  },
+  {
+    "sourceIdentity": "9168e2cb4d63fa271ee966f0d4d289a4a031e63f12376e074cd96b775a3ae5e1",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처음 만들어요의 일괄 변경과 두 탭 이어쓰기 변경. 관련 화면만 순차 시험하고 전체 브라우저 매트릭스 갱신은 보류",
+    "recordedAt": "2026-12-23"
+  },
+  {
+    "sourceIdentity": "e82fdb6d2cd51579894485ec77c445224b67ea9196de0d3e15cc2c7fbd4a2612",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처음 만들어요의 사업 유형 검색과 공정 선택 변경. 관련 화면만 순차 시험하고 전체 브라우저 매트릭스 갱신은 보류",
+    "recordedAt": "2026-12-23"
+  },
+  {
+    "sourceIdentity": "d2eb426caf94f898c5340cd8e7530d33415638efed2bf85fa36cf71942e7928f",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처음 만들어요 사업 검색과 사업자번호 추천 순서 변경. 관련 휴대폰 화면은 순차 시험했고 전체 브라우저 매트릭스는 갱신하지 않음",
+    "recordedAt": "2026-12-24"
+  },
+  {
+    "sourceIdentity": "a66fc8405eaaeecc4fa4793504d920ece687246341061e3aa2b9a112e3ed18f9",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "사업 유형별 제안, 직접 추가한 일, 참여 인원과 표준 서식 재업로드 화면 변경. 관련 화면을 순차 시험했고 전체 브라우저 매트릭스는 갱신하지 않음",
+    "recordedAt": "2026-12-24"
+  },
+  {
+    "sourceIdentity": "cd41e70976354453a6c7a86d747e258c049b0bbfc5e20974571a68411effa4ed",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "처음 만들어요의 업종 검색·위험 고르기·일별 정하기·위험 추가·표준 엑셀 재업로드와 사업장 잠금 안내 변경. 390px 화면을 순차 시험했고 전체 브라우저 매트릭스는 갱신하지 않음",
+    "recordedAt": "2026-12-24"
+  },
+  {
+    "sourceIdentity": "bdad86c5aa53ee67ab4fac86d54ccc0e77eacb99cb8c3e760ef5485e720250dc",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "검수 사업의 유형 선택·직접 입력과 일별 위험 수, 정하기 배정·이월 화면을 바꾸고 참고 검색을 제거했다. 관련 브라우저 시험은 순차 실행했으며 전체 브라우저 행렬은 재생성하지 않았다.",
+    "recordedAt": "2026-12-24"
+  },
+  {
+    "sourceIdentity": "6bbc9f2def60694f0f253ae4376546779b552bdf7413450ee1adf23f98421705",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "이어쓰기 저장과 사업장 전환, 행 편집, 평가 기록과 확정 화면을 변경했다. 관련 브라우저 시험은 순차 실행했고 전체 브라우저 행렬은 갱신하지 않았다.",
+    "recordedAt": "2026-12-24"
+  },
+  {
+    "sourceIdentity": "c8f00c258fbed8e0311838eb372a322d6027c3b8eabaf846077f6f052ea87f1b",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "적다 만 위험·조치·기준을 막고 지우기를 더했으며, 사업장 이름 변경·삭제와 위험 카드 저장, 위험 더하기 일 이름 칸 폭을 바꿨다. 관련 브라우저 시험만 실행했고 전체 브라우저 행렬은 다시 만들지 않았다.",
+    "recordedAt": "2026-12-24"
+  },
+  {
+    "sourceIdentity": "647ea13bd26a4811633739a2144c1bb601b559cafb364cd5a12f40428814405e",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "한꺼번에 바꾸던 값이 남으면 받기로 넘어가지 않게 하고 막힌 까닭을 단추 위에 띄웠으며, 같은 이름의 일을 한 줄로 합치고 표준 엑셀의 판정 기준 안내를 바꿨다. 관련 브라우저 시험만 실행했고 전체 브라우저 행렬은 다시 만들지 않았다.",
+    "recordedAt": "2026-12-24"
+  },
+  {
+    "sourceIdentity": "c174aca8641882f85c457635310fa94742878ce84374d2626533eb63cbcbcb29",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "제안 화면의 일 빼기 단추를 없애 고르기 화면 하나로 모으고, 저장하지 못한 줄 처리와 같은 서식 안내, 확정 전 평가 기록 맞추기, 이름 관리 초점을 바꿨다. 관련 브라우저 시험만 실행했고 전체 브라우저 행렬은 다시 만들지 않았다.",
+    "recordedAt": "2026-12-24"
+  },
+  {
+    "sourceIdentity": "2dae10542fd77c48a51419d619097c86ba44ad26c8d2c83763955596520551ce",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "일을 바꿔도 위험마다 마지막 표시를 지키게 하고, 묶음 이름, 같은 서식 안내, 저장하지 못한 줄이 있을 때의 입력 잠금, 직접 적은 일 빼기를 바꿨다. 관련 브라우저 시험만 실행했고 전체 브라우저 행렬은 다시 만들지 않았다.",
+    "recordedAt": "2026-12-24"
+  },
+  {
+    "sourceIdentity": "e7b222086f1624aebca2a43101193ca2393a61d951c3f3213a074b5620aa83be",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "표시 기억과 일 이름을 한 규칙으로 모으고, 참여·점검 기록 잠금, 일괄 저장과 엑셀 저장 실패 안내, 휴대폰 열 확인 표를 바꿨다. 관련 브라우저 시험만 실행했고 전체 브라우저 행렬은 다시 만들지 않았다.",
+    "recordedAt": "2026-12-25"
+  },
+  {
+    "sourceIdentity": "24dc40faf0f18b11637c64e0815767031b6c7168513eef83957bc06d5b8c10de",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "10차 검수 지적으로 윗줄의 맡을 사람과 기한을 저장된 줄에서 바로 세고, 참여일과 새 회차 입력과 점검 카드의 잠금, 연결이 끊겼을 때의 안내를 바꿨다. 관련 브라우저 시험만 실행했고 전체 브라우저 행렬은 다시 만들지 않았다.",
+    "recordedAt": "2026-12-25"
+  },
+  {
+    "sourceIdentity": "79b3f70e0f800f2e25a7946901b1d034250866fbe82266b90195022be99b0caf",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "11차 검수 지적으로 윗줄의 맡을 사람과 기한을 모든 줄에서 세고, 참여일과 새 회차 입력과 점검 카드의 잠금, 참여 칸이 비었을 때의 안내를 바꿨다. 관련 브라우저 시험만 실행했고 전체 브라우저 행렬은 다시 만들지 않았다.",
+    "recordedAt": "2026-12-25"
+  },
+  {
+    "sourceIdentity": "6cd1edb42b178ac80555104b5998a5df4ea09c2fec4e8a3f63f5ec94c070da60",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "12차 검수 지적으로 한꺼번에 바꾸기의 칸을 비워 두고 시작하게 하고, 참여 방법을 바꿀 때 순회 점검 사정을 비우게 했다. 관련 브라우저 시험만 실행했고 전체 브라우저 행렬은 다시 만들지 않았다.",
+    "recordedAt": "2026-12-25"
+  },
+  {
+    "sourceIdentity": "f5f31dba2bf2a13b77a54e64d404ef2dde9531baae43d3d92faa5e71f1644722",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "12차 검수 지적으로 한꺼번에 바꾸기의 칸을 비워 두고 시작하게 하고, 참여 방법을 바꿀 때 순회 점검 사정을 비우게 했다. 관련 브라우저 시험만 실행했고 전체 브라우저 행렬은 다시 만들지 않았다.",
+    "recordedAt": "2026-12-25"
+  },
+  {
+    "sourceIdentity": "f894770f7700429921ff8be46f331948369f3f0dc7590355853df0df8da9d57b",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "13차 검수 지적으로 한꺼번에 바꾸기의 남은 입력을 바꿀 줄이 있을 때만 세고, 저장 멈추기 단추를 접은 상태에서도 보이게 했다. 관련 브라우저 시험만 실행했고 전체 브라우저 행렬은 다시 만들지 않았다.",
+    "recordedAt": "2026-12-25"
+  },
+  {
+    "sourceIdentity": "8857a65ba4be9c9198b191bb044ea99cb7c8e87f41a4e42f1deba019f6512403",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "14차 검수 지적으로 고치지 않고 열어 둔 위험 카드도 한꺼번에 바꾸기의 대상에 넣었다. 관련 브라우저 시험만 실행했고 전체 브라우저 행렬은 다시 만들지 않았다.",
+    "recordedAt": "2026-12-25"
+  },
+  {
+    "sourceIdentity": "a7dff1d3de9e9b36a25b9fdcc461078ab0d5c7b516b6d6f88deb8b727b418ae0",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "15차 검수 지적으로 같은 사업을 다시 고를 때 표시를 지키고 다른 평가표 열기 단추를 더했다. 관련 브라우저 시험만 실행했고 전체 브라우저 행렬은 다시 만들지 않았다.",
+    "recordedAt": "2026-12-25"
+  },
+  {
+    "sourceIdentity": "d17fea8d4e7929917c67a2675fa295f07c3870fd9e5ea99f94cd1b786ead83c3",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "16차 검수 지적으로 다시 불러오는 동안 전환을 막고 초점을 회차 칸으로 옮겼다. 관련 브라우저 시험만 실행했고 전체 브라우저 행렬은 다시 만들지 않았다.",
+    "recordedAt": "2026-12-25"
+  },
+  {
+    "sourceIdentity": "17dad5245ee0d0b1f14e0c4da87ac67dcd1fa8104b84990f1514a98893493b3b",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "17차 검수 지적으로 남은 사진 위험을 비우는 단추를 더하고 잠금이 남던 경우를 고쳤다. 관련 브라우저 시험만 실행했고 전체 브라우저 행렬은 다시 만들지 않았다.",
+    "recordedAt": "2026-12-25"
+  },
+  {
+    "sourceIdentity": "4398e9462df4213abab56a2d00647b7c9f8b180315c2d1293127227567a3ef8c",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "척도를 모두 바꾼 뒤 앞 척도의 적다 만 표시를 지우는 시점을 고쳤다. 관련 브라우저 시험만 실행했고 전체 브라우저 행렬은 다시 만들지 않았다.",
+    "recordedAt": "2026-12-25"
+  },
+  {
+    "sourceIdentity": "e668ef2246a560b18ecad43406254915af70d057a56d2ed164a4eccf6cc18611",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "18차 검수 지적으로 척도를 바꾸는 동안 칸을 잠그고 사진 위험을 비운 뒤 초점을 제목으로 옮겼다. 관련 브라우저 시험만 실행했고 전체 브라우저 행렬은 다시 만들지 않았다.",
+    "recordedAt": "2026-12-25"
+  },
+  {
+    "sourceIdentity": "7dafa776a291272e2a184ef686684350d4601f629bb938d2928459dd690185d0",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "19차 검수 지적으로 척도 고르는 칸을 적용하는 동안 잠갔다. 관련 브라우저 시험만 실행했고 전체 브라우저 행렬은 다시 만들지 않았다.",
+    "recordedAt": "2026-12-25"
+  },
+  {
+    "sourceIdentity": "f5d6c10a23cc49de15d015229390315bcc7f22f6dee64499fd598fd793b55d5f",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "실사용 검수 지적으로 업종 자료와 엑셀 법령 칸, 정하기·받기 안내 자리를 고쳤다.",
+    "recordedAt": "2026-12-25"
+  },
+  {
+    "sourceIdentity": "254482fd01cfad5ebec3d5c2d950f0e391607f72c982883db46d0b7af48d4a58",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "실사용 3차 검수 지적으로 업종 자료와 수준, 점검 결과 다시 읽기, 사업장 관리 단추를 바꿨다. 화면 배치와 색은 같다.",
+    "recordedAt": "2026-12-25"
   }
 ]

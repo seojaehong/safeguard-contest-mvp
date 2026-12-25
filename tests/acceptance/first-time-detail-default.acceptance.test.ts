@@ -1,40 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
+  planQuestions,
   presenceFromGroupAnswers,
   type Question,
+  type QuestionRow,
 } from "@/lib/risk-v0/first-time/questions";
 
-// 서로 다른 두 일이 같은 이름을 사용한다. 첫 체크칸은 두 행을 대표한다.
-const firstJob = {
-  name: "합성 작업",
-  rowCount: 3,
-  items: [
-    { keys: ["row-a", "row-b"], text: "첫 번째 항목" },
-    { keys: ["row-c"], text: "두 번째 항목" },
-  ],
-};
+// delta_12 §5: identical sentences may share an answer even when their row keys differ.
+const rows: QuestionRow[] = [
+  { key: "row-a", job: "합성 작업", group: "same-concept", question: "절단면에 손이 닿나요?", hazard: "절단면에 손이 닿는다." },
+  { key: "row-b", job: "합성 작업", group: "same-concept", question: "절단면에 손이 닿나요?", hazard: "절단면에 손이 닿는다." },
+  { key: "row-c", job: "합성 작업", group: "same-concept", question: "기계에 손이 끼이나요?", hazard: "기계에 손이 끼인다." },
+  { key: "row-d", job: "합성 작업", group: "same-concept", question: "계단에서 넘어지나요?", hazard: "계단에서 넘어질 수 있다." },
+];
 
-const secondJob = {
-  name: "합성 작업",
-  rowCount: 1,
-  items: [{ keys: ["row-d"], text: "세 번째 항목" }],
-};
-
-function detailQuestion(...jobs: NonNullable<Question["jobs"]>): Question {
-  return {
-    group: "합성 상세 묶음",
-    text: "어느 일에 위험이 있나요?",
-    items: jobs.flatMap((job) =>
-      job.items.flatMap((item) =>
-        item.keys.map((key) => ({ key, job: job.name })),
-      ),
-    ),
-    jobs,
-  };
+function forRow(questions: Question[], key: string) {
+  const match = questions.filter(q => q.items.some(item => item.key === key));
+  expect(match).toHaveLength(1);
+  return match[0];
 }
-
-const detailed = detailQuestion(firstJob, secondJob);
 
 const simple: Question = {
   group: "합성 일반 묶음",
@@ -47,31 +32,31 @@ const simple: Question = {
 
 const modes = ["yes", "no"] as const;
 
-describe("상세 질문의 답을 행별 결과로 풀기", () => {
-  it("없어요로 확정해도 선택에 남은 있음 값은 그 행에 그대로 저장한다", () => {
-    expect(
-      presenceFromGroupAnswers([detailed], {
-        [detailed.group]: { presence: "no", leaves: { "row-a": "yes", "row-c": "no" } },
-      }),
-    ).toStrictEqual({ "row-a": "yes", "row-c": "no" });
+describe("delta_12 §5 · 위험 문장별 질문의 답을 원장 키로 풀기", () => {
+  it("한 문장에 없음, 다른 문장에 있음을 답하면 서로의 값이 유지된다", () => {
+    const questions = planQuestions(rows);
+    const cut = forRow(questions, "row-a");
+    const machine = forRow(questions, "row-c");
+    expect(presenceFromGroupAnswers(questions, {
+      [cut.group]: { presence: "no" },
+      [machine.group]: { presence: "yes" },
+    })).toStrictEqual({ "row-a": "no", "row-b": "no", "row-c": "yes" });
   });
 
-  it.each(modes)("공유 체크칸 하나를 풀면 그 칸의 행들만 빠진다 (%s)", (mode) => {
-    const leaves = { "row-c": mode, "row-d": mode };
-
-    expect(
-      presenceFromGroupAnswers([detailed], {
-        [detailed.group]: { presence: mode, leaves },
-      }),
-    ).toStrictEqual({ "row-c": mode, "row-d": mode });
+  it.each(modes)("같은 문장의 질문에 답하면 그 칸의 행만 답을 받는다 (%s)", mode => {
+    const questions = planQuestions(rows);
+    const cut = forRow(questions, "row-a");
+    expect(presenceFromGroupAnswers(questions, {
+      [cut.group]: { presence: mode },
+    })).toStrictEqual({ "row-a": mode, "row-b": mode });
   });
 
-  it.each(modes)("모든 체크를 풀면 그 질문의 행이 결과에서 빠진다 (%s)", (mode) => {
-    expect(
-      presenceFromGroupAnswers([detailed], {
-        [detailed.group]: { presence: mode, leaves: {} },
-      }),
-    ).toStrictEqual({});
+  it.each(modes)("같은 문장의 질문은 건너뛰면 답이 없고 다른 문장만 결과에 남는다 (%s)", mode => {
+    const questions = planQuestions(rows);
+    const stairs = forRow(questions, "row-d");
+    expect(presenceFromGroupAnswers(questions, {
+      [stairs.group]: { presence: mode },
+    })).toStrictEqual({ "row-d": mode });
   });
 });
 
@@ -112,8 +97,8 @@ describe("상세 일이 없는 질문의 기존 동작", () => {
 describe("처음 만들어요 화면 문구", () => {
   const source = readFileSync("components/RiskFirstTimeFlow.tsx", "utf8");
 
-  it("체크를 모두 풀었을 때의 현장 확인 안내가 있다", () => {
-    expect(source).toContain("고른 것이 없어 현장 확인으로 둘게요");
+  it("delta_12 §5 · 질문을 남겨 두어도 위험이 평가표에 남는다고 안내한다", () => {
+    expect(source).toContain("아직 답하지 않은 위험은 평가표에 남겨요");
   });
 
   it("저장될 사업장을 알려 주는 문구가 있다", () => {

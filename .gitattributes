@@ -12,3 +12,6 @@ evaluation/kosha-official-metadata-promotion-*/snapshots/**/*.jsonl text eol=lf
 *.ts  text eol=lf
 *.tsx text eol=lf
 *.sh  text eol=lf
+
+# 칸 안에 줄바꿈이 있는 검수 표. CRLF 로 풀리면 원문 대조가 어긋난다(261224)
+evaluation/audit84/*.csv text eol=lf

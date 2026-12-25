@@ -58,3 +58,17 @@ export function RiskWorkflowMenu({ current, steps, onStep, busy = false }: {
     </nav>
   );
 }
+
+export function FirstTimeMenu({ current, busy, onStep }: {
+  current: RiskWorkflowStep; busy?: boolean; onStep?: (step: RiskWorkflowStep) => void;
+}) {
+  const steps = [["start", "고르기"], ["fix", "정하기"], ["finish", "받기"]] as const;
+  return <nav aria-label="위험성평가 진행 단계" className={styles.workflowMenu}>
+    <ol style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
+      {steps.map(([id, label], i) => <li key={id} className={current === id ? styles.stepNow : id === "start" ? styles.stepDone : undefined}>
+        <button type="button" aria-description={id === "start" && current !== id ? "끝난 단계" : undefined} aria-current={current === id ? "step" : undefined} disabled={id === "start" || busy || !onStep}
+          onClick={() => onStep?.(id)}><span className={styles.stepDot} aria-hidden="true">{i + 1}</span>{label}</button>
+      </li>)}
+    </ol>
+  </nav>;
+}

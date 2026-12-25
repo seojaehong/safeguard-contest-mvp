@@ -82,7 +82,7 @@ it("비회원이 처음 만들어요를 누르면 플래그에 따라 로그인 
     await page.getByRole("button", { name: /^처음 만들어요/ }).click();
     await page.getByRole("button", { name: "한식 음식점" }).click();
     await page.getByRole("button", { name: "다음" }).click();
-    await page.getByRole("heading", { name: "위험 1개를 제안했어요." }).waitFor();
+    await page.getByRole("heading", { name: "위험 1개를 담았어요" }).waitFor();
     expect(await page.getByRole("checkbox").count()).toBe(0);
     await page.getByRole("button", { name: "있어요", exact: true }).click();
     await page.getByRole("button", { name: "평가표 초안 보기" }).click();
@@ -116,11 +116,11 @@ it("비회원이 처음 만들어요를 누르면 플래그에 따라 로그인 
     await login.click();
     await page.waitForURL(origin + "/login?next=/tools/risk-ledger");
     const saved = await page.evaluate(key => sessionStorage.getItem(key), CARRY_KEY);
-    expect(JSON.parse(saved ?? "null")).toMatchObject({ v: 2, answers: { business: "korean", jobs: FIRST_TIME_JOBS.map(job => job.id), rowAnswers: { "cooking:C-X": { value: "yes", source: "proposal" } } } });
+    expect(JSON.parse(saved ?? "null")).toMatchObject({ v: 3, answers: { business: "korean", jobs: FIRST_TIME_JOBS.map(job => job.id), rowAnswers: { "cooking:C-X": { value: "yes", source: "proposal" } } } });
   });
 }, 120_000);
 
-it("비회원이 일 44개 업종을 고르면 앞의 40개만 체크하고 상한을 안내한다", async () => {
+it("비회원이 일 44개 업종을 고르면 자르지 않고 상한을 알리고 직접 고르게 한다", async () => {
   await withGuestPage(async page => {
     await page.route(origin + "/api/risk-v0/usage", route => route.fulfill({ json: { ok: true } }));
     await page.goto(origin + "/?industries=1#on");
@@ -131,33 +131,22 @@ it("비회원이 일 44개 업종을 고르면 앞의 40개만 체크하고 상�
     const checkboxes = page.getByRole("checkbox");
     await checkboxes.last().waitFor();
     expect(await checkboxes.count()).toBe(44);
-    expect(await checkboxes.evaluateAll(inputs => inputs.map(input => (input as HTMLInputElement).checked)))
-      .toEqual(jobs.map((_, index) => index < 40));
-    expect(await page.getByText(GUEST_JOB_LIMIT_MESSAGE, { exact: true }).isVisible()).toBe(true);
-    await checkboxes.nth(40).click();
-    expect(await checkboxes.nth(40).isChecked()).toBe(false);
-    expect(await page.getByText(GUEST_JOB_LIMIT_MESSAGE, { exact: true }).isVisible()).toBe(true);
-    await checkboxes.nth(0).uncheck();
+    const checked = page.getByRole("checkbox", { checked: true });
+    expect(await checked.count()).toBe(0);
+    const limit = page.getByText(GUEST_JOB_LIMIT_MESSAGE, { exact: true });
+    expect(await limit.isVisible()).toBe(true);
     await checkboxes.nth(40).check();
-    const toggle = (name: string) => page.getByRole("button", { name, exact: true }).click();
-    await toggle("선택 풀기");
-    await toggle("다 해요");
-    expect(await page.getByRole("checkbox", { checked: true }).count()).toBe(40);
-    expect(await page.getByText(/고른 일 40개.*비회원 최대 40개/).isVisible()).toBe(true);
-    await toggle("선택 풀기");
-    await toggle("목록에 없는 일이 있어요");
+    await page.getByRole("button", { name: "다 해요", exact: true }).click();
+    expect(await checked.count()).toBe(1);
+    expect(await checkboxes.nth(40).isChecked()).toBe(true);
+    expect(await limit.isVisible()).toBe(true);
+    await page.getByRole("button", { name: "목록에 없는 일이 있어요" }).click();
     await page.getByLabel("일 이름", { exact: true }).fill("정리");
-    await checkboxes.last().check();
-    await toggle("다 해요");
-    expect(await page.getByRole("checkbox", { checked: true }).count()).toBe(39);
-    expect(await checkboxes.last().isChecked()).toBe(true);
+    for (let index = 0; index < 38; index++) await checkboxes.nth(index).check();
     expect(await page.getByText(/고른 일 40개.*비회원 최대 40개/).isVisible()).toBe(true);
-    await toggle("선택 풀기");
-    expect(await page.getByRole("checkbox", { checked: true }).count()).toBe(0);
-    await toggle("목록에 없는 일이 있어요");
-    await toggle("다 해요");
-    await checkboxes.nth(0).uncheck();
-    await checkboxes.nth(40).check();
+    await checkboxes.nth(39).click();
+    expect(await page.getByRole("button", { name: "다음", exact: true }).isDisabled()).toBe(true);
+    await checkboxes.nth(39).uncheck();
     await page.route("**/first-time-guest/preview", route => route.fulfill({ status: 502, contentType: "text/html", body: "<p>Bad Gateway</p>" }));
     await page.getByRole("button", { name: "다음", exact: true }).click();
     await page.getByText("잠시 뒤에 다시 시도해 주세요", { exact: true }).waitFor();

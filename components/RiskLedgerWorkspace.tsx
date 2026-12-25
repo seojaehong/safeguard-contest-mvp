@@ -1,12 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Finish } from "./risk-first-time/Finish";
+import { finishSteps as runFinishSteps } from "@/lib/risk-v0/first-time/finish";
+import { firstTimeDefaults, preferredOwner } from "@/lib/risk-v0/first-time/defaults";
+import { commonAssignment } from "@/lib/risk-v0/first-time/review";
+import { Review, type FocusRisk } from "./risk-first-time/Review";
 
 import { CONTROL_STAGE_LABELS, type ControlStage, ACTION_STATUS_LABELS, type ActionStatus } from "@/lib/risk-v0/action-status";
 import { COURSE_LABEL, TBM_LOG_LABEL, PARTICIPATION_METHODS, SHARING_METHODS, SHARING_TIMINGS, isResultSharingMethod } from "@/lib/risk-v0/legal-records";
 import { PARTICIPATION_STAGES } from "@/lib/risk-v0/quality";
 import { ASSESSMENT_TYPE_LABEL, ASSESSMENT_TYPES, buildResultCards, cycleLabelPlaceholder, cycleOptionText, DEFAULT_ASSESSMENT_TYPE, defaultCycleLabel, newCycleRequest, placeOf, readingChecks, remainingOf, resultSummary, TARGET_LABEL, usageWarningCount, type AssessmentType } from "@/lib/risk-v0/result-view";
-import { isNonRoutineTask, TARGET_KEYS, type TargetKey } from "@/lib/risk-v0/sheet-binding";
+import { isNonRoutineTask, TARGET_KEYS, V0_SHEET_NAMES, type TargetKey } from "@/lib/risk-v0/sheet-binding";
 import type { RecordTrace } from "@/lib/risk-v0/trial-records";
 import type { ArtifactRow } from "@/lib/risk-v0/ledger-store";
 import type { RiskV0Acceptable } from "@/lib/risk-v0/row";
@@ -15,9 +20,8 @@ import { suggestScale, type ScaleBoundary, type ScaleView } from "@/lib/risk-v0/
 import { READ_FAIL_NEXT, readFailReason } from "@/lib/risk-v0/usage-reasons";
 import { funnelClock, usageSessionId, type UsagePayload } from "@/lib/risk-v0/usage-client";
 import { subscribeToPublicHomeAccount } from "@/lib/public-home-account";
-import { ApiError, call, memberSession, type Org } from "@/lib/risk-v0/ledger-client";
+import { ApiError, call, ConnectionError, LEDGER_REQUEST_ERROR, memberSession, reach, type Org } from "@/lib/risk-v0/ledger-client";
 
-import type { HazardSuggestResult } from "@/lib/risk-v0/hazard-suggest";
 
 import { useMaterialReceipts } from "./risk-finish/useMaterialReceipts";
 import { SharingRecord, issueTime, type MaterialReceipt, type SharingInput } from "./risk-finish/SharingForm";
@@ -25,15 +29,15 @@ import { RiskTbmJournal, type CardRisk } from "./RiskTbmJournal";
 import { RiskAfterDownload } from "./RiskAfterDownload";
 import type { IndustryOption } from "@/lib/risk-v0/first-time/industry-search";
 import { FIRST_TIME_BUSINESSES } from "@/lib/risk-v0/first-time/choices";
-import { clearCarry, hasCarry, readCarry, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/carry";
+import { clearCarry, readCarry, updateCarry, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/carry";
 import { RiskFirstTimeFlow } from "./RiskFirstTimeFlow";
+import { initialSite, RiskSiteBar, type SiteSession } from "./RiskSiteBar";
 import { RiskReadingChecks, RiskResultBoard } from "./RiskFindingList";
-import { RiskHazardSuggestPanel } from "./RiskHazardSuggestPanel";
 import { RiskPhotoHazardPanel } from "./RiskPhotoHazardPanel";
 import { RiskSampleTrial } from "./RiskSampleTrial";
 import { AcceptanceInput, CycleCriteriaInput, CycleScalePicker, ControlStageInput, RowRiskEditor, ScalePicker, type RiskSave, type ScaleChoice, type ScaleOptions } from "./RiskScaleInputs";
 import { RiskSheetPreview, type PreviewFocus } from "./RiskSheetPreview";
-import { RiskWorkflowMenu, riskWorkflowSteps, type RiskWorkflowStep } from "./RiskWorkflowMenu";
+import { FirstTimeMenu, RiskWorkflowMenu, riskWorkflowSteps, type RiskWorkflowStep } from "./RiskWorkflowMenu";
 
 import styles from "./RiskLedgerWorkspace.module.css";
 
@@ -43,7 +47,7 @@ import styles from "./RiskLedgerWorkspace.module.css";
 // 원장 칸 이름은 lib(result-view.TARGET_LABEL) 한 곳 — 판독 확인 목록과 같은 이름
 const TARGET_OPTIONS: { value: TargetKey; label: string }[] = (["unbound", ...TARGET_KEYS.filter((k) => k !== "unbound")] as TargetKey[]).map((value) => ({ value, label: TARGET_LABEL[value] }));
 
-type Cycle = { id: string; cycle_label: string; status: string; assessment_type: string; conducted_from?: string | null; conducted_to?: string | null; person_in_charge?: string | null };
+type Cycle = { created_at?: string; id: string; cycle_label: string; status: string; assessment_type: string; conducted_from?: string | null; conducted_to?: string | null; person_in_charge?: string | null };
 type Acceptable = RiskV0Acceptable;
 type DecisionItem = { id: string; assessment_id: string | null; meeting_kind: "pre" | "final" | null; meeting_on: string | null; status: string; decision: string; confirmed_by_name: string; basis: string };
 type Column = { col: string; header: string; target: TargetKey };
@@ -61,11 +65,11 @@ type Proposal = {
   warnings: string[];
 };
 type SheetDecision = { name: string; status: "adopted" | "excluded" | "unknown"; reason?: string };
-type Registered = { sourceFile: { id: string; file_name: string; sha256: string }; sheetDecisions: SheetDecision[]; proposals: Proposal[]; reusedPreviousBinding: boolean };
+type Registered = { standard?: boolean; sourceFile: { id: string; file_name: string; sha256: string }; sheetDecisions: SheetDecision[]; proposals: Proposal[]; reusedPreviousBinding: boolean };
 /** 서식 없이 만든 회차(처음 만들어요)의 척도 안내 — 서식에서 읽을 것이 없으므로 시작 기준과 바꾸는 법을 알린다 */
 const FIRST_TIME_SCALE_NOTE = "처음 만든 평가표는 「위험성 수준 3단계(상·중·하)」로 시작해요. 회사에서 쓰는 다른 기준(3×3·5×4 등)이 있으면 아래에서 바꿀 수 있어요.";
 
-type Assessment = { id: string; carriedFrom?: string | null; hazardId: string | null; anchorRow: number | null; anchorSheet?: string | null; cells?: Record<string, unknown>; scaleId: string | null; ops?: { who?: string; needsImprovement?: "yes" | "no" | null }; acceptable: Acceptable; fields: Record<string, string>; scale: Record<string, unknown>; recommended?: { riskLevel: string; severity: number } | null };
+export type Assessment = { firstTime?: boolean; defaultAssignment?: boolean; manualAssignment?: boolean; id: string; carriedFrom?: string | null; hazardId: string | null; anchorRow: number | null; anchorSheet?: string | null; cells?: Record<string, unknown>; scaleId: string | null; ops?: { who?: string; needsImprovement?: "yes" | "no" | null }; acceptable: Acceptable; fields: Record<string, string>; scale: Record<string, unknown>; recommended?: { riskLevel: string; severity: number } | null };
 type ExportDownload = { url: string; fileName: string; expiresInSeconds: number };
 type ReadyDownload = { url: string; summary: string; expiresAt: number; expired?: boolean };
 type ExportReview = {
@@ -76,10 +80,10 @@ type ExportReview = {
   idColumn: string;
 };
 type Finding = { ruleId: string; level: "required" | "warning"; message: string; basis: { ref: string }[]; target: { kind: "cycle" } | { kind: "row"; assessmentId: string; anchorRow: number | null; hazardId: string | null } | { kind: "action"; actionId: string; assessmentId: string }; field?: string };
-type BindingView = { sheet: string; columns: Column[]; rowClassification?: {
+type BindingView = { sheet: string; standard?: boolean; columns: Column[]; rowClassification?: {
   outside?: RowRef[]; excluded?: RowRef[]; sourceCriteria?: Proposal["sourceCriteria"]; recordTraces?: RecordTrace[]; recordScanLimited?: boolean;
 } };
-type Quality = { policy: "reason" | "block"; summary: { required: number; warning: number }; findings: Finding[]; retention?: { label: string; recorded: boolean }[] };
+export type Quality = { policy: "reason" | "block"; summary: { required: number; warning: number }; findings: Finding[]; retention?: { label: string; recorded: boolean }[] };
 type ActionItem = { id: string; assessment_id: string; measure: string; control_stage: ControlStage | null; owner: string; due_on: string | null; status: ActionStatus; allowedNext: ActionStatus[]; events: unknown[] };
 type ParticipationItem = { id: string; stage: string; method: string; held_at: string; participant_count: number; participant_roles: string; worker_rep_requested?: boolean | null; worker_rep_participated?: boolean | null; walkthrough_exception_reason?: string | null; note?: string };
 type TbmCard = Pick<ArtifactRow, "id" | "issued_at" | "edition">;
@@ -165,7 +169,10 @@ const cellText = (value: unknown) => (value === null || value === undefined ? ""
 type LedgerContext = { organizations: Org[]; canAnalyzePhotos?: boolean };
 type LedgerProps = { industries?: IndustryOption[]; guestEnabled?: boolean };
 
-export function RiskLedgerWorkspace(props: LedgerProps = {}) {
+// 화면 맨 아래에 걸린 단추를 눌러도 안내가 화면 밖에 뜨지 않게, 나타날 때 한 번만 보이는 곳까지 내린다
+const showInView = (element: HTMLElement | null) => element?.scrollIntoView({ block: "nearest", behavior: "instant" });
+
+export function RiskLedgerWorkspace(props: LedgerProps) {
   const [identity, setIdentity] = useState<string>();
   const [guestOpen, setGuestOpen] = useState(false);
   useEffect(() => subscribeToPublicHomeAccount(user => setIdentity(user?.id ?? "guest")), []);
@@ -174,22 +181,35 @@ export function RiskLedgerWorkspace(props: LedgerProps = {}) {
     : <LedgerSession key={guestOpen ? "guest" : identity} {...props} guestOpen={guestOpen} setGuestOpen={setGuestOpen} />;
 }
 
-function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOpen }: LedgerProps & {
+type SessionProps = LedgerProps & {
   guestOpen: boolean;
   setGuestOpen: (open: boolean) => void;
+};
+
+function LedgerSession(props: SessionProps) {
+  const [selected, select] = useState<SiteSession>();
+  // Remount all site-local state together, including pending callbacks and child editors.
+  return <SiteLedger key={selected?.scope.siteId ?? "initial"} {...props} selected={selected} select={select} />;
+}
+
+function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen, selected, select }: SessionProps & {
+  selected?: SiteSession;
+  select: (site: SiteSession) => void;
 }) {
-  const [canAnalyzePhotos, setCanAnalyzePhotos] = useState(false);
-  const [orgs, setOrgs] = useState<Org[] | null>(null);
-  const [scope, setScope] = useState<{ organizationId: string; siteId: string } | null>(null);
+  const [canAnalyzePhotos, setCanAnalyzePhotos] = useState(selected?.canAnalyzePhotos ?? false);
+  const [orgs, setOrgs] = useState<Org[] | null>(selected?.organizations ?? null);
+  const [scope, setScope] = useState<{ organizationId: string; siteId: string } | null>(selected?.scope ?? null);
+  const [flowState, setFlowState] = useState<"working" | "saved" | "picking">("picking");
   const [cycles, setCycles] = useState<Cycle[]>([]);
   const [cycleId, setCycleId] = useState("");
   const [newLabel, setNewLabel] = useState("");
   const [newType, setNewType] = useState<AssessmentType>(DEFAULT_ASSESSMENT_TYPE);
   const [busy, setBusy] = useState("");
-  const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string; atSave?: boolean } | null>(null);
   // 서식을 못 읽었을 때 다음 할 일 — 올리기 칸 바로 아래에 둔다
   const [uploadNext, setUploadNext] = useState("");
-  const [setupNotice, setSetupNotice] = useState("");
+  const [setupNotice, setSetupNotice] = useState(selected?.notice ?? "");
+  const [separateCompany, setSeparateCompany] = useState(false);
   const [needsLogin, setNeedsLogin] = useState(false);
   const [registered, setRegistered] = useState<Registered | null>(null);
   const [decisions, setDecisions] = useState<SheetDecision[]>([]);
@@ -210,9 +230,9 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     const i = assessments.findIndex((a) => a.id === id);
     return i < 0 ? null : i + 1;
   };
-  const [confirmName, setConfirmName] = useState("");
+  const [confirmName, setConfirmName] = useState(selected?.memberName ?? "");
   const [completedOn, setCompletedOn] = useState(kstToday);
-  const memberName = useRef("");
+  const memberName = useRef(selected?.memberName ?? "");
   const [exportReview, setExportReview] = useState<ExportReview | null>(null);
   const [previewError, setPreviewError] = useState("");
   const [previewAttempt, setPreviewAttempt] = useState(0);
@@ -222,10 +242,11 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   const [educationDate, setEducationDate] = useState(kstToday);
   const [format, setFormat] = useState<"source" | "standard">("source");
   const [showReason, setShowReason] = useState(false);
-  const [userId, setUserId] = useState("");
+  const [userId, setUserId] = useState(selected?.userId ?? "");
   const { receipts, items: issuedMaterials, remember } = useMaterialReceipts(userId, scope?.organizationId, scope?.siteId, cycleId);
   const recordRequest = useRef(false);
   // 값이 유지되므로 마지막 단계처럼 같은 입력을 다시 내지 않게(이중 클릭)
+  const joinRequest = useRef<{ key: string; id: string } | null>(null);
   const lastParticipation = useRef({ key: "" });
   const [lastExcel, setLastExcel] = useState("");
   const [recordMaterials, setRecordMaterials] = useState<(MaterialReceipt & { kind: "broadcast" | "education" })[]>([]);
@@ -234,24 +255,61 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   const [quality, setQuality] = useState<Quality | null>(null);
   const [overrideReason, setOverrideReason] = useState("");
   const [actions, setActions] = useState<ActionItem[]>([]);
+  const [materialStart, setMaterialStart] = useState({ tbmDate, educationDate, eduCourse });
+  const [dirtyForms, setDirtyForms] = useState<string[]>([]);
+  const [showFinishBlock, setShowFinishBlock] = useState(false);
+  const markForm = (form: string) => (dirty: boolean) => setDirtyForms(names =>
+    names.includes(form) === dirty ? names : dirty ? [...names, form] : names.filter(name => name !== form));
   const [actionDraft, setActionDraft] = useState({ assessmentId: "", measure: "", controlStage: "", owner: "", dueOn: "" });
   const [eventDraft, setEventDraft] = useState({ evidence: "", checkedBy: "", checkedOn: "" });
   const [participation, setParticipation] = useState<ParticipationItem[]>([]);
   const [tbmCards, setTbmCards] = useState<TbmCard[]>([]);
   const [sharing, setSharing] = useState<SharingItem[]>([]);
   const [pendingDelete, setPendingDelete] = useState("");
-  const [partDraft, setPartDraft] = useState({ stage: PARTICIPATION_STAGES[0].key as string, method: PARTICIPATION_METHODS[0].key as string, heldAt: kstToday(), participantCount: "", participantRoles: "", workerRepParticipated: "", note: "", workerRepRequested: "", methodDetail: "", consultation: "", walkthroughExceptionReason: "" });
+  const emptyParticipation = { stage: PARTICIPATION_STAGES[0].key as string, method: PARTICIPATION_METHODS[0].key as string, heldAt: kstToday(), participantCount: "", participantRoles: "", workerRepParticipated: "", note: "", workerRepRequested: "", methodDetail: "", consultation: "", walkthroughExceptionReason: "" };
+  const [partDraft, setPartDraft] = useState(emptyParticipation);
 
   // 확정 전 기록 칸 — 실시 시기·담당자(시행규칙 제37조의4제1항제1호). 저장은 PATCH cycles(빈 칸 = 지움이라 회차 값을 먼저 채워 둔다)
+  const [dirtyRows, setDirtyRows] = useState<string[]>([]);
+  const [bulkDirty, setBulkDirty] = useState<false | "typing" | "failed">(false);
+  const [confirmationStart, setConfirmationStart] = useState({ confirmName, completedOn });
+  const confirmationDirty = confirmName !== confirmationStart.confirmName || completedOn !== confirmationStart.completedOn;
+  const [joinStart, setJoinStart] = useState(partDraft);
+  /** 사용자가 참여한 날을 골랐다. 고르기 전에만 평가한 날을 따라간다 */
+  const [heldPicked, setHeldPicked] = useState(false);
+  // 참석 인원 0명은 비운 것과 같다. 저장할 기록이 없어 확정한 뒤에도 잠금이 남는다
+  const joinDirty = Object.entries(partDraft).some(([key, value]) => key === "participantCount"
+    ? (Number(joinStart.participantCount) || 0) !== (Number(value) || 0) : joinStart[key as keyof typeof partDraft] !== value);
+  const [reasonDirty, setReasonDirty] = useState(false);
   const [recordDraft, setRecordDraft] = useState({ conductedFrom: "", conductedTo: "", personInCharge: "" });
+  const [recordStart, setRecordStart] = useState(recordDraft);
+  const recordDirty = recordDraft.personInCharge !== recordStart.personInCharge ||
+    recordDraft.conductedFrom !== recordStart.conductedFrom || recordDraft.conductedTo !== recordStart.conductedTo;
   const [decisionList, setDecisionList] = useState<DecisionItem[]>([]);
-  const [decisionDraft, setDecisionDraft] = useState({ meetingKind: "final", meetingOn: "", assessmentId: "", status: "adopted", decision: "", confirmedByName: "", basis: "" });
+  const emptyDecision = { meetingKind: "final", meetingOn: "", assessmentId: "", status: "adopted", decision: "", confirmedByName: "", basis: "" };
+  const [decisionDraft, setDecisionDraft] = useState(emptyDecision);
   // 원장에 저장된 바인딩(시트·열) — 점검 항목의 「시트!칸」 위치와 서식 미리보기에 쓴다
   const [bindings, setBindings] = useState<BindingView[]>([]);
   const [focus, setFocus] = useState<PreviewFocus | null>(null);
   // 결과 머리 줄 — 이 회차 첫 점검의 남은 확인 수(재점검이면 「처음 N곳 → 지금 M곳」)
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    function revealInput() {
+      const input = document.activeElement;
+      if (input instanceof HTMLElement && input.matches("input, textarea") && input.closest("." + styles.onePath)) {
+        input.scrollIntoView({ block: "center" });
+      }
+    }
+    viewport?.addEventListener("resize", revealInput);
+    return () => viewport?.removeEventListener("resize", revealInput);
+  }, []);
   const [baseline, setBaseline] = useState<number | null>(null);
   const rowCount = useRef(0);
+  const [focusRisk, setFocusRisk] = useState<FocusRisk | null>(null);
+  const [createdSummary, setCreatedSummary] = useState("");
+  const [quickJoined, setQuickJoined] = useState(false);
+  const [assignmentDefaults, setAssignmentDefaults] = useState({ owner: "", due: "" });
+  const [firstTimeCycle, setFirstTimeCycle] = useState(false);
   const [activeStep, setActiveStep] = useState<RiskWorkflowStep>("start");
   const [uploadProgress, setUploadProgress] = useState<string[]>([]);
   const cycleSelect = useRef<HTMLSelectElement>(null);
@@ -259,7 +317,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   const loginCta = useRef<HTMLAnchorElement>(null);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const sampleDisclosure = useRef<HTMLDetailsElement>(null);
-  const [entry, setEntryChoice] = useState<"upload" | "new" | { resume?: FirstTimeAnswers } | null>(null);
+  const [entry, setEntryChoice] = useState<"upload" | "new" | { resume: FirstTimeAnswers; requestId: string; pendingSite: boolean; attempted: boolean } | null>(null);
   const startedWithCarry = entry !== null && typeof entry === "object";
   const resume = startedWithCarry ? entry.resume : undefined;
   const entryChoice = startedWithCarry ? "new" : entry;
@@ -294,6 +352,9 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   }
 
   const cycle = cycles.find((c) => c.id === cycleId) ?? null;
+  // 윗줄의 맡을 사람과 기한은 저장된 줄에서 바로 센다. 따로 기억하면 저장한 뒤와 다시 열었을 때가 어긋난다
+  const common = commonAssignment(assessments);
+  const assignmentSummary = { owner: common.owner || assignmentDefaults.owner, due: common.due || assignmentDefaults.due };
   const confirmed = cycle?.status === "confirmed";
   /** 올린 서식에서 온 행이 하나라도 있나 — 없으면 처음 만들어요·직접 만든 회차 */
   const fromForm = assessments.some((a) => a.anchorRow !== null);
@@ -329,7 +390,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
 
   const saving = useRef(false);
   async function run<T>(label: string, task: () => Promise<T>): Promise<T | undefined> {
-    const write = ["setup", "record", "acceptable", "risk", "criteria", "cycle-scale", "decision", "action", "action-event", "create", "upload", "save", "confirm"].includes(label);
+    const write = ["add-risk", "setup", "record", "acceptable", "risk", "criteria", "cycle-scale", "decision", "action", "action-event", "create", "upload", "save", "confirm"].includes(label);
     if (write && saving.current) return;
     if (write) saving.current = true;
     setBusy(label);
@@ -337,9 +398,9 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     try {
       return await task();
     } catch (error) {
-      const text = error instanceof Error ? error.message : "요청을 마치지 못했어요.";
+      const text = error instanceof Error && error.message ? error.message : LEDGER_REQUEST_ERROR;
       const unavailable = activeStep === "finish" && error instanceof ApiError;
-      setMessage({ tone: "error", text: unavailable && error.code === "NOT_CONFIRMED" ? "평가를 확정하면 받을 수 있어요."
+      setMessage({ tone: "error", atSave: label === "save", text: unavailable && error.code === "NOT_CONFIRMED" ? "평가를 확정하면 받을 수 있어요."
         : unavailable && error.code === "NO_ROWS" ? "자료에 넣을 위험요인이 없어요. 평가표를 먼저 확인해 주세요." : text });
       return undefined;
     } finally {
@@ -348,14 +409,14 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     }
   }
 
-  function openContext({ organizations, canAnalyzePhotos }: LedgerContext) {
+  function openContext({ organizations, canAnalyzePhotos }: LedgerContext, memberId = userId) {
     setCanAnalyzePhotos(canAnalyzePhotos === true);
     setOrgs(organizations);
-    const org = organizations.find(o => o.sites.length);
-    if (org) setScope({ organizationId: org.id, siteId: org.sites[0].id });
+    setScope(initialSite(memberId, organizations));
   }
 
   function loadContext() {
+    if (selected) return;
     void run("context", async () => {
       // 로그인 전이면 견본 체험을 보인다(아래 needsLogin)
       const session = await memberSession();
@@ -367,8 +428,9 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       const metadata = session.user.user_metadata;
       memberName.current = [metadata?.full_name, metadata?.name, metadata?.display_name].find((value: unknown): value is string => typeof value === "string" && Boolean(value.trim())) ?? "";
       setConfirmName(memberName.current);
+      setConfirmationStart({ confirmName: memberName.current, completedOn: kstToday() });
       const data = await call<LedgerContext>("GET", "context");
-      openContext(data);
+      openContext(data, session.user.id);
     });
   }
 
@@ -387,14 +449,22 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     return () => window.removeEventListener("pageshow", onPageShow);
   }, [needsLogin]);
 
-  const checkedCarry = useRef(false);
+  function discardCarry() {
+    try { clearCarry(sessionStorage); }
+    catch (error) { console.warn("Could not clear first-time carry", error); }
+    setEntryChoice(null);
+  }
+  const checkedCarry = useRef(Boolean(selected));
   useEffect(() => {
-    if (!orgs || !scope || checkedCarry.current) return;
+    if (!orgs || checkedCarry.current) return;
     checkedCarry.current = true;
     try {
       const options = industries ?? FIRST_TIME_BUSINESSES;
-      const answers = readCarry(sessionStorage, Date.now(), id => options.some(option => option.id === id));
-      if (answers) setEntryChoice({ resume: answers });
+      let requestId = "", pendingSite = orgs.flatMap(org => org.sites).length > 1, attempted = false;
+      const resume = readCarry(sessionStorage, Date.now(), id => options.some(option => option.id === id),
+        (id, confirm, tried) => { requestId = id; pendingSite ||= confirm; attempted = tried; },
+        () => setSetupNotice("사이트가 새로 바뀌어 고른 내용을 이어 쓰지 못했어요. 다시 골라 주세요."));
+      if (resume) setEntryChoice({ resume, requestId, pendingSite, attempted });
     } catch (error) {
       console.warn("Could not read first-time carry from session storage", error);
     }
@@ -417,19 +487,33 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     rowCount.current = data.assessments.length;
     setCycleScales(data.scales);
     setScaleOptions(options);
+    setCycles(all => all.some(item => item.id === data.cycle.id)
+      ? all.map(item => item.id === data.cycle.id ? { ...item, ...data.cycle } : item) : [...all, data.cycle]);
+    if (!firstTimeCycle || cycleId !== id) {
+      const record = { conductedFrom: data.cycle.conducted_from ?? "", conductedTo: data.cycle.conducted_to ?? "", personInCharge: data.cycle.person_in_charge ?? "" };
+      setRecordDraft(record);
+      setRecordStart(record);
+    }
+    return data;
+  }
+
+  async function persistRecord() {
+    if (!scope || !cycleId) return;
+    const patch = Object.fromEntries(Object.entries(recordDraft).filter(([key, value]) => recordStart[key as keyof typeof recordStart] !== value));
+    if (!Object.keys(patch).length) return false;
+    const data = await call<{ cycle: Cycle }>("PATCH", `cycles/${cycleId}`, { ...scope, ...patch });
     setCycles((all) => all.map((item) => item.id === data.cycle.id ? { ...item, ...data.cycle } : item));
-    setRecordDraft({ conductedFrom: data.cycle.conducted_from ?? "", conductedTo: data.cycle.conducted_to ?? "", personInCharge: data.cycle.person_in_charge ?? "" });
-    return data.assessments.length;
+    const saved = { conductedFrom: data.cycle.conducted_from ?? "", conductedTo: data.cycle.conducted_to ?? "", personInCharge: data.cycle.person_in_charge ?? "" };
+    setRecordDraft(saved);
+    setRecordStart(saved);
+    setDownload(null);
+    return true;
   }
 
   async function saveRecord() {
-    if (!scope || !cycleId) return;
     await run("record", async () => {
-      const data = await call<{ cycle: Cycle }>("PATCH", `cycles/${cycleId}`, { ...scope, ...recordDraft });
-      setCycles((all) => all.map((item) => item.id === data.cycle.id ? { ...item, ...data.cycle } : item));
-      setRecordDraft({ conductedFrom: data.cycle.conducted_from ?? "", conductedTo: data.cycle.conducted_to ?? "", personInCharge: data.cycle.person_in_charge ?? "" });
-      setDownload(null);
-      setMessage({ tone: "ok", text: "실시 시기·담당자를 저장했습니다." });
+      const changed = await persistRecord();
+      setMessage({ tone: "ok", text: firstTimeCycle ? changed ? "평가한 날과 사람을 저장했어요." : "평가 기록에 바뀐 값이 없어요." : "실시 시기·담당자를 저장했습니다." });
       await refreshLifecycle();
     });
   }
@@ -448,13 +532,22 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   // 행별 위험성 입력 — 한 행을 PATCH 한 번(척도 원값·담당자·예정일)으로 저장하고 품질 점검만 다시 읽는다
   async function saveRisk(row: Assessment, save: RiskSave) {
     if (!scope) return;
-    await run("risk", async () => {
-      const data = await call<{ assessment: Assessment }>("PATCH", `assessments/${row.id}`, { ...scope, scale: save.scale, fields: save.fields, ...(save.ops ? { ops: save.ops } : {}) });
+    return run("risk", async () => {
+      const { fields, scale, ...rest } = save;
+      const data = await call<{ assessment: Assessment }>("PATCH", `assessments/${row.id}`, { ...scope, ...rest,
+        ...(Object.keys(fields).length && { fields }), ...(Object.keys(scale).length && { scale }) });
       setDownload(null);
-      setAssessments((all) => all.map((a) => (a.id === row.id ? { ...a, ...data.assessment } : a)));
-      const qual = await call<Quality>("GET", "quality", undefined, { ...scope, cycleId });
-      acceptQuality(cycleId, qual);
-      setMessage({ tone: "ok", text: `${rowLabel(row.anchorRow, orderOf(row.id))} 위험성을 저장했습니다.` });
+      setAssessments(all => all.map(a => a.id === row.id ? { ...a, ...data.assessment } : a));
+      try {
+        acceptQuality(cycleId, await call<Quality>("GET", "quality", undefined, { ...scope, cycleId }));
+      } catch (error) {
+        if (!firstTimeCycle) throw error;
+        console.warn("Risk saved but quality could not be refreshed", error);
+        setMessage({ tone: "error", text: "위험은 저장했어요. 남은 것 자세히 보기에서 다시 불러와 주세요." });
+        return true;
+      }
+      setMessage({ tone: "ok", text: firstTimeCycle ? "위험을 저장했어요." : `${rowLabel(row.anchorRow, orderOf(row.id))} 위험성을 저장했습니다.` });
+      return true;
     });
   }
 
@@ -472,8 +565,12 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     if (!scope || !cycleId || !cycleChoice) return;
     await run("cycle-scale", async () => {
       const data = await call<{ scale: ScaleView; updated: number }>("POST", "cycle-scale", { ...scope, cycleId, choice: cycleChoice });
+      markForm("scale")(false);
+      markForm("review-scale")(false);
       setMessage({ tone: "ok", text: `척도 「${data.scale.name}」를 ${data.updated}행에 걸었습니다.` });
       await refreshAssessments();
+      // 척도가 바뀌면 앞 척도의 관리기준 칸이 사라진다. 칸이 사라진 뒤에 적다 만 표시를 지운다
+      setDirtyForms(names => names.filter(name => !name.startsWith("review:") && !cycleScales.some(scale => scale.id === name && scale.id !== data.scale.id)));
       await refreshLifecycle();
     });
   }
@@ -483,13 +580,18 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     await run("decision", async () => {
       await call("POST", "decisions", { ...scope, cycleId, ...decisionDraft, assessmentId: decisionDraft.assessmentId || null });
       setDownload(null);
-      setDecisionDraft({ ...decisionDraft, decision: "", basis: "" });
+      setDecisionDraft(emptyDecision);
       setMessage({ tone: "ok", text: "회의 결정을 기록했습니다." });
       await refreshLifecycle();
     });
   }
 
   function resetResult() {
+    setDirtyRows([]);
+    setBulkDirty(false);
+    setReasonDirty(false);
+    lastParticipation.current = { key: "" };
+    joinRequest.current = null;
     setQuality(null);
     setDownload(null);
     setLastExcel("");
@@ -507,14 +609,23 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     setShowReason(false);
     setFormat("source");
     setEduCourse("regular");
+    setMaterialStart({ tbmDate: kstToday(), educationDate: kstToday(), eduCourse: "regular" });
     setActionDraft({ assessmentId: "", measure: "", controlStage: "", owner: "", dueOn: "" });
     setEventDraft({ evidence: "", checkedBy: "", checkedOn: "" });
-    setDecisionDraft({ meetingKind: "final", meetingOn: "", assessmentId: "", status: "adopted", decision: "", confirmedByName: "", basis: "" });
-    setPartDraft({ stage: PARTICIPATION_STAGES[0].key, method: PARTICIPATION_METHODS[0].key, heldAt: kstToday(), participantCount: "", participantRoles: "", workerRepParticipated: "", note: "", workerRepRequested: "", methodDetail: "", consultation: "", walkthroughExceptionReason: "" });
+    setDecisionDraft(emptyDecision);
+    setDirtyForms([]);
+    setPartDraft(emptyParticipation);
+    setJoinStart(emptyParticipation);
+    setHeldPicked(false);
+    setConfirmationStart({ confirmName: memberName.current, completedOn: kstToday() });
     setDraftVersion((version) => version + 1);
   }
 
   function resetCycle(id: string, keepUpload = false) {
+    setFocusRisk(null);
+    setCreatedSummary("");
+    setQuickJoined(false);
+    setFirstTimeCycle(false);
     resetResult();
     setMessage(null);
     setCycleId(id);
@@ -538,8 +649,31 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     setCycleScales([]);
     setScaleOptions(null);
     setRecordDraft({ conductedFrom: "", conductedTo: "", personInCharge: "" });
+    setRecordStart({ conductedFrom: "", conductedTo: "", personInCharge: "" });
     rowCount.current = 0;
     setActiveStep("start");
+  }
+
+  async function addRisk(hazard: string, controlMeasure?: string, process?: string) {
+    if (!scope || !cycle || confirmed || busy) return false;
+    const saved = await run("add-risk", async () => {
+      const fields = { hazard, ...(process ? { process } : { identificationMethod: "사진 분석 후보" }) };
+      let assignment: { controlMeasure: string; owner: string; due: string } | undefined;
+      if (firstTimeCycle && controlMeasure) {
+        assignment = { controlMeasure, ...assignmentSummary };
+      }
+      const { assessment } = await call<{ assessment: Assessment }>("POST", "assessments", {
+        ...scope, cycleId, fields: { ...fields, ...assignment }, ...(assignment ? { defaultAssignment: true } : {})
+      });
+      setAssessments(all => [...all, assessment]);
+      setCreatedSummary("");
+      rowCount.current += 1;
+      setDownload(null);
+      if (!process) sendUsage(scope, "photo_suggest_add", { cycleId, rowCount: 1 });
+      return true;
+    });
+    if (saved) await run("refresh", () => refreshLifecycle());
+    return saved === true;
   }
 
   async function chooseCycle(id: string) {
@@ -557,11 +691,37 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   }
 
   async function loadCycleRows(id: string, openReview: boolean) {
-    const count = await refreshAssessments(id);
-    if (!count) return;
-    if (openReview) setActiveStep("review");
-    await refreshLifecycle(id);
-    if (scope) sendUsage(scope, "revisit", { rowCount: count });
+    const data = await refreshAssessments(id);
+    if (!data?.assessments.length) return false;
+    const first = !data.bindings?.length && data.assessments.some(row => row.firstTime);
+    if ((first || !openReview) && scope) {
+      const created = Date.parse(data.cycle.created_at ?? "");
+      const defaults = firstTimeDefaults(preferredOwner(scope.siteId, memberName.current), Number.isFinite(created) ? created : Date.now());
+      setAssignmentDefaults({ owner: defaults.owner, due: defaults.due });
+    }
+    if ((first || !openReview) && scope && data.cycle.status !== "confirmed") {
+      const personInCharge = data.cycle.person_in_charge ?? "";
+      const participation = { ...emptyParticipation, heldAt: data.cycle.conducted_from || kstToday(), method: "site_walkthrough" };
+      setPartDraft(participation);
+      setJoinStart(participation);
+      setConfirmName(memberName.current || personInCharge);
+      setConfirmationStart({ confirmName: memberName.current || personInCharge, completedOn: kstToday() });
+    }
+    if (openReview && !first) setActiveStep("review");
+    const result = await refreshLifecycle(id);
+    if (!openReview || (first && result)) {
+      // 이 화면에는 새 회차 칸이 없다. 다른 회차에서 적다 만 이름이 남으면 사업장을 바꿀 수 없다
+      setNewLabel("");
+      setNewType(DEFAULT_ASSESSMENT_TYPE);
+    }
+    if (openReview && first && result) {
+      setFirstTimeCycle(true);
+      const incomplete = result.findings.some(f => f.level === "required" && f.target.kind !== "cycle");
+      const carried = data.assessments.some(row => row.firstTime && row.carriedFrom);
+      setActiveStep(data.cycle.status === "confirmed" || (!carried && !incomplete) ? "finish" : "fix");
+    }
+    if (scope) sendUsage(scope, "revisit", { rowCount: data.assessments.length });
+    return true;
   }
 
   // 점검 결과 받기 — 원장에 행이 생긴 뒤 처음 받은 남은 확인 수를 그 회차의 N 으로 남기고, 그 뒤에는 「처음 N곳 → 지금 M곳」으로 보인다
@@ -589,6 +749,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     setActions(act.actions);
     setDecisionList(dec.decisions);
     setParticipation(rec.participation);
+    setQuickJoined(false);
     setSharing(rec.sharing);
     setTbmCards(rec.tbmCards);
     setRecordMaterials(rec.materials ?? []);
@@ -597,40 +758,63 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
 
   async function addAction() {
     if (!scope || !cycleId) return;
+    const sent = actionDraft;
     await run("action", async () => {
-      await call("POST", "actions", { ...scope, ...actionDraft });
-      setActionDraft({ assessmentId: "", measure: "", controlStage: "", owner: "", dueOn: "" });
+      await call("POST", "actions", { ...scope, ...sent });
+      setActionDraft(now => now === sent ? { assessmentId: "", measure: "", controlStage: "", owner: "", dueOn: "" } : now);
       await refreshLifecycle();
     });
   }
 
   async function moveAction(item: ActionItem, toStatus: ActionStatus) {
     if (!scope) return;
+    const sent = eventDraft;
+    // 확인자와 확인일은 효과를 확인할 때만 저장된다. 저장된 칸만 비운다
+    const verified = toStatus === "effect_verified";
     await run("action-event", async () => {
       const evidenceRefs = eventDraft.evidence.split(",").map((s) => s.trim()).filter(Boolean);
       await call("POST", "action-events", { ...scope, actionId: item.id, toStatus, expectedFrom: item.status, evidenceRefs, checkedBy: eventDraft.checkedBy, checkedOn: eventDraft.checkedOn });
+      setEventDraft(now => ({
+        evidence: now.evidence === sent.evidence ? "" : now.evidence,
+        checkedBy: verified && now.checkedBy === sent.checkedBy ? "" : now.checkedBy,
+        checkedOn: verified && now.checkedOn === sent.checkedOn ? "" : now.checkedOn
+      }));
       await refreshLifecycle();
     });
   }
 
-  async function saveParticipation() {
+  const hasParticipation = quickJoined || participation.some(item => item.participant_count > 0);
+  const hasParticipants = Number(partDraft.participantCount) > 0;
+
+  async function saveParticipation(quick = false) {
+    if (firstTimeCycle && !hasParticipants) return;
     if (!scope || !cycleId) return;
     const key = JSON.stringify([cycleId, partDraft]);
     if (key === lastParticipation.current.key) {
+      if (quick) throw new Error("방금 저장한 기록이에요.");
       setMessage({ tone: "error", text: "방금 저장한 기록이에요. 다른 단계를 고른 뒤 저장해 주세요." });
       return;
     }
     const rep = partDraft.workerRepParticipated;
-    await call("POST", "participation", { ...scope, cycleId, ...partDraft, participantCount: Number(partDraft.participantCount), workerRepParticipated: rep === "" ? null : rep === "true", workerRepRequested: partDraft.workerRepRequested || null });
+    if (quick && joinRequest.current?.key !== key) joinRequest.current = { key, id: crypto.randomUUID() };
+    const saved = await call<{ participation?: ParticipationItem }>("POST", "participation", { ...scope, cycleId, ...partDraft, ...(quick ? { draftOnly: true, requestId: joinRequest.current?.id } : {}), participantCount: Number(partDraft.participantCount), workerRepParticipated: rep === "" ? null : rep === "true", workerRepRequested: partDraft.workerRepRequested || null });
     // 참여 인원 「수」만(이름·직책 없음)
     sendUsage(scope, "participation", { personCount: Number(partDraft.participantCount) || 0, cycleId });
     lastParticipation.current = { key };
-    const index = PARTICIPATION_STAGES.findIndex(step => step.key === partDraft.stage);
-    setPartDraft(draft => ({
-      ...draft, stage: PARTICIPATION_STAGES[index + 1]?.key ?? partDraft.stage,
-      note: "", walkthroughExceptionReason: ""
-    }));
-    await refreshAfterSave();
+    joinRequest.current = null;
+    const next = (current: typeof partDraft) => {
+      const index = PARTICIPATION_STAGES.findIndex(step => step.key === current.stage);
+      return { ...current, ...(firstTimeCycle ? { participantCount: "" } : {}), stage: PARTICIPATION_STAGES[index + 1]?.key ?? current.stage,
+        note: "", walkthroughExceptionReason: "" };
+    };
+    setPartDraft(next);
+    setJoinStart(next(partDraft));
+    if (quick) {
+      setDownload(null);
+      setQuickJoined(true);
+      const item = saved.participation;
+      if (item) setParticipation(old => [...old.filter(p => p.id !== item.id), item]);
+    } else await refreshAfterSave();
   }
 
   // 저장은 끝났는데 목록만 못 불러온 경우 — 실패로 알리면 같은 기록을 다시 내게 된다
@@ -646,6 +830,12 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     try {
       await run("delete-record", async () => {
         await call("DELETE", path, undefined, { ...scope, cycleId });
+        if (path.startsWith("participation/")) {
+          lastParticipation.current = { key: "" };
+          joinRequest.current = null;
+          setQuickJoined(false);
+          setParticipation(items => items.filter(item => path !== "participation/" + item.id));
+        }
         setDownload(null);
         setPendingDelete("");
         try { await refreshLifecycle(); }
@@ -700,12 +890,14 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   }
 
   // Keep each saved cycle tied to one workbook. A different upload starts a new cycle once that workbook is bound.
+  const coverCycle = useRef("");
   async function startCycleFor(): Promise<string> {
     if (!scope) throw new ApiError(400, "NO_SCOPE", "사업장이 없습니다.");
     const label = defaultCycleLabel(kstToday(), cycles.map((c) => c.cycle_label), newType);
     const data = await call<{ cycle: Cycle }>("POST", "cycles", { ...scope, ...newCycleRequest({ label, type: newType, cycles }) });
     setCycles((all) => [data.cycle, ...all]);
     setNewType(DEFAULT_ASSESSMENT_TYPE);
+    coverCycle.current = newType === DEFAULT_ASSESSMENT_TYPE ? data.cycle.id : "";
     resetCycle(data.cycle.id, true);
     await refreshAssessments(data.cycle.id);
     return data.cycle.id;
@@ -726,37 +918,44 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     await run("upload", async () => {
       try {
         if (!/\.xlsx$/iu.test(file.name)) throw new ApiError(415, "XLSX_ONLY", "xlsx 파일만 올릴 수 있습니다.");
-        const id = !cycleId || bindings.length > 0 || assessments.some(row => !row.carriedFrom) ? await startCycleFor() : cycleId;
-        await readUpload(file, started, id);
+        const fresh = !cycleId || bindings.length > 0 || assessments.some(row => !row.carriedFrom);
+        const id = fresh ? await startCycleFor() : cycleId;
+        await readUpload(file, started, id, coverCycle.current === id || (!fresh && !assessments.length));
       } catch (error) {
         if (uploadInput.current) uploadInput.current.value = "";
         const reason = error instanceof ApiError ? readFailReason(error.code, error.status) : "other";
-        setUploadNext(READ_FAIL_NEXT[reason]);
+        const offline = error instanceof ConnectionError;
+        setUploadNext(offline ? "" : READ_FAIL_NEXT[reason]);
         sendUsage(scope, "read_fail", { reason, durationMs: Date.now() - started });
+        if (offline) throw error;
         // 작업자 내부 문구(「xlsx.inspect: …」) 대신 쉬운 한 줄 — 할 일은 올리기 칸 아래에 있다
         throw new ApiError(error instanceof ApiError ? error.status : 500, "READ_FAILED", reason === "login" ? "로그인이 필요합니다." : "서식을 읽지 못했습니다. 올리기 칸 아래 「다음에 할 일」을 확인해 주세요.");
       }
     });
   }
 
-  async function readUpload(file: File, started: number, cycleId: string) {
+  async function readUpload(file: File, started: number, cycleId: string, useCoverType: boolean) {
     if (!scope || !cycleId) return;
     const signed = await call<{ path: string; upload: { url: string } }>("POST", "uploads", { ...scope, cycleId, fileName: file.name });
-    const put = await fetch(signed.upload.url, { method: "PUT", headers: { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }, body: file });
+    const put = await reach(signed.upload.url, { method: "PUT", headers: { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }, body: file });
     if (!put.ok) throw new ApiError(put.status, "PUT_FAILED", "파일을 저장소에 올리지 못했습니다.");
     setUploadProgress((lines) => [...lines, "파일을 올렸습니다. 시트와 열을 읽고 있습니다."]);
     const data = await call<Registered>("POST", "sources", { ...scope, cycleId, path: signed.path, fileName: file.name });
     resetResult();
     clearBaseline(cycleId);
     setSaveResult("");
-    setReviewType(null);
+    setReviewType(data.standard && !useCoverType ? (cycle?.id === cycleId ? cycle.assessment_type as AssessmentType : newType) : null);
     setReviewScale(null);
     setRegistered(data);
     setProposal(null);
     setDecisions(data.sheetDecisions);
     const adopted = data.sheetDecisions.find((d) => d.status === "adopted");
     const first = data.proposals.find((p) => p.sheet === adopted?.name) ?? data.proposals[0];
-    if (first) applyProposal(first);
+    if (first) {
+      applyProposal(first);
+      // 서버는 정기 회차만 표지 종류로 바꾼다. 비어 있는 다른 종류의 회차는 화면에서 고른 것으로 저장한다
+      if (data.standard && useCoverType && first.sourceAssessmentType && cycle?.id === cycleId && cycle.assessment_type !== DEFAULT_ASSESSMENT_TYPE) setReviewType(first.sourceAssessmentType);
+    }
     sendUsage(scope, "read_ok", { formKind: first ? formKindOf(first) : "unknown", rowCount: first?.rows.adopted.length, durationMs: Date.now() - started });
     setUploadProgress((lines) => [...lines, "시트와 열을 읽었습니다."]);
     setMessage({ tone: "ok", text: `「${file.name}」을 읽었습니다. 시트·영역·열이 맞는지 확인해 주세요.${data.reusedPreviousBinding ? " 이전 회차에 확정한 열 연결을 불러왔습니다." : ""}` });
@@ -772,7 +971,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     if (patch.status === "adopted" && registered) {
       const next = registered.proposals.find((p) => p.sheet === name);
       if (next) {
-        setReviewType(null);
+        if (!registered.standard) setReviewType(null);
         setReviewScale(null);
         applyProposal(next);
       }
@@ -792,6 +991,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
         ...(sameHeader ? { dataStartRow: dataStart, dataEndRow: dataEnd, columns, excludedRows: excludedText.trim() ? excludedText.split(",").map(Number) : [] } : {})
       });
       if (formKindOf(data.proposal) !== formKindOf(proposal) || !sameHeader) setReviewScale(null);
+      if (registered.standard) data.proposal.sourceAssessmentType = proposal.sourceAssessmentType;
       applyProposal(data.proposal);
     });
   }
@@ -802,11 +1002,8 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       const undecided = decisions.filter((d) => d.status === "unknown");
       if (undecided.length) throw new ApiError(400, "UNDECIDED", `시트 분류를 정해 주세요: ${undecided.map((d) => d.name).join(", ")}`);
       const type = reviewType ?? proposal.sourceAssessmentType ?? cycle?.assessment_type;
-      if (type && type !== cycle?.assessment_type) {
-        const updated = await call<{ cycle: Cycle }>("PATCH", `cycles/${cycleId}`, { ...scope, assessmentType: type });
-        setCycles((all) => all.map((item) => item.id === cycleId ? updated.cycle : item));
-      }
-      const data = await call<{ saved: number; idMatch: { withId: number; matched: number; unknownId: number; noId: number; duplicateId: number } }>("POST", "bindings", {
+      const useCoverType = registered.standard && reviewType === null;
+      const data = await call<{ saved: number; coverFailed?: boolean; idMatch: { withId: number; matched: number; unknownId: number; noId: number; duplicateId: number } }>("POST", "bindings", {
         ...scope,
         sourceFileId: registered.sourceFile.id,
         sheet: proposal.sheet,
@@ -816,6 +1013,8 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
         columns: columns.map((c) => ({ col: c.col, target: c.target })),
         excludedRows: proposal.rows.excluded.filter((row) => row.reason === "직접 제외한 행").map((row) => row.row),
         sheetDecisions: decisions,
+        // 종류는 행과 함께 보낸다. 먼저 바꾸면 저장이 거절돼도 회차 종류와 전 회차 연결이 바뀐 채 남는다
+        ...(useCoverType ? { useCoverType: true } : type && type !== cycle?.assessment_type ? { assessmentType: type } : {}),
         scaleChoice: reviewScale ?? (suggestion ? { kind: "builtin", id: suggestion.id } : { kind: "none" })
       });
       const m = data.idMatch;
@@ -823,6 +1022,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       setSaveResult(`평가표에 ${data.saved}행을 저장했습니다. 파일에 실린 ID ${m.withId}개 중 ${m.matched}개가 기존 위험요인과 맞았습니다(모르는 ID ${m.unknownId} · ID 없음 ${m.noId} · 중복 ${m.duplicateId}).`);
       await refreshAssessments();
       await openResults();
+      if (data.coverFailed) setMessage({ tone: "error", text: "위험은 저장했어요. 평가 종류, 담당자, 날짜는 옮기지 못했어요. 확인해서 적어 주세요." });
     });
   }
 
@@ -847,33 +1047,28 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
   }
 
   /** 처음 만들어요로 만든 회차 — 목록을 다시 읽고 그 회차를 연 뒤 점검 결과로 간다 */
-  async function openFirstTimeCycle(id: string, summary: string, next: "fix" | "results" | "finish" = "results") {
-    if (!scope) return;
-    const refreshCycleList = async () => setCycles((await call<{ cycles: Cycle[] }>("GET", "cycles", undefined, scope)).cycles);
+  async function openFirstTimeCycle(id: string, summary: string) {
+    if (!scope) throw new Error("사업장을 확인해 주세요.");
     if (startedWithCarry) {
-      setEntryChoice({});
-      setBusy("assessments");
-      try {
-        await refreshCycleList();
-        resetCycle(id);
-        await loadCycleRows(id, false);
-      } catch (error) {
-        // 완료 화면이 이 오류를 보이고 다시 누를 수 있게 남긴다.
-        resetCycle("");
-        throw error;
-      } finally {
-        setBusy("");
-      }
-    } else {
-      await refreshCycleList();
-      if (!await chooseCycle(id)) {
-        setEntryChoice("upload");
-        return;
-      }
+      try { clearCarry(sessionStorage); }
+      catch (error) { console.warn("Could not clear saved first-time carry", error); }
     }
-    setEntryChoice("upload");
-    setActiveStep(next);
-    setMessage({ tone: "ok", text: summary });
+    setBusy("assessments");
+    try {
+      const result = await call<{ cycles: Cycle[] }>("GET", "cycles", undefined, scope);
+      setCycles(result.cycles);
+      resetCycle(id);
+      if (!await loadCycleRows(id, false)) throw new Error("평가표를 다시 열어 주세요.");
+      setFirstTimeCycle(true);
+      setEntryChoice(null);
+      setActiveStep("fix");
+      setCreatedSummary(summary);
+    } catch (error) {
+      resetCycle("");
+      throw error;
+    } finally {
+      setBusy("");
+    }
   }
 
   /** 만료 기준은 요청을 보낸 시각(서명은 그 뒤에 발급되므로 앞당겨 잡는다)에서 30초를 더 뺀다 */
@@ -908,15 +1103,103 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
 
   /** 올린 서식이 없는 회차(처음 만들어요) — 기본 서식(xlsx)으로 내려받는다 */
   async function exportStandard() {
+    await run("standard-export", downloadStandard);
+  }
+
+  async function downloadStandard() {
     if (!scope || !cycleId) return;
-    await run("standard-export", async () => {
-      const requestedAt = Date.now();
-      const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
-      const data = await call<{ download: ExportDownload; artifact: { edition: string } }>("POST", "standard-exports", { ...scope, cycleId, siteName });
-      sendUsage(scope, "export", { rowCount: assessments.length, cycleId });
-      const startedDownload = openExport(setDownload, data.download, `기본 서식 · 위험 ${assessments.length}개 · ${data.artifact.edition}`, requestedAt);
-      if (startedDownload) setLastExcel(`기본 서식 · ${issueTime(new Date().toISOString())}`);
-    });
+    const requestedAt = Date.now();
+    const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
+    const data = await call<{ download: ExportDownload; artifact: { edition: string } }>("POST", "standard-exports", { ...scope, cycleId, siteName });
+    sendUsage(scope, "export", { rowCount: assessments.length, cycleId });
+    const startedDownload = openExport(setDownload, data.download, `기본 서식 · 위험 ${assessments.length}개 · ${data.artifact.edition}`, requestedAt);
+    if (startedDownload) setLastExcel(`기본 서식 · ${issueTime(new Date().toISOString())}`);
+  }
+
+  async function finishFirst(draft: boolean, reason?: string) {
+    if (!scope || !cycle || recordRequest.current || busy) return;
+    const record = async () => { await persistRecord(); };
+    recordRequest.current = true;
+    try {
+      await run("confirm", async () => {
+        if (draft) {
+          await record();
+          await downloadStandard();
+          return;
+        }
+        if (!confirmed) {
+          const { cycles } = await call<{ cycles: Cycle[] }>("GET", "cycles", undefined, scope);
+          const current = cycles.find(item => item.id === cycleId);
+          if (!current) throw new Error("평가표를 다시 열어 주세요.");
+          if (current.status === "confirmed") {
+            setCycles(cycles);
+            setDownload(null);
+            setMessage({ tone: "ok", text: "이미 확정된 평가표예요." });
+            return;
+          }
+          const latest = { conductedFrom: current.conducted_from ?? "", conductedTo: current.conducted_to ?? "", personInCharge: current.person_in_charge ?? "" };
+          const keys = ["conductedFrom", "conductedTo", "personInCharge"] as const;
+          if (keys.some(key => latest[key] !== recordStart[key])) {
+            const draft = { ...latest };
+            for (const key of keys) if (recordDraft[key] !== recordStart[key]) draft[key] = recordDraft[key];
+            setCycles(cycles);
+            setRecordDraft(draft);
+            setRecordStart(latest);
+            setMessage({ tone: "error", text: "다른 창에서 평가한 날이나 사람이 바뀌었어요. 확인하고 다시 눌러 주세요." });
+            return;
+          }
+          const fresh = await call<{ participation: ParticipationItem[] }>("GET", "records", undefined, { ...scope, cycleId });
+          setParticipation(fresh.participation);
+          setQuickJoined(false);
+          const joined = fresh.participation.some(item => item.participant_count > 0);
+          if (!joined) lastParticipation.current = { key: "" };
+          if (!hasParticipants && joined !== hasParticipation) {
+            setMessage({ tone: "error", text: "참여 기록이 바뀌었어요. 확인하고 다시 눌러 주세요." });
+            return;
+          }
+        }
+        let already = false;
+        await runFinishSteps({ confirmed, joined: false, skipJoin: !hasParticipants }, {
+          record, join: () => saveParticipation(true).catch(async error => {
+            if (error instanceof ApiError && error.code === "CONFIRMED") {
+              const { cycles } = await call<{ cycles: Cycle[] }>("GET", "cycles", undefined, scope);
+              setCycles(cycles);
+              setDownload(null);
+              already = true;
+            }
+            throw error;
+          }), download: downloadStandard,
+          confirm: async () => {
+            let confirmedCycle: Cycle;
+            try {
+              const result = await call<{ cycle: Cycle }>("POST", "confirm", { ...scope, cycleId,
+                measuresCompletedOn: completedOn, confirmedByName: confirmName, overrideReason: reason });
+              confirmedCycle = result.cycle;
+            } catch (error) {
+              if (error instanceof ApiError && error.status < 500) {
+                if (error.status === 422) await refreshLifecycle();
+                throw error;
+              }
+              const latest = await call<{ cycles: Cycle[] }>("GET", "cycles", undefined, scope);
+              const saved = latest.cycles.find(item => item.id === cycleId && item.status === "confirmed");
+              if (!saved) throw error;
+              confirmedCycle = saved;
+            }
+            setCycles(all => all.map(item => item.id === cycleId ? { ...item, ...confirmedCycle } : item));
+            setDownload(null);
+            // 저장한 참여 기록과 평가한 날이 점검 결과에도 보이게 한다. 앞선 시도에서 저장했을 수도 있어 늘 읽는다.
+            // 다시 읽지 못해도 확정과 받기는 이어 간다
+            try {
+              acceptQuality(cycleId, await call<Quality>("GET", "quality", undefined, { ...scope, cycleId }));
+            } catch { /* 다시 열면 맞게 나온다 */ }
+          }
+        }).catch(error => {
+          if (!already) throw error;
+          setMessage({ tone: "ok", text: "이미 확정된 평가표예요." });
+        });
+      });
+    } finally { recordRequest.current = false; }
+
   }
 
   async function exportWorkbook() {
@@ -945,7 +1228,11 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       const label = kind === "pre" ? "회의 전 검토안" : kind === "final" ? "회의 후 확정본" : "회의 결과 전파본";
       if (openExport(setMeetingDownload, data.download, label, requestedAt)) {
         remember(kind, { id: data.artifact.id, issuedAt: data.artifact.issued_at ?? new Date().toISOString(), fileName: data.download.fileName, date: kstToday() });
-        if (kind !== "broadcast" && !partDraft.note) setPartDraft(draft => ({ ...draft, note: data.download.fileName }));
+        if (kind !== "broadcast" && !partDraft.note) {
+          // 파일 이름은 우리가 넣은 값이라 적다 만 것으로 치지 않는다
+          setPartDraft(draft => draft.note ? draft : { ...draft, note: data.download.fileName });
+          setJoinStart(start => ({ ...start, note: data.download.fileName }));
+        }
       }
     });
   }
@@ -957,6 +1244,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       const requestedAt = Date.now();
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
       const data = await call<{ artifact: TbmCard; shownRisks: CardRisk[]; shownAssessmentIds: string[]; download: ExportDownload; slides: unknown[]; overflowEstimates: unknown[] }>("POST", "tbm-exports", { ...scope, cycleId, workDate: tbmDate, siteName });
+      setMaterialStart(old => ({ ...old, tbmDate }));
       setTbmCards((cards) => [data.artifact, ...cards.filter((card) => card.id !== data.artifact.id)]);
       if (openExport(setMeetingDownload, data.download, "작업 전 점검 자료", requestedAt)) {
         remember("tbm", { id: data.artifact.id, fileName: data.download.fileName, date: tbmDate, shownAssessmentIds: data.shownAssessmentIds ?? [], shownRisks: data.shownRisks });
@@ -972,6 +1260,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       const siteName = orgs?.flatMap((o) => o.sites).find((s) => s.id === scope.siteId)?.name ?? "";
       const data = await call<{ artifact: { id: string; issued_at?: string }; download: ExportDownload; slides: unknown[]; omitted: string[]; overflowEstimates: unknown[] }>("POST", "education-exports", { ...scope, cycleId, educationDate: educationDate, course: eduCourse, siteName });
       if (openExport(setMeetingDownload, data.download, "교육 교안", requestedAt)) {
+        setMaterialStart(old => ({ ...old, educationDate, eduCourse }));
         remember("education", { id: data.artifact.id, issuedAt: data.artifact.issued_at ?? new Date().toISOString(), fileName: data.download.fileName, date: educationDate, course: eduCourse });
       }
     });
@@ -979,13 +1268,12 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
 
   if (needsLogin) {
     const loginHref = "/login?next=/tools/risk-ledger";
-    const steps = riskWorkflowSteps({ hasSource: false, hasRows: false, remaining: null, confirmed: false, downloadReady: false });
     return <>
       {guestOpen && <div data-guest-flow className={styles.wrap}>
+        <FirstTimeMenu current="start" />
         <RiskFirstTimeFlow guest industries={industries} busy={false} onExit={() => setGuestOpen(false)} />
       </div>}
       <div hidden={guestOpen} className={guestOpen ? undefined : `${styles.wrap} ${styles.workflow}`}>
-        <RiskWorkflowMenu current="start" steps={steps} />
         <div id="risk-step-start" className={styles.wrap}>
           <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
           <div className={styles.choiceCards}>
@@ -1021,24 +1309,27 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     </div> : <p className={styles.notice}>불러오는 중입니다.</p>;
   }
   if (!scope) {
-    let carryWaiting = false;
-    try { carryWaiting = hasCarry(sessionStorage); } catch (error) { console.warn("Cannot check carry", error); }
+    const carryWaiting = startedWithCarry;
     return <form className={`${styles.wrap} ${styles.block} ${styles.setup}`} onSubmit={event => {
       event.preventDefault();
       if (busy) return;
       const fields = new FormData(event.currentTarget);
+      const siteName = String(fields.get("siteName") ?? "").trim();
+      const companyName = String(fields.get("companyName") ?? siteName).trim();
       void run("setup", async () => {
         try {
-          const data = await call<LedgerContext>("POST", "context", {
-            companyName: fields.get("companyName"), siteName: fields.get("siteName")
-          });
+          if (!companyName || !siteName) throw new Error("이름을 입력해 주세요.");
+          if (carryWaiting) updateCarry({ attempted: true, confirmSite: true });
+          const data = await call<LedgerContext>("POST", "context", { companyName, siteName });
+          if (carryWaiting) updateCarry({ confirmSite: false });
           openContext(data);
           const saved = data.organizations.find(org => org.sites.length);
-          if (saved && (orgs.length || saved.name !== fields.get("companyName"))) {
+          if (saved && (orgs.length || saved.name !== companyName)) {
             setSetupNotice(`${saved.name} · ${saved.sites[0].name}`);
           }
         } catch (error) {
           if (error instanceof ApiError && error.code === "WORKSPACE_CHANGED") {
+            if (startedWithCarry) setEntryChoice({ ...entry, attempted: true, pendingSite: true });
             const saved = await call<LedgerContext>("GET", "context");
             const existing = saved.organizations.find(org => org.sites.length);
             openContext(saved);
@@ -1052,16 +1343,43 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       });
     }}>
       <h2 className={styles.startQuestion}>내 사업장 만들기</h2>
+      {setupNotice && <p role="status">{setupNotice}</p>}
       {carryWaiting && <p className={styles.notice} role="status">고른 내용은 10분 동안 이 창에 보관돼요. 사업장을 만들면 이어서 열려요.</p>}
-      <label className={styles.field}>회사 이름
-        <input key={orgs[0]?.id ?? "new"} name="companyName" defaultValue={orgs[0]?.name || "우리 회사"} readOnly={Boolean(orgs.length)} maxLength={100} required />
+      <label className={styles.field}>사업장(가게) 이름
+        <input name="siteName" maxLength={60} required />
       </label>
-      <label className={styles.field}>사업장 이름
-        <input name="siteName" defaultValue="본사" maxLength={60} required />
-      </label>
+      {!orgs.length && <button type="button" className={styles.quiet} aria-expanded={separateCompany}
+        onClick={() => setSeparateCompany(value => !value)}>본사와 사업장 이름이 달라요</button>}
+      {orgs.length > 0 ? <>
+        <p>회사 이름 {orgs[0].name}</p>
+        <input type="hidden" name="companyName" value={orgs[0].name} readOnly />
+      </> : separateCompany && <label className={styles.field}>회사 이름
+        <input name="companyName" maxLength={100} required />
+      </label>}
       {message && <p role="alert">{message.text}</p>}
-      <button type="submit" disabled={Boolean(busy)}>{busy ? "만드는 중이에요" : "시작하기"}</button>
+      <button type="submit" disabled={Boolean(busy)}>{busy ? "만드는 중이에요" : carryWaiting ? "저장하고 계속" : "시작하기"}</button>
     </form>;
+  }
+
+  // A remembered site is not consent to save guest answers there.
+  if (startedWithCarry && entry.pendingSite) {
+    return <div className={styles.wrap} data-testid="risk-ledger">
+      {entry.attempted && <>
+        <p>이미 만든 사업장이 있어요. {orgs.flatMap(org => org.sites).find(site => site.id === scope.siteId)?.name}</p>
+        <button type="button" disabled={Boolean(busy)} onClick={() => setEntryChoice({ ...entry, pendingSite: false })}>여기에 만들기</button>
+      </>}
+      <RiskSiteBar organizations={orgs} scope={scope} userId={userId} chooseDestination locked={Boolean(busy)}
+        onBusy={pending => setBusy(pending ? "workspaces" : "")}
+        onSelect={site => {
+          setOrgs(site.organizations);
+          // 목록을 못 받아도 앞 사업장의 평가표가 남지 않게 한다
+          setCycles([]);
+          setSetupNotice("");
+          setScope(site.scope);
+          setEntryChoice({ ...entry, pendingSite: false });
+        }} />
+      <button type="button" disabled={Boolean(busy)} onClick={discardCarry}>처음 화면으로</button>
+    </div>;
   }
 
   const rows = proposal?.rows;
@@ -1076,6 +1394,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     return placeOf(f as Parameters<typeof placeOf>[0], bindings, anchorSheet);
   };
   const cards = quality ? buildResultCards({ findings: quality.findings, placeFor: (f) => findingPlace(f as Finding), orderOf }) : [];
+  const referenceCount = registered?.standard ? decisions.filter(d => d.status === "excluded").length : 0;
   const pendingSource = Boolean(registered && !saveResult);
   const hasRows = !pendingSource && assessments.length > 0;
   const hasResult = hasRows && quality !== null;
@@ -1087,24 +1406,44 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     downloadReady: download !== null,
   });
 
-  const pickingFirstTime = Boolean((industries || startedWithCarry) && entryChoice === "new" && activeStep === "start");
+  // 단계를 옮기면 이 양식들은 사라진다
+  const finishBlock = !firstTimeCycle || confirmed ? "" : bulkDirty === "failed" ? "저장하지 못한 줄이 있어요. 다시 넣거나 「이 줄은 그대로 두기」를 눌러 주세요." : bulkDirty ? "한꺼번에 바꾸던 내용이 남아 있어요. 저장하거나 「한꺼번에 바꾸기」를 눌러 닫아 주세요."
+    : dirtyForms.includes("risk") ? "적다 만 위험이 있어요. 「더하기」를 누르거나 지워 주세요."
+    : actionDraft.measure || actionDraft.owner || actionDraft.dueOn ? "적다 만 조치가 있어요. 「조치 추가」를 누르거나 지워 주세요."
+    : dirtyForms.some(name => name === "scale" || name === "criteria" || cycleScales.some(scale => scale.id === name)) ? "바꾸던 위험성 기준이 있어요. 저장하거나 되돌려 주세요." : "";
+  function goToStep(next: RiskWorkflowStep) {
+    if (next === "finish" && dirtyRows.length) {
+      setMessage({ tone: "error", text: `저장 안 한 줄 ${dirtyRows.length}개가 있어요. 먼저 저장해 주세요.` });
+      setFocusRisk({ id: dirtyRows[0] });
+      return;
+    }
+    // 누른 단추 바로 위에 알린다. 화면 위쪽에 띄우면 아래에서 누른 사람은 못 본다
+    if (next === "finish" && finishBlock) return setShowFinishBlock(true);
+    setShowFinishBlock(false);
+    setActiveStep(next);
+  }
+  const pickingFirstTime = entryChoice === "new" && activeStep === "start";
   const organization = orgs?.find(o => o.id === scope.organizationId);
   const siteName = organization?.sites.find(s => s.id === scope.siteId)?.name.trim();
   const sharedSiteName = siteName && orgs?.some(o => o.sites.some(s =>
     (o.id !== scope.organizationId || s.id !== scope.siteId) && s.name.trim() === siteName));
   const organizationName = organization?.name.trim();
   const saveSiteName = sharedSiteName && organizationName ? `${organizationName} · ${siteName}` : siteName;
-  const firstTimeFlow = entryChoice === "new" ? <RiskFirstTimeFlow industries={industries} key={`${scope.organizationId}:${scope.siteId}`} scope={scope} resume={resume} siteName={saveSiteName}
+  const firstTimeFlow = entryChoice === "new" ? <RiskFirstTimeFlow industries={industries} key={`${scope.organizationId}:${scope.siteId}`} memberName={memberName.current} scope={scope} resume={resume} siteName={saveSiteName}
+    onStateChange={setFlowState}
+    autoSaveId={startedWithCarry && !entry.attempted ? entry.requestId : undefined}
     canAnalyzePhotos={canAnalyzePhotos} readAccessToken={readPhotoAccessToken}
     onPhotoView={rowCount => sendUsage(scope, "photo_suggest_view", { rowCount })}
     onPhotoAdd={cycleId => sendUsage(scope, "photo_suggest_add", { cycleId, rowCount: 1 })}
-    api={(method, path, body, requestId) => call(method, path, requestId ? Object.assign({}, body, { requestId }) : body)} busy={Boolean(busy)} onCreated={openFirstTimeCycle} onExit={() => setEntryChoice(null)} /> : null;
+    api={(method, path, body, requestId) => call(method, path, requestId ? Object.assign({}, body, { requestId }) : body,
+      method === "GET" ? scope : undefined)}
+    busy={Boolean(busy)} onCreated={openFirstTimeCycle} onExit={startedWithCarry ? discardCarry : () => setEntryChoice(null)} /> : null;
 
   const useSource = bindings.length > 0 && format === "source";
   const educated = sharing.filter(item => item.method === "safety_education");
   const isJournal = (item: SharingItem) => item.method === "periodic_meeting" && item.method_detail === TBM_LOG_LABEL;
   const shared = sharing.filter(item => isResultSharingMethod(item) || (item.method !== "safety_education" && !isJournal(item)));
-  const done = [participation.length > 0, shared.some(item => item.timing === "after"), educated.length > 0];
+  const done = [firstTimeCycle ? hasParticipation : participation.length > 0, shared.some(item => item.timing === "after"), educated.length > 0];
   const retention = quality?.retention ?? [];
   const required = quality?.summary.required ?? 0;
   const pendingRows = new Set(quality?.findings.filter(item => item.level === "required" && item.target.kind !== "cycle")
@@ -1172,13 +1511,35 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
     return records.map(item => <p key={item.id}>{kstDate(item.shared_at)} · {labelOf(SHARING_METHODS, item.method)} · {labelOf(SHARING_TIMINGS, item.timing)} · {item.audience} {item.audience_count != null && item.audience_count + "명"} {item.method_detail} {item.note} {item.for_new_or_changed_workers && "새로 오거나 작업이 바뀐 사람에게 공유했어요"} {evidenceText(item)} {item.method !== "safety_education" && !isJournal(item) && deleteControl(`sharing/${item.id}`)}</p>);
   }
 
+  // 긴 열 목록 아래에서 누른 저장이 실패하면 화면 맨 위가 아니라 단추 아래에 알린다
+  const scalesInUse = cycleScales.filter(scale => assessments.some(row => row.scaleId === scale.id));
+  const saveError = message?.atSave && activeStep === "review" ? message.text : "";
+
+  const siteLocked = Boolean(busy) || pendingSource || (activeStep === "finish" && useSource && !exportReview && !previewError)
+      || (entryChoice === "new" && flowState !== "saved")
+      || tbmDate !== materialStart.tbmDate || educationDate !== materialStart.educationDate || eduCourse !== materialStart.eduCourse
+      || dirtyForms.some(name => !confirmed || name === "broadcast" || name === "education" || name === "tbm") || !!newLabel || newType !== DEFAULT_ASSESSMENT_TYPE || joinDirty || Object.values(eventDraft).some(Boolean)
+      || (!confirmed && (dirtyRows.length > 0 || !!bulkDirty || recordDirty || confirmationDirty || reasonDirty
+        || !!overrideReason || Object.values(actionDraft).some(Boolean) || JSON.stringify(decisionDraft) !== JSON.stringify(emptyDecision)));
+
   return (
     <div className={styles.wrap} data-testid="risk-ledger" onClickCapture={() => clock.current.click()}>
-      {activeStep === "start" && !pickingFirstTime && setupNotice && <p role="status">{setupNotice}</p>}
-      {message ? <p className={message.tone === "error" ? styles.error : styles.ok} role="status">{message.text}</p> : null}
+      <RiskSiteBar organizations={orgs} scope={scope} userId={userId}
+        locked={siteLocked}
+        onBusy={pending => setBusy(pending ? "workspaces" : "")}
+        onSelect={site => select({ ...site, userId, memberName: memberName.current, canAnalyzePhotos })}
+        onRename={updated => { setOrgs(updated); setMessage({ tone: "ok", text: "이름을 바꿨어요. 이미 받은 엑셀에는 전 이름이 그대로 있어요." }); }} />
+      {pendingSource && !busy && <button type="button" onClick={() => { resetCycle(""); setEntryChoice(null); }}>처음 화면으로</button>}
+      {firstTimeCycle && activeStep !== "start" && cycles.length > 1 && !pendingSource && <button type="button" className={styles.link} disabled={siteLocked}
+        onClick={() => { resetCycle(""); setEntryChoice(null); requestAnimationFrame(() => cycleSelect.current?.focus()); }}>다른 평가표 열기</button>}
+      {activeStep === "start" && setupNotice && <p role="status" style={{ overflowWrap: "anywhere" }}>{setupNotice}</p>}
+      {message && !saveError ? <p ref={message.tone === "error" && firstTimeCycle ? showInView : undefined} style={{ scrollMarginBlock: 16 }}
+        className={message.tone === "error" ? styles.error : styles.ok} role="status">{message.text}</p> : null}
       {busy ? <p className={styles.notice}>{activeStep === "finish" ? "처리하고 있어요…" : "처리 중입니다…"}</p> : null}
       <div className={pickingFirstTime ? undefined : styles.workflow}>
-        {!pickingFirstTime && <RiskWorkflowMenu current={activeStep} steps={activeStep === "finish" ? finishSteps : steps} onStep={setActiveStep} busy={Boolean(busy)} />}
+        {pickingFirstTime || firstTimeCycle
+          ? <FirstTimeMenu current={activeStep} busy={Boolean(busy)} onStep={pickingFirstTime ? undefined : goToStep} />
+          : (entryChoice === "upload" || activeStep !== "start" || hasRows) && <RiskWorkflowMenu current={activeStep} steps={activeStep === "finish" ? finishSteps : steps} onStep={setActiveStep} busy={Boolean(busy)} />}
         <div>
           <div id="risk-step-start" hidden={activeStep !== "start"}>
             {pickingFirstTime ? firstTimeFlow : <section className={styles.block} data-testid="risk-start">
@@ -1202,19 +1563,6 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                   }
                 }}>저장한 평가표 열기</summary>
                 <div className={styles.bar}>
-                  <label className={styles.field}>
-                    <span>사업장</span>
-                    <select disabled={Boolean(busy)} value={scope.siteId} onChange={(e) => {
-                      const org = orgs.find((o) => o.sites.some((s) => s.id === e.target.value));
-                      if (org) {
-                        resetCycle("");
-                        setCycles([]);
-                        setScope({ organizationId: org.id, siteId: e.target.value });
-                      }
-                    }}>
-                      {orgs.flatMap((o) => o.sites.map((s) => <option key={s.id} value={s.id}>{o.name} · {s.name}</option>))}
-                    </select>
-                  </label>
                   <label className={styles.field}>
                     <span>회차</span>
                     <select ref={cycleSelect} disabled={Boolean(busy)} value={cycleId} onChange={(e) => void chooseCycle(e.target.value)} data-testid="cycle-select">
@@ -1255,7 +1603,8 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
             {pendingSource && registered && proposal && rows ? (
               <section className={styles.block}>
                 <h3>시트·영역·열 확인</h3>
-                <table className={styles.table}>
+                <Fold when={referenceCount > 0 && referenceCount === decisions.length - 1 && decisions.some(d => d.status === "adopted")} title={`참고 시트 ${referenceCount}개는 평가표가 아니라 뺐어요`}>
+                <table className={styles.table + " " + styles.sheetChoices}>
                   <thead><tr><th>시트</th><th>분류</th><th>제외 사유</th></tr></thead>
                   <tbody>
                     {decisions.map((d) => (
@@ -1273,6 +1622,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                     ))}
                   </tbody>
                 </table>
+                </Fold>
 
                 <div className={styles.bar}>
                   <label className={styles.field}><span>머리행(쉼표)</span><input value={headerRowsText} onChange={(e) => setHeaderRowsText(e.target.value)} /></label>
@@ -1286,7 +1636,8 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                 </p>
                 <p>실제 위험 문장 열 · {hazardColumn ? `${hazardColumn.col}열 · ${hazardColumn.header}` : "지정 필요"}</p>
                 <p>자료 영역 밖·직접 제외한 행 · {[...rows.outside, ...rows.excluded].map((item) => `${item.row}행(${item.reason})`).join(", ") || "없음"}</p>
-                <p>원본 판정 기준 · {proposal.sourceCriteria.map((entry) => `${entry.row}행 ${entry.text}`).join(" / ") || "판독되지 않음 — 적용할 척도를 확인해 주세요."}</p>
+                <p>원본 판정 기준 · {proposal.sourceCriteria.map((entry) => `${entry.row}행 ${entry.text}`).join(" / ") || (decisions.some((d) => d.name === V0_SHEET_NAMES[1])
+                  ? `「${V0_SHEET_NAMES[1]}」 시트에 따로 있어요. 아래 「적용할 판정 기준」이 그 시트와 같은지 확인해 주세요.` : "판독되지 않음 — 적용할 척도를 확인해 주세요.")}</p>
                 <label className={styles.field}><span>이번 회차 평가 종류</span>
                   <select value={reviewType ?? proposal.sourceAssessmentType ?? cycle?.assessment_type ?? DEFAULT_ASSESSMENT_TYPE} onChange={(e) => setReviewType(e.target.value as AssessmentType)}>
                     {ASSESSMENT_TYPES.map((type) => <option key={type} value={type}>{ASSESSMENT_TYPE_LABEL[type]}</option>)}
@@ -1297,7 +1648,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                 <RiskReadingChecks items={readingChecks({ sheet: proposal.sheet, columns: columns.filter((c) => proposal.binding.columns.find((p) => p.col === c.col)?.target === c.target), unresolved: rows.unresolved, reusedPrevious: registered.reusedPreviousBinding })} />
 
                 <div className={styles.scroll}>
-                  <table className={styles.table}>
+                  <table className={`${styles.table} ${styles.columnTable}`}>
                     <thead><tr><th>열</th><th>서식 머리글</th><th>앞 자료</th><th>평가표 칸(후보 → 사람 확정)</th></tr></thead>
                     <tbody>
                       {columns.map((c, i) => (
@@ -1323,16 +1674,17 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
               </section>
             ) : null}
 
+            {saveError && <p ref={showInView} style={{ scrollMarginBlock: 16 }} className={styles.error} role="status">{saveError}</p>}
             {saveResult ? <p className={styles.ok} role="status">{saveResult}</p> : null}
             {hasRows ? (
               <section className={styles.block}>
                 <h3>평가표({assessments.length}행)</h3>
-                {cycleScales.filter((scale) => assessments.some((row) => row.scaleId === scale.id)).map((scale) =>
-                  <CycleCriteriaInput key={`${scale.id}:${JSON.stringify(scale.acceptableBoundary)}`} scale={scale}
+                {scalesInUse.map((scale) =>
+                  <CycleCriteriaInput onDirty={markForm("review:" + scale.id)} key={`${scale.id}:${JSON.stringify(scale.acceptableBoundary)}`} scale={scale}
                     disabled={Boolean(busy)} readOnly={cycle?.status === "confirmed"} onSave={(boundary) => void saveCriteria(scale, boundary)} />)}
                 {!assessments.some((row) => row.scaleId) && <>
                   <p>이 회차에 적용한 척도가 없습니다.</p>
-                  {cycle?.status === "draft" && <CycleScalePicker key={cycleId} options={scaleOptions} disabled={Boolean(busy)} onApply={applyCycleScale} />}
+                  {cycle?.status === "draft" && <CycleScalePicker onDirty={markForm("review-scale")} key={cycleId} options={scaleOptions} disabled={Boolean(busy)} onApply={applyCycleScale} />}
                 </>}
                 <p>평가 종류 · {ASSESSMENT_TYPE_LABEL[cycle?.assessment_type as AssessmentType] ?? "미확인"}</p>
                 {bindings.map((binding) => <div key={binding.sheet}>
@@ -1385,9 +1737,33 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
               <button type="button" onClick={() => setActiveStep("finish")} disabled={Boolean(busy)}>확정·내려받기로</button>
             </div>
           </div>
-          <div id="risk-step-fix" hidden={activeStep !== "fix"} key={draftVersion}>
-            <h2 className={styles.stepTitle} tabIndex={-1} ref={activeStep === "fix" ? stepHeading : undefined}>고치기</h2>
-            {hasResult ? (
+          <div id="risk-step-fix" hidden={activeStep !== "fix"} key={draftVersion} className={firstTimeCycle ? styles.onePath : undefined}>
+            <h2 className={styles.stepTitle} tabIndex={-1} ref={activeStep === "fix" ? stepHeading : undefined}>{firstTimeCycle ? "정하기" : "고치기"}</h2>
+            {firstTimeCycle && quality && cycle && <>
+              <p role="status">{createdSummary || `위험 ${assessments.length}개`}</p>
+              <Review dirtyRows={dirtyRows} setDirtyRows={setDirtyRows} setBulkDirty={setBulkDirty} key={cycleId} rows={assessments} quality={quality} scales={cycleScales} confirmed={confirmed}
+                busy={Boolean(busy)} focus={focusRisk} scope={scope} cycleId={cycleId} summary={assignmentSummary}
+                save={async (row, save) => Boolean(await saveRisk(row, save))}
+                update={row => {
+                  setDownload(null);
+                  setAssessments(all => all.map(a => a.id === row.id ? { ...a, ...row } : a));
+                }}
+                refresh={async () => acceptQuality(cycleId, await call<Quality>("GET", "quality", undefined, { ...scope, cycleId }))}
+                lock={active => setBusy(active ? "bulk" : "")} />
+              <details><summary>위험성 기준 바꾸기</summary>
+                {dirtyRows.length > 0 && <p role="alert">저장 안 한 줄을 먼저 저장해 주세요.</p>}
+                <fieldset disabled={dirtyRows.length > 0 || Boolean(busy)}>
+                {(scalesInUse.length ? scalesInUse : cycleScales).map(scale => <CycleCriteriaInput key={JSON.stringify([scale.id,scale.acceptableBoundary])} onDirty={markForm(scale.id ?? "criteria")} scale={scale} disabled={Boolean(busy)}
+                  readOnly={confirmed} onSave={boundary => void saveCriteria(scale, boundary)} />)}
+                {!confirmed && <CycleScalePicker onDirty={markForm("scale")} testId="cycle-scale" options={scaleOptions} disabled={Boolean(busy)} onApply={applyCycleScale} />}
+                </fieldset>
+              </details>
+              <details><summary>남은 것 자세히 보기</summary>
+                {quality.findings.map((finding, i) => <p key={i}>{finishFindingText(finding.message)}</p>)}
+                <button type="button" disabled={Boolean(busy)} onClick={() => void run("quality", () => refreshLifecycle())}>다시 불러오기</button>
+              </details>
+            </>}
+            {hasResult && !firstTimeCycle ? (
               <details className={styles.examples}>
                 <summary>회차 설정</summary>
                 <div className={styles.bar}>
@@ -1407,6 +1783,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
             ) : null}
             {cycle ? (
               <section className={styles.block}>
+                {!firstTimeCycle && <>
                 <h3>평가표({assessments.length}행)</h3>
                 {!confirmed ? (
                   <p className={styles.notice} data-testid="fix-guide">
@@ -1428,7 +1805,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                       </button>
                       <div className={styles.cardAcceptance}>
                         <span>허용 여부</span>
-                        <AcceptanceInput key={JSON.stringify([a.acceptable, a.fields.acceptanceCondition])}
+                        <AcceptanceInput onDirty={markForm("condition:" + a.id)} key={JSON.stringify([a.acceptable, a.fields.acceptanceCondition])}
                           label={`${rowLabel(a.anchorRow, i + 1)} 허용 여부`} value={a.acceptable} condition={a.fields.acceptanceCondition ?? ""}
                           readOnly={confirmed} disabled={Boolean(busy)}
                           onSave={(value, condition) => void setAcceptable(a, value, condition)} />
@@ -1449,7 +1826,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                           <td className={styles.preLine}>{a.fields.controlMeasure}</td>
                           <td>{cellText(a.scale.riskLevel)}</td>
                           <td>
-                            <AcceptanceInput key={JSON.stringify([a.acceptable, a.fields.acceptanceCondition])}
+                            <AcceptanceInput onDirty={markForm("table-condition:" + a.id)} key={JSON.stringify([a.acceptable, a.fields.acceptanceCondition])}
                               label={`${rowLabel(a.anchorRow, i + 1)} 허용 여부`} value={a.acceptable} condition={a.fields.acceptanceCondition ?? ""}
                               readOnly={cycle.status === "confirmed"} disabled={Boolean(busy)}
                               onSave={(value, condition) => void setAcceptable(a, value, condition)} />
@@ -1472,7 +1849,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                       {assessments.some((a) => !a.scaleId) ? ` · 척도 없는 행 ${assessments.filter((a) => !a.scaleId).length}` : ""}
                     </p>
                     {cycle.status !== "confirmed" ? (
-                      <CycleScalePicker testId="cycle-scale" options={scaleOptions} disabled={Boolean(busy)} onApply={applyCycleScale} />
+                      <CycleScalePicker onDirty={markForm("scale")} testId="cycle-scale" options={scaleOptions} disabled={Boolean(busy)} onApply={applyCycleScale} />
                     ) : null}
                     {cycle.status !== "confirmed"
                       ? assessments.map((a, i) => (
@@ -1480,10 +1857,11 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                           <RowRiskEditor
                             key={`${a.scaleId}:${JSON.stringify(a.scale)}:${JSON.stringify(a.ops ?? {})}:${JSON.stringify({ ...a.fields, acceptanceCondition: undefined })}`}
                             row={a}
+                            onDirty={dirty => setDirtyRows(ids => dirty === ids.includes(a.id) ? ids : dirty ? [...ids, a.id] : ids.filter(id => id !== a.id))}
                             order={i + 1}
                             scale={cycleScales.find((s) => s.id === a.scaleId) ?? null}
                             disabled={Boolean(busy)}
-                            onSave={(save) => saveRisk(a, save)}
+                            onSave={async save => { await saveRisk(a, save); }}
                           />
                           </div>
                         ))
@@ -1501,6 +1879,8 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                     </div>
                   </fieldset>
                 ) : null}
+                </>}
+                <Fold when={firstTimeCycle} title="회의에서 정한 것 적기">
                 {assessments.length > 0 ? (
                   <fieldset className={styles.fieldset} data-testid="risk-decision">
                     <legend>회의 결정(상태·확인자·근거 — 허용 여부는 위 표에서 행마다)</legend>
@@ -1541,33 +1921,44 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                     ) : null}
                   </fieldset>
                 ) : null}
+                </Fold>
               </section>
             ) : null}
-            {cycle ? <RiskHazardSuggestPanel fetchSuggestions={async (query) => {
-              const result = await call<HazardSuggestResult>("GET", "hazard-suggestions", undefined, query);
-              sendUsage(scope, "suggest_view", { rowCount: result.items.length });
-              return result;
-            }} disabled={Boolean(busy)} /> : null}
-            {canAnalyzePhotos ? <RiskPhotoHazardPanel key={`${cycleId}:${confirmed}`} disabled={!cycle || confirmed || Boolean(busy)}
-              readAccessToken={readPhotoAccessToken}
-              onView={(rowCount) => sendUsage(scope, "photo_suggest_view", { cycleId, rowCount })}
-              onAdd={async (hazard) => {
-                if (!cycle || confirmed || busy) return false;
-                const saved = await run("photo-add", async () => {
-                  const { assessment } = await call<{ assessment: Assessment }>("POST", "assessments", { ...scope, cycleId, fields: { hazard, identificationMethod: "사진 분석 후보" } });
-                  setAssessments((all) => [...all, assessment]);
-                  rowCount.current += 1;
-                  setDownload(null);
-                  sendUsage(scope, "photo_suggest_add", { cycleId, rowCount: 1 });
-                  return true;
-                });
-                if (saved) {
-                  await run("photo-refresh", () => refreshLifecycle());
+            {(!firstTimeCycle || !confirmed) && <Fold when={firstTimeCycle} title="위험 더하기">
+              {firstTimeCycle && <form key={cycleId} className={styles.bar}
+                onChange={event => markForm("risk")([...new FormData(event.currentTarget).values()].some(Boolean))}
+                onReset={() => markForm("risk")(false)} onSubmit={async event => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const data = new FormData(form);
+                const process = String(data.get("process")).trim();
+                const hazard = String(data.get("hazard")).trim();
+                const measure = String(data.get("measure")).trim();
+                if (!process || !hazard || !measure) {
+                  setMessage({ tone: "error", text: "일, 위험, 대책을 모두 적어 주세요." });
+                  return;
                 }
-                return saved === true;
-              }}
-            /> : <p className={styles.notice}>사진 분석은 현재 초대 회원만 쓸 수 있어요.</p>}
-
+                if (await addRisk(hazard, measure, process)) form.reset();
+              }}>
+                <label className={styles.field} style={{ flexBasis: "100%" }}>일<input name="process" style={{ width: "100%" }} list="risk-work-names" placeholder="고르거나 새 일 이름을 적어 주세요" required disabled={Boolean(busy)} /></label>
+                <datalist id="risk-work-names">
+                  {[...new Set(assessments.map(({ fields }) => fields.task?.trim() || fields.process?.trim()).filter(Boolean))]
+                    .map(name => <option key={name} value={name} />)}
+                </datalist>
+                <label className={styles.field}>위험<textarea name="hazard" required disabled={Boolean(busy)} /></label>
+                <label className={styles.field}>대책<textarea name="measure" required disabled={Boolean(busy)} /></label>
+                <button type="submit" disabled={Boolean(busy)}>더하기</button>
+                <button type="reset" disabled={Boolean(busy)}>지우기</button>
+              </form>}
+              <Fold when={firstTimeCycle && Boolean(canAnalyzePhotos)} title="사진으로 위험 더하기">
+                {canAnalyzePhotos ? <RiskPhotoHazardPanel onDirty={markForm("photo")} key={`${cycleId}:${confirmed}`} disabled={!cycle || confirmed || Boolean(busy)}
+                  readAccessToken={readPhotoAccessToken}
+                  onView={(rowCount) => sendUsage(scope, "photo_suggest_view", { cycleId, rowCount })}
+                  onAdd={addRisk}
+                /> : firstTimeCycle ? null : <p className={styles.notice}>사진 분석은 현재 초대 회원만 쓸 수 있어요.</p>}
+              </Fold>
+            </Fold>}
+            <Fold when={firstTimeCycle} title="조치 진행 적기">
             {cycle && assessments.length > 0 ? (
               <section className={styles.block} data-testid="risk-actions">
                 <h2>조치({actions.length}건)</h2>
@@ -1610,17 +2001,22 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                 ) : null}
               </section>
             ) : null}
-
+            </Fold>
+            {firstTimeCycle ? <div className={styles.stickyActions}>
+              {showFinishBlock && finishBlock && <p role="alert" className={styles.error}>{finishBlock}</p>}
+              <button id="first-review-finish" type="button" onClick={() => goToStep("finish")} disabled={Boolean(busy)}>확인하고 받기</button>
+            </div> : <>
             <button type="button" onClick={() => void run("quality", openResults)} disabled={Boolean(busy)}>수정 후 다시 점검</button>
-            <button type="button" onClick={() => setActiveStep("finish")} disabled={Boolean(busy)}>확정·내려받기로</button>
+              <button type="button" onClick={() => setActiveStep("finish")} disabled={Boolean(busy)}>확정·내려받기로</button>
+            </>}
           </div>
           <div id="risk-step-finish" hidden={activeStep !== "finish"}>
-            {cycle && <section key={cycle.id} className={styles.finish}>
+            {cycle && <section key={cycle.id} className={firstTimeCycle ? styles.finish + " " + styles.onePath : styles.finish}>
               <header className={styles.finishHead}>
                 <div><p>{siteName} · {cycle.cycle_label}</p>
                   <h2 tabIndex={-1} ref={activeStep === "finish" ? stepHeading : undefined}>평가표가 준비됐어요</h2>
                 </div>
-                <div className={styles.bar}>
+                {!firstTimeCycle && <div className={styles.bar}>
                   {bindings.length > 0 && <label className={styles.field}>엑셀 서식<select value={format} disabled={Boolean(busy)} onChange={e => {
                     setFormat(e.target.value === "standard" ? "standard" : "source");
                     setDownload(null);
@@ -1635,11 +2031,32 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                   {download && renderRetry(download, "엑셀 다시 받기", setDownload)}
                   {(!hasRows || (useSource && !exportReview)) && <p id="excel-hint">{!hasRows ? "평가 행을 먼저 추가해 주세요." : "원본과 바뀐 칸을 먼저 확인해요."}</p>}
                   {lastExcel && <p>마지막으로 받은 파일 · {lastExcel} (한국 시각)</p>}
-                </div>
+                </div>}
+                {useSource && bindings.some(item => item.standard) &&
+                  <p className={styles.finishConflict}>「같은 서식」은 위험성평가표 시트만 바꿔요. 표지와 감소대책 실행, 참여 기록 같은 다른 시트는 올린 파일 그대로예요.
+                    모두 맞추려면 「기본 서식」으로 받아 주세요. 대신 올린 파일에만 적은 값(개선 후 위험성, 확인자 등)은 빠져요.</p>}
                 {useSource && Boolean(exportReview?.conflicts.length) && <p className={styles.finishConflict}>
                   원본에서 바꿀 수 없는 칸이 있어요. <a href="#finish-changes">변경 내용 보기</a>
                 </p>}
               </header>
+              {firstTimeCycle && quality && <>
+                <Finish rows={assessments} quality={quality} busy={Boolean(busy)} confirmed={confirmed}
+                  record={recordDraft} changeRecord={next => {
+                    if (!heldPicked && next.conductedFrom) {
+                      setPartDraft(old => ({ ...old, heldAt: next.conductedFrom }));
+                      setJoinStart(old => ({ ...old, heldAt: next.conductedFrom }));
+                    }
+                    setRecordDraft(next);
+                  }}
+                  join={partDraft} changeJoin={next => { if (next.heldAt !== undefined) setHeldPicked(true); setPartDraft(old => ({ ...old, ...next })); }}
+                  onReasonChange={setReasonDirty}
+                  joined={hasParticipation}
+                  name={confirmName} changeName={setConfirmName} date={completedOn} changeDate={setCompletedOn}
+                  save={saveRecord} go={finishFirst} edit={target => { setFocusRisk(target); setActiveStep("fix"); }} />
+                {download && renderRetry(download, "엑셀 다시 받기", setDownload)}
+                {lastExcel && <p>마지막으로 받은 파일 · {lastExcel} (한국 시각)</p>}
+              </>}
+              <Fold when={firstTimeCycle} title="참여·공유·교육 기록과 보존 항목">
               <section className={styles.finishProgress} aria-label="기록 진행">
                 <strong>참여·공유·교육 기록 3가지 중 {done.filter(Boolean).length}가지 남김</strong>
                 <div>{["근로자 참여", "결과 공유", "교육"].map((name, i) => <span key={name} data-complete={done[i]}>{done[i] && <span aria-hidden="true">✓ </span>}{name}<small className={styles.srOnly}>{done[i] ? " 완료" : " 미완료"}</small></span>)}</div>
@@ -1666,7 +2083,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                     {recordWarnings("RQ-P")}
                     <details ref={participantPanel}><summary>근로자 참여 기록하기</summary>
                       <p>참석한 사람의 역할과 인원을 저장하면 참여 기록에 남아요. 회의자료에는 아직 표시되지 않아요.</p>
-                <div className={styles.bar}>
+                <fieldset className={styles.bar} disabled={Boolean(busy)}>
                   <label className={styles.field}>
                     <span>참여 단계</span>
                     <select value={partDraft.stage} onChange={(e) => setPartDraft({ ...partDraft, stage: e.target.value })}>
@@ -1679,7 +2096,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                       {PARTICIPATION_METHODS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                     </select>
                   </label>
-                  <label className={styles.field}><span>참여한 날</span><input type="date" value={partDraft.heldAt} onChange={(e) => setPartDraft({ ...partDraft, heldAt: e.target.value })} /></label>
+                  <label className={styles.field}><span>참여한 날</span><input type="date" value={partDraft.heldAt} onChange={(e) => { setHeldPicked(true); setPartDraft({ ...partDraft, heldAt: e.target.value }); }} /></label>
                   <label className={styles.field}><span>참석 인원</span><input type="number" min={0} value={partDraft.participantCount} onChange={(e) => setPartDraft({ ...partDraft, participantCount: e.target.value })} /></label>
                   <label className={styles.field}><span>참석 역할</span><input value={partDraft.participantRoles} onChange={(e) => setPartDraft({ ...partDraft, participantRoles: e.target.value })} /></label>
                   <label className={styles.field}>
@@ -1703,8 +2120,8 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                   </label>}
                   {partDraft.method === "other" ? <label className={styles.field}><span>참여 방법 설명</span><input value={partDraft.methodDetail} onChange={(e) => setPartDraft({ ...partDraft, methodDetail: e.target.value })} /></label> : null}
                   <details><summary aria-label="근로자 참여 기록 증빙 위치 바꾸기">증빙 위치 바꾸기</summary><label className={styles.field}><span>참여 증빙 위치(회의록 등)</span><input value={partDraft.note} maxLength={2000} onChange={(e) => setPartDraft({ ...partDraft, note: e.target.value })} /></label></details>
-                  <button type="button" onClick={addParticipation} aria-describedby="part-save-hint" disabled={!partDraft.heldAt || partDraft.participantCount === "" || Boolean(busy)}>참여 기록 추가</button>
-                </div>
+                  <button type="button" onClick={addParticipation} aria-describedby="part-save-hint" disabled={!partDraft.heldAt || (firstTimeCycle ? !hasParticipants : partDraft.participantCount === "") || Boolean(busy)}>참여 기록 추가</button>
+                </fieldset>
                       <p id="part-save-hint">참여한 날과 인원을 적은 뒤 저장해 주세요. 저장할 때마다 참여 기록이 하나씩 추가돼요.</p>
                       {participation.map(p => <p key={p.id}>{kstDate(p.held_at)} · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {p.participant_roles} {p.participant_count}명 · 근로자대표 요구 {p.worker_rep_requested == null ? "미기재" : p.worker_rep_requested ? "있음" : "없음"}{` · 참여 ${p.worker_rep_participated === true ? "확인" : p.worker_rep_participated === false ? "불참" : "미기재"}`}{p.walkthrough_exception_reason ? ` · 순회 점검 못 한 사정: ${p.walkthrough_exception_reason}` : ""} {p.note} {deleteControl(`participation/${p.id}`)}</p>)}
                     </details>
@@ -1717,7 +2134,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                     {recordWarnings("RQ-S")}
                     <details key={receipts.broadcast?.id ?? "manual"} open={receipts.broadcast ? true : undefined}>
                       <summary>결과 공유 기록하기</summary>
-                      <SharingRecord materials={materialsFor("broadcast")} today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
+                      <SharingRecord onDirty={markForm("broadcast")} materials={materialsFor("broadcast")} today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
                       {recordHistory(shared)}
                     </details>
                   </article>
@@ -1733,7 +2150,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                     </div>
                     <details key={receipts.education?.id ?? "education"} open={receipts.education ? true : undefined}>
                       <summary>교육 기록하기</summary>
-                      <SharingRecord materials={materialsFor("education")} education today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
+                      <SharingRecord onDirty={markForm("education")} materials={materialsFor("education")} education today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
                       {recordHistory(educated)}
                     </details>
                     <div className={styles.bar}>
@@ -1741,7 +2158,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                       <button type="button" aria-describedby={!tbmDate ? "card-hint" : busyHint} disabled={Boolean(busy) || !tbmDate} onClick={exportTbm}>작업 전 점검(TBM) 자료 받기</button>
                       {!tbmDate && <p id="card-hint">작업일을 골라 주세요.</p>}
                     </div>
-                <RiskTbmJournal key={receipts.tbm?.id ?? cycle.id} received={receipts.tbm} rows={assessments} cards={tbmCards.map(card => ({ ...card, ...issuedMaterials.find(item => item.kind === "tbm" && item.id === card.id) }))} records={sharing} today={kstToday()} busy={Boolean(busy)}
+                <RiskTbmJournal onDirty={markForm("tbm")} key={receipts.tbm?.id ?? cycle.id} received={receipts.tbm} rows={assessments} cards={tbmCards.map(card => ({ ...card, ...issuedMaterials.find(item => item.kind === "tbm" && item.id === card.id) }))} records={sharing} today={kstToday()} busy={Boolean(busy)}
                   onSave={async (entry) => {
                     if (!scope || recordRequest.current) return false;
                     recordRequest.current = true;
@@ -1762,6 +2179,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                   {meetingDownload && <div className={styles.bar}>{meetingDownload.summary} {renderRetry(meetingDownload, "PPT 다시 받기", setMeetingDownload)}</div>}
                 </section>
               </div>
+              </Fold>
             {bindings.length ? <section id="finish-changes" className={styles.block}>
               <h3>내려받기 전 변경 확인</h3>
               {exportReview ? <>
@@ -1770,7 +2188,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                 <ul>{exportReview.conflicts.map((item) => <li key={item.col + item.row}>{item.col}{item.row}은 {explainPreservedCell(item.reason)}</li>)}</ul>
               </> : previewError ? <p role="alert">{previewError} <button type="button" onClick={() => setPreviewAttempt((attempt) => attempt + 1)}>다시 확인</button></p> : <p>원본과 바뀐 칸을 확인하고 있어요.</p>}
             </section> : null}
-              <details className={styles.finishConfirm}>
+              {!firstTimeCycle && <details className={styles.finishConfirm}>
                 <summary>평가 확정 {confirmed ? "완료" : pendingRows ? "· 정할 것 " + pendingRows + "행" : required ? "· 기록 확인" : ""}</summary>
                 {confirmed ? <p>평가를 확정했어요.</p> : <>
                   <div className={styles.bar}>
@@ -1794,7 +2212,7 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
                     aria-describedby={busyHint ?? "confirm-hint"} disabled={!quality || !completedOn || !confirmName.trim() || Boolean(busy) || (required > 0 && !overrideReason.trim())}>평가 확정하기</button>}
                   <p id="confirm-hint">점검 결과를 확인하고 완료일과 확정한 사람을 적어 주세요.{showReason && " 남은 항목이 있으면 사유도 적어 주세요."}</p>
                 </>}
-              </details>
+              </details>}
               {lastExcel && <RiskAfterDownload onEvent={(event, payload) => sendUsage(scope, event, { ...payload, cycleId })} />}
             </section>}
           </div>
@@ -1802,6 +2220,10 @@ function LedgerSession({ industries, guestEnabled = false, guestOpen, setGuestOp
       </div>
     </div>
   );
+}
+
+function Fold({ when, title, children }: { when: boolean; title: string; children: React.ReactNode }) {
+  return when ? <details><summary>{title}</summary>{children}</details> : <>{children}</>;
 }
 
 function finishFindingText(message: string) {

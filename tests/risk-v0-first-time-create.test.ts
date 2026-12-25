@@ -1,8 +1,9 @@
 // 처음 만들어요 — 답 → 새 최초 회차(실제 원장 서비스 + 메모리 원장). 합성 값만.
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { handleGuestFirstTime } from "@/lib/risk-v0/first-time/guest";
 import { parseFirstTimeAnswers } from "@/lib/risk-v0/first-time/create";
-import { firstTimeDraft } from "@/lib/risk-v0/first-time/assessment";
+import { firstTimeDraft, firstTimeJobs, firstTimePreview } from "@/lib/risk-v0/first-time/assessment";
 import { toSubmittedPresence, unanswered } from "@/lib/risk-v0/first-time/row-answers";
 import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
 import type { HazardSuggestion, HazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
@@ -10,6 +11,18 @@ import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import { createLedgerService, FIRST_TIME_SCALE, LedgerServiceError } from "@/lib/risk-v0/ledger-service";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { fakeWorker, memoryLedger } from "./helpers/risk-ledger-fakes";
+
+// Only reviewed pairs reach a restaurant draft, so register this file's synthetic sentences as reviewed.
+vi.mock("@/lib/risk-v0/first-time/type-review.json", async importOriginal => {
+  const { default: reviews } = await importOriginal<{ default: { industry: string; typeId: string; wording: object[] }[] }>();
+  const pair = (job: string, concept: string, hazard: string, measure: string) =>
+    ({ job, concept, beforeHazard: hazard, beforeMeasure: measure, hazard, measure });
+  return { default: reviews.map(entry => entry.industry !== "91002" || entry.typeId !== "korean" ? entry : { ...entry, wording: [
+    ...entry.wording, pair("T07287", "C-C", "화상", "화상 대책"), pair("T07287", "C-C", "화상", "대책"),
+    pair("T07289", "C-E", "미끄러짐", "미끄러짐 대책"), pair("T07287", "C-HOT", "화상", "화상 대책"), pair("T07287", "C-CAR", "차량", "차량 대책"),
+    ...["keep", "remove", "check", "later"].map(id => pair("T07287", id, `합성 위험 ${id}`, `합성 위험 ${id} 대책`))
+  ] }) };
+});
 
 const USER_A = "00000000-0000-4000-8000-0000000000aa";
 const USER_B = "00000000-0000-4000-8000-0000000000bb";
@@ -41,10 +54,200 @@ function setup() {
   return { service, ledger, procs, suggest, mem };
 }
 
-const answers = { business: "korean" as const, jobs: ["cooking" as const, "washing" as const], presence: { "cooking:C-C": "yes" as const } };
+const answers = { business: "other" as const, jobs: ["cooking" as const, "washing" as const], presence: { "cooking:C-C": "yes" as const } };
 
 describe("처음 만들어요 — 답 → 새 최초 회차", () => {
-  it.each([false, true])("행별 답으로 만든 비회원 초안과 회원 회차가 같은 위험을 표준 서식에 남긴다 (longQuestions=%s)", async longQuestions => {
+  it("keeps all original codes in whole groups and puts also before other choices", async () => {
+    const jobs = await firstTimeJobs("91001", undefined, "supply");
+    const initial = jobs.filter(job => job.initial);
+    expect(initial).toHaveLength(5);
+    expect(initial.flatMap(job => job.codes ?? [job.id])).toHaveLength(9);
+    expect(initial.find(job => job.id === "T07298")?.codes).toEqual(["T07298", "T07303"]);
+    const selected = { business: "91001", typeId: "supply", jobs: ["T07298", "T07303"] };
+    const concept = "C-FALL_HEIGHT-VEHICLE-MATERIAL_HANDLING";
+    const suggest = async (code: string) => [item(concept, code), item("C-unreviewed", code)];
+    const preview = await firstTimePreview({ answers: selected, suggest });
+    expect(preview.rows.map(r => r.key).sort()).toEqual(["T07298:" + concept, "T07303:" + concept]);
+    const stay = await firstTimeJobs("91002", undefined, "stay");
+    expect(stay.filter(job => !job.initial).slice(0, 9).every(job => job.also)).toBe(true);
+    await expect(firstTimePreview({ answers: { business: "91002", typeId: "all", jobs: [] }, guest: true, suggest }))
+      .rejects.toMatchObject({ code: "TOO_MANY_JOBS" });
+  });
+
+  it("keeps a typed proposal, its library links and new hazards through storage, quality, carry and Excel", async () => {
+    const { service, ledger, mem } = setup();
+    const offline = async () => { throw new Error("offline"); };
+    const options = await firstTimeJobs("90504", offline, "beauty");
+    const jobs = options.filter(j => j.initial).flatMap(j => j.codes ?? [j.id]);
+    expect(jobs).toHaveLength(6);
+    expect(options.find(j => j.label === "염색약·소모품 발주와 재고 관리")).toMatchObject({ initial: false, also: true });
+    expect(jobs).not.toContain("T01085");
+    const raw = { business: "90504", typeId: "beauty", jobs, presence: {} };
+    const parsed = parseFirstTimeAnswers(raw, { allIndustries: true });
+    expect(parsed).toMatchObject(raw);
+    const input = { answers: parsed, suggest: offline, readIndustry: offline };
+    const preview = await firstTimePreview(input);
+    const added = preview.rows.filter(row => row.key.startsWith("S-"));
+    expect(added.some(r => /:[CF]-/.test(r.key))).toBe(true);
+    expect(added.some(r => r.key.includes(":N-"))).toBe(true);
+    expect(added.every(r => r.hazard && r.controlMeasure && !r.job.startsWith("S-"))).toBe(true);
+    const { cycleId } = await service.createFirstTimeCycle(USER_A, A, input);
+    const { assessments } = await service.listAssessments(USER_A, A, cycleId);
+    expect(assessments.map(row => row.fields.hazard)).toEqual(preview.rows.map(row => row.hazard));
+    const row = assessments.find(r => r.fields.hazard === added[0].hazard)!;
+    expect((await ledger.store.getAssessment(A, row.id))?.raw_values).toMatchObject({
+      origin: { typeId: "beauty", conceptId: added[0].key.split(":")[1] }
+    });
+    const check = await service.quality(USER_A, A, cycleId);
+    expect(JSON.stringify(check)).toContain(row.id);
+    const { download } = await service.exportStandardWorkbook(USER_A, A, { cycleId });
+    const book = new TextDecoder().decode(mem.get(download.url));
+    for (const r of added) expect(book).toContain(r.hazard);
+    await service.confirmCycle(USER_A, A, { cycleId, measuresCompletedOn: "2026-12-21", confirmedByName: "Kim", overrideReason: "합성 시험" });
+    const target = await service.createCycle(USER_A, A, { cycleLabel: "Next", assessmentType: "regular", previousCycleId: cycleId });
+    await service.carryOver(USER_A, A, { cycleId: target.cycle.id });
+    expect((await service.listAssessments(USER_A, A, target.cycle.id)).assessments.map(r => r.fields.hazard))
+      .toEqual(assessments.map(r => r.fields.hazard));
+  });
+
+  it("keeps each custom job separate in the workbook and carried cycle", async () => {
+    const { service, suggest, mem } = setup();
+    const names = ["재고 조사", "급여 정산", "발주", "신규 교육", "방문 상담"];
+    const answers = parseFirstTimeAnswers({ business: "91002", typeId: "korean", jobs: [], customOnly: true,
+      customJobs: names, presence: {} }, { allIndustries: true });
+    const { cycleId } = await service.createFirstTimeCycle(USER_A, A, { answers, suggest });
+    const { download } = await service.exportStandardWorkbook(USER_A, A, { cycleId });
+    const book = new TextDecoder().decode(mem.get(download.url));
+    for (const name of names) expect(book).toContain(name);
+    expect(book).toContain("이 일에서 다칠 수 있는 상황을 적어 주세요");
+    expect(book).not.toContain("준비된 질문이 없어요");
+    await service.confirmCycle(USER_A, A, { cycleId, measuresCompletedOn: "2026-12-21", confirmedByName: "Kim", overrideReason: "합성 시험" });
+    const target = await service.createCycle(USER_A, A, { cycleLabel: "Next", assessmentType: "regular", previousCycleId: cycleId });
+    await service.carryOver(USER_A, A, { cycleId: target.cycle.id });
+    const carried = await service.listAssessments(USER_A, A, target.cycle.id);
+    expect(carried.assessments.map(r => r.fields.process)).toEqual(names);
+    expect(carried.assessments.every(r => r.firstTime && r.carriedFrom && !r.defaultAssignment)).toBe(true);
+    expect(carried.cycle).toMatchObject({ assessment_type: "regular", previous_cycle_id: cycleId });
+    expect(carried.cycle.conducted_from).toBeFalsy();
+    expect(carried.cycle.person_in_charge).toBeFalsy();
+  });
+
+  it("adds a manual risk with assignment defaults to a draft, the workbook and the next cycle only", async () => {
+    const { service, ledger, suggest, mem } = setup();
+    const { cycleId } = await service.createFirstTimeCycle(USER_A, A, { answers, suggest });
+    const fields = { process: "야간 정리", hazard: "발이 걸려 넘어짐", controlMeasure: "통로를 비워 둬요", owner: "Kim", due: "2026-12-14" };
+    const add = () => handleLedgerApi(service, USER_A, { method: "POST", segments: ["assessments"],
+      query: new URLSearchParams(), body: { ...A, cycleId, defaultAssignment: true, fields } });
+    expect((await add()).status).toBe(201);
+    const row = (await service.listAssessments(USER_A, A, cycleId)).assessments.at(-1)!;
+    expect(row).toMatchObject({ fields, defaultAssignment: true });
+    expect((await ledger.store.getAssessment(A, row.id))?.raw_values).toMatchObject({ origin: { kind: "manual" } });
+    const { download } = await service.exportStandardWorkbook(USER_A, A, { cycleId });
+    const book = new TextDecoder().decode(mem.get(download.url));
+    for (const value of Object.values(fields)) expect(book).toContain(value);
+    await service.confirmCycle(USER_A, A, { cycleId, measuresCompletedOn: "2026-12-21", confirmedByName: "Kim", overrideReason: "합성 시험" });
+    expect((await add()).status).toBeGreaterThanOrEqual(400);
+    const target = await service.createCycle(USER_A, A, { cycleLabel: "Next", assessmentType: "regular", previousCycleId: cycleId });
+    await service.carryOver(USER_A, A, { cycleId: target.cycle.id });
+    expect((await service.listAssessments(USER_A, A, target.cycle.id)).assessments.some(r => r.fields.hazard === fields.hazard)).toBe(true);
+  });
+
+  it("offers local business type hazards to guests and members without a library reader", async () => {
+    const raw = { business: "90504", typeId: "nail", jobs: [] };
+    const { service } = setup();
+    const guest = await handleGuestFirstTime({ method: "POST", action: "preview", body: { answers: raw }, clientKey: "local" },
+      { enabled: true, allIndustries: true });
+    expect(guest.status).toBe(200);
+    expect(guest.body.rows).toHaveLength(10);
+    const member = await handleLedgerApi(service, USER_A, { method: "POST", segments: ["first-time-preview"],
+      query: new URLSearchParams(), body: { ...A, answers: raw } }, { allIndustries: true });
+    expect(member.body.rows).toEqual(guest.body.rows);
+  });
+
+  it("never expands a supplement-only business type to the entire industry", async () => {
+    const raw = { business: "90715", typeId: "academy", jobs: [] };
+    const answers = parseFirstTimeAnswers(raw, { allIndustries: true });
+    const draft = await firstTimeDraft({ answers, suggest: async () => [] });
+    expect(draft.rows.length).toBeGreaterThan(0);
+    expect(draft.rows.every(r => r.jobId.startsWith("S-"))).toBe(true);
+    expect(() => parseFirstTimeAnswers({ ...raw, business: "90504" }, { allIndustries: true })).toThrow();
+    const fallback = await firstTimeDraft({ answers: { business: "91002", typeId: "stay", jobs: [], presence: {} },
+      suggest: async () => { throw new Error("offline"); } });
+    expect(fallback.jobs).toHaveLength(5);
+    expect(fallback.rows).toHaveLength(13);
+    expect([...new Set(fallback.rows.map(r => r.fields.process))]).toEqual([
+      "온라인 예약 관리·체크인과 고객 응대", "객실 청소·침구 교체", "욕실 청소(직접 하는 경우)", "세탁·린넨 관리", "시설 점검·간단한 수선"
+    ]);
+  });
+
+  it("keeps process codes for hazards and exports the saved process text verbatim", async () => {
+    const ctx = setup();
+    const code = "T99001";
+    const input = {
+      answers: { business: "99888", jobs: [code], presence: { [code + ":C-TEST"]: "yes" as const } },
+      readIndustry: async (id: string) => ({ id, jobs: [{ id: code, label: "WATER이송/취급", procCodes: [code] }] }),
+      suggest: async (id: string) => {
+        expect(id).toBe(code);
+        return [item("C-TEST", "물 튐")];
+      }
+    };
+    const name = "물 이송과 취급";
+    const preview = await ctx.service.previewFirstTime(USER_A, A, input);
+    expect(preview.rows).toMatchObject([{ key: code + ":C-TEST", job: name }]);
+    const { cycleId } = await ctx.service.createFirstTimeCycle(USER_A, A, input);
+    const [row] = await ctx.ledger.store.listAssessments(A, cycleId);
+    expect(row).toMatchObject({ process: name, raw_values: { origin: { jobId: code, conceptId: "C-TEST" } } });
+    const check = async (process: string) => {
+      expect((await ctx.service.listAssessments(USER_A, A, cycleId)).assessments[0].fields.process).toBe(process);
+      const { download } = await ctx.service.exportStandardWorkbook(USER_A, A, { cycleId });
+      const workbook = JSON.parse(new TextDecoder().decode(ctx.mem.get(download.url))) as { spec: { sheets: { rows: { process?: string }[] }[] } };
+      expect(workbook.spec.sheets[3].rows[0].process).toBe(process);
+    };
+    await check(name);
+    await ctx.service.updateAssessment(USER_A, A, { assessmentId: row.id, fields: { process: "WATER이송/취급" } });
+    await check("WATER이송/취급");
+  });
+
+  it("protects manually cleared assignments on reload while allowing untouched blanks", async () => {
+    const { service, suggest } = setup();
+    const defaults = { owner: "Kim", personInCharge: "Kim", conductedFrom: "2026-11-30", due: "2026-12-14" };
+    const { cycleId } = await service.createFirstTimeCycle(USER_A, A, { answers, suggest, defaults });
+    const [first] = (await service.listAssessments(USER_A, A, cycleId)).assessments;
+    await service.updateAssessment(USER_A, A, { assessmentId: first.id, fields: { owner: "Lee", due: "" } });
+    const changed = (await service.listAssessments(USER_A, A, cycleId)).assessments[0];
+    expect(changed).toMatchObject({ manualAssignment: true, fields: { due: "" } });
+    await expect(service.updateAssessment(USER_A, A, { assessmentId: first.id, bulkAssignment: true, fields: { due: defaults.due } }))
+      .rejects.toMatchObject({ status: 409 });
+    const blank = await service.createFirstTimeCycle(USER_A, A, { answers, suggest });
+    const [row] = (await service.listAssessments(USER_A, A, blank.cycleId)).assessments;
+    await expect(service.updateAssessment(USER_A, A, { assessmentId: row.id, bulkAssignment: true, expectedAssignment: { owner: "", due: "" }, fields: { due: defaults.due } }))
+      .resolves.toMatchObject({ assessment: { fields: { due: defaults.due } } });
+  });
+
+  it("reopens only the same site and creator's completed carry before asking for a kind", async () => {
+    const { service, suggest } = setup();
+    const requestId = randomUUID();
+    await service.createFirstTimeCycle(USER_A, A, { answers, suggest, requestId });
+    const preview = (id: string) => service.previewFirstTime(USER_A, A, { answers, suggest, requestId: id });
+    expect(await preview(requestId)).toMatchObject({ resumedCycleId: requestId, hasEarlierCycles: false });
+    expect(await preview(randomUUID())).toMatchObject({ hasEarlierCycles: true });
+  });
+
+  it("saves the cycle record and defaults only on rows with measures", async () => {
+    const { service, suggest } = setup();
+    const defaults = { owner: "Kim", personInCharge: "Kim", conductedFrom: "2026-11-30", due: "2026-12-14" };
+    const { cycleId } = await service.createFirstTimeCycle(USER_A, A, { answers, suggest, defaults });
+    const { cycle, assessments } = await service.listAssessments(USER_A, A, cycleId);
+    expect(cycle).toMatchObject({ conducted_from: defaults.conductedFrom, person_in_charge: "Kim" });
+    expect(assessments[0]).toMatchObject({ firstTime: true, defaultAssignment: true, fields: { owner: "Kim", due: defaults.due } });
+    await service.updateAssessment(USER_A, A, { assessmentId: assessments[0].id, fields: { owner: "Lee" } });
+    expect((await service.listAssessments(USER_A, A, cycleId)).assessments[0]).toMatchObject({ defaultAssignment: false });
+    expect(assessments[1].defaultAssignment).toBe(true);
+    await service.updateAssessment(USER_A, A, { assessmentId: assessments[1].id, fields: { controlMeasure: "직접 적은 대책" } });
+    await expect(service.updateAssessment(USER_A, A, { assessmentId: assessments[1].id, bulkAssignment: true, fields: { owner: "Other" } }))
+      .rejects.toMatchObject({ status: 409 });
+  });
+  it("행별 답으로 만든 비회원 초안과 회원 회차가 같은 위험을 표준 서식에 남긴다", async () => {
     const ctx = setup();
     const suggest = async () => ["keep", "remove", "check", "later"].map(id => item(id, `합성 위험 ${id}`));
     const presence = toSubmittedPresence({
@@ -52,10 +255,10 @@ describe("처음 만들어요 — 답 → 새 최초 회차", () => {
       "cooking:remove": { value: "no", source: "proposal" },
       "cooking:check": { value: "unknown", source: "question" },
       "cooking:later": unanswered,
-    }, longQuestions);
+    });
     expect(presence).toEqual({ "cooking:keep": "yes", "cooking:remove": "no",
-      ...(longQuestions ? {} : { "cooking:check": "unknown" }) });
-    const input = { answers: parseFirstTimeAnswers({ business: "korean", jobs: ["cooking"], presence }), suggest };
+      "cooking:check": "unknown" });
+    const input = { answers: parseFirstTimeAnswers({ business: "other", jobs: ["cooking"], presence }), suggest };
     const draft = await firstTimeDraft({ ...input, guest: true });
     const expected = ["keep", "check", "later"].map(id => `합성 위험 ${id}`);
     expect(draft.rows.map(row => row.fields.hazard)).toEqual(expected);
@@ -71,7 +274,7 @@ describe("처음 만들어요 — 답 → 새 최초 회차", () => {
   it("행을 한 번에 넣고 기본 척도를 걸며, 행마다 답 코드·질문 목록 판·개념·라이브러리 판을 남긴다", async () => {
     const ctx = setup();
     const out = await ctx.service.createFirstTimeCycle(USER_A, A, { answers, suggest: ctx.suggest });
-    expect(ctx.procs).toEqual(["T07287", "T07289"]);
+    expect(ctx.procs).toEqual(["T07287", "T07280", "T07289", "T07282"]);
     expect(out).toMatchObject({ cycleLabel: "2026 최초 위험성평가", rowCount: 2, needsCheck: 1, excluded: 0, qsetVersion: "qset-kras-v3" });
     const rows = await ctx.ledger.store.listAssessments(A, out.cycleId);
     expect(rows.map((r) => r.display_order)).toEqual([1, 2]);
@@ -82,8 +285,8 @@ describe("처음 만들어요 — 답 → 새 최초 회차", () => {
     // 261201 — 중대성 2 → 추천 하·허용(origin.recommended 에 남겨 「추천값 그대로」를 가린다)
     const recommended = { riskLevel: "하", acceptable: "acceptable", severity: 2 };
     expect(origins).toEqual([
-      { kind: "first_time", qsetVersion: "qset-kras-v3", business: "korean", jobId: "cooking", conceptId: "C-C", libraryVersion: 3, presence: "yes", answered: true, recommended },
-      { kind: "first_time", qsetVersion: "qset-kras-v3", business: "korean", jobId: "washing", conceptId: "C-E", libraryVersion: 3, presence: "unknown", answered: false, recommended }
+      { kind: "first_time", qsetVersion: "qset-kras-v3", business: "other", jobId: "cooking", conceptId: "C-C", libraryVersion: 3, presence: "yes", answered: true, recommended },
+      { kind: "first_time", qsetVersion: "qset-kras-v3", business: "other", jobId: "washing", conceptId: "C-E", libraryVersion: 3, presence: "unknown", answered: false, recommended }
     ]);
   });
 
@@ -92,7 +295,7 @@ describe("처음 만들어요 — 답 → 새 최초 회차", () => {
     const lib = { T07287: [item("C-HOT", "화상", { severity: 3 }), item("C-CAR", "차량", { severity: 4 })], T07289: [item("C-E", "미끄러짐")] };
     const suggest = async (procCd: string) => (lib as Record<string, HazardSuggestion[]>)[procCd] ?? [];
     const read = async () => {
-      const out = await ctx.service.createFirstTimeCycle(USER_A, A, { answers: { business: "korean", jobs: ["cooking", "washing"], presence: {} }, suggest });
+      const out = await ctx.service.createFirstTimeCycle(USER_A, A, { answers: { business: "other", jobs: ["cooking", "washing"], presence: {} }, suggest });
       const rows = await ctx.ledger.store.listAssessments(A, out.cycleId);
       return rows.map((r) => [(r.raw_values as { scale?: { riskLevel?: string } }).scale?.riskLevel, r.acceptable]);
     };
@@ -179,7 +382,7 @@ describe("처음 만들어요 — 답 → 새 최초 회차", () => {
   it("모두 「없음」이면 400 NO_ROWS 이고 회차를 만들지 않는다", async () => {
     const ctx = setup();
     const err = await ctx.service
-      .createFirstTimeCycle(USER_A, A, { answers: { business: "korean", jobs: ["washing"], presence: { "washing:C-E": "no" } }, suggest: ctx.suggest })
+      .createFirstTimeCycle(USER_A, A, { answers: { business: "other", jobs: ["washing"], presence: { "washing:C-E": "no" } }, suggest: ctx.suggest })
       .catch((e) => e);
     expect(err).toBeInstanceOf(LedgerServiceError);
     expect(err).toMatchObject({ status: 400, code: "NO_ROWS" });
@@ -195,7 +398,7 @@ describe("처음 만들어요 — 답 → 새 최초 회차", () => {
 
   it("미리보기는 물을 행(열쇠·우리 이름·질문 묶음·문장)만 돌려주고 공정 코드는 싣지 않는다", async () => {
     const ctx = setup();
-    const out = await ctx.service.previewFirstTime(USER_A, A, { answers: { business: "korean", jobs: ["cooking"] }, suggest: ctx.suggest });
+    const out = await ctx.service.previewFirstTime(USER_A, A, { answers: { business: "other", jobs: ["cooking"] }, suggest: ctx.suggest });
     expect(out.rows).toEqual([{ key: "cooking:C-C", job: "조리", group: "C-C", question: "화상", hazard: "화상", controlMeasure: "화상 대책" }]);
     expect(JSON.stringify(out)).not.toMatch(/T0\d{4}/u);
   });
@@ -252,7 +455,7 @@ describe("라우터 — POST workplace · first-time-preview · first-time", () 
 
   it("참고표 연결이 없으면 503, 있으면 회차를 만들고 응답에 공정 코드를 싣지 않는다", async () => {
     const { service } = setup();
-    const body = { ...A, answers: { business: "korean", jobs: ["cooking"], presence: {} } };
+    const body = { ...A, answers: { business: "other", jobs: ["cooking"], presence: {} } };
     expect((await handleLedgerApi(service, USER_A, req("first-time", body))).status).toBe(503);
     const reader = {
       libraryLinks: async () => [{ concept_id: "C-C", link_kind: "kras_process", ref: "T07287", ref2: null, weight: 1 }],
@@ -280,7 +483,7 @@ describe("라우터 — POST workplace · first-time-preview · first-time", () 
 });
 
 describe("서비스업 요청의 기능 플래그와 권한", () => {
-  it("직접 적은 일의 검색 후보는 권한 확인 후 미리보기에만 싣고 확인 행을 저장한다", async () => {
+  it("직접 적은 일은 후보를 찾지 않고 권한 확인 뒤 확인 행을 저장한다", async () => {
     const { service, ledger } = setup();
     const searches: string[] = [];
     const candidate = { concept: "C-TEST", hazard: "세척 시 미끄러질 수 있어요" };
@@ -295,12 +498,12 @@ describe("서비스업 요청의 기능 플래그와 권한", () => {
     expect((await send(USER_B, "first-time-preview")).status).toBe(403);
     expect(searches).toEqual([]);
     const preview = await send(USER_A, "first-time-preview");
-    expect(preview.body.customJobCandidates).toEqual([candidate]);
+    expect(preview.body).not.toHaveProperty("customJobCandidates");
     const created = await send(USER_A, "first-time");
     expect(created.status).toBe(201);
     const rows = await ledger.store.listAssessments(A, String(created.body.cycleId));
     expect(rows.at(-1)).toMatchObject({ process: "후드 세척", raw_values: { origin: { jobId: "custom", conceptId: "C-NO-QUESTION" } } });
-    expect(searches).toEqual(["후드 세척"]);
+    expect(searches).toEqual([]);
   });
   it("공정 목록은 플래그와 사업장 권한을 확인하고 짧은 이름과 원래 이름을 돌려준다", async () => {
     const { service } = setup();
@@ -321,7 +524,7 @@ describe("서비스업 요청의 기능 플래그와 권한", () => {
     expect((await send(USER_A, true)).body.jobs).toEqual([{ id: "T00001", label: "길게 적은 원래 공정 이름", displayLabel: "짧은 이름" }]);
     expect(calls).toEqual(["00001"]);
   });
-  it("직접 입력만 고르면 선택한 후보만 현장 확인 행으로 저장한다", async () => {
+  it("옛 후보는 무시하고 직접 입력한 일 이름으로 현장 확인 행을 저장한다", async () => {
     const { service, ledger } = setup();
     const candidate = { concept: "C-WASH", hazard: "세척할 때 미끄러짐" };
     const reader: HazardSuggestionReader = {
@@ -332,14 +535,13 @@ describe("서비스업 요청의 기능 플래그와 권한", () => {
       method: "POST", segments: ["first-time"], query: new URLSearchParams(),
       body: { ...A, answers: { business: "korean", jobs: [], customOnly: true, customJob: "세척", customConcept, presence: {} } }
     }, { hazards: reader, allIndustries: enabled });
-    expect((await send("C-OTHER")).status).toBe(400);
     expect((await send("C-WASH", false)).status).toBe(400);
-    for (const concept of [undefined, "C-WASH"]) {
+    for (const concept of [undefined, "C-WASH", "C-OTHER"]) {
       const res = await send(concept);
       expect(res.body).toMatchObject({ rowCount: 1, needsCheck: 1 });
       const [row] = await ledger.store.listAssessments(A, String(res.body.cycleId));
-      expect(row).toMatchObject({ process: "세척", raw_values: { origin: { jobId: "custom", conceptId: concept ?? "C-NO-QUESTION", presence: "unknown" } } });
-      if (concept) expect(row.hazard_text).toContain(candidate.hazard);
+      expect(row).toMatchObject({ process: "세척", raw_values: { origin: { jobId: "custom", conceptId: "C-NO-QUESTION", presence: "unknown" } } });
+      expect(row.hazard_text).toBe("이 일에서 다칠 수 있는 상황을 적어 주세요");
     }
   });
   const request = (action: string, jobs: string[] = []) => ({
@@ -373,20 +575,18 @@ describe("서비스업 요청의 기능 플래그와 권한", () => {
 });
 
 describe("일반업종 현장 확인과 답 크기", () => {
-  it("부적합·무문장 판정은 현장 확인 행에 남고 미판정 집계에서 빠진다", async () => {
+  it("맞지 않아 빼기로 한 줄은 예전 답이 남아 있어도 싣지 않고, 나머지 줄만 만든다", async () => {
     const { ledger, service } = setup();
     const job = "T05326", concept = "C-CHEMICAL-NONE-GENERAL";
     const out = await service.createFirstTimeCycle(USER_A, A, {
       answers: { business: "51002", jobs: [job], presence: { [`${job}:${concept}`]: "yes" } },
       readIndustry: async id => ({ id, jobs: [{ id: job, label: "원고편집", procCodes: [job] }] }),
-      suggest: async () => [item(concept, "약품 혼합")]
+      suggest: async () => [item(concept, "약품 혼합"), item("C-KEEP", "다른 현장의 문장")]
     });
-    expect(out).toMatchObject({ rowCount: 1, needsCheck: 1, unreviewedCount: 0 });
+    expect(out.rowCount).toBe(1);
     const [row] = await ledger.store.listAssessments(A, out.cycleId);
-    expect(row.hazard_text).toContain("현장에서 확인");
-    expect(row.current_controls).toBe("");
-    expect(row.acceptable).toBe("unknown");
-    expect(row.raw_values).toMatchObject({ origin: { fieldCheck: true, presence: "yes" } });
+    expect(row.hazard_text).not.toContain("약품 혼합");
+    expect(row.raw_values).toMatchObject({ origin: { conceptId: "C-KEEP" } });
   });
 
   it("일반업종에서 400개를 넘는 유효한 답을 받고 기존 음식점 상한은 유지한다", () => {
@@ -457,9 +657,99 @@ it("06 rejects invalid identifiers and foreign cycles without returning their da
 it("N2 photo-only cycle uses its saved scale on the first row", async () => {
   const { service, suggest, ledger } = setup();
   const { cycleId } = await service.createFirstTimeCycle(USER_A, A, {
-    answers: { business: "korean", jobs: ["washing"], presence: { "washing:C-E": "no" } }, suggest, hasPhotoCandidates: true
+    answers: { business: "other", jobs: ["washing"], presence: { "washing:C-E": "no" } }, suggest, hasPhotoCandidates: true
   });
   expect(ledger.tables.assessments).toHaveLength(0);
   const { assessment } = await service.addAssessment(USER_A, A, { cycleId, fields: { hazard: "사진 후보", identificationMethod: "사진 분석 후보" } });
   expect(assessment.scaleId).toBe(ledger.tables.scales[0].id);
+});
+
+it.each([true, false])("D11-02 propagates failures with batch=%s before writing", async batch => {
+  const { service, ledger } = setup();
+  const fail = async (): Promise<never> => { throw new Error("unavailable"); };
+  const suggest = batch ? Object.assign(fail, { batch: fail }) : fail;
+  const input = { answers: { business: "91002", typeId: "korean", jobs: ["T07287"], customJob: "합성", presence: {} }, suggest };
+  await expect.soft(firstTimePreview(input)).rejects.toThrow("unavailable");
+  await expect.soft(firstTimeDraft({ ...input, guest: true })).rejects.toThrow("unavailable");
+  await expect.soft(service.createFirstTimeCycle(USER_A, A, input)).rejects.toThrow("unavailable");
+  expect(ledger.tables.cycles).toHaveLength(0);
+  expect((await firstTimeDraft({ suggest, answers: { ...input.answers, jobs: [], customOnly: true } })).rows).toHaveLength(1);
+});
+const defaultValues = { owner: "Kim", personInCharge: "Kim", conductedFrom: "2026-11-30", due: "2026-12-14" };
+it("D11-06 interleaves tab A after B reads and before B writes", async () => {
+  const { service, ledger, suggest } = setup();
+  const { cycleId } = await service.createFirstTimeCycle(USER_A, A, { answers, suggest, defaults: defaultValues });
+  const read = async () => (await service.listAssessments(USER_A, A, cycleId)).assessments[0];
+  const a = await read(), b = await read();
+  const save = (row: typeof a, owner: string) => {
+    const input = { assessmentId: row.id, bulkAssignment: true, expectedAssignment: { owner: row.fields.owner, due: row.fields.due }, fields: { owner } };
+    return service.updateAssessment(USER_A, A, input);
+  };
+  const original = ledger.store.updateAssessment;
+  vi.spyOn(ledger.store, "updateAssessment").mockImplementationOnce(async (...args) => {
+    await save(a, "A");
+    return original(...args);
+  });
+  await expect(save(b, "B")).rejects.toMatchObject({ status: 409 });
+  expect((await read()).fields.owner).toBe("A");
+});
+it.each([7,19])("D11-%i carries the old guide and remembers intentional blanks", async n => {
+  const { service, ledger, suggest } = setup();
+  const { cycleId } = await service.createFirstTimeCycle(USER_A, A, { answers: n === 7 ? answers :
+    { business: "other", jobs: [], customOnly: true, customJob: "합성", presence: {} }, suggest, defaults: defaultValues });
+  if (n === 19) ledger.tables.assessments[0].hazard_text = "합성 — 준비된 질문이 없어요. 이 일의 위험을 현장에서 확인해 적어 주세요";
+  await service.confirmCycle(USER_A, A, { cycleId, measuresCompletedOn: "2026-12-21", confirmedByName: "Kim", overrideReason: "합성 시험" });
+  const { cycle } = await service.createCycle(USER_A, A, { cycleLabel: "Next", assessmentType: "regular", previousCycleId: cycleId });
+  await service.carryOver(USER_A, A, { cycleId: cycle.id });
+  const read = () => service.listAssessments(USER_A, A, cycle.id);
+  const row = (await read()).assessments[0];
+  if (n === 19) {
+    expect(row.fields.hazard).not.toContain("준비된 질문");
+    return;
+  }
+  const assessmentId = row.id;
+  await service.updateAssessment(USER_A, A, { assessmentId, fields: { owner: "", due: "" } });
+  await service.updateCycle(USER_A, A, { cycleId: cycle.id, personInCharge: "" });
+  expect.soft((await read()).cycle.person_in_charge).toBe("");
+  expect((await read()).assessments[0].manualAssignment).toBe(true);
+  const patch = { assessmentId, fields: { owner: "B" }, expectedAssignment: { owner: "", due: "" }, bulkAssignment: true };
+  await expect(service.updateAssessment(USER_A, A, patch)).rejects.toMatchObject({ status: 409 });
+});
+
+it("D11-02 cannot silently skip a required reader when it is unconfigured", async () => {
+  const { service } = setup();
+  const answers = { business: "91002", typeId: "korean", jobs: ["T07285"], customJob: "합성", presence: {} };
+  const guest = await handleGuestFirstTime({ method: "POST", action: "draft", body: { answers }, clientKey: "missing" },
+    { enabled: true, allIndustries: true });
+  expect.soft(guest.status).toBe(503);
+  const member = await handleLedgerApi(service, USER_A, { method: "POST", segments: ["first-time"],
+    query: new URLSearchParams(), body: { ...A, answers } }, { allIndustries: true });
+  expect(member.status).toBe(503);
+});
+
+it("D12-3 never publishes rows when the initial record write fails", async () => {
+  const { service, ledger, suggest } = setup();
+  vi.spyOn(ledger.store,"updateCycle").mockRejectedValueOnce(new Error("offline"));
+  await expect(service.createFirstTimeCycle(USER_A, A, { answers, suggest, defaults: defaultValues })).rejects.toThrow();
+  expect(ledger.tables.assessments).toHaveLength(0);
+  const { cycleId } = await service.createFirstTimeCycle(USER_A, A, { answers, suggest, defaults: defaultValues });
+  expect((await service.listAssessments(USER_A, A, cycleId)).cycle).toMatchObject({ conducted_from: defaultValues.conductedFrom, person_in_charge: "Kim" });
+});
+
+it("D12-8 carries manual and photo rows and protects cleared assignments", async () => {
+  const { service, suggest } = setup();
+  const { cycleId } = await service.createFirstTimeCycle(USER_A, A, { answers, suggest, defaults: defaultValues });
+  for (const hazard of ["직접", "사진"]) await service.addAssessment(USER_A, A, { cycleId,
+    fields: { hazard, controlMeasure: "가림막", owner: "Kim", due: defaultValues.due, identificationMethod: hazard === "사진" ? "사진 분석 후보" : "직접 입력" } });
+  await service.confirmCycle(USER_A, A, { cycleId, measuresCompletedOn: "2026-12-21", confirmedByName: "Kim", overrideReason: "합성 시험" });
+  const { cycle } = await service.createCycle(USER_A, A, { cycleLabel: "Next", assessmentType: "regular", previousCycleId: cycleId });
+  await service.carryOver(USER_A, A, { cycleId: cycle.id });
+  const rows = (await service.listAssessments(USER_A, A, cycle.id)).assessments.filter(r => ["직접","사진"].includes(r.fields.hazard ?? ""));
+  expect(rows).toHaveLength(2);
+  for (const row of rows) {
+    const { assessment } = await service.updateAssessment(USER_A, A, { assessmentId: row.id, fields: { owner: "", due: "" } });
+    expect(row.firstTime).toBe(true);
+    expect(assessment.manualAssignment).toBe(true);
+    await expect(service.updateAssessment(USER_A,A,{ assessmentId: row.id, fields: {owner:"B"}, bulkAssignment:true, expectedAssignment:{owner:"",due:""} })).rejects.toMatchObject({status:409});
+  }
 });

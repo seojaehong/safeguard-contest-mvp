@@ -86,7 +86,7 @@ async function open(mode: "reuse" | "new" | "records", options: { doubleClick?: 
       case "quality": return json({ policy: "reason", summary: { required: 0, warning: 0 }, findings: [] });
       case "scales": return json({ builtins: [], registered: [] });
       case "usage": return json({});
-      case "first-time-jobs": return json({ jobs: [{ id: "T00001", label: "현장 정리" }] });
+      case "first-time-jobs": return json({ jobs: [{ id: "T00001", label: "현장 정리", initial: true }] });
       case "first-time-preview": return json({ rows: [
         { key: "T00001:C1", group: "C1", question: "위험", job: "현장 정리", hazard: "합성 위험", controlMeasure: "확인" },
       ] });
@@ -104,6 +104,7 @@ async function open(mode: "reuse" | "new" | "records", options: { doubleClick?: 
   }
   await page.getByRole("button", { name: /^처음 만들어요/ }).click();
   await page.getByRole("button", { name: /건물 관리/ }).click();
+  await page.getByRole("button", { name: "건물 관리사무소", exact: true }).click();
   const submit = page.getByRole("button", { name: "평가표 만들기", exact: true });
   if (options.doubleClick) {
     await submit.evaluate(button => {
@@ -112,7 +113,7 @@ async function open(mode: "reuse" | "new" | "records", options: { doubleClick?: 
       button.click();
     });
   } else await submit.click();
-  await page.getByTestId("first-time-done").waitFor();
+    await page.getByRole("heading", { name: "정하기", exact: true }).waitFor();
   return { page, requests, reads };
 }
 
@@ -121,7 +122,8 @@ it.todo("다음 판: 고른 빈 회차 연결 — 두 번 눌러도 한 번만 �
 
 it("lists two distinct editions with the same filename once per publication ID", async () => {
   const { page } = await open("records", { sameName: true });
-  await page.getByRole("button", { name: /^직원과 함께 보고/ }).click();
+  await page.getByRole("button", { name: "확인하고 받기" }).click();
+  await page.getByText("참여·공유·교육 기록과 보존 항목", { exact: true }).click();
   const name = materials[0].fileName;
   const text = await page.getByTestId("risk-records").locator("p").filter({ hasText: name }).textContent();
   expect(text?.split(name)).toHaveLength(3);
@@ -135,7 +137,8 @@ it.todo("다음 판: 고른 빈 회차 연결 — 못 채우면 새 회차 이�
 it("renders each linked file once, preserving evidence and instructor in existing records", async () => {
   const { page, requests } = await open("records");
   expect(requests[0]).not.toHaveProperty("cycleId");
-  await page.getByRole("button", { name: /^직원과 함께 보고/ }).click();
+  await page.getByRole("button", { name: "확인하고 받기" }).click();
+  await page.getByText("참여·공유·교육 기록과 보존 항목", { exact: true }).click();
   const records = page.getByTestId("risk-records");
   await records.waitFor();
   for (const { fileName, kind } of materials) {

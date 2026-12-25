@@ -53,7 +53,7 @@ export async function guest(action: string, sample: typeof samples[number], fail
 
 // Deterministic database-generated identifiers, assigned at the in-memory storage boundary.
 const uuid = (n: number) => n.toString(16).padStart(8, "0") + "-0000-4000-8000-000000000000";
-export async function member(sample: typeof samples[number]) {
+export async function memberAttempt(sample: typeof samples[number], failAt?: number) {
   const scope = { organizationId: uuid(1), siteId: uuid(2) }, user = uuid(3);
   const files = memoryRiskFileStore("http://localhost");
   const { store, reader, tables } = memoryLedger([{ id: scope.organizationId, name: "QA", owner_id: user }],
@@ -81,11 +81,25 @@ export async function member(sample: typeof samples[number]) {
     },
     files: files.store, runJob: fakeWorker(files, jobs), scopeReader: reader, today: () => "2026-12-11", newId: () => uuid(6),
   });
-  const result = await handleLedgerApi(service, user, { method: "POST", segments: ["first-time"], query: new URLSearchParams(),
-    body: { ...scope, answers: answers(sample) } }, { allIndustries: true, hazards: supabaseHazardSuggestionReader(snapshotClient().client) });
-  expect(result.status, JSON.stringify(result.body)).toBe(201);
-  await service.exportStandardWorkbook(user, scope, { cycleId: String(result.body.cycleId) });
-  expect(ledgerInputs.length).toBeGreaterThan(0);
-  expect(jobs.map(j => j.op)).toEqual(["xlsx.make"]);
-  return { ledger: ledgerInputs, workbook: jobs[0].args };
+  const db = snapshotClient(failAt);
+  const hazards = supabaseHazardSuggestionReader(db.client);
+  const write = () => handleLedgerApi(service, user, { method: "POST", segments: ["first-time"], query: new URLSearchParams(),
+    body: { ...scope, answers: answers(sample) } }, { allIndustries: true, hazards });
+  const result = await write();
+  const exportBook = async (cycleId: string) => {
+    await service.exportStandardWorkbook(user, scope, { cycleId });
+    expect(jobs.map(j => j.op)).toEqual(["xlsx.make"]);
+    return jobs[0].args;
+  };
+  return { result, db, tables, ledger: ledgerInputs, jobs, write, exportBook };
+}
+
+export async function member(sample: typeof samples[number]) {
+  const attempt = await memberAttempt(sample);
+  expect(attempt.result.status, JSON.stringify(attempt.result.body)).toBe(201);
+  expect(attempt.ledger.length).toBeGreaterThan(0);
+  return {
+    ledger: attempt.ledger,
+    workbook: await attempt.exportBook(String(attempt.result.body.cycleId)),
+  };
 }

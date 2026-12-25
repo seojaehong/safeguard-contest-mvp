@@ -13,6 +13,17 @@ import { mergeCheckColumns, splitOwnerDue, splitPhaseCell } from "@/lib/risk-v0/
 /** 내보낸 파일의 위험요인 ID 열 머리 표지 */
 export const HAZARD_ID_MARKER = "SAFECLAW_HAZARD_ID";
 
+export const V0_SHEET_NAMES = [
+  "0 표지·결재",
+  "1 판단기준·허용수준",
+  "2 사전조사",
+  "3 위험성평가표",
+  "4 감소대책 실행",
+  "5 참여 기록",
+  "6 공유 기록",
+  "7 회의·결정"
+] as const;
+
 export const LEDGER_FIELDS = [
   "location",
   "process",
@@ -190,7 +201,12 @@ const TO_RESIDUAL: Partial<Record<TargetKey, TargetKey>> = {
  */
 export function suggestTarget(header: string): TargetKey {
   const parts = header.split(" / ");
-  const last = matchRules(parts[parts.length - 1]);
+  const leaf = parts[parts.length - 1];
+  // 우리 서식이 계산해 보여 주는 열이다. 바깥 서식에서 다른 묶음 아래에 있으면 전처럼 읽는다
+  if (/^(원문위치|등급\(참고\))$/u.test(squeeze(leaf)) && (parts.length === 1 || squeeze(parts[parts.length - 2]) === "현재위험성")) return "unbound";
+  // 허용 조건은 판정 기준표나 개선 후 조건일 수 있어 사람이 고른다
+  if (/허용조건$/u.test(squeeze(leaf))) return "unbound";
+  const last = matchRules(leaf);
   const residualAbove = parts.slice(0, -1).some((p) => RESIDUAL_CONTEXT.test(squeeze(p)));
   if (last && TO_RESIDUAL[last] && residualAbove) return TO_RESIDUAL[last]!;
   // 개선 후 허용 여부는 원장에 칸이 없다 — 현재 허용 여부로 묶지 않는다(원값은 cells 에 남는다)
@@ -246,7 +262,10 @@ function headerCellText(extract: ExtractXlsxRowsResult, grid: Grid, row: number,
 
 /** 열 문자 → 머리 경로(머리행마다 글자, 같은 글자가 이어지면 하나로, 「 / 」로 잇는다) */
 export function columnHeaders(extract: ExtractXlsxRowsResult, headerRows: number[], lastCol: string): Record<string, string> {
-  const grid = gridOf(extract);
+  return headersFromGrid(extract, gridOf(extract), headerRows, lastCol);
+}
+
+function headersFromGrid(extract: ExtractXlsxRowsResult, grid: Grid, headerRows: number[], lastCol: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (let c = 1; c <= colToNumber(lastCol); c++) {
     const col = numberToCol(c);
@@ -394,7 +413,43 @@ function bindsHazardWithRowsBelow(extract: ExtractXlsxRowsResult, grid: Grid, ro
   return false;
 }
 
-export function proposeHeaderRows(extract: ExtractXlsxRowsResult, lastCol: string): number[] {
+/** 위험요인 열 이름이 아래로 병합된 머리글이면 그 줄들(최대 3행), 아니면 그 줄 하나 */
+function headerBlock(extract: ExtractXlsxRowsResult, grid: Grid, row: number, lastCol: string): number[] {
+  const rows = [row];
+  for (let c = 1; c <= colToNumber(lastCol); c++) {
+    const col = numberToCol(c);
+    if (row !== 1 && grid.get(row)?.get(col)?.mergedFrom) continue;
+    if (suggestTarget(headerCellText(extract, grid, row, col)) !== "field:hazard") continue;
+    while (rows.length < 3 && grid.get(row + rows.length)?.get(col)?.mergedFrom === `${col}${row}`) rows.push(row + rows.length);
+    if (rows.length > 1) break;
+  }
+  return rows;
+}
+
+/**
+ * 우리 시트의 머리행. 우리 머리글은 두 줄이라 한 줄씩 점수를 매기면 한 줄 머리글을 쓴 다른 표에 진다.
+ * 우리 묶음 이름(「현재 위험성」·「개선 계획」)이 둘 다 있는 여러 줄 머리글이 먼저다. 칸이 더 많은 회사 표를 붙여도 우리 표를 지킨다.
+ * 그런 것이 없거나 여럿이면 여러 줄을 한 줄로 합쳐 서로 다른 칸에 연결되는 수가 많은 것(같으면 여러 줄 머리글, 그다음 위쪽).
+ * 여러 줄 머리글이 없으면 undefined 이고 바깥 엑셀처럼 고른다.
+ */
+function ownHeaderRows(extract: ExtractXlsxRowsResult, grid: Grid, candidates: number[], lastCol: string): number[] | undefined {
+  const blocks = candidates.map((row) => headerBlock(extract, grid, row, lastCol));
+  if (blocks.every((rows) => rows.length === 1)) return undefined;
+  let best = blocks[0];
+  let bestScore = -1;
+  for (const rows of blocks) {
+    const targets = new Set(Object.values(headersFromGrid(extract, grid, rows, lastCol)).map(suggestTarget));
+    targets.delete("unbound");
+    targets.delete("clear");
+    const groups = new Set(Object.values(headersFromGrid(extract, grid, rows.slice(0, 1), lastCol)).map(squeeze));
+    const own = rows.length > 1 && groups.has("현재위험성") && groups.has("개선계획");
+    const score = (own ? 1000 : 0) + targets.size * 2 + (rows.length > 1 ? 1 : 0);
+    if (score > bestScore) { best = rows; bestScore = score; }
+  }
+  return best;
+}
+
+export function proposeHeaderRows(extract: ExtractXlsxRowsResult, lastCol: string, sheetName = extract.sheet): number[] {
   const grid = gridOf(extract);
   const candidates = [1, ...extract.rows.map((r) => r.rowNumber)].filter((r) => r <= 30);
   let best = 1;
@@ -411,7 +466,9 @@ export function proposeHeaderRows(extract: ExtractXlsxRowsResult, lastCol: strin
       bestBinds = binds;
     }
   }
-  const rows = [best];
+  const own = sheetName === V0_SHEET_NAMES[3] ? ownHeaderRows(extract, grid, candidates, lastCol) : undefined;
+  if (own && own.length > 1) return own;
+  const rows = [own?.[0] ?? best];
   // 위·아래로 세로 병합이 이어지면 머리를 넓힌다(최대 3행)
   while (rows.length < 3 && rows[0] > 1 && verticallyJoined(grid, rows[0] - 1, rows[0])) rows.unshift(rows[0] - 1);
   while (rows.length < 3 && verticallyJoined(grid, rows[rows.length - 1], rows[rows.length - 1] + 1)) rows.push(rows[rows.length - 1] + 1);
@@ -439,7 +496,7 @@ function keepCheckGroup(columns: ColumnBinding[]): ColumnBinding[] {
 
 export function proposeSheetBinding(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult): SheetBinding & { score: number } {
   const lastCol = lastColumn(sheet, extract);
-  const headerRows = proposeHeaderRows(extract, lastCol);
+  const headerRows = proposeHeaderRows(extract, lastCol, sheet.name);
   return { ...bindingForHeaderRows(sheet, extract, headerRows), sheet: sheet.name };
 }
 
