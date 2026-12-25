@@ -838,5 +838,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "실사용 3차 검수 지적으로 업종 자료와 수준, 점검 결과 다시 읽기, 사업장 관리 단추를 바꿨다. 화면 배치와 색은 같다.",
     "recordedAt": "2026-12-25"
+  },
+  {
+    "sourceIdentity": "6dd826027bf769d39ef9befe99a93583a45650da392b5d38275c5301b3d26747",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "휴대폰에서 입력칸 글자를 16px 이상으로 올리고 상조·추모공원 검색 낱말을 더한 변경. 배치와 단추는 그대로다",
+    "recordedAt": "2026-12-26"
   }
 ]
