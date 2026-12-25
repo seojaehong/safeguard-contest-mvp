@@ -28,7 +28,7 @@ describe("D12", () => {
     for (const [panel,label] of [["회의에서 정한 것 적기","결정 내용"],["위험성 기준 바꾸기","상 조치 기한"]]) {
       await disclosure(p,new RegExp("^"+panel+"$")).click();
       await field(p,label).fill("A");
-      expect.soft(await locked()).toBe(true);
+      await expect.poll(locked).toBe(true);
       await field(p,label).fill("");
       await expect.poll(locked).toBe(false);
     }
@@ -36,7 +36,7 @@ describe("D12", () => {
     await disclosure(p,/참여·공유·교육 기록과 보존 항목/).click();
     await disclosure(p,/결과 공유 기록하기/).click();
     await field(p,"대상(직무·부서)").fill("주방");
-    expect(await locked()).toBe(true);
+    await expect.poll(locked).toBe(true);
     await field(p,"대상(직무·부서)").fill("");
     await expect.poll(locked).toBe(false);
   });
@@ -150,7 +150,7 @@ describe("D12", () => {
     for (const [title,label] of [["위험 더하기","위험"],["조치 진행 적기","감소대책"]]) {
       await disclosure(p,new RegExp("^"+title+"$")).click();
       await field(p,label).fill("A");
-      expect.soft(await locked()).toBe(true);
+      await expect.poll(locked).toBe(true);
       await field(p,label).fill("");
       await expect.poll(locked).toBe(false);
     }
