@@ -141,7 +141,7 @@ describe("D12", () => {
   });
 
   it("04 protects every open form and discards collapsed bulk changes", async () => {
-    const r = risk(1);
+    const r = Object.assign(risk(1), { defaultAssignment: true }); // 직접 고친 줄만 있으면 바꿀 것이 없어 잠기지 않는다
     r.fields.due = "";
     const { p, open } = await setup([sheet("inputs",[r])]);
     await open("inputs");

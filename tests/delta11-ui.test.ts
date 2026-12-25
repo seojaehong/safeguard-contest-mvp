@@ -199,7 +199,7 @@ describe("D11- workspace", { timeout: 30000 }, () => {
     const { p, proposal } = await setup();
     await p.route("**/first-time-preview", r => {
       const changed = r.request().postDataJSON().answers.jobs.length === 1;
-      return r.fulfill({ json: { rows: [{ key: changed ? "T00002:C" : "T00001:C", job: changed ? "B" : "A",
+      return r.fulfill({ json: { sharedHazards: true, rows: [{ key: changed ? "T00002:C" : "T00001:C", job: changed ? "B" : "A",
         group: "C", question: "C", hazard: "shared", controlMeasure: "M", alsoIn: changed ? [] : ["T00002"] },
         { key: "T00002:D", job: "B", group: "D", question: "D", hazard: "other", controlMeasure: "M" }] } });
     });
