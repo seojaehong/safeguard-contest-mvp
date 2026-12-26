@@ -416,7 +416,7 @@ export function RowRiskEditor(props: { inline?: boolean; onDirty?: (dirty: boole
       });
   if (props.inline) {
     const field = stripGuide(row.fields.hazard ?? "") !== row.fields.hazard;
-    const sentence = <label className={styles.field}>위험요인 문장<textarea value={hazard} onChange={e => setHazard(e.target.value)} /></label>;
+    const sentence = <label className={styles.field}>위험요인 문장<span className={styles.grow} data-value={hazard}><textarea value={hazard} onChange={e => setHazard(e.target.value)} /></span></label>;
     return <fieldset className={styles.fieldset} disabled={props.disabled} data-testid="risk-row-editor">
       {field && sentence}
       {stripGuide(hazard) !== hazard && <button type="button" className={styles.quiet} onClick={() => setHazard(stripGuide(hazard))}>안내 문구 지우기</button>}
@@ -426,7 +426,7 @@ export function RowRiskEditor(props: { inline?: boolean; onDirty?: (dirty: boole
           {ACCEPTABLE_OPTIONS.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}
         </select></label>
         {acceptable === "conditional" && <label className={styles.field}>허용 조건<input value={condition} onChange={e => setCondition(e.target.value)} /></label>}
-        {shape !== "none" && <label className={styles.field}>대책<textarea value={measure} onChange={e => setMeasure(e.target.value)} /></label>}
+        {shape !== "none" && <label className={`${styles.field} ${styles.fullRow}`}>대책<span className={styles.grow} data-value={measure}><textarea value={measure} onChange={e => setMeasure(e.target.value)} /></span></label>}
         <label className={styles.field}>맡을 사람<input maxLength={100} value={owner} onChange={e => setOwner(e.target.value)} /></label>
         <label className={styles.field}>기한<input type="date" value={due} onChange={e => setDue(e.target.value)} /></label>
       </div>

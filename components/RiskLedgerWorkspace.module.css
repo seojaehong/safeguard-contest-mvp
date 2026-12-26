@@ -1244,13 +1244,19 @@
 .wrap.setup button:not(.quiet) { justify-content: center; background: var(--sign-blue-hover); }
 .wrap.setup { max-width: 480px; margin-inline: auto; gap: var(--space-4); }
 
-.inlineFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 12px; }
+.inlineFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 12px; align-items: start; }
 .onePath { min-width: 0; padding-bottom: calc(104px + env(safe-area-inset-bottom)); overflow-wrap: anywhere; }
 .onePath :is(button, summary, input, select, textarea) { min-height: 44px; }
 .onePath :is(fieldset, input, select, textarea, label, div) { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .onePath article button { scroll-margin-block: 100px; }
 .onePath summary { cursor: pointer; display: flex; align-items: center; }
 .onePath textarea { width: 100%; font: inherit; min-height: 5rem; }
+/* 숨은 글이 칸 높이를 정해 긴 문장도 잘리지 않는다. */
+.onePath .grow { display: grid; min-width: 0; }
+.onePath .grow::after { content: attr(data-value) " "; visibility: hidden; white-space: pre-wrap; }
+.onePath .grow > textarea, .onePath .grow::after { grid-area: 1 / 1; min-width: 0; margin: 0; padding: 10px 12px; border-width: 1px; border-style: solid; box-sizing: border-box; font: inherit; line-height: 1.5; letter-spacing: inherit; overflow-wrap: anywhere; }
+.onePath .grow > textarea { resize: none; overflow: hidden; }
+.inlineFields > .fullRow { grid-column: 1 / -1; }
 .wrap .onePath .rowCard { min-height: 44px; gap: 3px; padding: 9px 12px; }
 .onePath .rowCard[aria-expanded="true"] strong { display: block; overflow: visible; }
 .onePath .rowCardMeta { color: var(--ink-2); font-weight: 400; }

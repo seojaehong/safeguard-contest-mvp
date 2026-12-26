@@ -1,18 +1,35 @@
-import type { Page } from "playwright";
+import type { Locator, Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import reviewed from "@/lib/risk-v0/first-time/type-review.json";
 import hazards from "@/lib/risk-v0/first-time/type-hazards.json";
-import { browserTests, button, columns, confirm, download, expand, field, nav, pick, proposal, start, title, type Preview } from "./helpers/delta11";
+import { browserTests, button, columns, confirm, download, edit, expand, field, nav, pick, proposal, rowCard, start, title, workbook, type Preview } from "./helpers/delta11";
 import { codesOf, ledger, nameOf } from "./helpers/delta18-marks";
 
 // 261226 — 주유소(91001/fuel)와 수영장(90716/pool). 문장은 내용 검수로 바뀔 수 있어 모두 자료 파일에서 읽는다.
-type Hazard = { hazard: string; measure: string; level: string };
+type Hazard = { hazard: string; measure: string; level: string; law: string[] };
 type Source = { industry: string; id: string; label: string; jobs: { name: string; hazards: Hazard[] }[] };
 const kinds = [["주유소", "91001", "fuel"], ["수영장", "90716", "pool"]] as const;
 const off = "사무 업무", LEVELS = ["상", "중", "하"];
 const browser = browserTests();
+const measureBox = (p: Page) => p.locator("label").filter({ hasText: /^대책/u }).locator("textarea:visible");
 const lines = (text: string) => text.split(/\n+/u).map(line => line.trim()).filter(Boolean);
 const flat = (text: string) => text.normalize("NFC").replace(/[\s.,·]/gu, "");
+/** 표에 적히는 법령 글. 법 이름은 한 번, 조는 쉼표로, 다른 법은 빗금으로 잇는다. */
+const cite = (refs: string[]) => {
+  const laws = new Map<string, string[]>();
+  for (const ref of refs) {
+    const [, law, article] = /^(.+?) (제\d+조.*)$/u.exec(ref)!;
+    laws.set(law, [...laws.get(law) ?? [], article]);
+  }
+  return laws.size ? "(참고) " + [...laws].map(([law, articles]) => law + " " + articles.join(", ")).join(" / ") : "";
+};
+/** 글이 칸보다 길어 칸 안에서 밀어야 보이는 것 */
+const hidden = (items: Locator) => items.evaluateAll(list => list
+  .filter(item => item.scrollHeight > item.clientHeight + 1 && getComputedStyle(item).display !== "inline" || item.scrollWidth > item.clientWidth + 1 && getComputedStyle(item).display !== "inline")
+  .map(item => `${item.clientHeight}/${item.scrollHeight} ${((item as HTMLTextAreaElement).value ?? item.textContent!).slice(0, 24)}`));
+/** 엑셀 한 칸을 글자 폭으로 접었을 때 드는 높이(맑은 고딕 10~11pt 한 줄 = 약 16pt) */
+const needed = (text: string, width: number) => 16 * text.split("\n").reduce((sum, line) =>
+  sum + Math.max(1, Math.ceil([...line].reduce((used, ch) => used + (ch.charCodeAt(0) > 255 ? 2 : 1), 0) / width)), 0);
 const twice = (texts: string[]) => texts.filter((text, index) => texts.map(flat).indexOf(flat(text)) !== index);
 
 describe.each(kinds)("%s", (label, business, typeId) => {
@@ -20,7 +37,9 @@ describe.each(kinds)("%s", (label, business, typeId) => {
   const menu = reviewed.find(item => item.industry === business && item.typeId === typeId)!.menu;
   /** 처음 켜진 일의 위험. 자료 파일이 정한 일·문장·대책·수준이다. */
   const expected = (all = false) => source.jobs.filter(job => all || job.name !== off)
-    .flatMap(job => job.hazards.map(row => ({ job: job.name, hazard: row.hazard, measure: row.measure, level: row.level })));
+    .flatMap(job => job.hazards.map(row => ({ job: job.name, hazard: row.hazard, measure: row.measure, level: row.level, legal: cite(row.law) })));
+  const stored = (rows: { fields: Record<string, string>; scale: Record<string, unknown> }[]) => rows.map(row => ({ job: row.fields.process,
+    hazard: row.fields.hazard, measure: row.fields.controlMeasure, level: String(row.scale.riskLevel), legal: row.fields.legalRequirement ?? "" }));
   const sorted = <T>(rows: T[]) => rows.map(row => JSON.stringify(row)).sort();
   const wide = async (p: Page, where: string) => {
     const [page, body, screen] = await p.evaluate(() => [document.documentElement.scrollWidth, document.body.scrollWidth, innerWidth]);
@@ -55,12 +74,28 @@ describe.each(kinds)("%s", (label, business, typeId) => {
     expect(sorted(rows.map(row => ({ job: row.job, hazard: row.hazard })))).toEqual(sorted(expected().map(({ job, hazard }) => ({ job, hazard }))));
   });
 
-  it("일을 모두 켜서 만들어도 자료의 줄이 한 번씩, 대책과 수준까지 그대로 담긴다", async () => {
+  it("일을 모두 켜서 만들어도 자료의 줄이 한 번씩, 대책·수준·법령까지 표와 엑셀에 그대로 담기고 칸에서 잘리지 않는다", async () => {
     const f = ledger();
     const jobs = (await f.menu({ business, typeId }))!;
     const id = await f.make({ business, typeId, jobs: jobs.flatMap(codesOf), presence: {} });
-    expect(sorted((await f.rows(id)).map(row => ({ job: row.fields.process, hazard: row.fields.hazard, measure: row.fields.controlMeasure, level: String(row.scale.riskLevel) }))))
-      .toEqual(sorted(expected(true)));
+    expect(sorted(stored(await f.rows(id)))).toEqual(sorted(expected(true)));
+    const book = await workbook(await f.exportBytes(id));
+    const { header, rows } = columns(book);
+    // 법령이 하나도 없는 표에만 열이 빠질 수 있다.
+    expect(sorted(rows.map(row => ({ job: row["공정"], hazard: row["위험한 상황과 결과"], measure: row["감소대책"], legal: row["법령 사항"] }))))
+      .toEqual(sorted(expected(true).map(({ job, hazard, measure, legal }) => ({ job, hazard, measure, legal }))));
+    const sheet = book.getWorksheet("3 위험성평가표")!;
+    let seen = 0;
+    sheet.eachRow(row => {
+      if (!/^\d+$/u.test(row.getCell(1).text)) return;
+      seen += 1;
+      for (const name of ["위험한 상황과 결과", "감소대책", "법령 사항"]) {
+        const cell = row.getCell(header.get(name)!), width = sheet.getColumn(header.get(name)!).width!;
+        expect.soft(cell.alignment?.wrapText, name + " 줄바꿈").toBe(true);
+        expect.soft(row.height, `${name} 칸 높이 ${cell.text.slice(0, 20)}`).toBeGreaterThanOrEqual(needed(cell.text, width));
+      }
+    });
+    expect(seen).toBe(expected(true).length);
   });
 
   it("회원은 휴대폰 폭 360에서 평가표를 만들어 확정하고 엑셀까지 받는다", async () => {
@@ -90,7 +125,7 @@ describe.each(kinds)("%s", (label, business, typeId) => {
     await title(p, "정하기").waitFor();
     const id = String(f.calls("first-time").at(-1)!.reply.cycleId);
     const rows = await f.rows(id);
-    expect(sorted(rows.map(row => ({ job: row.fields.process, hazard: row.fields.hazard, measure: row.fields.controlMeasure, level: String(row.scale.riskLevel) })))).toEqual(sorted(expected()));
+    expect(sorted(stored(rows))).toEqual(sorted(expected()));
     await (await expand(p, rows[0].fields.hazard, rows[0].fields.process)).click();
     await field(p, "맡을 사람").waitFor();
     await wide(p, "정하기");
@@ -114,6 +149,7 @@ describe.each(kinds)("%s", (label, business, typeId) => {
       expect.soft(level.map(name => found[name]), row.hazard).toContain(row.level);
       const text = flat(Object.values(found).join("\n"));
       expect.soft(lines(row.measure).filter(line => !text.includes(flat(line))), row.hazard + " 엑셀에 없는 대책").toEqual([]);
+      expect.soft(found["법령 사항"], row.hazard + " 엑셀 법령").toBe(row.legal);
     }
   }, 90_000);
 
@@ -136,6 +172,52 @@ describe.each(kinds)("%s", (label, business, typeId) => {
       const text = flat((found ?? []).join("\n"));
       expect.soft(lines(row.measure).filter(line => !text.includes(flat(line))), row.hazard + " 초안에 없는 대책").toEqual([]);
     }
+    expect(await hidden(table.locator("tbody td, tbody th, tbody p"))).toEqual([]);
     expect(f.db.tables.cycles).toEqual([]);
+  }, 60_000);
+
+  it("고르기와 정하기에서 모든 줄의 위험과 대책을 하나씩 열어 볼 수 있다", async () => {
+    const f = await browser(), p = f.p;
+    await p.setViewportSize({ width: 360, height: 780 });
+    await start(p);
+    await pick(p, label);
+    const seen: { hazard: string; measure: string }[] = [];
+    for (const job of source.jobs.filter(job => job.name !== off)) {
+      const group = p.getByRole("button", { name: new RegExp("^" + job.name + " · 위험"), exact: true });
+      if (await group.getAttribute("aria-expanded") !== "true") await group.click();
+      for (const row of job.hazards) {
+        const card = p.getByRole("article").filter({ has: p.getByText(row.hazard, { exact: true }) });
+        await card.getByText("대책 보기", { exact: true }).click();
+        const text = card.locator("details p");
+        await text.waitFor();
+        seen.push({ hazard: row.hazard, measure: await text.innerText() });
+        expect.soft(await hidden(text), row.hazard).toEqual([]);
+      }
+    }
+    // 화면은 줄바꿈을 살리지 않아도 되지만 글은 모두 있어야 한다.
+    for (const row of expected()) expect.soft(flat(seen.find(item => item.hazard === row.hazard)?.measure ?? ""), row.hazard).toBe(flat(row.measure));
+    await button(p, "평가표 만들기").click();
+    await title(p, "정하기").waitFor();
+    const rows = await f.rows(String(f.calls("first-time").at(-1)!.reply.cycleId));
+    expect(rows).toHaveLength(expected().length);
+    for (const row of rows) {
+      await edit(p, row);
+      const source = expected().find(item => item.hazard === row.fields.hazard)!;
+      expect.soft(await measureBox(p).inputValue(), row.fields.hazard).toBe(source.measure);
+      await rowCard(p, row.fields.hazard).click();
+    }
+  }, 120_000);
+
+  it.each([360, 1280])("폭 %i 정하기에서 가장 긴 대책이 칸 안에 다 보인다", async width => {
+    const f = await browser(), p = f.p;
+    await p.setViewportSize({ width, height: 900 });
+    await start(p);
+    await pick(p, label);
+    await button(p, "평가표 만들기").click();
+    await title(p, "정하기").waitFor();
+    const rows = await f.rows(String(f.calls("first-time").at(-1)!.reply.cycleId));
+    const longest = rows.reduce((a, b) => a.fields.controlMeasure.length >= b.fields.controlMeasure.length ? a : b);
+    await edit(p, longest);
+    expect(await hidden(measureBox(p)), "보이는 높이/글 높이").toEqual([]);
   }, 60_000);
 });

@@ -862,5 +862,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "저장하는 동안 다른 곳으로 옮겼으면 끝난 뒤 다음 줄로 끌고 가지 않게 한 변경. 배치와 단추는 그대로다",
     "recordedAt": "2026-12-26"
+  },
+  {
+    "sourceIdentity": "95da3e1b79c7ccaa6b589a6d593b8fabb00b535596b2e2703d90df1eb29c6ef5",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "정하기 화면의 위험요인·대책 칸이 글 길이만큼 늘어나 긴 문장이 잘리지 않게 한 변경. 단추와 순서는 그대로다",
+    "recordedAt": "2026-12-26"
   }
 ]
