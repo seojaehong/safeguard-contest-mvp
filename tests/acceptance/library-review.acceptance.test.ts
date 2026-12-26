@@ -85,7 +85,7 @@ function fixture() {
 
 it("공용 검수에서 고친 위험과 대책은 비회원·회원 미리보기와 원장에 그대로 나온다", async () => {
   const f = fixture();
-  const answers = { ...water, jobs: ["T00129", "T00130", "T00131", ...review.initial[waterKey], "T01462"] };
+  const answers = { ...water, jobs: [...review.initial[waterKey], "T01462"] };
   const original = await withoutReview(["copies"], () => f.preview(answers));
   const replacements = original.filter(row => review.copies[id(row)]);
   expect(replacements.length).toBeGreaterThan(0);
@@ -100,9 +100,10 @@ it("공용 검수에서 고친 위험과 대책은 비회원·회원 미리보�
   }
 });
 
-it("먹는샘물의 해당 일에서 뺀 원문은 비회원과 회원이 평가표를 만들어도 빠진다", async () => {
+// 옛 표본이던 사입(T00129)은 맥주 양조 일이라 106항에서 먹는샘물 목록에서 빠졌다. 포장과 출하·세척은 남아 있는 일이다.
+it.each(["T01460", "T01471"])("먹는샘물의 해당 일(%s)에서 뺀 원문은 비회원과 회원이 평가표를 만들어도 빠진다", async job => {
   const f = fixture();
-  const job = "T00129";
+  expect(review.hidden[waterKey]).not.toContain(job);
   const answers = { ...water, jobs: [job] };
   const original = await withoutReview(["copies", "drops"], () => f.preview(answers));
   const dropped = original.filter(row => row.key.startsWith(job + ":") && review.drops[waterKey][job].includes(id(row)));

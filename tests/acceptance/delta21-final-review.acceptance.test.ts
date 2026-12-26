@@ -30,7 +30,7 @@ describe("§105 처음 수준", () => {
     expect(wrong("중", text => fiber.test(text))).toEqual([]);
   });
   // 문장에 재료 이름이 없어도 업종이 다루는 원료가 광물이다. 「자극」만 적힌 줄은 「중」이라 따로 본다.
-  it.each([["석회", "21802"], ["탄소·흑연", "21803"], ["갈탄", "10002"], ["흑연광", "10304"], ["사광", "10308"], ["시멘트", "21859"],
+  it.each([["석회", "21802"], ["탄소·흑연", "21803"], ["갈탄", "10002"], ["연탄", "21005"], ["흑연광", "10304"], ["사광", "10308"], ["시멘트", "21859"],
     ["판유리", "21848"], ["유리제품", "21851"], ["도자기", "21857"], ["연마재", "21855"]])("§109 %s 업종(%s)의 가루와 흙먼지를 들이마시는 줄은 「상」이다", (_, business) => {
     const found = rows.filter(row => row.where.startsWith(business + "/") && breathed.test(row.hazard) && /가루|먼지|분진|미세한 입자/u.test(row.hazard) && !/자극/u.test(row.hazard));
     expect(found.length).toBeGreaterThan(0);
@@ -136,6 +136,11 @@ describe("§106 하지 않는 일", () => {
     expect(await linesOf(selectionOf(key), [...after, ...gone].flatMap(codesOf))).toEqual(now);
     // 원래 이름이나 앞말만 다른 같은 일로도 남지 않는다.
     expect(now.map(row => row.job).filter(job => gone.some(option => nameOf(option) === job))).toEqual([]);
+  });
+  it("솜 염색공장의 고르기 목록에는 「실켓」과 「가공」이 이름으로도 없다", () => {
+    const { before, after } = menus.find(item => item.key === cotton)!;
+    expect(before.map(nameOf)).toEqual(expect.arrayContaining(dropped));
+    expect(after.filter(option => dropped.includes(nameOf(option))).map(option => nameOf(option) + " " + codesOf(option).join())).toEqual([]);
   });
   it("처음부터 골라 두던 일은 솜 염색공장의 「실켓」과 「가공」만 빠진다", () => {
     const gone = menus.flatMap(({ key, before, after }) => {

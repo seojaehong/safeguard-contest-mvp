@@ -7,7 +7,8 @@ const browser = browserTests();
 
 // delta_20 6항. 앞의 것은 짧은 이름이 겹치지 않는 경우, 뒤의 것은 겹쳐서 온전한 이름을 쓰는 경우다.
 it.each([
-  { typeId: "pellet", picked: "목가구 공장 · 도장과 건조", raw: "도장/건조" },
+  // 「도장과 건조」는 106항에서 목재 펠릿 공장이 하지 않는 일로 빠져 남은 일로 본다.
+  { typeId: "pellet", picked: "목가구 공장 · 입고와 출하", raw: "입고/출하" },
   { typeId: "box", picked: "목재 조립공장 · 입고와 출하", raw: "입고/출하" },
 ])("delta 20 §6 · 20401/$typeId 「$picked」 이름이 고르기·제안·정하기·평가표·엑셀에서 글자까지 같다", async ({ typeId, picked, raw }) => {
   const f = await startProposal(await browser(), "20401", typeId);
