@@ -75,6 +75,9 @@ export function IndustryPicker({ options, suggested, disabled, query, onQueryCha
       {missed && !short && enteringNumber && onLookup && <p className={f.sub} role="status">
         찾는 업종이 없어요. 사업자번호로 찾으려면 숫자 10자리만 입력해 주세요.
       </p>}
+      {missed && !short && !enteringNumber && !similar.length && <p className={f.sub} role="status">
+        찾는 업종이 없어요. 하는 일이 드러나는 다른 이름으로 찾아 보세요.
+      </p>}
       {missed && !short && !enteringNumber && (onLookup
         ? <button className={f.skip} type="button" disabled={disabled} onClick={() => {
           onQueryChange("");

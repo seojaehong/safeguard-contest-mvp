@@ -7,7 +7,9 @@ type BusinessMatch = { industry: IndustryOption; type: BusinessType };
 export type JobOption = { id: string; label: string; displayLabel?: string; originalLabel?: string; codes?: string[]; /** 이름이 같은 다른 일. 켤 때는 넣지 않고, 끌 때 함께 뺀다 */ twins?: string[]; initial?: boolean; also?: boolean };
 
 const normalize = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");
-const stem = (term: string) => term.replace(/(?:사무소|업체|가게|집|점|업|소)$/u, "");
+/** 어느 사업에나 붙는 말. 하나를 골라 보여 주면 엉뚱한 사업이 된다 */
+const TOO_BROAD = new Set(["공장", "사무실", "점포", "주방", "학교"]);
+const stem = (term: string) => term.replace(/(?:사무소|업체|가게|매장|집|점|업|소)$/u, "");
 
 export function findBusinessTypes(options: readonly IndustryOption[], query: string): BusinessMatch[] {
   const term = normalize(query);
@@ -32,29 +34,40 @@ export function findBusinessTypes(options: readonly IndustryOption[], query: str
     const industry = options.find(option => option.id === BUILDING.id);
     if (industry) exact.unshift({ industry, type: { id: BUILDING.typeId, label: BUILDING.label, examples: BUILDING.examples, search: [] } });
   }
-  return exact.length ? exact : variants.length ? variants : prefixes;
+  if (exact.length) return exact;
+  if (variants.length) return variants;
+  // 낱말 앞부분만 같은 유형보다 이름이 꼭 맞는 업종이 먼저다(축사 → 축산업, 지붕 태양광 아님)
+  const named = options.some(option => (option.search ?? []).some(word => normalize(word) === term));
+  return named || TOO_BROAD.has(term) ? [] : prefixes;
 }
 
 export function findBusinessType(options: readonly IndustryOption[], query: string): BusinessMatch | undefined {
   return findBusinessTypes(options, query)[0];
 }
 
-function oneEdit(a: string, b: string): boolean {
+/** 자판을 잘못 누른 한 글자만 같은 말로 본다(미용싫 → 미용실). 노래방·빨래방처럼 글자가 통째로 다르면 다른 말이다 */
+function isTypo(a: string, b: string): boolean {
   if (Math.abs(a.length - b.length) > 1) return false;
   let i = 0;
   while (i < a.length && a[i] === b[i]) i++;
-  return a.slice(i + Number(a.length >= b.length)) === b.slice(i + Number(b.length >= a.length));
+  if (a.slice(i + Number(a.length >= b.length)) !== b.slice(i + Number(b.length >= a.length))) return false;
+  if (a.length !== b.length) return Math.min(a.length, b.length) >= 4;
+  const [x, y] = [a, b].map(word => {
+    const code = word.charCodeAt(i) - 0xac00;
+    return code >= 0 && code < 11172 ? [Math.floor(code / 588), Math.floor(code / 28) % 21, code % 28] : [];
+  });
+  return x.length === 3 && y.length === 3 && x.filter((part, n) => part === y[n]).length === 2;
 }
 
 export function nearestBusinesses(options: readonly IndustryOption[], query: string): BusinessMatch[] {
   const term = normalize(query);
-  if (term.length < 2) return [];
+  if (term.length < 2 || TOO_BROAD.has(term)) return [];
   const near: BusinessMatch[] = [];
   for (const industry of options) {
     for (const type of industry.types ?? []) {
       if ([type.label, ...type.search].some(text => {
         const word = normalize(text);
-        return word.length >= 2 && (word.includes(term) || oneEdit(term, word));
+        return word.length >= 2 && (word.includes(term) || isTypo(term, word));
       })) near.push({ industry, type });
     }
   }

@@ -844,5 +844,17 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "휴대폰에서 입력칸 글자를 16px 이상으로 올리고 상조·추모공원 검색 낱말을 더한 변경. 배치와 단추는 그대로다",
     "recordedAt": "2026-12-26"
+  },
+  {
+    "sourceIdentity": "e7cc5339cb313f5004ba7cea229ec45a1672fb98330f8658aef8d1f02ada3d37",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "업종을 못 찾았을 때 안내 한 줄과 평가를 마친 날이 앞설 때 안내 한 줄을 더하고 검색 낱말을 고친 변경. 배치와 단추는 그대로다",
+    "recordedAt": "2026-12-26"
+  },
+  {
+    "sourceIdentity": "83f226223157c1d8a75521af215e0986bf1a0872c0913cfb9db263f29f7d0338",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "평가를 마친 날이 앞설 때 안내 자리로 화면을 옮기는 변경. 배치와 단추는 그대로다",
+    "recordedAt": "2026-12-26"
   }
 ]

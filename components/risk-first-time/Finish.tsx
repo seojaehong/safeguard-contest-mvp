@@ -29,12 +29,15 @@ export function Finish({ rows, quality, busy, confirmed, record, changeRecord, j
   const count = useRef<HTMLInputElement>(null);
   const question = useRef<HTMLDivElement>(null);
   const joinFields = useRef<HTMLFieldSetElement>(null);
+  const dayNotice = useRef<HTMLParagraphElement>(null);
+  const more = useRef<HTMLDetailsElement>(null);
   const missing = quality.findings.filter(item => item.level === "required" && item.target.kind !== "cycle");
   const ids = new Set(missing.map(f => f.target.kind !== "cycle" && f.target.assessmentId));
   const fieldRows = rows.filter(row => stripGuide(row.fields.hazard) !== row.fields.hazard);
   const people = !joined && !(Number(join.participantCount) > 0);
   const details = !record.conductedFrom || !record.personInCharge.trim();
   const left = ids.size || people || details;
+  const reversed = Boolean(record.conductedFrom && record.conductedTo && record.conductedTo < record.conductedFrom);
   const blocked = left && quality.policy === "block";
   const suggested = remainingReason(ids.size, people, details);
   const reason = customReason ?? suggested;
@@ -58,6 +61,14 @@ export function Finish({ rows, quality, busy, confirmed, record, changeRecord, j
   function submit() {
     if (confirmed) return go(false);
     if (!name.trim() || !date) return;
+    if (reversed) {
+      setWho(true);
+      requestAnimationFrame(() => {
+        if (more.current) more.current.open = true;
+        dayNotice.current?.scrollIntoView({ block: "center" });
+      });
+      return;
+    }
     if (!count.current?.reportValidity()) return;
     if (Number(join.participantCount) > 0 && (!join.heldAt || (join.method === "other" && !join.methodDetail.trim()))) {
       setHow(true);
@@ -102,10 +113,11 @@ export function Finish({ rows, quality, busy, confirmed, record, changeRecord, j
           {name && name === record.personInCharge ? " 님이 평가하고 확정해요" : ` 평가 · ${name || "확정자 미정"} 확정`}
           <button type="button" className={styles.link} aria-label="평가 기록 바꾸기" aria-expanded={who} disabled={busy} onClick={() => setWho(!who)}>바꾸기</button>
         </div>
+        {reversed && <p role="alert" ref={dayNotice}>평가를 마친 날이 평가한 날보다 앞이에요. 날짜를 고쳐 주세요.</p>}
         {who && <fieldset className={styles.inlineFields} disabled={busy}>
           <label className={styles.field}>평가한 날<input type="date" value={record.conductedFrom} onChange={e => changeRecord({ ...record, conductedFrom: e.target.value })} /></label>
           <label className={styles.field}>평가한 사람<input maxLength={100} value={record.personInCharge} onChange={e => changeRecord({ ...record, personInCharge: e.target.value })} /></label>
-          <details><summary>자세히 적기(선택)</summary>
+          <details ref={more}><summary>자세히 적기(선택)</summary>
             <label className={styles.field}>평가를 마친 날<input type="date" value={record.conductedTo} onChange={e => changeRecord({ ...record, conductedTo: e.target.value })} /></label>
           </details>
           <button type="button" onClick={save}>저장</button>
