@@ -108,7 +108,7 @@ describe("업종 제안", () => {
         seen += original.length;
       }
     }
-    expect(offeredBefore).toBe(1106);
+    expect(offeredBefore).toBe(1156);
     expect(seen).toBeGreaterThan(900);
   });
   it("서버 플래그가 정확히 true일 때만 화면에 업종 목록을 보낸다", () => {

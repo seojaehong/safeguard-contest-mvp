@@ -99,9 +99,10 @@ it.each([["78", third, 61], ["83", fourth, 4], ["84", fifth, 2], ["85", sixth, 5
   }
 });
 
-it("delta 21 §78·80 · 검수한 85개 유형의 처음 제안에는 수준이 빈 줄이 없다", async () => {
+it("delta 21 §78·80 · 검수한 87개 유형의 처음 제안에는 수준이 빈 줄이 없다", async () => {
   const source = ledger(), reviewed = JSON.parse(readFileSync("lib/risk-v0/first-time/type-review.json", "utf8")) as { industry: string; typeId: string }[];
-  expect(reviewed).toHaveLength(85);
+  expect(reviewed).toHaveLength(87);
+  expect(new Set(reviewed.map(row => row.industry + "/" + row.typeId)).size).toBe(87);
   const blank: string[] = [];
   for (const selection of typed.filter(item => reviewed.some(row => row.industry === item.business && row.typeId === item.typeId))) {
     const menu = (await source.menu(selection))!, site = source.fresh();

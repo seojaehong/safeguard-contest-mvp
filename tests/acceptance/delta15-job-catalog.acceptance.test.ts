@@ -62,9 +62,14 @@ it("§7 봉제 공장에서 감춘 재단 코드만 묶음과 초기 선택에�
   }
 });
 
-it("§7 따로 검수한 85개 사업의 메뉴와 초기 선택은 검수 자료 그대로다", async () => {
+it("§7 따로 검수한 87개 사업의 메뉴와 초기 선택은 검수 자료 그대로다", async () => {
   const f = fixture();
-  expect(reviewedTypes).toHaveLength(85);
+  // 261226: 앞서 검수한 85개는 하나도 빠지지 않고, 주유소와 수영장만 늘었다.
+  const added = ["90716/pool", "91001/fuel"], names = reviewedTypes.map(item => item.industry + "/" + item.typeId);
+  expect(new Set(names).size).toBe(87);
+  expect(names).toHaveLength(87);
+  expect(names.filter(name => added.includes(name)).sort()).toEqual(added);
+  expect(names.filter(name => !added.includes(name))).toHaveLength(85);
   for (const { industry, typeId, menu } of reviewedTypes) {
     const result = await f.write("first-time-jobs", { business: industry, typeId });
     expect.soft(result.status, `${industry}/${typeId}`).toBe(200);

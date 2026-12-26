@@ -35,7 +35,7 @@ describe("업종 검색", { timeout: 60_000 }, () => {
 
   it.each([false, true])("2 자료가 없는 말은 없다고 알리고 번호로 찾기와 자주 찾는 사업 여섯 개를 보인다 (비회원=%s)", async guest => {
     const p = await searching(guest);
-    for (const word of ["노래방", "주유소", "PC방", "당구장", "키즈카페", "캠핑장", "애견미용", "여행사"]) {
+    for (const word of ["노래방", "PC방", "당구장", "키즈카페", "캠핑장", "애견미용", "여행사"]) {
       await search(p).fill(word);
       expect.soft(await said(p, "비슷한 사업"), word).toBe(0);
       expect.soft(await said(p, /^찾는 업종이 없어요/u), word).toBe(1);
@@ -63,6 +63,14 @@ describe("업종 검색", { timeout: 60_000 }, () => {
       expect.soft(first.replace(/\s/gu, ""), word).toContain(label);
       expect.soft(await said(p, "비슷한 사업"), word).toBe(0);
     }
+  });
+
+  it.each([["주유소", "주유소"], ["셀프주유소", "주유소"], ["수영장", "수영장"], ["워터파크", "수영장"]])("1 「%s」는 %s이 첫 결과다", async (word, first) => {
+    const p = await searching();
+    await search(p).fill(word);
+    expect((await results(p))[0]).toBe(first);
+    expect(await said(p, "비슷한 사업")).toBe(0);
+    expect(await said(p, "자주 찾는 사업")).toBe(0);
   });
 
   it("1 「휴대폰매장」은 소매 매장이 첫 결과다", async () => {
