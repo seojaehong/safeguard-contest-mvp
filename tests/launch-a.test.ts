@@ -230,7 +230,9 @@ it("reports partial creation and mismatched concurrent requests, and enforces th
 });
 
 it("keeps the original 60-character publication contract", () => {
-  expect(source("lib/risk-v0/ledger-service.ts").split('const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";')).toHaveLength(5);
+  const service = source("lib/risk-v0/ledger-service.ts");
+  expect(service.split('const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";')).toHaveLength(4);
+  expect(service).toContain('const site = current.name.trim().slice(0, 60) || "사업장";');
 });
 
 it("keeps creation identifiers server keyed", () => {

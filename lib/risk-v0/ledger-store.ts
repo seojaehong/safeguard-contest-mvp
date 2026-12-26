@@ -220,7 +220,13 @@ export interface LedgerStore {
   listRecordArtifacts(scope: Scope, cycleId: string): Promise<RecordArtifact[]>;
   getRecordArtifact(scope: Scope, cycleId: string, id: string, template: RecordArtifact["template_id"]): Promise<RecordArtifact | null>;
   organizationsOwnedBy(userId: string): Promise<{ id: string; name: string }[]>;
-  sitesOf(organizationIds: string[]): Promise<{ id: string; organization_id: string; name: string }[]>;
+  sitesOf(organizationIds: string[]): Promise<{ id: string; organization_id: string; name: string; created_at?: string }[]>;
+  /** 바꾼 줄이 없으면 false — 그 사이 지워졌다 */
+  renameOrganization(organizationId: string, name: string): Promise<boolean>;
+  renameSite(scope: Scope, name: string): Promise<boolean>;
+  /** 평가표나 다른 기록이 이 사업장에 이어져 있는가 */
+  siteInUse(scope: Scope): Promise<"cycle" | "record" | null>;
+  deleteSite(scope: Scope): Promise<void>;
   listCycles(scope: Scope): Promise<CycleRow[]>;
   getCycle(scope: Scope, cycleId: string): Promise<CycleRow | null>;
   insertCycle(scope: Scope, row: { id?: string; cycle_label: string; assessment_type: CycleRow["assessment_type"]; previous_cycle_id: string | null; created_by: string }): Promise<CycleRow>;
@@ -285,6 +291,13 @@ function fail(what: string, error: PgError): never {
 }
 
 /** Supabase(service_role) 구현. ra_ 표는 WorkspaceDatabase 타입 밖이라 타입 없는 클라이언트로 부른다. */
+// 사업장을 지우면 DB 가 site_id 만 비우는 표(002·003·007·010). 기록이 주인을 잃지 않게 먼저 확인한다
+const SITE_RECORD_TABLES = ["workers", "workpacks", "education_records", "dispatch_logs", "daily_entries", "knowledge_events",
+  "knowledge_regeneration_runs", "mcp_tokens", "workpack_share_sessions", "workpack_read_confirmations", "workpack_improvements",
+  "workpack_improvement_photos"];
+
+const ASSESSMENT_TABLES = ["ra_cycles", "ra_source_files", "ra_hazards"];
+
 export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
   const client = typed as unknown as SupabaseClient;
   const scoped = (table: string, scope: Scope) =>
@@ -307,7 +320,30 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
     },
     async sitesOf(organizationIds) {
       if (organizationIds.length === 0) return [];
-      return pages<{ id: string; organization_id: string; name: string }>("사업장 조회", client.from("sites").select("id,organization_id,name").in("organization_id", organizationIds).order("created_at").order("id"));
+      return pages<{ id: string; organization_id: string; name: string; created_at: string }>("사업장 조회", client.from("sites").select("id,organization_id,name,created_at").in("organization_id", organizationIds).order("created_at").order("id"));
+    },
+    async renameOrganization(organizationId, name) {
+      const { data, error } = await client.from("organizations").update({ name }).eq("id", organizationId).select("id");
+      if (error) fail("회사 이름 바꾸기", error);
+      return Boolean(data?.length);
+    },
+    async renameSite(scope, name) {
+      const { data, error } = await client.from("sites").update({ name }).eq("organization_id", scope.organizationId).eq("id", scope.siteId).select("id");
+      if (error) fail("사업장 이름 바꾸기", error);
+      return Boolean(data?.length);
+    },
+    async siteInUse(scope) {
+      const used = await Promise.all([...ASSESSMENT_TABLES, ...SITE_RECORD_TABLES].map(async table => {
+        const { data, error } = await client.from(table).select("site_id").eq("site_id", scope.siteId).limit(1);
+        // 이 환경에 없는 표에는 기록도 없다
+        if (error && error.code !== "42P01" && error.code !== "PGRST205") fail("사업장 기록 확인", error);
+        return Boolean(data?.length);
+      }));
+      return used.slice(0, ASSESSMENT_TABLES.length).includes(true) ? "cycle" : used.includes(true) ? "record" : null;
+    },
+    async deleteSite(scope) {
+      const { error } = await client.from("sites").delete().eq("organization_id", scope.organizationId).eq("id", scope.siteId);
+      if (error) fail("사업장 삭제", error);
     },
     async listCycles(scope) {
       return pages<CycleRow>("회차 조회", scoped("ra_cycles", scope).order("created_at", { ascending: false }).order("id"));

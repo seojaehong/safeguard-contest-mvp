@@ -12,6 +12,7 @@ import {
   TARGET_LABEL
 } from "@/lib/risk-v0/result-view";
 import { runSampleCheck, SAMPLE_HEADERS, SAMPLE_SHEET } from "@/lib/risk-v0/sample-trial";
+import { V0_SHEET_NAMES } from "@/lib/risk-v0/workbook-spec";
 import { columnReading } from "@/lib/risk-v0/sheet-binding";
 
 const TODAY = "2026-11-25";
@@ -37,6 +38,18 @@ describe("TOP5-2 결과 머리 줄", () => {
 });
 
 describe("TOP5-3 평가 행이 없는 시트는 자동 「제외」 제안", () => {
+  it("S2 표준 8장에만 감소대책이 빈 평가표를 사전조사보다 먼저 고른다", () => {
+    const proposals = [
+      { sheet: V0_SHEET_NAMES[2], score: 8, adopted: 1 },
+      { sheet: V0_SHEET_NAMES[3], score: 7, adopted: 1 }
+    ];
+    const chosen = (names: readonly string[]) => proposeSheetDecisions(names, proposals)
+      .filter(d => d.status === "adopted").map(d => d.name);
+    expect(chosen(V0_SHEET_NAMES)).toEqual(["3 위험성평가표"]);
+    expect(chosen(V0_SHEET_NAMES.slice(2, 4))).toEqual(["2 사전조사"]);
+    expect(chosen(["다른 표지", ...V0_SHEET_NAMES.slice(1)])).toEqual(["2 사전조사"]);
+  });
+
   it("가장 맞는 시트는 채택, 평가 행 0인 시트는 사유와 함께 제외, 행이 있는 다른 시트만 미확인", () => {
     const decisions = proposeSheetDecisions(["평가표", "척도표", "결재", "다른 공정", "13번째"], [
       { sheet: "평가표", score: 9, adopted: 12 },

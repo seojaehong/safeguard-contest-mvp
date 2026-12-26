@@ -3,8 +3,9 @@
 import { LedgerServiceError } from "@/lib/risk-v0/ledger-error";
 import type { FirstTimeAnswers, Presence } from "@/lib/risk-v0/first-time/draft";
 import { restaurantDefinition } from "@/lib/risk-v0/first-time/industries";
+import { businessType } from "./business-types";
 import { koshaIndustry } from "./kosha-industries";
-import { parseCustomJob } from "@/lib/risk-v0/first-time/custom-job";
+import { parseCustomJob, parseCustomJobs } from "@/lib/risk-v0/first-time/custom-job";
 
 const PRESENCE: readonly Presence[] = ["yes", "no", "unknown"];
 const MAX_KEY = 120;
@@ -22,9 +23,10 @@ export function parseFirstTimeAnswers(raw: unknown, opts: { presenceRequired?: b
   const restaurant = restaurantDefinition(business);
   if (!restaurant && (!opts.allIndustries || !/^C?\d{5}$/u.test(business))) bad("업종을 골라 주세요");
   if (!Array.isArray(body.jobs)) bad("하는 일 목록이 없다");
-  const jobIds = new Set((restaurant ?? koshaIndustry(business))?.jobs.map(j => j.id));
+  const selected = businessType(business, body.typeId);
+  const jobIds = new Set((selected?.definition ?? restaurant ?? koshaIndustry(business))?.jobs.map(j => j.id));
   const jobs = body.jobs.map((j: unknown) =>
-    typeof j === "string" && (jobIds.has(j) || (!restaurant && /^(T\d{5}|unlisted)$/u.test(j))) ? j : bad("모르는 일 선택지"));
+    typeof j === "string" && (jobIds.has(j) || (!selected && !restaurant && /^(T\d{5}|unlisted)$/u.test(j))) ? j : bad("모르는 일 선택지"));
   const presence: Record<string, Presence> = {};
   const given = body.presence;
   if (given !== undefined && (typeof given !== "object" || given === null || Array.isArray(given))) bad("있음·없음 답 형식이 올바르지 않다");
@@ -40,9 +42,11 @@ export function parseFirstTimeAnswers(raw: unknown, opts: { presenceRequired?: b
     presence[key] = value as Presence;
   }
   const customJob = parseCustomJob(body.customJob);
-  const { customOnly, customConcept } = body;
-  if (customOnly !== undefined && (!opts.allIndustries || customOnly !== true || !customJob || jobs.length)) bad("직접 적은 일만 선택했는지 확인해 주세요.");
-  if (customConcept !== undefined && (!opts.allIndustries || !customJob || typeof customConcept !== "string" || !/^[\w.:-]{1,120}$/u.test(customConcept))) bad("비슷한 위험을 다시 골라 주세요.");
-  return { business, jobs: [...new Set(jobs)], presence, ...(customJob ? { customJob } : {}),
-    ...(customOnly === true ? { customOnly } : {}), ...(typeof customConcept === "string" ? { customConcept } : {}) };
+  const { customOnly } = body;
+  if (body.customJobs !== undefined && (!opts.allIndustries || customJob)) bad("직접 적은 일을 다시 확인해 주세요.");
+  const customJobs = body.customJobs === undefined ? undefined : parseCustomJobs(body.customJobs);
+  if (customOnly !== undefined && (!opts.allIndustries || customOnly !== true || (!customJob && !customJobs?.length) || jobs.length)) bad("직접 적은 일만 선택했는지 확인해 주세요.");
+  return { business, ...(typeof body.typeId === "string" ? { typeId: body.typeId } : {}), jobs: [...new Set(jobs)], presence, ...(customJob ? { customJob } : {}),
+    ...(customJobs?.length ? { customJobs } : {}),
+    ...(customOnly === true ? { customOnly } : {}) };
 }

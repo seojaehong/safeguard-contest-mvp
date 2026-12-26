@@ -44,30 +44,17 @@ const longRows = Array.from({ length: 41 }, (_, i) => ({
 }));
 const duplicate = { ...longRows[0], jobId: "T00002", key: "T00002:C-0" };
 
-describe("selected concept count and explicit harm details", () => {
-  it("40 distinct questions keep every old question even with more than 40 rows", () => {
-    const selected = [...longRows.slice(0, 40), duplicate];
-    expect(planQuestions(selected)).toEqual(groupQuestions(selected));
-  });
-  it("merges equal display names within a harm and keeps every key for equal hazard text", () => {
-    const otherJob = { ...duplicate, job: "다른 일", key: "T00003:C-0", jobId: "T00003" };
-    const selected = [...longRows, otherJob, duplicate];
-    const plan = planQuestions(selected);
-    expect(plan).toHaveLength(1);
-    expect(plan[0].jobs?.map(j => [j.name, j.items.length])).toEqual([["같은 일", 41], ["다른 일", 1]]);
-    expect(plan[0].jobs?.[0].items[0]).toEqual({ text: longRows[0].hazard, keys: [longRows[0].key, duplicate.key] });
-    expect(plan[0].items.map(item => item.key)).toEqual(selected.map(row => row.key));
-  });
-  it("keeps other and unclassified risks separate by concept", () => {
-    const extra = longRows.slice(0, 4).map((r, i) => ({ ...r, harmCode: i < 2 ? "OTHER" : null, harmLabel: i < 2 ? "기타" : "" }));
-    expect(planQuestions([...extra, ...longRows.slice(4)])).toHaveLength(5);
-  });
-  it.each(["yes", "no", "unknown"] as const)("only explicitly confirmed leaves affect the ledger (%s)", presence => {
-    const plan = planQuestions(longRows);
-    const key = longRows[0].key;
-    const leaves = presence === "unknown" ? {} : { [key]: presence };
-    const answers = { [plan[0].group]: { presence, leaves } };
-    expect(presenceFromGroupAnswers(plan, answers)).toEqual(leaves);
-    expect(presenceFromGroupAnswers(plan, { [plan[0].group]: { presence } })).toEqual({});
-  });
+it.each([40, 41])("D12-5 keeps %i distinct sentences separate even for one harm", count => {
+  const plan = planQuestions([...longRows.slice(0, count), duplicate]);
+  expect(plan).toHaveLength(count);
+  expect(plan.every(q => q.text.endsWith("?"))).toBe(true);
+  expect(plan[0].items.map(i => i.key)).toEqual([longRows[0].key, duplicate.key]);
+  expect(presenceFromGroupAnswers(plan, { [plan[1].group]: { presence: "no" } })).toEqual({ [longRows[1].key]: "no" });
+});
+
+it("D12-5 separates hazards within a concept and merges only identical descriptions", () => {
+  const questions = planQuestions(["소재 들기", "차량 적재", "소재 들기"].map((hazard,i) =>
+    ({ ...rows[0], hazard, key: String(i) })));
+  expect(questions.map(q => q.text)).toEqual([expect.stringContaining("소재 들기"),expect.stringContaining("차량 적재")]);
+  expect(presenceFromGroupAnswers(questions, { [questions[0].group]: { presence: "no" } })).toEqual({ 0: "no", 2: "no" });
 });

@@ -4,6 +4,7 @@
 import { AXIS_LABEL, isContentFinding, type QualityFinding } from "@/lib/risk-v0/quality";
 import type { CycleRow } from "@/lib/risk-v0/ledger-store";
 import type { RiskV0Acceptable } from "@/lib/risk-v0/row";
+import { V0_SHEET_NAMES } from "@/lib/risk-v0/workbook-spec";
 import { rowLabel } from "@/lib/risk-v0/row-label";
 import { columnReading, LEDGER_FIELDS, SCALE_AXES, type LedgerField, type ScaleAxis, type TargetKey } from "@/lib/risk-v0/sheet-binding";
 
@@ -115,11 +116,15 @@ export type SheetDecision = { name: string; status: "adopted" | "excluded" | "un
 export const NO_ROWS_REASON = "평가 행이 없습니다(자동 제외 — 바꿀 수 있습니다)";
 
 /**
+ * Prefer the assessment sheet only for the exact standard workbook layout.
  * 점수가 가장 높은 시트(3 이상)는 채택, 평가 행(위험요인 문장이 있는 행)이 0인 시트는 사유와 함께 제외,
  * 그 밖(행이 있는 다른 시트·읽지 않은 시트)은 미확인 — 사람이 고른다.
  */
 export function proposeSheetDecisions(sheetNames: readonly string[], proposals: readonly { sheet: string; score: number; adopted: number }[]): SheetDecision[] {
-  const best = [...proposals].sort((a, b) => b.score - a.score)[0];
+  const standard = sheetNames.length === V0_SHEET_NAMES.length && V0_SHEET_NAMES.every((name, i) => sheetNames[i] === name);
+  const best = standard
+    ? proposals.find(p => p.sheet === V0_SHEET_NAMES[3])
+    : [...proposals].sort((a, b) => b.score - a.score)[0];
   return sheetNames.map((name) => {
     if (name === best?.sheet && best.score >= 3) return { name, status: "adopted" };
     const proposal = proposals.find((p) => p.sheet === name);

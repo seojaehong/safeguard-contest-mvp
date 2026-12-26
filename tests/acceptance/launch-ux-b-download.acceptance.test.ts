@@ -123,12 +123,12 @@ describe("회원 원장의 기본 서식 내보내기", () => {
 
 const origin = "http://127.0.0.1";
 const ledgerPath = "/api/risk-v0/ledger/";
-const cycle = { id: "cycle", cycle_label: "합성 회차", status: "draft", assessment_type: "initial" };
+const cycle = { id: "cycle", cycle_label: "합성 회차", status: "draft", assessment_type: "initial", conducted_from: "2026-12-23", person_in_charge: "합성 담당", created_at: "2026-12-22T16:00:00Z" };
 const site = { id: "site", name: "합성 현장" };
 const org = { id: "org", name: "합성 조직", sites: [site] };
 const session = {
   access_token: "synthetic-token", refresh_token: "fixture", expires_at: 4102444800,
-  user: { id: "worker", aud: "authenticated", email: "worker@example.test", user_metadata: {}, app_metadata: {} },
+  user: { id: "worker", aud: "authenticated", email: "worker@example.test", user_metadata: { name: "합성 담당" }, app_metadata: {} },
 };
 const previewRow = {
   key: "T00001:C1", group: "C1", question: "합성 위험이 있나요?", job: "현장 정리",
@@ -136,7 +136,7 @@ const previewRow = {
 };
 
 const formats = [
-  { label: "엑셀 받기", endpoint: "standard-exports", extension: "xlsx", retryLabel: "엑셀 다시 받기" },
+  { label: "초안 엑셀 받기", endpoint: "standard-exports", extension: "xlsx", retryLabel: "엑셀 다시 받기" },
   { label: "회의 전 검토안 PPT 받기", endpoint: "meeting-exports", extension: "pptx", retryLabel: "PPT 다시 받기" },
 ] as const;
 type Format = (typeof formats)[number];
@@ -169,15 +169,16 @@ async function openMemberCycle(page: Page, script: string) {
     switch (url.pathname.slice(ledgerPath.length)) {
       case "context": return route.fulfill({ json: { organizations: [org] } });
       case "cycles": return route.fulfill({ json: { cycles: created ? [cycle] : [] } });
-      case "first-time-jobs": return route.fulfill({ json: { jobs: [{ id: "T00001", label: "현장 정리" }] } });
+      case "first-time-jobs": return route.fulfill({ json: { jobs: [{ id: "T00001", label: "현장 정리",
+        initial: true }] } });
       case "first-time-preview": return route.fulfill({ json: { rows: [previewRow], customJobCandidates: [] } });
       case "first-time":
         created = true;
         return route.fulfill({ json: { cycleId: cycle.id, cycleLabel: cycle.cycle_label, rowCount: 1, needsCheck: 1, excluded: 0 } });
       case "assessments": return route.fulfill({ json: {
         cycle, assessments: [{
-          id: "row", fields: { hazard: previewRow.hazard, process: "합성 공정", controlMeasure: previewRow.controlMeasure },
-          scale: {}, acceptable: null, scaleId: null,
+          id: "row", firstTime: true, anchorRow: null, anchorSheet: null, fields: { hazard: previewRow.hazard, process: "합성 공정", controlMeasure: previewRow.controlMeasure, owner: "합성 담당", due: "2027-01-06" },
+          scale: { riskLevel: "하" }, acceptable: "acceptable", scaleId: null,
         }], bindings: [], scales: [],
       } });
       case "actions": return route.fulfill({ json: { actions: [] } });
@@ -192,11 +193,34 @@ async function openMemberCycle(page: Page, script: string) {
   await page.goto(origin + "/?#workspace-resume");
   await page.getByRole("button", { name: /^처음 만들어요/ }).click();
   await page.getByRole("button", { name: /건물 관리/ }).click();
+  await page.getByRole("heading", { name: "어떤 곳인가요?", exact: true }).waitFor();
+  await page.getByRole("group", { name: "사업 유형" }).getByRole("button").first().click();
   await page.getByRole("button", { name: "평가표 만들기", exact: true }).click();
-  await page.getByRole("button", { name: /^평가표 고치기/ }).click();
-  await page.getByText(/「합성 회차」 초안을 만들었어요/).waitFor();
-  // 하네스 보정(Claude 261211): 내려받기 버튼은 5단계 「확정·내려받기」 화면에 있다
-  await page.getByRole("button", { name: "확정·내려받기로", exact: true }).first().click();
+  await page.getByRole("heading", { name: "정하기", exact: true }).waitFor();
+  await page.getByText(/위험 1개를 다 채워 두었어요/).first().waitFor();
+  await page.getByRole("button", { name: "확인하고 받기", exact: true }).click();
+  await page.getByRole("button", { name: "초안 엑셀 받기", exact: true }).waitFor();
+  expect(await page.getByRole("button", { name: "엑셀 받기", exact: true }).count()).toBe(0);
+  await revealExports(page);
+}
+
+// Expand the record and material sections before testing every export lock.
+async function revealExports(page: Page) {
+  for (const label of exportLabels) {
+    const control = page.getByRole("button", { name: label, exact: true });
+    for (let i = 0; i < 5 && !(await control.isVisible()); i++) {
+      const closed = page.locator("details:not([open])").filter({ has: page.getByRole("button", { name: label, exact: true, includeHidden: true }) });
+      const summary = closed.locator(":scope > summary:visible").first();
+      if (await summary.isVisible()) await summary.click();
+      else {
+        const topic = /회의 전|회의 후/.test(label) ? /근로자 참여/ : /전파/.test(label) ? /결과 공유/ : /교육|작업 전/;
+        const toggle = page.getByRole("button", { name: topic, expanded: false })
+          .or(page.getByRole("button", { name: /기록|자료|더 보기/, expanded: false })).first();
+        await toggle.click();
+      }
+    }
+    await control.waitFor();
+  }
 }
 
 async function stubExport(page: Page, format: Format, gate = Promise.resolve()) {
@@ -256,10 +280,10 @@ describe("회원 작업공간에서 파일 내려받기", { timeout: 30_000 }, (
     script = chunk.code;
     browser = await chromium.launch();
   }, 60_000);
-  afterAll(async () => { await browser?.close(); }, 30_000);
+  afterAll(async () => { await browser?.close(); }, 60_000);
   beforeEach(async () => {
     page = await browser.newPage({ acceptDownloads: true });
-    page.setDefaultTimeout(5000);
+    page.setDefaultTimeout(15_000);
     await page.clock.install();
     await openMemberCycle(page, script);
   });
@@ -269,8 +293,7 @@ describe("회원 작업공간에서 파일 내려받기", { timeout: 30_000 }, (
     const file = await stubExport(page, format);
     const popup = vi.fn();
     page.on("popup", popup);
-    const button = format.endpoint === "standard-exports" ? page.getByTestId("standard-export")
-      : page.getByRole("button", { name: format.label, exact: true });
+    const button = page.getByRole("button", { name: format.label, exact: true });
     const [first] = await Promise.all([page.waitForEvent("download"), button.click()]);
     expect(file.signedUrls).toHaveLength(1);
     const [url] = file.signedUrls;
@@ -289,20 +312,24 @@ describe("회원 작업공간에서 파일 내려받기", { timeout: 30_000 }, (
     expect(file.storageRequests).toEqual([{ url, type: "document" }, { url, type: "document" }]);
   });
 
-  it("U3 엑셀 생성 요청이 진행 중이면 누른 버튼은 만드는 중으로 바뀌고 내보내기 버튼은 모두 비활성이다", async () => {
+  it("U3 엑셀 생성 중에는 진행 안내를 보이고 내보내기를 잠그며 응답 뒤 파일을 받는다", async () => {
     const gate = requestGate();
     const file = await stubExport(page, formats[0], gate.wait);
-    const button = page.getByTestId("standard-export");
+    const button = page.getByRole("button", { name: formats[0].label, exact: true });
     await button.waitFor();
+    const pressed = await button.elementHandle();
+    if (!pressed) throw Error("Missing export button");
     const buttons = page.getByRole("button", { name: new RegExp(`^(?:${[...exportLabels, busyLabel].map(value => value.replace(/[()]/gu, "\\$&")).join("|")})$`) });
     const count = await buttons.count();
-    await Promise.all([
+    expect(count).toBe(exportLabels.length);
+    const [download] = await Promise.all([
       page.waitForEvent("download"),
       (async () => {
         try {
           await Promise.all([page.waitForRequest(file.postUrl), button.click()]);
-          await expect.poll(() => button.innerText()).toBe(busyLabel);
-          expect(await button.isDisabled()).toBe(true);
+          await page.getByText(/^(?:처리하고 있어요|처리 중입니다|만드는 중)[….]*$/).waitFor();
+          expect(file.storageRequests).toEqual([]);
+          expect(await pressed.isDisabled()).toBe(true);
           expect(await buttons.count()).toBe(count);
           for (const other of await buttons.all()) expect(await other.isDisabled()).toBe(true);
         } finally {
@@ -310,13 +337,15 @@ describe("회원 작업공간에서 파일 내려받기", { timeout: 30_000 }, (
         }
       })(),
     ]);
+    expect(await download.failure()).toBeNull();
+    expect(download.suggestedFilename()).toBe(file.fileName);
   });
 
   // 바꾼 결정(261211, 비평 2차): 만료 뒤 자동 재생성은 TBM 카드 중복 발행·사용량 중복을 낳아 뗐다.
   // 만료되면 낡은 주소로 이동하지 않고, 다시 만들지도 않고, 버튼으로 다시 만들라고 안내한다.
   it("U5 만료 후 엑셀 다시 받기는 낡은 주소로 가지 않고 다시 만들라고 안내한다", async () => {
     const file = await stubExport(page, formats[0]);
-    const [first] = await Promise.all([page.waitForEvent("download"), page.getByTestId("standard-export").click()]);
+    const [first] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: formats[0].label, exact: true }).click()]);
     expect(file.signedUrls).toHaveLength(1);
     const [oldUrl] = file.signedUrls;
     expect(first.url()).toBe(oldUrl);

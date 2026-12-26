@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from "vitest";
 import { buildFirstTimeDraft } from "@/lib/risk-v0/first-time/draft";
 import * as fit from "@/lib/risk-v0/first-time/fit";
 import {
-  MAX_CONCEPT_QUESTIONS,
   planQuestions,
   type QuestionRow,
 } from "@/lib/risk-v0/first-time/questions";
@@ -54,8 +53,9 @@ describe("C2-1 위험성평가 화면 문구", () => {
 // C3-1·C3-2(itemLabel) 는 비평 2바퀴 연속 새 회귀로 이 PR 에서 뗐다(261211, 다음 판). C3-3 은 회귀 방지로 남긴다.
 
 describe("C3-3 묶음 질문", () => {
-  it.each([2, MAX_CONCEPT_QUESTIONS + 1])(
-    "개념 %i개의 표본에서 모든 Question.text가 물음표로 끝난다",
+  // delta_12 §5: also cover the previous 40-question aggregation boundary.
+  it.each([2, 41])(
+    "delta_12 §5 · %i개 위험 문장에 개별 질문을 만들고 모든 문장이 물음표로 끝난다",
     count => {
       const rows: QuestionRow[] = Array.from({ length: count }, (_, i) => ({
         key: `prep:C-${i}`,
@@ -65,10 +65,12 @@ describe("C3-3 묶음 질문", () => {
         harmCode: i % 2 === 0 ? "CUT" : "OTHER",
         harmLabel: i % 2 === 0 ? "베임·찔림" : "기타",
         question: `작업 ${i + 1}에서 다칠 수 있나요?`,
-        hazard: "재료를 손질하다 손을 베일 위험",
+        hazard: `작업 ${i + 1}에서 사용하는 도구로 손을 베일 위험`,
       }));
       const questions = planQuestions(rows);
-      expect(questions.length).toBeGreaterThan(0);
+      expect(questions).toHaveLength(count);
+      expect(questions.map(question => question.items.map(item => item.key).join(",")).sort())
+        .toEqual(rows.map(row => row.key).sort());
       for (const question of questions) {
         expect(question.text, question.group).toMatch(/\?$/u);
       }
@@ -186,18 +188,21 @@ describe("C4 업종에 맞는 위험 문장", () => {
 
 describe("C5 화면 공정명", () => {
   it.each([
-    ["WATER이송/취급", "물 이송/취급"],
+    ["WATER이송/취급", "물 이송과 취급"],
     ["FRAME가공", "프레임 가공"],
+    ["Frame가공", "프레임 가공"],
     ["BLANK작업", "블랭킹 작업"],
+    ["MCT가공", "MCT 가공"],
+    ["PVB삽입", "PVB 삽입"],
   ])("C5-1 %s → %s", async (input, expected) => {
     const { displayProcessName } = await import("@/lib/risk-v0/first-time/process-names");
     expect(displayProcessName(input)).toBe(expected);
   });
 
   it.each([
-    "PSC교량작업", "MCT가공", "UV코팅", "PVB삽입",
+    "PSC교량작업", "UV코팅",
     "MSS공법", "ILM공법", "FCM공법", "PSC거더",
-    "water이송/취급", "Frame가공", "blank작업", "재료 손질",
+    "water이송/취급", "blank작업", "재료 손질",
   ])("C5-2·엣지 %s의 이름을 유지한다", async name => {
     const { displayProcessName } = await import("@/lib/risk-v0/first-time/process-names");
     expect(displayProcessName(name)).toBe(name);

@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { COURSE_LABEL, RESULT_TOPICS, SHARING_METHODS, SHARING_TIMINGS } from "@/lib/risk-v0/legal-records";
 import styles from "../RiskLedgerWorkspace.module.css";
 
@@ -26,11 +26,12 @@ export type SharingInput = {
   instructorRole?: string;
 };
 
-function SharingForm({ receipt, education, today, busy, onSave }: {
+function SharingForm({ receipt, education, today, busy, onSave, onDirty }: {
   education?: boolean;
   receipt?: MaterialReceipt;
   today: string;
   busy: boolean;
+  onDirty?: (dirty: boolean) => void;
   onSave: (input: SharingInput) => Promise<boolean>;
 }) {
   const [manualCourse, setManualCourse] = useState<keyof typeof COURSE_LABEL>("regular");
@@ -49,7 +50,12 @@ function SharingForm({ receipt, education, today, busy, onSave }: {
   const [repeatNotice, setRepeatNotice] = useState(false);
   // 대상·인원이 유지되므로 같은 시점·같은 날 기록을 다시 내지 않게(이중 클릭)
   const lastSaved = useRef({ key: "" });
-
+  const values = JSON.stringify([day, target, count, instructor, method, timing, manualCourse, resultConfirmed, detail, newWorkers, evidence]);
+  const start = useRef<string | null>(null);
+  useEffect(() => {
+    start.current ??= values;
+    onDirty?.(values !== start.current);
+  }, [values, onDirty]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -70,6 +76,8 @@ function SharingForm({ receipt, education, today, busy, onSave }: {
     setRepeatNotice(false);
     if (await onSave(input)) {
       lastSaved.current = { key };
+      start.current = null;
+      onDirty?.(false);
       setResultConfirmed(false);
       setNewWorkers(false);
       if (course) {
@@ -118,11 +126,12 @@ export function issueTime(stamp: string) {
   return new Date(stamp).toLocaleTimeString("en-GB", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit" });
 }
 
-export function SharingRecord({ materials, education, today, busy, onSave }: {
+export function SharingRecord({ materials, education, today, busy, onSave, onDirty }: {
   materials: MaterialReceipt[];
   education?: boolean;
   today: string;
   busy: boolean;
+  onDirty?: (dirty: boolean) => void;
   onSave: (input: SharingInput) => Promise<boolean>;
 }) {
   const ordered = [...materials].sort((a, b) => (Date.parse(b.issuedAt ?? "") || 0) - (Date.parse(a.issuedAt ?? "") || 0));
@@ -136,6 +145,6 @@ export function SharingRecord({ materials, education, today, busy, onSave }: {
         {ordered.map((item, i) => <option key={item.id} value={item.id}>{item.fileName} · {item.issuedAt ? issueTime(item.issuedAt) : "발행 시각 미상"} · {ordered.length - i}번째</option>)}
       </select>
     </label>}
-    <SharingForm key={id} education={education} receipt={selected} today={today} busy={busy} onSave={onSave} />
+    <SharingForm key={id} onDirty={onDirty} education={education} receipt={selected} today={today} busy={busy} onSave={onSave} />
   </>;
 }

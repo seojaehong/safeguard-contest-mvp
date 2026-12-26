@@ -190,6 +190,24 @@ export function memoryLedger(orgs: Org[], sites: Site[]) {
     async sitesOf(ids) {
       return sites.filter((s) => ids.includes(s.organization_id));
     },
+    async renameOrganization(id, name) {
+      const org = orgs.find((o) => o.id === id);
+      if (org) org.name = name;
+      return Boolean(org);
+    },
+    async renameSite(scope, name) {
+      const site = sites.find((s) => s.id === scope.siteId && s.organization_id === scope.organizationId);
+      if (site) site.name = name;
+      return Boolean(site);
+    },
+    async siteInUse(scope) {
+      return cycles.some(inScope(scope)) || hazards.some(inScope(scope)) ? "cycle" : null;
+    },
+    async deleteSite(scope) {
+      if (cycles.some(inScope(scope))) throw new LedgerStoreError("23503", "ra_cycles_site_fk");
+      const index = sites.findIndex((s) => s.id === scope.siteId && s.organization_id === scope.organizationId);
+      if (index >= 0) sites.splice(index, 1);
+    },
     async listCycles(scope) {
       return cycles.filter(inScope(scope));
     },

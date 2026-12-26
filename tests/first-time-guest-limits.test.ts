@@ -27,7 +27,7 @@ it.each(["preview", "draft"])("caps effective jobs before hazard reads and reuse
     body: { answers: { business: "91002", jobs: ids, presence: {}, ...custom } }
   }, { enabled: true, allIndustries: true, hazards });
   const ids = jobs.map(job => job.id);
-  for (const result of [await run([]), await run(ids), await run(ids.slice(0, 40), { customJob: "포장" })]) {
+  for (const result of [await run([]), await run(ids), await run(ids.slice(0, 40), { customJob: "포장" }), await run(ids.slice(0, 36), { customJobs: ["포장", "검품", "배송", "발주", "정산"] })]) {
     expect(result).toMatchObject({ status: 400, body: { code: "TOO_MANY_JOBS", message: GUEST_JOB_LIMIT_MESSAGE } });
   }
   expect(calls).toEqual([]);
@@ -49,10 +49,12 @@ it("excludes noncommercial rows from guest previews even when internal review en
       libraryRow({ concept_id: "RESTRICTED", hazard: "제한 문장", harm_label: "끼임", restricted: "noncommercial" })
     ]
   });
+  // The license filter is what is under test, so use a listing without the reviewed-sentence gate.
+  hazards.firstTimeIndustry = async id => ({ id, jobs: [{ id: "T07287", label: "조리", procCodes: ["T07287"] }] });
   const result = await handleGuestFirstTime({
     method: "POST", action: "preview", clientKey: "license",
-    body: { answers: { business: "korean", jobs: ["cooking"] } }
+    body: { answers: { business: "99888", jobs: ["T07287"] } }
   }, { enabled: true, allIndustries: true, hazards });
   expect(result.status).toBe(200);
-  expect(result.body.rows).toEqual([expect.objectContaining({ key: "cooking:PUBLIC" })]);
+  expect(result.body.rows).toEqual([expect.objectContaining({ key: "T07287:PUBLIC" })]);
 });

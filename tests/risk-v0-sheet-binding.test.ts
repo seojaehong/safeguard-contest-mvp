@@ -83,6 +83,160 @@ describe("머리글 사전 — 교차시험 261128 서식(예상위험·법적 �
 });
 
 describe("2단 머리 제안", () => {
+  it("S1 외부 서식의 세로 병합된 자료 셀을 묶음 머리로 세지 않는다", () => {
+    const { info, extract } = flatExtract(["공정", "위험요인", "위험성", "비고1", "비고2", "비고3"], [
+      ["포장", "설비 끼임", "중", "기존 대책", "", ""],
+      ["포장", "충돌", "상", "", "담당자", "재가동 예정일"],
+      ["운반", "전도", "하", "", "", ""]
+    ]);
+    info.merges.push("A2:A3");
+    extract.rows[1].cells["공정"].mergedFrom = "A2";
+    const binding = proposeSheetBinding(info, extract);
+    expect(binding.headerRows).toEqual([1]);
+    expect(classifyRows(extract, binding, 4, info.merges).adopted).toEqual([2, 3, 4]);
+  });
+
+  it.each([0, 1])("S1 묶음 머리 아래 열 이름을 닮은 자료행도 모두 읽는다 (위치 %i)", (offset) => {
+    const data = [1, 2, 3].map(n => [n, "청소", "끼임", "정지", "중", "허용 불가", "방호문", "갑", "내일", null]);
+    data[offset] = [offset + 1, "설비 청소", "방호문이 열려 위험한 상황 발생", "기존 대책 유지",
+      "상", "허용 불가", "안전대책 보강", "담당자", "설비 재가동 전", "완료일 확인"];
+    const { info, extract } = flatExtract("ABCDEFGHIJ".split(""), [
+      ["번호", "작업", "위험한 상황과 결과", "현재 안전조치", "현재 위험성", "현재 위험성", "감소대책", "개선 계획", "개선 계획", "개선 계획"],
+      [null, null, null, null, "위험성", "허용 여부", null, "담당", "예정일", "완료일"],
+      ...data
+    ]);
+    for (const col of "ABCDG") extract.rows[1].cells[col].mergedFrom = col + "2";
+    if (offset === 0) {
+      for (const col of "FIJ") extract.rows[0].cells[col].mergedFrom = col === "F" ? "E2" : "H2";
+    }
+    // 이 보호는 우리 시트 이름일 때만 쓴다. 바깥 엑셀은 운영과 같은 방법으로 고른다
+    info.name = "3 위험성평가표";
+    const binding = proposeSheetBinding(info, extract);
+    expect(binding.headerRows).toEqual([2, 3]);
+    expect(classifyRows(extract, binding, 6, info.merges).adopted).toEqual([4, 5, 6]);
+    expect(binding.columns.slice(4, 6).map(c => c.target)).toEqual(["scale:riskLevel", "acceptable"]);
+  });
+
+  it("위쪽 참고표보다 허용 조건 열이 있는 본표를 고른다(15차 검수)", () => {
+    const { info, extract } = flatExtract(["위험요인", "공정", "감소대책", "빈칸1", "빈칸2"], [
+      ["참고용 위험", "운반", "참고용 대책", null, null],
+      [null, null, null, null, null],
+      ["작업 정보", "작업 정보", "대책 및 확인 사항", "대책 및 확인 사항", "사내 메모"],
+      ["공정", "위험요인", "감소대책", "개선 후 허용 조건", "사내 메모"],
+      ["배선", "실제 감전 위험", "차단기 점검", "분기마다 점검", "메모"]
+    ]);
+    const [top, bottom] = [4, 5].map(n => Object.values(extract.rows.find(r => r.rowNumber === n)!.cells));
+    top[1].mergedFrom = "A4";
+    top[3].mergedFrom = "C4";
+    bottom[4].mergedFrom = "E4";
+    info.merges.push("A4:B4", "C4:D4", "E4:E5");
+    const binding = proposeSheetBinding(info, extract);
+    expect(binding.headerRows).toEqual([4, 5]);
+    expect(binding.columns.slice(0, 4).map(c => c.target)).toEqual(["field:process", "field:hazard", "field:controlMeasure", "unbound"]);
+    expect(classifyRows(extract, binding, 6, info.merges).adopted).toEqual([6]);
+  });
+
+  it("병합된 두 줄 참고표가 위에 있어도 아래 본표를 고른다(16차 검수)", () => {
+    const top = flatExtract(["예시1", "예시2", "예시3", "예시4"], [
+      ["위험요인", "공정", "개선 후", "개선 후"],
+      ["위험요인", "공정", "위험성", "허용 조건"],
+      ["참고용 위험", "운반", "하", "분기마다 점검"],
+      [null, null, null, null],
+      ["공정", "위험요인", "감소대책", "담당자"],
+      ["배선", "실제 감전 위험", "차단기 점검", "김반장"]
+    ]);
+    const at = (row: number) => Object.values(top.extract.rows.find(r => r.rowNumber === row)!.cells);
+    at(2)[3].mergedFrom = "C2";
+    at(3)[0].mergedFrom = "A2";
+    at(3)[1].mergedFrom = "B2";
+    top.info.merges.push("A2:A3", "B2:B3", "C2:D2");
+    const first = proposeSheetBinding(top.info, top.extract);
+    expect(first.headerRows).toEqual([6]);
+    expect(classifyRows(top.extract, first, 7, top.info.merges).adopted).toEqual([7]);
+
+    const under = flatExtract(["빈칸1", "빈칸2", "개선 후", "메모"], [
+      ["위험요인", "공정", "허용 조건", "메모"],
+      ["참고용 위험", "운반", "분기마다 점검", null],
+      [null, null, null, null],
+      ["공정", "위험요인", "감소대책", null],
+      ["배선", "실제 감전 위험", "차단기 점검", null]
+    ]);
+    Object.values(under.extract.rows.find(r => r.rowNumber === 2)!.cells)[3].mergedFrom = "D1";
+    under.info.merges.push("D1:D2");
+    const second = proposeSheetBinding(under.info, under.extract);
+    expect(second.headerRows).toEqual([5]);
+    expect(classifyRows(under.extract, second, 6, under.info.merges).adopted).toEqual([6]);
+  });
+
+  it("바깥 엑셀의 세 줄 머리글을 두 줄로 자르지 않는다(17차 검수)", () => {
+    const { info, extract } = flatExtract("ABCDEFGHIJ".split(""), [
+      ["번호", "위험한 상황과 결과", "현재 안전조치", "현재 위험성", "현재 위험성", "현재 위험성", "감소대책", "개선 계획", "개선 계획", "개선 계획"],
+      ["번호", "위험한 상황과 결과", "현재 안전조치", "산정", "산정", "허용 여부", "감소대책", "담당", "예정일", "완료일"],
+      ["번호", "위험한 상황과 결과", "현재 안전조치", "가능성", "중대성", "허용 여부", "감소대책", "담당", "예정일", "완료일"],
+      [1, "손 끼임", "덮개", 3, 4, "허용 불가", "비상정지", "김반장", "2027-01-10", null]
+    ]);
+    const mark = (row: number, col: string, from: string) => { extract.rows.find(r => r.rowNumber === row)!.cells[col].mergedFrom = from; };
+    for (const col of "ABCG") { mark(3, col, col + "2"); mark(4, col, col + "2"); }
+    for (const col of "EF") mark(2, col, "D2");
+    for (const col of "IJ") mark(2, col, "H2");
+    mark(3, "E", "D3");
+    for (const col of "FHIJ") mark(4, col, col + "3");
+    const binding = proposeSheetBinding(info, extract);
+    expect(binding.headerRows).toEqual([2, 3, 4]);
+    expect(classifyRows(extract, binding, 5, info.merges).adopted).toEqual([5]);
+    expect(binding.columns.slice(3, 5).map(c => c.target)).toEqual(["scale:likelihood", "scale:severity"]);
+  });
+
+  describe("우리 시트에 참고표를 끼운 경우(18차 검수)", () => {
+    const GUIDE = [["작성 예", "위험한 상황과 결과", "감소대책", "담당", null, null, null, null], ["작성 예", "위험한 상황과 결과", "감소대책", "담당", null, null, null, null], ["예시", "예시 위험", "예시 대책", "예시", null, null, null, null]];
+    const HEAD = [["공정", "작업", "위험한 상황과 결과", "현재 안전조치", "현재 위험성", "현재 위험성", "감소대책", "개선 계획"], ["공정", "작업", "위험한 상황과 결과", "현재 안전조치", "위험성", "허용 여부", "감소대책", "담당"]];
+    const DATA = [["용접", "배관 연결", "화상", "보호구", "상", "허용 불가", "가림막", "홍반장"],
+      ["제품 포장 공정", "포장 설비 작업", "위험한 상황: 끼임", "현재 조치로 정지", "상", "허용 불가", "안전대책 보강", "담당자"]];
+    const blank = Array(8).fill(null);
+    const build = (parts: (string | null)[][][]) => {
+      const rows = parts.flat();
+      const { info, extract } = flatExtract("ABCDEFGH".split("").map(col => "빈칸" + col), rows);
+      info.name = "3 위험성평가표";
+      extract.rows.forEach((row, i) => Object.values(row.cells).forEach((cell, j) => {
+        const above = rows[i - 1]?.[j];
+        if (above && above === rows[i][j] && (HEAD.includes(rows[i] as string[]) || GUIDE.includes(rows[i]))) cell.mergedFrom = "ABCDEFGH"[j] + (i + 1);
+      }));
+      const binding = proposeSheetBinding(info, extract);
+      return [binding.headerRows, classifyRows(extract, binding, rows.length + 1, info.merges).adopted];
+    };
+    it("위에 있으면 아래 본표를 고른다", () => expect(build([GUIDE, [blank], HEAD, DATA])).toEqual([[6, 7], [8, 9]]));
+    it("아래에 있으면 위 본표를 고른다", () => expect(build([HEAD, DATA, [blank], GUIDE])[0]).toEqual([2, 3]));
+    it("본표의 위험 열 이름이 달라도 아래 본표를 고른다(19차 검수)", () => {
+      const renamed = HEAD.map(row => row.map(text => text === "위험한 상황과 결과" ? "위험요인" : text));
+      HEAD.push(...renamed);
+      try { expect(build([GUIDE, [blank], renamed, DATA])).toEqual([[6, 7], [8, 9]]); }
+      finally { HEAD.length = 2; }
+    });
+    it("이름이 많은 한 줄 표를 위나 아래에 붙여도 본표를 고른다(20차 검수)", () => {
+      const single = [["작업", "위험요인", "현재 안전조치", "위험성", "감소대책", "담당", "예정일", null], ["예시", "예시 위험", "예시 조치", "상", "예시 대책", "예시", "2026-01-01", null]];
+      const full = [["공정", "작업", "위험한 상황과 결과", "현재 안전조치", "현재 위험성", "감소대책", "개선 계획", "개선 계획"], ["공정", "작업", "위험한 상황과 결과", "현재 안전조치", "위험성", "감소대책", "담당", "예정일"]];
+      HEAD.push(...full);
+      try {
+        expect(build([full, DATA, [blank], single])[0]).toEqual([2, 3]);
+        expect(build([single, [blank], full, DATA])[0]).toEqual([5, 6]);
+        const same = [["공정", ...single[0].slice(0, 7)], ["예시", ...single[1].slice(0, 7)]];
+        expect(build([same, [blank], full, DATA])[0]).toEqual([5, 6]);
+        // 우리 표보다 연결되는 칸이 많은 회사 표(21차 검수)
+        const small = full.map(row => row.map((text, i) => i < 2 ? null : text));
+        HEAD.push(...small as string[][]);
+        expect(build([small, DATA, [blank], same])[0]).toEqual([2, 3]);
+        expect(build([same, [blank], small, DATA])[0]).toEqual([5, 6]);
+      } finally { HEAD.length = 2; }
+    });
+    it("옛 한 줄 본표 아래에 있으면 본표를 고른다", () => expect(build([[HEAD[1]], DATA, [blank], GUIDE])[0]).toEqual([2]));
+  });
+
+  it("바깥 서식의 「발생 가능성 / 등급(참고)」은 운영처럼 가능성으로 읽는다(18차 검수)", () => {
+    expect(suggestTarget("발생 가능성 / 등급(참고)")).toBe("scale:likelihood");
+    expect(suggestTarget("현재 위험성 / 등급(참고)")).toBe("unbound");
+    expect(suggestTarget("등급(참고)")).toBe("unbound");
+  });
+
   const extract = twoTierExtract();
 
   it("머리행 4~5, 자료 6~12(시트 끝), 열 A~P 전부를 제안한다", () => {
@@ -525,5 +679,11 @@ describe("허용 여부 열(교차시험 261128 C3)", () => {
     const twice = { ...b, columns: [...b.columns, { col: "C", header: "허용", target: "acceptable" as const }] };
     expect(validateSheetBinding(b)).toEqual([]);
     expect(validateSheetBinding(twice)).toContain("같은 평가표 칸(acceptable)이 두 열(B·C)에 있다");
+  });
+});
+
+describe("허용 조건 열(14차 검수)", () => {
+  it.each(["허용 조건", "조건부 허용 조건", "개선 후 / 허용 조건", "개선 후 조건부 허용 조건", "판정 기준 / 허용 조건"])("「%s」은 저절로 묶지 않는다", header => {
+    expect(suggestTarget(header)).toBe("unbound");
   });
 });

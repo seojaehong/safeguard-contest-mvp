@@ -3,8 +3,18 @@ import { processIndustryCode } from "./industry-borrow";
 import { displayProcessName } from "./process-names";
 import restaurantCatalog from "@/lib/risk-v0/first-time/restaurant-industries.json";
 
-export type IndustryJob = { id: string; label: string; displayLabel?: string; procCodes: readonly string[] };
-export type IndustryDefinition = { id: string; jobs: readonly IndustryJob[]; fitGroup?: string; processSource?: string };
+type ReviewedChange = {
+  concept: string; before: string;
+  replacement?: { hazard: string; measure: string; level: string; basis: string; law: string[] };
+};
+export type IndustryJob = { reviewLabel?: string; changes?: ReviewedChange[]; id: string; label: string; displayLabel?: string; fitIndustry?: string; concepts?: string[]; procCodes: readonly string[] };
+export type ReviewedSentence = {
+  job: string; concept: string; beforeHazard: string; beforeMeasure: string;
+  hazard: string; measure: string; alsoIn?: string[]; toJob?: string;
+  /** 검수에서 바로잡은 처음 제안 수준(상·중·하) */
+  level?: string;
+};
+export type IndustryDefinition = { id: string; reviewedIndustry?: string; wording?: readonly ReviewedSentence[]; jobs: readonly IndustryJob[]; fitGroup?: string; processSource?: string };
 export type ReadFirstTimeIndustry = (code: string) => Promise<IndustryDefinition | undefined>;
 export type IndustryRow = { sclsf_cd: string; sclsf_nm: string; unit_cd: string | null };
 export type ProcessRow = { parent_kind: string; parent_cd: string; proc_cd: string; name: string; seq: number | null };

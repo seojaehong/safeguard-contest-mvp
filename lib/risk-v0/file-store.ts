@@ -25,10 +25,11 @@ const EXTENSIONS: readonly FileExtension[] = ["xlsx", "pptx"];
 const DEFAULT_EXPIRES = 600;
 
 /** 경로 모양을 검사한다. expected 를 주면 그 조직·사업장·회차 밑인지도 본다. */
-export function assertStoragePath(path: string, expected?: FileScope & { cycleId: string }): void {
+export function assertStoragePath(path: string, expected?: FileScope & { cycleId: string; kind?: FileKind }): void {
   const match = PATH_PATTERN.exec(path);
   if (!match) throw new Error("저장 경로 모양이 올바르지 않다");
-  if (expected && (match[1] !== expected.organizationId || match[2] !== expected.siteId || match[3] !== expected.cycleId)) {
+  if (expected && (match[1] !== expected.organizationId || match[2] !== expected.siteId || match[3] !== expected.cycleId
+    || (expected.kind && match[4] !== expected.kind))) {
     throw new Error("저장 경로가 확인된 조직·사업장·회차 밖이다");
   }
 }

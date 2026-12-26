@@ -1,3 +1,4 @@
+import { removeEveryRow } from "./helpers/proposal-page";
 import { resolve } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -128,7 +129,7 @@ async function open(options: { start?: boolean; partial?: boolean; confirmed?: b
     if (!options.guest) await button("건너뛰기").click();
     await button("한식 음식점").click();
     await button("다음").click();
-    await page.getByText("남긴 위험 7개").waitFor();
+    await page.getByText("위험 7개를 담았어요").waitFor();
   }
   return { writes, usage, uploads };
 }
@@ -348,7 +349,7 @@ describe("photo proposals", { timeout: 30000 }, () => {
     await card().getByText("사진에서 찾은 위험 · 3개").waitFor();
     await card().locator("img").nth(9).waitFor();
     expect(await card().getByText(/^제안/).count()).toBe(3);
-    expect(await page.getByText("남긴 위험 10개").count()).toBe(1);
+    expect(await page.getByText("위험 10개를 담았어요").count()).toBe(1);
     const first = card().locator("article").first();
     expect(await first.getByText("현장 확인").isVisible()).toBe(false);
     await first.getByText("근거 보기").click();
@@ -374,10 +375,11 @@ describe("photo proposals", { timeout: 30000 }, () => {
     await choose();
     await card().getByRole("button", { name: "빼기", exact: true }).nth(1).click();
     await button("평가표 만들기").click();
-    await page.getByTestId("first-time-done").getByText(/위험 9개/).waitFor();
+    await page.getByText(/평가표를 만들었어요 · 위험 9개/).waitFor();
     expect(writes).toEqual(["추락", "넘어짐"].map(label => ({
       organizationId: "org", siteId: "site", cycleId: "draft",
-      fields: { hazard: label + " · 현장 확인", identificationMethod: "사진 분석 후보" }
+      defaultAssignment: true,
+      fields: { hazard: label + " · 현장 확인", identificationMethod: "사진 분석 후보", controlMeasure: "난간 점검", owner: "", due: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/u) }
     })));
     await expect.poll(() => usage.filter(name => name.startsWith("photo_"))).toEqual(["photo_suggest_view", "photo_suggest_add", "photo_suggest_add"]);
   });
@@ -387,8 +389,8 @@ describe("photo proposals", { timeout: 30000 }, () => {
     await choose();
     await card().waitFor();
     await button("평가표 만들기").click();
-    const done = page.getByTestId("first-time-done");
-    await done.getByText(/위험 8개/).waitFor();
+    const done = page.getByText(/평가표를 만들었어요 · 위험 8개/);
+    await done.waitFor();
     expect(await done.textContent()).toMatch(/위험 1개를 넣지 못했어요.*위험 1개는 제외/);
     expect(writes).toHaveLength(2);
     expect(writes[1]).toMatchObject({ fields: { hazard: "넘어짐 · 현장 확인" } });
@@ -399,8 +401,8 @@ describe("photo proposals", { timeout: 30000 }, () => {
     await open();
     await choose();
     await card().getByText("모두 빼기").click();
-    expect(await page.getByText("남긴 위험 7개").count()).toBe(1);
-    await button("모두 빼기").last().click();
+    expect(await page.getByText("위험 7개를 담았어요").count()).toBe(1);
+    await removeEveryRow(page);
     expect(await button("평가표 만들기").isDisabled()).toBe(true);
     await card().getByText("모두 넣기").click();
     expect(await card().locator('button[aria-pressed="true"]').count()).toBe(3);
@@ -455,7 +457,7 @@ it("06 C2 reuses the submit UUID after a lost response and guards same-tick clic
   await page.getByText("응답 중단").waitFor();
   expect(ids).toHaveLength(1);
   await button("평가표 만들기").click();
-  await page.getByTestId("first-time-done").waitFor();
+  await page.getByRole("heading", { name: "정하기", exact: true }).waitFor();
   expect(ids).toEqual([ids[0], ids[0]]);
 }, 30000);
 
@@ -467,12 +469,9 @@ it("16 preserves the read error and allows reopening the created cycle", async (
   await page.route("**/ledger/assessments?*", route => ++reads === 1
     ? route.fulfill({ status: 500, json: { message: "행 재조회 오류" } }) : route.fallback());
   await button("평가표 만들기").click();
-  await page.getByTestId("first-time-done").getByRole("button").first().click();
   await expect.poll(() => reads).toBe(1);
-  await page.getByText(/행 재조회 오류|초안을 만들었어요/).first().waitFor();
-  expect(await page.getByText("행 재조회 오류").isVisible()).toBe(true);
-  expect(await page.getByTestId("cycle-select").inputValue()).toBe("");
-  await page.getByTestId("cycle-select").selectOption("draft");
+  await page.getByText("행 재조회 오류", { exact: true }).waitFor();
+  await button("평가표 열기").click();
   await expect.poll(() => reads).toBe(2);
 }, 30000);
 
@@ -650,17 +649,24 @@ it("14 retries the only failed photo without completing an empty cycle", async (
     creates++;
     return route.fulfill({ json: { cycleId: "one", cycleLabel: "사진 회차", rowCount: 0, needsCheck: 0, excluded: 7 } });
   });
+  await page.route("**/ledger/assessments?**", route => {
+    expect(new URL(route.request().url()).searchParams.get("cycleId")).toBe("one");
+    return route.fulfill({ json: {
+      cycle: { id: "one", cycle_label: "사진 회차", status: "draft", assessment_type: "initial" },
+      assessments: [{ id: "photo", fields: (writes.at(-1) as { fields: Record<string, string> }).fields, scale: {}, acceptable: "unknown" }], bindings: [], scales: []
+    } });
+  });
   await choose();
   const remove = card().getByRole("button", { name: "빼기", exact: true });
   await remove.nth(2).click();
   await remove.nth(1).click();
-  await button("모두 빼기").last().click();
-  await page.getByText("남긴 위험 1개", { exact: true }).waitFor();
+    await removeEveryRow(page);
+  await page.getByText("위험 1개를 담았어요", { exact: true }).waitFor();
   await button("평가표 만들기").click();
   await page.getByText(/사진에서 찾은 위험 1개를 넣지 못했어요/).waitFor();
   expect(await page.getByTestId("first-time-done").count()).toBe(0);
   await button("평가표 만들기").click();
-  await page.getByTestId("first-time-done").getByText(/위험 1개/).waitFor();
+  await page.getByText(/평가표를 만들었어요 · 위험 1개/).waitFor();
   expect(creates).toBe(1);
   expect(writes).toHaveLength(2);
   expect(writes[1]).toEqual(writes[0]);

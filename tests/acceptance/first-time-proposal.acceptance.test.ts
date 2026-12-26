@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { createRateLimiter } from "@/lib/rate-limit";
@@ -209,12 +210,12 @@ describe("제안본 위험 묶음과 표시", () => {
   });
 });
 
-const LIB = [
-  { proc: "T07287", concept: "C-C", hazard: "합성 가열 용기에 데임" },
-  { proc: "T07287", concept: "C-PAN", hazard: "합성 조리 도구에 베임" },
-  { proc: "T07289", concept: "C-E", hazard: "합성 세척 바닥에서 미끄러짐" },
-  { proc: "T07289", concept: "C-WASH", hazard: "합성 세척 도구에 손이 끼임" },
-];
+const LIB = (JSON.parse(readFileSync("evaluation/text84/rewrite.json", "utf8")) as
+  { typeId: string; job: string; concept: string; beforeHazard: string; beforeMeasure: string }[])
+  .filter(row => row.typeId === "korean" && ["C-BURN-NONE-COOKING", "C-SLIP_TRIP-NONE-COOKING",
+    "C-CHEMICAL-CHEM_SUBST-CHEM_HANDLING-FOOD", "C-CUT-NONE-CHEM_HANDLING"].includes(row.concept)
+    && ["T07287", "T07289"].includes(row.job))
+  .map(row => ({ proc: row.job, concept: row.concept, hazard: row.beforeHazard, measures: row.beforeMeasure.split("\n") }));
 const candidate = { concept: "C-CUSTOM", hazard: "합성 후드 세척 중 미끄러짐" };
 
 function setup() {
@@ -249,10 +250,10 @@ function setup() {
       })),
     ),
     library: vi.fn(async () =>
-      LIB.map(({ concept, hazard }) => ({
+      LIB.map(({ concept, hazard, measures }) => ({
         concept_id: concept,
         hazard,
-        measures: [`${hazard} 예방 대책`],
+        measures,
         status: "overlap_passed",
         severity: 2,
         legal_basis: [],
@@ -379,7 +380,7 @@ describe("로그인판 최초 회차와 제안본의 일치", () => {
     expect(JSON.stringify([preview.body, created.body])).not.toMatch(/T0\d{4}/u);
   });
 
-  it("직접 적은 일은 권한 거절 시 판독하지 않고 미리보기에서만 후보를 찾은 뒤 확인 행을 저장한다", async () => {
+  it("직접 적은 일은 권한 거절 시 판독하지 않고 허용되어도 후보 조회 없이 확인 행을 저장한다", async () => {
     const { send, reader, ledger, callCounts } = setup();
     const answers = {
       business: "korean",
@@ -400,9 +401,8 @@ describe("로그인판 최초 회차와 제안본의 일치", () => {
 
     const preview = await send(USER_A, "first-time-preview", answers);
     expect(preview.status).toBe(200);
-    expect(preview.body.customJobCandidates).toStrictEqual([candidate]);
-    expect(reader.firstTimeKeywordCandidates.mock.calls.map(([name]) => name))
-      .toStrictEqual(["후드 세척"]);
+    expect(preview.body).not.toHaveProperty("customJobCandidates");
+    expect(reader.firstTimeKeywordCandidates).not.toHaveBeenCalled();
 
     const created = await send(USER_A, "first-time", answers);
     expect(created.status).toBe(201);
@@ -412,8 +412,9 @@ describe("로그인판 최초 회차와 제안본의 일치", () => {
     const saved = await ledger.store.listAssessments(scope, String(created.body.cycleId));
     expect(saved.at(-1)).toMatchObject({
       process: "후드 세척",
+      hazard_text: "이 일에서 다칠 수 있는 상황을 적어 주세요",
       raw_values: { origin: { jobId: "custom", conceptId: "C-NO-QUESTION" } },
     });
-    expect(reader.firstTimeKeywordCandidates).toHaveBeenCalledTimes(1);
+    expect(reader.firstTimeKeywordCandidates).not.toHaveBeenCalled();
   });
 });

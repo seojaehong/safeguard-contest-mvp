@@ -1,3 +1,4 @@
+import { FIELD_GUIDE } from "./first-time/choices";
 // 경로 A 수직 조각 — 올리기 → 추출·바인딩 검수 → 원장 저장 → 확정(위험요인 ID 발급) → 같은 서식 내려받기(ID 실음)
 // → 그 파일 재업로드 시 ID 로 결정적 매칭. (PRD v1.1 §4 경로 A, FR-01·02·04·08·11·17)
 //
@@ -15,9 +16,9 @@ import {
 } from "@/lib/risk-v0/legal-records";
 import { assertLedgerScope, LedgerScopeError, type LedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
 import { LedgerStoreError, type AssessmentRow, type BindingRow, type ActionRow, type CycleRow, type DecisionRow, type ParticipationRow, type SharingRow, type RecordArtifact, type LedgerStore, type ScaleRow, type Scope } from "@/lib/risk-v0/ledger-store";
-import type { ExtractXlsxRowsResult, FillHiddenColumns, FillXlsxData, InspectXlsxData, XlsxRaw, XlsxSheetInfo, XlsxSpec } from "@/lib/risk-v0/office-contract";
+import type { ExtractXlsxRowsResult, FillHiddenColumns, FillXlsxData, InspectXlsxData, XlsxRaw, XlsxSheetInfo } from "@/lib/risk-v0/office-contract";
 import {
-  buildV0WorkbookSpec, V0_SHEET_NAMES, PARTICIPATION_STEPS, SHARING_ITEMS,
+  buildV0WorkbookSpec, PARTICIPATION_STEPS, SHARING_ITEMS,
   PARTICIPATION_METHODS as PARTICIPATION_LABELS, SHARING_METHODS as SHARING_LABELS
 } from "@/lib/risk-v0/workbook-spec";
 import type { ReadFirstTimeIndustry } from "@/lib/risk-v0/first-time/industries";
@@ -51,7 +52,10 @@ import { DEFAULT_QUALITY_POLICY, evaluateQuality, qualityGate, retentionProgress
 import type { ContentPreviousRow, ContentReference } from "@/lib/risk-v0/quality-content";
 import { toExtractResult } from "@/lib/risk-v0/extract-mapping";
 import { findRecordTraces, type RecordTrace } from "@/lib/risk-v0/trial-records";
-import { decideSheets, proposeFromExtract, type SheetDecision, type SheetProposal } from "@/lib/risk-v0/proposal";
+import { BUILDING } from "./first-time/choices";
+import { ASSESSMENT_TYPE_LABEL } from "./result-view";
+import { V0_SHEET_NAMES } from "./sheet-binding";
+import { decideSheets, isStandardWorkbook, readStandardCover, proposeFromExtract, type SheetDecision, type SheetProposal } from "@/lib/risk-v0/proposal";
 import { planWriteback, writebackIntendedCells, type WritebackRow } from "@/lib/risk-v0/writeback";
 import { ledgerRowToV0Row, meetingHead } from "@/lib/risk-v0/meeting-export";
 import { buildMeetingSnapshot } from "@/lib/risk-v0/meeting-snapshot";
@@ -133,14 +137,14 @@ function withoutRoster<T extends object>(row: T): T {
   return rest as T;
 }
 
-// 원장 기록이 있을 때만 서식의 빈 안내 행을 기록으로 바꾼다. 없으면 손으로 채우는 기본 서식 그대로(master 바이트와 같게).
-function fillWorkbookRecords(spec: XlsxSpec, participation: readonly ParticipationRow[], sharing: readonly SharingRow[]) {
-  const participants = spec.sheets.find(sheet => sheet.name === V0_SHEET_NAMES[5]);
-  const shares = spec.sheets.find(sheet => sheet.name === V0_SHEET_NAMES[6]);
-  if (!participants || !shares) throw new Error("Missing standard workbook record sheets");
-
+function workbookRecords(participation: readonly ParticipationRow[], sharing: readonly SharingRow[], artifacts: readonly RecordArtifact[]) {
+  const references = new Map<string, string>();
+  for (const { template_id, id } of artifacts) {
+    const prefix = { broadcast: "사용 전파본 · ", education: "사용 교안 · ", tbm: "사용 카드 " }[template_id];
+    references.set(prefix + id, prefix + "확인됨");
+  }
   const yesNo = (value: boolean | null) => value === null ? "미기재" : value ? "예" : "아니오";
-  if (participation.length) participants.rows = participation.map(p => ({
+  const participants = participation.map(p => ({
     step: PARTICIPATION_STEPS[PARTICIPATION_STAGES.findIndex(s => s.key === p.stage)],
     date: kstToday(Date.parse(p.held_at)),
     participants: [
@@ -152,14 +156,15 @@ function fillWorkbookRecords(spec: XlsxSpec, participation: readonly Participati
     workerRep: `요구 ${yesNo(p.worker_rep_requested)} · 참여 ${yesNo(p.worker_rep_participated)}`,
     note: [p.method_detail, p.walkthrough_exception_reason, p.note].filter(Boolean).join("\n")
   }));
-  if (sharing.length) shares.rows = sharing.map(s => ({
+  const shares = sharing.map(s => ({
     item: s.timing === "before" ? SHARING_ITEMS[0] : isResultSharingMethod(s) ? SHARING_ITEMS[1] : "결과 공유 확인 필요",
     date: kstToday(Date.parse(s.shared_at)),
     how: SHARING_LABELS[SHARING_METHODS.findIndex(m => m.key === s.method)],
     audience: s.audience_count == null ? s.audience : `${s.audience} · ${s.audience_count}명`,
     newWorkers: yesNo(s.for_new_or_changed_workers),
-    note: [s.method_detail, s.note, ...evidenceStrings(s.evidence_refs)].filter(Boolean).join("\n")
+    note: [s.method_detail, s.note, ...evidenceStrings(s.evidence_refs).map(ref => references.get(ref) ?? ref)].filter(Boolean).join("\n")
   }));
+  return { participation: participants, sharing: shares };
 }
 
 function refuseNames(body: Record<string, unknown>): void {
@@ -208,7 +213,8 @@ export function storeErrorToService(error: unknown): unknown {
 export type OpsRaw = { who?: string; needsImprovement?: "yes" | "no" | null };
 /** origin = 처음 만들어요 초안 행의 재현 기록(답 코드·질문 목록 판·개념·라이브러리 판). 행을 고쳐도 그대로 둔다 */
 type FirstTimeResult = { cycleId: string; cycleLabel: string; assessmentType: CycleRow["assessment_type"]; rowCount: number; needsCheck: number; unreviewedCount: number; excluded: number; qsetVersion: string };
-type RawValues = { firstTimeResult?: FirstTimeResult; cells?: Record<string, CellOriginal>; extra?: Partial<Record<LedgerField, string>>; scale?: Partial<Record<ScaleAxis, XlsxRaw>>; ops?: OpsRaw; origin?: FirstTimeOrigin };
+type RowOrigin = FirstTimeOrigin | ({ kind: "photo" | "manual" } & Partial<Omit<FirstTimeOrigin, "kind">>);
+type RawValues = { carriedFirstTime?: true; firstTimeResult?: FirstTimeResult; cells?: Record<string, CellOriginal>; extra?: Partial<Record<LedgerField, string>>; scale?: Partial<Record<ScaleAxis, XlsxRaw>>; ops?: OpsRaw; origin?: RowOrigin };
 
 function rawValuesOf(row: AssessmentRow): RawValues {
   return isRecord(row.raw_values) ? (row.raw_values as RawValues) : {};
@@ -220,8 +226,11 @@ function withoutImplementationDates(extra: RawValues["extra"]): Partial<Record<L
 }
 
 export function fieldsOf(row: AssessmentRow): Partial<Record<LedgerField, string>> {
-  const out: Partial<Record<LedgerField, string>> = { ...(rawValuesOf(row).extra ?? {}) };
+  const raw = rawValuesOf(row);
+  const out: Partial<Record<LedgerField, string>> = { ...raw.extra };
   for (const [field, column] of Object.entries(DEDICATED)) out[field as LedgerField] = String(row[column as keyof AssessmentRow] ?? "");
+  if (raw.origin?.conceptId === "C-NO-QUESTION" &&
+      out.hazard === out.process + " — 준비된 질문이 없어요. 이 일의 위험을 현장에서 확인해 적어 주세요") out.hazard = FIELD_GUIDE;
   return out;
 }
 
@@ -238,6 +247,9 @@ function assessmentView(row: AssessmentRow) {
     fields: fieldsOf(row),
     scale: raw.scale ?? {},
     ops: raw.ops ?? {},
+    firstTime: raw.origin?.kind === "first_time" || raw.carriedFirstTime === true,
+    defaultAssignment: raw.origin?.defaultAssignment === true,
+    manualAssignment: raw.origin?.defaultAssignment === false,
     recommended: raw.origin?.recommended ?? null,
     cells: Object.fromEntries(Object.entries(raw.cells ?? {}).map(([col, cell]) => [col, cell?.raw ?? null]))
   };
@@ -253,7 +265,7 @@ function assessmentColumns(
   scale: Partial<Record<ScaleAxis, XlsxRaw>>,
   cells: Record<string, CellOriginal>,
   ops?: OpsRaw,
-  origin?: FirstTimeOrigin
+  origin?: RowOrigin
 ) {
   const extra: Partial<Record<LedgerField, string>> = {};
   const dedicated: Record<string, string> = {};
@@ -290,6 +302,9 @@ export type SaveBindingInput = {
   columns: { col: string; target: TargetKey }[];
   excludedRows?: number[];
   sheetDecisions: SheetDecision[];
+  useCoverType?: boolean;
+  /** 화면에서 고른 평가 종류. 행을 모두 저장한 뒤 바꾼다 */
+  assessmentType?: unknown;
   /** 옛 입력(이름만 등록 = 미등록 척도). scaleChoice 가 있으면 그것을 쓴다 */
   scale?: ScaleInput | null;
   scaleChoice?: unknown;
@@ -340,13 +355,27 @@ export function createLedgerService(deps: LedgerServiceDeps) {
   const today = deps.today ?? (() => kstToday());
   const qualityPolicy = deps.qualityPolicy ?? DEFAULT_QUALITY_POLICY;
 
+  /** 파일을 내주기 전에 행에 적힌 경로가 그 회차 것인지 본다. 행은 회원이 쓸 수 있어 경로를 그대로 믿지 않는다 */
+  function ownFile<T extends { cycle_id: string; storage_path: string }>(scope: Scope, row: T, kind: "sources" | "artifacts"): T {
+    try {
+      assertStoragePath(row.storage_path, { ...scope, cycleId: row.cycle_id, kind });
+    } catch {
+      throw new LedgerServiceError(403, "PATH_OUT_OF_SCOPE", "파일이 이 사업장의 회차 것이 아니에요.");
+    }
+    return row;
+  }
+
+  async function sourceFile(scope: Scope, id: string) {
+    return ownFile(scope, (await store.getSourceFile(scope, id)) ?? notFound("원본 파일"), "sources");
+  }
+
   async function recordArtifact(scope: Scope, row: Parameters<LedgerStore["insertArtifact"]>[1] & { id: string }) {
     try {
       return await store.insertArtifact(scope, row);
     } catch (error) {
       if (error instanceof LedgerStoreError && error.code === "23505") {
         const existing = await store.findArtifact(scope, row.cycle_id, row.sha256);
-        if (existing) return existing;
+        if (existing) return ownFile(scope, existing, "artifacts");
       }
       throw storeErrorToService(error);
     }
@@ -501,6 +530,12 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     return { data, engine: result.meta.engine ?? null, warnings };
   }
 
+  /** 우리 기본 서식을 다시 올린 연결인가 */
+  function isStandardSource(bound: BindingRow): boolean {
+    const names = Array.isArray(bound.sheet_decisions) ? (bound.sheet_decisions as unknown as SheetDecision[]).map(item => item.name) : [];
+    return Array.isArray(bound.columns) && isStandardWorkbook(names, { sheet: bound.sheet_name, columns: bound.columns } as unknown as SheetBinding);
+  }
+
   function sheetInfo(sheets: XlsxSheetInfo[], name: string): XlsxSheetInfo {
     return sheets.find((s) => s.name === name) ?? notFound(`시트 「${name}」`);
   }
@@ -554,7 +589,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     const bindings = await store.listBindings(scope, cycleId);
     if (bindings.length !== 1) throw new LedgerServiceError(422, "ONE_BINDING", `P1 은 회차당 서식 1개·시트 1개다(지금 ${bindings.length}개)`);
     const bound = bindings[0];
-    const source = (await store.getSourceFile(scope, bound.source_file_id)) ?? notFound("원본 파일");
+    const source = await sourceFile(scope, bound.source_file_id);
     const inspected = await inspect(source.storage_path);
     if (inspected.input && inspected.input.sha256 !== source.sha256) throw new LedgerServiceError(409, "SOURCE_CHANGED", "저장된 원본의 해시가 접수 때와 다르다");
     const info = sheetInfo(inspected.data.sheets, bound.sheet_name);
@@ -599,6 +634,107 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       return {
         organizations: organizations.map((o) => ({ ...o, sites: sites.filter((s) => s.organization_id === o.id).map((s) => ({ id: s.id, name: s.name })) }))
       };
+    },
+
+    async addWorkspace(userId: string, body: Record<string, unknown>) {
+      const { requestId, organizationId, companyName, siteName } = body;
+      if (typeof requestId !== "string" || !UUID.test(requestId) || typeof siteName !== "string" ||
+          (organizationId === undefined ? typeof companyName !== "string" : typeof organizationId !== "string" || !organizationId || companyName !== undefined)) {
+        throw new LedgerServiceError(400, "BAD_INPUT", "회사와 사업장 정보를 확인해 주세요.");
+      }
+      const company = typeof companyName === "string" ? workspaceName(companyName, 100) : null;
+      const site = workspaceName(siteName);
+      const writer = workspaceWriter();
+      if (!writer.requestKeys) throw new LedgerServiceError(503, "UNCONFIGURED", "사업장 저장 연결을 확인해 주세요.");
+      const keys = writer.requestKeys(userId, requestId.toLowerCase(), site);
+      const created = { organizationId: typeof organizationId === "string" ? organizationId : keys.organizationId, siteId: keys.siteId };
+      const organizations = await store.organizationsOwnedBy(userId);
+      const sites = await store.sitesOf(organizations.map(org => org.id));
+      const started = organizations.find(org => org.id.startsWith(keys.organizationId.slice(0, 24)));
+      const saved = sites.find(item => item.id === created.siteId);
+      const changed = () => new LedgerServiceError(409, "WORKSPACE_CHANGED", "같은 요청의 회사나 사업장 이름이 달라요. 입력한 내용을 확인해 주세요.");
+      if (started && (started.id !== keys.organizationId || started.name !== company)) throw changed();
+      if (saved) {
+        if (saved.organization_id !== created.organizationId || saved.name !== site || (company && !started)) throw changed();
+        return { ...(await this.context(userId)), created };
+      }
+      if (!company && !organizations.some(org => org.id === organizationId)) {
+        throw new LedgerServiceError(404, "NOT_FOUND", "회사를 찾을 수 없어요.");
+      }
+      if ((company && !started && organizations.some(org => org.name.trim() === company)) ||
+          sites.some(item => item.organization_id === created.organizationId && item.name.trim() === site)) {
+        throw new LedgerServiceError(409, "WORKSPACE_DUPLICATE", "같은 이름이 이미 있어요. 다른 이름을 입력해 주세요.");
+      }
+      const since = Date.now() - 60 * 60 * 1000;
+      if (sites.filter(item => item.created_at && Date.parse(item.created_at) > since).length >= 30) {
+        throw new LedgerServiceError(429, "RATE_LIMITED", "한 시간에 사업장을 30곳까지 추가할 수 있어요. 잠시 뒤 다시 시도해 주세요.");
+      }
+      if (company && !started) {
+        await writer.createOrganization(userId, company, created.organizationId);
+        const owned = await store.organizationsOwnedBy(userId);
+        if (owned.find(org => org.id === created.organizationId)?.name !== company) throw changed();
+      }
+      await writer.createSite(created.organizationId, site, created.siteId);
+      const current = await this.context(userId);
+      const target = current.organizations.find(org => org.id === created.organizationId);
+      if (target?.sites.find(item => item.id === created.siteId)?.name !== site) throw changed();
+      return { ...current, created };
+    },
+
+    async renameWorkspace(userId: string, scope: Scope, companyName: unknown, siteName: unknown) {
+      const given = [companyName, siteName].filter(name => name !== undefined);
+      if (!given.length || given.some(name => typeof name !== "string")) throw new LedgerServiceError(400, "BAD_INPUT", "회사와 사업장 이름을 적어 주세요.");
+      // 보내지 않은 이름은 그대로 둔다
+      const company = typeof companyName === "string" ? workspaceName(companyName, 100) : undefined;
+      const site = typeof siteName === "string" ? workspaceName(siteName) : undefined;
+      const gone = () => new LedgerServiceError(409, "SITE_GONE", "다른 창에서 지운 사업장이에요. 새로고침해 주세요.");
+      await guard(userId, scope).catch((error: unknown) => {
+        throw error instanceof Error && "code" in error && error.code === "SITE_NOT_FOUND" ? gone() : error;
+      });
+      const { organizations } = await this.context(userId);
+      const org = organizations.find(item => item.id === scope.organizationId);
+      if (org?.sites.some(item => item.id !== scope.siteId && item.name.trim() === site)) {
+        throw new LedgerServiceError(409, "DUPLICATE_SITE", "같은 이름의 사업장이 이미 있어요. 다른 이름을 적어 주세요.");
+      }
+      if (company !== undefined && company !== org?.name && organizations.some(item => item.id !== scope.organizationId && item.name.trim() === company)) {
+        throw new LedgerServiceError(409, "DUPLICATE_COMPANY", "같은 이름의 회사가 이미 있어요. 다른 이름을 적어 주세요.");
+      }
+      const siteChanged = site !== undefined && org?.sites.find(item => item.id === scope.siteId)?.name !== site;
+      if (siteChanged && !await store.renameSite(scope, site)) throw gone();
+      try {
+        if (company !== undefined && org?.name !== company && !await store.renameOrganization(scope.organizationId, company)) throw gone();
+      } catch (error) {
+        // 되돌리지 않는다. 그 사이 다른 창이 고친 이름을 덮어쓸 수 있다
+        if (siteChanged) throw new LedgerServiceError(409, "NAME_PARTIAL", "사업장 이름만 바뀌고 회사 이름은 바꾸지 못했어요. 새로고침해 확인해 주세요.");
+        throw error;
+      }
+      const next = await this.context(userId);
+      if (!next.organizations.some(item => item.sites.some(entry => entry.id === scope.siteId))) {
+        throw company === undefined ? gone() : new LedgerServiceError(409, "SITE_GONE", "회사 이름은 바뀌었지만 사업장은 다른 창에서 지워졌어요. 새로고침해 주세요.");
+      }
+      return next;
+    },
+
+    async deleteWorkspace(userId: string, scope: Scope) {
+      await guard(userId, scope);
+      const { organizations } = await this.context(userId);
+      const last = () => new LedgerServiceError(409, "LAST_SITE", "하나 남은 사업장은 지울 수 없어요. 이름을 바꿔 쓰세요.");
+      // 가장 먼저 만든 사업장은 지우지 않는다. 두 창에서 함께 지워도 사업장이 하나는 남는다
+      const sites = await store.sitesOf(organizations.map(org => org.id));
+      if (sites.length < 2) throw last();
+      if (sites[0].id === scope.siteId) throw new LedgerServiceError(409, "FIRST_SITE", "처음 만든 사업장은 지울 수 없어요. 이름을 바꿔 쓰세요.");
+      const inUse = () => new LedgerServiceError(409, "SITE_IN_USE", "평가표가 있는 사업장은 지울 수 없어요. 위험성평가 기록은 3년 동안 보관해야 해요.");
+      const used = await store.siteInUse(scope);
+      if (used === "cycle") throw inUse();
+      if (used) throw new LedgerServiceError(409, "SITE_IN_USE", "작업 문서나 직원 기록이 있는 사업장은 지울 수 없어요.");
+      try {
+        await store.deleteSite(scope);
+      } catch (error) {
+        // 그 사이 평가표가 생기면 DB 가 삭제를 막는다(ra_ 표 on delete restrict)
+        if (error instanceof LedgerStoreError && error.code === "23503") throw inUse();
+        throw error;
+      }
+      return this.context(userId);
     },
 
     async startWorkspace(userId: string, companyName: string, siteName: string) {
@@ -646,19 +782,27 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       return { cycle };
     },
 
-    async firstTimeJobs(userId: string, scope: Scope, code: string, readIndustry?: ReadFirstTimeIndustry) {
+    async firstTimeJobs(userId: string, scope: Scope, code: string, readIndustry?: ReadFirstTimeIndustry, typeId?: unknown) {
       await guard(userId, scope);
-      return firstTimeJobs(code, readIndustry);
+      return firstTimeJobs(code, readIndustry, typeId);
     },
 
     /**
      * 처음 만들어요 Q6 미리보기 — 고른 업종·일로 초안 후보 행을 돌려준다(있음·없음·모르겠음을 물을 행).
      * 응답에는 우리 이름·021 문장·답 열쇠만 싣고 공정 코드는 싣지 않는다(021 원칙 ②).
      */
-    async previewFirstTime(userId: string, scope: Scope, input: Parameters<typeof firstTimePreview>[0]) {
+    async previewFirstTime(userId: string, scope: Scope, input: Parameters<typeof firstTimePreview>[0] & { requestId?: unknown }) {
       await guard(userId, scope);
       const preview = await firstTimePreview(input);
-      const hasEarlierCycles = (await usedCycles(scope, await store.listCycles(scope))).length > 0;
+      const used = await usedCycles(scope, await store.listCycles(scope));
+      const id = typeof input.requestId === "string" ? input.requestId.toLowerCase() : undefined;
+      if (id && used.some(c => c.id === id && c.created_by === userId)) {
+        const first = await store.getAssessment(scope, id);
+        if (first?.cycle_id === id && rawValuesOf(first).firstTimeResult?.cycleId === id) {
+          return { ...preview, hasEarlierCycles: false, resumedCycleId: id };
+        }
+      }
+      const hasEarlierCycles = used.length > 0;
       return { ...preview, hasEarlierCycles };
     },
 
@@ -667,7 +811,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
      * 같은 이름의 빈 초안 회차(지난번 실패)가 있으면 그것을 다시 쓰고, 행이 있으면 「(2)」처럼 이름을 늘린다.
      * 행마다 raw_values.origin 에 답 코드·질문 목록 판·개념·라이브러리 판을 남긴다(재현 기록).
      */
-    async createFirstTimeCycle(userId: string, scope: Scope, input: FirstTimeInput & { assessmentType?: unknown; hasPhotoCandidates?: boolean; requestId?: unknown }) {
+    async createFirstTimeCycle(userId: string, scope: Scope, input: FirstTimeInput & { assessmentType?: unknown; hasPhotoCandidates?: boolean; requestId?: unknown; defaults?: unknown }) {
       await guard(userId, scope);
       if (input.requestId !== undefined && (typeof input.requestId !== "string" || !UUID.test(input.requestId))) {
         throw new LedgerServiceError(400, "BAD_INPUT", "요청 식별자가 올바르지 않습니다.");
@@ -690,6 +834,14 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           throw conflict();
         }
       }
+      const defaults = input.defaults as Partial<Record<"owner" | "due" | "personInCharge" | "conductedFrom", unknown>> | undefined;
+      const owner = String(defaults?.owner ?? "").trim();
+      const person = String(defaults?.personInCharge ?? "").trim();
+      const due = String(defaults?.due ?? "");
+      const from = String(defaults?.conductedFrom ?? "");
+      if (defaults !== undefined && (!ISO_DATE.test(from) || !ISO_DATE.test(due) || owner.length > 100 || person.length > 100)) {
+        throw new LedgerServiceError(400, "BAD_INPUT", "맡을 사람과 날짜를 확인해 주세요.");
+      }
       const draft = await firstTimeDraft(input);
       if (draft.rows.length === 0 && !input.hasPhotoCandidates) {
         throw new LedgerServiceError(
@@ -702,7 +854,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const cycles = await store.listCycles(scope);
       const used = await usedCycles(scope, cycles);
       const type: "initial" | "regular" | "ad_hoc" = used.length === 0 ? "initial" : input.assessmentType === "ad_hoc" ? "ad_hoc" : "regular";
-      const base = `${today().slice(0, 4)} ${type === "initial" ? "최초" : type === "regular" ? "정기" : "수시"} 위험성평가`;
+      const title = draft.business === BUILDING.id ? BUILDING.label + " " : "";
+      const base = `${title}${today().slice(0, 4)} ${type === "initial" ? "최초" : type === "regular" ? "정기" : "수시"} 위험성평가`;
       const previous = used.filter((c) => c.status === "confirmed").sort((a, b) => (b.confirmed_at ?? "").localeCompare(a.confirmed_at ?? ""))[0] ?? null;
       // 지난번 실패로 남은 같은 이름·종류의 빈 초안 회차는 다시 쓴다
       let cycle: CycleRow | null = requestId ? existing : cycles.find((c) => c.cycle_label === base && c.status === "draft" && c.assessment_type === type && !used.includes(c)) ?? null;
@@ -719,6 +872,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           throw storeErrorToService(error);
         });
       }
+      if (defaults) await store.updateCycle(scope, cycle.id, { conducted_from: from, person_in_charge: person || null });
       const scale = await resolveScale(scope, cycle.id, { kind: "builtin", id: FIRST_TIME_SCALE });
       const method = scale ? scale.spec.method || scale.spec.name : "";
       const cycleId = cycle.id;
@@ -738,6 +892,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           scope,
           draft.rows.map(
             (row, i) => {
+              const assign = Boolean(defaults && row.fields.controlMeasure?.trim());
+              const origin = assign ? { ...row.origin, defaultAssignment: true } : row.origin;
               const entry = {
                 cycle_id: cycleId,
                 hazard_id: null,
@@ -761,13 +917,13 @@ export function createLedgerService(deps: LedgerServiceDeps) {
                 // 261201 — 처음 만든 평가표는 라이브러리 중대성에서 추천 위험성·허용 여부를 넣는다(안내값, 바꿀 수 있음)
                 acceptable: row.recommended?.acceptable ?? "unknown",
                 ...assessmentColumns(
-                  row.fields,
+                  assign ? { ...row.fields, owner, due } : row.fields,
                   row.recommended ? { riskLevel: row.recommended.riskLevel } : {},
                   {},
                   undefined,
                   row.recommended
-                    ? { ...row.origin, recommended: { riskLevel: row.recommended.riskLevel, acceptable: row.recommended.acceptable, severity: row.recommended.severity } }
-                    : row.origin
+                    ? { ...origin, recommended: { riskLevel: row.recommended.riskLevel, acceptable: row.recommended.acceptable, severity: row.recommended.severity } }
+                    : origin
                 )
               } as Omit<AssessmentRow, "id" | "organization_id" | "site_id">;
               if (!requestId || i !== 0) return entry;
@@ -809,11 +965,13 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       if (input.personInCharge !== undefined) {
         const name = String(input.personInCharge ?? "").trim();
         if (name.length > 100) throw new LedgerServiceError(400, "BAD_INPUT", "담당자는 100자 이내");
-        patch.person_in_charge = name || null;
+        // Null means never supplied. An empty string is a deliberate clear.
+        patch.person_in_charge = name;
       }
-      const from = patch.conducted_from !== undefined ? patch.conducted_from : undefined;
-      const to = patch.conducted_to !== undefined ? patch.conducted_to : undefined;
-      if (from && to && to < from) throw new LedgerServiceError(400, "BAD_INPUT", "실시 끝날이 시작날보다 앞이다");
+      const from = patch.conducted_from !== undefined ? patch.conducted_from : current.conducted_from;
+      const to = patch.conducted_to !== undefined ? patch.conducted_to : current.conducted_to;
+      if ((patch.conducted_from || patch.conducted_to) && from && to && to < from) throw new LedgerServiceError(400, "BAD_INPUT", "실시 끝날이 시작날보다 앞이다");
+      if (!Object.keys(patch).length) return { cycle: current };
       const cycle = await store.updateCycle(scope, input.cycleId, patch).catch((error) => {
         throw storeErrorToService(error);
       });
@@ -845,6 +1003,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         store.listScales(scope, source.id),
         store.listScales(scope, target.id)
       ]);
+      const firstTime = sourceRows.some(row => assessmentView(row).firstTime);
       const present = new Set(targetRows.map((r) => r.hazard_id).filter((v): v is string => v !== null));
       const picked = sourceRows.filter((r) => r.hazard_id && (!wanted || wanted.has(r.hazard_id)));
       const unknown = wanted ? [...wanted].filter((id) => !sourceRows.some((r) => r.hazard_id === id)) : [];
@@ -894,7 +1053,9 @@ export function createLedgerService(deps: LedgerServiceDeps) {
               anchor_row: null,
               anchor_cell: null,
               // 이행 증거(완료일·확인일)는 그 회차의 것 — 새 회차로 넘기면 새 대책의 이행으로 잘못 읽힌다(안내서 53~55쪽 경고 해제)
-              raw_values: { extra: withoutImplementationDates(raw.extra), scale: raw.scale ?? {}, ...(raw.ops ? { ops: raw.ops } : {}) } as unknown as Json,
+              // Carry only the screen choice, not last cycle's answers, recommendations or assignment defaults.
+              raw_values: { extra: withoutImplementationDates(raw.extra), scale: raw.scale ?? {}, ...(raw.ops ? { ops: raw.ops } : {}),
+                ...(firstTime && { carriedFirstTime: true }) } as unknown as Json,
               display_order: r.display_order,
               location: r.location,
               process: r.process,
@@ -903,7 +1064,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
               hazard_category: r.hazard_category,
               cause: r.cause,
               accident_type: r.accident_type,
-              hazard_text: r.hazard_text,
+              hazard_text: fieldsOf(r).hazard ?? r.hazard_text,
               current_controls: r.current_controls,
               method: r.method,
               acceptable: r.acceptable,
@@ -1008,7 +1169,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       await guard(userId, scope);
       const cycle = await draftCycle(scope, input.cycleId);
       try {
-        assertStoragePath(input.path, { ...scope, cycleId: input.cycleId });
+        assertStoragePath(input.path, { ...scope, cycleId: input.cycleId, kind: "sources" });
       } catch {
         throw new LedgerServiceError(403, "PATH_OUT_OF_SCOPE", "올린 파일 경로가 이 조직·사업장·회차 밖이다");
       }
@@ -1030,7 +1191,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         .catch(async (error) => {
           if (error instanceof LedgerStoreError && error.code === "23505") {
             const existing = (await store.listSourceFiles(scope, input.cycleId)).find(file => file.sha256 === inspected.input?.sha256);
-            if (existing) return existing;
+            if (existing) return ownFile(scope, existing, "sources");
           }
           throw storeErrorToService(error);
         });
@@ -1046,7 +1207,12 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         inspected.data.sheets.map((s) => s.name),
         proposals
       );
+      const main = proposals.find(p => p.sheet === V0_SHEET_NAMES[3]);
+      const cover = main && isStandardWorkbook(inspected.data.sheets.map(s => s.name), main.binding)
+        ? proposals.find(p => p.cover)?.cover : undefined;
+      if (main && cover) main.sourceAssessmentType = cover.type ?? null;
       return {
+        ...(cover && { standard: true }),
         sourceFile: source,
         engine: inspected.meta.engine ?? null,
         sheets: inspected.data.sheets.map((s) => ({ name: s.name, dims: s.dims, printArea: s.printArea ?? null, merges: s.merges.length })),
@@ -1060,7 +1226,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     /** 머리행을 사람이 바꿨을 때 다시 제안 */
     async previewSheet(userId: string, scope: Scope, input: { sourceFileId: string; sheet: string; headerRows: number[]; review?: Pick<SaveBindingInput, "columns" | "dataStartRow" | "dataEndRow" | "excludedRows"> }) {
       await guard(userId, scope);
-      const source = (await store.getSourceFile(scope, input.sourceFileId)) ?? notFound("원본 파일");
+      const source = await sourceFile(scope, input.sourceFileId);
       const inspected = await inspect(source.storage_path);
       const info = sheetInfo(inspected.data.sheets, input.sheet);
       const { data, warnings } = await extract(source.storage_path, info.name);
@@ -1071,8 +1237,12 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     /** 사람이 확정한 바인딩으로 원장에 저장. 행은 작업자가 다시 추출한다(브라우저가 보낸 행을 믿지 않는다). */
     async saveBinding(userId: string, scope: Scope, input: SaveBindingInput) {
       await guard(userId, scope);
-      const source = (await store.getSourceFile(scope, input.sourceFileId)) ?? notFound("원본 파일");
-      await draftCycle(scope, source.cycle_id);
+      const source = await sourceFile(scope, input.sourceFileId);
+      const target = await draftCycle(scope, source.cycle_id);
+      const chosenType = input.assessmentType === undefined ? undefined : ASSESSMENT_TYPES.find((value) => value === input.assessmentType);
+      if (input.assessmentType !== undefined && !chosenType) throw new LedgerServiceError(400, "BAD_INPUT", "평가 종류를 확인해 주세요.");
+      const hadRows = (await store.listAssessments(scope, source.cycle_id)).length > 0;
+      if (chosenType === "initial" && target.previous_cycle_id && hadRows) throw new LedgerServiceError(400, "BAD_INPUT", "평가 행이 있는 이월 회차는 최초 평가로 바꿀 수 없습니다.");
       const inspected = await inspect(source.storage_path);
       if (inspected.input && inspected.input.sha256 !== source.sha256) throw new LedgerServiceError(409, "SOURCE_CHANGED", "저장된 원본의 해시가 접수 때와 다르다");
       const info = sheetInfo(inspected.data.sheets, input.sheet);
@@ -1112,11 +1282,32 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const recordTraces = findRecordTraces([{ name: info.name, extract: data, adoptedRows: rows.adopted }]);
       const otherSheets = inspected.data.sheets.filter((sheet) => sheet.name !== info.name);
       const scannedSheets = otherSheets.slice(0, MAX_SHEETS - 1);
+      const standard = isStandardWorkbook(inspected.data.sheets.map(s => s.name), binding);
+      let cover: ReturnType<typeof readStandardCover>;
       for (const other of scannedSheets) {
-        if (recordTraces.some((trace) => trace.kind === "participation") && recordTraces.some((trace) => trace.kind === "sharing")) break;
+        if ((!standard || cover) && recordTraces.some((trace) => trace.kind === "participation") && recordTraces.some((trace) => trace.kind === "sharing")) break;
         const otherData = await extract(source.storage_path, other.name);
+        if (standard && other.name === V0_SHEET_NAMES[0]) cover = readStandardCover(otherData.data);
         recordTraces.push(...findRecordTraces([{ name: other.name, extract: otherData.data }]));
       }
+      const takesCoverType = input.useCoverType === true && Boolean(cover?.type) && !hadRows;
+      // 표지 값은 행을 모두 저장한 뒤에 옮긴다. 먼저 옮기면 저장이 실패한 파일의 담당자와 날짜가 남는다
+      const saveCover = async () => {
+        if (!cover && !chosenType) return;
+        const current = await draftCycle(scope, source.cycle_id);
+        const patch: Partial<Pick<CycleRow, "previous_cycle_id" | "assessment_type" | "person_in_charge" | "conducted_from" | "conducted_to">> = {};
+        const type = chosenType ?? (takesCoverType && current.assessment_type === "regular" ? cover?.type : undefined);
+        if (type && type !== current.assessment_type) patch.assessment_type = type;
+        if (type === "initial" && current.previous_cycle_id) patch.previous_cycle_id = null;
+        if (current.person_in_charge == null && cover?.person) patch.person_in_charge = cover.person;
+        const from = current.conducted_from || cover?.from;
+        const to = current.conducted_to || cover?.to;
+        if (!from || !to || from <= to) {
+          if (!current.conducted_from && from) patch.conducted_from = from;
+          if (!current.conducted_to && to) patch.conducted_to = to;
+        }
+        if (Object.keys(patch).length) await store.updateCycle(scope, source.cycle_id, patch);
+      };
       const evidence: RecordTrace[] = [];
       for (const trace of recordTraces) {
         if (!evidence.some((item) => item.kind === trace.kind)) evidence.push(trace);
@@ -1209,8 +1400,14 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           throw storeErrorToService(error);
         });
 
+      // 행은 이미 저장됐다. 표지만 못 옮겼으면 저장 실패로 알리지 않고 확인할 곳을 알려 준다
+      const coverFailed = await saveCover().then(() => false, error => {
+        console.warn("Could not carry the workbook cover into the cycle", error instanceof LedgerStoreError ? error.code : "unknown");
+        return true;
+      });
       return {
         bindingId: saved.id,
+        ...(coverFailed && { coverFailed }),
         rows: { lastRow, adopted: rows.adopted.length, excluded: rows.excluded, unresolved: rows.unresolved, outside: rows.outside, aboveHeader: rows.aboveHeader.length, header: rows.header.length },
         saved: inserted.length + merged.length,
         mergedIntoCarried: merged.length,
@@ -1224,7 +1421,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const [rows, scales] = await Promise.all([store.listAssessments(scope, cycleId), store.listScales(scope, cycleId)]);
       return {
         cycle,
-        bindings: (await store.listBindings(scope, cycleId)).map((b) => ({ id: b.id, sheet: b.sheet_name, headerRows: b.header_rows, columns: b.columns, rowClassification: b.row_classification })),
+        bindings: (await store.listBindings(scope, cycleId)).map((b) => ({ id: b.id, sheet: b.sheet_name, ...(isStandardSource(b) && { standard: true }), headerRows: b.header_rows, columns: b.columns, rowClassification: b.row_classification })),
         /** 이 회차 척도(행별 입력칸 모양을 정한다) */
         scales: scales.map(scaleView),
         assessments: rows.map(assessmentView)
@@ -1235,7 +1432,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
      * 초안 회차의 평가 행 고치기(바인딩 칸 값·행별 위험성 입력). 확정 회차는 DB 가 거부한다.
      * 위험성 원값은 행에 걸린 척도로 검사한다 — 범위 밖은 400, 빈도·강도 계산 척도는 위험성 칸을 서버가 계산한다.
      */
-    async updateAssessment(userId: string, scope: Scope, input: { assessmentId: string; fields?: Record<string, unknown>; scale?: Record<string, unknown>; acceptable?: unknown; ops?: Record<string, unknown> }) {
+    async updateAssessment(userId: string, scope: Scope, input: { assessmentId: string; bulkAssignment?: boolean; expectedAssignment?: Record<string, unknown>; fields?: Record<string, unknown>; scale?: Record<string, unknown>; acceptable?: unknown; ops?: Record<string, unknown> }) {
       await guard(userId, scope);
       for (let attempt = 0; attempt < 3; attempt++) {
         const row = (await store.getAssessment(scope, input.assessmentId)) ?? notFound("평가 행");
@@ -1250,23 +1447,41 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         // 허용 여부는 사람이 정한다(척도 값에서 추론하지 않는다 — FR-06)
         if (input.acceptable !== undefined && !ACCEPTABLE.includes(input.acceptable as AssessmentRow["acceptable"])) throw new LedgerServiceError(400, "BAD_INPUT", "허용 여부는 acceptable·unacceptable·conditional·unknown");
         const ops = opsInput(input.ops, rawValuesOf(row).ops);
-        const origin = rawValuesOf(row).origin;
+        const original = rawValuesOf(row).origin;
+        const before = fieldsOf(row);
+        const edited = Object.entries(fields).some(([key, value]) => (before[key as LedgerField] ?? "") !== (value ?? ""))
+          || (input.acceptable !== undefined && input.acceptable !== row.acceptable)
+          || Object.keys(input.scale ?? {}).length > 0 || Object.keys(input.ops ?? {}).length > 0;
+        // The store matches updated_at in the UPDATE itself. Never rebase a stale bulk intent.
+        if (input.bulkAssignment && (!row.updated_at ||
+          input.expectedAssignment?.owner !== (before.owner ?? "") || input.expectedAssignment?.due !== (before.due ?? ""))) {
+          throw new LedgerServiceError(409, "STALE", "다른 곳에서 바뀐 줄이에요.");
+        }
+        if (input.bulkAssignment && !original?.defaultAssignment &&
+          (original?.defaultAssignment === false || (before.owner?.trim() && fields.owner !== before.owner) || (before.due?.trim() && fields.due !== before.due))) {
+          throw new LedgerServiceError(409, "STALE", "이미 바뀐 값은 그대로 두었어요.");
+        }
+        // 옛 판에서 사진으로 더한 위험에는 출처 표시가 없다. 엑셀에서 온 줄만 빼고 직접 고친 것으로 남긴다
+        const origin: RowOrigin | undefined = edited && !input.bulkAssignment && (original || !row.source_file_id)
+          ? { ...(original ?? { kind: "manual" as const }), defaultAssignment: false } : original;
         const measureEdited = (fields.controlMeasure ?? "") !== (fieldsOf(row).controlMeasure ?? "");
         const patch = { ...assessmentColumns(fields, scale, rawValuesOf(row).cells ?? {}, ops, origin && measureEdited ? { ...origin, measureEdited: true } : origin), ...(input.acceptable !== undefined ? { acceptable: input.acceptable as AssessmentRow["acceptable"] } : {}) };
         const firstTimeResult = rawValuesOf(row).firstTimeResult;
+        if (rawValuesOf(row).carriedFirstTime) patch.raw_values = { ...patch.raw_values as RawValues, carriedFirstTime: true } as unknown as Json;
         if (firstTimeResult) patch.raw_values = { ...patch.raw_values as RawValues, firstTimeResult } as unknown as Json;
         const updated = await store.updateAssessment(scope, row.id, patch as Partial<AssessmentRow>, row.updated_at).catch((error) => {
           if (error instanceof LedgerStoreError && error.code === "STALE") return null;
           throw storeErrorToService(error);
         });
+        if (!updated && input.bulkAssignment) break;
         if (!updated) continue;
-        return { assessment: { id: updated.id, scaleId: updated.scale_id, fields: fieldsOf(updated), scale: rawValuesOf(updated).scale ?? {}, ops: rawValuesOf(updated).ops ?? {}, acceptable: updated.acceptable } };
+        return { assessment: { id: updated.id, defaultAssignment: origin?.defaultAssignment === true, manualAssignment: origin?.defaultAssignment === false, scaleId: updated.scale_id, fields: fieldsOf(updated), scale: rawValuesOf(updated).scale ?? {}, ops: rawValuesOf(updated).ops ?? {}, acceptable: updated.acceptable } };
       }
       throw new LedgerServiceError(409, "STALE", "다른 변경이 있어요. 다시 저장해 주세요.");
     },
 
     /** 사람이 원장에 직접 더한 행(앵커 없음) — 내려받을 때 서식 행을 넣어 추가된다. 척도는 이 회차 행에 가장 많이 걸린 것을 따른다 */
-    async addAssessment(userId: string, scope: Scope, input: { cycleId: string; fields: Record<string, unknown>; scale?: Record<string, unknown> }) {
+    async addAssessment(userId: string, scope: Scope, input: { cycleId: string; defaultAssignment?: boolean; fields: Record<string, unknown>; scale?: Record<string, unknown> }) {
       await guard(userId, scope);
       await draftCycle(scope, input.cycleId);
       const fields: Partial<Record<LedgerField, string>> = {};
@@ -1304,7 +1519,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
             current_controls: "",
             method: spec ? spec.method || spec.name : "",
             acceptable: "unknown",
-            ...assessmentColumns(fields, scale, {})
+            ...assessmentColumns(fields, scale, {}, undefined, input.defaultAssignment && fields.controlMeasure?.trim()
+              ? { kind: fields.process ? "manual" : "photo", defaultAssignment: true } : undefined)
           } as Omit<AssessmentRow, "id" | "organization_id" | "site_id">
         ])
         .catch((error) => {
@@ -1462,13 +1678,19 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     /** 근로자 참여 기록(FR-13, 고시 제6조·시행규칙 제37조의2). 역할·인원수만 — 실명·명부 키는 거절(PRD §13-3 미결). 확정 뒤에도 추가만(013 'append'). */
     async addParticipation(userId: string, scope: Scope, cycleId: string, body: Record<string, unknown>) {
       await guard(userId, scope);
-      await cycleIn(scope, cycleId);
+      // 확정하면서 함께 저장하는 기록은 다른 창이 먼저 확정했으면 더하지 않는다
+      await (body.draftOnly === true ? draftCycle : cycleIn)(scope, cycleId);
       refuseNames(body);
       const parsed = parseParticipation(body);
       if ("errors" in parsed) throw new LedgerServiceError(400, "BAD_INPUT", parsed.errors.map((e) => e.message).join(" · "), { errors: parsed.errors });
+      const requestId = typeof body.requestId === "string" && UUID.test(body.requestId) ? body.requestId : undefined;
       const participation = await store
-        .insertParticipation(scope, { ...parsed.value, cycle_id: cycleId, created_by: userId } as Parameters<LedgerStore["insertParticipation"]>[1])
-        .catch((error) => {
+        .insertParticipation(scope, { ...parsed.value, ...(requestId ? { id: requestId } : {}), cycle_id: cycleId, created_by: userId } as Parameters<LedgerStore["insertParticipation"]>[1])
+        .catch(async error => {
+          if (requestId && error instanceof LedgerStoreError && error.code === "23505") {
+            const saved = (await store.listParticipation(scope, cycleId)).find(row => row.id === requestId);
+            if (saved && saved.participant_count === parsed.value.participant_count && saved.method === parsed.value.method) return saved;
+          }
           throw storeErrorToService(error);
         });
       return { participation: withoutRoster(participation) };
@@ -1618,47 +1840,51 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     async exportStandardWorkbook(userId: string, scope: Scope, input: { cycleId: string; siteName?: string }) {
       await guard(userId, scope);
       const cycle = await cycleIn(scope, input.cycleId);
-      const [rows, scales, participation, sharing, decisions] = await Promise.all([
+      const [rows, scales, participation, sharing, decisions, artifacts] = await Promise.all([
         store.listAssessments(scope, cycle.id),
         store.listScales(scope, cycle.id),
         store.listParticipation(scope, cycle.id),
         store.listSharing(scope, cycle.id),
-        store.listDecisions(scope, cycle.id)
+        store.listDecisions(scope, cycle.id),
+        store.listRecordArtifacts(scope, cycle.id)
       ]);
       if (!rows.length) throw new LedgerServiceError(422, "NO_ROWS", "평가 행이 없는 회차는 내려받지 않는다");
-      const keyOf = new Map(scales.map((s) => [s.id, s.scale_key]));
-      const v0Rows = rows.map((r) => ledgerRowToV0Row(r, fieldsOf(r), r.scale_id ? (keyOf.get(r.scale_id) ?? null) : null));
+      const specs = new Map(scales.map(s => [s.id, specFromRow(s)]));
+      const v0Rows = rows.map(row => {
+        const fields = fieldsOf(row);
+        const scaleSpec = row.scale_id ? specs.get(row.scale_id) : undefined;
+        return {
+          ...ledgerRowToV0Row(row, fields, scaleSpec?.key ?? null),
+          scaleSpec,
+          acceptanceCondition: fields.acceptanceCondition
+        };
+      });
       const confirmed = cycle.status === "confirmed";
-      const site = (input.siteName ?? "").trim().slice(0, 60) || "사업장";
-      const spec = buildV0WorkbookSpec(
-        { siteName: site, cycle: cycle.cycle_label, basisAt: today(), status: confirmed ? { label: "확정", version: cycle.revision_no } : { label: "초안" } },
-        v0Rows
-      );
-      fillWorkbookRecords(spec, participation.map(withoutRoster), sharing);
-      const [cover, , , assessment, , , , meetings] = spec.sheets;
-      const conditions = rows.map(row => row.acceptable === "conditional" ? fieldsOf(row).acceptanceCondition : undefined);
-      if (conditions.some(Boolean)) {
-        assessment.columns.push({ key: "acceptanceCondition", header: "허용 조건", width: 32, wrap: true });
-        assessment.rows?.forEach((row, i) => { row.acceptanceCondition = conditions[i] ?? null; });
-      }
-      if (cycle.conducted_from || cycle.conducted_to || cycle.person_in_charge) {
-        const headers = cover.headerRows!;
-        if (cycle.conducted_from || cycle.conducted_to) headers.push(["실시 기간", `${cycle.conducted_from ?? ""} ~ ${cycle.conducted_to ?? ""}`, null, null]);
-        if (cycle.person_in_charge) headers.push(["평가 담당자", cycle.person_in_charge, null, null]);
-        const head = headers.length + 2;
-        if (cover.print) cover.print.printTitlesRows = `${head}:${head}`;
-      }
-      if (decisions.length) {
-        const numbers = new Map(rows.map((row, i) => [row.id, i + 1]));
-        const statuses = { adopted: "채택", modified: "수정 채택", deferred: "다음 회의로 미룸", rejected: "기각" };
-        meetings.rows = decisions.map(d => ({
-          date: d.meeting_on ?? kstToday(Date.parse(d.decided_at)),
-          agenda: d.meeting_kind === "pre" ? "사전 회의" : d.meeting_kind === "final" ? "최종 회의" : null,
-          decision: [statuses[d.status], d.decision].filter(Boolean).join(" · "),
-          relatedNumbers: d.assessment_id ? numbers.get(d.assessment_id) : "회차 전체",
-          note: `확인 ${d.confirmed_by_name}\n근거 ${d.basis}`
-        }));
-      }
+      const { organizations } = await this.context(userId);
+      const org = organizations.find(item => item.id === scope.organizationId) ?? notFound("회사");
+      const current = org.sites.find(item => item.id === scope.siteId) ?? notFound("사업장");
+      const site = current.name.trim().slice(0, 60) || "사업장";
+      const shared = organizations.some(item => item.sites.some(s => s.id !== scope.siteId && s.name.trim() === site));
+      const numbers = new Map(rows.map((row, i) => [row.id, i + 1]));
+      const statuses = { adopted: "채택", modified: "수정 채택", deferred: "다음 회의로 미룸", rejected: "기각" };
+      const meetings = decisions.map(d => ({
+        date: d.meeting_on ?? kstToday(Date.parse(d.decided_at)),
+        agenda: d.meeting_kind === "pre" ? "사전 회의" : d.meeting_kind === "final" ? "최종 회의" : null,
+        decision: [statuses[d.status], d.decision].filter(Boolean).join(" · "),
+        relatedNumbers: d.assessment_id ? numbers.get(d.assessment_id) : "회차 전체",
+        note: `확인 ${d.confirmed_by_name}\n근거 ${d.basis}`
+      }));
+      const spec = buildV0WorkbookSpec({
+        siteName: site,
+        cycle: cycle.cycle_label,
+        basisAt: today(),
+        assessmentType: ASSESSMENT_TYPE_LABEL[cycle.assessment_type],
+        period: cycle.conducted_from || cycle.conducted_to ? `${cycle.conducted_from ?? ""} ~ ${cycle.conducted_to ?? ""}` : "",
+        personInCharge: cycle.person_in_charge ?? "",
+        status: confirmed ? { label: "확정", version: cycle.revision_no } : { label: "초안" },
+        ...workbookRecords(participation.map(withoutRoster), sharing, artifacts),
+        meetings
+      }, v0Rows);
       const artifactId = deps.newId();
       const outPath = artifactPath(scope, cycle.id, artifactId, "xlsx");
       const outputUrl = await files.signUpload(outPath);
@@ -1680,7 +1906,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         engine_version: engine,
         issued_by: userId
       });
-      const download = await signExport(artifact.storage_path, cycle.cycle_label, confirmed ? "확정" : "초안", "xlsx");
+      const base = shared ? `${org.name}_${site}` : site;
+      const download = await signExport(artifact.storage_path, `${base}_${cycle.cycle_label}`, confirmed ? "확정" : "초안", "xlsx");
       return { artifact: { id: artifact.id, sha256, edition, sizeBytes: bytes }, download, idsIncluded: false };
     },
 

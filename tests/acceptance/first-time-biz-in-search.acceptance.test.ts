@@ -160,7 +160,7 @@ describe("처음 만들어요 업종 검색창 사업자번호 조회", { timeou
     harness = await connectLocalNextBrowserHarness("http://127.0.0.1");
   }, 60_000);
 
-  afterAll(async () => { await harness?.stop(); });
+  afterAll(async () => { await harness?.stop(); }, 60_000);
 
   async function withPage(
     mode: Mode,
@@ -193,7 +193,7 @@ describe("처음 만들어요 업종 검색창 사업자번호 조회", { timeou
           return route.fulfill({ json: traffic.reply });
         }
         if (pathname === "/first-time-jobs" || pathname === "/api/risk-v0/first-time-guest/jobs") {
-          return route.fulfill({ json: { jobs } });
+          return route.fulfill({ json: { jobs: jobs.map(job => ({ ...job, initial: true })) } });
         }
         if (pathname === "/first-time-preview" || pathname === "/api/risk-v0/first-time-guest/preview") {
           return route.fulfill({ json: preview });
@@ -231,7 +231,7 @@ describe("처음 만들어요 업종 검색창 사업자번호 조회", { timeou
   it("회원은 업종 화면에서 시작하고 이전을 누르면 시작 화면으로 나간다", async () => {
     await withPage("member", async (page, traffic) => {
       await visible(industryTitle(page));
-      await visible(page.getByText("준비 1 / 2", { exact: true }));
+      await absent(page.getByText(/준비\s*1\s*\/\s*2/));
       await visible(search(page));
       expect(await search(page).getAttribute("placeholder")).toBe("사업자등록번호 10자리 또는 업종 이름");
       await visible(favorites(page));
@@ -352,6 +352,9 @@ describe("처음 만들어요 업종 검색창 사업자번호 조회", { timeou
       await absent(lookup(page));
       await search(page).fill("");
       await favorites(page).getByRole("button", { name: /^건물 관리/u }).click();
+      await visible(page.getByRole("heading", { name: "어떤 곳인가요?", exact: true }));
+      await page.getByRole("group", { name: "사업 유형" }).getByRole("button").first().click();
+      await button(page, "일 더하거나 빼기").click();
       await visible(page.getByText(jobs[0].label, { exact: true }));
       expect(traffic.lookups).toStrictEqual([
         { method: "POST", body: { bizNo: "1234567890" } },
@@ -463,20 +466,21 @@ describe("처음 만들어요 업종 검색창 사업자번호 조회", { timeou
       const more = button(page, /더\s*보기/u);
       await visible(more);
       const results = button(page, /제조/u);
+      const newOption = button(page, /방적제사및화학섬유제품제조업/u);
       const firstLine = (label: string) => label.trim().split(/\r?\n/u, 1)[0].trim();
       const initial = (await results.allInnerTexts()).map(firstLine);
       expect(initial.length).toBeGreaterThan(0);
+      await absent(newOption);
       await more.click();
       await expect.poll(() => results.count()).toBeGreaterThan(initial.length);
       const expanded = (await results.allInnerTexts()).map(firstLine);
       expect(expanded).toEqual(expect.arrayContaining(initial));
 
-      const newOption = expanded.find(label => !initial.includes(label));
-      if (!newOption) throw new Error("더 보기로 추가된 업종을 찾을 수 없습니다.");
-      const escaped = newOption.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-      await page.getByRole("button", { name: new RegExp(`^${escaped}(?:\\s|$)`, "u") }).click();
+      await visible(newOption);
+      await newOption.click();
       const job = page.getByText(jobs[0].label, { exact: true });
       await visible(job);
+      await absent(page.getByRole("heading", { name: "어떤 곳인가요?", exact: true }));
       expect(traffic.paths.filter(path => path === "/first-time-jobs")).toHaveLength(1);
       await job.click();
       await button(page, /제안본|다음/u).click();

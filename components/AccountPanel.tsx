@@ -57,6 +57,7 @@ function MemberAccount({ user, ledgerEnabled }: { user: User; ledgerEnabled: boo
         <h2 id="account-sites">내 사업장</h2>
         {withSites.length ? <a href="/tools/risk-ledger">위험성평가표 열기 →</a> : null}
       </div>
+      {withSites.length > 0 && <p>사업장을 추가하려면 「위험성평가표 열기」에서 「사업장 추가」를 눌러 주세요.</p>}
       {error ? <div role="alert">사업장을 불러오지 못했어요. <button onClick={() => setAttempt(attempt + 1)}>다시 시도</button></div>
         : !orgs ? <p>불러오고 있어요.</p>
         : withSites.length ? withSites.map(org =>
@@ -77,6 +78,6 @@ export function AccountPanel({ ledgerEnabled = true }: { ledgerEnabled?: boolean
     setUser(account);
     if (!account && !isSigningOut()) requireLogin();
   }), []);
-  if (user === null) return <p>계정 정보가 더 이상 표시되지 않습니다. <a href="/login?next=/account">다시 로그인</a></p>;
+  if (user === null) return <p>로그아웃됐어요. <a href="/login?next=/account">다시 로그인</a></p>;
   return user ? <MemberAccount key={user.id} user={user} ledgerEnabled={ledgerEnabled} /> : <p>로그인을 확인하고 있어요.</p>;
 }
