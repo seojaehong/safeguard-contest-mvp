@@ -32,6 +32,9 @@ async function opened(extra: Record<string, string> = {}) {
     const before = f.calls("assessments/" + raw.id, "PATCH").length;
     await button(f.p, "저장하고 다음 줄").click();
     await expect.poll(() => f.calls("assessments/" + raw.id, "PATCH").slice(before).map(call => call.status)).toEqual([200]);
+    // 응답 뒤에도 점검 결과를 다시 읽는 동안 줄은 펼친 채 잠겨 있다. 접히고 다시 눌러지는 때까지 기다린다.
+    await expect.poll(async () => await button(f.p, toggle).isEnabled() &&
+      await card.evaluateAll(items => items.every(item => item.getAttribute("aria-expanded") === "false" && !item.matches(":disabled")))).toBe(true);
   };
   const bulk = async (count: number) => {
     await button(f.p, toggle).click();

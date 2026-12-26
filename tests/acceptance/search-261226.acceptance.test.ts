@@ -65,6 +65,21 @@ describe("업종 검색", { timeout: 60_000 }, () => {
     }
   });
 
+  it("1 「휴대폰매장」은 소매 매장이 첫 결과다", async () => {
+    const p = await searching();
+    await search(p).fill("휴대폰매장");
+    expect((await results(p))[0]).toBe("소매 매장");
+  });
+
+  it("4 「이사짐센터」는 구역화물이 검색 결과에 나온다", async () => {
+    const p = await searching();
+    await search(p).fill("이사짐센터");
+    // 찾은 것이 없을 때 보이는 「자주 찾는 사업」의 화물 운송은 검색 결과로 치지 않는다.
+    expect(await said(p, "자주 찾는 사업")).toBe(0);
+    const shown = await p.locator('button[aria-pressed="false"]:visible').allInnerTexts();
+    expect(shown.map(item => item.replace(/\s/gu, "")).join("\n")).toContain("구역화물");
+  });
+
   it("5 자판을 잘못 누른 말은 비슷한 사업을 찾아 준다", async () => {
     const p = await searching();
     for (const [word, label] of [["미용싫", "미용실"], ["스마트스토엉", "온라인 쇼핑몰"]]) {
@@ -136,6 +151,41 @@ describe("거꾸로 적은 평가 날짜", { timeout: 60_000 }, () => {
         .map(item => { const box = item.getBoundingClientRect(); return { top: Math.round(box.top), bottom: Math.round(box.bottom), screen: innerHeight }; }));
       const ends = await field(p, "평가를 마친 날").count();
       expect(seen.some(box => box.top >= 0 && box.bottom <= box.screen), `알림 자리 ${JSON.stringify(seen)}, 「평가를 마친 날」 칸 ${ends}개`).toBe(true);
+    });
+});
+
+describe("거꾸로 적은 날짜로 확정을 누를 때", { timeout: 60_000 }, () => {
+  const setup = workspace();
+  it.each([["펼친 채", 360], ["접은 채", 360], ["펼친 채", 390], ["접은 채", 390]] as const)(
+    "6 평가 기록을 %s 폭 %i 화면 가운데의 확정 단추를 누르면 안내와 「평가를 마친 날」 칸이 화면 안에 보인다", async (state, width) => {
+      const saved = sheet("saved");
+      saved.cycle.conducted_to = today;
+      const { p, open, log } = await setup([saved]);
+      await p.setViewportSize({ width, height: 780 });
+      await open("saved");
+      await finish(p);
+      await field(p, /함께 본 직원 수/).fill("3");
+      await button(p, "평가 기록 바꾸기").click();
+      await field(p, "평가한 날").fill(isoDay(1));
+      if (state === "접은 채") await button(p, "평가 기록 바꾸기").click();
+      const press = button(p, confirm);
+      await press.evaluate(item => item.scrollIntoView({ block: "center", behavior: "instant" }));
+      const box = (await press.boundingBox())!;
+      expect(box.y > 200 && box.y < 580, "누르기 전 단추 자리 " + box.y).toBe(true);
+      const writes = () => log.filter(call => call.method !== "GET" && call.path !== "usage").length;
+      const before = writes();
+      await press.click();
+      const inside = (target: ReturnType<typeof field>) => target.evaluateAll(items => items.some(item => {
+        const { top, bottom, height } = item.getBoundingClientRect();
+        return height > 0 && top >= 0 && bottom <= innerHeight;
+      }));
+      const notice = p.getByRole("alert").filter({ hasText: "평가를 마친 날" }).filter({ visible: true });
+      const end = field(p, "평가를 마친 날");
+      // 부드럽게 움직이는 화면도 기다린다. 안내와 칸이 같은 때에 함께 보여야 한다.
+      await expect.poll(async () => ({ 안내: await inside(notice), 칸: await inside(end) }), { timeout: 3_000 }).toEqual({ 안내: true, 칸: true });
+      expect(writes()).toBe(before);
+      await end.fill(isoDay(1));
+      await receive(p, confirm);
     });
 });
 

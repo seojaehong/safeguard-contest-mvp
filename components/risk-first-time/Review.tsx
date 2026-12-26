@@ -197,8 +197,21 @@ export function Review({ dirtyRows, setDirtyRows, setBulkDirty, rows, quality, s
               onDirty={dirty => setDirtyRows(ids => dirty === ids.includes(row.id) ? ids :
                 dirty ? [...ids, row.id] : ids.filter(id => id !== row.id))}
               onSave={async data => {
-                if (!await save(row, data)) return;
+                // 저장하는 동안 다른 곳을 누르거나 옮겨 갔으면 끝난 뒤 다음 줄로 끌고 가지 않는다
+                let moved = false;
+                const mark = (event: Event) => {
+                  if (!(event.target as Node | null)?.parentElement?.closest("#" + CSS.escape("first-risk-" + row.id))) moved = true;
+                };
+                document.addEventListener("click", mark, true);
+                document.addEventListener("focusin", mark, true);
+                try {
+                  if (!await save(row, data)) return;
+                } finally {
+                  document.removeEventListener("click", mark, true);
+                  document.removeEventListener("focusin", mark, true);
+                }
                 setDirtyRows(ids => ids.filter(id => id !== row.id));
+                if (moved) return;
                 const next = ordered[i + 1];
                 edit(next ? { id: next.id } : null);
                 if (!next) requestAnimationFrame(() => document.getElementById("first-review-finish")?.focus());

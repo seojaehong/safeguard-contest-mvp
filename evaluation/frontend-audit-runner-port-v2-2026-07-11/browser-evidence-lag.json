@@ -856,5 +856,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "평가를 마친 날이 앞설 때 안내 자리로 화면을 옮기는 변경. 배치와 단추는 그대로다",
     "recordedAt": "2026-12-26"
+  },
+  {
+    "sourceIdentity": "8e8c30e792911c337b23f896447c82161fd85d6fccfb28e8819377672b2bf8f9",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "저장하는 동안 다른 곳으로 옮겼으면 끝난 뒤 다음 줄로 끌고 가지 않게 한 변경. 배치와 단추는 그대로다",
+    "recordedAt": "2026-12-26"
   }
 ]
