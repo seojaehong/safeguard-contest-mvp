@@ -8,7 +8,7 @@ import { finalChanges, plain } from "./helpers/use-changes";
 
 type Kind = "새로 넣음" | "대책 바꿈" | "수준 바꿈" | "문장 바꿈" | "자리 옮김";
 // 72~74항의 정확한 목록(fill/c29_changes.json). 78·79항이 다시 바꾼 줄은 새 모습으로 견준다. 「수준 바꿈」은 여섯째 칸이 앞 수준이다.
-const changes = finalChanges(1), third = finalChanges(2), fourth = finalChanges(3), fifth = finalChanges(4), sixth = finalChanges(5);
+const changes = finalChanges(1), third = finalChanges(2), fourth = finalChanges(3), fifth = finalChanges(4), sixth = finalChanges(5), seventh = finalChanges(6), eighth = finalChanges(7);
 const use = JSON.parse(readFileSync("evaluation/use261225/changes.json", "utf8")) as Record<"addRows" | "levels", { industry: string; typeId: string; label: string; hazard: string; measure: string; level: string; initial: boolean }[]>;
 const listed = (kind: Kind, from = changes) => from.filter(change => change[1] === kind);
 type Saved = { job: string; hazard: string; measure: string; level: string; harm: string };
@@ -16,7 +16,7 @@ type Site = Selection & { menu: Option[]; first: Saved[]; all: Saved[] };
 let sites: Site[];
 
 beforeAll(async () => {
-  const source = ledger(), wanted = new Set([...changes, ...third, ...fourth, ...fifth, ...sixth].map(([typeId]) => plain(typeId)));
+  const source = ledger(), wanted = new Set([...changes, ...third, ...fourth, ...fifth, ...sixth, ...seventh, ...eighth].map(([typeId]) => plain(typeId)));
   sites = [];
   for (const selection of typed.filter(item => wanted.has(item.typeId!))) {
     const menu = (await source.menu(selection))!;
@@ -86,12 +86,15 @@ it("delta 21 §72·73 · 승인 기록의 새 줄과 수준이 목록과 같다"
   const hazards = new Set(listed("새로 넣음").map(row => plain(row[0]) + row[4]));
   expect(sort(use.addRows.filter(row => hazards.has(row.typeId + row.hazard)).map(row => [row.typeId, row.label, row.hazard, row.measure, row.level])))
     .toEqual(sort(listed("새로 넣음").map(row => [plain(row[0]), row[2], row[4], row[6], row[7]])));
-  const levels = [...listed("수준 바꿈"), ...listed("수준 바꿈", third), ...listed("수준 바꿈", fourth), ...listed("수준 바꿈", fifth), ...listed("수준 바꿈", sixth)].map(row => [plain(row[0]), row[4], row[7]]);
+  const levels = [...listed("수준 바꿈"), ...listed("수준 바꿈", third), ...listed("수준 바꿈", fourth), ...listed("수준 바꿈", fifth), ...listed("수준 바꿈", sixth), ...listed("수준 바꿈", seventh)].map(row => [plain(row[0]), row[4], row[7]]);
   // 73항이 올린 줄을 78항이 다시 정하면 마지막 수준만 남는다.
-  expect([...new Set(sort(use.levels.map(row => [row.typeId, row.hazard, row.level])))]).toEqual([...new Set(sort(levels))]);
+  const kept = new Set(sort(use.levels.map(row => [row.typeId, row.hazard, row.level]))), wanted = new Set(sort(levels));
+  expect([...wanted].filter(row => !kept.has(row)), "목록에 있고 승인 기록에 없음").toEqual([]);
+  // 105항: 목록은 바뀐 줄만 적는다. 승인 기록에만 있는 것은 전부터 「하」이던 오래 하는 자세의 줄뿐이다.
+  expect([...kept].filter(row => !wanted.has(row)).filter(row => !/오래.*,"하"\]$/u.test(row)), "승인 기록에만 있음").toEqual([]);
 });
 
-it.each([["78", third, 61], ["83", fourth, 4], ["84", fifth, 2], ["85", sixth, 5]] as const)("delta 21 §%s · 목록의 줄은 새 수준으로 나온다", (_, list, count) => {
+it.each([["78", third, 61], ["83", fourth, 4], ["84", fifth, 2], ["85", sixth, 5], ["105", seventh, 202]] as const)("delta 21 §%s · 목록의 줄은 새 수준으로 나온다", (_, list, count) => {
   const changed = listed("수준 바꿈", [...list]);
   expect(changed).toHaveLength(count);
   for (const [typeId, , job, , hazard, , , level] of changed) {
@@ -143,6 +146,16 @@ it("delta 21 §79 · 고친 11줄은 새 문장과 대책만 나온다", () => {
   }
   for (const [typeId, word] of [["sides", /(?<!등)뼈/u], ["chicken", /전기 철판/u], ["produce", /농수산물/u], ["chinese", /원료/u]] as const) {
     expect.soft(sites.find(site => site.typeId === typeId)!.all.filter(row => word.test(row.hazard + "\n" + row.measure)), typeId + " " + word).toEqual([]);
+  }
+});
+
+it.each([["105", seventh, 15, 2], ["111", eighth, 4, 0]] as const)("delta 21 §%s · 목록에서 대책이나 문장이 바뀐 줄은 새 문장과 대책만 나온다", (_, list, measures, sentences) => {
+  const changed = [...listed("대책 바꿈", [...list]), ...listed("문장 바꿈", [...list])];
+  expect([listed("대책 바꿈", [...list]).length, listed("문장 바꿈", [...list]).length]).toEqual([measures, sentences]);
+  for (const [typeId, , job, hazardBefore, hazard, before, after] of changed) {
+    const { all } = siteOf(typeId, hazard);
+    expect.soft(all.filter(row => row.hazard === hazard).map(row => [row.job, row.measure]), typeId + " · " + hazard).toEqual([[job, after]]);
+    expect.soft(all.filter(row => row.job === job && row.hazard === (hazardBefore || hazard) && (hazardBefore || row.measure === before)), typeId + " · 앞 문장").toEqual([]);
   }
 });
 

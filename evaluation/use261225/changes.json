@@ -119,7 +119,7 @@
    "initial": true,
    "concept": "N-7ac7f6f3131de745",
    "hazard": "행사 현수막을 달려고 사다리에 올랐다가 떨어질 위험",
-   "measure": "바닥에 세우는 현수막 거치대를 먼저 쓴다\n높은 곳에 달 때는 평평한 바닥에 사다리를 벌려 고정하고 한 사람이 잡아 준다\n사다리 맨 위 칸에는 올라서지 않는다",
+   "measure": "바닥에 세우는 현수막 거치대를 먼저 쓴다\n높은 곳에 달 때는 평평한 바닥에 사다리를 벌려 고정하고 한 사람이 잡아 준다\n안전모를 쓰고 몸을 옆으로 내밀지 않는다\n사다리 맨 위 칸과 그 바로 아래 칸에는 올라서지 않는다",
    "level": "상"
   },
   {
@@ -471,7 +471,7 @@
    "initial": true,
    "concept": "N-8ebc5f1e380a7fd1",
    "hazard": "외벽에 보일러 연통을 달려고 창밖으로 몸을 내밀거나 사다리에 올랐다가 떨어질 위험",
-   "measure": "창밖으로 몸을 내밀지 않고, 실내에서 할 수 없으면 고소작업차를 부른다\n사다리는 평평한 바닥에 벌려 고정하고 한 사람이 잡아 준다\n사다리 맨 위 칸에는 올라서지 않는다",
+   "measure": "창밖으로 몸을 내밀지 않고, 실내에서 할 수 없거나 3.5미터가 넘는 곳이면 고소작업차를 부른다\n사다리는 평평한 바닥에 벌려 고정하고 한 사람이 잡아 준다\n안전모를 쓰고, 작업 높이가 2미터 이상이면 안전대도 차서 사다리가 아닌 튼튼한 곳에 고리를 건다\n사다리 맨 위 칸과 그 바로 아래 칸에는 올라서지 않는다",
    "level": "상"
   },
   {
@@ -570,7 +570,7 @@
    "initial": true,
    "concept": "N-f5db7faef645b23a",
    "hazard": "천장의 영상 장치나 조명을 손보려고 사다리에 올랐다가 떨어질 위험",
-   "measure": "평평한 바닥에 사다리를 벌려 고정하고 한 사람이 잡아 준다\n사다리 맨 위 칸에는 올라서지 않는다\n장치 안쪽 수리는 전문업체에 맡긴다",
+   "measure": "평평한 바닥에 사다리를 벌려 고정하고 한 사람이 잡아 준다\n안전모를 쓰고, 작업 높이가 2미터 이상이면 안전대도 차서 사다리가 아닌 튼튼한 곳에 고리를 건다\n사다리 맨 위 칸과 그 바로 아래 칸에는 올라서지 않는다\n바닥에서 3.5미터가 넘는 곳의 작업과 장치 안쪽 수리는 전문업체에 맡긴다",
    "level": "상"
   },
   {
@@ -869,7 +869,7 @@
    "typeId": "cafe",
    "job": "T07280",
    "concept": "C-SLIP_TRIP-NONE-COOKING",
-   "hazard": "조리실 바닥에 흘린 물이나 기름을 밟아 식재료를 옮기다 미끄러질 위험",
+   "hazard": "식재료를 옮기다 조리실 바닥에 흘린 물이나 기름을 밟아 미끄러질 위험",
    "level": "중"
   },
   {
@@ -1966,7 +1966,7 @@
    "job": "T02565",
    "concept": "C-CAUGHT_IN-STAIR_FLOOR-CUTTING",
    "hazard": "프레스·절단기 사이 통로가 좁아 운반대를 밀고 지나다 기계 몸체와 운반대 사이에 몸이 끼일 위험",
-   "level": "상"
+   "level": "중"
   },
   {
    "industry": "21816",
@@ -2231,6 +2231,1654 @@
    "concept": "C-COLLAPSE-STRUCTURE-MATERIAL_HANDLING",
    "hazard": "철근을 조립할 때 다발을 겹쳐 쌓은 받침이 기울어 철근 더미가 옆 사람을 덮칠 위험",
    "level": "상"
+  },
+  {
+   "industry": "91001",
+   "typeId": "online",
+   "job": "S-3ccd872653f04ad8",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "online",
+   "job": "S-a59ef5ba8e3e293b",
+   "concept": "N-93024d37256dc52c",
+   "hazard": "혼자 환불 전화를 받다 반복된 욕설에 불안과 불면을 겪을 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "online",
+   "job": "T01160",
+   "concept": "C-MSD-HEAVY_LOAD-GENERAL",
+   "hazard": "무거운 상품 상자를 낮은 곳에서 반복해 들어 올리면 허리와 어깨에 무리가 갈 위험",
+   "level": "중"
+  },
+  {
+   "industry": "91001",
+   "typeId": "online",
+   "job": "T01160",
+   "concept": "C-COLLISION-NONE-GENERAL",
+   "hazard": "상품 입고 중 좁거나 어두운 통로에서 시설물이나 이동하는 물품에 몸을 부딪힐 위험",
+   "level": "중"
+  },
+  {
+   "industry": "91001",
+   "typeId": "online",
+   "job": "S-ee2c502dd6784c43",
+   "concept": "N-56ceda62f3a54112",
+   "hazard": "담당자가 주문 내역을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "91002",
+   "typeId": "korean",
+   "job": "T07285",
+   "concept": "C-MSD-HEAVY_LOAD-MATERIAL_HANDLING-FOOD",
+   "hazard": "쌀·밀가루 포대나 식자재 상자를 바닥에서 들어 올려 옮기다 허리를 다칠 위험",
+   "level": "중"
+  },
+  {
+   "industry": "91002",
+   "typeId": "korean",
+   "job": "T07286",
+   "concept": "C-MSD-NONE-CUTTING-FOOD",
+   "hazard": "오래 서서 같은 자세로 재료를 다듬고 썰다 손목·어깨·허리에 무리가 갈 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91002",
+   "typeId": "korean",
+   "job": "T07287",
+   "concept": "C-MSD-NONE-COOKING",
+   "hazard": "큰 솥의 음식을 젓거나 무거운 식재료 통을 나르다 어깨와 허리에 무리가 갈 위험",
+   "level": "중"
+  },
+  {
+   "industry": "91002",
+   "typeId": "korean",
+   "job": "T07288",
+   "concept": "C-MSD-HEAVY_LOAD-CUSTOMER_SERVICE-FOOD",
+   "hazard": "무거운 쟁반이나 여러 그릇을 한 번에 들고 하루 종일 나르며 손목·어깨에 무리가 갈 위험",
+   "level": "중"
+  },
+  {
+   "industry": "91002",
+   "typeId": "korean",
+   "job": "T07289",
+   "concept": "C-MSD-NONE-CHEM_HANDLING-FOOD",
+   "hazard": "낮은 개수대에서 허리를 오래 굽힌 채 설거지해 허리와 어깨가 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91002",
+   "typeId": "korean",
+   "job": "T07290",
+   "concept": "C-MSD-HEAVY_LOAD-MATERIAL_HANDLING-WASTE",
+   "hazard": "무거운 음식물쓰레기 통을 들어 옮기거나 비우다 허리를 다칠 위험",
+   "level": "중"
+  },
+  {
+   "industry": "91002",
+   "typeId": "cafe",
+   "job": "S-4efbb597b83eed33",
+   "concept": "N-a8e32bb6ebcc5f99",
+   "hazard": "계산대에서 오래 서서 결제하다 어깨와 다리가 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "grocery",
+   "job": "S-03d0020f117dfe2f",
+   "concept": "N-5a639e665f0b4e0b",
+   "hazard": "계산대에서 오래 서서 결제하다 어깨와 다리가 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "grocery",
+   "job": "T01161",
+   "concept": "C-MSD-HEAVY_LOAD-GENERAL",
+   "hazard": "무거운 상품 상자를 낮은 곳에서 반복해 들어 올리면 허리와 어깨에 무리가 갈 위험",
+   "level": "중"
+  },
+  {
+   "industry": "91001",
+   "typeId": "grocery",
+   "job": "S-62a09fdca7740352",
+   "concept": "N-6dfd657c82e65326",
+   "hazard": "담당자가 근무표 내용을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "convenience",
+   "job": "S-63ecd7f091f1bc7b",
+   "concept": "N-b6e1e4f633bd2799",
+   "hazard": "오래 서서 결제하다 종아리와 허리에 통증이 생길 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "convenience",
+   "job": "T01161",
+   "concept": "C-MSD-HEAVY_LOAD-GENERAL",
+   "hazard": "무거운 상품 상자를 낮은 곳에서 반복해 들어 올리면 허리와 어깨에 무리가 갈 위험",
+   "level": "중"
+  },
+  {
+   "industry": "91001",
+   "typeId": "convenience",
+   "job": "S-9df88c7a76d5a8f3",
+   "concept": "N-c46c57d01ed04c8f",
+   "hazard": "담당자가 근무표 내용을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "91002",
+   "typeId": "pub",
+   "job": "S-35941c209c89ce4c",
+   "concept": "C-MSD-NONE-CHEM_HANDLING-FOOD",
+   "hazard": "낮은 개수대에서 허리를 오래 굽힌 채 설거지해 허리와 어깨가 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "clothing",
+   "job": "S-545fbd24502dd9f4",
+   "concept": "N-0da257c373c10950",
+   "hazard": "계산대에서 오래 서서 결제하다 어깨와 다리가 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "clothing",
+   "job": "S-545fbd24502dd9f4",
+   "concept": "N-6e425f28aedebaf4",
+   "hazard": "혼자 교환 요청을 응대하다 손님의 위협을 받아 불안에 시달릴 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "clothing",
+   "job": "S-11d6d03e17b29224",
+   "concept": "N-ba10de40c9f0ff66",
+   "hazard": "담당자가 정산서 내용을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "butcher",
+   "job": "S-4574696abb88e2a1",
+   "concept": "N-c7f717300cffe9d0",
+   "hazard": "계산대에서 오래 서서 결제하다 어깨와 다리가 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "butcher",
+   "job": "T07303",
+   "concept": "C-MSD-NONE-GENERAL",
+   "hazard": "짐을 낮은 곳에서 들어 옮기는 동작을 반복하면 허리와 어깨에 통증이 생길 위험",
+   "level": "중"
+  },
+  {
+   "industry": "91001",
+   "typeId": "produce",
+   "job": "S-792d4b5e6de2a16e",
+   "concept": "N-f3df84cd57fcb7c7",
+   "hazard": "과일을 골라 봉지에 반복해 담다가 손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "produce",
+   "job": "S-caeecbb1709dd9c9",
+   "concept": "N-e2b6fe8759229ea3",
+   "hazard": "낮은 매대에서 가격표를 갈며 오래 숙이다 허리가 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "produce",
+   "job": "S-8addd16fe72c36d5",
+   "concept": "N-65ee2965779367aa",
+   "hazard": "계산대에서 오래 서서 결제하다 어깨와 다리가 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "produce",
+   "job": "T07164",
+   "concept": "C-MSD-HEAVY_LOAD-CHEM_HANDLING",
+   "hazard": "물에 젖은 과일·채소 바구니를 씻고 들어 옮기는 일을 반복하면 허리와 어깨에 무리가 갈 위험",
+   "level": "중"
+  },
+  {
+   "industry": "91001",
+   "typeId": "sides",
+   "job": "S-66337c759cd335dc",
+   "concept": "N-351307336b44c6d2",
+   "hazard": "나물을 데치고 물을 따라내다 끓는 물이 팔에 튀어 화상을 입을 위험",
+   "level": "중"
+  },
+  {
+   "industry": "91001",
+   "typeId": "sides",
+   "job": "S-74c77ec1b8a59d23",
+   "concept": "N-a3c4a5078960cfbe",
+   "hazard": "계산대에서 오래 서서 결제하다 어깨와 다리가 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "sides",
+   "job": "T07164",
+   "concept": "C-MSD-HEAVY_LOAD-CHEM_HANDLING",
+   "hazard": "물에 젖은 농수산물 바구니를 씻고 들어 옮기는 일을 반복하면 허리와 어깨에 무리가 갈 위험",
+   "level": "중"
+  },
+  {
+   "industry": "91002",
+   "typeId": "chinese",
+   "job": "T07278",
+   "concept": "C-MSD-HEAVY_LOAD-MATERIAL_HANDLING-FOOD",
+   "hazard": "쌀·밀가루 포대나 식자재 상자를 바닥에서 들어 올려 옮기다 허리를 다칠 위험",
+   "level": "중"
+  },
+  {
+   "industry": "91002",
+   "typeId": "chinese",
+   "job": "T07279",
+   "concept": "C-MSD-NONE-CUTTING-FOOD",
+   "hazard": "오래 서서 같은 자세로 재료를 다듬고 썰다 손목·어깨·허리에 무리가 갈 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91002",
+   "typeId": "chinese",
+   "job": "T07280",
+   "concept": "C-MSD-NONE-COOKING",
+   "hazard": "큰 솥의 음식을 젓거나 무거운 식재료 통을 나르다 어깨와 허리에 무리가 갈 위험",
+   "level": "중"
+  },
+  {
+   "industry": "91002",
+   "typeId": "chinese",
+   "job": "T07281",
+   "concept": "C-MSD-HEAVY_LOAD-CUSTOMER_SERVICE-FOOD",
+   "hazard": "무거운 쟁반이나 여러 그릇을 한 번에 들고 하루 종일 나르며 손목·어깨에 무리가 갈 위험",
+   "level": "중"
+  },
+  {
+   "industry": "91002",
+   "typeId": "chinese",
+   "job": "T07282",
+   "concept": "C-MSD-NONE-CHEM_HANDLING-FOOD",
+   "hazard": "낮은 개수대에서 허리를 오래 굽힌 채 설거지해 허리와 어깨가 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91002",
+   "typeId": "chinese",
+   "job": "T07283",
+   "concept": "C-MSD-HEAVY_LOAD-MATERIAL_HANDLING-WASTE",
+   "hazard": "무거운 음식물쓰레기 통을 들어 옮기거나 비우다 허리를 다칠 위험",
+   "level": "중"
+  },
+  {
+   "industry": "91002",
+   "typeId": "sushi",
+   "job": "S-e8db1e5425153dff",
+   "concept": "C-MSD-NONE-CUTTING-FOOD",
+   "hazard": "오래 서서 같은 자세로 재료를 다듬고 썰다 손목·어깨·허리에 무리가 갈 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91002",
+   "typeId": "sushi",
+   "job": "S-5425bd1f71ead00c",
+   "concept": "N-57c0c76972298efd",
+   "hazard": "영업 뒤 근무 기록을 내려다보며 급여를 입력하다 목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91002",
+   "typeId": "chicken",
+   "job": "S-34c0517e5ef1b8e0",
+   "concept": "N-4577efce87c50196",
+   "hazard": "젖은 닭을 튀김기에 넣다 기름이 튀어 팔에 화상을 입을 위험",
+   "level": "중"
+  },
+  {
+   "industry": "91002",
+   "typeId": "chicken",
+   "job": "S-847d3973b8cc3163",
+   "concept": "N-1b73383e082379ed",
+   "hazard": "직원이 배달 주문표를 보려고 계속 고개를 돌려 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "91002",
+   "typeId": "chicken",
+   "job": "S-e5d2d0ae8073a92b",
+   "concept": "N-ce35d203b94be103",
+   "hazard": "늦은 밤 주문 내역과 가맹비를 대조하다 목과 어깨가 결릴 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91002",
+   "typeId": "pizza",
+   "job": "S-6aa2a8062a5ceb7b",
+   "concept": "N-6e3cb80411d326b0",
+   "hazard": "직원이 배달 주문 화면을 보려고 고개를 오래 숙여 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "91002",
+   "typeId": "burger",
+   "job": "S-754b6bbd61551f10",
+   "concept": "N-d8277c9ac861602c",
+   "hazard": "직원이 근무표를 보며 매출 내역을 입력하다 손목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "food-wholesale",
+   "job": "S-ea3416e0d62aa352",
+   "concept": "N-d948756772464d0f",
+   "hazard": "담당자가 납품 내역을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "produce-wholesale",
+   "job": "S-d54d54eb98a4f5b2",
+   "concept": "N-7de7265f5a2bb2b6",
+   "hazard": "담당자가 주문서 내용을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "meat-wholesale",
+   "job": "S-106a4d4506b6294a",
+   "concept": "N-ad581765d8c56dd0",
+   "hazard": "담당자가 납품 내역을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "pharmacy",
+   "job": "S-ba4841db368ac9fe",
+   "concept": "N-6becc669cb554b95",
+   "hazard": "계산대에서 오래 서서 결제하다 어깨와 다리가 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "pharmacy",
+   "job": "S-ba4841db368ac9fe",
+   "concept": "N-020fd34b6a6bcf89",
+   "hazard": "혼자 복약 안내를 하다 대기 손님의 폭언에 불안해질 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "pharmacy",
+   "job": "S-5e26e84bff854f9d",
+   "concept": "N-59bb1ae4fcdef264",
+   "hazard": "청구 자료와 점검 기록을 화면에 옮기다가 목과 어깨가 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "cosmetics",
+   "job": "S-04ccb55a2b39a8a5",
+   "concept": "N-abebbde6b6d60927",
+   "hazard": "계산대에서 오래 서서 결제하다 어깨와 다리가 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "cosmetics",
+   "job": "S-cf44d0dcff90e87b",
+   "concept": "N-7c35afdc41150a29",
+   "hazard": "기한별 재고표와 판매량을 입력하다 목과 어깨가 결릴 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91002",
+   "typeId": "snacks",
+   "job": "S-da1bfd5e1f0d23c5",
+   "concept": "N-accf98257c3a50d0",
+   "hazard": "계산대에서 오래 서서 결제하다 어깨와 다리가 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "equipment",
+   "job": "S-4c1dc9f7618fdb0c",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "equipment",
+   "job": "S-7e76c3ef0b241778",
+   "concept": "N-484d9ead5040d1b4",
+   "hazard": "담당자가 견적서 내용을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "tools",
+   "job": "S-48b2b60658ac0af8",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "tools",
+   "job": "S-48b2b60658ac0af8",
+   "concept": "N-bf7d1154f6360725",
+   "hazard": "혼자 납기 항의 전화를 받다가 반복되는 욕설에 불안해질 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91001",
+   "typeId": "tools",
+   "job": "S-cdb6b6bd4decdcad",
+   "concept": "N-5f0d23dec0fecb46",
+   "hazard": "담당자가 발주서 내용을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "91002",
+   "typeId": "bakery",
+   "job": "S-45dfd2ec0e371801",
+   "concept": "N-388d7e479bc84070",
+   "hazard": "계산대에서 오래 서서 결제하다 어깨와 다리가 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "50107",
+   "typeId": "truck",
+   "job": "T05295",
+   "concept": "C-COLLISION-NONE-GENERAL",
+   "hazard": "짐을 모으다 좁거나 어두운 통로에서 시설물이나 이동 중인 짐에 부딪힐 위험",
+   "level": "중"
+  },
+  {
+   "industry": "50107",
+   "typeId": "truck",
+   "job": "T05295",
+   "concept": "C-MSD-VEHICLE-OPERATION",
+   "hazard": "차량과 하역장 사이에서 짐을 거듭 옮기다 허리와 어깨를 다칠 위험",
+   "level": "중"
+  },
+  {
+   "industry": "50107",
+   "typeId": "truck",
+   "job": "T05296",
+   "concept": "C-MSD-VEHICLE-OPERATION",
+   "hazard": "간선 수송 차량을 오래 운전하고 짐칸을 직접 정리하면서 허리와 목에 부담이 쌓일 위험",
+   "level": "하"
+  },
+  {
+   "industry": "50107",
+   "typeId": "truck",
+   "job": "T05299",
+   "concept": "C-COLLISION-STAIR_FLOOR-MATERIAL_HANDLING",
+   "hazard": "좁은 통로에서 사람을 지나치다 가구 모서리나 다른 사람에게 부딪힐 위험",
+   "level": "중"
+  },
+  {
+   "industry": "50109",
+   "typeId": "van",
+   "job": "S-034e968fa0967ab0",
+   "concept": "N-75f74e5aa547144e",
+   "hazard": "담당자가 운행 기록을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "C00002",
+   "typeId": "excavator",
+   "job": "S-15d86e73f4f64fa1",
+   "concept": "N-e75e21392f25c8bf",
+   "hazard": "담당자가 작업 일지를 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "C00002",
+   "typeId": "loader",
+   "job": "S-56732d7b8d68026c",
+   "concept": "N-16002960b204e34d",
+   "hazard": "담당자가 작업 일지를 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "50101",
+   "typeId": "bus",
+   "job": "S-95aae9945daa1cc9",
+   "concept": "N-22043d17677f7552",
+   "hazard": "담당자가 배차표 내용을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "30001",
+   "typeId": "solar-ground",
+   "job": "S-4733b0458c2087f1",
+   "concept": "N-046485e0ef160198",
+   "hazard": "담당자가 발전 기록을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "30001",
+   "typeId": "solar-roof",
+   "job": "S-6ea6c006c2956eab",
+   "concept": "N-9e4c11d38357b71f",
+   "hazard": "담당자가 발전 기록을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "C00015",
+   "typeId": "paint",
+   "job": "S-d13378f52be79467",
+   "concept": "N-b823e9f54129ab03",
+   "hazard": "담당자가 견적서 내용을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "C00018",
+   "typeId": "interior",
+   "job": "S-95a013ed47d37a26",
+   "concept": "N-e3b51b3f2df1d45b",
+   "hazard": "담당자가 견적서 내용을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "C00018",
+   "typeId": "wallpaper",
+   "job": "S-c982f73973efca42",
+   "concept": "N-f53a3791bfc2ce99",
+   "hazard": "담당자가 견적서 내용을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "50110",
+   "typeId": "parcel",
+   "job": "S-fc51a066a572adba",
+   "concept": "N-1fda3c79a7dc73eb",
+   "hazard": "담당자가 배송 내역을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "50111",
+   "typeId": "quick",
+   "job": "T05310",
+   "concept": "N-1fda3c79a7dc73eb",
+   "hazard": "담당자가 배송 내역을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "21847",
+   "typeId": "repair",
+   "job": "T06699",
+   "concept": "C-MSD-NONE-GENERAL",
+   "hazard": "부품 상자를 바닥에서 허리 높이 작업대로 하루 종일 거듭 올리다 허리가 아플 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21847",
+   "typeId": "repair",
+   "job": "T06699",
+   "concept": "C-VISUAL-NONE-GENERAL",
+   "hazard": "정비사가 엔진룸 깊숙한 곳의 누유를 보려고 몸을 오래 숙여 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "21847",
+   "typeId": "repair",
+   "job": "T06700",
+   "concept": "C-COLLISION-STAIR_FLOOR-MAINTENANCE",
+   "hazard": "정비사가 좁은 통로를 지나다 부품이나 공구 수레에 부딪힐 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21847",
+   "typeId": "repair",
+   "job": "T06718",
+   "concept": "C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE",
+   "hazard": "차체를 물로 씻을 때 차량을 따라 이동하다 통로에 늘어진 호스나 도구 수레에 부딪히거나 발이 걸릴 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21847",
+   "typeId": "repair",
+   "job": "S-9ca38424f5f40722",
+   "concept": "N-4520f39cdd2d0bb8",
+   "hazard": "담당자가 정비 내역을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "21847",
+   "typeId": "repair",
+   "job": "S-9e842f15d89611f1",
+   "concept": "N-6152656c146a1ce4",
+   "hazard": "직원이 추가 비용을 설명하다 고객의 거듭된 욕설로 불안을 겪는다",
+   "level": "하"
+  },
+  {
+   "industry": "21847",
+   "typeId": "body",
+   "job": "T06696",
+   "concept": "C-MSD-NONE-GENERAL",
+   "hazard": "찌그러진 차체를 펴려고 넓은 판을 들어 돌리거나 작업대에 올리다 허리와 어깨에 무리가 갈 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21847",
+   "typeId": "body",
+   "job": "T06698",
+   "concept": "C-MSD-NONE-GENERAL",
+   "hazard": "차체를 자르거나 용접하려고 무거운 부품을 들어 위치를 맞추다 허리나 어깨를 다칠 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21847",
+   "typeId": "body",
+   "job": "T06699",
+   "concept": "C-MSD-NONE-GENERAL",
+   "hazard": "부품 상자를 바닥에서 허리 높이 작업대로 하루 종일 반복해 올리다 허리에 통증이 생길 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21847",
+   "typeId": "body",
+   "job": "S-6036ff74830ee599",
+   "concept": "N-01a90c58863a539e",
+   "hazard": "담당자가 작업 내역을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "21847",
+   "typeId": "body",
+   "job": "S-afcb103a405f8497",
+   "concept": "N-502500abbf6465cb",
+   "hazard": "직원이 추가 비용을 설명하다 고객의 거듭된 욕설로 불안을 겪는다",
+   "level": "하"
+  },
+  {
+   "industry": "21847",
+   "typeId": "wash",
+   "job": "S-f2499da50d295056",
+   "concept": "N-f37f004cf11cfa8d",
+   "hazard": "고압 세척 물줄기가 손에 닿아 피부를 다칠 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21847",
+   "typeId": "wash",
+   "job": "S-5138a7d68006014e",
+   "concept": "N-f1d3c7215b38ce40",
+   "hazard": "담당자가 예약 내역을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "21847",
+   "typeId": "wash",
+   "job": "S-bade5973297689c7",
+   "concept": "N-31e167ddf6d3a712",
+   "hazard": "직원이 추가 비용을 설명하다 고객의 거듭된 욕설로 불안을 겪는다",
+   "level": "하"
+  },
+  {
+   "industry": "21847",
+   "typeId": "shine",
+   "job": "S-d0bb3b120547ab07",
+   "concept": "N-2e3af3dde2ba0e67",
+   "hazard": "담당자가 작업 내역을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "21847",
+   "typeId": "shine",
+   "job": "S-febeefd7adfb1c2a",
+   "concept": "N-9d71ecf2fff21921",
+   "hazard": "직원이 추가 비용을 설명하다 고객의 거듭된 욕설로 불안을 겪는다",
+   "level": "하"
+  },
+  {
+   "industry": "21847",
+   "typeId": "oil",
+   "job": "T06718",
+   "concept": "C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE",
+   "hazard": "차체를 물로 씻을 때 차량을 따라 이동하다 통로에 늘어진 호스나 도구 수레에 부딪히거나 발이 걸릴 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21847",
+   "typeId": "oil",
+   "job": "S-1de8880b61e3e33f",
+   "concept": "N-4a0903b0ae2f7927",
+   "hazard": "담당자가 부품 내역을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "C00021",
+   "typeId": "pipes",
+   "job": "S-959c210026fe66e1",
+   "concept": "N-cf18c1bb9af3ec86",
+   "hazard": "담당자가 견적서 내용을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "C00021",
+   "typeId": "ac",
+   "job": "S-1cdf156f3ea3becb",
+   "concept": "N-69cdec619c746936",
+   "hazard": "담당자가 설치 내역을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "C00021",
+   "typeId": "boiler",
+   "job": "S-b836d82a6e117d02",
+   "concept": "C-STRUCK_FALLING-MACHINE-ASSEMBLY",
+   "hazard": "보일러 본체를 들어 벽에 걸거나 자리를 맞추다 놓쳐 발등이나 손을 다칠 위험",
+   "level": "중"
+  },
+  {
+   "industry": "C00021",
+   "typeId": "boiler",
+   "job": "S-745cd9a2e0056317",
+   "concept": "N-f349c4d10a661e3f",
+   "hazard": "담당자가 수리 내역을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "C00033",
+   "typeId": "road",
+   "job": "S-23b3b97e95d2b656",
+   "concept": "N-29129886330d7138",
+   "hazard": "담당자가 작업 일지를 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "C00025",
+   "typeId": "civil",
+   "job": "S-1e386b62ae5636f4",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "C00025",
+   "typeId": "civil",
+   "job": "T01256",
+   "concept": "C-COLLISION-NONE-GENERAL",
+   "hazard": "구내 도로를 포장할 때 좁은 통로를 지나다 작업 공간으로 튀어나온 부재나 장비 모서리에 머리나 몸을 부딪힐 위험",
+   "level": "중"
+  },
+  {
+   "industry": "C00020",
+   "typeId": "electrical",
+   "job": "S-96ef2f348f7ca713",
+   "concept": "N-b23c3fb82804e8f6",
+   "hazard": "담당자가 점검표 내용을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "21840",
+   "typeId": "heat",
+   "job": "S-ce922225584bb16e",
+   "concept": "N-831aeb00a71e05a9",
+   "hazard": "열처리로에 부품을 밀어 넣다가 손목이 뜨거운 입구에 닿아 화상을 입을 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21840",
+   "typeId": "heat",
+   "job": "S-ba9f488388c29bfd",
+   "concept": "N-2f4bb7bb3db636a9",
+   "hazard": "달군 부품을 냉각조에 넣다가 튄 냉각액에 얼굴을 데일 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21840",
+   "typeId": "heat",
+   "job": "S-94e95382becd5bf7",
+   "concept": "N-4b8c707a7b372750",
+   "hazard": "담당자가 작업 일지를 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "21840",
+   "typeId": "heat",
+   "job": "S-4b947855c24aa796",
+   "concept": "N-b15b7f41e5ae684b",
+   "hazard": "담당자가 폐수 시료를 받으려다 튀어 오른 물에 눈을 다친다",
+   "level": "중"
+  },
+  {
+   "industry": "21838",
+   "typeId": "plating",
+   "job": "T04309",
+   "concept": "C-MSD-NONE-GENERAL",
+   "hazard": "부품 상자를 바닥에서 허리 높이 작업대로 하루 종일 거듭 올리다 허리가 아플 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21838",
+   "typeId": "plating",
+   "job": "T04309",
+   "concept": "C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE",
+   "hazard": "전기도금용 소재 하역 중 부품을 들고 이동하다 통로로 튀어나온 적재대나 대차에 부딪힐 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21838",
+   "typeId": "plating",
+   "job": "T04310",
+   "concept": "C-MSD-NONE-GENERAL",
+   "hazard": "제품을 걸 때 작업물이나 원료 용기를 거듭 들어 옮기다 허리와 어깨에 무리가 갈 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21838",
+   "typeId": "plating",
+   "job": "T04315",
+   "concept": "C-MSD-NONE-GENERAL",
+   "hazard": "건조 중 작업물이나 원료 용기를 반복해서 들고 옮기다 허리와 어깨에 무리가 쌓일 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21838",
+   "typeId": "plating",
+   "job": "T04316",
+   "concept": "C-MSD-NONE-GENERAL",
+   "hazard": "성능 검사 중 작업물이나 원료 용기를 반복해서 들고 옮기다 허리와 어깨에 무리가 쌓일 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21838",
+   "typeId": "plating",
+   "job": "T04319",
+   "concept": "C-COLLISION-STAIR_FLOOR-MAINTENANCE",
+   "hazard": "정비사가 좁은 통로를 지나다 부품이나 공구 수레에 부딪힐 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21838",
+   "typeId": "plating",
+   "job": "T04319",
+   "concept": "C-MSD-MACHINE-MAINTENANCE",
+   "hazard": "설비 정비 때 무거운 모터와 부품을 좁은 공간에서 손으로 빼내고 옮기다 허리와 어깨를 다칠 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21838",
+   "typeId": "plating",
+   "job": "S-4a205950c148c2b9",
+   "concept": "N-8bc003f4c1ab8fa7",
+   "hazard": "담당자가 작업 일지를 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "21838",
+   "typeId": "plating",
+   "job": "S-eeccb352ef7f836f",
+   "concept": "N-ad6b17181836f9e6",
+   "hazard": "담당자가 폐수 시료를 받으려다 튀어 오른 물에 눈을 다친다",
+   "level": "중"
+  },
+  {
+   "industry": "21837",
+   "typeId": "hot-dip",
+   "job": "T04301",
+   "concept": "C-STRUCK_FALLING-VEHICLE-MATERIAL_HANDLING",
+   "hazard": "화물차 적재함에서 고정띠를 풀다 기울어진 짐이 쏟아져 옆에 선 작업자가 맞을 위험",
+   "level": "상"
+  },
+  {
+   "industry": "21837",
+   "typeId": "hot-dip",
+   "job": "T04301",
+   "concept": "C-MSD-NONE-GENERAL",
+   "hazard": "원자재 입고 중 작업물이나 원료 용기를 반복해서 들고 옮기다 허리와 어깨에 무리가 쌓일 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21837",
+   "typeId": "hot-dip",
+   "job": "T04301",
+   "concept": "C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE",
+   "hazard": "도금용 소재 하역 중 부품을 들고 이동하다 통로로 튀어나온 적재대나 대차에 부딪힐 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21837",
+   "typeId": "hot-dip",
+   "job": "T04302",
+   "concept": "C-MSD-NONE-GENERAL",
+   "hazard": "탈지 중 작업물이나 원료 용기를 반복해서 들고 옮기다 허리와 어깨에 무리가 쌓일 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21837",
+   "typeId": "hot-dip",
+   "job": "T04304",
+   "concept": "C-COLLISION-ENVIRONMENT-GENERAL",
+   "hazard": "용융금속조 도금 중 어두운 이송 통로에서 걸이에 매단 부품 끝을 보지 못하고 얼굴을 부딪힐 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21837",
+   "typeId": "hot-dip",
+   "job": "T04306",
+   "concept": "C-COLLISION-ENVIRONMENT-GENERAL",
+   "hazard": "도금품 건조 중 어두운 이송 통로에서 걸이에 매단 부품 끝을 보지 못하고 얼굴을 부딪힐 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21837",
+   "typeId": "hot-dip",
+   "job": "T04306",
+   "concept": "C-MSD-HEAVY_LOAD-MATERIAL_HANDLING",
+   "hazard": "도금품 건조 중 무거운 작업물을 낮은 받침에서 들어 옮기는 일을 반복하면 허리와 어깨를 다칠 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21837",
+   "typeId": "hot-dip",
+   "job": "T04307",
+   "concept": "C-MSD-NONE-GENERAL",
+   "hazard": "부품 상자를 바닥에서 허리 높이 작업대로 하루 종일 거듭 올리다 허리가 아플 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21837",
+   "typeId": "hot-dip",
+   "job": "T04308",
+   "concept": "C-COLLISION-STAIR_FLOOR-MAINTENANCE",
+   "hazard": "정비사가 좁은 통로를 지나다 부품이나 공구 수레에 부딪힐 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21837",
+   "typeId": "hot-dip",
+   "job": "T04308",
+   "concept": "C-MSD-MACHINE-MAINTENANCE",
+   "hazard": "설비 정비 때 무거운 모터와 부품을 좁은 공간에서 손으로 빼내고 옮기다 허리와 어깨를 다칠 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21837",
+   "typeId": "hot-dip",
+   "job": "S-8ff8b38568028ef4",
+   "concept": "N-be05369e68f0dfe5",
+   "hazard": "담당자가 작업 일지를 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "21837",
+   "typeId": "hot-dip",
+   "job": "S-c30b542ad49a2f98",
+   "concept": "N-b67abb46984928a8",
+   "hazard": "담당자가 폐수 시료를 받으려다 튀어 오른 물에 눈을 다친다",
+   "level": "중"
+  },
+  {
+   "industry": "21838",
+   "typeId": "wastewater",
+   "job": "S-34af719edead5ec8",
+   "concept": "N-b2204b71fadd6db3",
+   "hazard": "담당자가 점검표 내용을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "21831",
+   "typeId": "cut",
+   "job": "T06658",
+   "concept": "C-MSD-HEAVY_LOAD-GENERAL",
+   "hazard": "강재 절단 중 무거운 금속 소재를 작업대에 반복해 밀어 올리거나 옮겨 놓을 때 허리에 무리가 갈 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21831",
+   "typeId": "cut",
+   "job": "S-aeb3c467b10f9c07",
+   "concept": "N-aa8789e6865dc5fb",
+   "hazard": "담당자가 발주서 내용을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "21831",
+   "typeId": "cut",
+   "job": "S-8c0c46d92d05f084",
+   "concept": "N-425919aac9e08f50",
+   "hazard": "담당자가 폐수 시료를 받으려다 튀어 오른 물에 눈을 다친다",
+   "level": "중"
+  },
+  {
+   "industry": "21816",
+   "typeId": "form",
+   "job": "T02582",
+   "concept": "C-STRUCK_FALLING-VEHICLE-MATERIAL_HANDLING",
+   "hazard": "화물차 적재함에서 고정띠를 풀다 기울어진 짐이 쏟아져 옆에 선 작업자가 맞을 위험",
+   "level": "상"
+  },
+  {
+   "industry": "21816",
+   "typeId": "form",
+   "job": "S-8777359b1e55433c",
+   "concept": "N-ad364390e01da235",
+   "hazard": "담당자가 작업 일지를 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "21816",
+   "typeId": "form",
+   "job": "S-f603f476128cbb07",
+   "concept": "N-d78375e7ee9857d0",
+   "hazard": "담당자가 폐수 시료를 받으려다 튀어 오른 물에 눈을 다친다",
+   "level": "중"
+  },
+  {
+   "industry": "21816",
+   "typeId": "sheet",
+   "job": "S-f576b698f7feb197",
+   "concept": "N-723537cf35aae4d9",
+   "hazard": "담당자가 작업 일지를 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "21816",
+   "typeId": "sheet",
+   "job": "S-d8855bc01c785fb7",
+   "concept": "N-e9fddcfd381b74fe",
+   "hazard": "담당자가 폐수 시료를 받으려다 튀어 오른 물에 눈을 다친다",
+   "level": "중"
+  },
+  {
+   "industry": "21809",
+   "typeId": "structure",
+   "job": "T04047",
+   "concept": "C-COLLISION-NONE-GENERAL",
+   "hazard": "표면 처리 중 통로로 튀어나온 금속 부재 모서리를 보지 못해 머리를 부딪힐 위험",
+   "level": "중"
+  },
+  {
+   "industry": "21809",
+   "typeId": "structure",
+   "job": "S-b0b1f077ca203c39",
+   "concept": "N-c3794c23179e83ab",
+   "hazard": "담당자가 견적서 내용을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "90504",
+   "typeId": "beauty",
+   "job": "S-a97f83993703abc4",
+   "concept": "N-4f667dbf06a3e0f9",
+   "hazard": "담당자가 근무표 내용을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "91101",
+   "typeId": "broker",
+   "job": "S-66059d41c96a16e1",
+   "concept": "N-355982c187fa03e4",
+   "hazard": "계약이나 수수료에 불만인 고객의 반복된 폭언에 불안을 겪을 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91101",
+   "typeId": "broker",
+   "job": "S-297bdf214c22ca01",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90715",
+   "typeId": "academy",
+   "job": "S-4079921bad73759c",
+   "concept": "F-PSYCHOSOCIAL-WORK_ORG-TEACHING",
+   "hazard": "교사가 늘어난 행정 업무와 학부모의 과도한 민원을 혼자 감당하다 심하게 지치고 불안해질 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90715",
+   "typeId": "academy",
+   "job": "S-4079921bad73759c",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90715",
+   "typeId": "academy",
+   "job": "S-a51b4e1224a73681",
+   "concept": "N-5fcff45616d04ee8",
+   "hazard": "담당자가 수강 내역을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "91101",
+   "typeId": "rent",
+   "job": "S-39795d8e146c7fb7",
+   "concept": "N-8cbdadf22e00cfdb",
+   "hazard": "임대인이 밀린 월세를 독촉하다 상대의 욕설을 반복해서 듣고 불안해질 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91101",
+   "typeId": "rent",
+   "job": "S-39795d8e146c7fb7",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91101",
+   "typeId": "rent",
+   "job": "S-94c6cbfc0e6a5ecc",
+   "concept": "N-40b04833de27bf24",
+   "hazard": "담당자가 임대료 내역을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "90508",
+   "typeId": "church",
+   "job": "S-fc6ed49aaafc0bc6",
+   "concept": "N-0e06f4ccd2fd5686",
+   "hazard": "예배나 미사를 진행하는 사람이 연달아 큰 소리로 말하다 목이 쉴 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90508",
+   "typeId": "church",
+   "job": "S-c3ba88a4e66211df",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90508",
+   "typeId": "temple",
+   "job": "S-c6d854eb782af144",
+   "concept": "N-bd069440d198a5e8",
+   "hazard": "스님이 법문과 독경을 쉬지 않고 이어 가다 목이 쉴 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90508",
+   "typeId": "temple",
+   "job": "S-bb8bae75d422c591",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90714",
+   "typeId": "clinic",
+   "job": "S-4f22b4bfcbe77760",
+   "concept": "N-dea69eae2936f794",
+   "hazard": "멸균기 문을 열다가 뜨거운 증기에 화상을 입을 위험",
+   "level": "중"
+  },
+  {
+   "industry": "90714",
+   "typeId": "clinic",
+   "job": "T05518",
+   "concept": "C-MSD-NONE-CHEM_HANDLING",
+   "hazard": "환자의 몸을 지지하거나 자세를 바꿔 주다 허리와 어깨를 다칠 위험",
+   "level": "중"
+  },
+  {
+   "industry": "90508",
+   "typeId": "association",
+   "job": "S-87c962c61d844344",
+   "concept": "N-1b2d9a0c699d54d3",
+   "hazard": "총무가 회비 반환 요청을 혼자 받다 거듭된 욕설에 불안을 겪을 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90508",
+   "typeId": "association",
+   "job": "S-3a3d0097a77e178d",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90508",
+   "typeId": "association",
+   "job": "S-3a3d0097a77e178d",
+   "concept": "C-PSYCHOSOCIAL-NONE-OFFICE",
+   "hazard": "사무 업무량이 몰리고 장시간 근로가 이어져 직무스트레스가 쌓이고 건강이 나빠질 위험",
+   "level": "하"
+  },
+  {
+   "industry": "91002",
+   "typeId": "stay",
+   "job": "S-f874ed62356f956a",
+   "concept": "C-OTHER-PERSON-CUSTOMER_SERVICE",
+   "hazard": "직원이 예약 취소 문의를 받다가 손님의 거듭된 욕설로 불안에 시달린다",
+   "level": "하"
+  },
+  {
+   "industry": "91002",
+   "typeId": "stay",
+   "job": "T07326",
+   "concept": "C-MSD-HEAVY_LOAD-GENERAL",
+   "hazard": "내용물이 가득 찬 수거 자루를 한꺼번에 들면 허리에 큰 힘이 걸릴 위험",
+   "level": "중"
+  },
+  {
+   "industry": "90716",
+   "typeId": "gym",
+   "job": "S-c3a2d26b4f4ec05a",
+   "concept": "C-OTHER-PERSON-CUSTOMER_SERVICE",
+   "hazard": "직원이 회원권 환불 문의를 받다가 손님의 거듭된 욕설로 불안에 시달린다",
+   "level": "하"
+  },
+  {
+   "industry": "90716",
+   "typeId": "gym",
+   "job": "S-96d9eb891d6ab1ee",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90716",
+   "typeId": "gym",
+   "job": "S-1c438410402fed50",
+   "concept": "N-51998cf2a93458e6",
+   "hazard": "담당자가 수업 일정을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "90716",
+   "typeId": "golf",
+   "job": "S-50b41d0849e3feb7",
+   "concept": "C-OTHER-PERSON-CUSTOMER_SERVICE",
+   "hazard": "직원이 타석 예약 변경 문의를 받다가 손님의 거듭된 욕설로 불안에 시달린다",
+   "level": "하"
+  },
+  {
+   "industry": "90716",
+   "typeId": "golf",
+   "job": "S-89527c8bfacd2c9a",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90716",
+   "typeId": "golf",
+   "job": "S-f8aed7e45d9334de",
+   "concept": "N-e62793635493d25e",
+   "hazard": "담당자가 예약 내역을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "90716",
+   "typeId": "bowling",
+   "job": "S-b096674c471e83d3",
+   "concept": "C-OTHER-PERSON-CUSTOMER_SERVICE",
+   "hazard": "직원이 대여료 결제 문의를 받다가 손님의 거듭된 욕설로 불안에 시달린다",
+   "level": "하"
+  },
+  {
+   "industry": "90716",
+   "typeId": "bowling",
+   "job": "S-4c609c7b3e3a6c82",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90716",
+   "typeId": "bowling",
+   "job": "S-2b3154331f89a448",
+   "concept": "N-7754841544a54c0a",
+   "hazard": "담당자가 대여 내역을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "90714",
+   "typeId": "children",
+   "job": "S-6af3e850d0b2ae3f",
+   "concept": "C-OTHER-NONE-CUSTOMER_SERVICE",
+   "hazard": "담당자가 아동의 생활 기록을 설명하다 보호자의 반복된 폭언으로 불안을 겪는다",
+   "level": "하"
+  },
+  {
+   "industry": "90714",
+   "typeId": "children",
+   "job": "S-6af3e850d0b2ae3f",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90714",
+   "typeId": "elderly",
+   "job": "S-5c3b477dfb9d946b",
+   "concept": "C-OTHER-NONE-CUSTOMER_SERVICE",
+   "hazard": "담당자가 이용 시간을 설명하다 상대의 반복된 폭언으로 불안을 겪는다",
+   "level": "하"
+  },
+  {
+   "industry": "90714",
+   "typeId": "elderly",
+   "job": "S-06da37b6d85ec65a",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90714",
+   "typeId": "disability",
+   "job": "S-c7163a39d897ff0f",
+   "concept": "N-556c21355320d1da",
+   "hazard": "직원이 활동 지원 일정에 항의하는 전화를 혼자 받다 반복된 폭언으로 불안해질 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90714",
+   "typeId": "disability",
+   "job": "S-6bbae7028da48c34",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90714",
+   "typeId": "welfare",
+   "job": "S-12cd32e22ec897ef",
+   "concept": "C-OTHER-NONE-CUSTOMER_SERVICE",
+   "hazard": "담당자가 프로그램 신청 방법을 설명하다 상대의 반복된 폭언으로 불안을 겪는다",
+   "level": "하"
+  },
+  {
+   "industry": "90714",
+   "typeId": "welfare",
+   "job": "S-e898ea143cdd01a2",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90714",
+   "typeId": "welfare",
+   "job": "T05519",
+   "concept": "C-MSD-NONE-CHEM_HANDLING",
+   "hazard": "이용자의 몸을 지지하거나 자세를 바꿔 주다 허리와 어깨를 다칠 위험",
+   "level": "중"
+  },
+  {
+   "industry": "90101",
+   "typeId": "office",
+   "job": "S-2edb50d4426ddc67",
+   "concept": "C-OTHER-NONE-CUSTOMER_SERVICE",
+   "hazard": "담당자가 관리비 내역을 설명하다 상대의 반복된 폭언으로 불안을 겪는다",
+   "level": "하"
+  },
+  {
+   "industry": "90101",
+   "typeId": "office",
+   "job": "S-2413733fa185c01c",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90101",
+   "typeId": "office",
+   "job": "T01062",
+   "concept": "C-COLLISION-STAIR_FLOOR-GENERAL",
+   "hazard": "시야가 가려진 통로 모퉁이에서 이동하는 사람이나 운반 카트와 부딪힐 위험",
+   "level": "중"
+  },
+  {
+   "industry": "90101",
+   "typeId": "office",
+   "job": "T01062",
+   "concept": "C-MSD-NONE-MAINTENANCE",
+   "hazard": "건물 미화·청소 중 허리를 굽히거나 팔을 들어 올리는 동작을 반복해 근골격계를 다칠 위험",
+   "level": "중"
+  },
+  {
+   "industry": "90101",
+   "typeId": "repair",
+   "job": "T01063",
+   "concept": "C-COLLISION-NONE-GENERAL",
+   "hazard": "작업 구역을 오가다 통로 쪽으로 튀어나온 시설물에 머리나 어깨를 부딪힐 위험",
+   "level": "중"
+  },
+  {
+   "industry": "90101",
+   "typeId": "repair",
+   "job": "T01063",
+   "concept": "C-MSD-HEAVY_LOAD-GENERAL",
+   "hazard": "무거운 장비를 바닥에서 들어 옮기거나 제자리에 맞출 때 허리를 다칠 위험",
+   "level": "중"
+  },
+  {
+   "industry": "90101",
+   "typeId": "repair",
+   "job": "T07266",
+   "concept": "C-THERMAL_ENV-NONE-GENERAL",
+   "hazard": "더운 날 야외에서 오래 일하면 땀을 많이 흘려 어지럽거나 쓰러질 위험",
+   "level": "상"
+  },
+  {
+   "industry": "90101",
+   "typeId": "repair",
+   "job": "S-7929c94504f919c6",
+   "concept": "N-770fdb0b02f57dec",
+   "hazard": "담당자가 점검표 내용을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "90101",
+   "typeId": "repair",
+   "job": "S-ed4776dac7ce58b2",
+   "concept": "N-9a90df91dfa74493",
+   "hazard": "담당자가 수리 일정을 안내하다 입주사의 반복된 욕설에 불안을 겪는다",
+   "level": "하"
+  },
+  {
+   "industry": "00001",
+   "typeId": "credit",
+   "job": "T00002",
+   "concept": "C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE",
+   "hazard": "상담 창구와 사무 공간 통로에 놓인 상자나 의자에 부딪히거나 걸릴 위험",
+   "level": "중"
+  },
+  {
+   "industry": "00001",
+   "typeId": "credit",
+   "job": "T00003",
+   "concept": "N-e1e67823f1f7787e",
+   "hazard": "직원이 입출금 전표와 단말기를 번갈아 내려다보다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "90701",
+   "typeId": "software",
+   "job": "S-96ad29580a1d204e",
+   "concept": "N-12094b48c7e6fa1a",
+   "hazard": "작은 노트북 화면을 오래 내려다봐 목에 통증이 생길 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90701",
+   "typeId": "software",
+   "job": "S-96ad29580a1d204e",
+   "concept": "N-506b42df1f95f638",
+   "hazard": "오래 앉아 쉬지 않고 마우스를 써 손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90701",
+   "typeId": "software",
+   "job": "S-3cb8ac5b6220daf6",
+   "concept": "N-fdf0c89f55a7b6a4",
+   "hazard": "담당자가 일정표 내용을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "90702",
+   "typeId": "accounting",
+   "job": "S-eec549ebf3d55f0e",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90702",
+   "typeId": "accounting",
+   "job": "S-eec549ebf3d55f0e",
+   "concept": "C-PSYCHOSOCIAL-NONE-OFFICE",
+   "hazard": "사무 업무량이 몰리고 장시간 근로가 이어져 직무스트레스가 쌓이고 건강이 나빠질 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90702",
+   "typeId": "accounting",
+   "job": "S-41d945698cd9f514",
+   "concept": "N-e8678f72082f2f11",
+   "hazard": "담당자가 납부액을 설명하다 고객의 반복된 폭언으로 불안을 겪을 위험",
+   "level": "하"
+  },
+  {
+   "industry": "90702",
+   "typeId": "accounting",
+   "job": "S-abb1edf767023a28",
+   "concept": "N-ca38b6bf813e2197",
+   "hazard": "담당자가 청구 내역을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "90714",
+   "typeId": "care",
+   "job": "S-de6dac5d7da2cdb5",
+   "concept": "C-CHEMICAL-CHEM_SUBST-COOKING",
+   "hazard": "급식실에서 염소계 소독제와 산성 세제를 섞어 쓰다 생긴 가스를 들이마시거나 원액이 피부에 닿을 위험",
+   "level": "상"
+  },
+  {
+   "industry": "00002",
+   "typeId": "insurer",
+   "job": "S-f54efdae5687c367",
+   "concept": "C-MSD-NONE-OFFICE",
+   "hazard": "하루 대부분을 모니터 앞에 앉아 키보드와 마우스를 쓰다 목·어깨·손목이 아플 위험",
+   "level": "하"
+  },
+  {
+   "industry": "00002",
+   "typeId": "insurer",
+   "job": "S-f54efdae5687c367",
+   "concept": "N-a4ca0a017eb6740a",
+   "hazard": "직원이 보험금 서류에 확인 도장을 연달아 찍다가 손목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "00002",
+   "typeId": "insurer",
+   "job": "T00005",
+   "concept": "C-PSYCHOSOCIAL-NONE-OFFICE",
+   "hazard": "사무 업무량이 몰리고 장시간 근로가 이어져 직무스트레스가 쌓이고 건강이 나빠질 위험",
+   "level": "하"
+  },
+  {
+   "industry": "00001",
+   "typeId": "bank",
+   "job": "T00002",
+   "concept": "C-COLLISION-STAIR_FLOOR-CUSTOMER_SERVICE",
+   "hazard": "상담 창구와 사무 공간 통로에 놓인 상자나 의자에 부딪히거나 걸릴 위험",
+   "level": "중"
+  },
+  {
+   "industry": "00001",
+   "typeId": "bank",
+   "job": "T00003",
+   "concept": "N-e1e67823f1f7787e",
+   "hazard": "직원이 입출금 전표와 단말기를 번갈아 내려다보다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "90709",
+   "typeId": "engineering",
+   "job": "T01133",
+   "concept": "C-COLLISION-STAIR_FLOOR-MATERIAL_HANDLING",
+   "hazard": "좁은 통로에서 서로 비켜 가다가 가구 모서리나 다른 사람과 부딪힐 위험",
+   "level": "중"
+  },
+  {
+   "industry": "90709",
+   "typeId": "engineering",
+   "job": "T01133",
+   "concept": "N-28acb54c9f33125d",
+   "hazard": "기술자가 회의실에서 큰 도면을 펼쳐 놓고 오래 몸을 숙여 허리가 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "90709",
+   "typeId": "engineering",
+   "job": "T01134",
+   "concept": "N-a6e8526ee7d5bdfd",
+   "hazard": "설계자가 마우스로 도면을 오래 수정하다 손목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "90709",
+   "typeId": "engineering",
+   "job": "S-cbb5a07550c52325",
+   "concept": "N-d606478a95b61c8d",
+   "hazard": "담당자가 검토 의견을 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
+  },
+  {
+   "industry": "C00000",
+   "typeId": "building",
+   "job": "T01327",
+   "concept": "C-COLLISION-CRANE-LIFTING",
+   "hazard": "타워크레인으로 긴 부재를 돌릴 때 유도하던 작업자가 흔들리는 부재 끝에 맞을 위험",
+   "level": "상"
+  },
+  {
+   "industry": "C00000",
+   "typeId": "building",
+   "job": "T01328",
+   "concept": "C-COLLISION-LIFT-GENERAL",
+   "hazard": "건설용 리프트 승강장 출입구 안으로 몸을 내밀다 도착하는 운반구에 부딪힐 위험",
+   "level": "상"
+  },
+  {
+   "industry": "C00000",
+   "typeId": "building",
+   "job": "T01219",
+   "concept": "C-COLLISION-PRESSURE_VESSEL-ASSEMBLY",
+   "hazard": "콘크리트를 붓거나 틈에 재료를 주입할 때 압력으로 재료를 보내는 관이 빠지거나 호스가 흔들려 작업자가 맞을 위험",
+   "level": "상"
+  },
+  {
+   "industry": "C00000",
+   "typeId": "building",
+   "job": "S-4f655f607b19d28a",
+   "concept": "N-cd91eba9c494b199",
+   "hazard": "담당자가 작업 일지를 오래 내려다보며 입력하다 목이 아프다",
+   "level": "하"
   }
  ]
 }

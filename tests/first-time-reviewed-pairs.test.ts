@@ -135,7 +135,7 @@ it("restricts every initial, reduced, extended and full selection to reviewed pa
           row.fields.hazard = next.hazard;
           row.fields.controlMeasure = next.measure;
           const level = reviewedLevel({ industry: business, typeId }, row.fields.hazard, null);
-          if (level && row.recommended) row.recommended = recommendFromSeverity(level === "상" ? 4 : 3)!;
+          if (level && row.recommended) row.recommended = recommendFromSeverity(level === "상" ? 4 : level === "중" ? 3 : 2)!;
           if (row.origin.source) row.origin.source = groupedLegal(row.origin.source);
           if (row.fields.legalRequirement) row.fields.legalRequirement = groupedLegal(row.fields.legalRequirement);
           if (move) {

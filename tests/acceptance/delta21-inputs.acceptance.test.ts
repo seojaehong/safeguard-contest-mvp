@@ -190,7 +190,8 @@ it.each([
     await target.waitFor();
     await expect.poll(() => target.evaluate(element => element === document.activeElement)).toBe(true);
     expect(await f.p.evaluate(() => (window as unknown as { invalid: string[] }).invalid)).toEqual([expect.stringContaining(empty)]);
-    expect(await target.evaluate(element => { const box = element.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; })).toBe(true);
+    // 화면이 부드럽게 옮겨지므로 칸이 들어올 때까지 기다린다. 끝내 들어오지 않으면 실패한다.
+    await expect.poll(() => target.evaluate(element => { const box = element.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; }), { timeout: 5_000 }).toBe(true);
     expect([f.calls("participation").length, f.calls("confirm").length]).toEqual([0, 0]);
     await target.fill(empty === "참여한 날" ? "2026-12-22" : "QA 현장 순회");
     await button(f.p, confirm).click();

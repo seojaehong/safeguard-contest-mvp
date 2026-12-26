@@ -569,7 +569,7 @@ describe("delta_9 · 화면에서 원장과 엑셀까지", { timeout: 45_000 }, 
     expect(a.traffic.filter(call => call.action === "workspaces")).toEqual([]);
   });
 
-  it("D10 건축공사에서 더 고른 두 일은 수정 문장과 기존 수준·근거를 원장에 보존한다", async () => {
+  it("D10 건축공사에서 더 고른 두 일은 수정 문장과 수준·근거를 원장에 보존한다", async () => {
     const f = ledger(), a = await open(f);
     await a.pick("건축공사");
     await button(a.p, "일 더하거나 빼기").click();
@@ -587,7 +587,7 @@ describe("delta_9 · 화면에서 원장과 엑셀까지", { timeout: 45_000 }, 
     const desk = rows.filter(row => row.fields.process === "사무 업무");
     expect(desk).toMatchObject([{
       fields: { hazard: "담당자가 작업 일지를 오래 내려다보며 입력하다 목이 아프다",
-        controlMeasure: "입력할 자료를 화면 옆에 세우고 화면을 눈높이에 맞춘다" }, recommended: { riskLevel: "중" },
+        controlMeasure: "입력할 자료를 화면 옆에 세우고 화면을 눈높이에 맞춘다" }, recommended: { riskLevel: "하" },
     }]);
     expect(desk[0].fields.legalRequirement).toContain("산업안전보건기준에 관한 규칙 제667조");
   });
