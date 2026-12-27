@@ -11,6 +11,7 @@ import {
   validateSheetBinding,
   type SheetBinding
 } from "@/lib/risk-v0/sheet-binding";
+import { shiftedTableRow } from "@/lib/risk-v0/sheet-binding";
 import { runTrialSheets } from "@/lib/risk-v0/trial-core";
 import { FILE_SHA, SCALE_SHEET, TWO_TIER_SHEET, twoTierExtract } from "./fixtures/risk-v0/two-tier-extract";
 
@@ -685,5 +686,36 @@ describe("허용 여부 열(교차시험 261128 C3)", () => {
 describe("허용 조건 열(14차 검수)", () => {
   it.each(["허용 조건", "조건부 허용 조건", "개선 후 / 허용 조건", "개선 후 조건부 허용 조건", "판정 기준 / 허용 조건"])("「%s」은 저절로 묶지 않는다", header => {
     expect(suggestTarget(header)).toBe("unbound");
+  });
+});
+
+describe("열 구성이 다른 우리 표를 이어 붙인 엑셀", () => {
+  const top = ["번호", "작업", null, "위험한 상황과 결과", "현재 위험성", null, "감소대책", "개선 계획", null, null, null];
+  const leaf = [null, "공정", "작업", null, "위험성", "허용 여부", null, "담당", "예정일", "완료일", "개선 후 위험성"];
+  const row = [1, "포장", "운반", "발을 다친다", "중", "허용 불가", "손잡이", "김반장", "1월", null, null];
+  const check = (rows: (string | number | null)[][]) => {
+    const { extract } = flatExtract([..."ABCDEFGHIJK"].map(c => "칸" + c), [top, leaf, ...rows].map(r => Array.from({ length: 11 }, (_, i) => r[i] ?? null)));
+    return shiftedTableRow(extract);
+  };
+  it("작업 열이 없는 표가 머리글째 이어지면 그 줄을 알린다", () => {
+    expect(check([row, ["번호", "공정", "위험한 상황과 결과", "현재 위험성", null, "감소대책", "개선 계획"], [null, null, null, "위험성", "허용 여부", null, "담당", "예정일", "완료일", "개선 후 위험성"],
+      [1, "포장", "넘어진다", "중", "허용 불가", "정리", "김반장"]])).toBe(5);
+  });
+  it("아랫줄 머리글만 다르거나, 배포 전 한 줄 머리글 표가 섞여도 알린다", () => {
+    expect(check([row, top, [null, "공정", "작업", null, "위험성", "허용 여부", null, "담당", "예정일", "완료일"], row])).toBe(5);
+    const old = ["번호", "장소", "공정", "작업", "위험한 상황과 결과", "현재 안전조치", "위험성", "척도 등급(참고)", "허용 여부", "감소대책"];
+    expect(check([row, old, [1, "창고", "포장"]])).toBe(5);
+  });
+  it("3×3 표 하나의 머리글 두 줄을 표 두 개로 세지 않는다", () => {
+    const grid = ["번호", "작업", null, "위험한 상황과 결과", "현재 위험성", null, null, null, "감소대책", "개선 계획", null];
+    const under = ["번호", "공정", "작업", "위험한 상황과 결과", "가능성", "중대성", "위험성", "등급(참고)", "감소대책", "담당", "예정일"];
+    const { extract } = flatExtract([..."ABCDEFGHIJK"].map(c => "칸" + c), [grid, under, [1, "포장", "운반", "발을 다친다", 2, 3, 6, "높음", "손잡이", "김반장", null]]);
+    expect(shiftedTableRow(extract)).toBeNull();
+  });
+  it("같은 구성의 머리글, 참고표, 열 이름을 닮은 자료는 막지 않는다", () => {
+    expect(check([row, ["작성 예", "위험한 상황과 결과", "감소대책", "담당", "예정일", "완료일"], ["예시", "끼임", "덮개", "김반장"]])).toBeNull();
+    expect(check([row, top, leaf, row])).toBeNull();
+    expect(check([row, [2, "공정", "작업", "위험요인", "중", "허용 불가", "감소대책", "담당", null, null, null]])).toBeNull();
+    expect(check([row, [2, "작업", "공정", "담당", "중", "허용 불가", "손잡이"]])).toBeNull();
   });
 });

@@ -83,8 +83,9 @@ export async function memberAttempt(sample: typeof samples[number], failAt?: num
   });
   const db = snapshotClient(failAt);
   const hazards = supabaseHazardSuggestionReader(db.client);
+  // delta_21 114항: 회원 저장은 옛 화면의 customConcept 를 받지 않는다. 비회원 요청에는 그대로 싣는다.
   const write = () => handleLedgerApi(service, user, { method: "POST", segments: ["first-time"], query: new URLSearchParams(),
-    body: { ...scope, answers: answers(sample) } }, { allIndustries: true, hazards });
+    body: { ...scope, answers: { ...answers(sample), customConcept: undefined } } }, { allIndustries: true, hazards });
   const result = await write();
   const exportBook = async (cycleId: string) => {
     await service.exportStandardWorkbook(user, scope, { cycleId });

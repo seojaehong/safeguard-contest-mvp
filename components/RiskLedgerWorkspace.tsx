@@ -2034,7 +2034,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                 </div>}
                 {useSource && bindings.some(item => item.standard) &&
                   <p className={styles.finishConflict}>「같은 서식」은 위험성평가표 시트만 바꿔요. 표지와 감소대책 실행, 참여 기록 같은 다른 시트는 올린 파일 그대로예요.
-                    모두 맞추려면 「기본 서식」으로 받아 주세요. 대신 올린 파일에만 적은 값(개선 후 위험성, 확인자 등)은 빠져요.</p>}
+                    모두 맞추려면 「기본 서식」으로 받아 주세요. 대신 올린 파일에만 적은 값(확인자 등)은 빠져요.</p>}
                 {useSource && Boolean(exportReview?.conflicts.length) && <p className={styles.finishConflict}>
                   원본에서 바꿀 수 없는 칸이 있어요. <a href="#finish-changes">변경 내용 보기</a>
                 </p>}

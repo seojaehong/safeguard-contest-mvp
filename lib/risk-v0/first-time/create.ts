@@ -16,7 +16,7 @@ function bad(message: string): never {
   throw new LedgerServiceError(400, "BAD_INPUT", message);
 }
 
-export function parseFirstTimeAnswers(raw: unknown, opts: { presenceRequired?: boolean; allIndustries?: boolean } = {}): FirstTimeAnswers {
+export function parseFirstTimeAnswers(raw: unknown, opts: { presenceRequired?: boolean; allIndustries?: boolean; saving?: boolean } = {}): FirstTimeAnswers {
   const body = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
   const business = body.business;
   if (typeof business !== "string") bad("업종을 골라 주세요");
@@ -43,6 +43,8 @@ export function parseFirstTimeAnswers(raw: unknown, opts: { presenceRequired?: b
   }
   const customJob = parseCustomJob(body.customJob);
   const { customOnly } = body;
+  // 배포 전부터 열려 있던 화면만 보낸다. 고른 위험을 말없이 버리고 저장하지 않는다
+  if (opts.saving && body.customConcept !== undefined) bad("화면이 새로 바뀌었어요. 새로고침한 뒤 다시 골라 주세요.");
   if (body.customJobs !== undefined && (!opts.allIndustries || customJob)) bad("직접 적은 일을 다시 확인해 주세요.");
   const customJobs = body.customJobs === undefined ? undefined : parseCustomJobs(body.customJobs);
   if (customOnly !== undefined && (!opts.allIndustries || customOnly !== true || (!customJob && !customJobs?.length) || jobs.length)) bad("직접 적은 일만 선택했는지 확인해 주세요.");

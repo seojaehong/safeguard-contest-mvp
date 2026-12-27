@@ -279,6 +279,37 @@ function headersFromGrid(extract: ExtractXlsxRowsResult, grid: Grid, headerRows:
   return out;
 }
 
+/**
+ * 한 시트에 열 구성이 다른 우리 평가표가 둘 이상 있으면 둘째 표가 시작하는 행. 그대로 읽으면 한쪽 표가 통째로 빠지거나 값이 다른 칸에 들어간다.
+ * 어느 머리글을 골랐는지와 관계없이 시트 전체를 본다. 우리 머리글 = 「현재 위험성」과 「개선 계획」이 함께 있는 줄과 그 아랫줄,
+ * 또는 배포 전 엑셀의 한 줄 머리글(「등급(참고)」이 있는 줄). 작성 예 같은 참고표와 열 이름을 닮은 자료는 보지 않는다.
+ */
+export function shiftedTableRow(extract: ExtractXlsxRowsResult): number | null {
+  const grid = gridOf(extract);
+  // 옆으로 병합한 이름은 첫 칸만 남긴다. 1행만 병합된 빈 칸이 열 문자로 채워져 오므로 이렇게 해야 다른 행과 견줄 수 있다
+  const labelsOf = (row: number): string[] => {
+    const cells: [string, string][] = row === 1
+      ? extract.headers.map((text, i): [string, string] => [numberToCol(i + 1), squeeze(String(text ?? ""))]).filter(([col, text]) => text !== col)
+      : [...grid.get(row) ?? []].map(([col, cell]): [string, string] => [col, squeeze(String(cell.raw ?? ""))]);
+    return cells.filter(([, text]) => text).sort((x, y) => colToNumber(x[0]) - colToNumber(y[0]))
+      .filter(([col, text], i, all) => i === 0 || all[i - 1][1] !== text || colToNumber(all[i - 1][0]) + 1 !== colToNumber(col))
+      .map(([col, text]) => `${col}:${text}`);
+  };
+  let first: string | null = null, under = 0;
+  for (const row of [1, ...grid.keys()].sort((x, y) => x - y)) {
+    if (row === under) continue; // 두 줄 머리글의 아랫줄. 병합한 이름이 되풀이되어 한 줄 머리글로 보일 수 있다
+    const labels = labelsOf(row);
+    const has = (name: string) => labels.some(text => text.endsWith(":" + name));
+    const grouped = has("현재위험성") && has("개선계획");
+    if (!grouped && !(has("위험한상황과결과") && labels.some(text => text.endsWith("등급(참고)")))) continue;
+    if (grouped) under = row + 1;
+    const layout = labels.join("|") + (grouped ? "//" + labelsOf(row + 1).join("|") : "");
+    if (first !== null && layout !== first) return row;
+    first ??= layout;
+  }
+  return null;
+}
+
 function lastColumn(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult): string {
   const fromDims = rangeEnd(sheet.dims)?.col ?? "A";
   const fromExtract = numberToCol(Math.max(1, extract.headers.length));

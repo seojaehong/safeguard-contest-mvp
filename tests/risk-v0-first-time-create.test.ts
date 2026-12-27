@@ -524,7 +524,7 @@ describe("서비스업 요청의 기능 플래그와 권한", () => {
     expect((await send(USER_A, true)).body.jobs).toEqual([{ id: "T00001", label: "길게 적은 원래 공정 이름", displayLabel: "짧은 이름" }]);
     expect(calls).toEqual(["00001"]);
   });
-  it("옛 후보는 무시하고 직접 입력한 일 이름으로 현장 확인 행을 저장한다", async () => {
+  it("직접 입력한 일은 현장 확인 행으로 저장하고, 옛 화면이 보낸 후보는 말없이 버리지 않고 새로고침을 안내한다", async () => {
     const { service, ledger } = setup();
     const candidate = { concept: "C-WASH", hazard: "세척할 때 미끄러짐" };
     const reader: HazardSuggestionReader = {
@@ -536,8 +536,12 @@ describe("서비스업 요청의 기능 플래그와 권한", () => {
       body: { ...A, answers: { business: "korean", jobs: [], customOnly: true, customJob: "세척", customConcept, presence: {} } }
     }, { hazards: reader, allIndustries: enabled });
     expect((await send("C-WASH", false)).status).toBe(400);
-    for (const concept of [undefined, "C-WASH", "C-OTHER"]) {
-      const res = await send(concept);
+    const old = await send("C-WASH");
+    expect(old.status).toBe(400);
+    expect(JSON.stringify(old.body)).toContain("새로고침");
+    expect(await ledger.store.listCycles(A)).toEqual([]);
+    {
+      const res = await send();
       expect(res.body).toMatchObject({ rowCount: 1, needsCheck: 1 });
       const [row] = await ledger.store.listAssessments(A, String(res.body.cycleId));
       expect(row).toMatchObject({ process: "세척", raw_values: { origin: { jobId: "custom", conceptId: "C-NO-QUESTION", presence: "unknown" } } });

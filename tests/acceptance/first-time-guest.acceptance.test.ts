@@ -116,13 +116,14 @@ function loginApi(hazards: HazardSuggestionReader, allIndustries: boolean) {
     newId: randomUUID,
     today: () => "2026-11-30",
   });
-  return (action: string, body: Record<string, unknown>) =>
+  const send = (action: string, body: Record<string, unknown>) =>
     handleLedgerApi(service, USER, {
       method: "POST",
       segments: [action],
       query: new URLSearchParams(),
       body: { ...scope, ...body },
     }, { hazards, allIndustries });
+  return Object.assign(send, { tables: ledger.tables });
 }
 
 function guest(
@@ -197,7 +198,8 @@ async function compareDraft(
   hazards: HazardSuggestionReader,
   allIndustries: boolean,
 ) {
-  const reference = await loginApi(hazards, allIndustries)("first-time", { answers });
+  // delta_21 114항: 회원 저장은 옛 화면의 customConcept 를 받지 않는다. 비회원 초안은 이 값을 무시하고 연다.
+  const reference = await loginApi(hazards, allIndustries)("first-time", { answers: { ...answers, customConcept: undefined } });
   expect(reference.status).toBe(201);
 
   const res = await guest("draft", { answers }, { hazards, allIndustries });
@@ -308,6 +310,32 @@ describe("비회원 처음 만들어요", () => {
     })]);
     expect(calls.filter(call => call.method === "firstTimeKeywordCandidates")).toEqual([]);
     expect(calls.some(call => call.method === "libraryLinks")).toBe(false);
+  });
+
+  it.each([
+    { name: "직접 적은 일", answers: { business: "korean", jobs: [], customOnly: true, customJob: "합성 후드 세척", presence: {} } },
+    { name: "고른 일과 직접 적은 일", answers: { ...cooking, customJob: "합성 후드 세척", presence: {} } },
+  ])("delta 21 §114 · 옛 화면이 「비슷한 위험」을 보낸 회원 저장만 거절하고, 그 값만 빼면 저장한다 — $name", async ({ answers }) => {
+    const { hazards } = reader(true), old = { ...answers, customConcept: candidate.concept };
+    const member = loginApi(hazards, true), requestId = randomUUID();
+    const refused = await member("first-time", { answers: old, requestId });
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(refused.body)).toContain("새로고침");
+    expect(member.tables.cycles).toEqual([]);
+    expect(member.tables.assessments).toEqual([]);
+
+    const saved = await member("first-time", { answers, requestId });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(201);
+    expect(member.tables.cycles).toHaveLength(1);
+    expect(member.tables.assessments).toHaveLength(Number(saved.body.rowCount));
+
+    // 미리보기와 비회원 초안은 이 값이 있든 없든 같다.
+    for (const send of [(body: Answers) => member("first-time-preview", { answers: body }),
+      (body: Answers) => guest("preview", { answers: body }, { hazards }), (body: Answers) => guest("draft", { answers: body }, { hazards })]) {
+      const plain = await send(answers);
+      expect(plain.status).toBe(200);
+      expect(await send(old)).toStrictEqual(plain);
+    }
   });
 
   it.each(emptyIndustries)("공정이 없는 업종은 빈 일 목록을 반환한다 — %s", async business => {
