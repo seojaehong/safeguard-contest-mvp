@@ -251,7 +251,9 @@ describe("이어쓰기 답의 주인", { timeout: 60_000 }, () => {
       await p.reload();
       await setupForm(p).waitFor();
       await press();
-      await button(p, "여기에 만들기").click();
+      // 120항: 사업장이 하나뿐이면 「이미 만든 사업장이 있어요」 없이 이어진다.
+      await button(p, "평가표 만들기").waitFor();
+      expect(await button(p, "여기에 만들기").count()).toBe(0);
       await carried(f);
     }
     expect(f.calls("first-time").at(-1)!.body.answers).toMatchObject({ customJob: job, presence: { "T00001:C-0": "no" } });

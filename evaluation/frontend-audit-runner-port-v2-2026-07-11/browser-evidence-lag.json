@@ -880,5 +880,23 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "이어쓰기 답을 누른 계정에 묶고, 사업장 없는 계정에 「고른 내용 지우기」를 더한 변경. 이어쓰기 화면은 브라우저 시험으로 확인함",
     "recordedAt": "2026-12-28"
+  },
+  {
+    "sourceIdentity": "402579368aa84df1e8e18241da24b35bcc1a84a21836f397bec771cb176f5c05",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "사업장 고르기 화면에 안내 한 줄을 더하고, 사업장이 둘 이상이면 저장할 곳을 묻게 한 변경. 이어쓰기 화면은 브라우저 시험으로 확인함",
+    "recordedAt": "2026-12-28"
+  },
+  {
+    "sourceIdentity": "df2ff80c0cf272533eafeeee5db1a6941b980ade6b3bf45a159d1eda015486fe",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "사업장 안내에 회사 이름을 함께 적고, 안내와 저장하는 사업장을 같게 한 변경. 이어쓰기 화면은 브라우저 시험으로 확인함",
+    "recordedAt": "2026-12-28"
+  },
+  {
+    "sourceIdentity": "2de74f8d2ecadc07a8bcac75428f20cc1599e76b351560934a76fd81661e8833",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "사업장 이름을 바꾸면 옛 이름이 적힌 안내를 지우는 변경. 배치와 단추는 그대로다",
+    "recordedAt": "2026-12-28"
   }
 ]

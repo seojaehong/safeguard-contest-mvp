@@ -511,6 +511,56 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     expect(state.creates).toHaveLength(1);
   });
 
+  it("사업장을 만드는 사이 다른 탭이 사업장을 더 만들었으면 어디에 저장할지 묻는다", async () => {
+    const other = { id: "org2", name: "다른 조직", sites: [{ id: "other", name: "분점" }] };
+    const state = await open({ organizations: [] });
+    await noScope();
+    // 다른 탭이 마지막으로 연 사업장
+    await page.evaluate(() => localStorage.setItem("safeclaw:risk-site:worker", "other"));
+    await page.route("**/ledger/context", route => route.fulfill({ json: { organizations: [org, other] } }));
+    await page.getByLabel("사업장(가게) 이름").fill("포장실");
+    await button("저장하고 계속").click();
+    const destination = page.getByRole("combobox", { name: "어느 사업장에 저장할까요?" });
+    await destination.waitFor();
+    await page.waitForTimeout(500);
+    expect(state.previews).toEqual([]);
+    expect(state.creates).toEqual([]);
+    await destination.selectOption(org.sites[0].id);
+    await page.getByRole("heading", { name: "정하기", exact: true }).waitFor();
+    expect(state.creates).toMatchObject([{ siteId: org.sites[0].id }]);
+  });
+
+  it("사업장을 만든 뒤에는 마지막에 연 곳이 아니라 방금 적은 사업장을 연다", async () => {
+    const other = { id: "org2", name: "다른 조직", sites: [{ id: "other", name: "분점" }] };
+    const mine = { id: "org", name: "포장실", sites: [{ id: "site", name: "포장실" }] };
+    await open({ organizations: [], seed: false });
+    await noScope();
+    await page.evaluate(() => localStorage.setItem("safeclaw:risk-site:worker", "other"));
+    await page.route("**/ledger/context", route => route.fulfill({ json: { organizations: [other, mine] } }));
+    await page.getByLabel("사업장(가게) 이름").fill("포장실");
+    await button("시작하기").click();
+    await expect.poll(() => page.getByRole("combobox", { name: "지금 사업장" }).inputValue()).toBe("site");
+  });
+
+  it("다른 탭이 먼저 만들었으면 저장할 사업장을 회사 이름과 함께 적고, 안내도 같은 곳을 가리킨다", async () => {
+    const first = { id: "org", name: "가 회사", sites: [{ id: "site", name: "본사" }] };
+    const last = { id: "org2", name: "나 회사", sites: [{ id: "other", name: "본사" }] };
+    await open({ organizations: [] });
+    await noScope();
+    await page.evaluate(() => localStorage.setItem("safeclaw:risk-site:worker", "other"));
+    await page.route("**/ledger/context", route => route.request().method() === "POST"
+      ? route.fulfill({ status: 409, json: { code: "WORKSPACE_CHANGED", message: "이름이 달라요" } })
+      : route.fulfill({ json: { organizations: [first, last] } }));
+    await page.getByLabel("사업장(가게) 이름").fill("다른 이름");
+    await button("저장하고 계속").click();
+    await page.getByText("이미 만든 사업장이 있어요. 나 회사 · 본사").waitFor();
+    expect(await page.getByTestId("risk-ledger").innerText()).not.toContain("가 회사 · 본사를 열었어요");
+    await button("여기에 만들기").click();
+    await button("평가표 만들기").waitFor();
+    expect(await page.locator("body").innerText()).not.toContain("이미 만든 사업장을 열었어요. 가 회사");
+    expect(await page.locator("body").innerText()).toContain("이미 만든 사업장을 열었어요. 나 회사 · 본사");
+  });
+
   it("사업장이 없는 계정은 사업장을 만들기 전에 고른 내용을 지울 수 있다", async () => {
     const state = await open({ organizations: [] });
     await noScope();

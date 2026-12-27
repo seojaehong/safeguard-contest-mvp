@@ -457,7 +457,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   /** 이 계정이 저장하겠다고 눌렀다. 다른 계정으로 다시 열면 지워진다 */
   function claimCarry() {
     if (!startedWithCarry) return;
-    try { updateCarry({ owner: userId }); }
+    try { updateCarry({ owner: userId, confirmSite: false }); }
     catch (error) { console.warn("Could not mark first-time carry", error); }
     setEntryChoice({ ...entry, pendingSite: false, owned: true });
   }
@@ -1331,8 +1331,17 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
           if (!companyName || !siteName) throw new Error("이름을 입력해 주세요.");
           if (carryWaiting) updateCarry({ attempted: true, confirmSite: true, owner: userId });
           const data = await call<LedgerContext>("POST", "context", { companyName, siteName });
-          if (carryWaiting) updateCarry({ confirmSite: false });
+          if (startedWithCarry) {
+            // 다른 탭이 사업장을 더 만들었으면 마지막에 연 곳이 방금 만든 곳이 아닐 수 있다. 어디에 저장할지 묻는다
+            const only = data.organizations.flatMap(org => org.sites).length === 1;
+            if (only) updateCarry({ confirmSite: false });
+            setEntryChoice({ ...entry, pendingSite: !only, owned: true });
+          }
           openContext(data);
+          // 다른 탭이 마지막에 연 곳이 아니라 방금 적은 사업장을 연다
+          const typedOrg = data.organizations.find(org => org.name === companyName && org.sites.some(site => site.name === siteName));
+          const typedSite = typedOrg?.sites.find(site => site.name === siteName);
+          if (typedOrg && typedSite) setScope({ organizationId: typedOrg.id, siteId: typedSite.id });
           const saved = data.organizations.find(org => org.sites.length);
           if (saved && (orgs.length || saved.name !== companyName)) {
             setSetupNotice(`${saved.name} · ${saved.sites[0].name}`);
@@ -1341,10 +1350,11 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
           if (error instanceof ApiError && error.code === "WORKSPACE_CHANGED") {
             if (startedWithCarry) setEntryChoice({ ...entry, attempted: true, pendingSite: true, owned: true });
             const saved = await call<LedgerContext>("GET", "context");
-            const existing = saved.organizations.find(org => org.sites.length);
             openContext(saved);
+            const opened = initialSite(userId, saved.organizations);
+            const existing = saved.organizations.find(org => org.id === opened?.organizationId);
             if (existing) {
-              setSetupNotice(`이미 만든 사업장을 열었어요. ${existing.name} · ${existing.sites[0].name}`);
+              setSetupNotice(`이미 만든 사업장을 열었어요. ${existing.name} · ${existing.sites.find(site => site.id === opened?.siteId)?.name}`);
               return;
             }
           }
@@ -1383,9 +1393,10 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     </div>;
     return <div className={styles.wrap} data-testid="risk-ledger">
       {entry.attempted && <>
-        <p>이미 만든 사업장이 있어요. {orgs.flatMap(org => org.sites).find(site => site.id === scope.siteId)?.name}</p>
+        <p>이미 만든 사업장이 있어요. {orgs.find(org => org.id === scope.organizationId)?.name} · {sites.find(site => site.id === scope.siteId)?.name}</p>
         <button type="button" disabled={Boolean(busy)} onClick={claimCarry}>여기에 만들기</button>
       </>}
+      <p>로그인하기 전에 고른 내용으로 평가표를 만들어요. 직접 고른 내용이 아니면 「처음 화면으로」를 눌러 주세요. 고른 내용은 지워져요.</p>
       <RiskSiteBar organizations={orgs} scope={scope} userId={userId} chooseDestination locked={Boolean(busy)}
         onBusy={pending => setBusy(pending ? "workspaces" : "")}
         onSelect={site => {
@@ -1546,7 +1557,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
         locked={siteLocked}
         onBusy={pending => setBusy(pending ? "workspaces" : "")}
         onSelect={site => select({ ...site, userId, memberName: memberName.current, canAnalyzePhotos })}
-        onRename={updated => { setOrgs(updated); setMessage({ tone: "ok", text: "이름을 바꿨어요. 이미 받은 엑셀에는 전 이름이 그대로 있어요." }); }} />
+        onRename={updated => { setOrgs(updated); setSetupNotice(""); setMessage({ tone: "ok", text: "이름을 바꿨어요. 이미 받은 엑셀에는 전 이름이 그대로 있어요." }); }} />
       {pendingSource && !busy && <button type="button" onClick={() => { resetCycle(""); setEntryChoice(null); }}>처음 화면으로</button>}
       {firstTimeCycle && activeStep !== "start" && cycles.length > 1 && !pendingSource && <button type="button" className={styles.link} disabled={siteLocked}
         onClick={() => { resetCycle(""); setEntryChoice(null); requestAnimationFrame(() => cycleSelect.current?.focus()); }}>다른 평가표 열기</button>}
