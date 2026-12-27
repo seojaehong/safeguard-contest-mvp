@@ -53,6 +53,7 @@ const localOnly = [
     "delta21-reason-typed",
     "delta21-refresh-lock",
     "delta21-reopen",
+    "delta21-residual",
     "delta21-same-business",
     "delta21-scale-lock",
     "delta21-second-review",
