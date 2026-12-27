@@ -583,6 +583,10 @@ describe("delta_8 · 브라우저에서 원장과 문서까지", { timeout: 60_0
       } | null);
       expect(sorted(packet!.answers.customJobs)).toEqual(sorted(names));
       await member();
+      // delta_21 116항: 로그인만으로는 만들지 않고 「여기에 저장」을 눌러야 만든다.
+      await button(p, "여기에 저장").waitFor();
+      expect(last("first-time")).toBeUndefined();
+      await button(p, "여기에 저장").click();
       await expect.poll(() => last("first-time")?.status).toBe(201);
       expect(last("first-time")!.body.requestId).toBe(packet!.requestId);
       expect(await p.evaluate(() => sessionStorage.getItem("safeclaw:first-time-carry"))).toBeNull();
@@ -634,6 +638,10 @@ describe("delta_8 · 브라우저에서 원장과 문서까지", { timeout: 60_0
     await p.evaluate(name => sessionStorage.setItem("safeclaw:first-time-carry", JSON.stringify({ v: 3, savedAt: Date.now(), requestId: crypto.randomUUID(),
       answers: { business: "korean", jobs: ["cooking"], customJob: name, rowAnswers: {} } })), names[0]);
     await member();
+    // delta_21 116항: 로그인만으로는 만들지 않고 「여기에 저장」을 눌러야 만든다.
+    await button(p, "여기에 저장").waitFor();
+    expect(last("first-time")).toBeUndefined();
+    await button(p, "여기에 저장").click();
     await expect.poll(() => last("first-time")?.status).toBe(201);
     expect(f.db.assessments.filter(row => row.process === names[0])).toHaveLength(1);
     expect(sheetsText(await workbook(await f.download(String(last("first-time")!.reply.cycleId))))).toContain(names[0]);

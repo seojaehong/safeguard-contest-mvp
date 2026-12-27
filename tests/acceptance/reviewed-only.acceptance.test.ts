@@ -326,9 +326,10 @@ describe("delta_10 · 단일 Chromium 화면과 실제 원장", { timeout: 60_00
         }
         await Promise.all([p.waitForURL("**/login?next=/tools/risk-ledger"), button(p, "로그인하고 이어서 저장").click()]);
         await a.member();
-        const site = p.getByRole("combobox", { name: "어느 사업장에 저장할까요?" });
-        await site.or(title(p, "정하기")).first().waitFor();
-        if (await site.isVisible()) await site.selectOption({ label: "QA 합성 조직 · QA 합성 사업장" });
+        // delta_21 116항: 로그인만으로는 만들지 않고 「여기에 저장」을 눌러야 만든다.
+        await button(p, "여기에 저장").waitFor();
+        expect(a.last("first-time")).toBeUndefined();
+        await button(p, "여기에 저장").click();
       } else await button(p, "평가표 만들기").click();
       await title(p, "정하기").waitFor();
       const id = String(a.last("first-time")?.response.cycleId);

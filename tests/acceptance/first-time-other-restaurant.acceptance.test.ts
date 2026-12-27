@@ -190,9 +190,10 @@ describe("delta_10 · 그 밖의 음식점에서 고른 한 유형으로 엑셀 
         expect.soft(sorted(draftPairs), "비회원 초안 화면").toEqual(expected);
         await Promise.all([page.waitForURL("**/login?next=/tools/risk-ledger"), button(page, "로그인하고 이어서 저장").click()]);
         await member();
-        const site = page.getByRole("combobox", { name: "어느 사업장에 저장할까요?" });
-        await site.or(heading(page, "정하기")).first().waitFor();
-        if (await site.isVisible()) await site.selectOption({ label: "QA 합성 조직 · " + workplace });
+        // delta_21 116항: 로그인만으로는 만들지 않고 「여기에 저장」을 눌러야 만든다.
+        await button(page, "여기에 저장").waitFor();
+        expect(last("first-time")).toBeUndefined();
+        await button(page, "여기에 저장").click();
       } else await button(page, "평가표 만들기").click();
       await heading(page, "정하기").waitFor();
       expect(last("first-time")).toMatchObject({ status: 201, body: { answers: { business: "91002", typeId } } });

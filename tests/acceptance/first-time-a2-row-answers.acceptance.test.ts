@@ -239,6 +239,10 @@ describe("처음 만들어요 A2 행별 답", { timeout: 45_000 }, () => {
   async function resume(expected: Presence = {}) {
     rejectResume = true;
     await memberPage();
+    // delta_21 116항: 로그인만으로는 만들지 않고 「여기에 저장」을 눌러야 만든다.
+    await button("여기에 저장").waitFor();
+    expect(creates).toHaveLength(0);
+    await click("여기에 저장");
     await page.getByText(/합성 자동 저장 실패/).first().waitFor();
     await button("다시 저장").waitFor();
     await button("일 더하거나 빼기").waitFor();
@@ -435,6 +439,10 @@ describe("처음 만들어요 A2 행별 답", { timeout: 45_000 }, () => {
     await saveForLogin();
     if (reason === "두 번째 열기") {
       await memberPage();
+      // delta_21 116항: 로그인만으로는 만들지 않고 「여기에 저장」을 눌러야 만든다.
+      await button("여기에 저장").waitFor();
+      expect(creates).toHaveLength(0);
+      await click("여기에 저장");
       await page.getByRole("heading", { name: "정하기", exact: true }).waitFor();
       expect(creates).toHaveLength(1);
       expect(creates[0].answers.presence).toStrictEqual({ [A.key]: "no" });

@@ -281,34 +281,46 @@ function headersFromGrid(extract: ExtractXlsxRowsResult, grid: Grid, headerRows:
 
 /**
  * 한 시트에 열 구성이 다른 우리 평가표가 둘 이상 있으면 둘째 표가 시작하는 행. 그대로 읽으면 한쪽 표가 통째로 빠지거나 값이 다른 칸에 들어간다.
- * 어느 머리글을 골랐는지와 관계없이 시트 전체를 본다. 우리 머리글 = 「현재 위험성」과 「개선 계획」이 함께 있는 줄과 그 아랫줄,
- * 또는 배포 전 엑셀의 한 줄 머리글(「등급(참고)」이 있는 줄). 작성 예 같은 참고표와 열 이름을 닮은 자료는 보지 않는다.
+ * 어느 머리글을 골랐는지와 관계없이 시트 전체를 본다. 우리 머리글 = 「현재 위험성」과 「개선 계획」 아래에 담당·예정일이 있는 두 줄,
+ * 또는 배포 전 엑셀의 한 줄 머리글. 바깥 서식, 작성 예, 열 이름을 닮은 자료, 표 옆에 적은 결재란은 보지 않는다.
  */
-export function shiftedTableRow(extract: ExtractXlsxRowsResult): number | null {
+export function shiftedTableRow(extract: ExtractXlsxRowsResult, headerRows: readonly number[] = []): number | null {
   const grid = gridOf(extract);
-  // 옆으로 병합한 이름은 첫 칸만 남긴다. 1행만 병합된 빈 칸이 열 문자로 채워져 오므로 이렇게 해야 다른 행과 견줄 수 있다
-  const labelsOf = (row: number): string[] => {
-    const cells: [string, string][] = row === 1
-      ? extract.headers.map((text, i): [string, string] => [numberToCol(i + 1), squeeze(String(text ?? ""))]).filter(([col, text]) => text !== col)
-      : [...grid.get(row) ?? []].map(([col, cell]): [string, string] => [col, squeeze(String(cell.raw ?? ""))]);
-    return cells.filter(([, text]) => text).sort((x, y) => colToNumber(x[0]) - colToNumber(y[0]))
-      .filter(([col, text], i, all) => i === 0 || all[i - 1][1] !== text || colToNumber(all[i - 1][0]) + 1 !== colToNumber(col))
-      .map(([col, text]) => `${col}:${text}`);
-  };
-  let first: string | null = null, under = 0;
+  type Label = [col: number, text: string];
+  // 1행은 병합된 빈 칸이 열 문자로, 되풀이된 이름이 「비고#I」 꼴로 온다
+  const cellsOf = (row: number): Label[] => (row === 1
+    ? extract.headers.map((text, i): Label => [i + 1, squeeze(String(text ?? ""))]).filter(([col, text]) => text !== numberToCol(col))
+      .map(([col, text]): Label => [col, text.endsWith("#" + numberToCol(col)) ? text.slice(0, text.lastIndexOf("#")) : text])
+    : [...grid.get(row) ?? []].map(([col, cell]): Label => [colToNumber(col), squeeze(String(cell.raw ?? ""))]))
+    .filter(([, text]) => text).sort((x, y) => x[0] - y[0]);
+  // 옆으로 병합한 이름은 첫 칸만 남긴다
+  const once = (cells: Label[]) => cells.filter(([col, text], i) => i === 0 || cells[i - 1][1] !== text || cells[i - 1][0] + 1 !== col);
+  let first: string | null = null, under = 0, top = 0;
   for (const row of [1, ...grid.keys()].sort((x, y) => x - y)) {
     if (row === under) continue; // 두 줄 머리글의 아랫줄. 병합한 이름이 되풀이되어 한 줄 머리글로 보일 수 있다
-    const labels = labelsOf(row);
-    const has = (name: string) => labels.some(text => text.endsWith(":" + name));
-    const grouped = has("현재위험성") && has("개선계획");
-    if (!grouped && !(has("위험한상황과결과") && labels.some(text => text.endsWith("등급(참고)")))) continue;
+    const head = cellsOf(row);
+    const has = (cells: Label[], ...names: string[]) => names.every(name => cells.some(([, text]) => text === name));
+    if (!has(head, "위험한상황과결과")) continue;
+    // 아래로 병합한 이름은 윗줄에만 둔다
+    const leaf = cellsOf(row + 1).filter(([col, text]) => !once(head).some(([c, t]) => c === col && t === text));
+    const grouped = has(head, "현재위험성", "개선계획") && has(leaf, "담당", "예정일");
+    if (!grouped && !(has(head, "허용여부") && head.some(([, text]) => text.endsWith("등급(참고)")))) continue;
     if (grouped) under = row + 1;
-    const layout = labels.join("|") + (grouped ? "//" + labelsOf(row + 1).join("|") : "");
+    // 표 옆 결재란에도 「담당」이 있다. 담당과 날짜는 두 줄 머리글의 아랫줄에서 처음 나온 것만 우리 열이다
+    const own = [...head.filter(([, text]) => HEAD_NAMES.has(text)), ...(grouped ? leaf.filter(([, text], i) => PLAN_NAMES.has(text) && leaf.findIndex(([, t]) => t === text) === i) : [])].map(([col]) => col);
+    const from = Math.min(...own), to = Math.max(...own);
+    const layout = [head, grouped ? leaf : []].map(cells => once(cells).filter(([col]) => col >= from && col <= to).map(([col, text]) => col + ":" + text).join("|")).join("//");
     if (first !== null && layout !== first) return row;
     first ??= layout;
+    top ||= row;
   }
-  return null;
+  // 본표로 고른 머리글보다 위에 우리 표가 또 있으면 그 표가 통째로 빠진다
+  const chosen = Math.min(...headerRows);
+  return top && Number.isFinite(chosen) && chosen > top + 1 ? chosen : null;
 }
+
+const HEAD_NAMES = new Set(["번호", "공정", "작업", "위험한상황과결과", "현재안전조치", "방법", "현재위험성", "허용여부", "감소대책", "개선계획", "장소", "대책단계", "법령사항", "잠정조치", "허용조건", "원문위치"]);
+const PLAN_NAMES = new Set(["담당", "예정일", "완료일", "개선후위험성"]);
 
 function lastColumn(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult): string {
   const fromDims = rangeEnd(sheet.dims)?.col ?? "A";

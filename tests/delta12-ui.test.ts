@@ -46,6 +46,7 @@ describe("D12", () => {
     await seed(p);
     fail("first-time",503);
     await member();
+    await button(p, "여기에 저장").click();
     await p.getByText(/합성 오류/).first().waitFor();
     await p.reload();
     await button(p, "평가표 만들기").waitFor();
@@ -61,9 +62,11 @@ describe("D12", () => {
     await seed(p);
     const original = await packet(p);
     await member();
+    await button(p, "여기에 저장").click();
     await decide(p);
     await p.evaluate(({ key, original }) => sessionStorage.setItem(key, JSON.stringify(original)), { key: CARRY_KEY, original });
     await p.reload();
+    await button(p, "여기에 저장").click();
     await p.getByText("이번에는 어떤 평가인가요?").or(p.getByRole("heading", { name: "정하기", exact: true })).first().waitFor();
     expect(await p.getByText("이번에는 어떤 평가인가요?").count()).toBe(0);
     await decide(p);
@@ -75,6 +78,7 @@ describe("D12", () => {
     const original = await packet(p);
     fail("first-time",503);
     await member();
+    await button(p, "여기에 저장").click();
     await button(p,/^수시 평가/).click();
     await button(p,"평가표 만들기").click();
     await p.getByText(/합성 오류/).first().waitFor();
@@ -95,6 +99,7 @@ describe("D12", () => {
     const original = await packet(p);
     fail("first-time",503,503);
     await member();
+    await button(p, "여기에 저장").click();
     await p.getByText(/합성 오류/).first().waitFor();
     expect((await packet(p)).attempted).toBe(true);
     expect(await packet(p)).not.toHaveProperty("attempt");

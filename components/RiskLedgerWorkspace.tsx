@@ -460,11 +460,13 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     checkedCarry.current = true;
     try {
       const options = industries ?? FIRST_TIME_BUSINESSES;
-      let requestId = "", pendingSite = orgs.flatMap(org => org.sites).length > 1, attempted = false;
+      const siteCount = orgs.flatMap(org => org.sites).length;
+      let requestId = "", pendingSite = siteCount > 1, attempted = false;
       const resume = readCarry(sessionStorage, Date.now(), id => options.some(option => option.id === id),
         (id, confirm, tried) => { requestId = id; pendingSite ||= confirm; attempted = tried; },
         () => setSetupNotice("사이트가 새로 바뀌어 고른 내용을 이어 쓰지 못했어요. 다시 골라 주세요."));
-      if (resume) setEntryChoice({ resume, requestId, pendingSite, attempted });
+      // 같은 탭에서 다른 사람이 로그인했을 수 있다. 사업장이 하나여도 누르기 전에는 저장하지 않는다
+      if (resume) setEntryChoice({ resume, requestId, pendingSite: pendingSite || (siteCount === 1 && !attempted), attempted });
     } catch (error) {
       console.warn("Could not read first-time carry from session storage", error);
     }
@@ -1363,6 +1365,13 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
 
   // A remembered site is not consent to save guest answers there.
   if (startedWithCarry && entry.pendingSite) {
+    const sites = orgs.flatMap(org => org.sites);
+    if (sites.length === 1 && !entry.attempted) return <div className={styles.wrap} data-testid="risk-ledger">
+      <h2>{sites[0].name}에 저장할까요?</h2>
+      <p>로그인하기 전에 고른 내용으로 평가표를 만들어요. 직접 고른 내용이 아니면 「처음 화면으로」를 눌러 주세요. 고른 내용은 지워져요.</p>
+      <button type="button" className={styles.primary} disabled={Boolean(busy)} onClick={() => setEntryChoice({ ...entry, pendingSite: false })}>여기에 저장</button>
+      <button type="button" disabled={Boolean(busy)} onClick={discardCarry}>처음 화면으로</button>
+    </div>;
     return <div className={styles.wrap} data-testid="risk-ledger">
       {entry.attempted && <>
         <p>이미 만든 사업장이 있어요. {orgs.flatMap(org => org.sites).find(site => site.id === scope.siteId)?.name}</p>

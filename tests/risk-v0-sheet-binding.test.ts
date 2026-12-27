@@ -712,6 +712,31 @@ describe("열 구성이 다른 우리 표를 이어 붙인 엑셀", () => {
     const { extract } = flatExtract([..."ABCDEFGHIJK"].map(c => "칸" + c), [grid, under, [1, "포장", "운반", "발을 다친다", 2, 3, 6, "높음", "손잡이", "김반장", null]]);
     expect(shiftedTableRow(extract)).toBeNull();
   });
+  it("바깥 서식의 한 줄 머리글 되풀이와, 옆에 붙은 결재란과, 열 이름을 그대로 적은 자료는 막지 않는다", () => {
+    const outside = (rows: (string | number | null)[][]) => shiftedTableRow(flatExtract([..."ABCDEFGHIJKLM"].map(c => "칸" + c), rows.map(r => Array.from({ length: 13 }, (_, i) => r[i] ?? null))).extract);
+    const one = ["공정", "위험한 상황과 결과", "현재 위험성", "개선 계획", "담당"];
+    expect(outside([one, ["포장", "끼임", "중", "덮개", "김반장"], one, ["운반", "넘어짐", "하", "정리", "이반장"]])).toBeNull();
+    expect(outside([["작성 예", "위험한 상황과 결과", "등급(참고)", "감소대책"], ["예시", "끼임", "중", "덮개"], top, leaf, row])).toBeNull();
+    expect(outside([top, leaf, row, [...top, null, "결재"], leaf, row])).toBeNull();
+    expect(outside([top, leaf, row, [2, "현재 위험성", "개선 계획", "넘어진다", "중"], row])).toBeNull();
+  });
+  it("결재란에 담당이 있어도 막지 않고, 번호 열을 지운 다른 표는 막는다", () => {
+    const wide = (rows: (string | number | null)[][]) => shiftedTableRow(flatExtract([..."ABCDEFGHIJKLMNOP"].map(c => "칸" + c), rows.map(r => Array.from({ length: 16 }, (_, i) => r[i] ?? null))).extract);
+    const boxed = [...top, "결재", "담당", "검토", "승인"], old = ["번호", "공정", "작업", "위험한 상황과 결과", "위험성", "척도 등급(참고)", "허용 여부", "감소대책", "법령 사항"];
+    expect(wide([boxed, leaf, row, top, leaf, row])).toBeNull();
+    expect(wide([top, leaf, row, boxed, leaf, row])).toBeNull();
+    expect(wide([old, row, [...old, "결재", "담당", "검토"], row])).toBeNull();
+    expect(wide([top, leaf, row, top.slice(1), leaf.slice(1), row.slice(1)])).toBe(5);
+    expect(wide([old, row, old.slice(1), row.slice(1)])).toBe(4);
+    // 같은 표 둘 가운데 아래 표를 본표로 고르면 위 표가 빠진다
+    const twice = flatExtract([..."ABCDEFGHIJK"].map(c => "칸" + c), [top, leaf, row, top, leaf, row].map(r => Array.from({ length: 11 }, (_, i) => r[i] ?? null))).extract;
+    expect(shiftedTableRow(twice, [2, 3])).toBeNull();
+    expect(shiftedTableRow(twice, [5, 6])).toBe(5);
+  });
+  it("병합을 풀고 값만 붙인 같은 표는 막지 않는다", () => {
+    const merged = ["번호", "공정", "작업", "위험한 상황과 결과", "위험성", "허용 여부", "감소대책", "담당", "예정일", "완료일", "개선 후 위험성"];
+    expect(check([row, top, merged, row])).toBeNull();
+  });
   it("같은 구성의 머리글, 참고표, 열 이름을 닮은 자료는 막지 않는다", () => {
     expect(check([row, ["작성 예", "위험한 상황과 결과", "감소대책", "담당", "예정일", "완료일"], ["예시", "끼임", "덮개", "김반장"]])).toBeNull();
     expect(check([row, top, leaf, row])).toBeNull();

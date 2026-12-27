@@ -22,6 +22,7 @@ describe("typed guest carry", { timeout: 30_000 }, () => {
     try {
       await attach(tab);
       await member();
+      await button(p, "여기에 저장").click();
       await decide(p);
       const first = state.sheets[0].cycle.id;
       const answers = { typeId: "guard", business: "90101", jobs: ["T01061", "T07266"] };
@@ -31,6 +32,7 @@ describe("typed guest carry", { timeout: 30_000 }, () => {
         return route.fulfill({ json: { rows: [], resumedCycleId: first, hasEarlierCycles: false } });
       });
       await member(tab);
+      await button(tab, "여기에 저장").click();
       await decide(tab);
       expect(await button(tab, "정기 평가").count()).toBe(0);
       expect(calls("first-time")).toHaveLength(1);

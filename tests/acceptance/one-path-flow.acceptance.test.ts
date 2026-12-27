@@ -1,7 +1,16 @@
 import { CARRY_KEY } from "@/lib/risk-v0/first-time/carry";
+import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { button, card, decide, due, field, finish, heading, nav, origin, owner, receive, risk, sheet,
   steps, text, today, workspace } from "./one-path-fixture";
+
+/** delta_21 116항: 사업장이 하나여도 「여기에 저장」을 눌러야 만든다. */
+const question = (p: Page) => heading(p, "한식당에 저장할까요?");
+async function agree(p: Page) {
+  await question(p).waitFor();
+  await button(p, "여기에 저장").click();
+}
+const packet = (p: Page) => p.evaluate(key => sessionStorage.getItem(key), CARRY_KEY);
 
 describe("진입과 이어쓰기", { timeout: 30_000 }, () => {
   const setup = workspace();
@@ -198,6 +207,7 @@ describe("진입과 이어쓰기", { timeout: 30_000 }, () => {
     try {
       await attach(tab);
       await Promise.all([member(), member(tab)]);
+      await Promise.all([agree(p), agree(tab)]);
       await decide(p);
       await Promise.all([button(tab, /^처음 만들어요/).or(heading(tab, "정하기")).first().waitFor(),
         card(p, "조리대 화상 02").waitFor()]);
@@ -236,6 +246,7 @@ describe("진입과 이어쓰기", { timeout: 30_000 }, () => {
       const ledger = "/api/risk-v0/ledger/";
       const firstRead = p.waitForRequest(request => new URL(request.url()).pathname === ledger + "assessments");
       await member();
+      await agree(p);
       await decide(p);
       const cycleId = new URL((await firstRead).url()).searchParams.get("cycleId");
       expect(cycleId).toEqual(expect.any(String));
@@ -252,6 +263,7 @@ describe("진입과 이어쓰기", { timeout: 30_000 }, () => {
         }
       });
       await member(tab);
+      await agree(tab);
       const kind = tab.getByText("이번에는 어떤 평가인가요?", { exact: true });
       await heading(tab, "정하기").or(kind).first().waitFor();
       const query = new URLSearchParams({
@@ -277,6 +289,7 @@ describe("진입과 이어쓰기", { timeout: 30_000 }, () => {
     const { p, member, calls, fail, state } = await guest();
     fail("first-time", 422);
     await member();
+    await agree(p);
     await button(p, "다시 저장").waitFor();
     expect(await text(p)).toContain("합성 오류 first-time");
     const removed = p.getByRole("article").filter({ hasText: "조리대 화상 01" });
@@ -297,6 +310,7 @@ describe("진입과 이어쓰기", { timeout: 30_000 }, () => {
     if (mode === "만료") await p.clock.fastForward(600_000);
     else {
       await member();
+      await agree(p);
       await decide(p);
       state.user = "other-user";
       state.name = "다른 회원";
@@ -335,6 +349,7 @@ describe("진입과 이어쓰기", { timeout: 30_000 }, () => {
     const { p, state, calls, member } = await guest();
     state.sheets.push(sheet("prior"));
     await member();
+    await agree(p);
     await button(p, /^수시 평가/).waitFor();
     expect(calls("first-time")).toHaveLength(0);
     await button(p, /^수시 평가/).click();
@@ -377,6 +392,7 @@ describe("진입과 이어쓰기", { timeout: 30_000 }, () => {
     const { p, state, calls, member } = await guest();
     state.holdCreation = true;
     await member();
+    await agree(p);
     await expect.poll(() => state.sheets.length).toBe(1);
     const saved = state.sheets[0].cycle.id;
     state.holdCreation = false;
@@ -393,5 +409,118 @@ describe("진입과 이어쓰기", { timeout: 30_000 }, () => {
       Array(calls("first-time").length).fill(saved));
     expect(calls("first-time")[0].body.requestId).toBe(saved);
     expect(state.sheets[0].rows.map(r => r.fields.hazard)).toEqual(["조리대 화상 02"]);
+  });
+
+  /** 비회원 A가 고른 답이 남은 탭에서 사업장이 하나인 B가 로그인한다. */
+  async function nextMember(width: number) {
+    const f = await guest();
+    await f.p.setViewportSize({ width, height: 844 });
+    f.state.user = "member-b";
+    f.state.name = "다른 회원";
+    await f.member();
+    await question(f.p).waitFor();
+    /** 누르기 전에는 미리보기도 만들기도 요청하지 않는다. */
+    const quiet = async () => {
+      await f.p.waitForTimeout(500);
+      expect(f.calls("first-time")).toEqual([]);
+      expect(f.calls("first-time-preview")).toEqual([]);
+      expect(f.state.sheets).toEqual([]);
+    };
+    return { ...f, quiet };
+  }
+
+  it.each([390, 1280])("delta 21 §116 · %s px 앞사람의 답은 누르기 전에 저장되지 않고, 「처음 화면으로」를 누르면 새로고침해도 돌아오지 않는다", async width => {
+    const { p, quiet, calls } = await nextMember(width);
+    await quiet();
+    expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    for (const name of ["여기에 저장", "처음 화면으로"]) {
+      const box = (await button(p, name).boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(box.y + box.height).toBeLessThanOrEqual(844);
+    }
+    await p.reload();
+    await question(p).waitFor();
+    await quiet();
+    expect(await packet(p)).not.toBeNull();
+
+    await button(p, "처음 화면으로").click();
+    await button(p, /^처음 만들어요/).waitFor();
+    expect(await packet(p)).toBeNull();
+    const reads = calls("cycles", "GET").length;
+    await p.reload();
+    await button(p, /^처음 만들어요/).waitFor();
+    await expect.poll(() => calls("cycles", "GET").length).toBeGreaterThan(reads);
+    expect(await question(p).count()).toBe(0);
+    expect(await text(p)).not.toMatch(/조리대 화상|비회원으로 고른 내용/);
+    expect(await packet(p)).toBeNull();
+    await quiet();
+  });
+
+  it.each([390, 1280])("delta 21 §116 · %s px 「여기에 저장」을 연달아 눌러도 한 번만 만들고, 새로고침해도 더 만들지 않는다", async width => {
+    const { p, calls, state } = await nextMember(width);
+    await button(p, "여기에 저장").evaluate(el => { (el as HTMLButtonElement).click(); (el as HTMLButtonElement).click(); });
+    await decide(p);
+    expect(calls("first-time")).toHaveLength(1);
+    expect(calls("first-time")[0].body).toMatchObject({ siteId: state.siteId, answers: { presence: { "T00001:C-0": "no" } } });
+    expect(await packet(p)).toBeNull();
+    await p.reload();
+    await button(p, /^처음 만들어요/).waitFor();
+    expect(await question(p).count()).toBe(0);
+    await p.waitForTimeout(500);
+    expect(calls("first-time")).toHaveLength(1);
+    expect(state.sheets).toHaveLength(1);
+  });
+
+  it.each(["둘 다 저장", "한쪽은 처음 화면으로"])("delta 21 §116 · 같은 답이 남은 두 탭은 저마다 묻고 평가표는 하나만 생긴다 — %s", async mode => {
+    const { p, member, attach, calls, state } = await guest();
+    const [tab] = await Promise.all([p.waitForEvent("popup"), p.evaluate(() => { window.open("about:blank"); })]);
+    try {
+      await attach(tab);
+      await Promise.all([member(), member(tab)]);
+      await Promise.all([question(p).waitFor(), question(tab).waitFor()]);
+      await p.waitForTimeout(500);
+      expect(calls("first-time")).toEqual([]);
+      if (mode === "둘 다 저장") {
+        await agree(p);
+        await decide(p);
+        await tab.reload();
+        await question(tab).waitFor();
+        expect(calls("first-time")).toHaveLength(1);
+        await agree(tab);
+        await decide(tab);
+        expect(new Set(calls("first-time").map(w => w.body.requestId)).size).toBe(1);
+      } else {
+        await button(p, "처음 화면으로").click();
+        await button(p, /^처음 만들어요/).waitFor();
+        await tab.reload();
+        await question(tab).waitFor();
+        expect(calls("first-time")).toEqual([]);
+        await agree(tab);
+        await decide(tab);
+        expect(calls("first-time")).toHaveLength(1);
+        await p.reload();
+        await button(p, /^처음 만들어요/).waitFor();
+        expect(calls("first-time")).toHaveLength(1);
+      }
+      expect(state.sheets).toHaveLength(1);
+    } finally { await tab.close(); }
+  });
+
+  it("delta 21 §116 · 앞사람이 누른 뒤 저장에 실패한 답이 남아도 다음 사람의 사업장에 저절로 만들지 않는다", async () => {
+    const { p, member, calls, fail, state } = await guest();
+    fail("first-time", 422);
+    await member();
+    await agree(p);
+    await button(p, "다시 저장").waitFor();
+    expect(calls("first-time")).toHaveLength(1);
+    state.user = "member-b";
+    state.name = "다른 회원";
+    state.siteId = "site-b";
+    await p.reload();
+    await button(p, "평가표 만들기").or(question(p)).or(button(p, /^처음 만들어요/)).first().waitFor();
+    await p.waitForTimeout(500);
+    expect(calls("first-time")).toHaveLength(1);
+    expect(state.sheets).toEqual([]);
   });
 });

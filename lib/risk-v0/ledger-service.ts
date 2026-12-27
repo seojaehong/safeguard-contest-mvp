@@ -1253,7 +1253,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
 
       const { data, engine } = await extract(source.storage_path, info.name);
       const binding = reviewedBinding(info, data, input);
-      const shifted = shiftedTableRow(data);
+      const shifted = shiftedTableRow(data, binding.headerRows);
       if (shifted) throw new LedgerServiceError(400, "BAD_BINDING", `${shifted}행부터 열 순서가 다른 표가 이어져 있어요. 아래 표를 다른 파일로 나눠 올려 주세요.`);
       const lastRow = lastRowOf(info, data);
       const { rows, sourceCriteria } = proposeFromExtract(info, data, { binding, excludedRows: input.excludedRows });

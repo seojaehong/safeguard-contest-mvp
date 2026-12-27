@@ -343,6 +343,10 @@ describe("delta_7 사장님 말로 찾기", { timeout: 30_000 }, () => {
     ]));
     expect(packet.answers).toEqual({ ...expectedSelection, rowAnswers: answers("key"), lastAnswers: answers("hazard") });
     await f.member();
+    // delta_21 116항: 로그인만으로는 만들지 않고 「여기에 저장」을 눌러야 만든다.
+    await button(f.page, "여기에 저장").waitFor();
+    expect(f.calls.filter(c => c.action === "first-time")).toHaveLength(0);
+    await button(f.page, "여기에 저장").click();
     await expect.poll(() => f.calls.filter(c => c.action === "first-time").length).toBe(1);
     const save = f.calls.find(c => c.action === "first-time");
     expect(save).toMatchObject({ method: "POST", status: 201, input: { requestId: packet.requestId } });
@@ -367,6 +371,10 @@ describe("delta_7 사장님 말로 찾기", { timeout: 30_000 }, () => {
     await f.page.evaluate(({ key, answers, requestId }) => sessionStorage.setItem(key,
       JSON.stringify({ v: 3, savedAt: Date.now(), answers, requestId })), { key: carryKey, answers: { ...answers, rowAnswers }, requestId });
     await f.member();
+    // delta_21 116항: 로그인만으로는 만들지 않고 「여기에 저장」을 눌러야 만든다.
+    await button(f.page, "여기에 저장").waitFor();
+    expect(f.calls.filter(c => c.action === "first-time")).toHaveLength(0);
+    await button(f.page, "여기에 저장").click();
     await expect.poll(() => f.calls.filter(c => c.action === "first-time").length).toBe(1);
     const save = f.calls.find(c => c.action === "first-time")!;
     expect(save).toMatchObject({ status: 201, input: { requestId } });

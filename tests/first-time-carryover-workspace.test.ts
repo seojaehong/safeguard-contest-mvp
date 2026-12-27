@@ -70,7 +70,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     expect(errors).toEqual([]);
   });
 
-  async function open({ existing = false, earlier = false, failCreate = false, canAnalyzePhotos = false, organizations = [org], saved = answers, failPreview = false, guest = false, restaurant = false, path = "/", seed = true, previewStatus = 503, previewCode = "UNAVAILABLE", previewGate = Promise.resolve() } = {}) {
+  async function open({ existing = false, earlier = false, failCreate = false, canAnalyzePhotos = false, organizations = [org], saved = answers, failPreview = false, guest = false, restaurant = false, path = "/", seed = true, confirmSave = true, previewStatus = 503, previewCode = "UNAVAILABLE", previewGate = Promise.resolve() } = {}) {
     const previews: unknown[] = [];
     const creates: unknown[] = [];
     const packet = JSON.stringify({ v: 3, requestId: '12222222-2222-4222-8222-222222222222', savedAt: Date.now(), answers: { ...saved, rowAnswers: carryRows(saved) } });
@@ -126,6 +126,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     if (seed) query.set("seed", "1");
     if (restaurant) query.set("restaurant", "1");
     await page.goto(origin + path + "?" + query + "#workspace-resume");
+    if (seed && !guest && confirmSave && organizations.flatMap(o => o.sites).length === 1 && saved.business !== "not-allowed" && path === "/") await button("여기에 저장").click();
     return { packet, previews, creates };
   }
   const stored = () => page.evaluate(key => sessionStorage.getItem(key), CARRY_KEY);
@@ -471,6 +472,18 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     await button("확인하고 받기").click();
     await page.getByText(/평가자 미정/).waitFor();
     expect(await page.getByTestId("risk-ledger").innerText()).not.toContain("이전 담당");
+  });
+
+  it("사업장이 하나여도 누르기 전에는 만들지 않고, 처음 화면으로 나가면 앞사람의 답을 지운다", async () => {
+    const state = await open({ confirmSave: false });
+    await page.getByRole("heading", { name: org.sites[0].name + "에 저장할까요?" }).waitFor();
+    await page.waitForTimeout(500);
+    expect(state.creates).toEqual([]);
+    expect(state.previews).toEqual([]);
+    await button("처음 화면으로").click();
+    await start().waitFor();
+    expect(await stored()).toBeNull();
+    expect(state.creates).toEqual([]);
   });
 
   it("허용되지 않은 업종이면 키를 지우고 시작 화면을 연다", async () => {

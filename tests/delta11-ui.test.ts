@@ -166,7 +166,7 @@ describe("D11- workspace", { timeout: 30000 }, () => {
       state.sheets.push(sheet(body.requestId));
       return r.abort();
     });
-    if (reload) await member();
+    if (reload) { await member(); await button(p, "여기에 저장").click(); }
     else await button(p, "평가표 만들기").click();
     await expect.poll(() => state.sheets.length).toBe(1);
     const a = await popup(p);

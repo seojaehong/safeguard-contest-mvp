@@ -292,7 +292,7 @@ describe("사업 유형으로 고른 일과 위험", { timeout: 30_000 }, () => 
     expect(await prompt(f.p).count()).toBe(0);
   });
 
-  it("T06 비회원 미용실 유형을 이 창에 보관하고 로그인 후 같은 답으로 자동 저장한다", async () => {
+  it("T06 비회원 미용실 유형을 이 창에 보관하고 로그인 후 「여기에 저장」을 누르면 같은 답으로 저장한다", async () => {
     const f = await open({ guest: true });
     await searchBeauty(f, "헤어샵");
     await draft(f.p).click();
@@ -307,6 +307,10 @@ describe("사업 유형으로 고른 일과 위험", { timeout: 30_000 }, () => 
     expect(packet).not.toBeNull();
     expect(packet!.answers).toMatchObject({ business: "90504", typeId: "beauty", jobs: beautyJobs });
     await f.member();
+    // delta_21 116항: 로그인만으로는 만들지 않고 「여기에 저장」을 눌러야 만든다.
+    await button(f.p, "여기에 저장").waitFor();
+    expect(f.calls("first-time")).toHaveLength(0);
+    await button(f.p, "여기에 저장").click();
     await decide(f.p);
     const saved = f.calls("first-time");
     expect(saved).toHaveLength(1);

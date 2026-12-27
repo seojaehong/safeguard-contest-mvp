@@ -121,6 +121,12 @@ async function expectMark(
   }
 }
 
+/** delta_21 116항: 사업장이 하나여도 「여기에 저장」을 눌러야 만든다. */
+async function agree(page: Page) {
+  await page.getByRole("heading", { name: "합성 현장에 저장할까요?", exact: true }).waitFor();
+  await button(page, "여기에 저장").click();
+}
+
 function stored(page: Page) {
   return page.evaluate(key => sessionStorage.getItem(key), CARRY_KEY);
 }
@@ -353,6 +359,7 @@ describe("비회원 초안에서 회원 제안본으로 이어 쓰기", () => {
       f.state.beforeCreate = gate.promise;
       try {
         await f.page.goto(`${harness.baseUrl}/#workspace-resume`);
+        await agree(f.page);
         await expect.poll(() => calls(f.requests, "/first-time").length, { timeout: 15_000 }).toBe(1);
         // delta_11 §12: even a request already sent must not consume the packet before success.
         const pending = await stored(f.page);
@@ -397,6 +404,7 @@ describe("비회원 초안에서 회원 제안본으로 이어 쓰기", () => {
     run(async f => {
       const { page, requests } = f;
       await openResume(page, validPacket());
+      await agree(page);
       await page.getByRole("heading", { name: "정하기", exact: true }).waitFor();
       expect(await words(page, "어떤 업종인가요?").count()).toBe(0);
       const rowCard = (row: Row) => page.getByRole("article")
@@ -438,6 +446,7 @@ describe("비회원 초안에서 회원 제안본으로 이어 쓰기", () => {
     run(async f => {
       f.state.rejectOnce = true;
       await openResume(f.page, validPacket());
+      await agree(f.page);
       await button(f.page, "다시 저장").waitFor();
       await f.page.getByText(/합성 저장 거절/).first().waitFor();
       await expectMark(f.page, A, "빼기");
@@ -478,6 +487,7 @@ describe("비회원 초안에서 회원 제안본으로 이어 쓰기", () => {
   it("회원이 한 번 이어 연 뒤 새로 고치면 업종 화면을 열고 제안본을 다시 요청하지 않는다", () =>
     run(async f => {
       await openResume(f.page, validPacket());
+      await agree(f.page);
       await f.page.getByRole("heading", { name: "정하기", exact: true }).waitFor();
       const writes = calls(f.requests, "/first-time");
       expect(writes).toHaveLength(1);
