@@ -486,6 +486,44 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     expect(state.creates).toEqual([]);
   });
 
+  it("저장에 실패한 답은 누른 계정만 이어 쓰고, 다른 계정으로 다시 열면 지운다", async () => {
+    const state = await open({ failCreate: true });
+    await page.getByText("저장 실패", { exact: true }).waitFor();
+    const mine = JSON.parse((await stored())!);
+    expect(mine).toMatchObject({ attempted: true, owner: expect.any(String) });
+    const reopen = async (packet: object) => {
+      state.previews.length = 0;
+      await page.evaluate(({ key, value }) => { sessionStorage.setItem(key, value); history.replaceState(null, "", location.pathname + location.hash); }, { key: CARRY_KEY, value: JSON.stringify(packet) });
+      await page.reload();
+    };
+    await reopen(mine);
+    await button("평가표 만들기").waitFor();
+    expect(await button("여기에 저장").count()).toBe(0);
+    // 주인을 모르는 답은 이미 시도했어도 먼저 묻는다
+    await reopen({ ...mine, owner: undefined });
+    await button("여기에 저장").waitFor();
+    expect(state.previews).toEqual([]);
+    await reopen({ ...mine, owner: "다른 계정" });
+    await expect.poll(stored).toBeNull();
+    await page.waitForTimeout(500);
+    expect(await button("여기에 저장").count()).toBe(0);
+    expect(state.previews).toEqual([]);
+    expect(state.creates).toHaveLength(1);
+  });
+
+  it("사업장이 없는 계정은 사업장을 만들기 전에 고른 내용을 지울 수 있다", async () => {
+    const state = await open({ organizations: [] });
+    await noScope();
+    await page.route("**/ledger/context", route => route.fulfill({ json: { organizations: [org] } }));
+    await button("고른 내용 지우기").click();
+    expect(await stored()).toBeNull();
+    await page.getByLabel("사업장(가게) 이름").fill("포장실");
+    await button("시작하기").click();
+    await start().waitFor();
+    expect(state.previews).toEqual([]);
+    expect(state.creates).toEqual([]);
+  });
+
   it("허용되지 않은 업종이면 키를 지우고 시작 화면을 연다", async () => {
     const state = await open({ saved: { ...answers, business: "not-allowed" } });
     await start().waitFor();

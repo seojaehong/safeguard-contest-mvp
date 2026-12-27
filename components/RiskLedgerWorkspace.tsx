@@ -29,7 +29,7 @@ import { RiskTbmJournal, type CardRisk } from "./RiskTbmJournal";
 import { RiskAfterDownload } from "./RiskAfterDownload";
 import type { IndustryOption } from "@/lib/risk-v0/first-time/industry-search";
 import { FIRST_TIME_BUSINESSES } from "@/lib/risk-v0/first-time/choices";
-import { clearCarry, readCarry, updateCarry, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/carry";
+import { clearCarry, ownsCarry, readCarry, updateCarry, type FirstTimeAnswers } from "@/lib/risk-v0/first-time/carry";
 import { RiskFirstTimeFlow } from "./RiskFirstTimeFlow";
 import { initialSite, RiskSiteBar, type SiteSession } from "./RiskSiteBar";
 import { RiskReadingChecks, RiskResultBoard } from "./RiskFindingList";
@@ -317,7 +317,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const loginCta = useRef<HTMLAnchorElement>(null);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const sampleDisclosure = useRef<HTMLDetailsElement>(null);
-  const [entry, setEntryChoice] = useState<"upload" | "new" | { resume: FirstTimeAnswers; requestId: string; pendingSite: boolean; attempted: boolean } | null>(null);
+  const [entry, setEntryChoice] = useState<"upload" | "new" | { resume: FirstTimeAnswers; requestId: string; pendingSite: boolean; attempted: boolean; owned: boolean } | null>(null);
   const startedWithCarry = entry !== null && typeof entry === "object";
   const resume = startedWithCarry ? entry.resume : undefined;
   const entryChoice = startedWithCarry ? "new" : entry;
@@ -454,6 +454,13 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     catch (error) { console.warn("Could not clear first-time carry", error); }
     setEntryChoice(null);
   }
+  /** 이 계정이 저장하겠다고 눌렀다. 다른 계정으로 다시 열면 지워진다 */
+  function claimCarry() {
+    if (!startedWithCarry) return;
+    try { updateCarry({ owner: userId }); }
+    catch (error) { console.warn("Could not mark first-time carry", error); }
+    setEntryChoice({ ...entry, pendingSite: false, owned: true });
+  }
   const checkedCarry = useRef(Boolean(selected));
   useEffect(() => {
     if (!orgs || checkedCarry.current) return;
@@ -462,15 +469,16 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
       const options = industries ?? FIRST_TIME_BUSINESSES;
       const siteCount = orgs.flatMap(org => org.sites).length;
       let requestId = "", pendingSite = siteCount > 1, attempted = false;
+      const owned = ownsCarry(sessionStorage, userId);
       const resume = readCarry(sessionStorage, Date.now(), id => options.some(option => option.id === id),
         (id, confirm, tried) => { requestId = id; pendingSite ||= confirm; attempted = tried; },
         () => setSetupNotice("사이트가 새로 바뀌어 고른 내용을 이어 쓰지 못했어요. 다시 골라 주세요."));
       // 같은 탭에서 다른 사람이 로그인했을 수 있다. 사업장이 하나여도 누르기 전에는 저장하지 않는다
-      if (resume) setEntryChoice({ resume, requestId, pendingSite: pendingSite || (siteCount === 1 && !attempted), attempted });
+      if (resume) setEntryChoice({ resume, requestId, pendingSite: pendingSite || (siteCount === 1 && !owned), attempted, owned });
     } catch (error) {
       console.warn("Could not read first-time carry from session storage", error);
     }
-  }, [orgs, scope, industries]);
+  }, [orgs, scope, industries, userId]);
 
   useEffect(() => {
     if (!scope) return;
@@ -1321,7 +1329,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
       void run("setup", async () => {
         try {
           if (!companyName || !siteName) throw new Error("이름을 입력해 주세요.");
-          if (carryWaiting) updateCarry({ attempted: true, confirmSite: true });
+          if (carryWaiting) updateCarry({ attempted: true, confirmSite: true, owner: userId });
           const data = await call<LedgerContext>("POST", "context", { companyName, siteName });
           if (carryWaiting) updateCarry({ confirmSite: false });
           openContext(data);
@@ -1331,7 +1339,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
           }
         } catch (error) {
           if (error instanceof ApiError && error.code === "WORKSPACE_CHANGED") {
-            if (startedWithCarry) setEntryChoice({ ...entry, attempted: true, pendingSite: true });
+            if (startedWithCarry) setEntryChoice({ ...entry, attempted: true, pendingSite: true, owned: true });
             const saved = await call<LedgerContext>("GET", "context");
             const existing = saved.organizations.find(org => org.sites.length);
             openContext(saved);
@@ -1346,7 +1354,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     }}>
       <h2 className={styles.startQuestion}>내 사업장 만들기</h2>
       {setupNotice && <p role="status">{setupNotice}</p>}
-      {carryWaiting && <p className={styles.notice} role="status">고른 내용은 10분 동안 이 창에 보관돼요. 사업장을 만들면 이어서 열려요.</p>}
+      {carryWaiting && <p className={styles.notice} role="status">고른 내용은 10분 동안 이 창에 보관돼요. 사업장을 만들면 이어서 열려요. 직접 고른 내용이 아니면 먼저 지워 주세요.</p>}
+      {carryWaiting && <button type="button" className={styles.quiet} disabled={Boolean(busy)} onClick={discardCarry}>고른 내용 지우기</button>}
       <label className={styles.field}>사업장(가게) 이름
         <input name="siteName" maxLength={60} required />
       </label>
@@ -1366,16 +1375,16 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   // A remembered site is not consent to save guest answers there.
   if (startedWithCarry && entry.pendingSite) {
     const sites = orgs.flatMap(org => org.sites);
-    if (sites.length === 1 && !entry.attempted) return <div className={styles.wrap} data-testid="risk-ledger">
+    if (sites.length === 1 && !(entry.attempted && entry.owned)) return <div className={styles.wrap} data-testid="risk-ledger">
       <h2>{sites[0].name}에 저장할까요?</h2>
       <p>로그인하기 전에 고른 내용으로 평가표를 만들어요. 직접 고른 내용이 아니면 「처음 화면으로」를 눌러 주세요. 고른 내용은 지워져요.</p>
-      <button type="button" className={styles.primary} disabled={Boolean(busy)} onClick={() => setEntryChoice({ ...entry, pendingSite: false })}>여기에 저장</button>
+      <button type="button" className={styles.primary} disabled={Boolean(busy)} onClick={claimCarry}>여기에 저장</button>
       <button type="button" disabled={Boolean(busy)} onClick={discardCarry}>처음 화면으로</button>
     </div>;
     return <div className={styles.wrap} data-testid="risk-ledger">
       {entry.attempted && <>
         <p>이미 만든 사업장이 있어요. {orgs.flatMap(org => org.sites).find(site => site.id === scope.siteId)?.name}</p>
-        <button type="button" disabled={Boolean(busy)} onClick={() => setEntryChoice({ ...entry, pendingSite: false })}>여기에 만들기</button>
+        <button type="button" disabled={Boolean(busy)} onClick={claimCarry}>여기에 만들기</button>
       </>}
       <RiskSiteBar organizations={orgs} scope={scope} userId={userId} chooseDestination locked={Boolean(busy)}
         onBusy={pending => setBusy(pending ? "workspaces" : "")}
@@ -1385,7 +1394,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
           setCycles([]);
           setSetupNotice("");
           setScope(site.scope);
-          setEntryChoice({ ...entry, pendingSite: false });
+          claimCarry();
         }} />
       <button type="button" disabled={Boolean(busy)} onClick={discardCarry}>처음 화면으로</button>
     </div>;

@@ -158,7 +158,8 @@ const beside = (table: Table, note: (string | null)[][]): Table => {
   const width = Math.max(...table.rows.map(row => row.length));
   return { ...table, rows: table.rows.map((row, r) => [...row, ...Array<null>(width - row.length).fill(null), null, ...note[r] ?? []]) };
 };
-const signs: Record<string, (string | null)[][]> = { "결재": [["결재"]], "결재·담당·검토·승인": [["결재", "담당", "검토", "승인"]], "아랫줄까지 쓴 결재란": [["결재", "담당", "승인"], [null, "김반장", "박소장"]] };
+const signs: Record<string, (string | null)[][]> = { "결재": [["결재"]], "결재·담당·검토·승인": [["결재", "담당", "검토", "승인"]], "아랫줄까지 쓴 결재란": [["결재", "담당", "승인"], [null, "김반장", "박소장"]],
+  "판정 기준표": [["점수", "등급", "허용 여부"], ["1~2", "낮음", "허용"], ["3~4", "보통", "불가"]] };
 it.each(same.flatMap(name => Object.keys(signs).flatMap(sign => ["위", "아래"].map(place => ({ name, sign, place })))))(
   "delta 21 §113 · 같은 「$name」 두 표 가운데 $place 표 옆에만 「$sign」이 있어도 값이 모두 저장된다", async ({ name, sign, place }) => {
     const { up, down } = books[name], top = place === "위" ? beside(up.table, signs[sign]) : up.table, low = place === "아래" ? beside(down.table, signs[sign]) : down.table;
@@ -188,7 +189,10 @@ it.each(["three_level_v1 짧은 서식", "옛 3×3"])("delta 21 §113 · 1행부
 it.each(same)("delta 21 §113 · 「%s」의 위나 아래에 「위험한 상황과 결과」와 「등급(참고)」이 있는 작성 예를 붙이거나, 자료에 묶음 이름을 그대로 적어도 저장한다", async name => {
   const { bytes, info, table } = books[name].up, own = (await single(name, "up")).rows;
   const example: Table = { rows: [["작성 예", hazardName, "등급(참고)", "감소대책"], ["예시", "예시 위험", "중", "예시 대책"]], merges: [] };
-  for (const parts of [[example, blank, info, table], [info, table, blank, example]]) {
+  // 119항. 「허용 여부」까지 있는 작성 예와 판정 기준표도 우리 표가 아니다.
+  const allowed: Table = { rows: [["작성 예", hazardName, "등급(참고)", "허용 여부", "감소대책"], ["예시", "예시 위험", "중", "불가", "예시 대책"]], merges: [] };
+  const criteria: Table = { rows: [["점수", "등급", "허용 여부"], ["1~2", "낮음", "허용"], ["3~4", "보통", "불가"]], merges: [] };
+  for (const parts of [example, allowed, criteria].flatMap(extra => [[extra, blank, info, table], [info, table, blank, extra]])) {
     const sent = await send(await put(bytes, stack(parts)), null);
     expect([sent.status, sent.message]).toEqual([201, ""]);
     expect(sent.rows.slice(0, own.length)).toEqual(own);

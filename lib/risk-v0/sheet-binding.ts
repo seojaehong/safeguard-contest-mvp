@@ -304,10 +304,10 @@ export function shiftedTableRow(extract: ExtractXlsxRowsResult, headerRows: read
     // 아래로 병합한 이름은 윗줄에만 둔다
     const leaf = cellsOf(row + 1).filter(([col, text]) => !once(head).some(([c, t]) => c === col && t === text));
     const grouped = has(head, "현재위험성", "개선계획") && has(leaf, "담당", "예정일");
-    if (!grouped && !(has(head, "허용여부") && head.some(([, text]) => text.endsWith("등급(참고)")))) continue;
+    if (!grouped && !(has(head, "허용여부") && has(head, "척도등급(참고)"))) continue;
     if (grouped) under = row + 1;
     // 표 옆 결재란에도 「담당」이 있다. 담당과 날짜는 두 줄 머리글의 아랫줄에서 처음 나온 것만 우리 열이다
-    const own = [...head.filter(([, text]) => HEAD_NAMES.has(text)), ...(grouped ? leaf.filter(([, text], i) => PLAN_NAMES.has(text) && leaf.findIndex(([, t]) => t === text) === i) : [])].map(([col]) => col);
+    const own = [...head.filter(([, text], i) => HEAD_NAMES.has(text) || (!grouped && text === "허용여부" && head.findIndex(([, t]) => t === text) === i)), ...(grouped ? leaf.filter(([, text], i) => PLAN_NAMES.has(text) && leaf.findIndex(([, t]) => t === text) === i) : [])].map(([col]) => col);
     const from = Math.min(...own), to = Math.max(...own);
     const layout = [head, grouped ? leaf : []].map(cells => once(cells).filter(([col]) => col >= from && col <= to).map(([col, text]) => col + ":" + text).join("|")).join("//");
     if (first !== null && layout !== first) return row;
@@ -319,7 +319,7 @@ export function shiftedTableRow(extract: ExtractXlsxRowsResult, headerRows: read
   return top && Number.isFinite(chosen) && chosen > top + 1 ? chosen : null;
 }
 
-const HEAD_NAMES = new Set(["번호", "공정", "작업", "위험한상황과결과", "현재안전조치", "방법", "현재위험성", "허용여부", "감소대책", "개선계획", "장소", "대책단계", "법령사항", "잠정조치", "허용조건", "원문위치"]);
+const HEAD_NAMES = new Set(["번호", "공정", "작업", "위험한상황과결과", "현재안전조치", "방법", "현재위험성", "감소대책", "개선계획", "장소", "대책단계", "법령사항", "잠정조치", "허용조건", "원문위치"]);
 const PLAN_NAMES = new Set(["담당", "예정일", "완료일", "개선후위험성"]);
 
 function lastColumn(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult): string {

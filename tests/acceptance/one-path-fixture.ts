@@ -121,6 +121,7 @@ export function workspace() {
     const p = page;
     const siteId: string = randomUUID(), organizationId = randomUUID();
     const state = { holdCreation: false, photos: false, user: String(randomUUID()), name: owner, siteId, hasSite: true, policy: "reason",
+      /** 둘째 사업장부터 */ moreSites: [] as { id: string; name: string }[], /** 다른 탭이 사업장을 먼저 만들었다 */ siteTaken: false,
       catalog: [risk(1), risk(2)], sheets, latency: 0, active: 0, peak: 0, skipRecord: false };
     const api = real ? restaurantApi(state.user, organizationId, siteId) : null;
     const log: Entry[] = [];
@@ -166,6 +167,7 @@ export function workspace() {
         try {
           if (patch && state.latency) await new Promise(resolve => setTimeout(resolve, state.latency));
           const status = failures.get(path)?.shift();
+          if (status === 0) return route.abort("internetdisconnected"); // 오프라인
           if (status) {
             entry.status = status;
             return route.fulfill({ status, headers: { "Retry-After": "1" },
@@ -173,9 +175,12 @@ export function workspace() {
           }
           if (path === "usage") return reply({});
           if (path === "context") {
-            if (method === "POST") state.hasSite = true;
+            if (method === "POST") {
+              state.hasSite = true;
+              if (state.siteTaken) return reply({ code: "WORKSPACE_CHANGED", message: "이미 저장된 이름이 입력한 이름과 달라요." }, 409);
+            }
             return reply({ canAnalyzePhotos: state.photos, organizations: state.hasSite ? [{ id: organizationId, name: body.companyName ?? "한식당",
-              sites: [{ id: state.siteId, name: body.siteName ?? "한식당" }] }] : [] });
+              sites: [{ id: state.siteId, name: body.siteName ?? "한식당" }, ...state.moreSites] }] : [] });
           }
           if (api && path !== "standard-exports") {
             const result = await api(method, path, body, url.searchParams);

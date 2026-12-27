@@ -45,7 +45,7 @@ export function carryRows(answers: FirstTimeAnswers): RowAnswers {
     [key, value === "unknown" ? { value, source: "question" } : { value, source: "proposal", legacy: true }]));
 }
 
-export function updateCarry(change?: { requestId?: string; answers?: FirstTimeAnswers; attempted?: true; confirmSite?: boolean; fingerprint?: string; attempts?: Record<string, unknown> }) {
+export function updateCarry(change?: { requestId?: string; answers?: FirstTimeAnswers; attempted?: true; confirmSite?: boolean; owner?: string; fingerprint?: string; attempts?: Record<string, unknown> }) {
   const packet: unknown = JSON.parse(sessionStorage.getItem(CARRY_KEY) ?? "null");
   if (!isRecord(packet) || packet.v !== 3) return;
   if (change) sessionStorage.setItem(CARRY_KEY, JSON.stringify({ ...packet, ...change }));
@@ -139,6 +139,20 @@ export function readCarry(
     storage.setItem?.(CARRY_KEY, JSON.stringify({ v: 3, savedAt: packet.savedAt, requestId, attempted, confirmSite: packet.confirmSite, answers }));
   onRequestId?.(requestId, packet.confirmSite === true, attempted);
   return answers;
+}
+
+/**
+ * 저장하겠다고 누른 계정의 답인지 본다. 다른 계정이 누른 답이면 지운다(같은 탭에서 사람이 바뀐 경우).
+ * 아무도 누르지 않았으면 false 라서 화면이 먼저 묻는다.
+ */
+export function ownsCarry(storage: Pick<Storage, "getItem" | "removeItem">, userId: string): boolean {
+  let owner: unknown;
+  try { owner = Object(JSON.parse(storage.getItem(CARRY_KEY) ?? "null")).owner; }
+  catch { return false; }
+  if (typeof owner !== "string" || !owner) return false;
+  if (owner === userId) return true;
+  clearCarry(storage);
+  return false;
 }
 
 export function hasCarry(storage: Pick<Storage, "getItem">): boolean {

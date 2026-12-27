@@ -728,6 +728,8 @@ describe("열 구성이 다른 우리 표를 이어 붙인 엑셀", () => {
     expect(wide([old, row, [...old, "결재", "담당", "검토"], row])).toBeNull();
     expect(wide([top, leaf, row, top.slice(1), leaf.slice(1), row.slice(1)])).toBe(5);
     expect(wide([old, row, old.slice(1), row.slice(1)])).toBe(4);
+    expect(wide([[...top, null, "점수", "등급", "허용 여부"], leaf, row, top, leaf, row])).toBeNull();
+    expect(wide([["작성 예", "위험한 상황과 결과", "등급(참고)", "허용 여부", "감소대책"], ["예시", "끼임", "중"], top, leaf, row])).toBeNull();
     // 같은 표 둘 가운데 아래 표를 본표로 고르면 위 표가 빠진다
     const twice = flatExtract([..."ABCDEFGHIJK"].map(c => "칸" + c), [top, leaf, row, top, leaf, row].map(r => Array.from({ length: 11 }, (_, i) => r[i] ?? null))).extract;
     expect(shiftedTableRow(twice, [2, 3])).toBeNull();

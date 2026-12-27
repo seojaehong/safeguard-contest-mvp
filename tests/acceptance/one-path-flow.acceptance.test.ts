@@ -507,7 +507,7 @@ describe("진입과 이어쓰기", { timeout: 30_000 }, () => {
     } finally { await tab.close(); }
   });
 
-  it("delta 21 §116 · 앞사람이 누른 뒤 저장에 실패한 답이 남아도 다음 사람의 사업장에 저절로 만들지 않는다", async () => {
+  it("delta 21 §116 · 앞사람이 누른 뒤 저장에 실패한 답이 남아도 다음 사람에게는 미리보기도 만들기도 없고 답도 보이지 않는다", async () => {
     const { p, member, calls, fail, state } = await guest();
     fail("first-time", 422);
     await member();
@@ -517,10 +517,16 @@ describe("진입과 이어쓰기", { timeout: 30_000 }, () => {
     state.user = "member-b";
     state.name = "다른 회원";
     state.siteId = "site-b";
+    const previews = calls("first-time-preview").length;
     await p.reload();
-    await button(p, "평가표 만들기").or(question(p)).or(button(p, /^처음 만들어요/)).first().waitFor();
+    // delta_21 117항: 다른 계정이 누른 답은 지운다.
+    await button(p, /^처음 만들어요/).waitFor();
     await p.waitForTimeout(500);
+    expect(calls("first-time-preview")).toHaveLength(previews);
     expect(calls("first-time")).toHaveLength(1);
+    expect(await packet(p)).toBeNull();
+    expect(await question(p).count()).toBe(0);
+    expect(await text(p)).not.toMatch(/조리대 화상|건물등의종합관리사업|비회원으로 고른 내용/);
     expect(state.sheets).toEqual([]);
   });
 });
