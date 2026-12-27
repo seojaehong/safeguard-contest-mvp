@@ -103,6 +103,8 @@ const PLAN_COLUMNS: XlsxSpecColumn[] = [
   { key: "due", header: "예정일", width: 12, align: "center", wrap: true },
   { key: "completedDate", header: "완료일", width: 12, align: "center", wrap: true }
 ];
+/** 머리글이 「개선 후 / 위험성」으로 나뉘는 너비. 넓거나 좁으면 낱말 중간에서 끊긴다 */
+const RESIDUAL_WIDTH = 8;
 const EMPTY_RECORD_NOTE = "기록이 없으면 손으로 적어 보관하세요.";
 
 function workbookGrade({ scaleId, scaleSpec, raw }: WorkbookRow): string | null {
@@ -320,6 +322,8 @@ function assessmentSheet(rows: readonly WorkbookRow[], grades: readonly (string 
   });
   // 아직 아무 줄도 위험성을 정하지 않았어도 적을 칸은 있어야 한다
   const blank = rawKeys.length === 0 && grades.every(grade => grade == null);
+  // 개선한 뒤 적는 칸이다. 비어 있어도 둔다(안내서 서식에 이 칸이 없는 체크리스트·핵심요인 기술법만 제외)
+  const levelled = rows.length === 0 || rows.some(r => r.scaleId !== "checklist_v1" && r.scaleId !== "direct_v1");
   const group = "현재 위험성";
   const columns: XlsxSpecColumn[] = [
     { key: "number", header: "번호", width: 6, align: "center" },
@@ -335,6 +339,7 @@ function assessmentSheet(rows: readonly WorkbookRow[], grades: readonly (string 
     { key: "acceptable", header: "허용 여부", width: 12, align: "center", wrap: true, group },
     { key: "controlMeasure", header: "감소대책", width: 29, wrap: true },
     ...PLAN_COLUMNS.map(c => ({ ...c, group: "개선 계획" })),
+    { key: "residualLevel", header: "개선 후 위험성", width: RESIDUAL_WIDTH, align: "center", wrap: true, group: "개선 계획", tones: GRADE_TONES },
     { key: "location", header: "장소", width: 12, wrap: true },
     { key: "controlStage", header: "대책 단계", width: 12, wrap: true },
     { key: "legalRequirement", header: "법령 사항", width: 16, wrap: true },
@@ -359,6 +364,7 @@ function assessmentSheet(rows: readonly WorkbookRow[], grades: readonly (string 
       owner: r.owner,
       due: r.due,
       completedDate: r.completedDate,
+      residualLevel: levelled ? scoreValue(r.residualRaw?.riskLevel ?? r.residualRaw?.level) : null,
       location: r.location,
       controlStage: r.controlStage ? CONTROL_STAGE_LABELS[r.controlStage] : null,
       legalRequirement: r.legalRequirement,
@@ -366,11 +372,14 @@ function assessmentSheet(rows: readonly WorkbookRow[], grades: readonly (string 
       acceptanceCondition: r.acceptable === "conditional" ? r.acceptanceCondition ?? null : null,
       sourceAnchor: r.sourceAnchor ? anchorText(r.sourceAnchor) : null
     }))
-  }, ["number", "hazard", "currentControls", "acceptable", "controlMeasure", ...(blank ? ["grade"] : []), ...PLAN_COLUMNS.map(c => c.key)]);
+  }, ["number", "hazard", "currentControls", "acceptable", "controlMeasure", ...(blank ? ["grade"] : []), ...PLAN_COLUMNS.map(c => c.key), ...(levelled ? ["residualLevel"] : [])]);
   const dataStart = headerRowNumber(sheet) + 1;
   const width = sheet.columns.reduce((sum, c) => sum + (c.width ?? 9), 0);
   if (width > 170) {
-    for (const column of sheet.columns) column.width = Math.floor((column.width ?? 9) * 170 / width);
+    const fixed = sheet.columns.some(c => c.key === "residualLevel") ? RESIDUAL_WIDTH : 0;
+    for (const column of sheet.columns) {
+      if (column.key !== "residualLevel") column.width = Math.floor((column.width ?? 9) * (170 - fixed) / (width - fixed));
+    }
   }
   const lists: [string, string[]][] = [
     ["acceptable", Object.values(ACCEPTABLE_LABELS)],

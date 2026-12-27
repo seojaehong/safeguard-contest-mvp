@@ -180,7 +180,7 @@ describe("buildV0WorkbookSpec", () => {
   it("기본 평가표는 같은 단계와 등급만 합치고 공정·작업 및 빈 입력칸을 남긴다", () => {
     const main = buildV0WorkbookSpec(draftMeta, [simple("중"), simple(""), simple("하")]).sheets[3];
     expect(main.columns.map(c => c.header)).toEqual([
-      "번호", "공정", "작업", "위험한 상황과 결과", "현재 안전조치", "위험성", "허용 여부", "감소대책", "담당", "예정일", "완료일"
+      "번호", "공정", "작업", "위험한 상황과 결과", "현재 안전조치", "위험성", "허용 여부", "감소대책", "담당", "예정일", "완료일", "개선 후 위험성"
     ]);
     expect(main.columns.reduce((sum, c) => sum + (c.width ?? 0), 0)).toBeLessThanOrEqual(170);
     expect(main.columns.slice(5, 7).map(c => c.group)).toEqual(["현재 위험성", "현재 위험성"]);
@@ -193,6 +193,28 @@ describe("buildV0WorkbookSpec", () => {
     expect(main.freeze).toBe("B6");
     expect(main.print?.printTitlesRows).toBe("4:5");
     expect(main.validations?.map(v => v.range)).toEqual(["G6:G205"]);
+  });
+
+  it("평가표는 개선 후 위험성을 아직 안 적었어도 완료일 옆에 적을 칸을 두고, 적은 값은 그대로 보인다", () => {
+    const three = (raw: Record<string, unknown>, residualRaw?: Record<string, unknown>) =>
+      row({ hazardId: "H-R", method: "3단계 판단", scaleId: "three_level_v1", raw, ...(residualRaw ? { residualRaw } : {}) });
+    const empty = sheet("3 위험성평가표", buildV0WorkbookSpec(draftMeta, [three({ riskLevel: "상" })]));
+    const headers = empty.columns.map(c => c.header);
+    expect(headers[headers.indexOf("완료일") + 1]).toBe("개선 후 위험성");
+    const column = empty.columns.find(c => c.header === "개선 후 위험성")!;
+    expect(empty.rows?.[0][column.key] ?? null).toBeNull();
+    expect(suggestTarget(`${column.group} / ${column.header}`)).toBe("scale:residualRiskLevel");
+
+    const written = sheet("3 위험성평가표", buildV0WorkbookSpec(draftMeta, [three({ riskLevel: "상" }, { riskLevel: "하" }), three({ riskLevel: "중" })]));
+    expect(written.rows?.map(r => r[column.key] ?? null)).toEqual(["하", null]);
+
+    // 안내서의 체크리스트·핵심요인 기술법 서식에는 이 칸이 없다. 원장은 체크 결과를 riskLevel 로 저장하고, 아직 비어 있을 수도 있다
+    for (const [scaleId, raw] of [
+      ["checklist_v1", { result: "적정" }], ["checklist_v1", { riskLevel: "부적합" }], ["checklist_v1", {}], ["direct_v1", {}]
+    ] as const) {
+      const main = sheet("3 위험성평가표", buildV0WorkbookSpec(draftMeta, [row({ hazardId: "H-C", method: "", scaleId, raw })]));
+      expect(main.columns.map(c => c.header), `${scaleId} ${JSON.stringify(raw)}`).not.toContain("개선 후 위험성");
+    }
   });
 
   it("다른 원값, 뒷줄에만 있는 값, 0과 false도 실제 출력 열에 보존한다", () => {
@@ -362,7 +384,7 @@ describe("buildV0WorkbookSpec", () => {
     const source = row({ hazardId: "RQ-R13", scaleId: "three_level_v1", raw: { likelihood: undefined, severity: undefined, riskLevel: "하" },
       controlStage: null, location: "", sourceAnchor });
     const main = buildV0WorkbookSpec(draftMeta, [source]).sheets[3];
-    expect(main.columns.map(c => c.header)).toEqual(["번호", "공정", "작업", "위험한 상황과 결과", "현재 안전조치", "위험성", "허용 여부", "감소대책", "담당", "예정일", "완료일", "원문 위치"]);
+    expect(main.columns.map(c => c.header)).toEqual(["번호", "공정", "작업", "위험한 상황과 결과", "현재 안전조치", "위험성", "허용 여부", "감소대책", "담당", "예정일", "완료일", "개선 후 위험성", "원문 위치"]);
     expect(main.rows?.[0].sourceAnchor).toBe("aaaaaaaaaaaa:입고!D9");
     expect(JSON.stringify(main)).not.toContain("RQ-R13");
     const records = buildV0WorkbookSpec({
