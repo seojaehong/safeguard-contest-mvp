@@ -82,7 +82,7 @@ describe("처음 만들어요 — 답 → 초안", () => {
 
   it("법령 제목이 있어도 법령명·조번호를 함께 적는다", () => {
     const m = new Map([["T07287", [item("C-T", "넘어짐", { legalBasis: [{ law: "산업안전보건기준에 관한 규칙", article: "제3조", title: "전도의 방지" }] })]]]);
-    expect(buildFirstTimeDraft({ ...base, jobs: ["cooking"] }, m).rows[0].fields.legalRequirement).toBe("(참고) 산업안전보건기준에 관한 규칙 제3조 — 전도의 방지");
+    expect(buildFirstTimeDraft({ ...base, jobs: ["cooking"] }, m).rows[0].fields.legalRequirement).toBe("(참고) 산업안전보건기준에 관한 규칙 제3조(전도의 방지)");
   });
 
   it("그 밖의 음식점에서 한식·중식에 같은 개념이 있으면 한 일 안에서 한 행으로 합친다", () => {
@@ -151,7 +151,7 @@ describe("처음 만들어요 — 음식점에 맞지 않는 문장은 바꾸되
     const draft = buildFirstTimeDraft({ business: "korean", jobs: ["waste", "delivery"], presence: {} }, mixed);
     const waste = draft.rows.filter((r) => r.jobId === "waste");
     expect(waste).toHaveLength(1);
-    expect(waste[0].fields.hazard).toBe("쓰레기 버리기 — 준비된 질문이 없어요. 이 일의 위험을 현장에서 확인해 적어 주세요");
+    expect(waste[0].fields.hazard).toBe("이 일에서 다칠 수 있는 상황을 적어 주세요");
     expect(waste[0].needsCheck).toBe(true);
     expect(waste[0].placeholder).toBe(true);
     expect(() => buildFirstTimeDraft({ business: "korean", jobs: ["waste"], presence: { ["waste:" + waste[0].conceptId]: "no" } }, mixed)).toThrow(FirstTimeInputError);

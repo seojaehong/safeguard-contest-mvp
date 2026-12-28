@@ -27,7 +27,7 @@ function setup(fail = false) {
     : worker;
   const service = createLedgerService({ store: ledger.store, files: mem.store, runJob, scopeReader: ledger.reader, newId: randomUUID });
   const api = (method: string, path: string, body: unknown = {}) => handleLedgerApi(service, USER_A, { method, segments: path.split("/"), query: new URLSearchParams(), body });
-  return { mem, api, jobs };
+  return { mem, api, jobs, ledger };
 }
 
 async function cycleWithRows(ctx: ReturnType<typeof setup>) {
@@ -47,6 +47,10 @@ async function downloadRecords(ctx: ReturnType<typeof setup>, cycleId: string) {
   expect(exported).not.toContain("[object Object]");
   expect(exported).not.toContain("resultConfirmed");
   const { spec } = JSON.parse(exported) as { spec: XlsxSpec };
+  for (const sheet of spec.sheets.slice(5, 7)) {
+    if (sheet.rows?.some(r => r.date)) expect(sheet.notes).toBeUndefined();
+    else expect(sheet.notes).toEqual(["기록이 없으면 손으로 적어 보관하세요."]);
+  }
   return {
     participation: spec.sheets.find(s => s.name === "5 참여 기록")?.rows,
     sharing: spec.sheets.find(s => s.name === "6 공유 기록")?.rows
@@ -54,6 +58,34 @@ async function downloadRecords(ctx: ReturnType<typeof setup>, cycleId: string) {
 }
 
 describe("표준 서식 내려받기(POST standard-exports)", () => {
+  const axes = [{ values: [1, 2] }, { values: [1, 3] }];
+  const pair = { likelihood: "2", severity: "3" };
+  it.each([
+    { name: "수준", definition: { shape: "level", axes: [{ values: ["유지", "우선 개선"] }] }, raw: { riskLevel: "우선 개선" } },
+    { name: "곱", definition: { shape: "frequency_severity", axes, formula: "product",
+      bands: [{ min: 1, max: 3, grade: "유지" }, { min: 4, max: 6, grade: "우선 개선" }] }, raw: { ...pair, riskLevel: 6 } },
+    { name: "합", definition: { shape: "frequency_severity", axes, formula: "sum",
+      bands: [{ min: 2, max: 4, grade: "유지" }, { min: 5, max: 5, grade: "우선 개선" }] }, raw: pair },
+    { name: "행렬", definition: { shape: "frequency_severity", axes, formula: "matrix",
+      matrix: { 1: { 1: "유지", 3: "유지" }, 2: { 1: "유지", 3: "우선 개선" } } }, raw: pair }
+  ])("S5 등록한 자체 $name 기준을 표지·평가표·판단기준에 함께 쓴다", async ({ name, definition, raw }) => {
+    const ctx = setup();
+    const scope = { ...A, cycleId: await cycleWithRows(ctx) };
+    const scale = { name: "현장 기준 " + name, ...definition };
+    const registered = await ctx.api("POST", "cycle-scale", { ...scope, choice: { kind: "custom", scale } });
+    expect(registered.status).toBe(200);
+    ctx.ledger.tables.assessments[0].raw_values = { scale: raw };
+    const res = await ctx.api("POST", "standard-exports", scope);
+    expect(res.status).toBe(201);
+    const { spec } = ctx.jobs[0].args as { spec: XlsxSpec };
+    const [cover, criteria, , main] = spec.sheets;
+    expect.soft(main.rows?.map(r => r.grade)).toEqual(["우선 개선", null]);
+    expect.soft(cover.info?.at(-1)?.value).toContain("우선 개선 1 · 미정 1");
+    expect.soft(criteria.rows).toMatchObject([{ method: expect.stringContaining(scale.name), rule: expect.stringContaining("우선 개선") }]);
+    expect.soft(main.info).toEqual([{ label: "위험 수", value: expect.any(String) }, { label: "방법", value: scale.name }]);
+    expect(JSON.stringify(spec)).not.toContain("custom-");
+  });
+
   it("근로자·근로자대표 참여 2건과 실시 전 일정·실시 후 결과 공유 2건을 각각 한 행씩 싣는다", async () => {
     const ctx = setup();
     const cycleId = await cycleWithRows(ctx);
@@ -74,7 +106,7 @@ describe("표준 서식 내려받기(POST standard-exports)", () => {
     })).status).toBe(201);
     expect((await ctx.api("POST", "sharing", {
       ...scope, timing: "after", resultConfirmed: true, method: "document", sharedAt: "2026-12-05",
-      audience: "신규 근로자", audienceCount: 2, forNewOrChangedWorkers: true, note: "결과 안내", evidenceRefs: ["배포 확인서"]
+      audience: "신규 근로자", audienceCount: 2, forNewOrChangedWorkers: true, note: "결과 안내", evidenceRefs: ["배포 확인서", "사용 전파본 · 주방 안내 자료"]
     })).status).toBe(201);
 
     expect(await downloadRecords(ctx, cycleId)).toEqual({
@@ -88,7 +120,7 @@ describe("표준 서식 내려받기(POST standard-exports)", () => {
         { item: "위험성평가 실시 전: 위험성평가 실시 일정", date: "2026-12-02", how: "사업장 게시",
           audience: "조리팀", newWorkers: "아니오", note: "게시판\n일정 안내" },
         { item: "위험성평가 실시 후: 파악한 유해ㆍ위험 요인, 위험성 수준 결정 결과, 개선대책 수립 내용 및 이행 결과",
-          date: "2026-12-05", how: "문서 전달", audience: "신규 근로자 · 2명", newWorkers: "예", note: "결과 안내\n배포 확인서" }
+          date: "2026-12-05", how: "문서 전달", audience: "신규 근로자 · 2명", newWorkers: "예", note: "결과 안내\n배포 확인서\n사용 전파본 · 주방 안내 자료" }
       ]
     });
   });
@@ -123,6 +155,18 @@ describe("표준 서식 내려받기(POST standard-exports)", () => {
     ]);
   });
 
+  it("S6 외부 증빙은 전파본 모양의 문구를 적어도 발행 자료로 바꾸지 않는다", async () => {
+    const ctx = setup();
+    const cycleId = await cycleWithRows(ctx);
+    const evidenceRefs = [randomUUID(), `사용 전파본 · ${randomUUID()}`, "RQ-R13 · 외부 증빙"];
+    const result = await ctx.api("POST", "sharing", {
+      ...A, cycleId, timing: "after", method: "posting", sharedAt: "2026-12-05", audience: "조리팀", evidenceRefs
+    });
+    expect(result.status).toBe(201);
+    const { sharing } = await downloadRecords(ctx, cycleId);
+    expect(sharing?.[0].note).toBe(evidenceRefs.join("\n"));
+  });
+
   it("확인 표시만 있으면 증빙 칸을 비우고 검증한 전파본은 결과 행에 증빙 글자만 적는다", async () => {
     const ctx = setup();
     const scope = { ...A, cycleId: await cycleWithRows(ctx) };
@@ -140,7 +184,8 @@ describe("표준 서식 내려받기(POST standard-exports)", () => {
     }
     const { sharing } = await downloadRecords(ctx, scope.cycleId);
     const item = expect.stringContaining("위험성평가 실시 후");
-    expect(sharing).toMatchObject([{ item, note: "" }, { item, note: `사용 전파본 · ${artifactId}` }]);
+    expect(JSON.stringify(sharing)).not.toContain(artifactId);
+    expect(sharing).toMatchObject([{ item, note: "" }, { item, note: "사용 전파본 · 확인됨" }]);
   });
 
   it("해당 회차의 참여·공유 기록이 없으면 손으로 채우는 기본 서식 행을 그대로 둔다", async () => {
@@ -171,7 +216,8 @@ describe("표준 서식 내려받기(POST standard-exports)", () => {
     const uploaded = new TextDecoder().decode(ctx.mem.get(body.download.url));
     expect(uploaded).toContain("합성 화상");
     expect(uploaded).toContain("합성 미끄러짐");
-    expect(uploaded).toContain("합성 식당");
+    expect(uploaded).toContain("합성 사업장 A");
+    expect(uploaded).not.toContain("합성 식당");
     expect(body.artifact.sizeBytes).toBe(ctx.mem.get(body.download.url).length);
     expect(body.artifact.edition).toContain("초안");
   });

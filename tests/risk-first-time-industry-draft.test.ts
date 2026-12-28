@@ -24,11 +24,17 @@ const fixture = new Map<string, HazardSuggestion[]>([
 
 describe("고정 표본으로 비교한 구판 음식점 전체 행", () => {
   it.each([
-    ["korean", "314dce4da7878190dfcef45cd93518ec2a8da765ff0e08b34ec6f63f7b084028"], ["chinese", "3bbc47e4e1174453521fb856bdd0eb28a0162ca9c1a34604baa6f166b12c9c76"], ["other", "cf2b6f572957cf76d701f23ff30c6dff321e2b5938504ec55cc3ad151a70b35d"]
+    ["korean", "3943d334a13a8fbadb263a16b498cef93003051e52049594d9a961acacc721a8"], ["chinese", "442ca52b15ca5ed7440fb869aae20d7d153471467faf74da649f7e6e758c53bc"], ["other", "174603a97e2574d109f74221033989564948332facfdf79505bd2152cfd09c01"]
   ])("%s 행 순서, 필드, 질문, 추천 이유, 출처가 구판과 바이트 단위로 같다", (business, hash) => {
     const draft = buildFirstTimeDraft({ business, jobs: [], presence: { "storage:C-DEMO": "yes" } }, fixture);
-    // The release identifier is the only intentional difference from the baseline.
-    const bytes = JSON.stringify(draft.rows, (key, value: unknown) => key === "qsetVersion" ? "qset-restaurant-v2" : value);
+    // Compare unchanged content against the release snapshot, accounting for the new field prompt.
+    // The hashes moved on December 25 only because legal text now names each law once.
+    const rows = draft.rows.map(row => {
+      if (!row.placeholder) return row;
+      expect(row.fields.hazard).toBe("이 일에서 다칠 수 있는 상황을 적어 주세요");
+      return { ...row, fields: { ...row.fields, hazard: row.fields.process + " — 준비된 질문이 없어요. 이 일의 위험을 현장에서 확인해 적어 주세요" } };
+    });
+    const bytes = JSON.stringify(rows, (key, value: unknown) => key === "qsetVersion" ? "qset-restaurant-v2" : value);
     expect(createHash("sha256").update(bytes).digest("hex")).toBe(hash);
   });
 });
@@ -41,7 +47,7 @@ it("음식점 판정 64쌍의 내용과 순서를 그대로 유지한다", () =>
   expect(createHash("sha256").update(bytes).digest("hex")).toBe("4a7001d0485456552e9f574958362b8923087abcfe488ebc9337efd5cdcf79e5");
 });
 
-it("재심에서 유지한 아스트라 문장과 원문 법 근거를 쓰고 라이브러리 중대성으로 추천한다", () => {
+it("재심에서 유지한 아스트라 문장과 원문 법 근거를 쓰고 검수한 수준으로 추천한다", () => {
   const job = "T00887", concept = "C-COLLISION-ENVIRONMENT-MATERIAL_HANDLING";
   const def = { id: "50001", jobs: [{ id: job, label: "접수/신청", procCodes: [job] }] };
   expect(lookupFitPair(def, job, concept)).toMatchObject({
@@ -54,11 +60,10 @@ it("재심에서 유지한 아스트라 문장과 원문 법 근거를 쓰고 �
     expect(row.fields).toMatchObject({
       hazard: "접수·검사 장소가 어두우면 바닥에 둔 짐이나 작업대 모서리에 부딪힐 수 있다.",
       controlMeasure: "서류와 짐을 확인하는 자리에 조명을 둔다.\n이동 통로에 짐을 놓지 않는다.",
-      legalRequirement: "(참고) 산업안전보건기준에 관한 규칙 제8조 — 조도"
+      legalRequirement: "(참고) 산업안전보건기준에 관한 규칙 제8조(조도)"
     });
     expect(row.needsCheck).toBe(false);
-    expect(row.recommended).toMatchObject({ severity, riskLevel: severity === 2 ? "하" : "상",
-      acceptable: severity === 2 ? "acceptable" : "unacceptable" });
+    expect(row.recommended).toMatchObject({ severity: 3, riskLevel: "중", acceptable: "unacceptable" }); // 부딪힘은 중으로 검수(261226)
   }
 });
 
@@ -125,10 +130,10 @@ it("retains every unanswered row, custom job and placeholder when one detail is 
   const original = buildFirstTimeDraft({ ...base, presence: {} }, suggestions, def);
   const plan = planQuestions(original.rows.filter(r => !r.placeholder).map(r => ({
     key: `${r.jobId}:${r.conceptId}`, jobId: r.jobId, job: "세척", group: r.question.group,
-    question: r.question.text, harmCode: "TEST", harmLabel: "넘어짐", hazard: r.fields.hazard
+    question: r.question.text, harmCode: "TEST", harmLabel: "넘어짐", hazard: `${r.conceptId} ${r.fields.hazard}` // 위험 문장이 다르면 다른 질문(delta_12 §5)
   })));
   const leaves = { "T00001:C-0": "yes", "T00001:C-1": "no" } as const;
-  const presence = presenceFromGroupAnswers(plan, { [plan[0].group]: { presence: "no", leaves } });
+  const presence = presenceFromGroupAnswers(plan, { [plan[0].group]: { presence: "yes" }, [plan[1].group]: { presence: "no" } });
   const result = buildFirstTimeDraft({ ...base, presence }, suggestions, def);
   expect(result).toEqual(buildFirstTimeDraft({ ...base, presence: leaves }, suggestions, def));
   expect(result.rows.slice(1)).toEqual(original.rows.slice(2));

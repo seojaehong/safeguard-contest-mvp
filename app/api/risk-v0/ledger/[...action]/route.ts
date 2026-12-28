@@ -58,7 +58,7 @@ async function handle(request: NextRequest, context: { params: Promise<{ action:
     }
   }
   const service = createLedgerService({
-    workspace: action[0] === "context" && request.method === "POST" ? ledgerWorkspaceWriter(request.headers) : undefined,
+    workspace: (action[0] === "context" || action[0] === "workspaces") && request.method === "POST" ? ledgerWorkspaceWriter(request.headers) : undefined,
     store: supabaseLedgerStore(client),
     files: supabaseRiskFileStore(() => client.storage.from(bucket) as unknown as StorageBucketApi),
     runJob: <T,>(job: OfficeJobRequest) => {

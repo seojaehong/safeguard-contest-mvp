@@ -312,9 +312,9 @@ describe("first-time batched reference queries", () => {
     };
     const db = referenceServer(data);
     const preview = (reader: HazardSuggestionReader) => firstTimePreview({ suggest: createFirstTimeSuggest(reader),
-      answers: { business: "90101", jobs: codes }, readIndustry: async () => industry(codes) });
+      answers: { business: "20202", jobs: codes }, readIndustry: async () => ({ ...industry(codes), id: "20202" }) }); // 90101 은 검수한 문장만 낸다
     const expected = await preview({ ...referenceServer(data).reader, firstTimeByProcess: undefined });
-    expect(expected.rows).toHaveLength(3);
+    expect(expected.rows).toHaveLength(2); // 두 일에 걸친 같은 문장은 한 줄
     expect(JSON.stringify(await preview(db.reader))).toBe(JSON.stringify(expected));
     expect(db.requests).toHaveLength(3);
     expect(Math.max(...db.requests.map(url => Buffer.byteLength(url.href)))).toBeLessThanOrEqual(6000);

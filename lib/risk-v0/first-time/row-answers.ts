@@ -18,11 +18,6 @@ export function reconcileRows(items: Items, previous: RowAnswers): RowAnswers {
   return Object.fromEntries(items.map(({ key }) => [key, answerOf(previous, key)]));
 }
 
-export function beginDetail(items: Items, answers: RowAnswers, mode: "yes" | "no"): PendingAnswers {
-  return Object.fromEntries(items.filter(({ key }) => answerOf(answers, key).value === "unanswered")
-    .map(({ key }) => [key, mode]));
-}
-
 export function deferRows(items: Items, answers: RowAnswers): PendingAnswers {
   return Object.fromEntries(items.filter(({ key }) => {
     const answer = answerOf(answers, key);
@@ -36,10 +31,10 @@ export function confirmRows(answers: RowAnswers, pending: PendingAnswers): RowAn
   return next;
 }
 
-export function toSubmittedPresence(answers: RowAnswers, longQuestions: boolean): Record<string, Presence> {
+export function toSubmittedPresence(answers: RowAnswers): Record<string, Presence> {
   const presence: Record<string, Presence> = {};
   for (const [key, { value }] of Object.entries(answers)) {
-    if (value !== "unanswered" && !(longQuestions && value === "unknown")) presence[key] = value;
+    if (value !== "unanswered") presence[key] = value;
   }
   return presence;
 }

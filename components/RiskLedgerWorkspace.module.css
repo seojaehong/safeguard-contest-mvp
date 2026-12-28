@@ -1,3 +1,38 @@
+.siteReason {
+  position: absolute;
+  z-index: 2;
+  inset: 100% 0 auto;
+  background: var(--paper);
+}
+
+.siteBar {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.siteBar .field,
+.siteBar strong {
+  flex: 1 1 12rem;
+  max-width: 100%;
+  min-width: 0;
+  align-self: center;
+}
+
+.siteBar .field {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.siteBar select,
+.siteBar input {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
 .workflow {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -64,6 +99,7 @@
 }
 
 .field input,
+.field textarea,
 .field select,
 .table select,
 .table input,
@@ -94,6 +130,7 @@
   align-items: center;
 }
 
+.wrap button[aria-disabled="true"],
 .wrap button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -227,41 +264,12 @@
   min-height: 44px;
 }
 
-.suggestion {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-3);
-  border: 1px solid var(--rule-soft);
-  border-radius: 6px;
-  min-width: 0;
-}
-
-.suggestion p {
-  margin: 0;
-}
-
-.suggestionHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-
 .tag {
   padding: 0 var(--space-2);
   border-radius: 4px;
   background: var(--desk-2);
   color: var(--ink);
   font-size: 0.85rem;
-}
-
-.measureList {
-  margin: 0;
-  padding-left: var(--space-4);
-}
-
-.suggestion a {
-  color: var(--sign-blue);
 }
 
 /* 처음 온 사람 안내 — 「쓰던 서식 그대로」와 읽는 서식 예시. 안내 글은 본문 폭을 넘기지 않는다 */
@@ -1233,5 +1241,71 @@
 .finishSheet table { width: 100%; }
 .finishConflict { width: 100%; padding-block: 8px; }
 
-.wrap.setup button { justify-content: center; background: var(--sign-blue-hover); }
+.wrap.setup button:not(.quiet) { justify-content: center; background: var(--sign-blue-hover); }
 .wrap.setup { max-width: 480px; margin-inline: auto; gap: var(--space-4); }
+
+.inlineFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 12px; align-items: start; }
+.onePath { min-width: 0; padding-bottom: calc(104px + env(safe-area-inset-bottom)); overflow-wrap: anywhere; }
+.onePath :is(button, summary, input, select, textarea) { min-height: 44px; }
+.onePath :is(fieldset, input, select, textarea, label, div) { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.onePath article button { scroll-margin-block: 100px; }
+.onePath summary { cursor: pointer; display: flex; align-items: center; }
+.onePath textarea { width: 100%; font: inherit; min-height: 5rem; }
+/* 숨은 글이 칸 높이를 정해 긴 문장도 잘리지 않는다. */
+.onePath .grow { display: grid; min-width: 0; }
+.onePath .grow::after { content: attr(data-value) " "; visibility: hidden; white-space: pre-wrap; }
+.onePath .grow > textarea, .onePath .grow::after { grid-area: 1 / 1; min-width: 0; margin: 0; padding: 10px 12px; border-width: 1px; border-style: solid; box-sizing: border-box; font: inherit; line-height: 1.5; letter-spacing: inherit; overflow-wrap: anywhere; }
+.onePath .grow > textarea { resize: none; overflow: hidden; }
+.inlineFields > .fullRow { grid-column: 1 / -1; }
+.wrap .onePath .rowCard { min-height: 44px; gap: 3px; padding: 9px 12px; }
+.onePath .rowCard[aria-expanded="true"] strong { display: block; overflow: visible; }
+.onePath .rowCardMeta { color: var(--ink-2); font-weight: 400; }
+.onePath .rowCard > span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.groupList { display: grid; gap: 8px; max-height: 110vh; overflow-y: auto; overflow-anchor: none; }
+.groupList:has([aria-expanded="true"]):not(:has(> section:nth-child(9))) { max-height: none; overflow: visible; }
+.groupHead { display: flex; align-items: center; gap: 4px; }
+.groupHead > :first-child { flex: 1; min-width: 0; }
+.finishActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.wrap .finishActions button { flex: 1 1 200px; justify-content: center; text-align: center; min-height: 52px; white-space: normal; }
+.wrap .finishActions button:not(.quiet) { background: var(--sign-blue); color: var(--paper); }
+.stickyActions {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 5;
+  background: var(--paper, white); border-top: 1px solid var(--rule-soft);
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  display: flex; justify-content: center; gap: 8px;
+}
+.wrap .stickyActions:has(> p) { flex-wrap: wrap; }
+.wrap .stickyActions > p { flex: 1 0 100%; margin: 0; text-align: center; }
+.wrap .stickyActions button { flex: 1 1 auto; justify-content: center; text-align: center; max-width: 40rem; min-height: 52px; white-space: normal; }
+.wrap .stickyActions button:not(.quiet) { background: var(--sign-blue); color: var(--paper); }
+@media (max-width: 760px) {
+  .wrap .expandAll { display: none; }
+  .onePath input, .onePath textarea { scroll-margin-block: 100px; }
+}
+
+@media (max-width: 760px) {
+  .onePath .rowCard strong { display: block; overflow: visible; overflow-wrap: anywhere; white-space: normal; }
+  .onePath .rowCard > span { white-space: normal; overflow-wrap: anywhere; }
+  .wrap .sheetChoices, .sheetChoices tbody { display: block; min-width: 0; width: 100%; }
+  .sheetChoices thead { display: none; }
+  .sheetChoices tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .sheetChoices td { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .sheetChoices td:last-child { grid-column: 1 / -1; }
+  .sheetChoices td:empty { display: none; }
+  .wrap .sheetChoices input { width: 100%; min-width: 0; box-sizing: border-box; }
+}
+
+/* 휴대폰에서 네 칸을 나란히 두면 앞 자료가 한 어절씩 꺾인다. 열마다 위아래로 쌓는다 */
+@media (max-width: 600px) {
+  .columnTable thead { display: none; }
+  .columnTable tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    border-bottom: 1px solid var(--rule-soft);
+  }
+  .wrap .columnTable, .columnTable tbody { display: block; min-width: 0; width: 100%; }
+  .columnTable td { min-width: 0; border-bottom: 0; white-space: normal; overflow-wrap: anywhere; }
+  .columnTable td:nth-child(n + 3) { grid-column: 1 / -1; padding-top: 0; }
+  .columnTable td:nth-child(3):not(:empty)::before { content: "앞 자료 · "; }
+  .columnTable select { width: 100%; }
+}

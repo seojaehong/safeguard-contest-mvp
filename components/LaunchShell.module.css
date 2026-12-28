@@ -94,6 +94,7 @@
 .accountRows > div:first-child { padding-top: 0; }
 .accountRows dt { color: var(--ink-3); flex: none; }
 .accountRows dd { margin: 0; text-align: right; font-weight: 600; min-width: 0; }
+.accountOrg { min-width: 0; overflow-wrap: anywhere; }
 .accountOrg strong { display: block; }
 .account > .accountSupport { grid-column: 1 / -1; color: var(--ink-3); font-size: 14px; }
 .account section, .document > section, .document article {
@@ -136,3 +137,8 @@
   vertical-align: top;
 }
 .tableScroll th { background: var(--desk); }
+
+/* 아이폰은 글자가 16px 보다 작은 입력칸을 누르면 화면을 확대해 오른쪽이 밀린다 */
+@media (pointer: coarse) {
+  .launch :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { font-size: max(16px, 1em) !important; }
+}

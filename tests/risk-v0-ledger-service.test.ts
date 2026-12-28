@@ -2,6 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
+import { createFirstTimeSuggest, supabaseHazardSuggestionReader } from "@/lib/risk-v0/hazard-suggest";
+import { snapshotClient } from "./acceptance/helpers/batch-snapshot";
 import { memoryRiskFileStore, type MemoryRiskFileStore } from "@/lib/risk-v0/file-store";
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import { createLedgerService, type RunOfficeJob } from "@/lib/risk-v0/ledger-service";
@@ -156,20 +158,26 @@ describe("경로 A 수직 조각 — 서비스(가짜 작업자·메모리 원�
   });
 });
 
-// Set RISK_TEST_OFFICE_MODULE to the installed worker engine for a real binary round trip.
-it.skipIf(!process.env.RISK_TEST_OFFICE_MODULE)("reopens the exported XLSX with untouched cells, merges and formulas intact", async () => {
+async function localOffice() {
   const engine = await import(/* @vite-ignore */ pathToFileURL(process.env.RISK_TEST_OFFICE_MODULE!).href);
-  const operations = { "xlsx.inspect": engine.inspectXlsx, "xlsx.extract": engine.extractXlsxRows, "xlsx.fill": engine.fillXlsxTemplate };
-  const ctx = setup((mem) => async (job) => {
-    if (!(job.op in operations) || !job.inputUrl) throw new Error(`Unexpected operation ${job.op}`);
-    const bytes = mem.get(job.inputUrl);
-    const result = await operations[job.op as keyof typeof operations](bytes, { limits: engine.DEFAULT_LIMITS, ...job.args });
-    if (!result.ok) throw new Error(result.message);
+  return setup(mem => async job => {
+    const bytes = job.inputUrl && mem.get(job.inputUrl);
+    const options = { limits: engine.DEFAULT_LIMITS, ...job.args };
+    const result = job.op === "xlsx.make" ? await engine.makeXlsxFromSpec(job.args?.spec, options)
+      : job.op === "xlsx.inspect" ? await engine.inspectXlsx(bytes, options)
+      : job.op === "xlsx.fill" ? await engine.fillXlsxTemplate(bytes, options)
+      : await engine.extractXlsxRows(bytes, options);
+    if (!result.ok) throw Error(result.message);
     const file = result.files?.[0];
-    if (job.outputUrl && file) mem.put(job.outputUrl, file.bytes);
-    return { ...result, op: job.op, input: { bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") },
+    if (file && job.outputUrl) mem.put(job.outputUrl, file.bytes);
+    return { ...result, meta: result.meta.engine?.commit ? result.meta : { op: job.op }, op: job.op, input: bytes && { bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") },
       output: file && { bytes: file.size, sha256: file.sha256, contentType: file.mime } };
   });
+}
+
+// Set RISK_TEST_OFFICE_MODULE to the installed worker engine for a real binary round trip.
+it.skipIf(!process.env.RISK_TEST_OFFICE_MODULE)("reopens the exported XLSX with untouched cells, merges and formulas intact", async () => {
+  const ctx = await localOffice();
   const originalBook = new ExcelJS.Workbook();
   const sheet = originalBook.addWorksheet("합성 평가표");
   sheet.addRow(["정기평가"]);
@@ -392,22 +400,22 @@ describe("공종 분류와 비정형 작업", () => {
   it("기존 행의 빈 분류와 비정형 행 누락을 알리고 저장·재조회한 값으로 다시 점검한다", async () => {
     const { service, ledger } = setup();
     const { cycle } = await service.createCycle(USER_A, A, { cycleLabel: "합성 회차", assessmentType: "regular" });
-    const saved = await service.addAssessment(USER_A, A, { cycleId: cycle.id, fields: { hazard: "합성 위험", process: "운반" } });
+    const saved = await service.addAssessment(USER_A, A, { cycleId: cycle.id, fields: { hazard: "합성 위험" } });
     const { assessmentId } = saved;
     const listed = await service.listAssessments(USER_A, A, cycle.id);
     expect(saved).toMatchObject({ assessment: listed.assessments.find(row => row.id === assessmentId) });
     const findings = async () => (await service.quality(USER_A, A, cycle.id)).findings;
     expect(await findings()).toEqual(expect.arrayContaining([
-      expect.objectContaining({ ruleId: "RQ-R15", field: "task", target: expect.objectContaining({ assessmentId }) }),
+      expect.objectContaining({ ruleId: "RQ-R15", field: "process", target: expect.objectContaining({ assessmentId }) }),
       expect.objectContaining({ ruleId: "RQ-C04", level: "warning" })
     ]));
-    const fields = { task: "반송", taskDetail: "고장 난 운반대 회수", taskType: "일상 작업" };
+    const fields = { process: "운반", task: "반송", taskDetail: "고장 난 운반대 회수", taskType: "일상 작업" };
     await service.updateAssessment(USER_A, A, { assessmentId, fields });
     expect(await findings()).not.toContainEqual(expect.objectContaining({ ruleId: "RQ-R15" }));
     expect(await findings()).toContainEqual(expect.objectContaining({ ruleId: "RQ-C04" }));
     await service.updateAssessment(USER_A, A, { assessmentId, fields: { taskType: "비정형 작업" } });
     const rows = await service.listAssessments(USER_A, A, cycle.id);
-    expect(rows.assessments[0].fields).toMatchObject({ ...fields, process: "운반", taskType: "비정형 작업" });
+    expect(rows.assessments[0].fields).toMatchObject({ ...fields, taskType: "비정형 작업" });
     expect(ledger.tables.assessments[0].raw_values).toMatchObject({ extra: { taskDetail: fields.taskDetail, taskType: "비정형 작업" } });
     expect(await findings()).not.toContainEqual(expect.objectContaining({ ruleId: "RQ-C04" }));
   });
@@ -517,8 +525,76 @@ it.each(["09", "10"])("%s preserves confirmed values in the standard workbook", 
     expect(spec.sheets[3].columns).toContainEqual(expect.objectContaining({ key: "acceptanceCondition" }));
     expect(JSON.stringify(spec.sheets[3].rows[1])).not.toContain("정지핀");
   } else {
-    for (const value of ["2026-12-02", "2026-12-11", "평가담당갑"]) expect(JSON.stringify(spec.sheets[0].headerRows)).toContain(value);
+    for (const value of ["2026-12-02", "2026-12-11", "평가담당갑"]) expect(JSON.stringify(spec.sheets[0].info)).toContain(value);
     for (const value of ["확인자을", "현장검토근거", "교체 결정", "2026-12-12", "수정"]) expect(JSON.stringify(spec.sheets[7].rows)).toContain(value);
+    expect(spec.sheets[7].notes).toBeUndefined();
     expect(String(spec.sheets[7].rows[0].relatedNumbers)).toBe("1");
   }
+});
+
+describe.skipIf(!process.env.RISK_TEST_OFFICE_MODULE)("standard cover round trip", () => {
+  it("stores the building name on the cycle and the exported cover", async () => {
+    const { service, mem } = await localOffice();
+    const suggest = createFirstTimeSuggest(supabaseHazardSuggestionReader(snapshotClient().client), { excludeNoncommercial: true });
+    const cycle = await service.createFirstTimeCycle(USER_A, A, {
+      answers: { business: "C00000", typeId: "building", jobs: [], presence: {} }, suggest
+    });
+    expect(cycle.rowCount).toBe(32);
+    expect(cycle.cycleLabel).toContain("건축공사");
+    const exported = await service.exportStandardWorkbook(USER_A, A, { cycleId: cycle.cycleId });
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(Uint8Array.from(mem.get(exported.download.url)).buffer);
+    expect(book.worksheets[0].getColumn(2).values).toContain(cycle.cycleLabel);
+    for (const sheet of book.worksheets) expect(JSON.stringify(sheet.getSheetValues())).not.toMatch(/C00012|조적·미장·견출/);
+  }, 30000);
+  it.each(["unchanged", "edited", "legacy", "foreign", "invalid", "filled"])("%s", async scenario => {
+    const ctx = await localOffice();
+    const { service, mem } = ctx;
+    const source = await service.createFirstTimeCycle(USER_A, A, {
+      answers: { business: "91002", typeId: "cafe", jobs: [], presence: {} }, suggest: async () => [],
+      defaults: { personInCharge: "김사장", owner: "김사장", conductedFrom: "2026-12-24", due: "2027-01-07" }
+    });
+    const exported = await service.exportStandardWorkbook(USER_A, A, { cycleId: source.cycleId });
+    const bytes = mem.get(exported.download.url);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(Uint8Array.from(bytes).buffer);
+    const cover = book.worksheets[0];
+    const value = (label: string) => cover.getRows(1, cover.rowCount)!.find(row => row.getCell(1).text === label)!.getCell(2);
+    expect(value("평가 종류").text).toBe("최초");
+    if (scenario === "edited" || scenario === "filled") {
+      value("평가 종류").value = "수시";
+      value("평가 담당자").value = "박실장";
+      value("실시 기간").value = "2026-11-22 ~ 2026-11-24";
+    }
+    if (scenario === "legacy") cover.spliceRows(Number(value("평가 종류").row), 1);
+    if (scenario === "invalid") value("실시 기간").value = "2026-02-30 ~ 미정";
+    if (scenario === "foreign") {
+      cover.name = "다른 표지";
+      const other = book.addWorksheet("추가 평가표");
+      other.addRows([["공정", "위험요인", "감소대책"], ["배송", "상자 이동 중 넘어짐", "통로 정리"]]);
+    }
+    const { cycle } = await service.createCycle(USER_A, A, { cycleLabel: "가져오기", assessmentType: "regular" });
+    const cycleId = cycle.id;
+    if (scenario === "filled") await service.updateCycle(USER_A, A, { cycleId, assessmentType: "continuous", conductedFrom: "2026-10-05", personInCharge: "이대표" });
+    const reg = await upload(ctx, USER_A, A, cycleId, scenario === "unchanged" ? bytes : new Uint8Array(await book.xlsx.writeBuffer()));
+    expect(reg.status).toBe(201);
+    const { proposals, sourceFile, sheetDecisions } = reg.body as unknown as Awaited<ReturnType<typeof service.registerSource>>;
+    if (scenario === "foreign") {
+      expect(sheetDecisions.find(d => d.name === "추가 평가표")?.status).toBe("unknown");
+      return;
+    }
+    expect(sheetDecisions.filter(d => d.status === "excluded" && d.reason?.trim())).toHaveLength(7);
+    const proposal = proposals.find(p => p.sheet === "3 위험성평가표")!;
+    expect(proposal.sourceAssessmentType).toBe(scenario === "legacy" ? null : ["edited", "filled"].includes(scenario) ? "ad_hoc" : "initial");
+    const saved = await service.saveBinding(USER_A, A, { ...proposal.binding, sourceFileId: sourceFile.id, sheetDecisions, useCoverType: scenario !== "filled" });
+    expect(saved.saved).toBe(source.rowCount);
+    const content = async (id: string) => (await service.listAssessments(USER_A, A, id)).assessments
+      .map(({ fields }) => [fields.process, fields.hazard, fields.controlMeasure, fields.owner, fields.due]).sort();
+    expect(await content(cycleId)).toEqual(await content(source.cycleId));
+    const target = await ctx.ledger.store.getCycle(A, cycleId);
+    expect(target?.assessment_type).toBe(({ legacy: "regular", edited: "ad_hoc", filled: "continuous" } as Record<string, string>)[scenario] ?? "initial");
+    expect(target?.person_in_charge).toBe(scenario === "filled" ? "이대표" : scenario === "edited" ? "박실장" : "김사장");
+    expect(target?.conducted_from ?? null).toBe(scenario === "invalid" ? null : scenario === "filled" ? "2026-10-05" : scenario === "edited" ? "2026-11-22" : "2026-12-24");
+    expect(target?.conducted_to ?? null).toBe(["edited", "filled"].includes(scenario) ? "2026-11-24" : null);
+  }, 30000);
 });

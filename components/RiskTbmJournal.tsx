@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { isResultSharingMethod, RESULT_TOPICS, TBM_LOG_LABEL } from "@/lib/risk-v0/legal-records";
 import { tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
 import styles from "./RiskLedgerWorkspace.module.css";
@@ -38,7 +38,8 @@ export function TbmCalendar({ month, records }: { month: string; records: Record
   </>;
 }
 
-export function RiskTbmJournal({ rows, records, cards, received, today, busy, onSave }: {
+export function RiskTbmJournal({ rows, records, cards, received, today, busy, onSave, onDirty }: {
+  onDirty?: (dirty: boolean) => void;
   received?: { id: string; date: string; shownAssessmentIds?: string[]; shownRisks?: CardRisk[] };
   rows: Assessment[]; records: RecordItem[]; cards: Card[]; today: string; busy: boolean; onSave: (entry: Entry) => Promise<boolean>;
 }) {
@@ -54,6 +55,14 @@ export function RiskTbmJournal({ rows, records, cards, received, today, busy, on
   const [contractor, setContractor] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [resultConfirmed, setResultConfirmed] = useState(false);
+  // 저장하지 않은 입력이 있으면 사업장을 바꾸지 못하게 알린다. 저장한 뒤 남는 역할과 인원은 저장된 값이다
+  const values = JSON.stringify([date, selected, role, principal, contractor, confirmed, resultConfirmed]);
+  // 카드만 바꾼 것은 적은 내용이 아니라 세지 않는다
+  const start = useRef<string | null>(null);
+  useEffect(() => {
+    start.current ??= values;
+    onDirty?.(values !== start.current);
+  }, [values, onDirty]);
   const selectedCard = cards.find(card => card.id === cardId);
   const receipt = cardId && received?.id === cardId ? received : selectedCard;
   const shown = receipt?.shownAssessmentIds;
@@ -71,6 +80,7 @@ export function RiskTbmJournal({ rows, records, cards, received, today, busy, on
     if (!row?.hazard || !confirmed) return;
     if (await onSave({ ...(cardId ? { artifactId: cardId } : {}), workDate: date, assessmentId: row.id, taskLabel: row.task, hazard: row.hazard, facilitator: role,
       principalCount: Number(principal), contractorCount: Number(contractor), confirmed, resultConfirmed })) {
+      start.current = JSON.stringify([date, "", role, principal, contractor, false, false]);
       setMonth(date.slice(0, 7));
       setConfirmed(false);
       setResultConfirmed(false);

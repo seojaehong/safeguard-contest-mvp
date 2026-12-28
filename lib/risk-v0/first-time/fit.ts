@@ -41,8 +41,9 @@ export function kitchenHazard(concept: string, hazard: string, restaurant: boole
 }
 
 export function lookupFitPair(def: IndustryDefinition, job: string, concept: string): FitPair | undefined {
-  const source = def.processSource ?? def.id;
+  const source = def.jobs.find(j => j.id === job)?.fitIndustry ?? def.processSource ?? def.id;
   const alias = processAlias(def, job);
+  if (def.fitGroup === "restaurant" && alias) return pairs.get(`${alias}:${concept}`);
   return pairs.get(`${source}:${job}:${concept}`)
     ?? (def.fitGroup ? pairs.get(`${def.fitGroup}:${job}:${concept}`) : undefined)
     ?? (alias ? pairs.get(`${alias}:${concept}`) : undefined);
@@ -50,7 +51,7 @@ export function lookupFitPair(def: IndustryDefinition, job: string, concept: str
 
 export function resolveFit(def: IndustryDefinition, job: string, item: FirstTimeSuggestion):
   { item: FirstTimeSuggestion; useSentence: boolean; reviewed: boolean; questionGroup?: string } {
-  if (item.source === "kosha") return { item, useSentence: true, reviewed: true };
+  if (item.source === "kosha" || item.source === "supplement") return { item, useSentence: true, reviewed: true };
   const pair = lookupFitPair(def, job, item.id);
   if (pair?.sentence) {
     const sentence = pair.sentence;

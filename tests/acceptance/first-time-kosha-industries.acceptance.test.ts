@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import {
   firstTimeJobs,
@@ -14,12 +15,21 @@ import {
   GUEST_MAX_JOBS,
 } from "@/lib/risk-v0/first-time/choices";
 import catalog from "@/lib/risk-v0/first-time/kosha-industries.json";
+import sharedReview from "@/lib/risk-v0/first-time/library-review.json";
+import names from "@/lib/risk-v0/first-time/process-names.json";
+import reviews from "@/lib/risk-v0/first-time/type-review.json";
 
 type Industry = (typeof catalog.industries)[number];
 type Job = Industry["jobs"][number];
 type Suggestion = Awaited<ReturnType<FirstTimeSuggest>>[number];
 type Preview = Awaited<ReturnType<typeof firstTimePreview>>;
 type JobLabel = { id: string; label: string };
+const sharedCopies: Readonly<Record<string, readonly string[]>> = sharedReview.copies;
+const sharedDrops: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = sharedReview.drops;
+// delta_21 88항: 그 업종에 빠져 있던 큰 사고를 더한 줄. 자료에 적힌 문장으로 가려낸다.
+const sharedAdds: Readonly<Record<string, Readonly<Record<string, readonly { hazard: string; measure: string }[]>>>> = sharedReview.adds;
+const isAdded = (code: string, jobId: string) => ({ hazard }: { hazard: string }) => Boolean(sharedAdds[code + "/all"]?.[jobId]?.some(row => row.hazard === hazard));
+const hiddenJobs: Readonly<Record<string, readonly string[]>> = sharedReview.hidden;
 
 const missing: ReadFirstTimeIndustry = async () => undefined;
 const cases = catalog.industries.flatMap((industry) =>
@@ -36,6 +46,11 @@ function required<T>(value: T | undefined, description: string): T {
 
 function labels(jobs: readonly JobLabel[]) {
   return jobs.map(({ id, label }) => ({ id, label }));
+}
+
+const publishedNames: Readonly<Record<string, string>> = names;
+function displayLabels(jobs: readonly JobLabel[]) {
+  return labels(jobs).map(({ id, label }) => ({ id, label: publishedNames[label.trim()] ?? label }));
 }
 
 function reader(definition: IndustryDefinition): ReadFirstTimeIndustry {
@@ -91,9 +106,10 @@ function preview(
   readIndustry: ReadFirstTimeIndustry = missing,
   suggest: FirstTimeSuggest = fakeSuggest(),
   guest?: true,
+  typeId?: string,
 ) {
   return firstTimePreview({
-    answers: { business, jobs },
+    answers: { business, jobs, ...(typeId ? { typeId } : {}) },
     suggest,
     readIndustry,
     ...(guest ? { guest } : {}),
@@ -102,18 +118,32 @@ function preview(
 
 function expectCatalogRows(
   result: Preview,
+  code: string,
   job: Job,
   otherIds: readonly string[] = [],
 ) {
-  const concepts = [...job.hazards.map((h) => h.concept), ...otherIds];
-  expect(result.rows.map((r) => r.key).sort()).toEqual(
+  const scope = code + "/all";
+  const dropped = new Set(sharedDrops[scope]?.[job.id]);
+  const pairs = hiddenJobs[scope]?.includes(job.id) ? [] : job.hazards.flatMap(h => {
+    const measure = h.measures.join("\n");
+    const pairId = createHash("sha256").update(JSON.stringify([h.hazard, measure])).digest("hex").slice(0, 12);
+    if (dropped.has(pairId)) return [];
+    const revised = sharedCopies[pairId];
+    return [{ concept: h.concept, hazard: revised?.[0] ?? h.hazard, controlMeasure: revised?.[1] ?? measure }];
+  });
+  const concepts = [...pairs.map(({ concept }) => concept), ...otherIds];
+  const added = hiddenJobs[scope]?.includes(job.id) ? [] : sharedAdds[scope]?.[job.id] ?? [];
+  expect(result.rows.filter(isAdded(code, job.id)).map(row => [row.hazard, row.controlMeasure]).sort()).toEqual(
+    added.map(row => [row.hazard, row.measure]).sort(),
+  );
+  expect(result.rows.filter(row => !isAdded(code, job.id)(row)).map((r) => r.key).sort()).toEqual(
     concepts.map((id) => `${job.id}:${id}`).sort(),
   );
-  for (const h of job.hazards) {
+  for (const h of pairs) {
     const actual = result.rows.find((r) => r.key === `${job.id}:${h.concept}`);
     expect(actual).toMatchObject({
       hazard: h.hazard,
-      controlMeasure: h.measures.join("\n"),
+      controlMeasure: h.controlMeasure,
     });
   }
 }
@@ -138,7 +168,7 @@ it.each(catalog.industries)(
   "기준1: KRAS 정의가 없는 $id 업종은 카탈로그 일의 이름과 순서를 반환한다",
   async (industry) => {
     expect(labels(await firstTimeJobs(industry.id, missing))).toEqual(
-      labels(industry.jobs),
+      displayLabels(industry.jobs.filter(job => !hiddenJobs[industry.id + "/all"]?.includes(job.id))),
     );
   },
 );
@@ -159,19 +189,37 @@ it("기준1: 혼합 업종은 KRAS 순서와 이름을 보존하고 남은 카�
   ];
 
   const actual = await firstTimeJobs(mixed.id, reader(kras(mixed.id, original)));
-  expect(labels(actual)).toEqual(labels(expected));
+  expect(labels(actual)).toEqual(displayLabels(expected));
 });
 
 it("기준1: 유일한 KRAS 일이 현장 확인 자리표시면 카탈로그 일로 대체한다", async () => {
   const read = reader(kras(mixed.id, []));
-  expect(labels(await firstTimeJobs(mixed.id, read))).toEqual(labels(mixed.jobs));
+  expect(labels(await firstTimeJobs(mixed.id, read))).toEqual(displayLabels(mixed.jobs));
 });
 
 it.each(cases)(
-  "기준2: $code 업종의 $id 일은 라이브러리가 비어도 위험과 대책 원문을 모두 표시한다",
+  "기준2: $code 업종의 $id 일은 라이브러리가 비어도 적용되는 위험·대책 짝을 정확히 표시한다",
   async ({ code, job }) => {
     const result = await preview(code, [job.id], missing, fakeSuggest());
-    expectCatalogRows(result, job);
+    const industryReviews = reviews.filter(review => review.industry === code);
+    if (!industryReviews.length) {
+      expectCatalogRows(result, code, job);
+      return;
+    }
+    // delta_10 §1 / delta_11 §1: an old selection may show only exact pairs
+    // approved for its processes, across every reviewed type of this industry.
+    const wording = industryReviews.flatMap(review => review.wording);
+    const expected = job.hazards.flatMap(hazard => {
+      const pair = wording.find(line => (!("toJob" in line) || line.toJob === job.id)
+        && (job.procCodes.includes(line.job) || ("alsoIn" in line && Array.isArray(line.alsoIn) && line.alsoIn.includes(job.id)))
+        && line.concept === hazard.concept && line.beforeHazard === hazard.hazard
+        && line.beforeMeasure === hazard.measures.join("\n"));
+      return pair ? [{ key: `${job.id}:${pair.concept}`, hazard: pair.hazard, controlMeasure: pair.measure }] : [];
+    });
+    const pairs = (response: Preview) => response.rows.map(({ key, hazard, controlMeasure }) =>
+      ({ key, hazard, controlMeasure })).sort((a, b) => a.key.localeCompare(b.key));
+    expect(pairs(result)).toEqual(expected.sort((a, b) => a.key.localeCompare(b.key)));
+    expect(pairs(await preview(code, [job.id], missing, fakeSuggest(), true, "all"))).toEqual(expected);
   },
 );
 
@@ -191,7 +239,7 @@ it("기준2: KRAS 공정에서 겹치는 개념은 카탈로그 문장 한 번�
   );
 
   const result = await preview(code, [job.id], missing, suggest);
-  expectCatalogRows(result, job, [extraId]);
+  expectCatalogRows(result, code, job, [extraId]);
 });
 
 it("기준2: 위험이 없는 카탈로그 일은 목록에 남고 기존 라이브러리·현장 확인 규칙을 따른다", async () => {
@@ -217,10 +265,9 @@ it("기준2: 위험이 없는 카탈로그 일은 목록에 남고 기존 라이
   }));
   try {
     const api = await import("@/lib/risk-v0/first-time/assessment");
-    expect(labels(await api.firstTimeJobs(code, missing))).toContainEqual({
-      id: job.id,
-      label: job.label,
-    });
+    expect(labels(await api.firstTimeJobs(code, missing))).toEqual(
+      expect.arrayContaining(displayLabels([job])),
+    );
 
     for (const hasLibrary of [false, true]) {
       const suggest = fakeSuggest((proc) =>
@@ -236,7 +283,7 @@ it("기준2: 위험이 없는 카탈로그 일은 목록에 남고 기존 라이
       if (hasLibrary) {
         expect(control.rows.map((r) => r.key)).toContain(`${job.id}:${extraId}`);
       }
-      expect((await run(code, missing)).rows).toEqual(control.rows);
+      expect((await run(code, missing)).rows.filter(row => !isAdded(code, job.id)(row))).toEqual(control.rows);
     }
   } finally {
     vi.doUnmock("@/lib/risk-v0/first-time/kosha-industries.json");
@@ -256,7 +303,7 @@ it("기준3: 같은 KRAS 공정을 다른 카탈로그 업종에서 고르면 �
     job.procCodes.includes(proc) ? [library(extraId)] : [],
   );
 
-  expectCatalogRows(await preview(code, [job.id], missing, suggest), job, [extraId]);
+  expectCatalogRows(await preview(code, [job.id], missing, suggest), code, job, [extraId]);
   const result = await preview(
     other.id, [job.id], reader(kras(other.id, [job])), suggest,
   );
@@ -270,7 +317,7 @@ it.each([
   { code: "50109", source: "50108" },
   { code: "10301", source: "10309" },
 ])(
-  "기준4: 카탈로그 밖 $code 업종은 원래 KRAS 일 목록을 유지하고 카탈로그 위험을 표시하지 않는다",
+  "기준4: 카탈로그 밖 $code 업종은 원래 KRAS 일 목록을 유지하고 업종별 검수를 적용한다",
   async ({ code, source }) => {
     const original = [
       { id: shared.job.id, label: "다른 업종에서도 쓰는 공정" },
@@ -283,13 +330,14 @@ it.each([
     const suggest = fakeSuggest((proc) => [library(`C-QA-${proc}`)]);
     const result = await preview(code, ids, read, suggest);
     expect(result.rows.map((r) => r.key).sort()).toEqual(
-      ids.map((id) => `${id}:C-QA-${id}`).sort(),
+      // delta_10 §1 / delta_11 §1: 50109 has a van review; neither synthetic pair is in it.
+      code === "50109" ? [] : ids.map((id) => `${id}:C-QA-${id}`).sort(),
     );
     expectNoCatalogSentences(result);
   },
 );
 
-it("기준4: 한식당은 기존 식당 일 목록을 유지하고 카탈로그 위험을 표시하지 않는다", async () => {
+it("기준4: 한식당은 옛 식당 일 목록을 유지하고 검수하지 않은 위험을 표시하지 않는다", async () => {
   const actual = await firstTimeJobs("korean", missing);
   expect(labels(actual)).toEqual(labels(FIRST_TIME_JOBS));
 
@@ -297,7 +345,7 @@ it("기준4: 한식당은 기존 식당 일 목록을 유지하고 카탈로그 
     proc === "T07287" ? [library(extraId)] : [],
   );
   const result = await preview("korean", actual.map((job) => job.id), missing, suggest);
-  expect(result.rows.map((r) => r.key)).toContain(`cooking:${extraId}`);
+  expect(result.rows.map((r) => r.key)).toEqual([]);
   expectNoCatalogSentences(result);
 });
 
@@ -312,7 +360,7 @@ it("기준5: 비회원도 새 공정에서 회원과 같은 일과 카탈로그 
   const member = await preview(mixed.id, [job.id]);
   const guest = await preview(mixed.id, [job.id], missing, fakeSuggest(), true);
 
-  expectCatalogRows(member, job);
+  expectCatalogRows(member, mixed.id, job);
   expect(guest.rows).toEqual(member.rows);
   expect(guest.rows.map((r) => r.job)).toEqual(job.hazards.map(() => job.label));
 });

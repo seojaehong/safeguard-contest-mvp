@@ -78,7 +78,7 @@ describe("짝별 낱말 바꾸기", () => {
 
   it("질문이 40개를 넘어 재해별로 묶을 때도 바꾼 재해 코드로 묶는다", async () => {
     const { firstTimePreview } = await import("@/lib/risk-v0/first-time/assessment");
-    const filler = Array.from({ length: 45 }, (_, i) => ({ ...item(`C-F${i}`), harm: { code: "ELECTRIC", label: "감전" } }));
+    const filler = Array.from({ length: 45 }, (_, i) => ({ ...item(`C-F${i}`), harm: { code: "ELECTRIC", label: "감전" }, agent: { code: "ELECTRICAL", label: `설비 ${i}` } }));
     const suggest = async (proc: string) => proc === "T4" ? [item("C-Y"), ...filler] : [];
     const readIndustry = async () => ({ id: "90001", jobs: [{ id: "T4", label: "T4", procCodes: ["T4"] }] });
     const preview = await firstTimePreview({ answers: { business: "90001", jobs: [] }, suggest, readIndustry });

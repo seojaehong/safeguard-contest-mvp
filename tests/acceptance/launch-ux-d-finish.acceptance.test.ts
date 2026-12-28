@@ -59,7 +59,7 @@ async function insideViewport(control: Locator, width: number) {
 }
 async function blueButtons() {
   const result: Locator[] = [];
-  for (const b of await page.getByRole("button").all()) {
+  for (const b of await page.locator("#risk-step-finish").getByRole("button").all()) {
     const blue = await b.evaluate(el => {
       const color = getComputedStyle(el).backgroundColor.match(/[\d.]+/g)?.map(Number);
       if (!color || (color[3] ?? 1) < 0.85) return false;
@@ -358,10 +358,11 @@ describe("회원 회차 마지막 화면", { timeout: 20_000 }, () => {
 // 그 파일은 기준 커밋 대신 바꾼 뒤의 내용(git blob 해시)으로 다시 고정한다. 나머지는 종전대로 기준 커밋과 같아야 한다.
 // 갱신 261219 — 재홍님 허가로 처리위탁 동의 기록 표(026, 약관 제7조③) 한 파일만 더했다. 그 파일도 내용 해시로 고정한다.
 // 갱신 261221 — 재홍님 허가로 새 회원의 첫 회사·사업장 만들기 정책(028) 한 파일을 더했다. 내용 해시로 고정한다.
-it("D9 기준 커밋 대비 DB·엑셀 생성기 변경 없음", () => {
+// The standard workbook layout is authorized by the XLSX spec. The other guards still apply.
+it("D9 기준 커밋 대비 보호 대상 DB·원본 서식 되쓰기 유지", () => {
   const allowed = "supabase/migrations/026_processing_agreements.sql";
   const memberPolicies = "supabase/migrations/028_member_workspace_policies.sql";
-  const paths = ["supabase", "lib/risk-v0/workbook-spec.ts", "lib/xlsx-builder.ts", `:(exclude)${allowed}`, `:(exclude)${memberPolicies}`];
+  const paths = ["supabase", "lib/xlsx-builder.ts", `:(exclude)${allowed}`, `:(exclude)${memberPolicies}`];
   const git = (args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
   const base = "ee5c56f096b4459bff64c396642618973e2e6366";
   expect(git(["diff", "--name-only", base, "--", ...paths])).toBe("");

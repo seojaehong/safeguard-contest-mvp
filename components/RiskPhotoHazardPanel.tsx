@@ -15,20 +15,22 @@ type Props = {
   disabled: boolean;
   readAccessToken: () => Promise<string | null>;
   onView: (count: number) => void;
-  onAdd: (hazard: string) => Promise<boolean>;
+  onDirty?: (dirty: boolean) => void;
+  onAdd: (hazard: string, controlMeasure: string) => Promise<boolean>;
 };
 
 export function photoKey(candidate: HazardPhotoGenerationCandidate) {
   return candidate.id || buildHazardPhotoCandidateKey(candidate);
 }
 
-export async function addPhotoCandidates(candidates: HazardPhotoGenerationCandidate[], add: (hazard: string, key: string) => Promise<boolean>) {
+export async function addPhotoCandidates(candidates: HazardPhotoGenerationCandidate[], add: (hazard: string, key: string, controlMeasure: string) => Promise<boolean>) {
   let saved = 0;
   let failed = 0;
   for (const candidate of candidates) {
     if (!canAcceptHazardPhotoCandidate(candidate)) continue;
     try {
-      if (await add([candidate.label, candidate.detail].join(" · "), photoKey(candidate))) saved++;
+      const controlMeasure = candidate.harness?.confirmedControls.map(control => control.text.trim()).filter(Boolean).join("\n") ?? "";
+      if (await add([candidate.label, candidate.detail].join(" · "), photoKey(candidate), controlMeasure)) saved++;
       else failed++;
     } catch (error) {
       console.warn("Could not add photo candidate", error);
@@ -176,19 +178,22 @@ export function RiskPhotoCard({ photo: { analysis, photos }, actions, mark, cont
   </section>;
 }
 
-export function RiskPhotoHazardPanel({ disabled, readAccessToken, onView, onAdd }: Props) {
+export function RiskPhotoHazardPanel({ onDirty, disabled, readAccessToken, onView, onAdd }: Props) {
   const [added, setAdded] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(0);
+  const title = useRef<HTMLHeadingElement>(null);
   const photo = useRiskPhotoAnalysis(onView, () => { setAdded([]); setFailed(0); });
   const available = photo.analysis.candidates.filter(candidate => !added.includes(photoKey(candidate)) && canAcceptHazardPhotoCandidate(candidate));
+
+  useEffect(() => onDirty?.(photo.analyzing || !!available.length), [photo.analyzing, available.length, onDirty]);
 
   async function add(candidates: HazardPhotoGenerationCandidate[]) {
     if (disabled || saving) return;
     setSaving(true);
     try {
-      const result = await addPhotoCandidates(candidates, async (hazard, key) => {
-        if (!await onAdd(hazard)) return false;
+      const result = await addPhotoCandidates(candidates, async (hazard, key, controlMeasure) => {
+        if (!await onAdd(hazard, controlMeasure)) return false;
         setAdded(previous => [...previous, key]);
         return true;
       });
@@ -200,13 +205,14 @@ export function RiskPhotoHazardPanel({ disabled, readAccessToken, onView, onAdd 
 
   return (
     <section className={styles.block} data-testid="risk-photo-hazard">
-      <h2>사진으로 위험요인 찾기</h2>
+      <h2 ref={title} tabIndex={-1}>사진으로 위험요인 찾기</h2>
       <RiskPhotoPicker photo={photo} disabled={disabled || saving} readAccessToken={readAccessToken} />
       {failed > 0 && <p role="status" className={styles.notice}>사진에서 찾은 위험 {failed}개를 넣지 못했어요.</p>}
       <div className={f.flow}>
-        <RiskPhotoCard photo={photo} actions={
+        <RiskPhotoCard photo={photo} actions={<>
           <button type="button" disabled={disabled || saving || !available.length} onClick={() => void add(available)}>모두 넣기</button>
-        } controls={(candidate, key) => (
+          {available.length > 0 && <button type="button" disabled={disabled || saving} onClick={() => { photo.reset(); title.current?.focus(); }}>남은 위험은 안 넣기</button>}
+        </>} controls={(candidate, key) => (
           <button type="button" disabled={disabled || saving || !available.includes(candidate)}
             onClick={() => void add([candidate])}>{added.includes(key) ? "평가표에 넣었어요" : "평가표에 넣기"}</button>
         )} />

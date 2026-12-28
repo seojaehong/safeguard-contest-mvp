@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRateLimiter } from "@/lib/rate-limit";
@@ -10,6 +11,7 @@ import {
 import type { HazardLibraryRow, HazardSuggestionReader, LibraryLinkRow } from "@/lib/risk-v0/hazard-suggest";
 import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import { createLedgerService } from "@/lib/risk-v0/ledger-service";
+import reviews from "@/lib/risk-v0/first-time/type-review.json";
 import { fakeWorker, memoryLedger } from "../helpers/risk-ledger-fakes";
 
 type Extras = Parameters<typeof handleGuestFirstTime>[1];
@@ -34,12 +36,25 @@ const candidate = { concept: "C-WASH", hazard: "합성 세척 위험" };
 const krasJobId = "T00001";
 const readerRef = "T07287";
 const emptyIndustries = ["50106", "50109"];
+const reviewedCooking = (JSON.parse(readFileSync("evaluation/text84/rewrite.json", "utf8")) as
+  { typeId: string; job: string; concept: string; beforeHazard: string; beforeMeasure: string }[])
+  .filter(row => row.typeId === "korean" && row.job === "T07287"
+    && ["C-BURN-NONE-COOKING", "C-SLIP_TRIP-NONE-COOKING"].includes(row.concept));
+const cookingBurn = "cooking:C-BURN-NONE-COOKING";
+const cookingSlip = "cooking:C-SLIP_TRIP-NONE-COOKING";
 const concepts = [
   { concept_id: "C-HEAT", hazard: "합성 열원에 의한 화상" },
   { concept_id: "C-SLIP", hazard: "합성 바닥에서 미끄러짐" },
 ];
 
-function reader() {
+function reader(useReviewedCooking = false, creditReview = false) {
+  const credit = creditReview ? reviews.find(row => row.industry === "00001" && row.typeId === "credit")
+    ?.wording.find(row => row.job === krasJobId && row.concept === "C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE") : undefined;
+  const ref = creditReview ? krasJobId : readerRef;
+  const source = useReviewedCooking ? reviewedCooking.map(row =>
+    ({ concept_id: row.concept, hazard: row.beforeHazard, measures: row.beforeMeasure.split("\n") }))
+    : [...concepts.map(row => ({ ...row, measures: [row.hazard + " 대책"] })),
+      ...(credit ? [{ concept_id: credit.concept, hazard: credit.beforeHazard, measures: credit.beforeMeasure.split("\n") }] : [])];
   const calls: Array<{ method: string; args: unknown[] }> = [];
 
   function record(method: string, args: unknown[]) {
@@ -49,18 +64,18 @@ function reader() {
   const hazards: HazardSuggestionReader = {
     libraryLinks: async (...args) => {
       record("libraryLinks", args);
-      return concepts.map<LibraryLinkRow>(({ concept_id }) => ({
-        concept_id, link_kind: "kras_process", ref: readerRef,
+      return source.map<LibraryLinkRow>(({ concept_id }) => ({
+        concept_id, link_kind: "kras_process", ref,
         ref2: "", weight: 1,
       }));
     },
     library: async (...args) => {
       record("library", args);
-      return concepts.map<HazardLibraryRow>(({ concept_id, hazard }) => ({
+      return source.map<HazardLibraryRow>(({ concept_id, hazard, measures }) => ({
         origin: "synthetic", harm_code: "H01", agent_code: "A01", task_code: "W01",
         harm_label: null, agent_label: null, task_label: null,
         hazard_group: null, overlap_verdict: null,
-        concept_id, hazard, measures: [`${hazard} 대책`],
+        concept_id, hazard, measures,
         status: "overlap_passed", severity: 2, legal_basis: [],
         sources: [], restricted: null, version: 2,
       }));
@@ -75,7 +90,7 @@ function reader() {
         id,
         jobs: emptyIndustries.includes(id) ? [] : [{
           id: krasJobId, label: "합성 원료 혼합 작업", displayLabel: "혼합",
-          procCodes: [readerRef],
+          procCodes: [ref],
         }],
       };
     },
@@ -101,13 +116,14 @@ function loginApi(hazards: HazardSuggestionReader, allIndustries: boolean) {
     newId: randomUUID,
     today: () => "2026-11-30",
   });
-  return (action: string, body: Record<string, unknown>) =>
+  const send = (action: string, body: Record<string, unknown>) =>
     handleLedgerApi(service, USER, {
       method: "POST",
       segments: [action],
       query: new URLSearchParams(),
       body: { ...scope, ...body },
     }, { hazards, allIndustries });
+  return Object.assign(send, { tables: ledger.tables });
 }
 
 function guest(
@@ -182,7 +198,8 @@ async function compareDraft(
   hazards: HazardSuggestionReader,
   allIndustries: boolean,
 ) {
-  const reference = await loginApi(hazards, allIndustries)("first-time", { answers });
+  // delta_21 114항: 회원 저장은 옛 화면의 customConcept 를 받지 않는다. 비회원 초안은 이 값을 무시하고 연다.
+  const reference = await loginApi(hazards, allIndustries)("first-time", { answers: { ...answers, customConcept: undefined } });
   expect(reference.status).toBe(201);
 
   const res = await guest("draft", { answers }, { hazards, allIndustries });
@@ -211,29 +228,29 @@ afterEach(() => {
 
 describe("비회원 처음 만들어요", () => {
   it("음식점 미리보기는 로그인판의 질문 행과 같고 이전 회차가 없다", async () => {
-    const { hazards } = reader();
+    const { hazards } = reader(true);
     const res = await comparePreview(cooking, hazards, false);
     const rows = res.body.rows as Array<{ key: string }>;
     expect(rows.map(row => row.key).sort()).toEqual([
-      "cooking:C-HEAT", "cooking:C-SLIP",
+      cookingBurn, cookingSlip,
     ]);
   });
 
   const presenceCases: Array<[string, Presence]> = [
-    ["일부만 예", { "cooking:C-HEAT": "yes" }],
+    ["일부만 예", { [cookingBurn]: "yes" }],
     ["빈 객체", {}],
-    ["예와 모름", { "cooking:C-HEAT": "yes", "cooking:C-SLIP": "unknown" }],
+    ["예와 모름", { [cookingBurn]: "yes", [cookingSlip]: "unknown" }],
   ];
 
   it.each(presenceCases)("음식점 초안의 행 수와 확인 수가 로그인판과 같다 — %s", async (_, presence) => {
-    const { hazards } = reader();
+    const { hazards } = reader(true);
     await compareDraft({ ...cooking, presence }, hazards, false);
   });
 
   it("전부 아니오이면 로그인판은 NO_ROWS를 반환하고 비회원은 빈 초안을 받는다", async () => {
-    const { hazards } = reader();
+    const { hazards } = reader(true);
     const answers: Answers = {
-      ...cooking, presence: { "cooking:C-HEAT": "no", "cooking:C-SLIP": "no" },
+      ...cooking, presence: { [cookingBurn]: "no", [cookingSlip]: "no" },
     };
     const reference = await loginApi(hazards, false)("first-time", { answers });
     expect(reference.status).toBe(400);
@@ -249,7 +266,7 @@ describe("비회원 처음 만들어요", () => {
   });
 
   it("전체 업종의 일 목록과 미리보기·초안이 로그인판과 같다", async () => {
-    const { hazards, calls } = reader();
+    const { hazards, calls } = reader(false, true);
     const body = { business: "00001" };
     const jobs = await guest("jobs", body, { hazards });
     expect(jobs.status).toBe(200);
@@ -265,29 +282,60 @@ describe("비회원 처음 만들어요", () => {
 
     const answers = { ...body, jobs: [krasJobId] };
     const preview = await comparePreview(answers, hazards, true);
-    expect((preview.body.rows as unknown[]).length).toBeGreaterThan(0);
+    // delta_10 §1 / delta_11 §1: this untyped industry offers the reviewed pair only.
+    const reviewed = reviews.find(row => row.industry === "00001" && row.typeId === "credit")
+      ?.wording.find(row => row.job === krasJobId && row.concept === "C-SLIP_TRIP-STAIR_FLOOR-MAINTENANCE");
+    expect(reviewed).toBeDefined();
+    const pair = expect.objectContaining({
+      key: `${krasJobId}:${reviewed!.concept}`, hazard: reviewed!.hazard, controlMeasure: reviewed!.measure,
+    });
+    expect(preview.body.rows).toEqual([pair]);
     await compareDraft({ ...answers, presence: {} }, hazards, true);
   });
 
-  it("직접 입력만 선택하면 빈 일 목록으로 후보를 보고 선택한 위험을 초안에 싣는다", async () => {
+  it("직접 입력만 선택해도 후보를 조회하거나 보내지 않고 옛 선택값으로 초안을 열 수 있다", async () => {
     const { hazards, calls } = reader();
     const answers = {
       business: "korean", jobs: [], customOnly: true, customJob: "합성 후드 세척",
     };
     const preview = await comparePreview(answers, hazards, true);
-    expect(preview.body.customJobCandidates).toStrictEqual([candidate]);
+    expect(preview.body).not.toHaveProperty("customJobCandidates");
     expect(calls.some(call => call.method === "libraryLinks")).toBe(false);
 
     const rows = await compareDraft({
       ...answers, presence: {}, customConcept: candidate.concept,
     }, hazards, true);
     expect(rows).toEqual([expect.objectContaining({
-      job: answers.customJob, hazard: candidate.hazard, needsCheck: true,
+      job: answers.customJob, hazard: "이 일에서 다칠 수 있는 상황을 적어 주세요", needsCheck: true,
     })]);
-    expect(calls).toContainEqual({
-      method: "firstTimeKeywordCandidates", args: [answers.customJob],
-    });
+    expect(calls.filter(call => call.method === "firstTimeKeywordCandidates")).toEqual([]);
     expect(calls.some(call => call.method === "libraryLinks")).toBe(false);
+  });
+
+  it.each([
+    { name: "직접 적은 일", answers: { business: "korean", jobs: [], customOnly: true, customJob: "합성 후드 세척", presence: {} } },
+    { name: "고른 일과 직접 적은 일", answers: { ...cooking, customJob: "합성 후드 세척", presence: {} } },
+  ])("delta 21 §114 · 옛 화면이 「비슷한 위험」을 보낸 회원 저장만 거절하고, 그 값만 빼면 저장한다 — $name", async ({ answers }) => {
+    const { hazards } = reader(true), old = { ...answers, customConcept: candidate.concept };
+    const member = loginApi(hazards, true), requestId = randomUUID();
+    const refused = await member("first-time", { answers: old, requestId });
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(refused.body)).toContain("새로고침");
+    expect(member.tables.cycles).toEqual([]);
+    expect(member.tables.assessments).toEqual([]);
+
+    const saved = await member("first-time", { answers, requestId });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(201);
+    expect(member.tables.cycles).toHaveLength(1);
+    expect(member.tables.assessments).toHaveLength(Number(saved.body.rowCount));
+
+    // 미리보기와 비회원 초안은 이 값이 있든 없든 같다.
+    for (const send of [(body: Answers) => member("first-time-preview", { answers: body }),
+      (body: Answers) => guest("preview", { answers: body }, { hazards }), (body: Answers) => guest("draft", { answers: body }, { hazards })]) {
+      const plain = await send(answers);
+      expect(plain.status).toBe(200);
+      expect(await send(old)).toStrictEqual(plain);
+    }
   });
 
   it.each(emptyIndustries)("공정이 없는 업종은 빈 일 목록을 반환한다 — %s", async business => {
