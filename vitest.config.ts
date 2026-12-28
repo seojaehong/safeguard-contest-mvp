@@ -57,6 +57,7 @@ const localOnly = [
     "delta21-same-business",
     "delta21-scale-lock",
     "delta21-second-review",
+    "delta21-ship-text",
     "delta21-stacked",
     "delta21-stale-notice",
     "delta21-summary",

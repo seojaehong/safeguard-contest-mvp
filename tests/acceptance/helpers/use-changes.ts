@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import stage6 from "../fixtures/delta21-stage6.json";
 
 /** 유형(이름이 겹치면 「유형@업종」), 무엇을, 일, 앞 위험, 새 위험, 앞 대책(「수준 바꿈」은 앞 수준), 새 대책, 새 수준. 빈 칸은 바뀌지 않은 것이다. */
 export type Change = [typeId: string, kind: string, job: string, hazardBefore: string, hazard: string, before: string, after: string, level: string];
@@ -17,6 +18,14 @@ export const finalChanges = (index: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7) => lists[inde
     if (kind === "문장 바꿈" || kind === "대책 바꿈") { row[4] = hazard; if (row[1] !== "수준 바꿈") row[6] = after; }
     if (kind === "자리 옮김") row[2] = job;
     if (kind === "수준 바꿈" && row[7]) row[7] = level;
+  }
+  // §§123–128. Level-only records do not carry a measure.
+  const update = stage6.find(x => x.h === row[4] && (row[1] === "수준 바꿈"
+    ? x.l === row[7] : x.y === row[6] && (!row[7] || x.l === row[7])));
+  if (update) {
+    row[4] = update.nh;
+    if (row[1] !== "수준 바꿈") row[6] = update.ny;
+    if (row[7]) row[7] = update.nl;
   }
   return row;
 });

@@ -6,7 +6,7 @@ import { codesOf, ledger, nameOf, title, typed, type Option, type Selection } fr
 import { finalChanges } from "./helpers/use-changes";
 
 type Kind = "새로 넣음" | "문장 바꿈" | "뺌(같은 위험이 더 있음)" | "일을 뺌";
-// 67~69·71항의 정확한 목록(fill/c25_changes.json). 72~79항이 다시 바꾼 줄은 새 모습으로 견준다.
+// Apply all later revisions, including §125, to the original c25 list.
 const changes = finalChanges(0);
 type Saved = { job: string; hazard: string; measure: string; level: string };
 type Site = Selection & { menu: Option[]; first: Saved[]; all: Saved[] };
@@ -40,6 +40,8 @@ const optional = ["insurer/고객 방문 상담", "academy/통학차량 운행·
 it("delta 21 §67 · 목록에 새로 넣은 큰 사고 위험이 그 일에 대책·위험성까지 한 번씩 나온다", () => {
   const added = listed("새로 넣음");
   expect(added).toHaveLength(27);
+  expect(added.filter(([type, , , , hazard, , measure]) =>
+    type === "association" && hazard.includes("현수막") && measure.includes("추락방호망"))).toHaveLength(1);
   for (const [typeId, , job, , hazard, , measure, level] of added) {
     const site = siteOf(typeId), later = optional.includes(typeId + "/" + job), name = typeId + " · " + hazard;
     expect.soft(site.all.filter(row => row.hazard === hazard), name).toEqual([{ job, hazard, measure, level }]);

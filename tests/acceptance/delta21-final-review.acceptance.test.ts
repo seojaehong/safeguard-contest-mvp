@@ -57,10 +57,11 @@ describe("§105 처음 수준", () => {
   it("눈이 피로한 줄은 「하」다", () => {
     expect(wrong("하", text => /눈[이의]? ?(?:피로|침침|피곤)/u.test(text) && !/다칠|다치/u.test(text))).toEqual([]);
   });
-  it("욕설로 불안·스트레스를 겪는 줄은 「하」이고, 중식당의 폭언과 밀침만 「중」이다", () => {
+  it("§105 스트레스만 겪으면 「하」, 중식당의 폭언과 밀침은 「중」이다", () => {
+    // The §123 levels apply only to the stage6 sites checked in delta21-ship-text.
     const pushed = /손님의 폭언과 밀침/u;
-    const stressed = (text: string) => /욕설|폭언/u.test(text) && /스트레스|불안|불면/u.test(text);
-    expect(wrong("하", text => stressed(text) && !pushed.test(text))).toEqual([]);
+    const abuse = /욕설|폭언|위협/u, symptoms = /불안|불면|수면 장애|(?:정신적|심리적) 충격|정신건강.*악화/u;
+    expect(wrong("하", text => abuse.test(text) && /정신적 고통|소진|스트레스|심리적 부담/u.test(text) && !symptoms.test(text))).toEqual([]);
     expect(wrong("중", text => pushed.test(text))).toEqual([]);
   });
   it("몸을 부딪히는 줄도 「하」가 아니고, 판금 공장의 운반대 끼임은 「중」이다", () => {

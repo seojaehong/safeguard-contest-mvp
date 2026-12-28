@@ -10,6 +10,7 @@ import { V0_SHEET_NAMES } from "@/lib/risk-v0/sheet-binding";
 import { answers, enableGuest, guest, member, memberAttempt, post, samples } from "./helpers/batch-cases";
 import { counts, fixtures } from "./helpers/batch-snapshot";
 import { mobileDraft } from "./helpers/batch-mobile";
+import changes from "./fixtures/delta21-stage6.json";
 
 beforeEach(enableGuest);
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
@@ -111,6 +112,12 @@ it("G2 91002 옛 답의 위험·대책 56쌍이 응답·원장·표준 엑셀 �
     raw_values: { extra: { controlMeasure: string } };
   }[]][];
   const ledgerPairs = ledger.flatMap(([, rows]) => rows.map(row => pair(row.hazard_text, row.raw_values.extra.controlMeasure)));
+  const delivery = changes.filter(x => x.h.startsWith("배달지에서 손님에게"));
+  expect(delivery).toHaveLength(2);
+  for (const x of delivery) {
+    expect(ledgerPairs).toContain(pair(x.nh, x.ny));
+    expect(ledgerPairs).not.toContain(pair(x.h, x.y));
+  }
   const workbook = saved.workbook?.spec as XlsxSpec;
   const assessment = workbook.sheets.find(sheet => sheet.name === V0_SHEET_NAMES[3]);
   expect(assessment?.rows).toBeDefined();

@@ -5,6 +5,7 @@ import { legalText } from "@/lib/risk-v0/first-time/draft";
 import { columns, defaults, workbook } from "./helpers/delta11";
 import { codesOf, ledger, nameOf, typed, type Option, type Selection } from "./helpers/delta18-marks";
 import { finalChanges, plain } from "./helpers/use-changes";
+import stage6 from "./fixtures/delta21-stage6.json";
 
 type Kind = "새로 넣음" | "대책 바꿈" | "수준 바꿈" | "문장 바꿈" | "자리 옮김";
 // 72~74항의 정확한 목록(fill/c29_changes.json). 78·79항이 다시 바꾼 줄은 새 모습으로 견준다. 「수준 바꿈」은 여섯째 칸이 앞 수준이다.
@@ -87,6 +88,21 @@ it("delta 21 §72·73 · 승인 기록의 새 줄과 수준이 목록과 같다"
   expect(sort(use.addRows.filter(row => hazards.has(row.typeId + row.hazard)).map(row => [row.typeId, row.label, row.hazard, row.measure, row.level])))
     .toEqual(sort(listed("새로 넣음").map(row => [plain(row[0]), row[2], row[4], row[6], row[7]])));
   const levels = [...listed("수준 바꿈"), ...listed("수준 바꿈", third), ...listed("수준 바꿈", fourth), ...listed("수준 바꿈", fifth), ...listed("수준 바꿈", sixth), ...listed("수준 바꿈", seventh)].map(row => [plain(row[0]), row[4], row[7]]);
+  // Newly recorded levels and the previously unchanged long-haul posture row.
+  const additions: [string, string[]][] = [
+    ["혼자 가정을 방문해 돌봄을 하던 중 대상자 가족의 폭언과 위협으로 정신적 충격을 받을 위험", ["elderly", "disability", "welfare"]],
+    ["배달지에서 손님에게 욕설을 듣거나 위협을 받아 불안과 스트레스가 쌓일 위험", ["sushi", "snacks", "korean", "chicken", "delivery", "chinese", "cafe", "pizza", "bakery", "pub", "burger"]],
+    ["상대방의 출입을 제지하거나 분쟁을 중재할 때 욕설과 위협을 받아 불안이 생길 위험", ["repair"]],
+    ["손님의 거듭된 폭언 때문에 불안과 스트레스에 시달릴 위험", ["fuel"]],
+    ["방문 상담 중 고객의 욕설이나 위협을 계속 듣고 불안과 긴장이 이어질 위험", ["agency", "insurer"]],
+    ["배송 지연이나 화물 상태에 항의하는 사람이 위협하면 불안과 긴장이 이어질 위험", ["truck"]],
+    ["간선 수송 차량을 오래 운전하고 짐칸을 직접 정리하면서 허리와 목에 부담이 쌓일 위험", ["truck"]],
+    ["브레이크 등 오래된 마찰 부품을 분해하거나 바꿀 때 쌓인 가루를 털다가 미세한 가루를 들이마실 위험", ["repair"]],
+  ];
+  for (const [hazard, types] of additions) {
+    const change = stage6.find(x => x.h === hazard && x.l !== x.nl)!;
+    for (const type of types) levels.push([type, change.nh, change.nl]);
+  }
   // 73항이 올린 줄을 78항이 다시 정하면 마지막 수준만 남는다.
   const kept = new Set(sort(use.levels.map(row => [row.typeId, row.hazard, row.level]))), wanted = new Set(sort(levels));
   expect([...wanted].filter(row => !kept.has(row)), "목록에 있고 승인 기록에 없음").toEqual([]);

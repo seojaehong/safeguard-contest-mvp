@@ -2,6 +2,7 @@ import type { Locator, Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import reviewed from "@/lib/risk-v0/first-time/type-review.json";
 import hazards from "@/lib/risk-v0/first-time/type-hazards.json";
+import changes from "./fixtures/delta21-stage6.json";
 import { browserTests, button, columns, confirm, download, edit, expand, field, nav, pick, proposal, rowCard, start, title, workbook, type Preview } from "./helpers/delta11";
 import { codesOf, ledger, nameOf } from "./helpers/delta18-marks";
 
@@ -37,7 +38,11 @@ describe.each(kinds)("%s", (label, business, typeId) => {
   const menu = reviewed.find(item => item.industry === business && item.typeId === typeId)!.menu;
   /** 처음 켜진 일의 위험. 자료 파일이 정한 일·문장·대책·수준이다. */
   const expected = (all = false) => source.jobs.filter(job => all || job.name !== off)
-    .flatMap(job => job.hazards.map(row => ({ job: job.name, hazard: row.hazard, measure: row.measure, level: row.level, legal: cite(row.law) })));
+    .flatMap(job => job.hazards.map(row => {
+      const change = changes.find(x => x.h === row.hazard && x.y === row.measure && x.l === row.level);
+      return { job: job.name, hazard: change?.nh ?? row.hazard, measure: change?.ny ?? row.measure,
+        level: change?.nl ?? row.level, legal: cite(row.law) };
+    }));
   const stored = (rows: { fields: Record<string, string>; scale: Record<string, unknown> }[]) => rows.map(row => ({ job: row.fields.process,
     hazard: row.fields.hazard, measure: row.fields.controlMeasure, level: String(row.scale.riskLevel), legal: row.fields.legalRequirement ?? "" }));
   const sorted = <T>(rows: T[]) => rows.map(row => JSON.stringify(row)).sort();
