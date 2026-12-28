@@ -99,7 +99,7 @@ export function fixture(reference = snapshotClient(), startEmpty = false) {
     await post("confirm", { cycleId, measuresCompletedOn: day, confirmedByName: member,
       overrideReason: "합성 현장 수락 시험" }, 200);
   }
-  return { user, scope, second, organizations, sites, db, files, route, write, get, post, guest, make, rows, exportBytes, record, finalize };
+  return { user, scope, second, organizations, sites, db, files, workspace: deps.workspace!, route, write, get, post, guest, make, rows, exportBytes, record, finalize };
 }
 
 export async function overlapWorkspaceDeletes(f: ReturnType<typeof fixture>) {

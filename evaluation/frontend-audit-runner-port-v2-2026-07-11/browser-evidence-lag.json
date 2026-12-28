@@ -898,5 +898,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "사업장 이름을 바꾸면 옛 이름이 적힌 안내를 지우는 변경. 배치와 단추는 그대로다",
     "recordedAt": "2026-12-28"
+  },
+  {
+    "sourceIdentity": "a718ce5c0adcc013e3a6d0f133955b94e2728164a0e7b4e962e4aef7bbe648d2",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "저장할 곳을 묻는 화면에 회사 이름을 더하고, 적은 회사와 다르면 먼저 묻는 변경. 이어쓰기 화면은 브라우저 시험으로 확인함",
+    "recordedAt": "2026-12-28"
   }
 ]

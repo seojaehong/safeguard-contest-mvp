@@ -412,7 +412,9 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   function openContext({ organizations, canAnalyzePhotos }: LedgerContext, memberId = userId) {
     setCanAnalyzePhotos(canAnalyzePhotos === true);
     setOrgs(organizations);
-    setScope(initialSite(memberId, organizations));
+    const opened = initialSite(memberId, organizations);
+    setScope(opened);
+    return opened;
   }
 
   function loadContext() {
@@ -1331,27 +1333,26 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
           if (!companyName || !siteName) throw new Error("이름을 입력해 주세요.");
           if (carryWaiting) updateCarry({ attempted: true, confirmSite: true, owner: userId });
           const data = await call<LedgerContext>("POST", "context", { companyName, siteName });
+          const typedOrg = data.organizations.find(org => org.name === companyName && org.sites.some(site => site.name === siteName));
+          const typedSite = typedOrg?.sites.find(site => site.name === siteName);
           if (startedWithCarry) {
-            // 다른 탭이 사업장을 더 만들었으면 마지막에 연 곳이 방금 만든 곳이 아닐 수 있다. 어디에 저장할지 묻는다
-            const only = data.organizations.flatMap(org => org.sites).length === 1;
+            // 다른 탭이 더 만들었거나 다른 회사에 만들어졌을 수 있다. 적은 이름 그대로 한 곳일 때만 묻지 않고 저장한다
+            const only = Boolean(typedSite) && data.organizations.flatMap(org => org.sites).length === 1;
             if (only) updateCarry({ confirmSite: false });
             setEntryChoice({ ...entry, pendingSite: !only, owned: true });
           }
-          openContext(data);
+          const opened = openContext(data);
           // 다른 탭이 마지막에 연 곳이 아니라 방금 적은 사업장을 연다
-          const typedOrg = data.organizations.find(org => org.name === companyName && org.sites.some(site => site.name === siteName));
-          const typedSite = typedOrg?.sites.find(site => site.name === siteName);
           if (typedOrg && typedSite) setScope({ organizationId: typedOrg.id, siteId: typedSite.id });
-          const saved = data.organizations.find(org => org.sites.length);
-          if (saved && (orgs.length || saved.name !== companyName)) {
-            setSetupNotice(`${saved.name} · ${saved.sites[0].name}`);
+          const saved = typedOrg ?? data.organizations.find(org => org.id === opened?.organizationId);
+          if (saved && (orgs.length || !typedOrg)) {
+            setSetupNotice(`${saved.name} · ${(typedSite ?? saved.sites.find(site => site.id === opened?.siteId))?.name}`);
           }
         } catch (error) {
           if (error instanceof ApiError && error.code === "WORKSPACE_CHANGED") {
             if (startedWithCarry) setEntryChoice({ ...entry, attempted: true, pendingSite: true, owned: true });
             const saved = await call<LedgerContext>("GET", "context");
-            openContext(saved);
-            const opened = initialSite(userId, saved.organizations);
+            const opened = openContext(saved);
             const existing = saved.organizations.find(org => org.id === opened?.organizationId);
             if (existing) {
               setSetupNotice(`이미 만든 사업장을 열었어요. ${existing.name} · ${existing.sites.find(site => site.id === opened?.siteId)?.name}`);
@@ -1387,6 +1388,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     const sites = orgs.flatMap(org => org.sites);
     if (sites.length === 1 && !(entry.attempted && entry.owned)) return <div className={styles.wrap} data-testid="risk-ledger">
       <h2>{sites[0].name}에 저장할까요?</h2>
+      <p style={{ overflowWrap: "anywhere" }}>회사 이름 {orgs.find(org => org.sites.length)?.name}</p>
       <p>로그인하기 전에 고른 내용으로 평가표를 만들어요. 직접 고른 내용이 아니면 「처음 화면으로」를 눌러 주세요. 고른 내용은 지워져요.</p>
       <button type="button" className={styles.primary} disabled={Boolean(busy)} onClick={claimCarry}>여기에 저장</button>
       <button type="button" disabled={Boolean(busy)} onClick={discardCarry}>처음 화면으로</button>

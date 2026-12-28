@@ -406,7 +406,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     await page.route("**/ledger/context", route => {
       expect(route.request().method()).toBe("POST");
       expect(route.request().postDataJSON()).toEqual({ companyName: "포장실", siteName: "포장실" });
-      return route.fulfill({ json: { organizations: [org] } });
+      return route.fulfill({ json: { organizations: [{ ...org, name: "포장실", sites: [{ ...org.sites[0], name: "포장실" }] }] } });
     });
     expect(await page.locator("form input").count()).toBe(1);
     await page.getByLabel("사업장(가게) 이름").fill("포장실");
@@ -559,6 +559,25 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     await button("평가표 만들기").waitFor();
     expect(await page.locator("body").innerText()).not.toContain("이미 만든 사업장을 열었어요. 가 회사");
     expect(await page.locator("body").innerText()).toContain("이미 만든 사업장을 열었어요. 나 회사 · 본사");
+  });
+
+  it("돌아온 사업장이 하나여도 적은 회사와 다르면 회사 이름을 보이고 묻는다", async () => {
+    const other = { id: "org", name: "가 회사", sites: [{ id: "site", name: "본사" }] };
+    const state = await open({ organizations: [] });
+    await noScope();
+    await page.route("**/ledger/context", route => route.fulfill({ json: { organizations: [other] } }));
+    await button("본사와 사업장 이름이 달라요").click();
+    await page.getByLabel("사업장(가게) 이름").fill("본사");
+    await page.getByLabel("회사 이름").fill("나 회사");
+    await button("저장하고 계속").click();
+    await page.getByRole("heading", { name: "본사에 저장할까요?" }).waitFor();
+    await page.waitForTimeout(500);
+    expect(await page.getByTestId("risk-ledger").innerText()).toContain("가 회사");
+    expect(state.previews).toEqual([]);
+    expect(state.creates).toEqual([]);
+    await button("여기에 저장").click();
+    await page.getByRole("heading", { name: "정하기", exact: true }).waitFor();
+    expect(state.creates).toMatchObject([{ siteId: "site" }]);
   });
 
   it("사업장이 없는 계정은 사업장을 만들기 전에 고른 내용을 지울 수 있다", async () => {
