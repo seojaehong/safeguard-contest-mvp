@@ -83,9 +83,12 @@ export function FactoryCheck() {
   const go = (next: typeof step) => {
     setToday(koreanToday());
     setStep(next);
-    window.history.pushState({ factoryStep: next, factoryRun: run.current }, "");
+    window.history.pushState({ factoryStep: next, factoryFrom: step, factoryRun: run.current }, "");
     focusHeading();
   };
+  // 바로 앞 화면이 갈 곳이면 방문 기록을 되감고, 아니면 새로 연다
+  const goBack = (target: typeof step) =>
+    window.history.state?.factoryFrom === target ? window.history.back() : go(target);
   const reset = () => {
     setState(EMPTY_STATE);
     const removed = storage((store) => store.removeItem(STORAGE_KEY));
@@ -115,6 +118,8 @@ export function FactoryCheck() {
                   type="checkbox"
                   checked={state.areas.includes(item.id)}
                   onChange={(event) => {
+                    // 고른 위험이 바뀌면 앞으로 가기로 옛 단계가 열리지 않게 한다
+                    run.current = Date.now();
                     setStep("pick");
                     save({
                       ...state,
@@ -177,7 +182,7 @@ export function FactoryCheck() {
         {saveNotice}
         <div className={styles.actions}>
           <button type="button" className={styles.primary} onClick={() => go(last ? "result" : step + 1)}>{last ? "결과 보기" : "다음"}</button>
-          <button type="button" className={styles.secondary} onClick={() => window.history.back()}>이전</button>
+          <button type="button" className={styles.secondary} onClick={() => goBack(step === 0 ? "pick" : step - 1)}>이전</button>
         </div>
       </section>
     );
@@ -207,7 +212,7 @@ export function FactoryCheck() {
         {notPicked.length > 0 ? <><br />고르지 않아 확인하지 않은 위험: {notPicked.map((item) => item.label).join(", ")}</> : null}
       </p>
       {saveNotice}
-      {areas.filter((item) => item.note && result.todo.some((todo) => item.items.includes(todo))).map((item) => (
+      {areas.filter((item) => item.note && [...result.todo, ...result.unsure].some((open) => item.items.includes(open))).map((item) => (
         <p key={item.id} className={styles.today}><strong>{item.label}</strong> {item.note}</p>
       ))}
       {result.todo.length > 0 ? (
