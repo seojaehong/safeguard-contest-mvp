@@ -93,7 +93,7 @@ export function FactoryCheck() {
     setState(EMPTY_STATE);
     const removed = storage((store) => store.removeItem(STORAGE_KEY));
     setStorageNotice(removed ? "" : "지난 답을 지우지 못했어요. 브라우저 설정에서 이 사이트의 데이터를 지워 주세요.");
-    run.current = Date.now();
+    run.current += 1;
     go("pick");
   };
 
@@ -119,7 +119,7 @@ export function FactoryCheck() {
                   checked={state.areas.includes(item.id)}
                   onChange={(event) => {
                     // 고른 위험이 바뀌면 앞으로 가기로 옛 단계가 열리지 않게 한다
-                    run.current = Date.now();
+                    run.current += 1;
                     setStep("pick");
                     save({
                       ...state,
