@@ -322,6 +322,144 @@ export function shiftedTableRow(extract: ExtractXlsxRowsResult, headerRows: read
 const HEAD_NAMES = new Set(["번호", "공정", "작업", "위험한상황과결과", "현재안전조치", "방법", "현재위험성", "감소대책", "개선계획", "장소", "대책단계", "법령사항", "잠정조치", "허용조건", "원문위치"]);
 const PLAN_NAMES = new Set(["담당", "예정일", "완료일", "개선후위험성"]);
 
+/** 머리글 칸 이름(괄호 안 풀이는 뗀다). 칸 전체가 같을 때만 머리글로 센다 — 자료 문장에 든 낱말은 머리글이 아니다 */
+const JUDGE_NAMES = new Set(["가능성", "발생가능성", "빈도", "발생빈도", "중대성", "강도", "심각성", "심각도", "등급", "위험성", "위험도", "현재위험성", "위험성수준", "위험수준", "위험등급", "위험성등급", "위험성결정", "위험성확인결과", "허용여부", "허용가능여부", "허용성"]);
+const OTHER_NAMES = new Set(["작업", "작업명", "작업내용", "세부작업", "세부작업명", "단위작업", "공정", "공정명", "공정/작업", "현재안전조치", "현재안전보건조치", "현재조치", "감소대책", "위험성감소대책", "개선대책", "담당", "담당자", "담당부서", "예정일", "개선예정일", "개선기한", "완료일", "번호", "순번", "연번", "조치사항", "공종", "공종명", "작업단계", "작업구분", "설비", "설비명", "장소", "작업장소"]);
+const tableName = (text: string) => squeeze(text).replace(/#[A-Z]{1,3}$/u, "").replace(/\([^)]*\)/gu, "");
+/** 작성 예시라고 밝힌 글자. 「샘플 채취 공정」처럼 일 이름에 든 낱말은 아니다 */
+const EXAMPLE_TEXT = /예시|작성\s*(예(?!정)|요령|방법|샘플|견본)|참고용|참고표|^[([]\s*예\s*[)\]]$|[([]\s*(샘플|견본)|^(샘플|견본)$/u;
+/** 위험요인 묶음 아래에 흔히 오는 이름. 다른 표에도 있어 그것만으로는 위험요인 열로 보지 않는다 */
+const GENERIC_NAME = /^(세부)?내용$|^(상세|구분|항목|기타|비고)$/u;
+/** 판정 기준표 제목 */
+const CRITERIA_TITLE = /^(?!.*평가표).*(기준|척도)|(판정|판단|결정|추정|허용|등급)\s*기준표?\s*(\(.*\))?$/u;
+/** 점수 구간(1~3, 4 이상) — 판정 기준표의 칸 */
+const SCORE_RANGE = /^\d+[~∼～-]\d+|\d+점?(이상|이하|미만|초과)/u;
+/** 평가 행의 판정 칸에 적는 값 */
+const JUDGE_VALUE = /^(\d+(\.\d+)?(점|등급)?|최?[상중하]|(매우)?(높음|낮음)|보통|허용|불가|허용(가능|불가능?)|불?가능|조건부|적정|보완|[A-E]|[OX○◯×]|[☐☑□■✓✔].*)$/iu;
+
+export type OtherTable = { row: number; where: "above" | "below" };
+
+/**
+ * 고른 표 말고 평가표가 또 있어 그대로 저장하면 값이 다른 칸에 들어가거나(아래 표) 통째로 빠지는(위 표) 자리.
+ * 머리글 = 위험요인 이름과 판정 이름이 함께 있고 머리글 이름이 셋 이상인 줄. 세 줄까지 이어진 것은 한 덩어리로 읽는다.
+ * 아래 표는 저장될 행(adopted)이 그 밑에 있고 위험요인·위험성·허용 여부의 자리가 어긋날 때만, 위 표는 위험 문장과 판정 값이 함께 있을 때만 센다.
+ * 저장을 막지 않고 사람에게 묻는 데만 쓴다. 표 모양에 따라 괜히 물을 수 있다. 위·아래에서 처음 찾은 표를 하나씩 돌려준다.
+ * 묻지 않는 것: 열 자리가 맞는 되풀이 머리글, 판정 기준표, 작성 예시, 사람이 자료 범위에서 뺀 행.
+ */
+export function otherTables(extract: ExtractXlsxRowsResult, binding: SheetBinding, adopted: readonly number[]): OtherTable[] {
+  const grid = gridOf(extract);
+  const firstHeader = binding.headerRows[0];
+  const lastHeader = binding.headerRows[binding.headerRows.length - 1];
+  const hazard = binding.columns.find((c) => c.target === "field:hazard");
+  if (!hazard) return [];
+  const hazardName = tableName(hazard.header.split(" / ").at(-1) ?? "");
+  const rows = [...new Set([1, ...grid.keys()])].sort((x, y) => x - y);
+  const mergedFrom = (row: number, col: string) => (row === 1 ? undefined : grid.get(row)?.get(col)?.mergedFrom);
+  // 병합이 이어진 칸은 자기 글자로 보지 않는다
+  const own = (row: number, col: string) => (mergedFrom(row, col) ? "" : headerCellText(extract, grid, row, col));
+  const isHazard = (raw: string, text = raw.replace(/[ㆍ・]/gu, "·")) => text !== "" && ((hazardName !== "" && !GENERIC_NAME.test(hazardName) && tableName(text) === hazardName) || (squeeze(text).length <= 20 && (matchRules(text) === "field:hazard" || matchRules(tableName(text)) === "field:hazard")));
+  const isName = (text: string) => JUDGE_NAMES.has(tableName(text)) || OTHER_NAMES.has(tableName(text));
+  const lastCol = binding.columns.reduce((last, c) => (colToNumber(c.col) > colToNumber(last) ? c.col : last), "A");
+
+  type Head = { row: number; end: number; hazardCol: string; judgeCols: string[] };
+  const headOf = (row: number): Head | null => {
+    const at = binding.columns.find((c) => isHazard(own(row, c.col)));
+    if (!at) return null;
+    // 「유해·위험요인」을 옆으로 병합하고 아랫줄에서 분류와 문장으로 나눈 머리글
+    const split = binding.columns.find((c) => mergedFrom(row, c.col) === `${at.col}${row}` && isHazard(own(row + 1, c.col)));
+    const joins = (next: number) => {
+      const under = own(next, at.col);
+      return !binding.headerRows.includes(next) && ((split && next === row + 1) || mergedFrom(next, at.col) === `${at.col}${row}` || ((under === "" || isHazard(under)) && binding.columns.some((c) => isName(own(next, c.col)))));
+    };
+    const end = !joins(row + 1) ? row : joins(row + 2) ? row + 2 : row + 1;
+    const cells = Array.from({ length: end - row + 1 }, (_, i) => row + i).flatMap((r) => binding.columns.map((c) => ({ col: c.col, name: tableName(r === row && mergedFrom(r, c.col) === `${c.col}${r - 1}` ? headerCellText(extract, grid, r, c.col) : own(r, c.col)) })));
+    const names = new Set(cells.map((c) => c.name).filter((name) => name !== hazardName && isName(name)));
+    const judgeCols = cells.filter((c) => JUDGE_NAMES.has(c.name)).map((c) => c.col);
+    return names.size >= 2 && judgeCols.length ? { row, end, hazardCol: (split ?? at).col, judgeCols } : null;
+  };
+  const heads: Head[] = [];
+  for (const row of rows) {
+    if (binding.headerRows.includes(row) || row <= (heads.at(-1)?.end ?? 0)) continue;
+    const head = headOf(row);
+    if (head) heads.push(head);
+  }
+  const starts = [firstHeader, ...heads.map((head) => head.row)];
+  const nextStart = (head: Head) => Math.min(...starts.filter((row) => row > head.row));
+  const textsOf = (row: number) => binding.columns.map((c) => own(row, c.col)).filter(Boolean);
+  /** 바로 위 제목 줄(위험요인 칸이 비었거나 글자가 한 칸뿐인 줄, 두 줄까지)·머리글·모든 자료 행에 예시나 기준표라고 적은 표 */
+  const notAssessment = (head: Head, data: number[]) => {
+    const above = rows.filter((row) => row < head.row && textsOf(row).length > 0).slice(-2).reverse();
+    for (const row of above) {
+      const texts = textsOf(row);
+      // 제목 옆에 적용일·개정번호를 적은 기준표
+      if (texts.length <= 4 && CRITERIA_TITLE.test(texts[0])) return true;
+      if (texts.length > 1 && own(row, head.hazardCol) !== "") break;
+      if (EXAMPLE_TEXT.test(texts[0]) || CRITERIA_TITLE.test(texts[0])) return true;
+    }
+    if (textsOf(head.row).some((text) => /^(작성)?(예시?|샘플|견본)$/u.test(squeeze(text)))) return true;
+    // 세로로 병합한 「작성 예시」는 이어진 행에도 걸린다
+    return data.every((row) => binding.columns.some((c) => EXAMPLE_TEXT.test(headerCellText(extract, grid, row, c.col))))
+      || data.every((row) => head.judgeCols.some((col) => SCORE_RANGE.test(squeeze(own(row, col)))));
+  };
+
+  /** 고른 머리글(위쪽 묶음 줄 포함)이 글자 그대로 되풀이된 줄 */
+  const repeated = (head: Head) => {
+    const line = (row: number) => binding.columns.map((c) => squeeze(own(row, c.col)).replace(/#[A-Z]{1,3}$/u, "")).join("|");
+    for (let top = lastHeader; top >= Math.max(1, lastHeader - 4); top -= 1) {
+      // 고른 머리행 전부와, 옆으로 병합한 윗줄(현재·개선 후 묶음)까지 같아야 한다
+      const shift = head.row - top;
+      const grouped = binding.columns.some((c) => mergedFrom(head.row - 1, c.col)) ? top - 1 : top;
+      const first = Math.max(1, Math.min(grouped, firstHeader));
+      if (Array.from({ length: lastHeader - first + 1 }, (_, i) => first + i).every((row) => line(row) === line(row + shift))) return true;
+    }
+    return false;
+  };
+
+  const found: OtherTable[] = [];
+  for (const head of heads) {
+    if (found.some((table) => table.where === (head.row < firstHeader ? "above" : "below"))) continue;
+    const next = nextStart(head);
+    if (head.row < firstHeader) {
+      // 빈 양식·작성 안내 줄·머리글 위쪽 묶음은 표가 아니다 — 판정 값이 적힌 행만 자료로 본다
+      const data = rows.filter((row) => row > head.end && row < next && own(row, head.hazardCol) !== "").filter((row) => head.judgeCols.some((col) => JUDGE_VALUE.test(tableName(own(row, col))) || (own(row, col).length <= 12 && parseAcceptable(own(row, col)) !== "unknown")));
+      if (data.length && !notAssessment(head, data)) found.push({ row: head.row, where: "above" });
+      continue;
+    }
+    // 고른 머리글 바로 아랫줄은 두 줄 머리글의 아랫줄이다
+    if (head.row <= lastHeader + 1 || repeated(head)) continue;
+    let last = head.end;
+    while (grid.has(last + 1)) last += 1;
+    let data = adopted.filter((row) => row > head.end && row < next);
+    // 사람이 이 머리글 뒤에서 자료를 시작하게 골랐거나 이어진 행을 모두 뺐으면 빈 행 뒤의 자료는 이 표의 것이 아니다
+    if (head.row < binding.dataStartRow || last > head.end) {
+      const near = data.filter((row) => row <= last);
+      if (head.row < binding.dataStartRow || !near.length) data = near;
+    }
+    if (!data.length || notAssessment(head, data)) continue;
+    // 위험요인·위험성·허용 여부가 다른 칸으로 가거나 그 칸에 다른 이름이 오면 자리가 어긋난 표다. 뜻을 모르는 이름과 글 칸끼리의 이름 차이는 묻지 않는다
+    const critical = (target: TargetKey) => target === "field:hazard" || target === "acceptable" || target.startsWith("scale:");
+    const leafOf = (text: string) => squeeze(text).replace(/#[A-Z]{1,3}$/u, "");
+    // 괄호 풀이는 떼되 회차·시점을 가르는 괄호는 남긴다
+    const plain = (text: string) => text.replace(/#[A-Z]{1,3}$/u, "").replace(/\((?![^)]*(전회|이전|지난|직전|개선|잔여|잔류|이행|예정|계획))[^)]*\)/gu, "").trim();
+    const residual = (text: string) => RESIDUAL_CONTEXT.test(squeeze(text));
+    // 「현재 위험성·개선 후 위험성」처럼 옆으로 병합한 윗줄이 있으면 함께 읽는다
+    let from = head.row;
+    while (from > head.row - 2 && from - 1 > lastHeader && own(from - 1, head.hazardCol) === "" && binding.columns.some((c) => mergedFrom(from - 1, c.col))) from -= 1;
+    const paths = columnHeaders(extract, Array.from({ length: head.end - from + 1 }, (_, i) => from + i), lastCol);
+    const moved = binding.columns.some((c) => {
+      const path = paths[c.col] ?? "";
+      const leaf = leafOf(path.split(" / ").at(-1) ?? "");
+      if (!leaf) return false;
+      if (residual(path) === residual(c.header) && binding.headerRows.some((row) => leafOf(headerCellText(extract, grid, row, c.col)) === leaf)) return false;
+      const target = isHazard(leaf) ? "field:hazard" : suggestTarget(plain(path));
+      if (target === "unbound" || target === "clear" || target === c.target || target === suggestTarget(plain(c.header))) return false;
+      return c.target === "unbound" || c.target === "clear" ? target === "field:hazard" || target === "acceptable" : critical(c.target) || critical(target);
+    });
+    if (moved) found.push({ row: head.row, where: "below" });
+  }
+  return found;
+}
+
 function lastColumn(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult): string {
   const fromDims = rangeEnd(sheet.dims)?.col ?? "A";
   const fromExtract = numberToCol(Math.max(1, extract.headers.length));

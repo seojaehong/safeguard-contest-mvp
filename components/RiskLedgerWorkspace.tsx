@@ -224,6 +224,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const [scaleOptions, setScaleOptions] = useState<ScaleOptions | null>(null);
   const [cycleScales, setCycleScales] = useState<ScaleView[]>([]);
   const [saveResult, setSaveResult] = useState<string>("");
+  /** 표가 둘 이상 있어 보일 때 저장 전에 묻는 말. 물은 파일·시트·범위와 지금 것이 같을 때만 보인다 */
+  const [askTables, setAskTables] = useState<{ text: string; about: string } | null>(null);
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   /** 원본 행이 없는 행(처음 만들어요·직접 추가)의 이름에 쓰는 표 순서 */
   const orderOf = (id: string) => {
@@ -640,6 +642,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     setFirstTimeCycle(false);
     resetResult();
     setMessage(null);
+    setAskTables(null);
     setCycleId(id);
     setRegistered(null);
     setProposal(null);
@@ -882,6 +885,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
 
   function applyProposal(next: Proposal) {
     setExcludedText(next.rows.excluded.filter((row) => row.reason === "직접 제외한 행").map((row) => row.row).join(","));
+    setAskTables(null);
     setProposal(next);
     setHeaderRowsText(next.binding.headerRows.join(","));
     setDataStart(next.binding.dataStartRow);
@@ -1008,14 +1012,18 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     });
   }
 
-  async function saveBinding() {
+  const tablesAbout = JSON.stringify([registered?.sourceFile.id, proposal?.sheet, headerRowsText, dataStart, dataEnd, excludedText, columns.map((c) => c.target), decisions]);
+
+  async function saveBinding(tablesConfirmed = false) {
     if (!scope || !registered || !proposal || saveResult) return;
     await run("save", async () => {
+      setAskTables(null);
       const undecided = decisions.filter((d) => d.status === "unknown");
       if (undecided.length) throw new ApiError(400, "UNDECIDED", `시트 분류를 정해 주세요: ${undecided.map((d) => d.name).join(", ")}`);
       const type = reviewType ?? proposal.sourceAssessmentType ?? cycle?.assessment_type;
       const useCoverType = registered.standard && reviewType === null;
       const data = await call<{ saved: number; coverFailed?: boolean; idMatch: { withId: number; matched: number; unknownId: number; noId: number; duplicateId: number } }>("POST", "bindings", {
+        ...(tablesConfirmed ? { tablesConfirmed } : {}),
         ...scope,
         sourceFileId: registered.sourceFile.id,
         sheet: proposal.sheet,
@@ -1028,7 +1036,11 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
         // 종류는 행과 함께 보낸다. 먼저 바꾸면 저장이 거절돼도 회차 종류와 전 회차 연결이 바뀐 채 남는다
         ...(useCoverType ? { useCoverType: true } : type && type !== cycle?.assessment_type ? { assessmentType: type } : {}),
         scaleChoice: reviewScale ?? (suggestion ? { kind: "builtin", id: suggestion.id } : { kind: "none" })
+      }).catch(error => {
+        if (!(error instanceof ApiError && error.code === "TWO_TABLES")) throw error;
+        setAskTables({ text: error.message, about: tablesAbout });
       });
+      if (!data) return;
       const m = data.idMatch;
       sendUsage(scope, "save", { formKind: formKindOf(proposal), rowCount: data.saved });
       setSaveResult(`평가표에 ${data.saved}행을 저장했습니다. 파일에 실린 ID ${m.withId}개 중 ${m.matched}개가 기존 위험요인과 맞았습니다(모르는 ID ${m.unknownId} · ID 없음 ${m.noId} · 중복 ${m.duplicateId}).`);
@@ -1700,7 +1712,15 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
 
                 <button type="button" onClick={repropose} disabled={Boolean(busy)}>판독 범위 다시 확인</button>
                 {rangeChanged ? <p>수정한 열과 행으로 판독 범위를 다시 확인해 주세요.</p> : null}
-                <button type="button" onClick={saveBinding} disabled={Boolean(busy) || Boolean(saveResult) || Boolean(rangeChanged) || !rows.adopted.length}>연결 확인 · 평가표 저장</button>
+                <button type="button" onClick={() => void saveBinding()} disabled={Boolean(busy) || Boolean(saveResult) || Boolean(rangeChanged) || !rows.adopted.length}>연결 확인 · 평가표 저장</button>
+                {askTables?.about === tablesAbout && !rangeChanged && activeStep === "review" ? <div ref={showInView} role="group" aria-labelledby="ask-tables" className={styles.notice} style={{ scrollMarginBlock: 16 }}>
+                  <strong id="ask-tables">표가 둘 이상 있어 보여요</strong>
+                  <p role="status">{askTables.text}</p>
+                  <div className={styles.bar}>
+                    <button type="button" disabled={Boolean(busy)} onClick={() => { resetCycle(""); openOwnUpload(); }}>파일 나눠 올리기</button>
+                    <button type="button" disabled={Boolean(busy)} onClick={() => void saveBinding(true)}>확인했어요, 그대로 저장</button>
+                  </div>
+                </div> : null}
 
               </section>
             ) : null}
