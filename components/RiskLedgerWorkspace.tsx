@@ -1012,7 +1012,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     });
   }
 
-  const tablesAbout = JSON.stringify([registered?.sourceFile.id, proposal?.sheet, headerRowsText, dataStart, dataEnd, excludedText, columns.map((c) => c.target)]);
+  const tablesAbout = JSON.stringify([registered?.sourceFile.id, proposal?.sheet, headerRowsText, dataStart, dataEnd, excludedText, columns.map((c) => c.target), decisions]);
 
   async function saveBinding(tablesConfirmed = false) {
     if (!scope || !registered || !proposal || saveResult) return;

@@ -128,3 +128,17 @@ it("저장을 기다리는 동안 다른 시트로 바꾸면 앞 시트의 물�
   await title(f.p, "점검 결과").waitFor();
   expect(f.db.tables.bindings.map(row => row.sheet_name)).toEqual(["2공정"]);
 }, 40_000);
+
+it("물은 뒤 시트 분류를 바꾸면 물음이 사라지고, 되돌려 저장하면 다시 묻는다", async () => {
+  const f = await setup();
+  const sent = await ask(f);
+  const sheet = f.p.getByLabel("위험성평가표 분류");
+  await sheet.selectOption("unknown");
+  await expect.poll(() => button(f.p, keep).count()).toBe(0);
+  await sheet.selectOption("adopted");
+  expect(await button(f.p, keep).count()).toBe(0);
+  await button(f.p, save).click();
+  await button(f.p, keep).click();
+  await title(f.p, "점검 결과").waitFor();
+  expect(sent.map(body => body.tablesConfirmed)).toEqual([undefined, undefined, true]);
+}, 40_000);
