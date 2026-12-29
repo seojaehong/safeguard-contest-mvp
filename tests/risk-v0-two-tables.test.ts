@@ -7,7 +7,7 @@ import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import { memoryRiskFileStore } from "@/lib/risk-v0/file-store";
 import { encodeWorkbook, fakeWorker, memoryLedger, sheetInfo } from "./helpers/risk-ledger-fakes";
 
-// 한 시트에 평가표가 둘 이상 — 값이 다른 칸에 들어가거나 한쪽 표가 말없이 빠지면 저장을 멈춘다. 모두 합성값.
+// 한 시트에 평가표가 둘 이상 — 값이 다른 칸에 들어가거나 한쪽 표가 말없이 빠질 것 같으면 저장하기 전에 묻는다. 모두 합성값.
 type Cell = string | number | null;
 const HEAD = ["작업", "위험요인", "가능성", "중대성", "위험성", "허용 여부", "감소대책"];
 const row = (task: string, hazard: string, acceptable = "불가"): Cell[] => [task, hazard, 3, 3, 9, acceptable, "통로를 비운다"];
@@ -45,12 +45,24 @@ async function put(rows: Cell[][], change: (b: ReturnType<typeof proposeSheetBin
   mem.put(up.upload.url, encodeWorkbook({ sheets: [sheetInfo("평가표", `A1:${String.fromCharCode(64 + extract.headers.length)}${rows.length}`, { merges })], extracts: { 평가표: extract } }));
   const source = (await post("sources", { cycleId, path: up.path, fileName: "합성.xlsx" })) as { sourceFile: { id: string }; proposals: { binding: ReturnType<typeof proposeSheetBinding> }[] };
   const b = source.proposals[0].binding;
-  const saved = await post("bindings", { sourceFileId: source.sourceFile.id, sheet: "평가표", headerRows: b.headerRows, dataStartRow: b.dataStartRow, dataEndRow: b.dataEndRow, columns: b.columns.map(({ col, target }) => ({ col, target })), sheetDecisions: [{ name: "평가표", status: "adopted" }], ...change(b) });
-  return { saved, headerRows: b.headerRows, rows: await ledger.store.listAssessments(scope, cycleId) };
+  const request = { sourceFileId: source.sourceFile.id, sheet: "평가표", headerRows: b.headerRows, dataStartRow: b.dataStartRow, dataEndRow: b.dataEndRow, columns: b.columns.map(({ col, target }) => ({ col, target })), sheetDecisions: [{ name: "평가표", status: "adopted" }], ...change(b) };
+  const saved = await post("bindings", request);
+  const stored = await ledger.store.listAssessments(scope, cycleId);
+  if (saved.code !== "TWO_TABLES") return { saved, headerRows: b.headerRows, rows: stored };
+  // 물은 파일은 모두 — 묻는 동안 저장된 것이 없고, 확인하면 고른 범위의 행이 그대로 저장된다
+  expect(stored).toEqual([]);
+  expect(await ledger.store.listBindings(scope, cycleId)).toEqual([]);
+  expect((await post("bindings", { ...request, tablesConfirmed: "true" })).code).toBe("TWO_TABLES");
+  const { proposal } = (await post("preview", { ...request })) as unknown as { proposal: { rows: { adopted: number[] } } };
+  const confirmed = await post("bindings", { ...request, tablesConfirmed: true });
+  expect(confirmed).toMatchObject({ ok: true, saved: proposal.rows.adopted.length });
+  const kept = await ledger.store.listAssessments(scope, cycleId);
+  expect(kept).toHaveLength(proposal.rows.adopted.length);
+  return { saved, confirmed, headerRows: b.headerRows, rows: stored, kept };
 }
 const stopped = (at: number) => ({ ok: false, code: "TWO_TABLES", message: expect.stringContaining(`${at}행`) });
 
-describe("한 시트에 평가표가 둘 이상이면 저장을 멈춘다", () => {
+describe("한 시트에 평가표가 둘 이상이면 저장하기 전에 묻는다", () => {
   it.each<[string, Cell[][], number]>([
     ["빈 행 뒤 열 순서가 다른 표", [[], MOVED, MOVED_ROW], 5],
     ["빈 행 없이 이어진 열 순서가 다른 표", [MOVED, MOVED_ROW], 4],
@@ -335,6 +347,70 @@ describe("두 줄 머리글과 병합", () => {
   it("「공종」으로 시작하는 간이 평가표", async () => {
     const rows = [TITLE, ["공종", "위험요인", "허용 여부", "비고"], ["철근", "찔릴 위험", "불가", null], [], ["공종", "위험요인", "전회 판정", "허용 여부"], ["비계", "떨어질 위험", "허용", "불가"]];
     expect((await put(rows)).saved).toMatchObject(stopped(5));
+  });
+
+  // 카본 검수(261229) 재현 입력
+  const EXAMPLE_HEAD = ["작업", "위험요인", "위험성", "허용 여부", "감소대책"];
+  const EXAMPLE_ROW: Cell[] = ["절단", "회전체에 손이 끼일 위험", "상", "불가", "방호덮개 설치"];
+  it.each<[string, Cell[][], string[]]>([
+    ["예시 제목 줄에 결재자 이름이 있음", [["위험성평가표", null, null, null, null, "결재", "담당", "승인"], ["■ 작성 예시", null, null, null, null, null, "홍길동", "김부장"], EXAMPLE_HEAD, EXAMPLE_ROW], ["A1:E1", "A2:E2", "F1:F2"]],
+    ["번호 칸에 「(예)」를 적음", [TITLE, [], ["번호", ...EXAMPLE_HEAD], ["(예)", ...EXAMPLE_ROW]], []],
+    ["작성 방법 제목", [["■ 작성 방법"], [], EXAMPLE_HEAD, EXAMPLE_ROW], ["A1:F1"]],
+    ["괄호 붙은 기준표 제목", [["■ 위험성 판정 기준(3×3)"], EXAMPLE_HEAD, ["모든 작업", "모든 위험", "1~3", "허용", "유지"], ["모든 작업", "모든 위험", 9, "불가", "개선"]], ["A1:H1"]]
+  ])("위쪽 예시·기준표(카본): %s", async (_name, above, merges) => {
+    expect((await put([...above, [], [...HEAD, "담당자"], [...B, "반장"]], () => ({ headerRows: [6], dataStartRow: 7, dataEndRow: 7 }), merges)).saved).toMatchObject({ ok: true, saved: 1 });
+  });
+
+  const CAUSE_UP: Cell[] = ["작업", "유해·위험요인", null, null, "위험성", "허용 여부", "감소대책"];
+  const CAUSE_DOWN: Cell[] = [null, "분류", "원인", "위험한 상황과 결과", null, null, null];
+  const cause = (hazard: string): Cell[] => ["운반", "기계", "통로 자재", hazard, 9, "불가", "정리"];
+  const causeAt = (n: number) => [`B${n}:D${n}`, ...[..."AEFG"].map((c) => `${c}${n}:${c}${n + 1}`)];
+  it("1행에서 시작하는 분류·원인·결과 머리글이 되풀이됨", async () => {
+    const rows = [CAUSE_UP, CAUSE_DOWN, cause("넘어질 위험"), [], CAUSE_UP, CAUSE_DOWN, cause("다칠 위험")];
+    expect((await put(rows, () => ({ excludedRows: [5, 6] }), [...causeAt(1), ...causeAt(5)])).saved).toMatchObject({ ok: true, saved: 2 });
+    expect((await put(rows, undefined, [...causeAt(1), ...causeAt(5)])).saved).toMatchObject({ ok: true });
+  });
+
+  it("세로 병합이 없는 세 줄 머리글이 되풀이됨", async () => {
+    const head: Cell[][] = [["작업", "유해·위험요인", null, "현재 위험성", null, null, "허용 여부"], ["", "구분", "내용", "평가 기준", null, null, ""], ["작업명", "분류", "위험한 상황과 결과", "가능성", "중대성", "위험성", "허용 여부"]];
+    const at = (n: number) => [`B${n}:C${n}`, `D${n}:F${n}`, `D${n + 1}:F${n + 1}`];
+    const data = (hazard: string): Cell[] => ["운반", "기계", hazard, 3, 3, 9, "불가"];
+    const rows = [TITLE, ...head, data("손이 끼일 위험"), [], ...head, data("다칠 위험")];
+    expect((await put(rows, undefined, [...at(2), ...at(7)])).saved).toMatchObject({ ok: true });
+  });
+
+  it("「유해·위험요인 파악」 아래에 위험요인이 있는 두 줄 머리글의 둘째 표", async () => {
+    const up: Cell[] = ["유해·위험요인 파악", null, "위험성", "지난 회차 판정", "허용 여부"];
+    const merges = ["A5:B5", "C5:C6", "D5:D6", "E5:E6"];
+    const rows = [TITLE, EXAMPLE_HEAD, ["운반", "넘어질 위험", 9, "불가", "정리"], [], up, ["작업", "위험요인", null, null, null], ["가공", "다칠 위험", 9, "허용", "불가"]];
+    expect((await put(rows, undefined, merges)).saved).toMatchObject({ ok: false, code: "TWO_TABLES" });
+  });
+
+  it("「No·장소·안전대책」으로 적은 표", async () => {
+    const first = ["No", "장소", "유해·위험요인", "발생 가능성", "심각성", "등급", "허용 여부", "안전대책", "담당자"];
+    const second = [...first.slice(0, 6), "지난 회차 판정", "허용 여부", "안전대책"];
+    expect((await put([TITLE, first, [1, "운반실", "넘어질 위험", 3, 3, 9, "불가", "정리", "반장"], [], second, [2, "가공실", "다칠 위험", 3, 3, 9, "허용", "불가", "덮개"]])).saved).toMatchObject(stopped(5));
+  });
+
+  // 멀쩡한 파일인데 물을 수 있는 모양(솔 검수 261229). 확인하면 저장된다
+  const FLAT = ["작업", "분류", "위험요인", "위험성", "허용 여부", "감소대책"];
+  const flat = (hazard: string): Cell[] => ["운반", "기계", hazard, 9, "불가", "정리"];
+  it("한 줄 머리글 다음 쪽이 「위험한 상황과 결과 / 분류·내용」 두 줄 머리글", async () => {
+    const two: Cell[][] = [["작업", "위험한 상황과 결과", null, "위험성", "허용 여부", "감소대책"], [null, "분류", "내용", null, null, null]];
+    const merges = ["A5:A6", "B5:C5", "D5:D6", "E5:E6", "F5:F6"];
+    expect((await put([TITLE, FLAT, flat("넘어질 위험"), [], ...two, flat("다칠 위험")], () => ({ excludedRows: [5, 6] }), merges)).confirmed).toMatchObject({ ok: true, saved: 2 });
+  });
+  it("병합한 공정 제목에 「재평가」가 있고 같은 머리글이 되풀이됨", async () => {
+    const rows = [TITLE, [], HEAD, A, [], ["■ 2공정 용접 재평가"], HEAD, B];
+    expect((await put(rows, () => ({ headerRows: [3], dataStartRow: 4, dataEndRow: 8, excludedRows: [7] }), ["A6:G6"])).confirmed).toMatchObject({ ok: true, saved: 2 });
+  });
+
+  it("위쪽 표가 빠지고 아래 표도 어긋나면 한 번에 묻는다", async () => {
+    const narrow = ["작업", "위험요인", "위험성", "허용 여부"];
+    const { saved, confirmed } = await put([TITLE, narrow, ["운반", "넘어질 위험", 9, "불가"], [], HEAD, A, [], MOVED, MOVED_ROW], () => ({ headerRows: [5], dataStartRow: 6, dataEndRow: 9 }));
+    expect(saved).toMatchObject(stopped(2));
+    expect(saved).toMatchObject(stopped(8));
+    expect(confirmed).toMatchObject({ ok: true });
   });
 
   it("고른 자료 범위 밖의 표와 구획 제목 행은 막지 않는다", async () => {

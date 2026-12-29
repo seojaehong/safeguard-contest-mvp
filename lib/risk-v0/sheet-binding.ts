@@ -327,7 +327,7 @@ const JUDGE_NAMES = new Set(["가능성", "발생가능성", "빈도", "발생�
 const OTHER_NAMES = new Set(["작업", "작업명", "작업내용", "세부작업", "세부작업명", "단위작업", "공정", "공정명", "공정/작업", "현재안전조치", "현재안전보건조치", "현재조치", "감소대책", "위험성감소대책", "개선대책", "담당", "담당자", "담당부서", "예정일", "개선예정일", "개선기한", "완료일", "번호", "순번", "연번", "조치사항", "공종", "공종명", "작업단계", "작업구분", "설비", "설비명", "장소", "작업장소"]);
 const tableName = (text: string) => squeeze(text).replace(/#[A-Z]{1,3}$/u, "").replace(/\([^)]*\)/gu, "");
 /** 작성 예시라고 밝힌 글자. 「샘플 채취 공정」처럼 일 이름에 든 낱말은 아니다 */
-const EXAMPLE_TEXT = /예시|작성\s*(예(?!정)|요령|방법|샘플|견본)|참고용|참고표|[([]\s*(샘플|견본)|^(샘플|견본)$/u;
+const EXAMPLE_TEXT = /예시|작성\s*(예(?!정)|요령|방법|샘플|견본)|참고용|참고표|^[([]\s*예\s*[)\]]$|[([]\s*(샘플|견본)|^(샘플|견본)$/u;
 /** 위험요인 묶음 아래에 흔히 오는 이름. 다른 표에도 있어 그것만으로는 위험요인 열로 보지 않는다 */
 const GENERIC_NAME = /^(세부)?내용$|^(상세|구분|항목|기타|비고)$/u;
 /** 판정 기준표 제목 */
@@ -343,14 +343,15 @@ export type OtherTable = { row: number; where: "above" | "below" };
  * 고른 표 말고 평가표가 또 있어 그대로 저장하면 값이 다른 칸에 들어가거나(아래 표) 통째로 빠지는(위 표) 자리.
  * 머리글 = 위험요인 이름과 판정 이름이 함께 있고 머리글 이름이 셋 이상인 줄. 세 줄까지 이어진 것은 한 덩어리로 읽는다.
  * 아래 표는 저장될 행(adopted)이 그 밑에 있고 위험요인·위험성·허용 여부의 자리가 어긋날 때만, 위 표는 위험 문장과 판정 값이 함께 있을 때만 센다.
- * 막지 않는 것: 열 자리가 맞는 되풀이 머리글, 판정 기준표, 작성 예시, 사람이 자료 범위에서 뺀 행.
+ * 저장을 막지 않고 사람에게 묻는 데만 쓴다. 표 모양에 따라 괜히 물을 수 있다. 위·아래에서 처음 찾은 표를 하나씩 돌려준다.
+ * 묻지 않는 것: 열 자리가 맞는 되풀이 머리글, 판정 기준표, 작성 예시, 사람이 자료 범위에서 뺀 행.
  */
-export function otherTable(extract: ExtractXlsxRowsResult, binding: SheetBinding, adopted: readonly number[]): OtherTable | null {
+export function otherTables(extract: ExtractXlsxRowsResult, binding: SheetBinding, adopted: readonly number[]): OtherTable[] {
   const grid = gridOf(extract);
   const firstHeader = binding.headerRows[0];
   const lastHeader = binding.headerRows[binding.headerRows.length - 1];
   const hazard = binding.columns.find((c) => c.target === "field:hazard");
-  if (!hazard) return null;
+  if (!hazard) return [];
   const hazardName = tableName(hazard.header.split(" / ").at(-1) ?? "");
   const rows = [...new Set([1, ...grid.keys()])].sort((x, y) => x - y);
   const mergedFrom = (row: number, col: string) => (row === 1 ? undefined : grid.get(row)?.get(col)?.mergedFrom);
@@ -371,7 +372,7 @@ export function otherTable(extract: ExtractXlsxRowsResult, binding: SheetBinding
       return !binding.headerRows.includes(next) && ((split && next === row + 1) || mergedFrom(next, at.col) === `${at.col}${row}` || ((under === "" || isHazard(under)) && binding.columns.some((c) => isName(own(next, c.col)))));
     };
     const end = !joins(row + 1) ? row : joins(row + 2) ? row + 2 : row + 1;
-    const cells = Array.from({ length: end - row + 1 }, (_, i) => row + i).flatMap((r) => binding.columns.map((c) => ({ col: c.col, name: tableName(own(r, c.col)) })));
+    const cells = Array.from({ length: end - row + 1 }, (_, i) => row + i).flatMap((r) => binding.columns.map((c) => ({ col: c.col, name: tableName(r === row && mergedFrom(r, c.col) === `${c.col}${r - 1}` ? headerCellText(extract, grid, r, c.col) : own(r, c.col)) })));
     const names = new Set(cells.map((c) => c.name).filter((name) => name !== hazardName && isName(name)));
     const judgeCols = cells.filter((c) => JUDGE_NAMES.has(c.name)).map((c) => c.col);
     return names.size >= 2 && judgeCols.length ? { row, end, hazardCol: (split ?? at).col, judgeCols } : null;
@@ -401,16 +402,31 @@ export function otherTable(extract: ExtractXlsxRowsResult, binding: SheetBinding
       || data.every((row) => head.judgeCols.some((col) => SCORE_RANGE.test(squeeze(own(row, col)))));
   };
 
+  /** 고른 머리글(위쪽 묶음 줄 포함)이 글자 그대로 되풀이된 줄 */
+  const repeated = (head: Head) => {
+    const line = (row: number) => binding.columns.map((c) => squeeze(own(row, c.col)).replace(/#[A-Z]{1,3}$/u, "")).join("|");
+    for (let top = lastHeader; top >= Math.max(1, lastHeader - 4); top -= 1) {
+      // 고른 머리행 전부와, 옆으로 병합한 윗줄(현재·개선 후 묶음)까지 같아야 한다
+      const shift = head.row - top;
+      const grouped = binding.columns.some((c) => mergedFrom(head.row - 1, c.col)) ? top - 1 : top;
+      const first = Math.max(1, Math.min(grouped, firstHeader));
+      if (Array.from({ length: lastHeader - first + 1 }, (_, i) => first + i).every((row) => line(row) === line(row + shift))) return true;
+    }
+    return false;
+  };
+
+  const found: OtherTable[] = [];
   for (const head of heads) {
+    if (found.some((table) => table.where === (head.row < firstHeader ? "above" : "below"))) continue;
     const next = nextStart(head);
     if (head.row < firstHeader) {
       // 빈 양식·작성 안내 줄·머리글 위쪽 묶음은 표가 아니다 — 판정 값이 적힌 행만 자료로 본다
       const data = rows.filter((row) => row > head.end && row < next && own(row, head.hazardCol) !== "").filter((row) => head.judgeCols.some((col) => JUDGE_VALUE.test(tableName(own(row, col))) || (own(row, col).length <= 12 && parseAcceptable(own(row, col)) !== "unknown")));
-      if (data.length && !notAssessment(head, data)) return { row: head.row, where: "above" };
+      if (data.length && !notAssessment(head, data)) found.push({ row: head.row, where: "above" });
       continue;
     }
     // 고른 머리글 바로 아랫줄은 두 줄 머리글의 아랫줄이다
-    if (head.row <= lastHeader + 1) continue;
+    if (head.row <= lastHeader + 1 || repeated(head)) continue;
     let last = head.end;
     while (grid.has(last + 1)) last += 1;
     let data = adopted.filter((row) => row > head.end && row < next);
@@ -420,7 +436,7 @@ export function otherTable(extract: ExtractXlsxRowsResult, binding: SheetBinding
       if (head.row < binding.dataStartRow || !near.length) data = near;
     }
     if (!data.length || notAssessment(head, data)) continue;
-    // 위험요인·위험성·허용 여부가 다른 칸으로 가거나 그 칸에 다른 이름이 오면 자리가 어긋난 표다. 뜻을 모르는 이름과 글 칸끼리의 이름 차이는 막지 않는다
+    // 위험요인·위험성·허용 여부가 다른 칸으로 가거나 그 칸에 다른 이름이 오면 자리가 어긋난 표다. 뜻을 모르는 이름과 글 칸끼리의 이름 차이는 묻지 않는다
     const critical = (target: TargetKey) => target === "field:hazard" || target === "acceptable" || target.startsWith("scale:");
     const leafOf = (text: string) => squeeze(text).replace(/#[A-Z]{1,3}$/u, "");
     // 괄호 풀이는 떼되 회차·시점을 가르는 괄호는 남긴다
@@ -439,9 +455,9 @@ export function otherTable(extract: ExtractXlsxRowsResult, binding: SheetBinding
       if (target === "unbound" || target === "clear" || target === c.target || target === suggestTarget(plain(c.header))) return false;
       return c.target === "unbound" || c.target === "clear" ? target === "field:hazard" || target === "acceptable" : critical(c.target) || critical(target);
     });
-    if (moved) return { row: head.row, where: "below" };
+    if (moved) found.push({ row: head.row, where: "below" });
   }
-  return null;
+  return found;
 }
 
 function lastColumn(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult): string {

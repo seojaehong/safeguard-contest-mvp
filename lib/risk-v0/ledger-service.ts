@@ -36,7 +36,7 @@ import {
   SCALE_AXES,
   TARGET_KEYS,
   bindingForHeaderRows,
-  otherTable,
+  otherTables,
   shiftedTableRow,
   buildRowDrafts,
   lastRowOf,
@@ -305,6 +305,8 @@ export type SaveBindingInput = {
   excludedRows?: number[];
   sheetDecisions: SheetDecision[];
   useCoverType?: boolean;
+  /** 표가 둘 이상 있어 보인다는 물음에 사람이 「그대로 저장」을 눌렀다 */
+  tablesConfirmed?: unknown;
   /** 화면에서 고른 평가 종류. 행을 모두 저장한 뒤 바꾼다 */
   assessmentType?: unknown;
   /** 옛 입력(이름만 등록 = 미등록 척도). scaleChoice 가 있으면 그것을 쓴다 */
@@ -1258,12 +1260,15 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       if (shifted) throw new LedgerServiceError(400, "BAD_BINDING", `${shifted}행부터 열 순서가 다른 표가 이어져 있어요. 아래 표를 다른 파일로 나눠 올려 주세요.`);
       const lastRow = lastRowOf(info, data);
       const { rows, sourceCriteria } = proposeFromExtract(info, data, { binding, excludedRows: input.excludedRows });
-      const other = otherTable(data, binding, rows.adopted);
-      if (other)
-        throw new LedgerServiceError(400, "TWO_TABLES", other.where === "above"
-          ? `이 시트에 평가표가 둘 이상 있어요. ${other.row}행에서 시작하는 위쪽 표가 저장에서 빠져요. 표마다 다른 파일로 나눠 올려 주세요.`
-          : `이 시트에 평가표가 둘 이상 있어요. ${other.row}행부터 열 순서가 다른 표가 이어져 값이 다른 칸에 들어갈 수 있어요. 아래 표를 다른 파일로 나눠 올려 주세요.${rows.adopted.some((row) => row < other.row) ? ` 위쪽 표만 저장하려면 자료 끝 행을 위쪽 표의 마지막 위험이 있는 행으로 줄여 주세요.${input.excludedRows?.length ? " 줄인 범위 밖의 제외할 행 번호도 지워 주세요." : ""}` : ""}`);
       if (!rows.adopted.length) throw new LedgerServiceError(400, "BAD_BINDING", "채택할 위험 문장 행이 없습니다.");
+      const others = input.tablesConfirmed === true ? [] : otherTables(data, binding, rows.adopted);
+      if (others.length)
+        throw new LedgerServiceError(400, "TWO_TABLES", [
+          ...others.map((other) => other.where === "above"
+            ? `${other.row}행에서 시작하는 위쪽 표는 저장되지 않아요.`
+            : `${other.row}행부터 열 순서가 다른 표가 이어지는 것 같아요. 위험성이나 허용 여부가 다른 칸에 들어갈 수 있어요.`),
+          "표가 하나뿐이면 그대로 저장해도 돼요. 둘 이상이면 표마다 파일을 나눠 올려 주세요. 파일마다 평가표가 따로 만들어져요."
+        ].join(" "));
       const drafts: RowDraft[] = buildRowDrafts(data, binding, { fileSha256: source.sha256, adoptedRows: rows.adopted });
       const ids = [...new Set(drafts.map((d) => d.hazardIdInFile).filter((v): v is string => v !== null))];
       const known = await store.knownHazardIds(scope, ids);
