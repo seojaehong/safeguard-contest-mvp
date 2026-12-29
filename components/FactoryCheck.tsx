@@ -9,7 +9,9 @@ import { LAUNCH_HOME } from "@/lib/launch-home";
 
 import styles from "./FactoryCheck.module.css";
 
-const STORAGE_KEY = "safeclaw:factory-check";
+// 문항의 뜻을 바꾸면 번호를 올린다. 옛 답이 새 문항의 답으로 보이지 않게 한다.
+const STORAGE_KEY = "safeclaw:factory-check:2";
+const OLD_STORAGE_KEY = "safeclaw:factory-check";
 const CHOICES: { value: Answer; label: string }[] = [
   { value: "yes", label: "괜찮아요" },
   { value: "no", label: "고쳐야 해요" },
@@ -46,8 +48,13 @@ export function FactoryCheck() {
   const run = useRef(0);
 
   useEffect(() => {
-    storage((store) => setState(parseState(store.getItem(STORAGE_KEY))));
-    run.current = Date.now();
+    storage((store) => {
+      setState(parseState(store.getItem(STORAGE_KEY)));
+      if (store.getItem(OLD_STORAGE_KEY) === null) return;
+      store.removeItem(OLD_STORAGE_KEY);
+      setStorageNotice("점검 문항이 바뀌어 지난 답을 지웠어요. 다시 답해 주세요.");
+    });
+    run.current = Date.now() + Math.random();
     const refreshToday = () => setToday(koreanToday());
     // 휴대폰의 뒤로 가기로도 앞 단계로 돌아간다
     const restoreStep = (event: PopStateEvent) => {
@@ -80,15 +87,22 @@ export function FactoryCheck() {
   };
   const answer = (id: string, value: Answer) =>
     save({ ...state, answers: { ...state.answers, [id]: value }, answeredOn: koreanToday() });
+  // 이번 점검에서 지나온 단계. 마지막이 지금 화면이다
+  const trail = (): (typeof step)[] =>
+    window.history.state?.factoryRun === run.current ? window.history.state.factoryTrail : [step];
   const go = (next: typeof step) => {
     setToday(koreanToday());
     setStep(next);
-    window.history.pushState({ factoryStep: next, factoryFrom: step, factoryRun: run.current }, "");
+    window.history.pushState({ factoryStep: next, factoryTrail: [...trail(), next], factoryRun: run.current }, "");
     focusHeading();
   };
-  // 바로 앞 화면이 갈 곳이면 방문 기록을 되감고, 아니면 새로 연다
-  const goBack = (target: typeof step) =>
-    window.history.state?.factoryFrom === target ? window.history.back() : go(target);
+  // 지나온 단계면 그 자리로 되감고, 아니면 새로 연다
+  const goBack = (target: typeof step) => {
+    const steps = trail();
+    const index = steps.lastIndexOf(target, -2);
+    if (steps.length > 1 && index >= 0) window.history.go(index - steps.length + 1);
+    else go(target);
+  };
   const reset = () => {
     setState(EMPTY_STATE);
     const removed = storage((store) => store.removeItem(STORAGE_KEY));
@@ -240,7 +254,7 @@ export function FactoryCheck() {
       <div className={styles.actions}>
         {result.answered > 0 ? <button type="button" className={styles.primary} onClick={() => window.print()}>인쇄하기</button> : null}
         <Link prefetch={false} className={styles.secondary} href={LAUNCH_HOME}>위험성평가표 만들기</Link>
-        <button type="button" className={styles.secondary} onClick={() => go(0)}>답 고치기</button>
+        <button type="button" className={styles.secondary} onClick={() => goBack(0)}>답 고치기</button>
         <button type="button" className={styles.secondary} onClick={reset}>지우고 처음부터</button>
       </div>
       <Source />
