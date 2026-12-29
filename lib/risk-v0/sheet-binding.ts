@@ -322,6 +322,70 @@ export function shiftedTableRow(extract: ExtractXlsxRowsResult, headerRows: read
 const HEAD_NAMES = new Set(["번호", "공정", "작업", "위험한상황과결과", "현재안전조치", "방법", "현재위험성", "감소대책", "개선계획", "장소", "대책단계", "법령사항", "잠정조치", "허용조건", "원문위치"]);
 const PLAN_NAMES = new Set(["담당", "예정일", "완료일", "개선후위험성"]);
 
+/** 머리글 칸 이름(괄호 안 풀이는 뗀다). 칸 전체가 같을 때만 머리글로 센다 — 자료 문장에 든 낱말은 머리글이 아니다 */
+const TABLE_NAMES = new Map<string, "work" | "judge" | "other">([
+  ...["작업", "작업명", "작업내용", "세부작업", "세부작업명", "단위작업", "공정", "공정명", "공정/작업"].map((name) => [name, "work"] as const),
+  ...["가능성", "빈도", "중대성", "강도", "위험성", "위험도", "현재위험성", "위험성수준", "위험등급", "허용여부", "허용가능여부"].map((name) => [name, "judge"] as const),
+  ...["현재안전조치", "현재안전보건조치", "현재조치", "감소대책", "위험성감소대책", "개선대책", "담당", "담당자", "담당부서", "예정일", "개선예정일", "개선기한", "완료일"].map((name) => [name, "other"] as const)
+]);
+const tableName = (text: string) => squeeze(text).replace(/#[A-Z]{1,3}$/u, "").replace(/\([^)]*\)/gu, "");
+
+export type OtherTable = { row: number; where: "above" | "below" };
+
+/**
+ * 고른 표 말고 평가표가 또 있어 그대로 저장하면 값이 다른 칸에 들어가거나(아래 표) 통째로 빠지는(위 표) 자리.
+ * 머리글 줄 = 위험요인 이름과 판정 이름이 함께 있고 머리글 이름이 셋 이상인 줄. 아래에 자료가 있어야 표로 본다.
+ * 막지 않는 것: 열 자리가 맞는 되풀이 머리글, 판정 기준표, 작성 예시, 사람이 자료 범위에서 뺀 행.
+ */
+export function otherTable(extract: ExtractXlsxRowsResult, binding: SheetBinding, excludedRows: readonly number[] = []): OtherTable | null {
+  const grid = gridOf(extract);
+  const lastHeader = binding.headerRows[binding.headerRows.length - 1];
+  const hazard = binding.columns.find((c) => c.target === "field:hazard");
+  if (!hazard) return null;
+  const hazardName = tableName(hazard.header.split(" / ").at(-1) ?? "");
+  const excluded = new Set(excludedRows);
+  const rows = [...new Set([1, ...grid.keys()])].sort((a, b) => a - b);
+  // 병합이 이어진 칸은 자기 글자로 보지 않는다
+  const own = (row: number, col: string) => (row !== 1 && grid.get(row)?.get(col)?.mergedFrom ? "" : headerCellText(extract, grid, row, col));
+  const isHazard = (text: string) => tableName(text) === hazardName || (squeeze(text).length <= 20 && matchRules(text) === "field:hazard");
+  const headOf = (row: number) => {
+    const cells = binding.columns.map((c) => ({ ...c, text: own(row, c.col) })).filter((c) => c.text !== "");
+    const at = cells.find((c) => isHazard(c.text));
+    const kinds = new Map(cells.map((c) => [tableName(c.text), TABLE_NAMES.get(tableName(c.text))]));
+    const known = [...kinds].filter(([name, kind]) => kind && name !== hazardName);
+    return at && known.length >= 2 && known.some(([, kind]) => kind === "judge") ? { row, cells, hazardCol: at.col } : null;
+  };
+  const heads = rows.filter((row) => !binding.headerRows.includes(row)).map(headOf).filter((head) => head !== null);
+  const headRows = new Set([...binding.headerRows, ...heads.map((head) => head.row)]);
+  /** 머리글 아래(다음 머리글 전까지) 위험요인 칸에 글자가 있는 행 */
+  const dataRows = (head: { row: number; hazardCol: string }) => {
+    const next = Math.min(...[...headRows].filter((row) => row > head.row));
+    return rows.filter((row) => row > head.row && row < next && own(row, head.hazardCol) !== "");
+  };
+  for (const head of heads) {
+    if (head.row < binding.headerRows[0]) {
+      const data = dataRows(head);
+      const title = rows.filter((row) => row < head.row).at(-1);
+      const texts = (row: number) => binding.columns.map((c) => own(row, c.col)).join(" ");
+      const example = (text: string) => /예시|견본|샘플/u.test(text);
+      if (!data.length || (title !== undefined && example(texts(title))) || data.every((row) => example(texts(row)))) continue;
+      return { row: head.row, where: "above" };
+    }
+    // 고른 머리글 바로 아랫줄은 두 줄 머리글의 아랫줄이다
+    if (head.row <= lastHeader + 1) continue;
+    if (!dataRows(head).some((row) => row <= binding.dataEndRow && !excluded.has(row))) continue;
+    // 묶은 열에 다른 이름이 오거나, 위험요인·허용 여부가 묶지 않은 열에 오면 자리가 어긋난 표다
+    const moved = head.cells.some((c) => {
+      const same = binding.headerRows.some((row) => tableName(own(row, c.col)) === tableName(c.text));
+      const target = isHazard(c.text) ? "field:hazard" : matchRules(c.text);
+      if (c.target === "unbound" || c.target === "clear") return !same && (target === "field:hazard" || target === "acceptable");
+      return !same && target !== c.target;
+    });
+    if (moved) return { row: head.row, where: "below" };
+  }
+  return null;
+}
+
 function lastColumn(sheet: SheetInfoLite, extract: ExtractXlsxRowsResult): string {
   const fromDims = rangeEnd(sheet.dims)?.col ?? "A";
   const fromExtract = numberToCol(Math.max(1, extract.headers.length));

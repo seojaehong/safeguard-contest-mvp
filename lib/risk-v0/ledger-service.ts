@@ -36,6 +36,7 @@ import {
   SCALE_AXES,
   TARGET_KEYS,
   bindingForHeaderRows,
+  otherTable,
   shiftedTableRow,
   buildRowDrafts,
   lastRowOf,
@@ -1255,6 +1256,11 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const binding = reviewedBinding(info, data, input);
       const shifted = shiftedTableRow(data, binding.headerRows);
       if (shifted) throw new LedgerServiceError(400, "BAD_BINDING", `${shifted}행부터 열 순서가 다른 표가 이어져 있어요. 아래 표를 다른 파일로 나눠 올려 주세요.`);
+      const other = otherTable(data, binding, input.excludedRows);
+      if (other)
+        throw new LedgerServiceError(400, "TWO_TABLES", other.where === "above"
+          ? `이 시트에 평가표가 둘 이상 있어요. ${other.row}행에서 시작하는 위쪽 표가 저장에서 빠져요. 표를 시트나 파일로 나눠 올려 주세요.`
+          : `이 시트에 평가표가 둘 이상 있어요. ${other.row}행부터 열 순서가 다른 표가 이어져 값이 다른 칸에 들어갈 수 있어요. 아래 표를 시트나 파일로 나눠 올리거나, 자료 끝 행을 ${other.row - 1}행으로 줄여 주세요.`);
       const lastRow = lastRowOf(info, data);
       const { rows, sourceCriteria } = proposeFromExtract(info, data, { binding, excludedRows: input.excludedRows });
       if (!rows.adopted.length) throw new LedgerServiceError(400, "BAD_BINDING", "채택할 위험 문장 행이 없습니다.");
