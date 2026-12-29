@@ -75,7 +75,8 @@ describe("표가 하나이거나 값이 어긋나지 않으면 전처럼 저장�
     ["되풀이된 머리글의 끝 열이 없음", [HEAD.slice(0, 6), B], 3],
     ["빈 행 뒤 판정 기준표", [[], ["위험성", "등급", "허용 여부", "조치"], ["1~3", "낮음", "허용", "유지"]], 3],
     ["자료 문장에 머리글 낱말이 있음", [["설비 점검 작업", "추락 가능성", 3, 3, 9, "불가", "안전대책 수립"], B], 3],
-    ["머리글만 있고 자료가 없는 표", [[], MOVED], 2]
+    ["머리글만 있고 자료가 없는 표", [[], MOVED], 2],
+    ["본표 밖 오른쪽 아래에 떨어진 표", [[], [...Array(8).fill(null), ...HEAD], [...Array(8).fill(null), ...B]], 1]
   ])("%s", async (_name, below, saved) => {
     expect((await put([TITLE, HEAD, A, ...below])).saved).toMatchObject({ ok: true, saved });
   });
@@ -84,6 +85,14 @@ describe("표가 하나이거나 값이 어긋나지 않으면 전처럼 저장�
     const { saved, headerRows } = await put([["작성 예시"], HEAD, A, [], [...HEAD, "담당자"], [...B, "반장"]]);
     expect(headerRows).toEqual([5]);
     expect(saved).toMatchObject({ ok: true, saved: 1 });
+  });
+
+  it("아래쪽 표가 참고용 작성 예", async () => {
+    expect((await put([TITLE, HEAD, A, [], ["참고용 작성 예"], MOVED, MOVED_ROW])).saved).toMatchObject({ ok: true });
+  });
+
+  it("본표 자료에 「예시」가 있어도 아래 표는 막는다", async () => {
+    expect((await put([TITLE, HEAD, row("운반(예시)", "부딪힐 위험"), MOVED, MOVED_ROW])).saved).toMatchObject(stopped(4));
   });
 
   it("두 줄 머리글 중 아랫줄만 고름", async () => {

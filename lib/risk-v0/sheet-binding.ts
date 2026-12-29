@@ -334,7 +334,7 @@ export type OtherTable = { row: number; where: "above" | "below" };
 
 /**
  * 고른 표 말고 평가표가 또 있어 그대로 저장하면 값이 다른 칸에 들어가거나(아래 표) 통째로 빠지는(위 표) 자리.
- * 머리글 줄 = 위험요인 이름과 판정 이름이 함께 있고 머리글 이름이 셋 이상인 줄. 아래에 자료가 있어야 표로 본다.
+ * 머리글 줄 = 위험요인 이름과 판정 이름이 함께 있고 머리글 이름이 셋 이상인 줄. 아래 표는 그 행이 고른 위험요인 열에 글자가 있어 위험으로 저장될 때만 센다.
  * 막지 않는 것: 열 자리가 맞는 되풀이 머리글, 판정 기준표, 작성 예시, 사람이 자료 범위에서 뺀 행.
  */
 export function otherTable(extract: ExtractXlsxRowsResult, binding: SheetBinding, excludedRows: readonly number[] = []): OtherTable | null {
@@ -357,23 +357,28 @@ export function otherTable(extract: ExtractXlsxRowsResult, binding: SheetBinding
   };
   const heads = rows.filter((row) => !binding.headerRows.includes(row)).map(headOf).filter((head) => head !== null);
   const headRows = new Set([...binding.headerRows, ...heads.map((head) => head.row)]);
-  /** 머리글 아래(다음 머리글 전까지) 위험요인 칸에 글자가 있는 행 */
-  const dataRows = (head: { row: number; hazardCol: string }) => {
-    const next = Math.min(...[...headRows].filter((row) => row > head.row));
-    return rows.filter((row) => row > head.row && row < next && own(row, head.hazardCol) !== "");
+  /** 머리글 아래(다음 머리글 전까지) 그 열에 글자가 있는 행 */
+  const dataRows = (from: number, col: string) => {
+    const next = Math.min(...[...headRows].filter((row) => row > from));
+    return rows.filter((row) => row > from && row < next && own(row, col) !== "");
+  };
+  const textsOf = (row: number) => binding.columns.map((c) => own(row, c.col)).filter(Boolean);
+  const isExample = (text: string) => /예시|작성\s*예|참고용|참고표|견본|샘플/u.test(text);
+  /** 바로 위 제목(글자가 한 칸뿐인 줄)이나 모든 자료 행에 예시라고 적은 표 */
+  const exampleTable = (from: number, data: number[]) => {
+    const title = textsOf(rows.filter((row) => row < from && textsOf(row).length > 0).at(-1) ?? 0);
+    return (title.length === 1 && isExample(title[0])) || data.every((row) => textsOf(row).some(isExample));
   };
   for (const head of heads) {
     if (head.row < binding.headerRows[0]) {
-      const data = dataRows(head);
-      const title = rows.filter((row) => row < head.row).at(-1);
-      const texts = (row: number) => binding.columns.map((c) => own(row, c.col)).join(" ");
-      const example = (text: string) => /예시|견본|샘플/u.test(text);
-      if (!data.length || (title !== undefined && example(texts(title))) || data.every((row) => example(texts(row)))) continue;
+      const data = dataRows(head.row, head.hazardCol);
+      if (!data.length || exampleTable(head.row, data)) continue;
       return { row: head.row, where: "above" };
     }
     // 고른 머리글 바로 아랫줄은 두 줄 머리글의 아랫줄이다
     if (head.row <= lastHeader + 1) continue;
-    if (!dataRows(head).some((row) => row <= binding.dataEndRow && !excluded.has(row))) continue;
+    const data = dataRows(head.row, hazard.col).filter((row) => row <= binding.dataEndRow && !excluded.has(row));
+    if (!data.length || exampleTable(head.row, data)) continue;
     // 묶은 열에 다른 이름이 오거나, 위험요인·허용 여부가 묶지 않은 열에 오면 자리가 어긋난 표다
     const moved = head.cells.some((c) => {
       const same = binding.headerRows.some((row) => tableName(own(row, c.col)) === tableName(c.text));
