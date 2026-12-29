@@ -324,7 +324,7 @@ const PLAN_NAMES = new Set(["담당", "예정일", "완료일", "개선후위험
 
 /** 머리글 칸 이름(괄호 안 풀이는 뗀다). 칸 전체가 같을 때만 머리글로 센다 — 자료 문장에 든 낱말은 머리글이 아니다 */
 const JUDGE_NAMES = new Set(["가능성", "발생가능성", "빈도", "발생빈도", "중대성", "강도", "심각성", "심각도", "등급", "위험성", "위험도", "현재위험성", "위험성수준", "위험수준", "위험등급", "위험성등급", "위험성결정", "위험성확인결과", "허용여부", "허용가능여부", "허용성"]);
-const OTHER_NAMES = new Set(["작업", "작업명", "작업내용", "세부작업", "세부작업명", "단위작업", "공정", "공정명", "공정/작업", "현재안전조치", "현재안전보건조치", "현재조치", "감소대책", "위험성감소대책", "개선대책", "담당", "담당자", "담당부서", "예정일", "개선예정일", "개선기한", "완료일", "번호", "순번", "연번", "조치사항", "설비", "설비명", "장소", "작업장소"]);
+const OTHER_NAMES = new Set(["작업", "작업명", "작업내용", "세부작업", "세부작업명", "단위작업", "공정", "공정명", "공정/작업", "현재안전조치", "현재안전보건조치", "현재조치", "감소대책", "위험성감소대책", "개선대책", "담당", "담당자", "담당부서", "예정일", "개선예정일", "개선기한", "완료일", "번호", "순번", "연번", "조치사항", "공종", "공종명", "작업단계", "작업구분", "설비", "설비명", "장소", "작업장소"]);
 const tableName = (text: string) => squeeze(text).replace(/#[A-Z]{1,3}$/u, "").replace(/\([^)]*\)/gu, "");
 /** 작성 예시라고 밝힌 글자. 「샘플 채취 공정」처럼 일 이름에 든 낱말은 아니다 */
 const EXAMPLE_TEXT = /예시|작성\s*(예(?!정)|요령|방법|샘플|견본)|참고용|참고표|[([]\s*(샘플|견본)|^(샘플|견본)$/u;
@@ -427,7 +427,8 @@ export function otherTable(extract: ExtractXlsxRowsResult, binding: SheetBinding
     const plain = (text: string) => text.replace(/#[A-Z]{1,3}$/u, "").replace(/\((?![^)]*(전회|이전|지난|직전|개선|잔여|잔류|이행|예정|계획))[^)]*\)/gu, "").trim();
     const residual = (text: string) => RESIDUAL_CONTEXT.test(squeeze(text));
     // 「현재 위험성·개선 후 위험성」처럼 옆으로 병합한 윗줄이 있으면 함께 읽는다
-    const from = head.row - 1 > lastHeader && binding.columns.some((c) => new RegExp(`^[A-Z]+${head.row - 1}$`, "u").test(mergedFrom(head.row - 1, c.col) ?? "")) ? head.row - 1 : head.row;
+    let from = head.row;
+    while (from > head.row - 2 && from - 1 > lastHeader && own(from - 1, head.hazardCol) === "" && binding.columns.some((c) => mergedFrom(from - 1, c.col))) from -= 1;
     const paths = columnHeaders(extract, Array.from({ length: head.end - from + 1 }, (_, i) => from + i), lastCol);
     const moved = binding.columns.some((c) => {
       const path = paths[c.col] ?? "";
