@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { guestAccessText } from "@/lib/risk-ledger-faq";
@@ -45,6 +46,7 @@ export default function RiskLedgerPage() {
       description={guestAccessText()}
     >
       <RiskLedgerWorkspace guestEnabled={process.env.SAFECLAW_FIRST_TIME_GUEST === "true"} industries={process.env.SAFECLAW_FIRST_TIME_ALL_INDUSTRIES === "true" ? industryOptions : undefined} />
+      <p>50인 미만 공장이라면 <Link prefetch={false} href="/tools/factory-check">제조업 6+1 사전점검</Link>도 로그인 없이 해 보세요.</p>
       <RiskLedgerGuide />
     </LaunchShell>
   );
