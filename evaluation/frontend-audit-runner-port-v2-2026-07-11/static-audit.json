@@ -1,12 +1,12 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-29T08:51:54.726Z",
-  "sourceSha": "3cda1dcbbc168a16ab63c5f8ed1de5ce12216282",
-  "sourceIdentity": "7ece565130433efa14f8af1a0c2b14b13ba363a2003d431848dc2f3169e2abb1",
+  "generatedAt": "2026-12-29T12:09:04.639Z",
+  "sourceSha": "5238361c368535a2e1fe8907f7dd52e5ef463843",
+  "sourceIdentity": "69ce90858d863ff1161151ddc7697f07cf28c7d8fc262e4e9d57b12b26571167",
   "status": "pass",
   "counts": {
-    "pageFiles": 42,
-    "componentFiles": 55,
+    "pageFiles": 43,
+    "componentFiles": 56,
     "cssLines": 26027,
     "importantDeclarations": 0
   },
@@ -86,6 +86,7 @@
       "/account",
       "/privacy",
       "/terms",
+      "/tools/factory-check",
       "/tools/leave",
       "/tools/leave/advanced",
       "/tools/leave/settlement",

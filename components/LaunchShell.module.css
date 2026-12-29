@@ -142,3 +142,8 @@
 @media (pointer: coarse) {
   .launch :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { font-size: max(16px, 1em) !important; }
 }
+
+/* 본문 문장 속 링크는 글자와 구분되게 밑줄을 준다 */
+.mainWide > p a {
+  text-decoration: underline;
+}

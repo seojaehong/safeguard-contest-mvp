@@ -9,6 +9,7 @@ const BASE_URL = "https://www.safeclaw.kr";
 const PUBLIC_PATHS = [
   "/",
   "/tools/risk-ledger",
+  "/tools/factory-check",
   "/about",
   "/privacy",
   "/terms",
