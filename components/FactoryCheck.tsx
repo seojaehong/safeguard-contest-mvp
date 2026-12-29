@@ -42,13 +42,17 @@ export function FactoryCheck() {
   const [today, setToday] = useState("");
   const [storageNotice, setStorageNotice] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
+  // 지운 뒤나 다시 연 뒤에 뒤로 가기로 옛 단계가 되살아나지 않게 점검마다 번호를 붙인다
+  const run = useRef(0);
 
   useEffect(() => {
     storage((store) => setState(parseState(store.getItem(STORAGE_KEY))));
+    run.current = Date.now();
     const refreshToday = () => setToday(koreanToday());
     // 휴대폰의 뒤로 가기로도 앞 단계로 돌아간다
     const restoreStep = (event: PopStateEvent) => {
-      setStep(event.state?.factoryStep ?? "pick");
+      setStep(event.state?.factoryRun === run.current ? event.state.factoryStep : "pick");
+      refreshToday();
       focusHeading();
     };
     refreshToday();
@@ -72,20 +76,21 @@ export function FactoryCheck() {
     const saved = storage((store) => store.setItem(STORAGE_KEY, JSON.stringify(next)));
     // 새 답을 못 남기면 옛 답이 되살아나지 않게 지운다
     if (!saved) storage((store) => store.removeItem(STORAGE_KEY));
-    setStorageNotice(saved ? "" : "이 브라우저에는 답이 저장되지 않아요. 화면을 닫기 전에 결과를 인쇄해 두세요.");
+    setStorageNotice(saved ? "" : "이 브라우저에는 방금 답이 저장되지 않았어요. 다시 열면 지난 답이 보일 수 있으니, 화면을 닫기 전에 결과를 인쇄해 두세요.");
   };
   const answer = (id: string, value: Answer) =>
     save({ ...state, answers: { ...state.answers, [id]: value }, answeredOn: koreanToday() });
   const go = (next: typeof step) => {
     setToday(koreanToday());
     setStep(next);
-    window.history.pushState({ factoryStep: next }, "");
+    window.history.pushState({ factoryStep: next, factoryRun: run.current }, "");
     focusHeading();
   };
   const reset = () => {
     setState(EMPTY_STATE);
     const removed = storage((store) => store.removeItem(STORAGE_KEY));
     setStorageNotice(removed ? "" : "지난 답을 지우지 못했어요. 브라우저 설정에서 이 사이트의 데이터를 지워 주세요.");
+    run.current = Date.now();
     go("pick");
   };
 
@@ -109,12 +114,13 @@ export function FactoryCheck() {
                 <input
                   type="checkbox"
                   checked={state.areas.includes(item.id)}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    setStep("pick");
                     save({
                       ...state,
                       areas: event.target.checked ? [...state.areas, item.id] : state.areas.filter((id) => id !== item.id),
-                    })
-                  }
+                    });
+                  }}
                 />
                 <span>
                   <strong>{item.label}</strong>
@@ -142,6 +148,7 @@ export function FactoryCheck() {
       <section className={styles.wrap}>
         <p className={styles.sub}>{step + 1} / {areas.length}</p>
         <h2 ref={heading} tabIndex={-1} className={styles.title}>{area.label}</h2>
+        {area.note ? <p className={styles.today}>{area.note}</p> : null}
         <ol className={styles.list}>
           {area.items.map((item) => (
             <li key={item.id} className={styles.card}>
@@ -170,7 +177,7 @@ export function FactoryCheck() {
         {saveNotice}
         <div className={styles.actions}>
           <button type="button" className={styles.primary} onClick={() => go(last ? "result" : step + 1)}>{last ? "결과 보기" : "다음"}</button>
-          <button type="button" className={styles.secondary} onClick={() => go(step === 0 ? "pick" : step - 1)}>이전</button>
+          <button type="button" className={styles.secondary} onClick={() => window.history.back()}>이전</button>
         </div>
       </section>
     );
@@ -193,13 +200,16 @@ export function FactoryCheck() {
       <p className={styles.text}>
         {result.total}개 중 {result.answered}개에 답했고, {result.yes}개는 괜찮다고 했어요.
         {result.skipped > 0 ? ` 해당하지 않는 ${result.skipped}개는 뺐어요.` : ""}
-        {state.answeredOn ? ` 마지막으로 답한 날은 ${state.answeredOn}이에요.` : ""}
+        {state.answeredOn ? ` 마지막으로 답을 고친 날은 ${state.answeredOn}이에요.` : ""}
       </p>
       <p className={styles.text}>
-        점검한 위험: {areas.map((item) => item.label).join(", ")}
+        고른 위험: {areas.map((item) => item.label).join(", ")}
         {notPicked.length > 0 ? <><br />고르지 않아 확인하지 않은 위험: {notPicked.map((item) => item.label).join(", ")}</> : null}
       </p>
       {saveNotice}
+      {areas.filter((item) => item.note && result.todo.some((todo) => item.items.includes(todo))).map((item) => (
+        <p key={item.id} className={styles.today}><strong>{item.label}</strong> {item.note}</p>
+      ))}
       {result.todo.length > 0 ? (
         <ol className={styles.list}>
           {result.todo.map((item) => (
