@@ -16,55 +16,91 @@ const CHOICES: { value: Answer; label: string }[] = [
   { value: "unsure", label: "모르겠어요" },
 ];
 
-// 저장을 막아 둔 브라우저에서도 점검은 되어야 한다
+// 저장을 막아 둔 브라우저에서도 점검은 되어야 한다. 실패하면 false 를 돌려 화면에서 알린다.
 function storage(action: (store: Storage) => void) {
   try {
     action(window.localStorage);
+    return true;
   } catch {
-    // 저장하지 못해도 화면의 답은 그대로 있다
+    return false;
   }
 }
 
+const koreanToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
+
 function lawText(item: FactoryCheckItem) {
-  // 한 문항의 조문은 모두 같은 법령에 있다
-  return `${item.laws[0]?.law ?? "산업안전보건기준에 관한 규칙"} ${item.laws.map((law) => `${law.article}(${law.title})`).join(", ")}`;
+  // 같은 법령이 이어지면 법령 이름은 처음 한 번만 적는다
+  const name = (index: number) => (item.laws[index] ? (item.laws[index].law ?? "산업안전보건기준에 관한 규칙") : "");
+  return item.laws
+    .map((law, index) => `${name(index) === name(index - 1) ? "" : `${name(index)} `}${law.article}(${law.title})`)
+    .join(", ");
 }
 
 export function FactoryCheck() {
   const [state, setState] = useState<FactoryCheckState>(EMPTY_STATE);
   const [step, setStep] = useState<"pick" | "result" | number>("pick");
   const [today, setToday] = useState("");
+  const [storageNotice, setStorageNotice] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    setToday(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date()));
     storage((store) => setState(parseState(store.getItem(STORAGE_KEY))));
+    const refreshToday = () => setToday(koreanToday());
+    // 휴대폰의 뒤로 가기로도 앞 단계로 돌아간다
+    const restoreStep = (event: PopStateEvent) => {
+      setStep(event.state?.factoryStep ?? "pick");
+      focusHeading();
+    };
+    refreshToday();
+    document.addEventListener("visibilitychange", refreshToday);
+    window.addEventListener("popstate", restoreStep);
+    return () => {
+      document.removeEventListener("visibilitychange", refreshToday);
+      window.removeEventListener("popstate", restoreStep);
+    };
   }, []);
 
-  const save = (next: FactoryCheckState) => {
-    setState(next);
-    storage((store) => store.setItem(STORAGE_KEY, JSON.stringify(next)));
-  };
-  const go = (next: typeof step) => {
-    setStep(next);
+  function focusHeading() {
     requestAnimationFrame(() => {
       heading.current?.focus({ preventScroll: true });
       heading.current?.scrollIntoView({ block: "start" });
     });
+  }
+
+  const save = (next: FactoryCheckState) => {
+    setState(next);
+    const saved = storage((store) => store.setItem(STORAGE_KEY, JSON.stringify(next)));
+    // 새 답을 못 남기면 옛 답이 되살아나지 않게 지운다
+    if (!saved) storage((store) => store.removeItem(STORAGE_KEY));
+    setStorageNotice(saved ? "" : "이 브라우저에는 답이 저장되지 않아요. 화면을 닫기 전에 결과를 인쇄해 두세요.");
+  };
+  const answer = (id: string, value: Answer) =>
+    save({ ...state, answers: { ...state.answers, [id]: value }, answeredOn: koreanToday() });
+  const go = (next: typeof step) => {
+    setToday(koreanToday());
+    setStep(next);
+    window.history.pushState({ factoryStep: next }, "");
+    focusHeading();
   };
   const reset = () => {
     setState(EMPTY_STATE);
-    storage((store) => store.removeItem(STORAGE_KEY));
+    const removed = storage((store) => store.removeItem(STORAGE_KEY));
+    setStorageNotice(removed ? "" : "지난 답을 지우지 못했어요. 브라우저 설정에서 이 사이트의 데이터를 지워 주세요.");
     go("pick");
   };
 
   const areas = FACTORY_CHECK_AREAS.filter((area) => state.areas.includes(area.id));
   const area = typeof step === "number" ? areas[step] : undefined;
 
-  if (step === "pick") {
+  const saveNotice = storageNotice ? <p role="status" className={styles.today}>{storageNotice}</p> : null;
+
+  if (step === "pick" || areas.length === 0 || (typeof step === "number" && !area)) {
     return (
       <section className={styles.wrap}>
         {today ? <p className={styles.notice}>{periodNotice(today)}</p> : null}
+        {state.answeredOn && today && state.answeredOn < today ? (
+          <p className={styles.text}>{state.answeredOn}에 답한 내용이 남아 있어요. 그대로 이어서 고치거나 지우고 새로 시작하세요.</p>
+        ) : null}
         <h2 ref={heading} tabIndex={-1} className={styles.title}>우리 공장에 있는 일을 모두 골라 주세요</h2>
         <ul className={styles.list}>
           {FACTORY_CHECK_AREAS.map((item) => (
@@ -93,6 +129,7 @@ export function FactoryCheck() {
           <button type="button" className={styles.primary} disabled={areas.length === 0} onClick={() => go(0)}>점검 시작</button>
           {Object.keys(state.answers).length > 0 ? <button type="button" className={styles.secondary} onClick={reset}>지난 답 지우기</button> : null}
         </div>
+        {saveNotice}
         <p className={styles.sub}>답은 이 브라우저에만 남고 SafeClaw로 보내지 않아요.</p>
         <Source />
       </section>
@@ -111,14 +148,14 @@ export function FactoryCheck() {
               <h3 id={`q-${item.id}`} className={styles.question}>{item.question}</h3>
               <p id={`how-${item.id}`} className={styles.text}>{item.how}</p>
               <div role="radiogroup" aria-labelledby={`q-${item.id}`} aria-describedby={`how-${item.id}`} className={styles.choices}>
-                {CHOICES.map((choice) => (
-                  <label key={choice.value} className={styles.choice}>
+                {[...CHOICES, ...(item.skip ? [{ value: "skip" as const, label: item.skip }] : [])].map((choice) => (
+                  <label key={choice.value} className={choice.value === "skip" ? `${styles.choice} ${styles.skip}` : styles.choice}>
                     <input
                       type="radio"
                       name={item.id}
                       value={choice.value}
                       checked={state.answers[item.id] === choice.value}
-                      onChange={() => save({ ...state, answers: { ...state.answers, [item.id]: choice.value } })}
+                      onChange={() => answer(item.id, choice.value)}
                     />
                     {choice.label}
                   </label>
@@ -130,6 +167,7 @@ export function FactoryCheck() {
             </li>
           ))}
         </ol>
+        {saveNotice}
         <div className={styles.actions}>
           <button type="button" className={styles.primary} onClick={() => go(last ? "result" : step + 1)}>{last ? "결과 보기" : "다음"}</button>
           <button type="button" className={styles.secondary} onClick={() => go(step === 0 ? "pick" : step - 1)}>이전</button>
@@ -142,19 +180,31 @@ export function FactoryCheck() {
   const headline =
     result.todo.length > 0
       ? `고칠 것이 ${result.todo.length}가지 있어요`
-      : result.complete && result.unsure.length === 0
-        ? "답한 내용에서는 고칠 것이 없어요"
-        : "아직 확인할 것이 남았어요";
+      : result.total === 0
+        ? "우리 공장에 해당하는 문항이 없어요"
+        : result.complete && result.unsure.length === 0
+          ? "답한 내용에서는 고칠 것이 없어요"
+          : "아직 확인할 것이 남았어요";
+  const areaOf = (item: FactoryCheckItem) => areas.find((candidate) => candidate.items.includes(item))?.label;
+  const notPicked = FACTORY_CHECK_AREAS.filter((candidate) => !areas.includes(candidate));
   return (
     <section className={styles.wrap}>
       <h2 ref={heading} tabIndex={-1} className={styles.title}>{headline}</h2>
       <p className={styles.text}>
-        {result.total}개 중 {result.answered}개에 답했고, {result.yes}개는 괜찮다고 했어요.{today ? ` 점검한 날 ${today}` : ""}
+        {result.total}개 중 {result.answered}개에 답했고, {result.yes}개는 괜찮다고 했어요.
+        {result.skipped > 0 ? ` 해당하지 않는 ${result.skipped}개는 뺐어요.` : ""}
+        {state.answeredOn ? ` 마지막으로 답한 날은 ${state.answeredOn}이에요.` : ""}
       </p>
+      <p className={styles.text}>
+        점검한 위험: {areas.map((item) => item.label).join(", ")}
+        {notPicked.length > 0 ? <><br />고르지 않아 확인하지 않은 위험: {notPicked.map((item) => item.label).join(", ")}</> : null}
+      </p>
+      {saveNotice}
       {result.todo.length > 0 ? (
         <ol className={styles.list}>
           {result.todo.map((item) => (
             <li key={item.id} className={styles.card}>
+              <p className={styles.sub}>{areaOf(item)}</p>
               <h3 className={styles.question}>{item.question}</h3>
               <dl className={styles.detail}>
                 <dt>오늘 할 일</dt><dd>{item.today}</dd>
@@ -166,6 +216,9 @@ export function FactoryCheck() {
             </li>
           ))}
         </ol>
+      ) : null}
+      {result.todo.length > 0 ? (
+        <p className={styles.sub}>할 일에는 법에 적힌 것과 SafeClaw가 권하는 것이 함께 있어요. 정확한 기준은 관련 조문에서 확인하세요.</p>
       ) : null}
       <Remaining title="모르겠다고 답한 것" showHow items={result.unsure} />
       <Remaining title="아직 답하지 않은 것" items={result.unanswered} />

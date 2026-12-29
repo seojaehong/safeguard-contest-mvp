@@ -92,7 +92,7 @@
   display: block;
   margin: 0 0 8px;
   font-size: 14px;
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 .pick .sub {
@@ -134,6 +134,10 @@
   border-radius: var(--radius-control);
   color: var(--ink);
   cursor: pointer;
+}
+
+.skip {
+  grid-column: 1 / -1;
 }
 
 .detail {
@@ -202,11 +206,20 @@
 .source {
   margin: 24px 0 0;
   font-size: 14px;
-  color: var(--ink-3);
+  color: var(--ink-2);
+}
+
+.source a {
+  text-decoration: underline;
 }
 
 @media print {
+  /* :has 를 모르는 브라우저가 묶음 전체를 버리지 않게 따로 둔다 */
   body:has(.wrap) :global(.public-home),
+  body:has(.wrap) :global(.deployment-freshness-notice) {
+    display: none;
+  }
+
   .actions {
     display: none;
   }

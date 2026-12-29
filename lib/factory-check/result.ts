@@ -1,34 +1,37 @@
 import { FACTORY_CHECK_AREAS, FACTORY_CHECK_DATES, type FactoryCheckItem } from "./content";
 
-export type Answer = "yes" | "no" | "unsure";
-export type FactoryCheckState = { areas: string[]; answers: Record<string, Answer> };
+/** skip = 우리 공장에는 해당하지 않는 문항 */
+export type Answer = "yes" | "no" | "unsure" | "skip";
+export type FactoryCheckState = { areas: string[]; answers: Record<string, Answer>; /** 마지막으로 답을 고친 한국 날짜 */ answeredOn?: string };
 
 export const EMPTY_STATE: FactoryCheckState = { areas: [], answers: {} };
 
-const ANSWERS: readonly unknown[] = ["yes", "no", "unsure"];
+const ANSWERS: readonly unknown[] = ["yes", "no", "unsure", "skip"];
 
 export function visibleItems(state: FactoryCheckState): FactoryCheckItem[] {
   return FACTORY_CHECK_AREAS.filter((area) => state.areas.includes(area.id)).flatMap((area) => area.items);
 }
 
 export function summarize(state: FactoryCheckState) {
-  const items = visibleItems(state);
+  const visible = visibleItems(state);
+  const items = visible.filter((item) => state.answers[item.id] !== "skip");
   const withAnswer = (answer: Answer | undefined) => items.filter((item) => state.answers[item.id] === answer);
   const unanswered = withAnswer(undefined);
   return {
     total: items.length,
+    skipped: visible.length - items.length,
     answered: items.length - unanswered.length,
     yes: withAnswer("yes").length,
     todo: withAnswer("no"),
     unsure: withAnswer("unsure"),
     unanswered,
-    complete: items.length > 0 && unanswered.length === 0,
+    complete: visible.length > 0 && unanswered.length === 0,
   };
 }
 
 /** 브라우저에 남은 답을 읽는다. 깨졌거나 모르는 값은 버리고 절대 던지지 않는다. */
 export function parseState(raw: string | null): FactoryCheckState {
-  let saved: { areas?: unknown; answers?: unknown } | null = null;
+  let saved: { areas?: unknown; answers?: unknown; answeredOn?: unknown } | null = null;
   try {
     saved = JSON.parse(raw ?? "null");
   } catch {
@@ -40,9 +43,10 @@ export function parseState(raw: string | null): FactoryCheckState {
     areas: FACTORY_CHECK_AREAS.map((area) => area.id).filter((id) => areas.includes(id)),
     answers: Object.fromEntries(
       FACTORY_CHECK_AREAS.flatMap((area) => area.items)
-        .filter((item) => Object.hasOwn(answers, item.id) && ANSWERS.includes(answers[item.id]))
+        .filter((item) => ANSWERS.includes(answers[item.id]) && (answers[item.id] !== "skip" || item.skip))
         .map((item) => [item.id, answers[item.id] as Answer]),
     ),
+    ...(typeof saved?.answeredOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(saved.answeredOn) ? { answeredOn: saved.answeredOn } : {}),
   };
 }
 
