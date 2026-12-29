@@ -258,6 +258,63 @@ describe("두 줄 머리글과 병합", () => {
     expect((await put(rows)).saved).toMatchObject(stopped(5));
   });
 
+  // 네온 검수(261229)의 재현 입력
+  const SPLIT: Cell[][] = [["작업", "위험한 상황과 결과", null, "가능성", "중대성", "위험성", "허용 여부"], [null, "분류", "내용", null, null, null, null], ["운반", "기계", "발이 깔릴 위험", 3, 3, 9, "불가"]];
+  const splitMerges = (n: number) => [`B${n}:C${n}`, ...[..."ADEFG"].map((c) => `${c}${n}:${c}${n + 1}`)];
+  it.each<[string, Cell[][]]>([
+    ["제목 없는 추정 기준표", [["가능성", "내용", "중대성", "내용"], [3, "자주 발생함", 3, "사망·중상해"], [1, "거의 없음", 1, "경상"], []]],
+    ["제목 있는 추정 기준표", [["■ 위험성 추정 기준 (3×3)"], ["가능성", "내용", "중대성", "내용"], [3, "자주 발생함", 3, "사망·중상해"], []]],
+    ["제목 없는 판단 기준표", [["위험성", "내용", "허용 여부", "조치사항"], ["상", "중대한 위험", "불가", "즉시 개선"], ["하", "경미한 위험", "허용", "유지"], []]]
+  ])("위험요인 열 이름이 「내용」이고 위쪽이 %s이면 막지 않는다", async (_name, above) => {
+    expect((await put([...above, ...SPLIT], () => ({ headerRows: [5, 6], dataStartRow: 7, dataEndRow: 7 }), splitMerges(5))).saved).toMatchObject({ ok: true, saved: 1 });
+  });
+
+  it.each<[string, Cell[][], string[]]>([
+    ["제목 줄에 결재란이 있음", [["작성 예시", null, null, null, "결재", "담당", "승인"], HEAD, A, []], []],
+    ["첫 열을 「작성 예시」로 세로 병합함", [TITLE, ["구분", ...HEAD], ["작성 예시", ...A], [null, ...B]], ["A3:A4"]],
+    ["머리글 줄에 「작성 예」가 있음", [TITLE, ["작성 예", ...HEAD], [1, ...A], []], []],
+    ["제목과 표 사이에 안내 줄이 있음", [["작성 예시"], ["※ 아래처럼 빈 칸을 채워 주세요"], HEAD, A], []],
+    ["기준표 제목 줄에 결재란이 있음", [["허용 판정 기준", null, null, null, "결재", "담당", "승인"], ["작업", "위험요인", "위험성", "허용 여부"], ["모든 작업", "모든 위험", "상", "불가"], []], []]
+  ])("위쪽 예시·기준표: %s", async (_name, above, merges) => {
+    expect((await put([...above, [], [...HEAD, "담당자"], [...B, "반장"]], () => ({ headerRows: [6], dataStartRow: 7, dataEndRow: 7 }), merges)).saved).toMatchObject({ ok: true, saved: 1 });
+  });
+
+  it("「발생 가능성·심각도·등급」으로 적은 표", async () => {
+    const first = ["작업", "위험요인", "발생 가능성", "심각도", "등급"];
+    const second = ["작업", "위험요인", "등급", "발생 가능성", "심각도"];
+    expect((await put([TITLE, first, ["운반", "넘어질 위험", 3, 3, "상"], [], second, ["가공", "끼일 위험", "상", 3, 2]])).saved).toMatchObject(stopped(5));
+    const { saved } = await put([TITLE, first, ["운반", "넘어질 위험", 3, 3, "상"], [], [...first, "감소대책", "담당자"], ["가공", "끼일 위험", 3, 2, "상", "덮개", "반장"]]);
+    expect(saved).toMatchObject(stopped(2));
+  });
+
+  // 솔의 좁힌 판 검수(261229) 재현 입력
+  it("개선 전·후 묶음 아랫줄에 위험요인이 있는 머리글이 되풀이됨", async () => {
+    const head: Cell[][] = [["평가", null, "현재 위험성", null, "개선 후 위험성", null], ["작업", "위험요인", "가능성", "중대성", "가능성", "중대성"]];
+    const at = (n: number) => [`A${n}:B${n}`, `C${n}:D${n}`, `E${n}:F${n}`];
+    const rows = [TITLE, ...head, ["운반", "넘어질 위험", 3, 4, 1, 4], [], ...head, ["가공", "다칠 위험", 3, 3, 1, 3]];
+    expect((await put(rows, () => ({ headerRows: [2, 3], dataStartRow: 4, dataEndRow: 8, excludedRows: [6, 7], columns: ["field:task", "field:hazard", "scale:likelihood", "scale:severity", "scale:residualLikelihood", "scale:residualSeverity"].map((target, i) => ({ col: "ABCDEF"[i], target })) }), [...at(2), ...at(6)])).saved).toMatchObject({ ok: true, saved: 2 });
+  });
+
+  it.each<[string, Cell[]]>([
+    ["평가표 판정 기준", ["위험성평가표 판정 기준"]],
+    ["적용일과 개정번호를 함께 적은 판단 기준", ["위험성 판단 기준", "적용일 2026-01-01", "개정번호 3"]]
+  ])("위쪽이 %s이면 막지 않는다", async (_name, title) => {
+    const rows = [title, ["작업", "위험요인", "위험성", "허용 여부", "조치사항"], ["고소작업", "추락", "상", "불가", "즉시 개선"], [], [...HEAD, "담당자"], [...B, "반장"]];
+    expect((await put(rows, () => ({ headerRows: [5], dataStartRow: 6, dataEndRow: 6 }))).saved).toMatchObject({ ok: true, saved: 1 });
+  });
+
+  it("「허용 안 됨」으로 적은 위쪽 표가 빠질 때", async () => {
+    const rows = [TITLE, ["작업", "위험요인", "허용 여부", "감소대책"], ["운반", "넘어질 위험", "허용 안 됨", "통로 정리"], [], [...HEAD, "담당자"], [...B, "반장"]];
+    expect((await put(rows, () => ({ headerRows: [5], dataStartRow: 6, dataEndRow: 6 }))).saved).toMatchObject(stopped(2));
+  });
+
+  it("「허용 여부(현재)」와 「(전회)」의 순서가 바뀐 아래 표", async () => {
+    const head = (last: string[]) => ["작업", "위험요인", "위험성", ...last];
+    const rows = [TITLE, head(["허용 여부(현재)", "허용 여부(전회)"]), ["운반", "넘어질 위험", 9, "불가", "허용"], [], head(["허용 여부(전회)", "허용 여부(현재)"]), ["가공", "다칠 위험", 9, "허용", "불가"]];
+    const columns = ["field:task", "field:hazard", "scale:riskLevel", "acceptable", "unbound"].map((target, i) => ({ col: "ABCDE"[i], target }));
+    expect((await put(rows, () => ({ headerRows: [2], dataStartRow: 3, dataEndRow: 6, excludedRows: [5], columns }))).saved).toMatchObject(stopped(5));
+  });
+
   it("고른 자료 범위 밖의 표와 구획 제목 행은 막지 않는다", async () => {
     expect((await put([TITLE, HEAD, A, [], MOVED, MOVED_ROW, [], [], B], () => ({ dataStartRow: 9, dataEndRow: 9 }))).saved).toMatchObject({ ok: true, saved: 1 });
     expect((await put([TITLE, HEAD, A, [], MOVED, [null, "■ 2공정"]], () => ({ excludedRows: [5] }), ["B6:G6"])).saved).toMatchObject({ ok: true, saved: 1 });

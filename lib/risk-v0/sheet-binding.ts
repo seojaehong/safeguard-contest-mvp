@@ -323,17 +323,19 @@ const HEAD_NAMES = new Set(["번호", "공정", "작업", "위험한상황과결
 const PLAN_NAMES = new Set(["담당", "예정일", "완료일", "개선후위험성"]);
 
 /** 머리글 칸 이름(괄호 안 풀이는 뗀다). 칸 전체가 같을 때만 머리글로 센다 — 자료 문장에 든 낱말은 머리글이 아니다 */
-const JUDGE_NAMES = new Set(["가능성", "빈도", "중대성", "강도", "위험성", "위험도", "현재위험성", "위험성수준", "위험수준", "위험등급", "위험성등급", "위험성결정", "위험성확인결과", "허용여부", "허용가능여부", "허용성"]);
+const JUDGE_NAMES = new Set(["가능성", "발생가능성", "빈도", "발생빈도", "중대성", "강도", "심각성", "심각도", "등급", "위험성", "위험도", "현재위험성", "위험성수준", "위험수준", "위험등급", "위험성등급", "위험성결정", "위험성확인결과", "허용여부", "허용가능여부", "허용성"]);
 const OTHER_NAMES = new Set(["작업", "작업명", "작업내용", "세부작업", "세부작업명", "단위작업", "공정", "공정명", "공정/작업", "현재안전조치", "현재안전보건조치", "현재조치", "감소대책", "위험성감소대책", "개선대책", "담당", "담당자", "담당부서", "예정일", "개선예정일", "개선기한", "완료일", "번호", "순번", "연번", "조치사항", "설비", "설비명", "장소", "작업장소"]);
 const tableName = (text: string) => squeeze(text).replace(/#[A-Z]{1,3}$/u, "").replace(/\([^)]*\)/gu, "");
 /** 작성 예시라고 밝힌 글자. 「샘플 채취 공정」처럼 일 이름에 든 낱말은 아니다 */
 const EXAMPLE_TEXT = /예시|작성\s*(예(?!정)|요령|방법|샘플|견본)|참고용|참고표|[([]\s*(샘플|견본)|^(샘플|견본)$/u;
+/** 위험요인 묶음 아래에 흔히 오는 이름. 다른 표에도 있어 그것만으로는 위험요인 열로 보지 않는다 */
+const GENERIC_NAME = /^(세부)?내용$|^(상세|구분|항목|기타|비고)$/u;
 /** 판정 기준표 제목 */
-const CRITERIA_TITLE = /^(?!.*평가표).*(기준|척도)/u;
+const CRITERIA_TITLE = /^(?!.*평가표).*(기준|척도)|(판정|판단|결정|추정|허용|등급)\s*기준표?\s*(\(.*\))?$/u;
 /** 점수 구간(1~3, 4 이상) — 판정 기준표의 칸 */
 const SCORE_RANGE = /^\d+[~∼～-]\d+|\d+점?(이상|이하|미만|초과)/u;
 /** 평가 행의 판정 칸에 적는 값 */
-const JUDGE_VALUE = /^(\d+(\.\d+)?(점|단계|등급)?|최?[상중하]|(매우)?(높음|낮음)|보통|허용|불가|허용(가능|불가능?)|불?가능|조건부|적정|보완|[A-E]|[OX○◯×]|[☐☑□■✓✔].*)$/iu;
+const JUDGE_VALUE = /^(\d+(\.\d+)?(점|등급)?|최?[상중하]|(매우)?(높음|낮음)|보통|허용|불가|허용(가능|불가능?)|불?가능|조건부|적정|보완|[A-E]|[OX○◯×]|[☐☑□■✓✔].*)$/iu;
 
 export type OtherTable = { row: number; where: "above" | "below" };
 
@@ -354,7 +356,7 @@ export function otherTable(extract: ExtractXlsxRowsResult, binding: SheetBinding
   const mergedFrom = (row: number, col: string) => (row === 1 ? undefined : grid.get(row)?.get(col)?.mergedFrom);
   // 병합이 이어진 칸은 자기 글자로 보지 않는다
   const own = (row: number, col: string) => (mergedFrom(row, col) ? "" : headerCellText(extract, grid, row, col));
-  const isHazard = (raw: string, text = raw.replace(/[ㆍ・]/gu, "·")) => text !== "" && (tableName(text) === hazardName || (squeeze(text).length <= 20 && (matchRules(text) === "field:hazard" || matchRules(tableName(text)) === "field:hazard")));
+  const isHazard = (raw: string, text = raw.replace(/[ㆍ・]/gu, "·")) => text !== "" && ((hazardName !== "" && !GENERIC_NAME.test(hazardName) && tableName(text) === hazardName) || (squeeze(text).length <= 20 && (matchRules(text) === "field:hazard" || matchRules(tableName(text)) === "field:hazard")));
   const isName = (text: string) => JUDGE_NAMES.has(tableName(text)) || OTHER_NAMES.has(tableName(text));
   const lastCol = binding.columns.reduce((last, c) => (colToNumber(c.col) > colToNumber(last) ? c.col : last), "A");
 
@@ -383,10 +385,19 @@ export function otherTable(extract: ExtractXlsxRowsResult, binding: SheetBinding
   const starts = [firstHeader, ...heads.map((head) => head.row)];
   const nextStart = (head: Head) => Math.min(...starts.filter((row) => row > head.row));
   const textsOf = (row: number) => binding.columns.map((c) => own(row, c.col)).filter(Boolean);
-  /** 바로 위 제목(글자가 한 칸뿐인 줄)이 예시·기준표이거나 모든 자료 행에 예시라고 적은 표 */
+  /** 바로 위 제목 줄(위험요인 칸이 비었거나 글자가 한 칸뿐인 줄, 두 줄까지)·머리글·모든 자료 행에 예시나 기준표라고 적은 표 */
   const notAssessment = (head: Head, data: number[]) => {
-    const title = textsOf(rows.filter((row) => row < head.row && textsOf(row).length > 0).at(-1) ?? 0);
-    return (title.length === 1 && EXAMPLE_TEXT.test(title[0])) || (title.length > 0 && title.length <= 3 && CRITERIA_TITLE.test(tableName(title[0]))) || data.every((row) => textsOf(row).some((text) => EXAMPLE_TEXT.test(text)))
+    const above = rows.filter((row) => row < head.row && textsOf(row).length > 0).slice(-2).reverse();
+    for (const row of above) {
+      const texts = textsOf(row);
+      // 제목 옆에 적용일·개정번호를 적은 기준표
+      if (texts.length <= 4 && CRITERIA_TITLE.test(texts[0])) return true;
+      if (texts.length > 1 && own(row, head.hazardCol) !== "") break;
+      if (EXAMPLE_TEXT.test(texts[0]) || CRITERIA_TITLE.test(texts[0])) return true;
+    }
+    if (textsOf(head.row).some((text) => /^(작성)?(예시?|샘플|견본)$/u.test(squeeze(text)))) return true;
+    // 세로로 병합한 「작성 예시」는 이어진 행에도 걸린다
+    return data.every((row) => binding.columns.some((c) => EXAMPLE_TEXT.test(headerCellText(extract, grid, row, c.col))))
       || data.every((row) => head.judgeCols.some((col) => SCORE_RANGE.test(squeeze(own(row, col)))));
   };
 
@@ -394,7 +405,7 @@ export function otherTable(extract: ExtractXlsxRowsResult, binding: SheetBinding
     const next = nextStart(head);
     if (head.row < firstHeader) {
       // 빈 양식·작성 안내 줄·머리글 위쪽 묶음은 표가 아니다 — 판정 값이 적힌 행만 자료로 본다
-      const data = rows.filter((row) => row > head.end && row < next && own(row, head.hazardCol) !== "").filter((row) => head.judgeCols.some((col) => JUDGE_VALUE.test(tableName(own(row, col)))));
+      const data = rows.filter((row) => row > head.end && row < next && own(row, head.hazardCol) !== "").filter((row) => head.judgeCols.some((col) => JUDGE_VALUE.test(tableName(own(row, col))) || (own(row, col).length <= 12 && parseAcceptable(own(row, col)) !== "unknown")));
       if (data.length && !notAssessment(head, data)) return { row: head.row, where: "above" };
       continue;
     }
@@ -413,9 +424,11 @@ export function otherTable(extract: ExtractXlsxRowsResult, binding: SheetBinding
     const critical = (target: TargetKey) => target === "field:hazard" || target === "acceptable" || target.startsWith("scale:");
     const leafOf = (text: string) => squeeze(text).replace(/#[A-Z]{1,3}$/u, "");
     // 괄호 풀이는 떼되 회차·시점을 가르는 괄호는 남긴다
-    const plain = (text: string) => text.replace(/#[A-Z]{1,3}$/u, "").replace(/\((?![^)]*(전회|이전|지난|직전|현재|현행|개선|잔여|잔류|이행|예정|계획))[^)]*\)/gu, "").trim();
+    const plain = (text: string) => text.replace(/#[A-Z]{1,3}$/u, "").replace(/\((?![^)]*(전회|이전|지난|직전|개선|잔여|잔류|이행|예정|계획))[^)]*\)/gu, "").trim();
     const residual = (text: string) => RESIDUAL_CONTEXT.test(squeeze(text));
-    const paths = columnHeaders(extract, Array.from({ length: head.end - head.row + 1 }, (_, i) => head.row + i), lastCol);
+    // 「현재 위험성·개선 후 위험성」처럼 옆으로 병합한 윗줄이 있으면 함께 읽는다
+    const from = head.row - 1 > lastHeader && binding.columns.some((c) => new RegExp(`^[A-Z]+${head.row - 1}$`, "u").test(mergedFrom(head.row - 1, c.col) ?? "")) ? head.row - 1 : head.row;
+    const paths = columnHeaders(extract, Array.from({ length: head.end - from + 1 }, (_, i) => from + i), lastCol);
     const moved = binding.columns.some((c) => {
       const path = paths[c.col] ?? "";
       const leaf = leafOf(path.split(" / ").at(-1) ?? "");
