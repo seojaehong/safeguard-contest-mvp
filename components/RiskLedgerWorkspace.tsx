@@ -334,10 +334,6 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const resume = startedWithCarry ? entry.resume : undefined;
   const entryChoice = startedWithCarry ? "new" : entry;
   const jumpRow = useRef<string | null>(null);
-  /** 저장하지 않은 내용을 두고 다른 평가표나 새 파일을 열려 할 때, 묻는 동안 미뤄 둔 일 */
-  const [leaving, setLeaving] = useState<{ go: () => void; asked: number } | null>(null);
-  /** 마지막으로 무엇을 적은 단계 — 「돌아가서 저장하기」가 가는 곳 */
-  const unsavedStep = useRef<typeof activeStep>("fix");
   const [draftVersion, setDraftVersion] = useState(0);
   /** 고치기 화면에서 그 줄 편집기를 열고 그리로 간다(휴대폰 카드·결과 카드 공용) */
   function openRowEditor(id: string) {
@@ -347,8 +343,6 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     row?.scrollIntoView({ block: "start", behavior: "smooth" });
     row?.focus({ preventScroll: true });
   }
-  // 묻는 사이에 화면이나 고른 것이 바뀌면 앞서 미뤄 둔 일은 버린다
-  useEffect(() => setLeaving(null), [activeStep, entry, newLabel, newType]);
   useEffect(() => {
     if (activeStep === "fix" && jumpRow.current) {
       const row = document.getElementById(`risk-edit-${jumpRow.current}`);
@@ -676,7 +670,6 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   }
 
   function resetCycle(id: string, keepUpload = false) {
-    setLeaving(null);
     setFocusRisk(null);
     setCreatedSummary("");
     setQuickJoined(false);
@@ -1601,12 +1594,15 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const scalesInUse = cycleScales.filter(scale => assessments.some(row => row.scaleId === scale.id));
   const saveError = message?.atSave && activeStep === "review" ? message.text : "";
 
-  const unsaved = Boolean(pendingSource && rangeChanged)
+  const unsaved = pendingSource
       || tbmDate !== materialStart.tbmDate || educationDate !== materialStart.educationDate || eduCourse !== materialStart.eduCourse
       || dirtyForms.some(name => !confirmed || name === "broadcast" || name === "education" || name === "tbm") || joinDirty || Object.values(eventDraft).some(Boolean)
       || (!confirmed && (dirtyRows.length > 0 || !!bulkDirty || recordDirty || confirmationDirty || reasonDirty
         || !!overrideReason || Object.values(actionDraft).some(Boolean) || JSON.stringify(decisionDraft) !== JSON.stringify(emptyDecision)));
-  const leaveWork = (go: () => void) => unsaved ? setLeaving((before) => ({ go, asked: (before?.asked ?? 0) + 1 })) : go();
+  /** 저장하지 않은 내용이 있으면 확인을 받고 넘어간다. 브라우저 확인창이라 답하기 전에는 화면이 바뀌지 않는다 */
+  const leaveWork = (go: () => void) => {
+    if (!unsaved || window.confirm("저장하지 않은 내용이 있어요. 넘어가면 사라져요.\n\n저장하지 않고 넘어갈까요?")) go();
+  };
   const startOwnUpload = () => confirmed ? leaveWork(openOwnUpload) : openOwnUpload();
   const pickUpload = (file: File | undefined) => {
     if (!file || busy) return;
@@ -1618,27 +1614,18 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
       || !!newLabel || newType !== DEFAULT_ASSESSMENT_TYPE || unsaved;
 
   return (
-    <div className={styles.wrap} data-testid="risk-ledger" onClickCapture={() => clock.current.click()}
-      onInputCapture={() => { if (activeStep !== "start") unsavedStep.current = activeStep; }}>
+    <div className={styles.wrap} data-testid="risk-ledger" onClickCapture={() => clock.current.click()}>
       <RiskSiteBar organizations={orgs} scope={scope} userId={userId}
         locked={siteLocked}
         onBusy={pending => setBusy(pending ? "workspaces" : "")}
         onSelect={site => select({ ...site, userId, memberName: memberName.current, canAnalyzePhotos })}
         onRename={updated => { setOrgs(updated); setSetupNotice(""); setMessage({ tone: "ok", text: "이름을 바꿨어요. 이미 받은 엑셀에는 전 이름이 그대로 있어요." }); }} />
-      {pendingSource && !busy && <button type="button" onClick={() => leaveWork(() => { resetCycle(""); setEntryChoice(null); })}>처음 화면으로</button>}
+      {pendingSource && !busy && <button type="button" onClick={() => { resetCycle(""); setEntryChoice(null); }}>처음 화면으로</button>}
       {firstTimeCycle && activeStep !== "start" && cycles.length > 1 && !pendingSource && <button type="button" className={styles.link} disabled={siteLocked}
         onClick={() => { resetCycle(""); setEntryChoice(null); requestAnimationFrame(() => cycleSelect.current?.focus()); }}>다른 평가표 열기</button>}
       {activeStep === "start" && setupNotice && <p role="status" style={{ overflowWrap: "anywhere" }}>{setupNotice}</p>}
       {message && !saveError ? <p ref={message.tone === "error" && firstTimeCycle ? showInView : undefined} style={{ scrollMarginBlock: 16 }}
         className={message.tone === "error" ? styles.error : styles.ok} role="status">{message.text}</p> : null}
-      {leaving && unsaved && <div key={leaving.asked} ref={showInView} role="group" aria-labelledby="ask-leave" aria-describedby="ask-leave-text" className={styles.notice} style={{ scrollMarginBlock: 16 }}>
-        <strong id="ask-leave">저장하지 않은 내용이 있어요</strong>
-        <p id="ask-leave-text" role="status">저장하지 않고 넘어가면 적던 내용이 사라져요.</p>
-        <div className={styles.bar}>
-          <button type="button" autoFocus aria-describedby="ask-leave-text" disabled={Boolean(busy)} onClick={() => { setLeaving(null); setActiveStep(unsavedStep.current); stepHeading.current?.focus(); }}>돌아가서 저장하기</button>
-          <button type="button" disabled={Boolean(busy)} onClick={() => { setLeaving(null); leaving.go(); }}>저장하지 않고 열기</button>
-        </div>
-      </div>}
       {busy ? <p className={styles.notice}>{activeStep === "finish" ? "처리하고 있어요…" : "처리 중입니다…"}</p> : null}
       <div className={pickingFirstTime ? undefined : styles.workflow}>
         {pickingFirstTime || firstTimeCycle

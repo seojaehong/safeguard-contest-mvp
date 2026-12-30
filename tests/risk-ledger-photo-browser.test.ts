@@ -133,9 +133,9 @@ it.skipIf(!port && !offline).each(["fresh", "scales unavailable"])("adds a strea
     await target.selectOption("added");
     expect(await target.inputValue()).toBe("added");
     await menu.getByRole("button", { name: /^시작하기 /u }).click();
-    await page.getByTestId("cycle-select").selectOption("confirmed");
     // 조치 대상을 골라 두고 저장하지 않았으므로 먼저 묻는다
-    await page.getByRole("button", { name: "저장하지 않고 열기", exact: true }).click();
+    page.once("dialog", dialog => dialog.accept());
+    await page.getByTestId("cycle-select").selectOption("confirmed");
     await menu.getByRole("button", { name: /^고치기 /u }).click();
     expect(await input.isDisabled()).toBe(true);
     expect(await panel.getByText("근거 확정").count()).toBe(0);
@@ -312,7 +312,9 @@ it.skipIf(!offline)("asks before opening another ledger or file when something i
     const select = page.getByTestId("cycle-select");
     const step = (name: RegExp) => page.getByRole("navigation", { name: "위험성평가 진행 단계" }).getByRole("button", { name }).click();
     const manager = page.getByLabel("평가 담당자", { exact: true });
-    const ask = page.getByRole("group", { name: "저장하지 않은 내용이 있어요" });
+    const asked: string[] = [];
+    let accept = false;
+    page.on("dialog", dialog => { asked.push(dialog.message()); return accept ? dialog.accept() : dialog.dismiss(); });
     await page.getByText("저장한 평가표 열기", { exact: true }).click();
 
     // 적던 것이 없으면 묻지 않는다
@@ -321,65 +323,43 @@ it.skipIf(!offline)("asks before opening another ledger or file when something i
     await step(/^시작하기 /u);
     await select.selectOption("draft");
     await expect.poll(() => opened.at(-1)).toBe("draft");
-    expect(await ask.count()).toBe(0);
+    expect(asked).toEqual([]);
 
-    // 적던 것이 있으면 먼저 묻고, 돌아가면 그대로 남아 있다
+    // 적던 것이 있으면 먼저 묻고, 취소하면 그대로 남아 있다
     await step(/^고치기 /u);
     await manager.fill("적던 이름");
+    await page.getByText("회차 설정", { exact: true }).click();
+    const label = page.getByLabel("새 회차 이름", { exact: true });
+    await label.fill("합성 새 회차");
+    await page.getByRole("button", { name: "회차 만들기", exact: true }).click();
+    await expect.poll(() => asked.length).toBe(1);
+    expect(asked[0]).toContain("저장하지 않은 내용이 있어요");
+    await label.fill("");
     await step(/^시작하기 /u);
     const before = opened.length;
     await select.selectOption("other");
-    await ask.waitFor();
+    await expect.poll(() => asked.length).toBe(2);
     expect(await select.inputValue()).toBe("draft");
-    expect(opened.length).toBe(before);
-    await ask.getByRole("button", { name: "돌아가서 저장하기", exact: true }).click();
-    await manager.waitFor({ state: "visible" });
-    expect(await manager.inputValue()).toBe("적던 이름");
-
-    // 다른 단계를 거쳐 가도 적던 화면으로 돌아간다
-    await step(/^점검 결과 /u);
-    await step(/^시작하기 /u);
-    await select.selectOption("other");
-    await ask.getByRole("button", { name: "돌아가서 저장하기", exact: true }).click();
-    await manager.waitFor({ state: "visible" });
-
-    // 새 회차를 만들거나 처음 만들기로 넘어갈 때도 묻는다
-    await page.getByText("회차 설정", { exact: true }).click();
-    await page.getByLabel("새 회차 이름", { exact: true }).fill("합성 새 회차");
-    await page.getByRole("button", { name: "회차 만들기", exact: true }).click();
-    await ask.waitFor();
-    expect(posts).toEqual([]);
-    await ask.getByRole("button", { name: "돌아가서 저장하기", exact: true }).click();
-    expect(await ask.count()).toBe(0);
-    expect(await manager.inputValue()).toBe("적던 이름");
-    await page.getByLabel("새 회차 이름", { exact: true }).fill("");
-    await step(/^시작하기 /u);
     await page.getByRole("button", { name: /^처음 만들어요/u }).click();
-    await ask.waitFor();
-
-    // 묻는 동안 다른 것을 고르면 앞서 고른 것은 버린다
-    await page.getByRole("button", { name: /^쓰던 서식이 있어요/u }).click();
-    await expect.poll(() => ask.count()).toBe(0);
-    await step(/^고치기 /u);
-
-    // 새 파일을 올릴 때도 묻는다
-    await step(/^시작하기 /u);
-    expect(await ask.count()).toBe(0);
+    await expect.poll(() => asked.length).toBe(3);
     await page.getByRole("button", { name: /^쓰던 서식이 있어요/u }).click();
     const file = { name: "합성.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from("PK") };
     await page.getByTestId("start-upload").setInputFiles(file);
-    await ask.waitFor();
+    await expect.poll(() => asked.length).toBe(4);
     expect(posts).toEqual([]);
-    await ask.getByRole("button", { name: "저장하지 않고 열기", exact: true }).click();
-    await expect.poll(() => posts.length).toBeGreaterThan(0);
+    expect(opened.length).toBe(before);
+    await step(/^고치기 /u);
+    expect(await manager.inputValue()).toBe("적던 이름");
 
-    // 저장하지 않고 열기를 고르면 다른 평가표가 열린다
+    // 넘어가겠다고 하면 그대로 진행한다
+    accept = true;
+    await step(/^시작하기 /u);
+    await page.getByTestId("start-upload").setInputFiles(file);
+    await expect.poll(() => posts.length).toBeGreaterThan(0);
     await select.selectOption("other");
-    await ask.getByRole("button", { name: "저장하지 않고 열기", exact: true }).click();
     await expect.poll(() => opened.at(-1)).toBe("other");
     await step(/^고치기 /u);
     expect(await manager.inputValue()).toBe("");
-    expect(await ask.count()).toBe(0);
   } finally {
     await browser.close();
   }
