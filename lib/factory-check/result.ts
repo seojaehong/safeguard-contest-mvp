@@ -4,16 +4,19 @@ import { FACTORY_CHECK_AREAS, FACTORY_CHECK_DATES, type FactoryCheckItem } from 
 export type Answer = "yes" | "no" | "unsure" | "skip";
 export type FactoryCheckState = { areas: string[]; answers: Record<string, Answer>; /** 마지막으로 답을 고친 한국 날짜 */ answeredOn?: string };
 
+/** 한 화면에 묶어 묻는 문항. 6+1 의 위험이나 한파 수칙 하나 */
+export type CheckArea = { id: string; label: string; pick: string; note?: string; items: FactoryCheckItem[] };
+
 export const EMPTY_STATE: FactoryCheckState = { areas: [], answers: {} };
 
 const ANSWERS: readonly unknown[] = ["yes", "no", "unsure", "skip"];
 
-export function visibleItems(state: FactoryCheckState): FactoryCheckItem[] {
-  return FACTORY_CHECK_AREAS.filter((area) => state.areas.includes(area.id)).flatMap((area) => area.items);
+export function visibleItems(state: FactoryCheckState, areas: readonly CheckArea[] = FACTORY_CHECK_AREAS): FactoryCheckItem[] {
+  return areas.filter((area) => state.areas.includes(area.id)).flatMap((area) => area.items);
 }
 
-export function summarize(state: FactoryCheckState) {
-  const visible = visibleItems(state);
+export function summarize(state: FactoryCheckState, areas: readonly CheckArea[] = FACTORY_CHECK_AREAS) {
+  const visible = visibleItems(state, areas);
   const items = visible.filter((item) => state.answers[item.id] !== "skip");
   const withAnswer = (answer: Answer | undefined) => items.filter((item) => state.answers[item.id] === answer);
   const unanswered = withAnswer(undefined);
@@ -30,7 +33,7 @@ export function summarize(state: FactoryCheckState) {
 }
 
 /** 브라우저에 남은 답을 읽는다. 깨졌거나 모르는 값은 버리고 절대 던지지 않는다. */
-export function parseState(raw: string | null): FactoryCheckState {
+export function parseState(raw: string | null, known: readonly CheckArea[] = FACTORY_CHECK_AREAS): FactoryCheckState {
   let saved: { areas?: unknown; answers?: unknown; answeredOn?: unknown } | null = null;
   try {
     saved = JSON.parse(raw ?? "null");
@@ -39,14 +42,16 @@ export function parseState(raw: string | null): FactoryCheckState {
   }
   const areas = Array.isArray(saved?.areas) ? saved.areas : [];
   const answers = (saved?.answers && typeof saved.answers === "object" ? saved.answers : {}) as Record<string, unknown>;
+  const kept = Object.fromEntries(
+    known.flatMap((area) => area.items)
+      .filter((item) => ANSWERS.includes(answers[item.id]) && (answers[item.id] !== "skip" || item.skip))
+      .map((item) => [item.id, answers[item.id] as Answer]),
+  );
+  const answeredOn = saved?.answeredOn;
   return {
-    areas: FACTORY_CHECK_AREAS.map((area) => area.id).filter((id) => areas.includes(id)),
-    answers: Object.fromEntries(
-      FACTORY_CHECK_AREAS.flatMap((area) => area.items)
-        .filter((item) => ANSWERS.includes(answers[item.id]) && (answers[item.id] !== "skip" || item.skip))
-        .map((item) => [item.id, answers[item.id] as Answer]),
-    ),
-    ...(typeof saved?.answeredOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(saved.answeredOn) ? { answeredOn: saved.answeredOn } : {}),
+    areas: known.map((area) => area.id).filter((id) => areas.includes(id)),
+    answers: kept,
+    ...(typeof answeredOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(answeredOn) ? { answeredOn } : {}),
   };
 }
 

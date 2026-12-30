@@ -286,7 +286,13 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     ? (Number(joinStart.participantCount) || 0) !== (Number(value) || 0) : joinStart[key as keyof typeof partDraft] !== value);
   const [reasonDirty, setReasonDirty] = useState(false);
   const [recordDraft, setRecordDraft] = useState({ conductedFrom: "", conductedTo: "", personInCharge: "" });
-  const [recordStart, setRecordStart] = useState(recordDraft);
+  const [recordStart, showRecordStart] = useState(recordDraft);
+  // 응답을 기다린 뒤에도 지금의 저장된 값과 견주려고 함께 둔다
+  const recordBase = useRef(recordStart);
+  const setRecordStart = (record: typeof recordStart) => {
+    recordBase.current = record;
+    showRecordStart(record);
+  };
   // 저장 전 허용 여부 입력(행 id 별) — 휴대폰 카드와 표가 같은 값을 보게 화면이 들고 있는다
   const [acceptanceDrafts, setAcceptanceDrafts] = useState<Record<string, AcceptanceDraft | undefined>>({});
   const recordDirty = recordDraft.personInCharge !== recordStart.personInCharge ||
@@ -521,7 +527,13 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
       ? all.map(item => item.id === data.cycle.id ? { ...item, ...data.cycle } : item) : [...all, data.cycle]);
     if (!firstTimeCycle || cycleId !== id) {
       const record = { conductedFrom: data.cycle.conducted_from ?? "", conductedTo: data.cycle.conducted_to ?? "", personInCharge: data.cycle.person_in_charge ?? "" };
-      setRecordDraft(record);
+      // 확정 전이면 저장하지 않은 칸은 다시 읽은 값으로 덮지 않는다
+      const base = recordBase.current;
+      setRecordDraft(now => data.cycle.status === "confirmed" ? record : {
+        conductedFrom: now.conductedFrom === base.conductedFrom ? record.conductedFrom : now.conductedFrom,
+        conductedTo: now.conductedTo === base.conductedTo ? record.conductedTo : now.conductedTo,
+        personInCharge: now.personInCharge === base.personInCharge ? record.personInCharge : now.personInCharge
+      });
       setRecordStart(record);
     }
     return data;
@@ -549,7 +561,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
       const changed = await persistRecord();
       setMessage({ tone: "ok", text: firstTimeCycle ? changed ? "평가한 날과 사람을 저장했어요." : "평가 기록에 바뀐 값이 없어요." : "실시 시기·담당자를 저장했습니다." });
       await refreshLifecycle();
-    });
+    }, recordDraft);
   }
 
   // 허용 여부는 사람이 행마다 정한다(척도 값·회의 결정에서 추론하지 않는다 — FR-06)
@@ -708,7 +720,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
       setDownload(null);
       if (!process) sendUsage(scope, "photo_suggest_add", { cycleId, rowCount: 1 });
       return true;
-    });
+    }, [hazard, process]);
     if (saved) await run("refresh", () => refreshLifecycle());
     return saved === true;
   }
@@ -817,7 +829,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
         checkedOn: verified && now.checkedOn === sent.checkedOn ? "" : now.checkedOn
       }));
       await refreshLifecycle();
-    });
+    }, [item.id, toStatus]);
   }
 
   const hasParticipation = quickJoined || participation.some(item => item.participant_count > 0);
@@ -1083,6 +1095,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   async function confirmCycle() {
     if (!scope || !cycleId || !quality) return;
     await run("confirm", async () => {
+      // 적어 두고 저장하지 않은 실시 시기·담당자를 먼저 저장한다(확정 뒤에는 고칠 수 없다)
+      await persistRecord();
       const data = await call<{ cycle: Cycle; issued: number }>("POST", "confirm", { ...scope, cycleId, measuresCompletedOn: completedOn, confirmedByName: confirmName, overrideReason: quality.summary.required && quality.policy === "reason" && showReason ? overrideReason.trim() || undefined : undefined });
       setDownload(null);
       setCycles((all) => all.map((c) => (c.id === cycleId ? { ...c, status: data.cycle.status } : c)));
@@ -1177,13 +1191,15 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
           const { cycles } = await call<{ cycles: Cycle[] }>("GET", "cycles", undefined, scope);
           const current = cycles.find(item => item.id === cycleId);
           if (!current) throw new Error("평가표를 다시 열어 주세요.");
+          const latest = { conductedFrom: current.conducted_from ?? "", conductedTo: current.conducted_to ?? "", personInCharge: current.person_in_charge ?? "" };
           if (current.status === "confirmed") {
             setCycles(cycles);
+            setRecordDraft(latest);
+            setRecordStart(latest);
             setDownload(null);
             setMessage({ tone: "ok", text: "이미 확정된 평가표예요." });
             return;
           }
-          const latest = { conductedFrom: current.conducted_from ?? "", conductedTo: current.conducted_to ?? "", personInCharge: current.person_in_charge ?? "" };
           const keys = ["conductedFrom", "conductedTo", "personInCharge"] as const;
           if (keys.some(key => latest[key] !== recordStart[key])) {
             const draft = { ...latest };

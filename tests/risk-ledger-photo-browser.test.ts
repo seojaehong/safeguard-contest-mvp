@@ -1,3 +1,4 @@
+import { BUILTIN_SPECS, viewOf } from "@/lib/risk-v0/scale-spec";
 import path from "node:path";
 import { chromium } from "playwright";
 import { expect, it } from "vitest";
@@ -147,19 +148,21 @@ it.skipIf(!offline)("tells the user when an edit was not saved and keeps text ty
   try {
     const page = await browser.newPage();
     const cycle = { id: "draft", status: "draft", cycle_label: "합성", assessment_type: "regular" };
+    const scale = viewOf(Object.values(BUILTIN_SPECS)[0]);
     const rows = ["A", "B", "C"].map((id, i) => ({
       id, fields: { hazard: id }, scale: {}, anchorRow: i + 4, scaleId: null, acceptable: "unknown"
     }));
     const data: Record<string, unknown> = {
       context: { organizations: [{ id: "org", name: "조직", sites: [{ id: "site", name: "현장" }] }] },
       cycles: { cycles: [cycle] }, assessments: { cycle, assessments: rows, bindings: [], scales: [] },
-      scales: { builtins: [], registered: [] }, actions: { actions: [] }, decisions: { decisions: [] },
+      scales: { builtins: [scale], registered: [] }, actions: { actions: [] }, decisions: { decisions: [] },
       records: { participation: [], sharing: [], tbmCards: [] },
       quality: { policy: "reason", summary: { required: 0, warning: 0 }, findings: [] }
     };
     const writes: string[] = [];
     let release!: () => void;
     let pending = new Promise<void>(resolve => { release = resolve; });
+    const recordPatches: Record<string, string>[] = [];
     await page.route("**/*", async route => {
       const url = new URL(route.request().url());
       if (url.pathname === "/") return route.fulfill({ contentType: "text/html", body: html });
@@ -167,11 +170,17 @@ it.skipIf(!offline)("tells the user when an edit was not saved and keeps text ty
       const key = url.pathname.split("/").at(-1) ?? "";
       if (route.request().method() === "PATCH") {
         writes.push(key);
+        if (key === "draft") recordPatches.push(route.request().postDataJSON());
         await pending;
         return route.fulfill({ json: key === "draft"
-          ? { cycle: { ...cycle, person_in_charge: "합성 담당" } }
+          ? { cycle: { ...cycle, person_in_charge: "합성 담당", conducted_from: recordPatches.at(-1)?.conductedFrom ?? null } }
           : { assessment: { id: key, acceptable: "acceptable" } } });
       }
+      if (route.request().method() === "POST" && key === "confirm") {
+        writes.push("confirm");
+        return route.fulfill({ json: { cycle: { ...cycle, status: "confirmed" }, issued: 0 } });
+      }
+      if (key === "cycle-scale") return route.fulfill({ json: { scale: { name: "합성 척도" }, updated: 3 } });
       return route.fulfill({ json: data[key] ?? {} });
     });
     await page.addInitScript(() => localStorage.setItem("sb-127-auth-token", JSON.stringify({
@@ -210,6 +219,20 @@ it.skipIf(!offline)("tells the user when an edit was not saved and keeps text ty
     await expect.poll(() => ledger.innerText()).toContain("실시 시기·담당자를 저장했습니다.");
     expect(await page.getByLabel("실시 시작일", { exact: true }).inputValue()).toBe("2026-12-30");
     expect(await page.getByLabel("평가 담당자", { exact: true }).inputValue()).toBe("합성 담당");
+
+    // 같은 회차를 다시 읽어도 저장하지 않은 날짜는 남는다
+    await page.locator("#risk-step-fix").getByLabel("척도 바꾸기(이 회차 모든 행)").first().selectOption(`builtin:${scale.key}`);
+    await page.getByRole("button", { name: "이 회차 모든 행에 척도 적용", exact: true }).click();
+    await expect.poll(() => ledger.innerText()).toContain("합성 척도");
+    await expect.poll(() => page.getByLabel("실시 시작일", { exact: true }).inputValue()).toBe("2026-12-30");
+
+    // 저장하지 않은 날짜는 확정하기 전에 먼저 저장한다
+    await page.getByRole("button", { name: "확정·내려받기로", exact: true }).click();
+    await page.locator("summary", { hasText: "평가 확정" }).click();
+    await page.getByLabel("확정한 사람", { exact: true }).fill("합성 담당");
+    await page.getByRole("button", { name: "평가 확정하기", exact: true }).click();
+    await expect.poll(() => writes.slice(-2)).toEqual(["draft", "confirm"]);
+    expect(recordPatches.at(-1)).toMatchObject({ conductedFrom: "2026-12-30" });
   } finally {
     await browser.close();
   }

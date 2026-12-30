@@ -254,7 +254,7 @@ export default async function HomePage({ searchParams }: HomeProps) {
           <div className="landing-container hero-grid">
             <div className="hero-copy">
               <p className="hero-tag">산업안전 · 위험성평가</p>
-              <h1 id="home-title" className="hero-title">{enabled ? "쓰던 평가표 그대로, 확인할 칸부터 짚어 드립니다" : "작업 내용을 적고 안전 문서를 만드세요"}</h1>
+              <h1 id="home-title" className="hero-title">{enabled ? "쓰던 평가표 그대로, 확인할\u00a0칸부터 짚어\u00a0드립니다" : "작업 내용을 적고 안전 문서를 만드세요"}</h1>
               <p className="hero-desc">{enabled ? guestAccessText() : "작업 설명을 입력해 안전 문서 작성을 시작합니다."}</p>
               {startLink}
             </div>
@@ -264,7 +264,7 @@ export default async function HomePage({ searchParams }: HomeProps) {
 
         <section className="legal-note" aria-label="위험성평가 제도 안내">
           <div className="landing-container">
-            <p>위험성평가는 이미 산업안전보건법 제36조에 따른 사업주의 의무입니다. 과태료는 상시근로자 50명 이상(건설업 공사금액 50억 원 이상) 2027년 1월 1일, 50명 미만 2028년 1월 1일부터 적용됩니다. <span>— 출처: 고용노동부 「2027 제도 개편을 반영한 위험성평가 안내서」(2026.12.) 7쪽</span></p>
+            <p>위험성평가는 이미 산업안전보건법 제36조에 따른 사업주의 의무입니다. 과태료는 상시근로자 50명 이상(건설업 공사금액 <span className="keep-dot">50억 원</span> 이상) <span className="keep-dot">2027년 1월 1일</span>, 50명 미만 <span className="keep-dot">2028년 1월 1일</span>부터 적용됩니다. <span className="legal-source">— 출처: 고용노동부 「2027 제도 개편을 반영한 위험성평가 안내서」(2026.12.) 7쪽</span></p>
           </div>
         </section>
 

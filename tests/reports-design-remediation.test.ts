@@ -1395,7 +1395,8 @@ describe("Reports Wave 1 browser design contract", () => {
           "dimension clipping used a selector allowlist"
         );
         requireReflow(
-          zoomMetrics.dimensionOverflowObservations.length === (scenario.label === "mobile" ? 6 : 7),
+          // 글꼴의 글자 상자가 줄높이를 넘는 곳 수. 프리텐다드로 바꾸며 6·7곳에서 0·1곳으로 줄었다. 늘어나면 막는다.
+          zoomMetrics.dimensionOverflowObservations.length <= (scenario.label === "mobile" ? 0 : 1),
           `dimension overflow observations=${zoomMetrics.dimensionOverflowObservations.length}`
         );
         requireReflow(

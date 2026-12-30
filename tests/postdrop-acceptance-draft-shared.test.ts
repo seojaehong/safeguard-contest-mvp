@@ -8,7 +8,7 @@ import { AcceptanceInput } from "@/components/RiskScaleInputs";
 // 평가표의 허용 여부 입력은 휴대폰 카드와 표에 각각 하나씩 그려지고 화면 폭(640px)으로 하나만 보인다.
 // 미저장 값을 입력마다 따로 들고 있으면 휴대폰을 돌리는 순간 보이는 쪽이 바뀌어 고르던 값이 사라진다.
 const base = { label: "합성 행 허용 여부", value: "unknown" as const, condition: "", readOnly: false, disabled: false, onSave: () => {} };
-const typing = { editing: true, condition: "작업 전 환기 확인" };
+const typing = { editing: true, condition: "작업 전 환기 확인", from: "" };
 
 describe("허용 여부 입력 — 미저장 값을 같은 행의 두 입력이 나눠 쓴다", () => {
   it("저장 전 「조건부 허용」과 적던 조건이 카드·표 양쪽에 그대로 보인다", () => {
@@ -31,6 +31,13 @@ describe("허용 여부 입력 — 미저장 값을 같은 행의 두 입력이 
     const saved = renderToStaticMarkup(createElement(AcceptanceInput, { ...base, value: "conditional", condition: "보호구 착용", onDraft: () => {} }));
     expect(saved).toContain('<option value="conditional" selected="">조건부 허용</option>');
     expect(saved).toContain('value="보호구 착용"');
+  });
+
+  it("끝에 빈칸만 붙인 글은 새로 읽은 조건을 가리지 않고, 실제로 고친 글은 남긴다", () => {
+    const show = (condition: string) => renderToStaticMarkup(createElement(AcceptanceInput, { ...base, value: "conditional", condition: "새 조건",
+      draft: { editing: true, condition, from: "옛 조건" }, onDraft: () => {} }));
+    expect(show("옛 조건 ")).toContain('value="새 조건"');
+    expect(show("고친 조건")).toContain('value="고친 조건"');
   });
 
   it("부모가 맡지 않으면(onDraft 없음) 종전처럼 스스로 들고 있는 값으로 그린다", () => {
