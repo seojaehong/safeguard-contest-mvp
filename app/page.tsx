@@ -11,9 +11,9 @@ import { riskLedgerEnabled } from "@/lib/risk-v0/ledger-enabled";
 
 export const dynamic = "force-dynamic";
 
-const TITLE = "위험성평가표 점검·작성 — 쓰던 서식 그대로 | SafeClaw";
+const TITLE = "위험성평가표 양식 점검·작성 — 쓰던 엑셀 그대로 | SafeClaw";
 const DESCRIPTION =
-  "견본은 로그인 없이 볼 수 있습니다. 로그인 후에는 쓰던 위험성평가표를 점검하고 같은 엑셀 서식으로 내려받을 수 있습니다.";
+  "쓰던 위험성평가표 엑셀 양식을 로그인 후 점검하고 같은 서식으로 내려받을 수 있습니다. 견본은 로그인 없이 볼 수 있습니다.";
 
 const WEBSITE_JSON_LD = {
   "@context": "https://schema.org",
