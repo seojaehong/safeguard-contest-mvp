@@ -1,8 +1,8 @@
 export const frontendTypography = {
   fonts: {
-    product: '"IBM Plex Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif',
+    product: '"Pretendard Variable", "Pretendard Fallback", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif',
     // 고정폭 라벨 폐기(DESIGN.md) — hud 역할도 제품 글꼴을 쓴다.
-    hud: '"IBM Plex Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif',
+    hud: '"Pretendard Variable", "Pretendard Fallback", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif',
     multilingual:
       '"Noto Sans", "Noto Sans KR", "Noto Sans Thai", "Noto Sans Khmer", "Noto Sans Myanmar", "Noto Sans Devanagari", "Malgun Gothic", sans-serif',
     document: '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif',

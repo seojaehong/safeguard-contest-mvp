@@ -119,7 +119,8 @@ export function FactoryCheck() {
   if (step === "pick" || areas.length === 0 || (typeof step === "number" && !area)) {
     return (
       <section className={styles.wrap}>
-        {today ? <p className={styles.notice}>{periodNotice(today)}</p> : null}
+        {/* 날짜를 알기 전에도 자리를 잡아 두어 목록이 아래로 밀리지 않게 한다 */}
+        <p className={styles.notice} style={today ? undefined : { visibility: "hidden" }}>{periodNotice(today)}</p>
         {state.answeredOn && today && state.answeredOn < today ? (
           <p className={styles.text}>{state.answeredOn}에 답한 내용이 남아 있어요. 그대로 이어서 고치거나 지우고 새로 시작하세요.</p>
         ) : null}
