@@ -144,6 +144,6 @@ describe("원장 화면 연결", () => {
 
   it("행·회차 값 수정 네 가지만 줄을 세우고, 나머지 쓰기는 종전대로 한 번만 실행한다", () => {
     expect(source).toMatch(/const EDIT_SAVES = new Set\(\["record", "acceptable", "risk", "criteria"\]\);/u);
-    expect(source).toMatch(/const ONCE_SAVES = new Set\(\["setup", "cycle-scale", "decision", "action", "action-event", "create", "upload", "save", "confirm"\]\);/u);
+    expect(source).toMatch(/const ONCE_SAVES = new Set\(\["add-risk", "setup", "cycle-scale", "decision", "action", "action-event", "create", "upload", "save", "confirm"\]\);/u);
   });
 });

@@ -13,7 +13,7 @@ function candidate(id: string, accepted = true): HazardPhotoGenerationCandidate 
       authority: "safeclaw-db-mcp",
       status: accepted ? "confirmed" : "insufficient",
       evidence: [{ sourceId: `src-${id}`, sourceType: "safeclaw-db", title: "합성 자료", excerpt: "합성 발췌" }],
-      confirmedControls: ["합성 대책"],
+      confirmedControls: [{ text: "합성 대책" }],
       confirmedAt: "2026-12-23T00:00:00.000Z",
     },
     userDecision: { status: "pending", allowed: ["accepted", "rejected"] },
