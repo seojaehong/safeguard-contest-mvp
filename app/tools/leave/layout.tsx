@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { LeaveMoved } from "@/components/leave/LeaveMoved";
 import { LeaveNav } from "@/components/leave/LeaveNav";
 import { WorkspaceBar } from "@/components/leave/WorkspaceBar";
 
@@ -17,6 +18,7 @@ export default function LeaveLayout({ children }: { children: ReactNode }) {
   return (
     <div className="lv-shell">
       <LeaveNav />
+      <LeaveMoved />
       <WorkspaceBar />
       {children}
     </div>
