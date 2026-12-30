@@ -16,7 +16,7 @@ const config: CheckConfig = {
   picked: "점검 범위",
   notPicked: "확인하지 않은 수칙",
   nothingApplies: "우리 회사에 해당하는 문항이 없어요",
-  lawNote: "산업안전보건법 제39조는 추위로 생기는 병을 막을 의무를 정해요. 쉬는 시간이나 작업시간처럼 자세한 할 일은 노동부가 권하거나 SafeClaw가 제안하는 것이에요.",
+  lawNote: "산업안전보건법 제39조는 추위로 생기는 병을 막을 의무를 정해요. 냉동고 안처럼 추운 곳에서 일하면 알맞게 쉬게 하는 것도 지금 있는 의무예요(산업안전보건기준에 관한 규칙 제566조). 한파특보 때 몇 시를 피하고 얼마나 쉴지는 노동부가 권하거나 SafeClaw가 제안하는 것이에요.",
   source: (
     <>
       <a href={COLD_CHECK_SOURCE_URL} target="_blank" rel="noreferrer">노동부 자료</a>를 바탕으로 SafeClaw가 다시 쓴 자체 점검이며 점검을 마쳐도 감독 대상에서 빠지는 것은 아니에요. 노동부 자료는 2026년 11월 13일에 나왔고, 감독 일정은 <a href={FACTORY_CHECK_SOURCE_URL} target="_blank" rel="noreferrer">12월 28일 발표</a>를 따랐어요.

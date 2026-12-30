@@ -150,7 +150,7 @@
   padding: 3px 9px;
   border: 1px solid currentColor;
   border-radius: var(--radius-sm);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
   line-height: 1.5;
@@ -197,7 +197,7 @@
 .lv-fold__summary::before {
   content: "▸";
   color: var(--accent);
-  font-size: 13px;
+  font-size: 14px;
   transition: transform 0.15s ease;
 }
 
@@ -327,7 +327,7 @@
   .lv-table tbody td::before {
     content: attr(data-label);
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
     flex: 0 0 auto;
   }
   .lv-table .num { text-align: right; }
@@ -387,7 +387,7 @@
 }
 .lv-how__item p { margin: 0; font-size: 15px; line-height: 1.66; color: var(--muted); }
 .lv-how__item strong { color: var(--ink); }
-.lv-how__item a { color: var(--sign-blue); text-decoration: underline; text-underline-offset: 3px; display: inline-block; padding: 4px 0; }
+.lv-how__item a { color: var(--sign-blue); text-decoration: underline; text-underline-offset: 3px; display: inline-block; padding: 11px 0; }
 
 @media (max-width: 680px) {
   .lv-nav { padding: 4px 14px; gap: 0 16px; }
@@ -597,6 +597,9 @@
   font-size: 14px; color: var(--muted);
 }
 .lv-ws__remember { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+.lv-ws__foot .lv-linklike, .lv-ws__remember { min-height: var(--control-height, 44px); }
+.lv-ws__foot { column-gap: 16px; }
 .lv-ws__state { flex: 1 1 240px; }
 .lv-ws__note { margin: 9px 0 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
 
@@ -631,8 +634,14 @@
   .lv-ws__add input { font-size: 16px; }
 }
 
-/* 2026-12-30 디자인 검수 — 글자는 사이트와 같은 단계만 쓴다: 배지 13 · 안내 14 · 본문 15 · 소개 16 · 소제목 18~20 · 제목 30~40.
+/* 2026-12-30 디자인 검수 — 글자는 사이트와 같은 단계만 쓴다: 배지·안내 14 · 본문 15 · 소개 16 · 소제목 18~20 · 제목 30~40.
    소수점 크기와 650·800 굵기는 쓰지 않는다. 본문 끝에 한 낱말만 남지 않게 한다. */
 .lv-page p, .lv-page li, .lv-ws p { text-wrap: pretty; }
 .lv-input__note + .lv-input__area { margin-top: 10px; }
 .lv-keep { white-space: nowrap; }
+@media (max-width: 480px) {
+  .lv-clause__opts { display: grid; grid-template-columns: 1fr 1fr; }
+  .lv-clause__opts label:first-child { grid-column: 1 / -1; }
+}
+.lv-input__note:has(+ .lv-table-wrap), .lv-input__note:has(+ div > .lv-table) { margin-bottom: 8px; }
+.lv-roster__note + .lv-input__btn { margin: 8px 0; }

@@ -65,7 +65,7 @@ it("공개 문구는 로그인 조건과 시행일을 명시하고 이월을 약
     expect(text).toContain("내 엑셀 점검·저장·내려받기는 로그인 후");
     expect(text.replace("서재홍 노무사가 2012년부터", "")).not.toContain("노무사");
     expect(text).not.toMatch(/빠진|다음\s*회차|적중률|확률/);
-    for (const sentence of text.match(/과태료[^.<]*/g) ?? []) expect(sentence).toMatch(/50명 이상.*2027년 1월 1일.*50명 미만.*2028년 1월 1일/);
+    for (const sentence of text.replace(/<\/?span[^>]*>/g, "").match(/과태료[^.<]*/g) ?? []) expect(sentence).toMatch(/50명 이상.*2027년 1월 1일.*50명 미만.*2028년 1월 1일/);
   }
 });
 

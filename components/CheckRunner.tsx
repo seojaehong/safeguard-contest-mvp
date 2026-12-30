@@ -143,7 +143,7 @@ export function CheckRunner({ config }: { config: CheckConfig }) {
     return (
       <section className={styles.wrap}>
         {/* 날짜를 알기 전에도 자리를 잡아 두어 목록이 아래로 밀리지 않게 한다 */}
-        <p className={styles.notice} style={today ? undefined : { visibility: "hidden" }}>{config.notice(today)}</p>
+        <p className={styles.notice} style={today ? undefined : { visibility: "hidden" }}>{keepDates(config.notice(today))}</p>
         {state.answeredOn && today && state.answeredOn < today && Object.keys(state.answers).length > 0 ? (
           <p className={styles.text}>{state.answeredOn}에 답한 내용이 남아 있어요. 그대로 이어서 고치거나 지우고 새로 시작하세요.</p>
         ) : null}
@@ -253,8 +253,9 @@ export function CheckRunner({ config }: { config: CheckConfig }) {
       <h2 ref={heading} tabIndex={-1} className={styles.title}>{headline}</h2>
       <p className={styles.text}>
         {result.total}개 중 {result.answered}개에 답했고, {result.yes}개는 괜찮다고 했어요.
+        {result.unsure.length + result.unanswered.length > 0 ? <strong> 모르는 것 {result.unsure.length}개와 답하지 않은 것 {result.unanswered.length}개도 확인하세요.</strong> : null}
         {result.skipped > 0 ? ` 해당하지 않는 ${result.skipped}개는 뺐어요.` : ""}
-        {state.answeredOn ? <> 마지막으로 답을 고친 날은 <time className={styles.date}>{state.answeredOn}</time>이에요.</> : null}
+        {state.answeredOn && result.answered > 0 ? <> 마지막으로 답을 고친 날은 <time className={styles.date}>{state.answeredOn}</time>이에요.</> : null}
       </p>
       <p className={styles.text}>
         {config.picked}: {areas.map((item) => item.label).join(", ")}
@@ -296,6 +297,11 @@ export function CheckRunner({ config }: { config: CheckConfig }) {
       <p className={styles.source}>{config.source}</p>
     </section>
   );
+}
+
+/** 「2월 1일」이 줄 끝에서 갈라지지 않게 붙인다 */
+function keepDates(text: string) {
+  return text.replace(/(\d월) (\d)/g, "$1\u00a0$2");
 }
 
 function Remaining({ title, showHow, items }: { title: string; showHow?: boolean; items: FactoryCheckItem[] }) {

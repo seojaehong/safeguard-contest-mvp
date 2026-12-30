@@ -25799,7 +25799,7 @@ button.safeclaw-home-submit:hover {
 }
 .public-home .legal-note p { max-width: 760px; text-wrap: pretty; }
 .public-home .legal-note .legal-source { display: block; margin-top: 4px; color: var(--ink-3); }
-.public-home .footer-meta a { display: inline-block; padding: 5px 0; color: var(--sign-blue); text-decoration: underline; white-space: nowrap; }
+.public-home .footer-meta a { display: inline-block; padding: 4px 0; color: var(--sign-blue); text-decoration: underline; white-space: nowrap; }
 .public-home .landing-section { padding: 80px 0; }
 .public-home .landing-section + .landing-section { border-top: 1px solid var(--rule-soft); }
 .public-home .section-heading { margin-bottom: 24px; color: var(--ink); text-wrap: balance; }

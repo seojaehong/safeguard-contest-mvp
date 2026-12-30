@@ -124,26 +124,28 @@ ck("사업장 목록·역할에는 사람 정보가 없다", () => {
   assert.ok(!metaBlobs.includes("홍길동"), "목록·역할에 이름이 섞였다");
 });
 
-ck("화면을 여는 것만으로 기억해 둔 명부를 지우지 않는다", () => {
-  const base = { text: "", savedText: "", previousId: null, currentId: "a", readable: false };
-  assert.equal(W.rosterAction(base), "keep", "처음 열었을 때");
-  assert.equal(W.rosterAction({ ...base, previousId: "a" }), "keep", "다시 그릴 때");
-  assert.equal(W.rosterAction({ ...base, text: "홍", previousId: "a" }), "keep", "아직 읽을 수 없는 글자");
+ck("저장이 막혀도 기억하기를 바꾸다 명부를 잃지 않는다", () => {
+  const ws = W.createWorkspace("가나상사", "client")!;
+  W.setMembers(ws, MEMBERS(2));
+  const real = window.localStorage.setItem;
+  window.localStorage.setItem = () => { throw new Error("QuotaExceededError"); };
+  try { assert.equal(W.setRemember(ws.id, true), false); } finally { window.localStorage.setItem = real; }
+  assert.equal(W.getActiveWorkspace()?.remember, false);
+  assert.equal(W.getMembers(W.getActiveWorkspace()).length, 2, "원본을 잃었다");
 });
 
-ck("사용자가 넣거나 지운 것만 명부에 옮긴다", () => {
-  const text = "홍길동\t2019-03-02";
-  const base = { text, savedText: "", previousId: "a", currentId: "a", readable: true };
-  assert.equal(W.rosterAction(base), "write", "붙여넣었을 때");
-  assert.equal(W.rosterAction({ ...base, savedText: text }), "keep", "이미 옮긴 내용");
-  assert.equal(W.rosterAction({ ...base, text: "", savedText: text, readable: false }), "write", "지웠을 때");
-  assert.equal(W.rosterAction({ ...base, previousId: null }), "write", "붙여넣은 뒤 사업장을 만들었을 때");
-  assert.equal(W.rosterAction({ ...base, currentId: null }), "keep", "사업장이 없을 때");
+ck("다른 탭에서 기억하기를 끈 뒤 옛 사업장 값으로 담아도 브라우저에 남지 않는다", () => {
+  const old = W.createWorkspace("가나상사", "client", true)!;
+  W.setRemember(old.id, false);
+  W.setMembers(old, MEMBERS(2));
+  assert.equal([...localData.keys()].filter((k) => k.includes("members")).length, 0);
 });
 
-ck("사업장을 바꾸면 앞 사업장 사람이 새 명부를 덮지 않는다", () => {
-  const text = "홍길동\t2019-03-02";
-  assert.equal(W.rosterAction({ text, savedText: text, previousId: "a", currentId: "b", readable: true }), "clear");
+ck("지운 사업장에는 담지 않는다", () => {
+  const ws = W.createWorkspace("가나상사", "client", true)!;
+  W.deleteWorkspace(ws.id);
+  assert.equal(W.setMembers(ws, MEMBERS(2)), null);
+  assert.equal([...localData.keys(), ...sessionData.keys()].filter((k) => k.includes("members")).length, 0);
 });
 
 // ── 명부 규칙 (leave-roster 에서 옮겨 온 것) ────────────────

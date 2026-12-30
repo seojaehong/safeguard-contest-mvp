@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 
 import { settleOnTermination } from "@/lib/leave-ledger";
 import { downloadXlsx } from "@/lib/leave-xlsx";
 import { todayLocal } from "@/lib/leave-today";
 import { trackLeave } from "@/lib/leave-analytics";
 import {
-  WORKSPACES_CHANGED,
+  onWorkspacesChanged,
   getActiveWorkspace,
   getMembers,
   memberKey,
@@ -36,15 +36,22 @@ export function SettlementInput() {
   const [roster, setRoster] = useState<WorkspaceMember[]>([]);
   const [ws, setWs] = useState<Workspace | null>(null);
   const [picked, setPicked] = useState("");
+  const shownId = useRef<string | null>(null);
   useEffect(() => {
     const sync = () => {
       const active = getActiveWorkspace();
+      const id = active?.id ?? null;
+      // 사업장을 바꾸거나 지우면 앞 사업장 직원의 날짜와 계산을 남기지 않는다
+      if (shownId.current && shownId.current !== id) {
+        setPicked(""); setHireDate(""); setEndDate(""); setFiscalGranted(""); setUsedOrPaid("");
+        setClause("unknown"); setMonthly("unknown");
+      }
+      shownId.current = id;
       setWs(active);
       setRoster(getMembers(active));
     };
     sync();
-    window.addEventListener(WORKSPACES_CHANGED, sync);
-    return () => window.removeEventListener(WORKSPACES_CHANGED, sync);
+    return onWorkspacesChanged(sync);
   }, []);
   const [fiscalGranted, setFiscalGranted] = useState("");
   const [usedOrPaid, setUsedOrPaid] = useState("");
@@ -84,7 +91,7 @@ export function SettlementInput() {
       {roster.length === 0 && (
         <p className="lv-roster__empty">
           여러 명을 정산하신다면 <a href="/tools/leave">연차 일수 계산</a> 화면에서 사업장을 만들고 엑셀을
-          올려두세요. 그러면 여기서 직원을 골라 입사일을 자동으로 채울 수 있습니다.
+          올린 뒤 「명부에 담기」를 누르세요. 그러면 여기서 직원을 골라 입사일을 자동으로 채울 수 있습니다.
         </p>
       )}
 

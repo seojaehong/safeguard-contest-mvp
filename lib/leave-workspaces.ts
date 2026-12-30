@@ -69,9 +69,19 @@ function read<T>(store: Storage | null, key: string, fallback: T): T {
     return fallback;
   }
 }
-function write(store: Storage | null, key: string, value: unknown): void {
-  if (!store) return;
-  try { store.setItem(key, JSON.stringify(value)); } catch { /* 용량 초과 등 */ }
+/** 저장됐으면 true. 용량 초과나 저장 차단이면 false */
+function write(store: Storage | null, key: string, value: unknown): boolean {
+  if (!store) return false;
+  try { store.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
+}
+/** 이 탭과 다른 탭의 변경을 함께 듣는다. 돌려주는 함수로 그만 듣는다. */
+export function onWorkspacesChanged(listener: () => void): () => void {
+  window.addEventListener(WORKSPACES_CHANGED, listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    window.removeEventListener(WORKSPACES_CHANGED, listener);
+    window.removeEventListener("storage", listener);
+  };
 }
 function notify(): void {
   if (typeof window === "undefined") return;
@@ -157,18 +167,21 @@ export function renameWorkspace(id: string, name: string): void {
   notify();
 }
 
-/** 기억 여부를 바꾼다 — 명부를 새 저장소로 옮기고 이전 저장소에서 지운다. */
-export function setRemember(id: string, remember: boolean): void {
+/** 기억 여부를 바꾼다. 새 저장소에 먼저 적고, 적힌 뒤에만 이전 저장소에서 지운다. 못 적으면 그대로 두고 false. */
+export function setRemember(id: string, remember: boolean): boolean {
   const all = listWorkspaces();
   const ws = all.find((w) => w.id === id);
-  if (!ws || ws.remember === remember) return;
+  if (!ws || ws.remember === remember) return true;
   const members = getMembers(ws);
-  // 이전 저장소에서 제거
-  try { membersStore(ws)?.removeItem(MEMBERS_PREFIX + id); } catch { /* 무시 */ }
   const next = { ...ws, remember };
-  write(meta(), INDEX_KEY, all.map((w) => (w.id === id ? next : w)));
-  write(membersStore(next), MEMBERS_PREFIX + id, members);
+  if (members.length > 0 && !write(membersStore(next), MEMBERS_PREFIX + id, members)) return false;
+  if (!write(meta(), INDEX_KEY, all.map((w) => (w.id === id ? next : w)))) {
+    try { membersStore(next)?.removeItem(MEMBERS_PREFIX + id); } catch { /* 무시 */ }
+    return false;
+  }
+  try { membersStore(ws)?.removeItem(MEMBERS_PREFIX + id); } catch { /* 무시 */ }
   notify();
+  return true;
 }
 
 /** 사업장과 그 명부를 함께 지운다. 두 저장소 모두에서 지운다. */
@@ -192,11 +205,15 @@ export function getMembers(ws: Workspace | null): WorkspaceMember[] {
 }
 
 /**
- * 명부를 **통째로 바꾼다.** 입력창의 내용이 곧 명부이므로 합치면 타이핑 중간
- * 상태가 쌓인다(2026-09-24에 실제로 겪었다).
+ * 명부를 **통째로 바꾼다.** 화면에서 「명부에 담기」를 눌렀을 때만 부른다. 입력창이 바뀔 때마다
+ * 부르면 화면을 열거나 사업장을 바꾸는 것만으로 명부가 지워지고 섞인다(2026-12-30).
+ *
+ * 다른 탭에서 지우거나 기억하기를 바꿨을 수 있으니 사업장은 저장소에서 다시 읽는다.
+ * 저장하지 못했거나 이미 지운 사업장이면 null.
  */
-export function setMembers(ws: Workspace | null, members: WorkspaceMember[]): WorkspaceMember[] {
-  if (!ws) return [];
+export function setMembers(target: Workspace | null, members: WorkspaceMember[]): WorkspaceMember[] | null {
+  const ws = listWorkspaces().find((w) => w.id === target?.id);
+  if (!ws) return null;
   const map = new Map<string, WorkspaceMember>();
   for (const m of members.filter(isMember)) {
     map.set(`${m.name} ${m.hireDate}`, { name: m.name, hireDate: m.hireDate });
@@ -205,8 +222,8 @@ export function setMembers(ws: Workspace | null, members: WorkspaceMember[]): Wo
   const store = membersStore(ws);
   if (clean.length === 0) {
     try { store?.removeItem(MEMBERS_PREFIX + ws.id); } catch { /* 무시 */ }
-  } else {
-    write(store, MEMBERS_PREFIX + ws.id, clean);
+  } else if (!write(store, MEMBERS_PREFIX + ws.id, clean)) {
+    return null;
   }
   notify();
   return clean;
@@ -229,27 +246,4 @@ export function forgetEverything(): void {
     meta()?.removeItem(AUDIENCE_KEY);
   } catch { /* 무시 */ }
   notify();
-}
-
-/**
- * 입력창과 명부를 맞출 때 할 일. 입력창이 비어 있다고 명부를 지우면, 기억해 둔 명부가
- * 화면을 여는 것만으로 사라진다(2026-12-30). 사용자가 바꾼 것만 명부에 옮긴다.
- *  - clear: 다른 사업장으로 바꿨다. 앞 사업장 사람이 새 사업장 명부를 덮지 않게 입력창을 비운다
- *  - write: 입력창 내용을 지금 사업장 명부로 삼는다
- *  - keep:  아무것도 하지 않는다
- */
-export function rosterAction(now: {
-  text: string;
-  /** 명부에 마지막으로 옮긴 입력 내용. 아직 없으면 빈 글자 */
-  savedText: string;
-  previousId: string | null;
-  currentId: string | null;
-  /** 읽어낸 사람이 있는가 */
-  readable: boolean;
-}): "clear" | "write" | "keep" {
-  if (!now.currentId) return "keep";
-  if (now.previousId && now.previousId !== now.currentId) return "clear";
-  if (now.text === now.savedText && now.previousId === now.currentId) return "keep";
-  if (now.text.trim() === "") return now.savedText === "" ? "keep" : "write";
-  return now.readable ? "write" : "keep";
 }
