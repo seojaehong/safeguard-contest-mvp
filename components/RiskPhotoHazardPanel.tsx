@@ -25,9 +25,11 @@ export function photoKey(candidate: HazardPhotoGenerationCandidate) {
 
 /** 넣을 수 있고 아직 아무도 잡지 않은 후보만 골라 잡는다 — 같은 순간의 두 번째 누름은 빈 목록을 받는다 */
 export function claimPhotoCandidates(candidates: HazardPhotoGenerationCandidate[], taken: Set<string>) {
-  const mine = candidates.filter(candidate => canAcceptHazardPhotoCandidate(candidate) && !taken.has(photoKey(candidate)));
-  for (const candidate of mine) taken.add(photoKey(candidate));
-  return mine;
+  return candidates.filter(candidate => {
+    if (!canAcceptHazardPhotoCandidate(candidate) || taken.has(photoKey(candidate))) return false;
+    taken.add(photoKey(candidate));
+    return true;
+  });
 }
 
 export async function addPhotoCandidates(candidates: HazardPhotoGenerationCandidate[], add: (hazard: string, key: string, controlMeasure: string) => Promise<boolean>) {

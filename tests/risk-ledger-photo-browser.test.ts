@@ -141,7 +141,7 @@ it.skipIf(!port && !offline).each(["fresh", "scales unavailable"])("adds a strea
   }
 }, 240_000);
 
-it.skipIf(!offline)("keeps each failed row visible across queued saves until retry or dismissal", async () => {
+it.skipIf(!offline)("tells the user when an edit was not saved and keeps text typed while a save is pending", async () => {
   const html = await buildOfflinePage();
   const browser = await chromium.launch();
   try {
@@ -158,9 +158,8 @@ it.skipIf(!offline)("keeps each failed row visible across queued saves until ret
       quality: { policy: "reason", summary: { required: 0, warning: 0 }, findings: [] }
     };
     const writes: string[] = [];
-    const failures = new Set(["A", "C"]);
-    let finishB!: () => void;
-    const savingB = new Promise<void>(resolve => { finishB = resolve; });
+    let release!: () => void;
+    let pending = new Promise<void>(resolve => { release = resolve; });
     await page.route("**/*", async route => {
       const url = new URL(route.request().url());
       if (url.pathname === "/") return route.fulfill({ contentType: "text/html", body: html });
@@ -168,9 +167,10 @@ it.skipIf(!offline)("keeps each failed row visible across queued saves until ret
       const key = url.pathname.split("/").at(-1) ?? "";
       if (route.request().method() === "PATCH") {
         writes.push(key);
-        if (key === "B") await savingB;
-        if (failures.delete(key)) return route.fulfill({ status: 503, json: { message: key + " 저장 실패" } });
-        return route.fulfill({ json: { assessment: { id: key, acceptable: "acceptable" } } });
+        await pending;
+        return route.fulfill({ json: key === "draft"
+          ? { cycle: { ...cycle, person_in_charge: "합성 담당" } }
+          : { assessment: { id: key, acceptable: "acceptable" } } });
       }
       return route.fulfill({ json: data[key] ?? {} });
     });
@@ -190,21 +190,26 @@ it.skipIf(!offline)("keeps each failed row visible across queued saves until ret
         select.dispatchEvent(new Event("change", { bubbles: true }));
       }
     });
+    // 같은 순간에 들어온 나머지 수정은 보내지 않고, 저장하지 못했다고 알린다
+    await expect.poll(() => writes.slice()).toEqual(["A"]);
+    release();
+    const ledger = page.getByTestId("risk-ledger");
+    await expect.poll(() => ledger.innerText()).toContain("한 번 더 눌러 주세요");
+    await expect.poll(() => inputs.nth(1).isEnabled()).toBe(true);
+    await inputs.nth(1).selectOption("acceptable");
     await expect.poll(() => writes.slice()).toEqual(["A", "B"]);
-    try {
-      expect(await page.getByTestId("risk-ledger").innerText()).toContain("A 저장 실패");
-    } finally {
-      finishB();
-    }
-    await expect.poll(() => writes.slice()).toEqual(["A", "B", "C"]);
-    await expect.poll(() => inputs.first().isEnabled()).toBe(true);
-    const notices = page.getByRole("alert");
-    expect(await notices.allTextContents()).toEqual([expect.stringMatching(/4행.*A 저장 실패/u), expect.stringMatching(/6행.*C 저장 실패/u)]);
-    await inputs.first().selectOption("acceptable");
-    await expect.poll(() => notices.allTextContents()).toEqual([expect.stringMatching(/6행.*C 저장 실패/u)]);
-    await notices.getByRole("button", { name: /닫기/u }).click();
-    expect(await notices.count()).toBe(0);
-    expect(writes).toEqual(["A", "B", "C", "A"]);
+    await expect.poll(() => ledger.innerText()).not.toContain("한 번 더 눌러 주세요");
+
+    // 평가 기록: 담당자를 저장하는 동안 적은 날짜가 남는다
+    pending = new Promise<void>(resolve => { release = resolve; });
+    await page.getByLabel("평가 담당자", { exact: true }).fill("합성 담당");
+    await page.getByRole("button", { name: "실시 시기·담당자 저장", exact: true }).click();
+    await expect.poll(() => writes.at(-1)).toBe("draft");
+    await page.getByLabel("실시 시작일", { exact: true }).fill("2026-12-30");
+    release();
+    await expect.poll(() => ledger.innerText()).toContain("실시 시기·담당자를 저장했습니다.");
+    expect(await page.getByLabel("실시 시작일", { exact: true }).inputValue()).toBe("2026-12-30");
+    expect(await page.getByLabel("평가 담당자", { exact: true }).inputValue()).toBe("합성 담당");
   } finally {
     await browser.close();
   }

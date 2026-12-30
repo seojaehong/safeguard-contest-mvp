@@ -45,11 +45,11 @@ describe("원장 화면 연결", () => {
 
   it("카드와 표의 허용 여부 입력이 행 id 로 같은 미저장 값을 받는다", () => {
     expect(source.match(/draft=\{acceptanceDrafts\[a\.id\]\}/gu)).toHaveLength(2);
-    expect(source.match(/onDraft=\{\(draft\) => setAcceptanceDrafts\(\(all\) => \(\{ \.\.\.all, \[a\.id\]: draft \}\)\)\}/gu)).toHaveLength(2);
+    expect(source.match(/onDraft=\{draft => setAcceptanceDrafts\(all => \(\{ \.\.\.all, \[a\.id\]: draft \}\)\)\}/gu)).toHaveLength(2);
   });
 
   it("저장에 성공한 행과, 회차 입력을 비우는 자리에서 미저장 값을 지운다", () => {
-    expect(source).toContain("setAcceptanceDrafts((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== row.id)));");
+    expect(source).toContain("setAcceptanceDrafts(all => ({ ...all, [row.id]: undefined }));");
     expect(source).toMatch(/setAcceptanceDrafts\(\{\}\);\s+setDraftVersion\(\(version\) => version \+ 1\);/u);
   });
 });

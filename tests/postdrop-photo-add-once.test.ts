@@ -28,6 +28,7 @@ describe("사진 위험요인 넣기 — 같은 후보는 한 번만 평가표�
     expect(claimPhotoCandidates(list, taken).map(photoKey)).toEqual(["a", "b"]);
     expect(claimPhotoCandidates(list, taken)).toEqual([]);
     expect(claimPhotoCandidates([list[0]], taken)).toEqual([]);
+    expect(claimPhotoCandidates([candidate("c"), candidate("c")], taken).map(photoKey)).toEqual(["c"]);
   });
 
   it("더블클릭을 그대로 흉내 내도 행 추가 요청은 후보마다 한 번이다", async () => {

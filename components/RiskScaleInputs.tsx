@@ -493,12 +493,15 @@ export type AcceptanceDraft = { editing: boolean; condition: string };
 export function AcceptanceInput({ onDirty, label, value, condition, readOnly, disabled, onSave, draft, onDraft }: {
   onDirty?: (value: boolean) => void; label: string; value: RiskV0Acceptable; condition: string; readOnly: boolean; disabled: boolean;
   onSave: (value: RiskV0Acceptable, condition: string) => void;
-  draft?: AcceptanceDraft; onDraft?: (draft: AcceptanceDraft) => void;
+  draft?: AcceptanceDraft; onDraft?: (draft: AcceptanceDraft | undefined) => void;
 }) {
-  const [own, setOwn] = useState<AcceptanceDraft>({ editing: value === "conditional", condition });
-  const state = onDraft ? draft ?? { editing: value === "conditional", condition } : own;
-  const change = onDraft ?? setOwn;
-  useEffect(() => onDirty?.(state.editing && (value !== "conditional" || state.condition.trim() !== condition.trim())), [state.editing, state.condition, value, condition, onDirty]);
+  const stored: AcceptanceDraft = { editing: value === "conditional", condition };
+  const [own, setOwn] = useState<AcceptanceDraft>();
+  const state = (onDraft ? draft : own) ?? stored;
+  // 저장된 값으로 되돌리면 미저장 값을 비운다 — 뒤에 새로 읽은 값을 옛 글이 가리지 않게
+  const change = (next: AcceptanceDraft) => (onDraft ?? setOwn)(next.editing === stored.editing && next.condition === stored.condition ? undefined : next);
+  const open = state.editing || value === "conditional";
+  useEffect(() => onDirty?.(open && (value !== "conditional" || state.condition.trim() !== condition.trim())), [open, state.condition, value, condition, onDirty]);
   if (readOnly) return <>{acceptableLabel(value)}{value === "conditional" && <p>{condition || "조건 미기재"}</p>}</>;
   return <>
     <select aria-label={label} value={state.editing ? "conditional" : value} disabled={disabled}
@@ -509,7 +512,7 @@ export function AcceptanceInput({ onDirty, label, value, condition, readOnly, di
       }}>
       {ACCEPTABLE_OPTIONS.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
     </select>
-    {(state.editing || value === "conditional") && <>
+    {open && <>
       <label className={styles.field}><span>허용 조건</span><input value={state.condition} onChange={(event) => change({ ...state, condition: event.target.value })} disabled={disabled} /></label>
       <button type="button" disabled={disabled || !state.condition.trim()} onClick={() => onSave("conditional", state.condition.trim())}>조건 저장</button>
     </>}

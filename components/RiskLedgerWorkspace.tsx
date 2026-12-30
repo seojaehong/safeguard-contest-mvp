@@ -21,7 +21,7 @@ import { READ_FAIL_NEXT, readFailReason } from "@/lib/risk-v0/usage-reasons";
 import { funnelClock, usageSessionId, type UsagePayload } from "@/lib/risk-v0/usage-client";
 import { subscribeToPublicHomeAccount } from "@/lib/public-home-account";
 import { ApiError, call, ConnectionError, LEDGER_REQUEST_ERROR, memberSession, reach, type Org } from "@/lib/risk-v0/ledger-client";
-import { SKIPPED, createBusyLabels, createSaveQueue } from "@/lib/risk-v0/save-queue";
+import { createBusyLabels } from "@/lib/risk-v0/busy-labels";
 
 
 import { useMaterialReceipts } from "./risk-finish/useMaterialReceipts";
@@ -68,11 +68,7 @@ type Proposal = {
 type SheetDecision = { name: string; status: "adopted" | "excluded" | "unknown"; reason?: string };
 type Registered = { standard?: boolean; sourceFile: { id: string; file_name: string; sha256: string }; sheetDecisions: SheetDecision[]; proposals: Proposal[]; reusedPreviousBinding: boolean };
 /** 서식 없이 만든 회차(처음 만들어요)의 척도 안내 — 서식에서 읽을 것이 없으므로 시작 기준과 바꾸는 법을 알린다 */
-// 값이 실린 수정 — 다른 저장이 진행 중이면 버리지 않고 뒤이어 저장한다
-const EDIT_SAVES = new Set(["record", "acceptable", "risk", "criteria"]);
-// 한 번만 실행해야 하는 쓰기 — 다른 저장이 진행 중이면 실행하지 않는다(더블클릭으로 두 번 만들지 않게)
-const ONCE_SAVES = new Set(["add-risk", "setup", "cycle-scale", "decision", "action", "action-event", "create", "upload", "save", "confirm"]);
-const RECORD_FIELD = "실시 시기·담당자";
+const SAVE_SKIPPED = "앞의 저장을 마치기 전에 누른 것은 저장하지 못했어요. 한 번 더 눌러 주세요.";
 const FIRST_TIME_SCALE_NOTE = "처음 만든 평가표는 「위험성 수준 3단계(상·중·하)」로 시작해요. 회사에서 쓰는 다른 기준(3×3·5×4 등)이 있으면 아래에서 바꿀 수 있어요.";
 
 export type Assessment = { firstTime?: boolean; defaultAssignment?: boolean; manualAssignment?: boolean; id: string; carriedFrom?: string | null; hazardId: string | null; anchorRow: number | null; anchorSheet?: string | null; cells?: Record<string, unknown>; scaleId: string | null; ops?: { who?: string; needsImprovement?: "yes" | "no" | null }; acceptable: Acceptable; fields: Record<string, string>; scale: Record<string, unknown>; recommended?: { riskLevel: string; severity: number } | null };
@@ -291,6 +287,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const [reasonDirty, setReasonDirty] = useState(false);
   const [recordDraft, setRecordDraft] = useState({ conductedFrom: "", conductedTo: "", personInCharge: "" });
   const [recordStart, setRecordStart] = useState(recordDraft);
+  // 저장 전 허용 여부 입력(행 id 별) — 휴대폰 카드와 표가 같은 값을 보게 화면이 들고 있는다
+  const [acceptanceDrafts, setAcceptanceDrafts] = useState<Record<string, AcceptanceDraft | undefined>>({});
   const recordDirty = recordDraft.personInCharge !== recordStart.personInCharge ||
     recordDraft.conductedFrom !== recordStart.conductedFrom || recordDraft.conductedTo !== recordStart.conductedTo;
   const [decisionList, setDecisionList] = useState<DecisionItem[]>([]);
@@ -331,8 +329,6 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const entryChoice = startedWithCarry ? "new" : entry;
   const jumpRow = useRef<string | null>(null);
   const [draftVersion, setDraftVersion] = useState(0);
-  // 저장 전 허용 여부 입력(행 id 별) — 휴대폰 카드와 표가 같은 값을 보게 화면이 들고 있는다
-  const [acceptanceDrafts, setAcceptanceDrafts] = useState<Record<string, AcceptanceDraft>>({});
   /** 고치기 화면에서 그 줄 편집기를 열고 그리로 간다(휴대폰 카드·결과 카드 공용) */
   function openRowEditor(id: string) {
     const row = document.getElementById(`risk-edit-${id}`);
@@ -398,59 +394,35 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     lastStep.current = step;
   }, [scope, step]);
 
-  const [saves] = useState(createSaveQueue);
-  const [saveFailures, setSaveFailures] = useState<{ key: string; cycleId: string; title: string; text: string }[]>([]);
-
-  function dismissSaveFailure(key: string) {
-    setSaveFailures(all => all.some(item => item.key === key) ? all.filter(item => item.key !== key) : all);
-  }
-
-  const failureKey = (path: string, field: string) => JSON.stringify([cycleId, path, field]);
-
-  // 뒤이은 저장의 성공 안내가 앞 저장의 실패를 덮지 않게, 실패는 고친 칸마다 따로 남긴다.
-  // 처음 만들기는 저장하지 못한 줄을 자기 화면에서 보여 주므로 여기서 남기지 않는다.
-  async function keepFailure<T>(field: string, path: string, task: () => Promise<T>, row?: Assessment) {
-    const key = failureKey(path, field);
-    try {
-      const data = await task();
-      dismissSaveFailure(key);
-      return data;
-    } catch (error) {
-      if (firstTimeCycle) throw error;
-      const title = row ? `${rowLabel(row.anchorRow, orderOf(row.id))} ${field}` : field;
-      const text = error instanceof Error && error.message ? error.message : LEDGER_REQUEST_ERROR;
-      setSaveFailures(all => [...all.filter(item => item.key !== key), { key, cycleId, title, text }]);
-      return undefined;
-    }
-  }
-
-  function patchEdit<T>(field: string, path: string, body: unknown, row?: Assessment) {
-    return keepFailure(field, path, () => call<T>("PATCH", path, body), row);
-  }
-
-  // 겹쳐 도는 작업이 모두 끝나야 진행 표시를 푼다 — 먼저 끝난 읽기가 저장 중인 버튼을 다시 켜지 않게
+  const saving = useRef<string | null>(null);
+  const skipped = useRef(false);
+  // 겹쳐 도는 작업이 모두 끝나야 진행 표시를 푼다 — 먼저 끝난 읽기가 저장 중인 단추를 다시 켜지 않게
   const [busyLabels] = useState(() => createBusyLabels(setBusy));
-  // same: 같은 대상에 같은 값을 다시 보내는 저장인지 가르는 키 — 줄 끝의 저장과 같으면 한 번만 보낸다
+  // same: 같은 것을 두 번 누른 것인지 가르는 값 — 두 번 누름은 한 번만 저장하고 따로 알리지 않는다
   async function run<T>(label: string, task: () => Promise<T>, same?: unknown): Promise<T | undefined> {
-    const job = async () => {
-      setMessage(null);
-      try {
-        return await task();
-      } catch (error) {
-        const text = error instanceof Error && error.message ? error.message : LEDGER_REQUEST_ERROR;
-        const unavailable = activeStep === "finish" && error instanceof ApiError;
-        setMessage({ tone: "error", atSave: label === "save", text: unavailable && error.code === "NOT_CONFIRMED" ? "평가를 확정하면 받을 수 있어요."
-          : unavailable && error.code === "NO_ROWS" ? "자료에 넣을 위험요인이 없어요. 평가표를 먼저 확인해 주세요." : text });
-        return undefined;
-      }
-    };
+    const write = ["add-risk", "setup", "record", "acceptable", "risk", "criteria", "cycle-scale", "decision", "action", "action-event", "create", "upload", "save", "confirm"].includes(label);
+    const key = JSON.stringify([label, same]);
+    if (write && saving.current !== null) {
+      if (saving.current !== key) skipped.current = true;
+      return;
+    }
+    if (write) saving.current = key;
     const done = busyLabels.begin(label);
+    setMessage(null);
     try {
-      if (EDIT_SAVES.has(label)) return await saves.enqueue(job, same === undefined ? undefined : JSON.stringify([label, same]));
-      if (!ONCE_SAVES.has(label)) return await job();
-      const result = await saves.exclusive(job);
-      return result === SKIPPED ? undefined : result;
+      return await task();
+    } catch (error) {
+      const text = error instanceof Error && error.message ? error.message : LEDGER_REQUEST_ERROR;
+      const unavailable = activeStep === "finish" && error instanceof ApiError;
+      setMessage({ tone: "error", atSave: label === "save", text: unavailable && error.code === "NOT_CONFIRMED" ? "평가를 확정하면 받을 수 있어요."
+        : unavailable && error.code === "NO_ROWS" ? "자료에 넣을 위험요인이 없어요. 평가표를 먼저 확인해 주세요." : text });
+      return undefined;
     } finally {
+      if (write) {
+        saving.current = null;
+        if (skipped.current) setMessage(shown => ({ ...shown, tone: "error", text: [shown?.text, SAVE_SKIPPED].filter(Boolean).join(" ") }));
+        skipped.current = false;
+      }
       done();
     }
   }
@@ -562,32 +534,32 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     const data = await call<{ cycle: Cycle }>("PATCH", `cycles/${cycleId}`, { ...scope, ...patch });
     setCycles((all) => all.map((item) => item.id === data.cycle.id ? { ...item, ...data.cycle } : item));
     const saved = { conductedFrom: data.cycle.conducted_from ?? "", conductedTo: data.cycle.conducted_to ?? "", personInCharge: data.cycle.person_in_charge ?? "" };
-    setRecordDraft(saved);
+    // 응답을 기다리는 동안 더 적은 칸은 남긴다
+    setRecordDraft(now => Object.fromEntries(Object.entries(now).map(([name, value]) => {
+      const field = name as keyof typeof saved;
+      return [field, value === recordDraft[field] ? saved[field] : value];
+    })) as typeof saved);
     setRecordStart(saved);
     setDownload(null);
-    dismissSaveFailure(failureKey(`cycles/${cycleId}`, RECORD_FIELD));
     return true;
   }
 
   async function saveRecord() {
     await run("record", async () => {
-      const changed = await keepFailure(RECORD_FIELD, `cycles/${cycleId}`, persistRecord);
-      if (changed === undefined) return;
+      const changed = await persistRecord();
       setMessage({ tone: "ok", text: firstTimeCycle ? changed ? "평가한 날과 사람을 저장했어요." : "평가 기록에 바뀐 값이 없어요." : "실시 시기·담당자를 저장했습니다." });
       await refreshLifecycle();
-    }, [cycleId, recordDraft]);
+    });
   }
 
   // 허용 여부는 사람이 행마다 정한다(척도 값·회의 결정에서 추론하지 않는다 — FR-06)
   async function setAcceptable(row: Assessment, acceptable: Acceptable, condition: string) {
     if (!scope) return;
     await run("acceptable", async () => {
-      const data = await patchEdit<{ assessment: Assessment }>("허용 여부", `assessments/${row.id}`, { ...scope, acceptable, fields: { acceptanceCondition: condition } }, row);
-      if (!data) return;
-      const { assessment } = data;
+      const { assessment } = await call<{ assessment: Assessment }>("PATCH", `assessments/${row.id}`, { ...scope, acceptable, fields: { acceptanceCondition: condition } });
       setDownload(null);
       setAssessments((all) => all.map((a) => (a.id === row.id ? { ...a, ...assessment } : a)));
-      setAcceptanceDrafts((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== row.id)));
+      setAcceptanceDrafts(all => ({ ...all, [row.id]: undefined }));
       await refreshLifecycle();
     }, [row.id, acceptable, condition]);
   }
@@ -597,9 +569,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     if (!scope) return;
     return run("risk", async () => {
       const { fields, scale, ...rest } = save;
-      const data = await patchEdit<{ assessment: Assessment }>("위험성", `assessments/${row.id}`, { ...scope, ...rest,
-        ...(Object.keys(fields).length && { fields }), ...(Object.keys(scale).length && { scale }) }, row);
-      if (!data) return;
+      const data = await call<{ assessment: Assessment }>("PATCH", `assessments/${row.id}`, { ...scope, ...rest,
+        ...(Object.keys(fields).length && { fields }), ...(Object.keys(scale).length && { scale }) });
       setDownload(null);
       setAssessments(all => all.map(a => a.id === row.id ? { ...a, ...data.assessment } : a));
       try {
@@ -618,8 +589,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   async function saveCriteria(scale: ScaleView, boundary: ScaleBoundary) {
     if (!scope || !cycleId || !scale.id) return;
     await run("criteria", async () => {
-      const data = await patchEdit("회차 판단 기준", `scales/${scale.id}`, { ...scope, cycleId, boundary });
-      if (!data) return;
+      await call("PATCH", `scales/${scale.id}`, { ...scope, cycleId, boundary });
       await refreshAssessments();
       await refreshLifecycle();
       setMessage({ tone: "ok", text: "회차 판단 기준을 저장했습니다." });
@@ -1630,12 +1600,6 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
       {activeStep === "start" && setupNotice && <p role="status" style={{ overflowWrap: "anywhere" }}>{setupNotice}</p>}
       {message && !saveError ? <p ref={message.tone === "error" && firstTimeCycle ? showInView : undefined} style={{ scrollMarginBlock: 16 }}
         className={message.tone === "error" ? styles.error : styles.ok} role="status">{message.text}</p> : null}
-      {saveFailures.filter(item => item.cycleId === cycleId).map(({ key, title, text }) => (
-        <p key={key} className={styles.error} role="alert">
-          {title} 저장에 실패했어요. {text}{" "}
-          <button type="button" aria-label={`${title} 저장 실패 안내 닫기`} onClick={() => dismissSaveFailure(key)}>닫기</button>
-        </p>
-      ))}
       {busy ? <p className={styles.notice}>{activeStep === "finish" ? "처리하고 있어요…" : "처리 중입니다…"}</p> : null}
       <div className={pickingFirstTime ? undefined : styles.workflow}>
         {pickingFirstTime || firstTimeCycle
@@ -1917,8 +1881,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                         <AcceptanceInput onDirty={markForm("condition:" + a.id)} key={JSON.stringify([a.acceptable, a.fields.acceptanceCondition])}
                           label={`${rowLabel(a.anchorRow, i + 1)} 허용 여부`} value={a.acceptable} condition={a.fields.acceptanceCondition ?? ""}
                           readOnly={confirmed} disabled={Boolean(busy)}
-                          draft={acceptanceDrafts[a.id]} onDraft={(draft) => setAcceptanceDrafts((all) => ({ ...all, [a.id]: draft }))}
-                          onSave={(value, condition) => void setAcceptable(a, value, condition)} />
+                          draft={acceptanceDrafts[a.id]} onDraft={draft => setAcceptanceDrafts(all => ({ ...all, [a.id]: draft }))}
+                            onSave={(value, condition) => void setAcceptable(a, value, condition)} />
                       </div>
                     </li>
                   ))}
@@ -1939,8 +1903,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                             <AcceptanceInput onDirty={markForm("table-condition:" + a.id)} key={JSON.stringify([a.acceptable, a.fields.acceptanceCondition])}
                               label={`${rowLabel(a.anchorRow, i + 1)} 허용 여부`} value={a.acceptable} condition={a.fields.acceptanceCondition ?? ""}
                               readOnly={cycle.status === "confirmed"} disabled={Boolean(busy)}
-                              draft={acceptanceDrafts[a.id]} onDraft={(draft) => setAcceptanceDrafts((all) => ({ ...all, [a.id]: draft }))}
-                              onSave={(value, condition) => void setAcceptable(a, value, condition)} />
+                              draft={acceptanceDrafts[a.id]} onDraft={draft => setAcceptanceDrafts(all => ({ ...all, [a.id]: draft }))}
+                            onSave={(value, condition) => void setAcceptable(a, value, condition)} />
                           </td>
                           <td>{a.fields.owner}</td>
                           {confirmed ? <td className={styles.mono}>{a.hazardId ? a.hazardId.slice(0, 8) : ""}</td> : null}
