@@ -335,8 +335,9 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const entryChoice = startedWithCarry ? "new" : entry;
   const jumpRow = useRef<string | null>(null);
   /** 저장하지 않은 내용을 두고 다른 평가표나 새 파일을 열려 할 때, 묻는 동안 미뤄 둔 일 */
-  const [leaving, setLeaving] = useState<{ go: () => void } | null>(null);
-  const lastWorkStep = useRef<typeof activeStep>("fix");
+  const [leaving, setLeaving] = useState<{ go: () => void; asked: number } | null>(null);
+  /** 마지막으로 무엇을 적은 단계 — 「돌아가서 저장하기」가 가는 곳 */
+  const unsavedStep = useRef<typeof activeStep>("fix");
   const [draftVersion, setDraftVersion] = useState(0);
   /** 고치기 화면에서 그 줄 편집기를 열고 그리로 간다(휴대폰 카드·결과 카드 공용) */
   function openRowEditor(id: string) {
@@ -346,10 +347,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     row?.scrollIntoView({ block: "start", behavior: "smooth" });
     row?.focus({ preventScroll: true });
   }
-  useEffect(() => {
-    setLeaving(null);
-    if (activeStep !== "start") lastWorkStep.current = activeStep;
-  }, [activeStep]);
+  // 묻는 사이에 화면이나 고른 것이 바뀌면 앞서 미뤄 둔 일은 버린다
+  useEffect(() => setLeaving(null), [activeStep, entry, newLabel, newType]);
   useEffect(() => {
     if (activeStep === "fix" && jumpRow.current) {
       const row = document.getElementById(`risk-edit-${jumpRow.current}`);
@@ -1602,10 +1601,13 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const scalesInUse = cycleScales.filter(scale => assessments.some(row => row.scaleId === scale.id));
   const saveError = message?.atSave && activeStep === "review" ? message.text : "";
 
-  const unsaved = dirtyForms.some(name => !confirmed || name === "broadcast" || name === "education" || name === "tbm") || joinDirty || Object.values(eventDraft).some(Boolean)
+  const unsaved = Boolean(pendingSource && rangeChanged)
+      || tbmDate !== materialStart.tbmDate || educationDate !== materialStart.educationDate || eduCourse !== materialStart.eduCourse
+      || dirtyForms.some(name => !confirmed || name === "broadcast" || name === "education" || name === "tbm") || joinDirty || Object.values(eventDraft).some(Boolean)
       || (!confirmed && (dirtyRows.length > 0 || !!bulkDirty || recordDirty || confirmationDirty || reasonDirty
         || !!overrideReason || Object.values(actionDraft).some(Boolean) || JSON.stringify(decisionDraft) !== JSON.stringify(emptyDecision)));
-  const leaveWork = (go: () => void) => unsaved ? setLeaving({ go }) : go();
+  const leaveWork = (go: () => void) => unsaved ? setLeaving((before) => ({ go, asked: (before?.asked ?? 0) + 1 })) : go();
+  const startOwnUpload = () => confirmed ? leaveWork(openOwnUpload) : openOwnUpload();
   const pickUpload = (file: File | undefined) => {
     if (!file || busy) return;
     if (unsaved && uploadInput.current) uploadInput.current.value = "";
@@ -1613,22 +1615,30 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   };
   const siteLocked = Boolean(busy) || pendingSource || (activeStep === "finish" && useSource && !exportReview && !previewError)
       || (entryChoice === "new" && flowState !== "saved")
-      || tbmDate !== materialStart.tbmDate || educationDate !== materialStart.educationDate || eduCourse !== materialStart.eduCourse
       || !!newLabel || newType !== DEFAULT_ASSESSMENT_TYPE || unsaved;
 
   return (
-    <div className={styles.wrap} data-testid="risk-ledger" onClickCapture={() => clock.current.click()}>
+    <div className={styles.wrap} data-testid="risk-ledger" onClickCapture={() => clock.current.click()}
+      onInputCapture={() => { if (activeStep !== "start") unsavedStep.current = activeStep; }}>
       <RiskSiteBar organizations={orgs} scope={scope} userId={userId}
         locked={siteLocked}
         onBusy={pending => setBusy(pending ? "workspaces" : "")}
         onSelect={site => select({ ...site, userId, memberName: memberName.current, canAnalyzePhotos })}
         onRename={updated => { setOrgs(updated); setSetupNotice(""); setMessage({ tone: "ok", text: "이름을 바꿨어요. 이미 받은 엑셀에는 전 이름이 그대로 있어요." }); }} />
-      {pendingSource && !busy && <button type="button" onClick={() => { resetCycle(""); setEntryChoice(null); }}>처음 화면으로</button>}
+      {pendingSource && !busy && <button type="button" onClick={() => leaveWork(() => { resetCycle(""); setEntryChoice(null); })}>처음 화면으로</button>}
       {firstTimeCycle && activeStep !== "start" && cycles.length > 1 && !pendingSource && <button type="button" className={styles.link} disabled={siteLocked}
         onClick={() => { resetCycle(""); setEntryChoice(null); requestAnimationFrame(() => cycleSelect.current?.focus()); }}>다른 평가표 열기</button>}
       {activeStep === "start" && setupNotice && <p role="status" style={{ overflowWrap: "anywhere" }}>{setupNotice}</p>}
       {message && !saveError ? <p ref={message.tone === "error" && firstTimeCycle ? showInView : undefined} style={{ scrollMarginBlock: 16 }}
         className={message.tone === "error" ? styles.error : styles.ok} role="status">{message.text}</p> : null}
+      {leaving && unsaved && <div key={leaving.asked} ref={showInView} role="group" aria-labelledby="ask-leave" aria-describedby="ask-leave-text" className={styles.notice} style={{ scrollMarginBlock: 16 }}>
+        <strong id="ask-leave">저장하지 않은 내용이 있어요</strong>
+        <p id="ask-leave-text" role="status">저장하지 않고 넘어가면 적던 내용이 사라져요.</p>
+        <div className={styles.bar}>
+          <button type="button" autoFocus aria-describedby="ask-leave-text" disabled={Boolean(busy)} onClick={() => { setLeaving(null); setActiveStep(unsavedStep.current); stepHeading.current?.focus(); }}>돌아가서 저장하기</button>
+          <button type="button" disabled={Boolean(busy)} onClick={() => { setLeaving(null); leaving.go(); }}>저장하지 않고 열기</button>
+        </div>
+      </div>}
       {busy ? <p className={styles.notice}>{activeStep === "finish" ? "처리하고 있어요…" : "처리 중입니다…"}</p> : null}
       <div className={pickingFirstTime ? undefined : styles.workflow}>
         {pickingFirstTime || firstTimeCycle
@@ -1638,20 +1648,12 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
           <div id="risk-step-start" hidden={activeStep !== "start"}>
             {pickingFirstTime ? firstTimeFlow : <section className={styles.block} data-testid="risk-start">
               <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
-              {leaving && <div ref={showInView} role="group" aria-labelledby="ask-leave" className={styles.notice} style={{ scrollMarginBlock: 16 }}>
-                <strong id="ask-leave">저장하지 않은 내용이 있어요</strong>
-                <p role="status">지금 열면 적던 내용이 사라져요.</p>
-                <div className={styles.bar}>
-                  <button type="button" autoFocus disabled={Boolean(busy)} onClick={() => setActiveStep(lastWorkStep.current)}>돌아가서 저장하기</button>
-                  <button type="button" disabled={Boolean(busy)} onClick={() => { setLeaving(null); leaving.go(); }}>저장하지 않고 열기</button>
-                </div>
-              </div>}
               <div className={styles.choiceCards}>
-                <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")} disabled={Boolean(busy)}>
+                <button type="button" aria-pressed={entryChoice === "new"} onClick={() => leaveWork(() => setEntryChoice("new"))} disabled={Boolean(busy)}>
                   <strong>처음 만들어요</strong>
                   <small>업종을 고르면 우리 사업장에서 살펴볼 위험을 제안해요</small>
                 </button>
-                <button type="button" aria-pressed={entryChoice === "upload"} onClick={() => confirmed ? leaveWork(openOwnUpload) : openOwnUpload()} disabled={Boolean(busy)}>
+                <button type="button" aria-pressed={entryChoice === "upload"} onClick={startOwnUpload} disabled={Boolean(busy)}>
                   <strong>쓰던 서식이 있어요</strong>
                   <small>엑셀을 올리면 고칠 칸을 짚어 드려요</small>
                 </button>
@@ -1696,7 +1698,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
               </div>
               <details className={styles.examples} ref={sampleDisclosure}>
                 <summary>견본 서식으로 먼저 보기</summary>
-                <RiskSampleTrial loginHref="" embedded onOwnUpload={openOwnUpload} />
+                <RiskSampleTrial loginHref="" embedded onOwnUpload={startOwnUpload} />
               </details>
             </section>}
           </div>
@@ -1887,7 +1889,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                     <span>새 회차 이름</span>
                     <input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder={cycleLabelPlaceholder(kstToday(), cycles.map((c) => c.cycle_label), newType)} />
                   </label>
-                  <button type="button" onClick={createCycle} disabled={!newLabel.trim() || Boolean(busy)}>회차 만들기</button>
+                  <button type="button" onClick={() => leaveWork(() => void createCycle())} disabled={!newLabel.trim() || Boolean(busy)}>회차 만들기</button>
                 </div>
               </details>
             ) : null}

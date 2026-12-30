@@ -336,6 +336,32 @@ it.skipIf(!offline)("asks before opening another ledger or file when something i
     await manager.waitFor({ state: "visible" });
     expect(await manager.inputValue()).toBe("적던 이름");
 
+    // 다른 단계를 거쳐 가도 적던 화면으로 돌아간다
+    await step(/^점검 결과 /u);
+    await step(/^시작하기 /u);
+    await select.selectOption("other");
+    await ask.getByRole("button", { name: "돌아가서 저장하기", exact: true }).click();
+    await manager.waitFor({ state: "visible" });
+
+    // 새 회차를 만들거나 처음 만들기로 넘어갈 때도 묻는다
+    await page.getByText("회차 설정", { exact: true }).click();
+    await page.getByLabel("새 회차 이름", { exact: true }).fill("합성 새 회차");
+    await page.getByRole("button", { name: "회차 만들기", exact: true }).click();
+    await ask.waitFor();
+    expect(posts).toEqual([]);
+    await ask.getByRole("button", { name: "돌아가서 저장하기", exact: true }).click();
+    expect(await ask.count()).toBe(0);
+    expect(await manager.inputValue()).toBe("적던 이름");
+    await page.getByLabel("새 회차 이름", { exact: true }).fill("");
+    await step(/^시작하기 /u);
+    await page.getByRole("button", { name: /^처음 만들어요/u }).click();
+    await ask.waitFor();
+
+    // 묻는 동안 다른 것을 고르면 앞서 고른 것은 버린다
+    await page.getByRole("button", { name: /^쓰던 서식이 있어요/u }).click();
+    await expect.poll(() => ask.count()).toBe(0);
+    await step(/^고치기 /u);
+
     // 새 파일을 올릴 때도 묻는다
     await step(/^시작하기 /u);
     expect(await ask.count()).toBe(0);

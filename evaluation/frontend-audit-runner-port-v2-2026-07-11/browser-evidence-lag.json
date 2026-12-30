@@ -958,5 +958,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "평가표에 저장하지 않은 내용이 있을 때 다른 회차나 새 엑셀을 열면 시작 화면에 묻는 상자를 보여 준다. 합성 자료 브라우저 시험으로 확인했고 전체 브라우저 행렬은 갱신하지 않았다.",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "9c6b8cc3011e41aca43794b20cd617dce7e9c3dc40fffa6e78db0831250c39ef",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "평가표에 저장하지 않은 내용이 있을 때 다른 평가표·새 엑셀·새 회차로 넘어가면 화면 위쪽 한 곳에서 묻는다. 합성 자료 브라우저 시험으로 확인했고 전체 브라우저 행렬은 갱신하지 않았다.",
+    "recordedAt": "2026-12-30"
   }
 ]
