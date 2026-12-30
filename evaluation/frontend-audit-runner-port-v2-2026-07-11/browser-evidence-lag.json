@@ -940,5 +940,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "연차 화면 글자 단계 정리와 점검 결과 표시 수정",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "8069c9cec2d8dc31244ca1fa5834126240050885404fe7c0ab453e226c4279f8",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "첫 화면과 위험성평가표 화면의 검색용 제목·설명(메타) 문구만 바꾼 변경. 보이는 화면은 그대로",
+    "recordedAt": "2026-12-30"
   }
 ]
