@@ -334,6 +334,9 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const resume = startedWithCarry ? entry.resume : undefined;
   const entryChoice = startedWithCarry ? "new" : entry;
   const jumpRow = useRef<string | null>(null);
+  /** 저장하지 않은 내용을 두고 다른 평가표나 새 파일을 열려 할 때, 묻는 동안 미뤄 둔 일 */
+  const [leaving, setLeaving] = useState<{ go: () => void } | null>(null);
+  const lastWorkStep = useRef<typeof activeStep>("fix");
   const [draftVersion, setDraftVersion] = useState(0);
   /** 고치기 화면에서 그 줄 편집기를 열고 그리로 간다(휴대폰 카드·결과 카드 공용) */
   function openRowEditor(id: string) {
@@ -343,6 +346,10 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     row?.scrollIntoView({ block: "start", behavior: "smooth" });
     row?.focus({ preventScroll: true });
   }
+  useEffect(() => {
+    setLeaving(null);
+    if (activeStep !== "start") lastWorkStep.current = activeStep;
+  }, [activeStep]);
   useEffect(() => {
     if (activeStep === "fix" && jumpRow.current) {
       const row = document.getElementById(`risk-edit-${jumpRow.current}`);
@@ -670,6 +677,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   }
 
   function resetCycle(id: string, keepUpload = false) {
+    setLeaving(null);
     setFocusRisk(null);
     setCreatedSummary("");
     setQuickJoined(false);
@@ -1594,12 +1602,19 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const scalesInUse = cycleScales.filter(scale => assessments.some(row => row.scaleId === scale.id));
   const saveError = message?.atSave && activeStep === "review" ? message.text : "";
 
+  const unsaved = dirtyForms.some(name => !confirmed || name === "broadcast" || name === "education" || name === "tbm") || joinDirty || Object.values(eventDraft).some(Boolean)
+      || (!confirmed && (dirtyRows.length > 0 || !!bulkDirty || recordDirty || confirmationDirty || reasonDirty
+        || !!overrideReason || Object.values(actionDraft).some(Boolean) || JSON.stringify(decisionDraft) !== JSON.stringify(emptyDecision)));
+  const leaveWork = (go: () => void) => unsaved ? setLeaving({ go }) : go();
+  const pickUpload = (file: File | undefined) => {
+    if (!file || busy) return;
+    if (unsaved && uploadInput.current) uploadInput.current.value = "";
+    leaveWork(() => void upload(file));
+  };
   const siteLocked = Boolean(busy) || pendingSource || (activeStep === "finish" && useSource && !exportReview && !previewError)
       || (entryChoice === "new" && flowState !== "saved")
       || tbmDate !== materialStart.tbmDate || educationDate !== materialStart.educationDate || eduCourse !== materialStart.eduCourse
-      || dirtyForms.some(name => !confirmed || name === "broadcast" || name === "education" || name === "tbm") || !!newLabel || newType !== DEFAULT_ASSESSMENT_TYPE || joinDirty || Object.values(eventDraft).some(Boolean)
-      || (!confirmed && (dirtyRows.length > 0 || !!bulkDirty || recordDirty || confirmationDirty || reasonDirty
-        || !!overrideReason || Object.values(actionDraft).some(Boolean) || JSON.stringify(decisionDraft) !== JSON.stringify(emptyDecision)));
+      || !!newLabel || newType !== DEFAULT_ASSESSMENT_TYPE || unsaved;
 
   return (
     <div className={styles.wrap} data-testid="risk-ledger" onClickCapture={() => clock.current.click()}>
@@ -1623,12 +1638,20 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
           <div id="risk-step-start" hidden={activeStep !== "start"}>
             {pickingFirstTime ? firstTimeFlow : <section className={styles.block} data-testid="risk-start">
               <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
+              {leaving && <div ref={showInView} role="group" aria-labelledby="ask-leave" className={styles.notice} style={{ scrollMarginBlock: 16 }}>
+                <strong id="ask-leave">저장하지 않은 내용이 있어요</strong>
+                <p role="status">지금 열면 적던 내용이 사라져요.</p>
+                <div className={styles.bar}>
+                  <button type="button" autoFocus disabled={Boolean(busy)} onClick={() => setActiveStep(lastWorkStep.current)}>돌아가서 저장하기</button>
+                  <button type="button" disabled={Boolean(busy)} onClick={() => { setLeaving(null); leaving.go(); }}>저장하지 않고 열기</button>
+                </div>
+              </div>}
               <div className={styles.choiceCards}>
                 <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")} disabled={Boolean(busy)}>
                   <strong>처음 만들어요</strong>
                   <small>업종을 고르면 우리 사업장에서 살펴볼 위험을 제안해요</small>
                 </button>
-                <button type="button" aria-pressed={entryChoice === "upload"} onClick={openOwnUpload} disabled={Boolean(busy)}>
+                <button type="button" aria-pressed={entryChoice === "upload"} onClick={() => confirmed ? leaveWork(openOwnUpload) : openOwnUpload()} disabled={Boolean(busy)}>
                   <strong>쓰던 서식이 있어요</strong>
                   <small>엑셀을 올리면 고칠 칸을 짚어 드려요</small>
                 </button>
@@ -1644,7 +1667,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                 <div className={styles.bar}>
                   <label className={styles.field}>
                     <span>회차</span>
-                    <select ref={cycleSelect} disabled={Boolean(busy)} value={cycleId} onChange={(e) => void chooseCycle(e.target.value)} data-testid="cycle-select">
+                    <select ref={cycleSelect} disabled={Boolean(busy)} value={cycleId} onChange={(e) => { const id = e.target.value; leaveWork(() => void chooseCycle(id)); }} data-testid="cycle-select">
                       <option value="">회차를 골라 주세요</option>
                       {cycles.map((c) => <option key={c.id} value={c.id}>{cycleOptionText(c)}</option>)}
                     </select>
@@ -1658,10 +1681,10 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                   <div data-testid="risk-upload">
                     <p className={styles.lead}>쓰던 위험성평가 엑셀을 올리면 확인할 칸을 짚어 드리고, 같은 서식으로 돌려드립니다.</p>
                     {bindings.length > 0 ? <p className={styles.notice}>다른 원본을 올리면 새 회차에서 확인합니다.</p> : null}
-                    <label className={styles.dropzone} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!busy) void upload(e.dataTransfer.files?.[0]); }}>
+                    <label className={styles.dropzone} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pickUpload(e.dataTransfer.files?.[0]); }}>
                       <strong>엑셀 파일을 여기로 끌어다 놓거나, 눌러서 고르세요</strong>
                       <small>xlsx · 50MB 이하</small>
-                      <input ref={uploadInput} type="file" accept=".xlsx" className={styles.srOnly} onChange={(e) => void upload(e.target.files?.[0])} disabled={Boolean(busy)} data-testid="start-upload" />
+                      <input ref={uploadInput} type="file" accept=".xlsx" className={styles.srOnly} onChange={(e) => pickUpload(e.target.files?.[0])} disabled={Boolean(busy)} data-testid="start-upload" />
                     </label>
                     <div role="log" aria-label="판독 진행">
                       {uploadProgress.map((line) => <div key={line}>{line}</div>)}
