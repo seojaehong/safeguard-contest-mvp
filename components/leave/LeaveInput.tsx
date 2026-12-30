@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 
 import { compareRow } from "@/lib/annual-leave";
 import { buildText, looksLikeHeader, normalizeDate, parseLines, readGrid } from "@/lib/leave-sheet";
@@ -11,6 +11,7 @@ import { todayLocal } from "@/lib/leave-today";
 import {
   WORKSPACES_CHANGED,
   getActiveWorkspace,
+  rosterAction,
   setMembers,
 } from "@/lib/leave-workspaces";
 import type { Workspace } from "@/lib/leave-workspaces";
@@ -143,14 +144,28 @@ export function LeaveInput() {
   // ★ 합치지 않고 **덮어쓴다.** 이 입력창의 내용이 곧 명부 전체다.
   //   합치면 타이핑 중간 상태("홍" → "홍길" → "홍길동")가 전부 남아 드롭다운이
   //   쓰레기로 찬다. 날짜 오타를 고쳐도 틀린 것이 같이 남는다.
+  const roster = useRef<{ id: string | null; text: string }>({ id: null, text: "" });
   useEffect(() => {
-    setMembers(
-      ws,
-      rows
-        .filter((r) => !r.error && r.hireDate)
-        .map((r) => ({ name: r.name, hireDate: r.hireDate }))
-    );
-  }, [rows, ws]);
+    const members = rows
+      .filter((r) => !r.error && r.hireDate)
+      .map((r) => ({ name: r.name, hireDate: r.hireDate }));
+    const currentId = ws?.id ?? null;
+    const action = rosterAction({
+      text,
+      savedText: roster.current.text,
+      previousId: roster.current.id,
+      currentId,
+      readable: members.length > 0,
+    });
+    // setMembers 가 알림을 보내 이 효과가 다시 돌기 전에 먼저 적어 둔다
+    roster.current = { id: currentId, text: action === "write" ? text : action === "clear" ? "" : roster.current.text };
+    if (action === "write") setMembers(ws, members);
+    if (action === "clear") {
+      setText("");
+      setSheet(null);
+      setFileNote(null);
+    }
+  }, [rows, text, ws]);
   const results = useMemo(
     () =>
       rows.map((r) => {
@@ -436,14 +451,15 @@ export function LeaveInput() {
               (.lv-offer 스타일은 그때 재사용할 수 있게 남겨 둔다) */}
 
           <p className="lv-roster__note" style={{ marginTop: 12 }}>
-            읽은 직원 <strong>{usable.length}명</strong>을{" "}
-            {ws ? <>「{ws.name}」 명부에 담았습니다. </> : <>명부에 담았습니다. </>}
-            <a href="/tools/leave/settlement">퇴직 연차 정산</a> 화면에서 골라 쓸 수 있습니다.
-            {ws?.remember
-              ? " 이 브라우저에 남습니다."
-              : ws
-                ? " 탭을 닫으면 사라집니다(위에서 기억하기를 켜면 남습니다)."
-                : " 탭을 닫으면 사라집니다."}
+            {ws ? (
+              <>
+                읽은 직원 <strong>{usable.length}명</strong>을 「{ws.name}」 명부에 담았습니다.{" "}
+                <a href="/tools/leave/settlement">퇴직 연차 정산</a> 화면에서 골라 쓸 수 있습니다.
+                {ws.remember ? " 이 브라우저에 남습니다." : " 탭을 닫으면 사라집니다(위에서 기억하기를 켜면 남습니다)."}
+              </>
+            ) : (
+              <>맨 위에서 사업장을 만들면 읽은 직원 <strong>{usable.length}명</strong>을 퇴직 연차 정산 화면에서도 골라 쓸 수 있습니다.</>
+            )}
           </p>
 
           <div className="lv-input__export">

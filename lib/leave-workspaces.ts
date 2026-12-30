@@ -230,3 +230,26 @@ export function forgetEverything(): void {
   } catch { /* 무시 */ }
   notify();
 }
+
+/**
+ * 입력창과 명부를 맞출 때 할 일. 입력창이 비어 있다고 명부를 지우면, 기억해 둔 명부가
+ * 화면을 여는 것만으로 사라진다(2026-12-30). 사용자가 바꾼 것만 명부에 옮긴다.
+ *  - clear: 다른 사업장으로 바꿨다. 앞 사업장 사람이 새 사업장 명부를 덮지 않게 입력창을 비운다
+ *  - write: 입력창 내용을 지금 사업장 명부로 삼는다
+ *  - keep:  아무것도 하지 않는다
+ */
+export function rosterAction(now: {
+  text: string;
+  /** 명부에 마지막으로 옮긴 입력 내용. 아직 없으면 빈 글자 */
+  savedText: string;
+  previousId: string | null;
+  currentId: string | null;
+  /** 읽어낸 사람이 있는가 */
+  readable: boolean;
+}): "clear" | "write" | "keep" {
+  if (!now.currentId) return "keep";
+  if (now.previousId && now.previousId !== now.currentId) return "clear";
+  if (now.text === now.savedText && now.previousId === now.currentId) return "keep";
+  if (now.text.trim() === "") return now.savedText === "" ? "keep" : "write";
+  return now.readable ? "write" : "keep";
+}

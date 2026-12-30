@@ -42,14 +42,16 @@ export function parseState(raw: string | null, known: readonly CheckArea[] = FAC
   }
   const areas = Array.isArray(saved?.areas) ? saved.areas : [];
   const answers = (saved?.answers && typeof saved.answers === "object" ? saved.answers : {}) as Record<string, unknown>;
+  const kept = Object.fromEntries(
+    known.flatMap((area) => area.items)
+      .filter((item) => ANSWERS.includes(answers[item.id]) && (answers[item.id] !== "skip" || item.skip))
+      .map((item) => [item.id, answers[item.id] as Answer]),
+  );
+  const answeredOn = saved?.answeredOn;
   return {
     areas: known.map((area) => area.id).filter((id) => areas.includes(id)),
-    answers: Object.fromEntries(
-      known.flatMap((area) => area.items)
-        .filter((item) => ANSWERS.includes(answers[item.id]) && (answers[item.id] !== "skip" || item.skip))
-        .map((item) => [item.id, answers[item.id] as Answer]),
-    ),
-    ...(typeof saved?.answeredOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(saved.answeredOn) ? { answeredOn: saved.answeredOn } : {}),
+    answers: kept,
+    ...(typeof answeredOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(answeredOn) ? { answeredOn } : {}),
   };
 }
 

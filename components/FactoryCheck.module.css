@@ -50,6 +50,10 @@
   list-style: none;
 }
 
+.date {
+  white-space: nowrap;
+}
+
 .overview {
   display: grid;
   gap: 8px;
@@ -105,7 +109,7 @@
 .sub {
   display: block;
   margin: 0 0 8px;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--ink-2);
 }
 
@@ -116,8 +120,8 @@
 
 .question {
   margin: 0;
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 700;
   line-height: 1.5;
   color: var(--ink);
 }
@@ -144,7 +148,7 @@
   gap: 4px;
   min-height: 48px;
   padding: 0 4px;
-  font-size: 14px;
+  font-size: 15px;
   border: 1px solid var(--rule);
   border-radius: var(--radius-control);
   color: var(--ink);
@@ -160,7 +164,7 @@
 }
 
 .detail dt {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--ink);
 }

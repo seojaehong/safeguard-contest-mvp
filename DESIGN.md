@@ -46,6 +46,7 @@ HEX는 먼셀 값의 근사이며 대비를 재서 확정했다(아래 5절).
 - **프리텐다드** 한 벌(가변 45~920). 2026-12-30 재홍님 결정으로 IBM Plex Sans KR에서 바꿨다 — 700 이상이 600으로 그려지고, 글꼴이 오기 전 숫자와 한글이 다른 글꼴로 섞여 보였다.
   `app/pretendard.css`가 `app/fonts/pretendard/`의 조각을 화면에 나온 글자만큼만 불러온다. `--font-product`·`--font-base`·`--font-hud`가 모두 이 글꼴이다.
 - 글꼴이 오기 전에는 `Pretendard Fallback`(윈도우 맑은 고딕, 폭 86%)이나 애플 SD 산돌고딕으로 한글과 숫자를 함께 그린다. 가짜 굵기 금지(`font-synthesis: none`)는 그대로다.
+- 글자 크기는 13·14·15·16·18·20·24px 와 제목 28~40px 단계만 쓴다. 소수점 크기와 650 같은 중간 굵기는 쓰지 않는다. 읽고 판단하는 글은 14px 아래로 내리지 않는다.
 - 출력 서식 미리보기는 `--font-document`(맑은 고딕 계열)를 그대로 쓴다 — 인쇄물과 같은 모양이어야 하기 때문이다.
 - 외국어 안내는 `--font-multilingual`(Noto Sans 태국·크메르·미얀마·데바나가리 CDN).
 - 숫자 칸(가능성·중대성·일시·인원)과 모든 `table`은 `font-variant-numeric: tabular-nums`.

@@ -34,32 +34,33 @@
   background: var(--danger-soft);
   border-radius: var(--radius-md);
   padding: 12px 16px;
-  font-size: 13.5px;
+  font-size: 15px;
   line-height: 1.6;
 }
 
 /* --- 헤더 --- */
 .lv-head__eyebrow {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-2);
   font-weight: 600;
 }
 
 .lv-head__title {
   margin: 8px 0 10px;
-  font-size: clamp(24px, 4.2vw, 34px);
-  line-height: 1.22;
-  letter-spacing: -0.022em;
+  font-size: clamp(30px, 4.2vw, 40px);
+  line-height: 1.25;
+  letter-spacing: -0.03em;
   font-weight: 700;
+  text-wrap: balance;
 }
 
 .lv-head__lede {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.72;
   color: var(--muted);
-  max-width: 62ch;
+  max-width: 600px;
 }
 
 /* --- ① 결론 배너 : 가장 먼저 읽히는 자리 --- */
@@ -86,7 +87,7 @@
 
 .lv-conclusion__headline {
   margin: 0;
-  font-size: clamp(19px, 3.2vw, 25px);
+  font-size: clamp(20px, 3.2vw, 24px);
   font-weight: 700;
   line-height: 1.35;
   letter-spacing: -0.015em;
@@ -94,14 +95,14 @@
 
 .lv-conclusion__detail {
   margin: 8px 0 0;
-  font-size: 14.5px;
+  font-size: 16px;
   line-height: 1.68;
   color: var(--ink);
 }
 
 .lv-conclusion__meta {
   margin: 10px 0 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.6;
   color: var(--muted);
 }
@@ -127,7 +128,7 @@
 
 .lv-stat__value {
   display: block;
-  font-size: 25px;
+  font-size: 24px;
   font-weight: 700;
   line-height: 1.16;
   font-variant-numeric: tabular-nums;
@@ -136,7 +137,7 @@
 .lv-stat__label {
   display: block;
   margin-top: 4px;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--muted);
   line-height: 1.4;
 }
@@ -149,8 +150,8 @@
   padding: 3px 9px;
   border: 1px solid currentColor;
   border-radius: var(--radius-sm);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 700;
   white-space: nowrap;
   line-height: 1.5;
 }
@@ -159,7 +160,7 @@
    4등급 중 색으로 구분되는 것이 하나뿐이어서(나머지는 무채색) 실제 구분은
    이 기호 한 글자가 전담한다. 12px 에 투명도까지 걸면 아무도 못 읽는다. */
 .lv-badge__mark {
-  font-weight: 800;
+  font-weight: 700;
 }
 
 /* ★ 2026-09-24 — 흰 배경 대비 실측값으로 교체.
@@ -183,7 +184,7 @@
 .lv-fold__summary {
   cursor: pointer;
   padding: 13px 18px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   list-style: none;
   display: flex;
@@ -196,7 +197,7 @@
 .lv-fold__summary::before {
   content: "▸";
   color: var(--accent);
-  font-size: 12px;
+  font-size: 13px;
   transition: transform 0.15s ease;
 }
 
@@ -217,7 +218,7 @@
 .lv-table table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13.5px;
+  font-size: 15px;
 }
 
 .lv-table thead th {
@@ -225,9 +226,9 @@
   padding: 11px 14px;
   background: var(--accent-soft);
   border-bottom: 1px solid var(--line-strong);
-  font-weight: 650;
+  font-weight: 700;
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: 14px;
 }
 
 .lv-table tbody td {
@@ -251,7 +252,7 @@
 
 .lv-table .basis {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 1.55;
 }
 
@@ -263,9 +264,9 @@
   padding: 18px 20px;
 }
 
-.lv-scope__title { margin: 0 0 10px; font-size: 16px; font-weight: 650; }
-.lv-scope__list { margin: 0; padding-left: 19px; font-size: 13.5px; line-height: 1.78; }
-.lv-scope__footer { margin: 12px 0 0; font-size: 13px; line-height: 1.7; color: var(--muted); }
+.lv-scope__title { margin: 0 0 10px; font-size: 18px; font-weight: 700; }
+.lv-scope__list { margin: 0; padding-left: 19px; font-size: 15px; line-height: 1.78; }
+.lv-scope__footer { margin: 12px 0 0; font-size: 14px; line-height: 1.7; color: var(--muted); }
 
 /* --- 사례 탭 (JS 없이 :target 대신 링크 전환) --- */
 .lv-tabs {
@@ -281,7 +282,7 @@
   border: 1px solid var(--line);
   border-bottom: none;
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  font-size: 13.5px;
+  font-size: 15px;
   color: var(--muted);
   text-decoration: none;
   background: var(--panel);
@@ -289,14 +290,14 @@
 
 .lv-tab[aria-current="page"] {
   color: var(--ink);
-  font-weight: 650;
+  font-weight: 700;
   background: var(--panel-strong);
   border-color: var(--line-strong);
   box-shadow: inset 0 2px 0 var(--accent);
 }
 
 /* --- 푸터 --- */
-.lv-foot { font-size: 12.5px; color: var(--muted); line-height: 1.66; }
+.lv-foot { font-size: 14px; color: var(--muted); line-height: 1.66; }
 .lv-foot p { margin: 0 0 5px; }
 .lv-foot a { color: var(--accent); }
 
@@ -326,7 +327,7 @@
   .lv-table tbody td::before {
     content: attr(data-label);
     color: var(--muted);
-    font-size: 12px;
+    font-size: 13px;
     flex: 0 0 auto;
   }
   .lv-table .num { text-align: right; }
@@ -344,7 +345,7 @@
   flex-wrap: wrap;
   max-width: 980px;
   margin: 0 auto;
-  padding: 14px 20px;
+  padding: 6px 20px;
   border-bottom: 1px solid var(--line);
 }
 .lv-nav__brand {
@@ -357,10 +358,12 @@
 .lv-nav__brand span { color: var(--muted); font-weight: 500; }
 .lv-nav__links { display: flex; gap: 14px; flex-wrap: wrap; }
 .lv-nav__links a {
-  font-size: 13.5px;
+  font-size: 15px;
   color: var(--muted);
   text-decoration: none;
-  padding: 4px 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height, 44px);
 }
 .lv-nav__links a:hover { color: var(--accent); }
 
@@ -377,17 +380,19 @@
 }
 .lv-how__num {
   display: inline-block;
-  font-size: 11.5px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--ink-2);
   margin-bottom: 7px;
 }
-.lv-how__item p { margin: 0; font-size: 13.5px; line-height: 1.66; color: var(--muted); }
+.lv-how__item p { margin: 0; font-size: 15px; line-height: 1.66; color: var(--muted); }
 .lv-how__item strong { color: var(--ink); }
-.lv-how__item a { color: var(--sign-blue); text-decoration: underline; text-underline-offset: 3px; }
+.lv-how__item a { color: var(--sign-blue); text-decoration: underline; text-underline-offset: 3px; display: inline-block; padding: 4px 0; }
 
 @media (max-width: 680px) {
-  .lv-nav { padding: 12px 14px; }
+  .lv-nav { padding: 4px 14px; gap: 0 16px; }
+  /* 글꼴이 바뀌어도 메뉴가 줄을 옮겨 다니지 않게 처음부터 둘째 줄에 둔다 */
+  .lv-nav__links { width: 100%; }
   .lv-how { grid-template-columns: 1fr; }
 }
 
@@ -398,26 +403,26 @@
   border-radius: var(--radius-md);
   padding: 20px 22px;
 }
-.lv-input__title { margin: 0 0 8px; font-size: 18px; font-weight: 700; }
-.lv-input__lede { margin: 0 0 12px; font-size: 14px; line-height: 1.68; color: var(--muted); }
+.lv-input__title { margin: 0 0 8px; font-size: 20px; font-weight: 700; }
+.lv-input__lede { margin: 0 0 12px; font-size: 15px; line-height: 1.68; color: var(--muted); }
 .lv-input__lede strong, .lv-input__privacy strong { color: var(--ink); }
 .lv-input__privacy {
   border: 1px solid var(--line);
   background: var(--accent-soft);
   border-radius: var(--radius-sm);
   padding: 9px 12px;
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 1.6;
   color: var(--muted);
   margin-bottom: 12px;
 }
 .lv-input__controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 10px; }
-.lv-input__field { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.lv-input__field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
 .lv-input__field input {
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
   padding: 7px 10px;
-  font-size: 14px;
+  font-size: 15px;
   font-family: inherit;
   background: var(--paper);
   color: var(--ink);
@@ -431,7 +436,7 @@
   display: inline-flex;
   align-items: center;
   padding: 8px 14px;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   cursor: pointer;
   font-family: inherit;
@@ -442,22 +447,22 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
   padding: 12px 14px;
-  font-size: 13.5px;
+  font-size: 15px;
   line-height: 1.7;
   font-family: var(--font-hud);
   background: var(--paper);
   color: var(--ink);
   resize: vertical;
 }
-.lv-input__summary { display: flex; gap: 14px; flex-wrap: wrap; margin: 12px 0 10px; font-size: 13px; color: var(--muted); }
+.lv-input__summary { display: flex; gap: 14px; flex-wrap: wrap; margin: 12px 0 10px; font-size: 14px; color: var(--muted); }
 .lv-input__summary .is-diff { color: var(--sign-red); font-weight: 600; }
-.lv-input__muted { color: var(--muted); font-size: 12.5px; }
-.lv-input__note { margin: 10px 0 0; font-size: 12.5px; line-height: 1.66; color: var(--muted); }
+.lv-input__muted { color: var(--muted); font-size: 14px; }
+.lv-input__note { margin: 10px 0 0; font-size: 14px; line-height: 1.66; color: var(--muted); }
 .lv-input__export { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .lv-input__file { position: relative; overflow: hidden; cursor: pointer; }
 .lv-input__file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .lv-input__filenote {
-  margin: 0 0 8px; font-size: 12.5px; line-height: 1.6;
+  margin: 0 0 8px; font-size: 14px; line-height: 1.6;
   color: var(--accent); background: var(--accent-soft);
   border-radius: var(--radius-sm); padding: 8px 11px;
 }
@@ -469,22 +474,25 @@
   padding: 13px 15px;
   margin: 12px 0 0;
 }
-.lv-clause legend { font-size: 13px; font-weight: 650; padding: 0 5px; }
+/* 제목이 두 줄이 되어도 테두리와 겹치지 않게 상자 안에 둔다 */
+.lv-clause legend { float: left; width: 100%; margin-bottom: 8px; padding: 0; font-size: 15px; font-weight: 700; line-height: 1.5; }
+.lv-clause legend + * { clear: both; }
 .lv-clause__opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .lv-clause__opts label {
   display: inline-flex; align-items: center; gap: 6px;
   border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
-  padding: 7px 12px; font-size: 13px; cursor: pointer; background: var(--paper);
+  min-height: var(--control-height, 44px);
+  padding: 7px 12px; font-size: 15px; cursor: pointer; background: var(--paper);
 }
-.lv-clause__opts label.is-on { border-color: var(--accent); color: var(--accent); font-weight: 650; }
-.lv-clause__hint { margin: 9px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.lv-clause__opts label.is-on { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.lv-clause__hint { margin: 9px 0 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
 /* 섹션 묶음 (2026-09-23) */
 .lv-section { display: flex; flex-direction: column; gap: 10px; }
-.lv-section__title { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.015em; }
-.lv-section__lede { margin: 0; font-size: 14px; line-height: 1.66; color: var(--muted); }
+.lv-section__title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.015em; }
+.lv-section__lede { margin: 0; font-size: 15px; line-height: 1.66; color: var(--muted); }
 .lv-input__field select {
   border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
-  padding: 7px 10px; font-size: 14px; font-family: inherit;
+  padding: 7px 10px; font-size: 15px; font-family: inherit;
   background: var(--paper); color: var(--ink);
 }
 /* 엑셀 열 매핑 (2026-09-23) */
@@ -492,10 +500,10 @@
   border: 1px solid var(--line-strong); border-radius: var(--radius-md);
   background: var(--paper); padding: 13px 15px; margin-bottom: 10px;
 }
-.lv-map__title { margin: 0 0 8px; font-size: 13px; font-weight: 650; }
+.lv-map__title { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
 .lv-map__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .lv-map__foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
-.lv-map__check { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.lv-map__check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
 
 /* 세션 직원 명부 — 연차 계산 화면에서 읽은 직원을 다른 화면에서 고른다 (2026-09-23) */
 .lv-roster {
@@ -503,16 +511,16 @@
   background: var(--accent-soft); padding: 13px 15px; margin-bottom: 12px;
 }
 .lv-roster__pick { max-width: 340px; }
-.lv-roster__note { margin: 9px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.lv-roster__note { margin: 9px 0 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
 .lv-roster__note strong { color: var(--ink); }
 .lv-roster__clear {
   border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
   background: var(--paper); color: var(--ink);
-  padding: 3px 9px; font-size: 12px; font-family: inherit; cursor: pointer;
+  min-height: var(--control-height, 44px); padding: 3px 12px; font-size: 14px; font-family: inherit; cursor: pointer;
 }
 .lv-roster__clear:hover { border-color: var(--accent); color: var(--accent); }
 .lv-roster__empty {
-  margin: 0 0 12px; padding: 10px 13px; font-size: 12.5px; line-height: 1.6;
+  margin: 0 0 12px; padding: 10px 13px; font-size: 14px; line-height: 1.6;
   border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); color: var(--muted);
 }
 
@@ -565,7 +573,7 @@
   .lv-ws { width: calc(100% - 28px); margin-top: 12px; }
 }
 .lv-ws--ask { border-color: var(--sc-steel-950, #14171a); }
-.lv-ws__ask { margin: 0 0 10px; font-size: 14.5px; font-weight: 650; }
+.lv-ws__ask { margin: 0 0 10px; font-size: 16px; font-weight: 700; }
 .lv-ws__choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 9px; }
 .lv-ws__choices button {
   display: flex; flex-direction: column; gap: 3px; text-align: left;
@@ -573,8 +581,8 @@
   background: var(--paper); padding: 11px 13px; cursor: pointer; font-family: inherit;
 }
 .lv-ws__choices button:hover { border-color: var(--sc-steel-950, #14171a); }
-.lv-ws__choices strong { font-size: 14px; color: var(--ink); }
-.lv-ws__choices span { font-size: 12.5px; color: var(--muted); }
+.lv-ws__choices strong { font-size: 15px; color: var(--ink); }
+.lv-ws__choices span { font-size: 14px; color: var(--muted); }
 .lv-ws__row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .lv-ws__pick { min-width: 190px; }
 .lv-ws__add { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
@@ -586,11 +594,11 @@
 .lv-ws__foot {
   display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
   margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--line);
-  font-size: 12.5px; color: var(--muted);
+  font-size: 14px; color: var(--muted);
 }
 .lv-ws__remember { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .lv-ws__state { flex: 1 1 240px; }
-.lv-ws__note { margin: 9px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.lv-ws__note { margin: 9px 0 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
 
 @media print { .lv-ws { display: none; } }
 
@@ -600,13 +608,13 @@
   border: 1px solid var(--line-strong); border-left: 4px solid var(--sc-danger, #d92d20);
   border-radius: var(--radius-sm); background: var(--paper);
 }
-.lv-offer__head { margin: 0 0 6px; font-size: 14.5px; font-weight: 650; }
-.lv-offer__body { margin: 0; font-size: 13px; line-height: 1.7; color: var(--muted); }
+.lv-offer__head { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
+.lv-offer__body { margin: 0; font-size: 14px; line-height: 1.7; color: var(--muted); }
 .lv-offer__body strong, .lv-offer__head strong { color: var(--ink); }
 .lv-offer__body a { color: var(--sc-danger, #d92d20); }
 
 .lv-terms {
-  margin: 0; padding: 11px 14px; font-size: 13px; line-height: 1.66;
+  margin: 0; padding: 11px 14px; font-size: 14px; line-height: 1.66;
   border: 1px solid var(--rule-soft);
   border-radius: var(--radius-sm); background: var(--desk); color: var(--ink-2);
 }
@@ -622,3 +630,9 @@
   .lv-input__area,
   .lv-ws__add input { font-size: 16px; }
 }
+
+/* 2026-12-30 디자인 검수 — 글자는 사이트와 같은 단계만 쓴다: 배지 13 · 안내 14 · 본문 15 · 소개 16 · 소제목 18~20 · 제목 30~40.
+   소수점 크기와 650·800 굵기는 쓰지 않는다. 본문 끝에 한 낱말만 남지 않게 한다. */
+.lv-page p, .lv-page li, .lv-ws p { text-wrap: pretty; }
+.lv-input__note + .lv-input__area { margin-top: 10px; }
+.lv-keep { white-space: nowrap; }

@@ -1,4 +1,5 @@
-/* 제품 글꼴 프리텐다드 1.3.9(OFL, app/fonts/pretendard/OFL.txt). 화면에 나온 글자가 든 조각만 내려받는다. */
+/* 라이선스 전문은 /fonts/Pretendard-OFL.txt 로 함께 배포한다.
+    제품 글꼴 프리텐다드 1.3.9(OFL, app/fonts/pretendard/OFL.txt). 화면에 나온 글자가 든 조각만 내려받는다. */
 /* 프리텐다드가 오기 전 윈도우에서 보일 글꼴. 숫자까지 한 글꼴로 그리고, 바뀔 때 줄이 덜 밀리게 폭을 맞춘다. */
 @font-face {
   font-family: "Pretendard Fallback";

@@ -23,6 +23,8 @@ export type CheckConfig = {
   picked: string;
   notPicked: string;
   nothingApplies: string;
+  /** 고칠 일 아래에 적는, 법에 적힌 것과 권하는 것의 구분 */
+  lawNote: string;
   source: ReactNode;
   /** 함께 볼 다른 점검 */
   related: ReactNode;
@@ -142,7 +144,7 @@ export function CheckRunner({ config }: { config: CheckConfig }) {
       <section className={styles.wrap}>
         {/* 날짜를 알기 전에도 자리를 잡아 두어 목록이 아래로 밀리지 않게 한다 */}
         <p className={styles.notice} style={today ? undefined : { visibility: "hidden" }}>{config.notice(today)}</p>
-        {state.answeredOn && today && state.answeredOn < today ? (
+        {state.answeredOn && today && state.answeredOn < today && Object.keys(state.answers).length > 0 ? (
           <p className={styles.text}>{state.answeredOn}에 답한 내용이 남아 있어요. 그대로 이어서 고치거나 지우고 새로 시작하세요.</p>
         ) : null}
         <h2 ref={heading} tabIndex={-1} className={styles.title}>{config.startTitle}</h2>
@@ -252,7 +254,7 @@ export function CheckRunner({ config }: { config: CheckConfig }) {
       <p className={styles.text}>
         {result.total}개 중 {result.answered}개에 답했고, {result.yes}개는 괜찮다고 했어요.
         {result.skipped > 0 ? ` 해당하지 않는 ${result.skipped}개는 뺐어요.` : ""}
-        {state.answeredOn ? ` 마지막으로 답을 고친 날은 ${state.answeredOn.replaceAll("-", "\u2011")}이에요.` : ""}
+        {state.answeredOn ? <> 마지막으로 답을 고친 날은 <time className={styles.date}>{state.answeredOn}</time>이에요.</> : null}
       </p>
       <p className={styles.text}>
         {config.picked}: {areas.map((item) => item.label).join(", ")}
@@ -280,7 +282,7 @@ export function CheckRunner({ config }: { config: CheckConfig }) {
         </ol>
       ) : null}
       {result.todo.length > 0 ? (
-        <p className={styles.sub}>할 일에는 법에 적힌 것과 SafeClaw가 권하는 것이 함께 있어요. 정확한 기준은 관련 조문에서 확인하세요.</p>
+        <p className={styles.sub}>{config.lawNote}</p>
       ) : null}
       <Remaining title="모르겠다고 답한 것" showHow items={result.unsure} />
       <Remaining title="아직 답하지 않은 것" items={result.unanswered} />

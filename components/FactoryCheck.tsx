@@ -16,6 +16,7 @@ const config: CheckConfig = {
   picked: "고른 위험",
   notPicked: "고르지 않아 확인하지 않은 위험",
   nothingApplies: "우리 공장에 해당하는 문항이 없어요",
+  lawNote: "할 일에는 법에 적힌 것과 SafeClaw가 권하는 것이 함께 있어요. 정확한 기준은 관련 조문에서 확인하세요.",
   source: (
     <>
       <a href={FACTORY_CHECK_SOURCE_URL} target="_blank" rel="noreferrer">노동부 자료</a>를 바탕으로 SafeClaw가 다시 쓴 자체 점검이며 점검을 마쳐도 감독 대상에서 빠지는 것은 아니에요. 노동부 자료는 2026년 12월 28일에 나왔어요.
