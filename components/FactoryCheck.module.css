@@ -50,6 +50,20 @@
   list-style: none;
 }
 
+.overview {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 16px 16px 16px 36px;
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+}
+
+.overview strong {
+  color: var(--ink);
+}
+
 .pick,
 .card {
   padding: 16px;
@@ -97,6 +111,7 @@
 
 .pick .sub {
   margin: 0;
+  font-size: 15px;
 }
 
 .question {
@@ -209,6 +224,7 @@
   color: var(--ink-2);
 }
 
+.related a,
 .source a {
   text-decoration: underline;
 }
@@ -220,7 +236,8 @@
     display: none;
   }
 
-  .actions {
+  .actions,
+  .related {
     display: none;
   }
 

@@ -1,0 +1,28 @@
+"use client";
+
+import Link from "next/link";
+
+import { CheckRunner, type CheckConfig } from "@/components/CheckRunner";
+import { COLD_CHECK_AREAS, COLD_CHECK_SOURCE_URL, coldNotice } from "@/lib/cold-check/content";
+
+const config: CheckConfig = {
+  areas: COLD_CHECK_AREAS,
+  storageKey: "safeclaw:cold-check",
+  everyArea: true,
+  notice: coldNotice,
+  startTitle: "다섯 가지를 차례로 확인해요",
+  startHint: "추위로 생기는 병을 막는 일은 지금도 사업주의 의무예요(산업안전보건법 제39조). 무엇을 해야 하는지 정하는 세부 규칙은 2026년 12월 30일 현재 아직 개정 중이에요.",
+  picked: "확인한 수칙",
+  notPicked: "확인하지 않은 수칙",
+  nothingApplies: "우리 회사에 해당하는 문항이 없어요",
+  source: (
+    <>
+      <a href={COLD_CHECK_SOURCE_URL} target="_blank" rel="noreferrer">노동부 자료</a>를 바탕으로 SafeClaw가 다시 쓴 자체 점검이며 점검을 마쳐도 감독 대상에서 빠지는 것은 아니에요. 노동부 자료는 2026년 11월 13일에 나왔어요.
+    </>
+  ),
+  related: <>50인 미만 공장에서는 <Link prefetch={false} href="/tools/factory-check">제조업 6+1 사전점검</Link>도 해 보세요.</>,
+};
+
+export function ColdCheck() {
+  return <CheckRunner config={config} />;
+}

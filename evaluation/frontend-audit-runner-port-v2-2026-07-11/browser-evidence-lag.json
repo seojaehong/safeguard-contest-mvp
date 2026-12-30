@@ -922,5 +922,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "제품 글꼴을 프리텐다드로 바꾸고 6+1 점검 안내 자리를 미리 잡음. 휴대폰과 PC 폭에서 운영 화면과 나란히 확인함",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "f9033d97c1f55e9b01da863d9bfc551b45cf33e4cc62fe47f27a63d605cf184a",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "제품 글꼴을 프리텐다드로 바꾸고 6+1 점검 안내 자리를 미리 잡음. 한파 5대 수칙 점검 화면을 더함. 휴대폰과 PC 폭에서 로컬 빌드로 확인함",
+    "recordedAt": "2026-12-30"
   }
 ]
