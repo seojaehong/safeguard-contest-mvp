@@ -25,7 +25,7 @@
   --radius-soft: 4px;
   --radius-micro: 4px;
   --radius-workbench: 4px;
-  --font-product: var(--font-plex-kr, "IBM Plex Sans KR"), "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-product: "Pretendard Variable", "Pretendard Fallback", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --font-base: var(--font-product);
   --font-document: var(--font-product);
 
@@ -67,7 +67,7 @@
   margin: 8px 0 0;
   font-size: 16px;
   line-height: 1.6;
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 @media (max-width: 640px) {

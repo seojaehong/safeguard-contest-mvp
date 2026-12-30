@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 
 import { compareRow } from "@/lib/annual-leave";
 import { buildText, looksLikeHeader, normalizeDate, parseLines, readGrid } from "@/lib/leave-sheet";
@@ -9,11 +9,15 @@ import { isLeaveCalculationError, leaveCsv, leaveExportRow } from "@/lib/leave-e
 import { downloadLeaveTemplate } from "@/lib/leave-template-xlsx";
 import { todayLocal } from "@/lib/leave-today";
 import {
+  getMembers,
+  listWorkspaces,
+  onWorkspacesChanged,
   WORKSPACES_CHANGED,
   getActiveWorkspace,
+  memberKey,
   setMembers,
 } from "@/lib/leave-workspaces";
-import type { Workspace } from "@/lib/leave-workspaces";
+import type { Workspace, WorkspaceMember } from "@/lib/leave-workspaces";
 import { trackLeave } from "@/lib/leave-analytics";
 import { StatusBadge } from "@/components/leave/LeaveUI";
 
@@ -57,6 +61,11 @@ function saveTemplate(t: Template): void {
   }
 }
 
+function sameMembers(a: WorkspaceMember[], b: WorkspaceMember[]): boolean {
+  const keys = new Set(b.map(memberKey));
+  return a.length === b.length && a.every((m) => keys.has(memberKey(m)));
+}
+
 export function LeaveInput() {
   const [text, setText] = useState("");
   // 기준일은 **마운트 후에** 채운다. SSR 은 서버 시계(UTC)로 렌더하는데,
@@ -67,6 +76,7 @@ export function LeaveInput() {
   const [copied, setCopied] = useState(false);
   const [fileNote, setFileNote] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
+  const fileRun = useRef(0);
   /** 엑셀에서 읽은 원본 표 — 열 매핑을 다시 할 수 있게 들고 있는다 */
   const [sheet, setSheet] = useState<string[][] | null>(null);
   /** 열 매핑 (0-based). null = 안 씀 */
@@ -80,6 +90,8 @@ export function LeaveInput() {
    * exceljs 를 동적 import 해서 첫 화면 용량에 영향을 주지 않는다.
    */
   async function handleFile(file: File) {
+    // 읽는 사이에 지우거나 다른 내용을 넣었으면 늦게 온 결과를 버린다
+    const run = ++fileRun.current;
     setReading(true);
     setFileNote(null);
     trackLeave("leave_upload_try");
@@ -87,6 +99,7 @@ export function LeaveInput() {
       const ExcelJS = (await import("exceljs")).default;
       const wb = new ExcelJS.Workbook();
       await wb.xlsx.load(await file.arrayBuffer());
+      if (run !== fileRun.current) return;
       const ws = wb.worksheets[0];
       if (!ws) {
         trackLeave("leave_upload_fail");
@@ -116,11 +129,21 @@ export function LeaveInput() {
           "열이 잘못 잡혔으면 아래에서 바꾸세요."
       );
     } catch {
+      if (run !== fileRun.current) return;
       trackLeave("leave_upload_fail");
       setFileNote("이 파일은 읽지 못했습니다. xlsx 형식인지 확인하시거나 내용을 붙여넣어 주세요.");
     } finally {
-      setReading(false);
+      if (run === fileRun.current) setReading(false);
     }
+  }
+
+  /** 직접 넣거나 지울 때. 읽던 파일이 뒤늦게 덮지 않게 하고, 앞 파일의 열 고르기도 닫는다 */
+  function replaceText(next: string) {
+    fileRun.current += 1;
+    setReading(false);
+    setSheet(null);
+    setFileNote(null);
+    setText(next);
   }
 
   const rows = useMemo(() => parseLines(text), [text]);
@@ -130,27 +153,45 @@ export function LeaveInput() {
   const [resultTracked, setResultTracked] = useState(false);
   /** 지금 고른 사업장 — 읽어낸 직원은 여기로 들어간다 */
   const [ws, setWs] = useState<Workspace | null>(null);
+  const [inRoster, setInRoster] = useState<WorkspaceMember[]>([]);
+  const [saveNote, setSaveNote] = useState("");
+  const shownId = useRef<string | null>(null);
   useEffect(() => {
-    const sync = () => setWs(getActiveWorkspace());
+    const sync = () => {
+      const active = getActiveWorkspace();
+      // 보던 사업장을 지웠으면 붙여넣은 이름도 화면에서 지운다. 읽는 중이던 파일도 버린다
+      if (shownId.current && !listWorkspaces().some((w) => w.id === shownId.current)) {
+        fileRun.current += 1;
+        setText(""); setSheet(null); setFileNote(null); setReading(false);
+      }
+      shownId.current = active?.id ?? null;
+      setWs(active);
+      setInRoster(getMembers(active));
+    };
     sync();
-    window.addEventListener(WORKSPACES_CHANGED, sync);
-    return () => window.removeEventListener(WORKSPACES_CHANGED, sync);
+    return onWorkspacesChanged(sync);
   }, []);
 
-  // 읽어낸 직원을 세션 명부에 넣는다 — 퇴직정산 화면에서 같은 사람을 다시
-  // 입력하지 않게 하기 위해서다. 같은 탭에서만 유지되고 서버로 나가지 않는다.
-  //
-  // ★ 합치지 않고 **덮어쓴다.** 이 입력창의 내용이 곧 명부 전체다.
-  //   합치면 타이핑 중간 상태("홍" → "홍길" → "홍길동")가 전부 남아 드롭다운이
-  //   쓰레기로 찬다. 날짜 오타를 고쳐도 틀린 것이 같이 남는다.
-  useEffect(() => {
-    setMembers(
-      ws,
-      rows
-        .filter((r) => !r.error && r.hireDate)
-        .map((r) => ({ name: r.name, hireDate: r.hireDate }))
-    );
-  }, [rows, ws]);
+  // 명부는 「명부에 담기」를 눌렀을 때만 바뀐다. 입력창을 따라 저절로 저장하면 예시·다른 사업장
+  // 대장·읽는 중인 파일이 지금 사업장 명부를 덮는다.
+  const readMembers = useMemo(() => {
+    const map = new Map(rows.filter((r) => !r.error && r.hireDate).map((r) => [memberKey(r), { name: r.name, hireDate: r.hireDate }]));
+    return [...map.values()];
+  }, [rows]);
+  const same = useMemo(() => sameMembers(readMembers, inRoster), [readMembers, inRoster]);
+  function saveRoster() {
+    setSaveNote("");
+    if (inRoster.length > 0 && !confirm(`「${ws?.name}」 명부 ${inRoster.length}명을 지금 읽은 ${readMembers.length}명으로 바꿉니다. 계속할까요?`)) return;
+    // 묻는 사이나 그 전에 다른 탭에서 명부나 기억하기를 바꿨으면 덮지 않고 최신 상태를 먼저 보여 준다
+    const now = listWorkspaces().find((w) => w.id === ws?.id);
+    if (now && (now.remember !== ws?.remember || !sameMembers(getMembers(now), inRoster))) {
+      // 명부와 위쪽 「기억하기」 표시를 함께 새로 고친다
+      window.dispatchEvent(new Event(WORKSPACES_CHANGED));
+      setSaveNote("다른 탭에서 이 명부나 기억하기를 바꿨습니다. 지금 명부를 확인하고 다시 눌러 주세요.");
+      return;
+    }
+    if (setMembers(ws, readMembers) === null) setSaveNote("명부에 담지 못했습니다. 브라우저 저장 공간이 막혀 있거나 이미 지운 사업장입니다.");
+  }
   const results = useMemo(
     () =>
       rows.map((r) => {
@@ -233,11 +274,11 @@ export function LeaveInput() {
         >
           빈 서식 내려받기
         </button>
-        <button type="button" className="lv-input__btn is-ghost" onClick={() => setText(SAMPLE)}>
+        <button type="button" className="lv-input__btn is-ghost" onClick={() => replaceText(SAMPLE)}>
           예시 채우기
         </button>
         {text && (
-          <button type="button" className="lv-input__btn is-ghost" onClick={() => setText("")}>
+          <button type="button" className="lv-input__btn is-ghost" onClick={() => replaceText("")}>
             지우기
           </button>
         )}
@@ -326,7 +367,7 @@ export function LeaveInput() {
       <textarea
         className="lv-input__area"
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => { fileRun.current += 1; setReading(false); setText(e.target.value); }}
         rows={6}
         spellCheck={false}
         placeholder={"이름\t입사일\t연차일수(선택)\n홍길동\t2019-03-02\t18"}
@@ -388,7 +429,7 @@ export function LeaveInput() {
                     return (
                       <tr key={i} data-diff="true">
                         <td data-label="이름">{r.name}</td>
-                        <td data-label="입사일">{r.hireDate}</td>
+                        <td className="lv-keep" data-label="입사일">{r.hireDate}</td>
                         <td className="num" data-label="부여일수">—</td>
                         <td className="num" data-label="대장">
                           {r.recordedDays ?? r.recordedRaw ?? "—"}
@@ -404,9 +445,9 @@ export function LeaveInput() {
                   }
                   const hasRecorded = r.recordedDays !== null;
                   return (
-                    <tr key={i} data-diff={hasRecorded && res.verdict === "diff" ? "true" : undefined}>
+                    <tr key={i} data-diff={(hasRecorded && res.verdict === "diff") || r.recordedRaw && !hasRecorded ? "true" : undefined}>
                       <td data-label="이름">{r.name}</td>
-                      <td data-label="입사일">{r.hireDate}</td>
+                      <td className="lv-keep" data-label="입사일">{r.hireDate}</td>
                       <td className="num" data-label="부여일수">
                         <strong>{res.calculatedDays}</strong>
                       </td>
@@ -436,13 +477,27 @@ export function LeaveInput() {
               (.lv-offer 스타일은 그때 재사용할 수 있게 남겨 둔다) */}
 
           <p className="lv-roster__note" style={{ marginTop: 12 }}>
-            읽은 직원 <strong>{usable.length}명</strong>을{" "}
-            {ws ? <>「{ws.name}」 명부에 담았습니다. </> : <>명부에 담았습니다. </>}
-            <a href="/tools/leave/settlement">퇴직 연차 정산</a> 화면에서 골라 쓸 수 있습니다.
-            {ws?.remember
-              ? " 이 브라우저에 남습니다."
-              : " 탭을 닫으면 사라집니다(위에서 기억하기를 켜면 남습니다)."}
+            {!ws ? (
+              <>맨 위에서 사업장을 만들면 읽은 직원을 명부에 담아 퇴직 연차 정산 화면에서도 골라 쓸 수 있습니다.</>
+            ) : same ? (
+              <>
+                「{ws.name}」 명부에 <strong>{inRoster.length}명</strong>이 담겨 있습니다.{" "}
+                <a href="/tools/leave/settlement">퇴직 연차 정산</a> 화면에서 골라 쓸 수 있습니다.
+                {ws.remember ? " 이 브라우저에 남습니다." : " 탭을 닫으면 사라집니다(위에서 기억하기를 켜면 남습니다)."}
+              </>
+            ) : (
+              <>
+                명부에 담으면 퇴직 연차 정산 화면에서 이름만 골라 쓸 수 있습니다.
+                {inRoster.length > 0 ? ` 지금 「${ws.name}」 명부에는 ${inRoster.length}명이 있습니다.` : ""}
+              </>
+            )}
           </p>
+          {ws && !same && readMembers.length > 0 && (
+            <button type="button" className="lv-input__btn is-ghost" disabled={reading} onClick={saveRoster}>
+              {readMembers.length}명을 「{ws.name}」 명부에 담기
+            </button>
+          )}
+          {saveNote && <p role="alert" className="lv-roster__note">{saveNote}</p>}
 
           <div className="lv-input__export">
             <button

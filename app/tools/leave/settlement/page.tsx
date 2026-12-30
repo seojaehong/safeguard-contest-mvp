@@ -51,8 +51,10 @@ export default function SettlementPage() {
         <div className="lv-how__item">
           <span className="lv-how__num">근거</span>
           <p>
-            고용노동부 <strong>근로기준과-5802</strong>(2009-12-31),{" "}
-            <strong>근기 68207-620</strong>(2003-05-23)
+            고용노동부 <strong>근로기준과-5802</strong>
+            <time className="lv-keep">(2009-12-31)</time>,{" "}
+            <strong>근기 68207-620</strong>
+            <time className="lv-keep">(2003-05-23)</time>
           </p>
         </div>
         <div className="lv-how__item">

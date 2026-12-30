@@ -64,7 +64,7 @@ export default function LeaveToolPage() {
         <h2 className="lv-scope__title">계산 범위</h2>
         <ul className="lv-scope__list">
           <li>
-            <strong>상시 5인 이상 사업장</strong>의 <strong>1주 소정근로시간 15시간 이상</strong>
+            <strong>상시 5인 이상 사업장</strong>의 <strong>1주 소정근로시간 15시간 이상</strong>{" "}
             근로자를 전제로 합니다
           </li>
           <li>
