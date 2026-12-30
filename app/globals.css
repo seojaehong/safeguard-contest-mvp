@@ -25710,10 +25710,10 @@ button.safeclaw-home-submit:hover {
 }
 .public-home .assessment-table col.col-task { width: 14.5%; }
 .public-home .assessment-table col.col-hazard { width: 23.5%; }
-.public-home .assessment-table col.col-risk { width: 14%; }
+.public-home .assessment-table col.col-risk { width: 11%; }
 .public-home .assessment-table col.col-measure { width: 26%; }
 .public-home .assessment-table col.col-owner { width: 10.5%; }
-.public-home .assessment-table col.col-due { width: 11.5%; }
+.public-home .assessment-table col.col-due { width: 14.5%; }
 .public-home .assessment-table thead th {
   padding: 8px 4px;
   background-color: var(--desk);
@@ -25745,7 +25745,7 @@ button.safeclaw-home-submit:hover {
   text-align: center;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
-  white-space: normal;
+  white-space: nowrap;
 }
 .public-home .assessment-table tbody td.cell-revise {
   background-color: var(--sign-yellow-soft);
@@ -26021,5 +26021,5 @@ button.safeclaw-home-submit:hover {
   .public-home .safeclaw-faq-panel { padding: 0 20px 20px; }
 
   .public-home .site-footer { padding: 32px 0 40px; }
-  .public-home .footer-nav { gap: 20px; }
+  .public-home .footer-nav { gap: 0 20px; }
 }

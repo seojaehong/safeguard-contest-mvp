@@ -67,7 +67,7 @@
   margin: 8px 0 0;
   font-size: 16px;
   line-height: 1.6;
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 @media (max-width: 640px) {

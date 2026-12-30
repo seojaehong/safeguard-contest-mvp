@@ -4,13 +4,13 @@
   font-family: "Pretendard Fallback";
   src: local("Malgun Gothic"), local("MalgunGothic"), local("맑은 고딕");
   font-weight: 100 500;
-  size-adjust: 88%;
+  size-adjust: 86%;
 }
 @font-face {
   font-family: "Pretendard Fallback";
   src: local("Malgun Gothic Bold"), local("MalgunGothicBold"), local("맑은 고딕 Bold");
   font-weight: 600 900;
-  size-adjust: 88%;
+  size-adjust: 86%;
 }
 /* [0] */
 @font-face {

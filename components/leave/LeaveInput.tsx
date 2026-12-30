@@ -441,7 +441,9 @@ export function LeaveInput() {
             <a href="/tools/leave/settlement">퇴직 연차 정산</a> 화면에서 골라 쓸 수 있습니다.
             {ws?.remember
               ? " 이 브라우저에 남습니다."
-              : " 탭을 닫으면 사라집니다(위에서 기억하기를 켜면 남습니다)."}
+              : ws
+                ? " 탭을 닫으면 사라집니다(위에서 기억하기를 켜면 남습니다)."
+                : " 탭을 닫으면 사라집니다."}
           </p>
 
           <div className="lv-input__export">

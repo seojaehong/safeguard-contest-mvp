@@ -928,5 +928,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "제품 글꼴을 프리텐다드로 바꾸고 6+1 점검 안내 자리를 미리 잡음. 한파 5대 수칙 점검 화면을 더함. 휴대폰과 PC 폭에서 로컬 빌드로 확인함",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "1d504e7fe86ec8ea8a53f1117c65b7bc757456c54aedd413c1206c9ef63a03bc",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "제품 글꼴을 프리텐다드로 바꾸고 한파 5대 수칙 점검 화면을 더함. 연차와 6+1 안내 자리를 미리 잡고 첫 화면 견본 표 날짜 칸을 넓힘. 휴대폰과 PC 폭에서 로컬 빌드로 확인함",
+    "recordedAt": "2026-12-30"
   }
 ]

@@ -170,7 +170,7 @@ function AssessmentSample() {
               </td>
               <td data-label="감소대책">보행 통로 분리 및 후진 <span className="keep-dot">경광등·</span>유도자 배치</td>
               <td data-label="담당" className="cell-owner">입고담당</td>
-              <td data-label="기한" className="cell-date">2026.<wbr />12.15</td>
+              <td data-label="기한" className="cell-date">2026.12.15</td>
             </tr>
             <tr>
               <td data-label="작업">
@@ -189,7 +189,7 @@ function AssessmentSample() {
                 </span>
               </td>
               <td data-label="담당" className="cell-owner">포장담당</td>
-              <td data-label="기한" className="cell-date">2026.<wbr />12.18</td>
+              <td data-label="기한" className="cell-date">2026.12.18</td>
             </tr>
             <tr>
               <td data-label="작업">

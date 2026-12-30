@@ -320,6 +320,9 @@
     border: 0;
     text-align: left;
   }
+  /* 카드에서는 칸 안쪽 여백이 없어 막대가 첫 글자를 덮는다. 줄 전체의 왼쪽 끝에 둔다 */
+  .lv-table tr[data-diff="true"] { box-shadow: inset 3px 0 0 var(--sc-danger, #d92d20); }
+  .lv-table tr[data-diff="true"] td:first-child { box-shadow: none; }
   .lv-table tbody td::before {
     content: attr(data-label);
     color: var(--muted);
