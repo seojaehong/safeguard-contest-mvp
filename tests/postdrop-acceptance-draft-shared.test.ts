@@ -33,11 +33,12 @@ describe("허용 여부 입력 — 미저장 값을 같은 행의 두 입력이 
     expect(saved).toContain('value="보호구 착용"');
   });
 
-  it("끝에 빈칸만 붙인 글은 새로 읽은 조건을 가리지 않고, 실제로 고친 글은 남긴다", () => {
-    const show = (condition: string) => renderToStaticMarkup(createElement(AcceptanceInput, { ...base, value: "conditional", condition: "새 조건",
-      draft: { editing: true, condition, from: "옛 조건" }, onDraft: () => {} }));
+  it("적던 글은 저장된 조건이 그대로일 때만 남고, 바뀌면 새 조건을 보여 준다", () => {
+    const show = (condition: string, from = "옛 조건") => renderToStaticMarkup(createElement(AcceptanceInput, { ...base, value: "conditional", condition: "새 조건",
+      draft: { editing: true, condition, from }, onDraft: () => {} }));
     expect(show("옛 조건 ")).toContain('value="새 조건"');
-    expect(show("고친 조건")).toContain('value="고친 조건"');
+    expect(show("고친 조건")).toContain('value="새 조건"');
+    expect(show("고친 조건", "새 조건")).toContain('value="고친 조건"');
   });
 
   it("부모가 맡지 않으면(onDraft 없음) 종전처럼 스스로 들고 있는 값으로 그린다", () => {

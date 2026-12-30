@@ -226,11 +226,27 @@ it.skipIf(!offline)("tells the user when an edit was not saved and keeps text ty
     await expect.poll(() => ledger.innerText()).toContain("합성 척도");
     await expect.poll(() => page.getByLabel("실시 시작일", { exact: true }).inputValue()).toBe("2026-12-30");
 
-    // 저장하지 않은 날짜는 확정하기 전에 먼저 저장한다
+    // 다른 창에서 담당자가 바뀌었으면 적던 이름 대신 새 이름을 보여 준다
+    await page.getByLabel("평가 담당자", { exact: true }).fill("적던 이름");
+    data.assessments = { cycle: { ...cycle, person_in_charge: "다른 창" }, assessments: rows, bindings: [], scales: [] };
+    await page.locator("#risk-step-fix").getByLabel("척도 바꾸기(이 회차 모든 행)").first().selectOption(`builtin:${scale.key}`);
+    await page.getByRole("button", { name: "이 회차 모든 행에 척도 적용", exact: true }).click();
+    await expect.poll(() => page.getByLabel("평가 담당자", { exact: true }).inputValue()).toBe("다른 창");
+    expect(await page.getByLabel("실시 시작일", { exact: true }).inputValue()).toBe("2026-12-30");
+
+    // 저장하지 않은 날짜가 있으면 확정을 막고, 저장하러 가게 한다
     await page.getByRole("button", { name: "확정·내려받기로", exact: true }).click();
     await page.locator("summary", { hasText: "평가 확정" }).click();
     await page.getByLabel("확정한 사람", { exact: true }).fill("합성 담당");
-    await page.getByRole("button", { name: "평가 확정하기", exact: true }).click();
+    const confirm = page.getByRole("button", { name: "평가 확정하기", exact: true });
+    expect(await confirm.isDisabled()).toBe(true);
+    await page.getByRole("button", { name: "저장하러 가기", exact: true }).click();
+    await page.getByRole("button", { name: "실시 시기·담당자 저장", exact: true }).click();
+    await expect.poll(() => writes.at(-1)).toBe("draft");
+    await expect.poll(() => ledger.innerText()).toContain("실시 시기·담당자를 저장했습니다.");
+    await page.getByRole("button", { name: "확정·내려받기로", exact: true }).click();
+    await expect.poll(() => confirm.isEnabled()).toBe(true);
+    await confirm.click();
     await expect.poll(() => writes.slice(-2)).toEqual(["draft", "confirm"]);
     expect(recordPatches.at(-1)).toMatchObject({ conductedFrom: "2026-12-30" });
   } finally {

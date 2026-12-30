@@ -498,8 +498,8 @@ export function AcceptanceInput({ onDirty, label, value, condition, readOnly, di
   const stored: AcceptanceDraft = { editing: value === "conditional", condition, from: condition };
   const [own, setOwn] = useState<AcceptanceDraft>();
   const typed = onDraft ? draft : own;
-  // 빈칸만 다른 글은 고친 것이 아니다 — 저장된 조건이 바뀌면 새 값을 보여 준다
-  const state = typed && (typed.from === condition || typed.condition.trim() !== typed.from.trim()) ? typed : stored;
+  // 저장된 조건이 바뀌면(다른 창에서 고친 뒤 다시 읽음) 적던 글 대신 새 값을 보여 준다
+  const state = typed?.from === condition ? typed : stored;
   // 저장된 값으로 되돌리면 미저장 값을 비운다 — 뒤에 새로 읽은 값을 옛 글이 가리지 않게
   const change = (next: AcceptanceDraft) => (onDraft ?? setOwn)(next.editing === stored.editing && next.condition === stored.condition ? undefined : next);
   const open = state.editing || value === "conditional";

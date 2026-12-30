@@ -527,12 +527,12 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
       ? all.map(item => item.id === data.cycle.id ? { ...item, ...data.cycle } : item) : [...all, data.cycle]);
     if (!firstTimeCycle || cycleId !== id) {
       const record = { conductedFrom: data.cycle.conducted_from ?? "", conductedTo: data.cycle.conducted_to ?? "", personInCharge: data.cycle.person_in_charge ?? "" };
-      // 확정 전이면 저장하지 않은 칸은 다시 읽은 값으로 덮지 않는다
+      // 저장된 값이 그대로면 적던 칸을 남기고, 다른 창에서 바뀌었거나 확정됐으면 새 값을 보여 준다
       const base = recordBase.current;
       setRecordDraft(now => data.cycle.status === "confirmed" ? record : {
-        conductedFrom: now.conductedFrom === base.conductedFrom ? record.conductedFrom : now.conductedFrom,
-        conductedTo: now.conductedTo === base.conductedTo ? record.conductedTo : now.conductedTo,
-        personInCharge: now.personInCharge === base.personInCharge ? record.personInCharge : now.personInCharge
+        conductedFrom: record.conductedFrom === base.conductedFrom ? now.conductedFrom : record.conductedFrom,
+        conductedTo: record.conductedTo === base.conductedTo ? now.conductedTo : record.conductedTo,
+        personInCharge: record.personInCharge === base.personInCharge ? now.personInCharge : record.personInCharge
       });
       setRecordStart(record);
     }
@@ -1093,10 +1093,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   }
 
   async function confirmCycle() {
-    if (!scope || !cycleId || !quality) return;
+    if (!scope || !cycleId || !quality || recordDirty) return;
     await run("confirm", async () => {
-      // 적어 두고 저장하지 않은 실시 시기·담당자를 먼저 저장한다(확정 뒤에는 고칠 수 없다)
-      await persistRecord();
       const data = await call<{ cycle: Cycle; issued: number }>("POST", "confirm", { ...scope, cycleId, measuresCompletedOn: completedOn, confirmedByName: confirmName, overrideReason: quality.summary.required && quality.policy === "reason" && showReason ? overrideReason.trim() || undefined : undefined });
       setDownload(null);
       setCycles((all) => all.map((c) => (c.id === cycleId ? { ...c, status: data.cycle.status } : c)));
@@ -2300,7 +2298,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                     <textarea value={overrideReason} onChange={e => setOverrideReason(e.target.value)} />
                   </label>}
                   {(!required || (showReason && quality?.policy === "reason")) && <button className={styles.finishPrimary} type="button" onClick={confirmCycle}
-                    aria-describedby={busyHint ?? "confirm-hint"} disabled={!quality || !completedOn || !confirmName.trim() || Boolean(busy) || (required > 0 && !overrideReason.trim())}>평가 확정하기</button>}
+                    aria-describedby={busyHint ?? "confirm-hint"} disabled={!quality || recordDirty || !completedOn || !confirmName.trim() || Boolean(busy) || (required > 0 && !overrideReason.trim())}>평가 확정하기</button>}
+                  {recordDirty && <p role="alert">저장하지 않은 실시 시기나 담당자가 있어요. 저장한 뒤 확정해 주세요. <button type="button" onClick={() => setActiveStep("fix")}>저장하러 가기</button></p>}
                   <p id="confirm-hint">점검 결과를 확인하고 완료일과 확정한 사람을 적어 주세요.{showReason && " 남은 항목이 있으면 사유도 적어 주세요."}</p>
                 </>}
               </details>}
