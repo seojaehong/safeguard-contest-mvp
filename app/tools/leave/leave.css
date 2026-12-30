@@ -533,7 +533,7 @@
 @media print {
   .lv-nav, .lv-input__controls, .lv-input__area, .lv-input__export,
   .lv-map, .lv-how, .lv-input__privacy, .lv-input__filenote, .lv-clause,
-  .lv-roster, .lv-roster__empty { display: none; }
+  .lv-roster, .lv-roster__empty, .lv-roster__note, .lv-roster__note + .lv-input__btn { display: none; }
   .lv-page { padding: 0; gap: 14px; }
   .lv-input { border: 0; padding: 0; }
   .lv-table { border-color: #ccc; }

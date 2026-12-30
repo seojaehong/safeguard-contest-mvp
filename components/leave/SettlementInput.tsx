@@ -7,7 +7,7 @@ import { downloadXlsx } from "@/lib/leave-xlsx";
 import { todayLocal } from "@/lib/leave-today";
 import { trackLeave } from "@/lib/leave-analytics";
 import {
-  onWorkspacesChanged,
+  WORKSPACES_CHANGED,
   getActiveWorkspace,
   getMembers,
   memberKey,
@@ -51,7 +51,8 @@ export function SettlementInput() {
       setRoster(getMembers(active));
     };
     sync();
-    return onWorkspacesChanged(sync);
+    window.addEventListener(WORKSPACES_CHANGED, sync);
+    return () => window.removeEventListener(WORKSPACES_CHANGED, sync);
   }, []);
   const [fiscalGranted, setFiscalGranted] = useState("");
   const [usedOrPaid, setUsedOrPaid] = useState("");

@@ -141,6 +141,22 @@ ck("다른 탭에서 기억하기를 끈 뒤 옛 사업장 값으로 담아도 �
   assert.equal([...localData.keys()].filter((k) => k.includes("members")).length, 0);
 });
 
+ck("빈 명부로 기억하기를 켰다 꺼도 옛 명부가 되살아나지 않는다", () => {
+  const ws = W.createWorkspace("가나상사", "client")!;
+  W.setRemember(ws.id, true);
+  sessionData.set([...localData.keys()].find((k) => k.includes("members"))!, JSON.stringify(MEMBERS(2)));
+  W.setRemember(ws.id, false);
+  assert.equal(W.getMembers(W.getActiveWorkspace()).length, 0);
+});
+
+ck("다른 탭이 사업장을 바꿔도 이 탭에서 고른 것은 그대로다", () => {
+  const a = W.createWorkspace("가", "client")!;
+  const b = W.createWorkspace("나", "client")!;
+  W.setActiveWorkspace(a.id);
+  for (const [k, v] of localData) if (v === JSON.stringify(a.id)) localData.set(k, JSON.stringify(b.id));
+  assert.equal(W.getActiveWorkspace()?.id, a.id);
+});
+
 ck("지운 사업장에는 담지 않는다", () => {
   const ws = W.createWorkspace("가나상사", "client", true)!;
   W.deleteWorkspace(ws.id);

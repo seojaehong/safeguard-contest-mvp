@@ -255,7 +255,7 @@ export function CheckRunner({ config }: { config: CheckConfig }) {
         {result.total}개 중 {result.answered}개에 답했고, {result.yes}개는 괜찮다고 했어요.
         {result.unsure.length + result.unanswered.length > 0 ? <strong> 모르는 것 {result.unsure.length}개와 답하지 않은 것 {result.unanswered.length}개도 확인하세요.</strong> : null}
         {result.skipped > 0 ? ` 해당하지 않는 ${result.skipped}개는 뺐어요.` : ""}
-        {state.answeredOn && result.answered > 0 ? <> 마지막으로 답을 고친 날은 <time className={styles.date}>{state.answeredOn}</time>이에요.</> : null}
+        {state.answeredOn && result.answered + result.skipped > 0 ? <> 마지막으로 답을 고친 날은 <time className={styles.date}>{state.answeredOn}</time>이에요.</> : null}
       </p>
       <p className={styles.text}>
         {config.picked}: {areas.map((item) => item.label).join(", ")}

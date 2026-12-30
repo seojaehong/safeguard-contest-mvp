@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import {
-  onWorkspacesChanged,
+  WORKSPACES_CHANGED,
   createWorkspace,
   deleteWorkspace,
   forgetEverything,
@@ -40,7 +40,8 @@ export function WorkspaceBar() {
       setReady(true);
     };
     sync();
-    return onWorkspacesChanged(sync);
+    window.addEventListener(WORKSPACES_CHANGED, sync);
+    return () => window.removeEventListener(WORKSPACES_CHANGED, sync);
   }, []);
 
   // ── ① 역할을 아직 안 고름

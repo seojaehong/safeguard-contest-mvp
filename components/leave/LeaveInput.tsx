@@ -10,7 +10,8 @@ import { downloadLeaveTemplate } from "@/lib/leave-template-xlsx";
 import { todayLocal } from "@/lib/leave-today";
 import {
   getMembers,
-  onWorkspacesChanged,
+  listWorkspaces,
+  WORKSPACES_CHANGED,
   getActiveWorkspace,
   memberKey,
   setMembers,
@@ -57,6 +58,11 @@ function saveTemplate(t: Template): void {
   } catch {
     /* 저장 못 해도 계산에는 지장이 없다 */
   }
+}
+
+function sameMembers(a: WorkspaceMember[], b: WorkspaceMember[]): boolean {
+  const keys = new Set(b.map(memberKey));
+  return a.length === b.length && a.every((m) => keys.has(memberKey(m)));
 }
 
 export function LeaveInput() {
@@ -147,13 +153,13 @@ export function LeaveInput() {
   /** 지금 고른 사업장 — 읽어낸 직원은 여기로 들어간다 */
   const [ws, setWs] = useState<Workspace | null>(null);
   const [inRoster, setInRoster] = useState<WorkspaceMember[]>([]);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveNote, setSaveNote] = useState("");
   const shownId = useRef<string | null>(null);
   useEffect(() => {
     const sync = () => {
       const active = getActiveWorkspace();
-      // 마지막 사업장까지 지웠으면 붙여넣은 이름도 화면에서 지운다. 읽는 중이던 파일도 버린다
-      if (shownId.current && !active) {
+      // 보던 사업장을 지웠으면 붙여넣은 이름도 화면에서 지운다. 읽는 중이던 파일도 버린다
+      if (shownId.current && !listWorkspaces().some((w) => w.id === shownId.current)) {
         fileRun.current += 1;
         setText(""); setSheet(null); setFileNote(null); setReading(false);
       }
@@ -162,7 +168,8 @@ export function LeaveInput() {
       setInRoster(getMembers(active));
     };
     sync();
-    return onWorkspacesChanged(sync);
+    window.addEventListener(WORKSPACES_CHANGED, sync);
+    return () => window.removeEventListener(WORKSPACES_CHANGED, sync);
   }, []);
 
   // 명부는 「명부에 담기」를 눌렀을 때만 바뀐다. 입력창을 따라 저절로 저장하면 예시·다른 사업장
@@ -171,10 +178,19 @@ export function LeaveInput() {
     const map = new Map(rows.filter((r) => !r.error && r.hireDate).map((r) => [memberKey(r), { name: r.name, hireDate: r.hireDate }]));
     return [...map.values()];
   }, [rows]);
-  const same = readMembers.length === inRoster.length && readMembers.every((m) => inRoster.some((x) => memberKey(x) === memberKey(m)));
+  const same = useMemo(() => sameMembers(readMembers, inRoster), [readMembers, inRoster]);
   function saveRoster() {
+    setSaveNote("");
     if (inRoster.length > 0 && !confirm(`「${ws?.name}」 명부 ${inRoster.length}명을 지금 읽은 ${readMembers.length}명으로 바꿉니다. 계속할까요?`)) return;
-    setSaveFailed(setMembers(ws, readMembers) === null);
+    // 묻는 사이나 그 전에 다른 탭에서 명부나 기억하기를 바꿨으면 덮지 않고 최신 상태를 먼저 보여 준다
+    const now = listWorkspaces().find((w) => w.id === ws?.id);
+    if (now && (now.remember !== ws?.remember || !sameMembers(getMembers(now), inRoster))) {
+      setWs(now);
+      setInRoster(getMembers(now));
+      setSaveNote("다른 탭에서 이 명부나 기억하기를 바꿨습니다. 지금 명부를 확인하고 다시 눌러 주세요.");
+      return;
+    }
+    if (setMembers(ws, readMembers) === null) setSaveNote("명부에 담지 못했습니다. 브라우저 저장 공간이 막혀 있거나 이미 지운 사업장입니다.");
   }
   const results = useMemo(
     () =>
@@ -477,11 +493,11 @@ export function LeaveInput() {
             )}
           </p>
           {ws && !same && readMembers.length > 0 && (
-            <button type="button" className="lv-input__btn is-ghost" onClick={saveRoster}>
+            <button type="button" className="lv-input__btn is-ghost" disabled={reading} onClick={saveRoster}>
               {readMembers.length}명을 「{ws.name}」 명부에 담기
             </button>
           )}
-          {saveFailed && <p role="alert" className="lv-roster__note">명부에 담지 못했습니다. 브라우저 저장 공간이 막혀 있거나 이미 지운 사업장입니다.</p>}
+          {saveNote && <p role="alert" className="lv-roster__note">{saveNote}</p>}
 
           <div className="lv-input__export">
             <button

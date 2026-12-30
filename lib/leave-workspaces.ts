@@ -74,15 +74,6 @@ function write(store: Storage | null, key: string, value: unknown): boolean {
   if (!store) return false;
   try { store.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
 }
-/** 이 탭과 다른 탭의 변경을 함께 듣는다. 돌려주는 함수로 그만 듣는다. */
-export function onWorkspacesChanged(listener: () => void): () => void {
-  window.addEventListener(WORKSPACES_CHANGED, listener);
-  window.addEventListener("storage", listener);
-  return () => {
-    window.removeEventListener(WORKSPACES_CHANGED, listener);
-    window.removeEventListener("storage", listener);
-  };
-}
 function notify(): void {
   if (typeof window === "undefined") return;
   try { window.dispatchEvent(new Event(WORKSPACES_CHANGED)); } catch { /* 무시 */ }
@@ -134,14 +125,16 @@ export function listWorkspaces(): Workspace[] {
   return Array.isArray(raw) ? raw.filter(isWorkspace) : [];
 }
 
+/** 고른 사업장은 탭마다 따로 둔다. 다른 탭에서 바꿔도 여기서 하던 입력의 주인이 바뀌지 않게 한다. */
 export function getActiveWorkspace(): Workspace | null {
-  const id = read<string | null>(meta(), ACTIVE_KEY, null);
+  const id = read<string | null>(session(), ACTIVE_KEY, null) ?? read<string | null>(meta(), ACTIVE_KEY, null);
   const all = listWorkspaces();
   return all.find((w) => w.id === id) ?? all[0] ?? null;
 }
 
 export function setActiveWorkspace(id: string): void {
   if (!listWorkspaces().some((w) => w.id === id)) return;
+  write(session(), ACTIVE_KEY, id);
   write(meta(), ACTIVE_KEY, id);
   notify();
 }
@@ -155,6 +148,7 @@ export function createWorkspace(
   if (trimmed === "") return null;
   const ws: Workspace = { id: newId(), name: trimmed, kind, remember };
   write(meta(), INDEX_KEY, [...listWorkspaces(), ws]);
+  write(session(), ACTIVE_KEY, ws.id);
   write(meta(), ACTIVE_KEY, ws.id);
   notify();
   return ws;
@@ -174,12 +168,20 @@ export function setRemember(id: string, remember: boolean): boolean {
   if (!ws || ws.remember === remember) return true;
   const members = getMembers(ws);
   const next = { ...ws, remember };
-  if (members.length > 0 && !write(membersStore(next), MEMBERS_PREFIX + id, members)) return false;
+  // 비어 있어도 적는다. 안 그러면 이 탭에 남아 있던 옛 명부가 되살아난다
+  if (!write(membersStore(next), MEMBERS_PREFIX + id, members)) return false;
   if (!write(meta(), INDEX_KEY, all.map((w) => (w.id === id ? next : w)))) {
     try { membersStore(next)?.removeItem(MEMBERS_PREFIX + id); } catch { /* 무시 */ }
     return false;
   }
-  try { membersStore(ws)?.removeItem(MEMBERS_PREFIX + id); } catch { /* 무시 */ }
+  try {
+    membersStore(ws)?.removeItem(MEMBERS_PREFIX + id);
+  } catch {
+    // 옛 저장소에서 못 지웠으면 바꾸지 않은 것으로 되돌린다
+    write(meta(), INDEX_KEY, all);
+    try { membersStore(next)?.removeItem(MEMBERS_PREFIX + id); } catch { /* 무시 */ }
+    return false;
+  }
   notify();
   return true;
 }
@@ -243,6 +245,7 @@ export function forgetEverything(): void {
   try {
     meta()?.removeItem(INDEX_KEY);
     meta()?.removeItem(ACTIVE_KEY);
+    session()?.removeItem(ACTIVE_KEY);
     meta()?.removeItem(AUDIENCE_KEY);
   } catch { /* 무시 */ }
   notify();
