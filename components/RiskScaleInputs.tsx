@@ -487,7 +487,7 @@ export function ControlStageInput({ source, value, onStage, onProposal }: {
 }
 
 /** 저장 전 허용 여부 입력 — 「조건부 허용」을 고르는 중인지와 적던 조건 */
-export type AcceptanceDraft = { editing: boolean; condition: string; /** 고치기 시작할 때 저장돼 있던 조건 */ from: string };
+export type AcceptanceDraft = { editing: boolean; condition: string; /** 고치기 시작할 때 저장돼 있던 허용 여부와 조건 */ from: string };
 
 // onDraft 를 주면 미저장 값을 부모가 맡는다 — 같은 행을 그리는 다른 입력(휴대폰 카드·표)과 나눠 쓰려는 것
 export function AcceptanceInput({ onDirty, label, value, condition, readOnly, disabled, onSave, draft, onDraft }: {
@@ -495,11 +495,13 @@ export function AcceptanceInput({ onDirty, label, value, condition, readOnly, di
   onSave: (value: RiskV0Acceptable, condition: string) => void;
   draft?: AcceptanceDraft; onDraft?: (draft: AcceptanceDraft | undefined) => void;
 }) {
-  const stored: AcceptanceDraft = { editing: value === "conditional", condition, from: condition };
+  const stored: AcceptanceDraft = { editing: value === "conditional", condition, from: `${value}:${condition}` };
   const [own, setOwn] = useState<AcceptanceDraft>();
   const typed = onDraft ? draft : own;
-  // 저장된 조건이 바뀌면(다른 창에서 고친 뒤 다시 읽음) 적던 글 대신 새 값을 보여 준다
-  const state = typed?.from === condition ? typed : stored;
+  // 저장된 값이 바뀌면(다른 창에서 고친 뒤 다시 읽음) 적던 글을 비우고 새 값을 보여 준다
+  const outdated = !!typed && typed.from !== stored.from;
+  const state = typed && !outdated ? typed : stored;
+  useEffect(() => { if (outdated) (onDraft ?? setOwn)(undefined); }, [outdated, onDraft]);
   // 저장된 값으로 되돌리면 미저장 값을 비운다 — 뒤에 새로 읽은 값을 옛 글이 가리지 않게
   const change = (next: AcceptanceDraft) => (onDraft ?? setOwn)(next.editing === stored.editing && next.condition === stored.condition ? undefined : next);
   const open = state.editing || value === "conditional";

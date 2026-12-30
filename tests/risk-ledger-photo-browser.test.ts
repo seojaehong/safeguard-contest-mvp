@@ -234,6 +234,25 @@ it.skipIf(!offline)("tells the user when an edit was not saved and keeps text ty
     await expect.poll(() => page.getByLabel("평가 담당자", { exact: true }).inputValue()).toBe("다른 창");
     expect(await page.getByLabel("실시 시작일", { exact: true }).inputValue()).toBe("2026-12-30");
 
+    // 다른 창에서 허용 여부가 바뀌면 적던 조건을 비우고, 원래 값으로 돌아와도 되살리지 않는다
+    const applyScale = async () => {
+      await page.locator("#risk-step-fix").getByLabel("척도 바꾸기(이 회차 모든 행)").first().selectOption(`builtin:${scale.key}`);
+      await page.getByRole("button", { name: "이 회차 모든 행에 척도 적용", exact: true }).click();
+    };
+    const reload = (acceptable: string) => {
+      data.assessments = { cycle: { ...cycle, person_in_charge: "다른 창" }, assessments: rows.map(row => ({ ...row, acceptable })), bindings: [], scales: [] };
+    };
+    await inputs.nth(2).selectOption("conditional");
+    const typedCondition = page.locator("#risk-step-fix table").getByLabel("허용 조건", { exact: true });
+    await typedCondition.fill("적던 조건");
+    reload("unacceptable");
+    await applyScale();
+    await expect.poll(() => inputs.nth(2).inputValue()).toBe("unacceptable");
+    reload("unknown");
+    await applyScale();
+    await expect.poll(() => inputs.nth(2).inputValue()).toBe("unknown");
+    expect(await typedCondition.count()).toBe(0);
+
     // 저장하지 않은 날짜가 있으면 확정을 막고, 저장하러 가게 한다
     await page.getByRole("button", { name: "확정·내려받기로", exact: true }).click();
     await page.locator("summary", { hasText: "평가 확정" }).click();
