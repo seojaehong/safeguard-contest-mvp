@@ -3,13 +3,13 @@
 import { useEffect, useState } from "react";
 
 import {
-  WORKSPACES_CHANGED,
   createWorkspace,
   deleteWorkspace,
   forgetEverything,
   getActiveWorkspace,
   getAudience,
   listWorkspaces,
+  onWorkspacesChanged,
   setActiveWorkspace,
   setAudience,
   setRemember,
@@ -40,8 +40,7 @@ export function WorkspaceBar() {
       setReady(true);
     };
     sync();
-    window.addEventListener(WORKSPACES_CHANGED, sync);
-    return () => window.removeEventListener(WORKSPACES_CHANGED, sync);
+    return onWorkspacesChanged(sync);
   }, []);
 
   // ── ① 역할을 아직 안 고름

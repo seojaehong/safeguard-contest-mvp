@@ -79,6 +79,16 @@ function notify(): void {
   try { window.dispatchEvent(new Event(WORKSPACES_CHANGED)); } catch { /* 무시 */ }
 }
 
+/** 이 탭과 다른 탭의 변경을 함께 듣는다. 돌려준 함수를 부르면 그만 듣는다. */
+export function onWorkspacesChanged(sync: () => void): () => void {
+  window.addEventListener(WORKSPACES_CHANGED, sync);
+  window.addEventListener("storage", sync);
+  return () => {
+    window.removeEventListener(WORKSPACES_CHANGED, sync);
+    window.removeEventListener("storage", sync);
+  };
+}
+
 // ── 검증 ─────────────────────────────────────────────────────
 function isWorkspace(v: unknown): v is Workspace {
   if (typeof v !== "object" || v === null) return false;
@@ -125,11 +135,15 @@ export function listWorkspaces(): Workspace[] {
   return Array.isArray(raw) ? raw.filter(isWorkspace) : [];
 }
 
-/** 고른 사업장은 탭마다 따로 둔다. 다른 탭에서 바꿔도 여기서 하던 입력의 주인이 바뀌지 않게 한다. */
+/** 고른 사업장은 탭마다 따로 둔다. 처음 보여 준 사업장도 이 탭에 적어, 다른 탭에서 바꿔도 하던 입력의 주인이 바뀌지 않게 한다. */
 export function getActiveWorkspace(): Workspace | null {
-  const id = read<string | null>(session(), ACTIVE_KEY, null) ?? read<string | null>(meta(), ACTIVE_KEY, null);
   const all = listWorkspaces();
-  return all.find((w) => w.id === id) ?? all[0] ?? null;
+  const byId = (id: string | null) => all.find((w) => w.id === id);
+  const pinned = byId(read<string | null>(session(), ACTIVE_KEY, null));
+  if (pinned) return pinned;
+  const first = byId(read<string | null>(meta(), ACTIVE_KEY, null)) ?? all[0] ?? null;
+  if (first) write(session(), ACTIVE_KEY, first.id);
+  return first;
 }
 
 export function setActiveWorkspace(id: string): void {
@@ -168,10 +182,13 @@ export function setRemember(id: string, remember: boolean): boolean {
   if (!ws || ws.remember === remember) return true;
   const members = getMembers(ws);
   const next = { ...ws, remember };
-  // 비어 있어도 적는다. 안 그러면 이 탭에 남아 있던 옛 명부가 되살아난다
-  if (!write(membersStore(next), MEMBERS_PREFIX + id, members)) return false;
+  // 전부 지운 명부([])는 옮겨 적는다. 안 그러면 옛 명부가 되살아난다.
+  // 담은 적이 없으면 옮길 것도 없다. 그때 적으면 이 탭에 따로 남아 있던 명부를 빈 것으로 덮는다
+  const moved = read<unknown>(membersStore(ws), MEMBERS_PREFIX + id, null) !== null;
+  const undo = () => { if (moved) try { membersStore(next)?.removeItem(MEMBERS_PREFIX + id); } catch { /* 무시 */ } };
+  if (moved && !write(membersStore(next), MEMBERS_PREFIX + id, members)) return false;
   if (!write(meta(), INDEX_KEY, all.map((w) => (w.id === id ? next : w)))) {
-    try { membersStore(next)?.removeItem(MEMBERS_PREFIX + id); } catch { /* 무시 */ }
+    undo();
     return false;
   }
   try {
@@ -179,7 +196,7 @@ export function setRemember(id: string, remember: boolean): boolean {
   } catch {
     // 옛 저장소에서 못 지웠으면 바꾸지 않은 것으로 되돌린다
     write(meta(), INDEX_KEY, all);
-    try { membersStore(next)?.removeItem(MEMBERS_PREFIX + id); } catch { /* 무시 */ }
+    undo();
     return false;
   }
   notify();
@@ -221,12 +238,7 @@ export function setMembers(target: Workspace | null, members: WorkspaceMember[])
     map.set(`${m.name} ${m.hireDate}`, { name: m.name, hireDate: m.hireDate });
   }
   const clean = [...map.values()];
-  const store = membersStore(ws);
-  if (clean.length === 0) {
-    try { store?.removeItem(MEMBERS_PREFIX + ws.id); } catch { /* 무시 */ }
-  } else if (!write(store, MEMBERS_PREFIX + ws.id, clean)) {
-    return null;
-  }
+  if (!write(membersStore(ws), MEMBERS_PREFIX + ws.id, clean)) return null;
   notify();
   return clean;
 }

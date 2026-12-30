@@ -11,6 +11,7 @@ import { todayLocal } from "@/lib/leave-today";
 import {
   getMembers,
   listWorkspaces,
+  onWorkspacesChanged,
   WORKSPACES_CHANGED,
   getActiveWorkspace,
   memberKey,
@@ -168,8 +169,7 @@ export function LeaveInput() {
       setInRoster(getMembers(active));
     };
     sync();
-    window.addEventListener(WORKSPACES_CHANGED, sync);
-    return () => window.removeEventListener(WORKSPACES_CHANGED, sync);
+    return onWorkspacesChanged(sync);
   }, []);
 
   // 명부는 「명부에 담기」를 눌렀을 때만 바뀐다. 입력창을 따라 저절로 저장하면 예시·다른 사업장
@@ -185,8 +185,8 @@ export function LeaveInput() {
     // 묻는 사이나 그 전에 다른 탭에서 명부나 기억하기를 바꿨으면 덮지 않고 최신 상태를 먼저 보여 준다
     const now = listWorkspaces().find((w) => w.id === ws?.id);
     if (now && (now.remember !== ws?.remember || !sameMembers(getMembers(now), inRoster))) {
-      setWs(now);
-      setInRoster(getMembers(now));
+      // 명부와 위쪽 「기억하기」 표시를 함께 새로 고친다
+      window.dispatchEvent(new Event(WORKSPACES_CHANGED));
       setSaveNote("다른 탭에서 이 명부나 기억하기를 바꿨습니다. 지금 명부를 확인하고 다시 눌러 주세요.");
       return;
     }

@@ -229,6 +229,28 @@ ck("사업장마다 명부가 따로다", () => {
   assert.deepEqual(W.getMembers(a).map((m) => m.name), ["가"]);
 });
 
+ck("처음 보여 준 사업장도 이 탭에 고정돼 다른 탭이 바꿔도 그대로다", () => {
+  const a = W.createWorkspace("A", "client")!;
+  const b = W.createWorkspace("B", "client")!;
+  W.setActiveWorkspace(a.id);
+  sessionData.clear(); // 새 탭
+  assert.equal(W.getActiveWorkspace()?.id, a.id);
+  localData.set("safeclaw.leave.workspace.active.v1", JSON.stringify(b.id)); // 다른 탭이 B 를 고름
+  assert.equal(W.getActiveWorkspace()?.id, a.id);
+});
+
+ck("명부가 없는 탭에서 켠 기억하기가 다른 탭의 명부를 지우지 않는다", () => {
+  const a = W.createWorkspace("A", "client")!;
+  W.setMembers(a, MEMBERS(1));
+  const tabA = [...sessionData]; // A 탭의 저장소를 떼어 둔다
+  sessionData.clear();
+  assert.equal(W.setRemember(a.id, true), true); // 빈 B 탭에서 켬
+  sessionData.clear();
+  for (const [k, v] of tabA) sessionData.set(k, v);
+  assert.equal(W.setRemember(a.id, false), true); // A 탭으로 돌아와 끔
+  assert.equal(W.getMembers(W.listWorkspaces()[0]).length, 1);
+});
+
 // ── 지우기 ───────────────────────────────────────────────────
 ck("사업장을 지우면 명부도 양쪽 저장소에서 사라진다", () => {
   const a = W.createWorkspace("A상사", "client", true)!;
@@ -289,4 +311,4 @@ ck("명부를 localStorage 에 쓰는 것은 remember 를 거쳐야만 가능하
 });
 
 if (fail) { console.error(`\nleave-workspaces: 실패 ${fail}건`); process.exit(1); }
-console.log("leave-workspaces: 24건 통과 (사업장 분리·저장소 전환·덮어쓰기·개인정보 최소화)");
+console.log("leave-workspaces: 31건 통과 (사업장 분리·저장소 전환·덮어쓰기·개인정보 최소화)");

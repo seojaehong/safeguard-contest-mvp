@@ -7,10 +7,10 @@ import { downloadXlsx } from "@/lib/leave-xlsx";
 import { todayLocal } from "@/lib/leave-today";
 import { trackLeave } from "@/lib/leave-analytics";
 import {
-  WORKSPACES_CHANGED,
   getActiveWorkspace,
   getMembers,
   memberKey,
+  onWorkspacesChanged,
 } from "@/lib/leave-workspaces";
 import type { Workspace, WorkspaceMember } from "@/lib/leave-workspaces";
 import { StatusBadge } from "@/components/leave/LeaveUI";
@@ -37,6 +37,8 @@ export function SettlementInput() {
   const [ws, setWs] = useState<Workspace | null>(null);
   const [picked, setPicked] = useState("");
   const shownId = useRef<string | null>(null);
+  const pickedKey = useRef("");
+  pickedKey.current = picked;
   useEffect(() => {
     const sync = () => {
       const active = getActiveWorkspace();
@@ -47,12 +49,14 @@ export function SettlementInput() {
         setClause("unknown"); setMonthly("unknown");
       }
       shownId.current = id;
+      const members = getMembers(active);
+      // 고른 직원이 명부에서 빠졌거나 입사일이 고쳐졌으면 다시 고르게 한다
+      if (pickedKey.current && !members.some((m) => memberKey(m) === pickedKey.current)) { setPicked(""); setHireDate(""); }
       setWs(active);
-      setRoster(getMembers(active));
+      setRoster(members);
     };
     sync();
-    window.addEventListener(WORKSPACES_CHANGED, sync);
-    return () => window.removeEventListener(WORKSPACES_CHANGED, sync);
+    return onWorkspacesChanged(sync);
   }, []);
   const [fiscalGranted, setFiscalGranted] = useState("");
   const [usedOrPaid, setUsedOrPaid] = useState("");
