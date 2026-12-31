@@ -326,6 +326,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const [quickJoined, setQuickJoined] = useState(false);
   const [assignmentDefaults, setAssignmentDefaults] = useState({ owner: "", due: "" });
   const [firstTimeCycle, setFirstTimeCycle] = useState(false);
+  const [waitingReports, setWaitingReports] = useState<number>();
   const [activeStep, setActiveStep] = useState<RiskWorkflowStep>("start");
   const [uploadProgress, setUploadProgress] = useState<string[]>([]);
   const cycleSelect = useRef<HTMLSelectElement>(null);
@@ -512,7 +513,12 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
 
   useEffect(() => {
     if (!scope) return;
-    void run("cycles", async () => setCycles((await call<{ cycles: Cycle[] }>("GET", "cycles", undefined, scope)).cycles));
+    setWaitingReports(undefined);
+    void run("cycles", async () => {
+      const listed = await call<{ cycles: Cycle[]; waitingReports?: number }>("GET", "cycles", undefined, scope);
+      setCycles(listed.cycles);
+      setWaitingReports(listed.waitingReports);
+    });
   }, [scope]);
 
   async function refreshAssessments(id = cycleId) {
@@ -2174,7 +2180,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                 <p className={styles.muted}>평가 결과는 실시 시기·담당자, 참여 노동자·노동자대표, 유해·위험 요인, 위험성 수준 결정 결과, 개선대책 수립 내용·이행 결과를 남기고, 개선대책 수립을 마친 다음 날부터 3년 보존해요.</p>
                 {retention.length > 0 && <p aria-label="보존 항목 입력 확인">보존 항목 입력 확인 · {retention.filter(item => item.recorded).length}/5 — {retention.map(({ label, recorded }) => `${label} ${recorded ? "입력됨" : "확인 필요"}`).join(" · ")}. 입력된 칸만 봐요. 참여한 사람을 확인할 명단·서명부는 따로 보관해 주세요.</p>}
               </section>
-              {cycle && <WorkerReportInbox key={cycleId} scope={scope} cycleId={cycleId} confirmed={confirmed} visible={activeStep === "finish"}
+              {cycle && <WorkerReportInbox key={cycleId} waiting={waitingReports} scope={scope} cycleId={cycleId} confirmed={confirmed} visible={activeStep === "finish"}
                 refresh={async () => {
                   if (cycleId !== currentCycle.current) return;
                   await refreshAssessments(cycleId);

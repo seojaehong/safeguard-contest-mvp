@@ -1012,5 +1012,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "3번 위험 알리기 — 답을 못 받은 제보를 다시 열어도 한 건으로",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "efd702124a367c11678d0cf6e7bc0af6cbcae621f05d840bea10d18f2bd5ca7f",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "3번 위험 알리기 — 받은 위험 목록은 펼칠 때만 불러오고 수는 회차 목록과 함께",
+    "recordedAt": "2026-12-30"
   }
 ]

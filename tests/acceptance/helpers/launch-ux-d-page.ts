@@ -12,6 +12,7 @@ type Json = Record<string, unknown>;
 export type Options = {
   uploaded?: boolean; confirmed?: boolean; required?: number; policy?: "block" | "reason";
   participation?: number; shared?: number; educated?: number;
+  waitingReports?: number;
   previewGate?: Promise<void>;
   // Install a service-backed route after the static fixture, before initial navigation.
   connectLedger?: (page: Page) => Promise<void>;
@@ -88,7 +89,8 @@ export async function openCycle(page: Page, assets: Awaited<ReturnType<typeof me
     if (req.method() === "POST") writes.push({ path, body });
     const data: Record<string, unknown> = {
       context: { organizations: [{ id: "org", name: "합성 조직", sites: [{ id: "site", name: site }] }] },
-      cycles: { cycles: [cycle] }, assessments: { cycle, assessments: rows, bindings: opt.uploaded ? [binding] : [], scales: [] },
+      cycles: { cycles: [cycle], waitingReports: opt.waitingReports },
+      assessments: { cycle, assessments: rows, bindings: opt.uploaded ? [binding] : [], scales: [] },
       quality: { policy: opt.policy ?? "reason", summary: { required: findings.length, warning: 0 }, findings },
       actions: { actions: [] }, decisions: { decisions: [] }, scales: { builtins: [], registered: [] },
       records: { participation, sharing, tbmCards: [] }, usage: {}, "export-preview": review,

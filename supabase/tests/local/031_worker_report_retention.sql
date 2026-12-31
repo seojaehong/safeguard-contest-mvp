@@ -125,7 +125,7 @@ begin
         values (org, site, report, 'dismissed', now() - item.decided);
     end if;
   end loop;
-  for item in select * from (values ('assessed-expired', 0), ('assessed-last-day', 1), ('assessed-draft', null)) as t(label, days_left) loop
+  for item in select * from (values ('assessed-expired', 0, 4), ('assessed-last-day', 1, 4), ('assessed-recent', 0, 1), ('assessed-draft', null, 4)) as t(label, days_left, years) loop
     insert into ra_cycles (organization_id, site_id, cycle_label, assessment_type) values (org, site, item.label, 'regular') returning id into cycle;
     insert into ra_hazards (organization_id, site_id, display_no, issued_in_cycle_id) values (org, site, 'H-' || item.label, cycle) returning id into hazard;
     insert into ra_assessments (organization_id, site_id, cycle_id, hazard_id, hazard_text) values (org, site, cycle, hazard, 'Fixture') returning id into assessment;
@@ -135,9 +135,9 @@ begin
         measures_completed_on = ((now() at time zone 'Asia/Seoul')::date + item.days_left - interval '3 years')::date - 1 where id = cycle;
     end if;
     insert into ra_worker_reports (organization_id, site_id, cycle_id, link_id, request_id, receipt_hash, worker_name, task_key, task_label,
-        description, report_kind, assessment_id, action_id, measure, due_on, public_result, accepted_at, action_done_at, status)
+        description, report_kind, assessment_id, action_id, measure, due_on, public_result, created_at, accepted_at, action_done_at, status)
       values (org, site, cycle, link, gen_random_uuid(), encode(sha256(item.label::bytea), 'hex'), 'Fixture', 'task', 'Task',
-        item.label, 'hazard', assessment, action, 'Measure', current_date, 'Done', now(), now(), 'action_done') returning id into report;
+        item.label, 'hazard', assessment, action, 'Measure', current_date, 'Done', now() - make_interval(years => item.years), now() - make_interval(years => item.years), now() - make_interval(years => item.years), 'action_done') returning id into report;
   end loop;
 
   -- Still dangerous: needs an open link, the right receipt and a finished action. Adds no participation record.
@@ -164,7 +164,7 @@ begin
   if ra_purge_worker_reports() <> 2 or ra_purge_worker_reports() <> 0 then raise exception 'Unexpected purge count'; end if;
   reset role;
   if (select string_agg(description, ',' order by description) from ra_worker_reports where link_id = link)
-    <> 'accepted,assessed-draft,assessed-last-day,dismissed-now,dismissed-recent,late,waiting' then raise exception 'Unexpected rows'; end if;
+    <> 'accepted,assessed-draft,assessed-last-day,assessed-recent,dismissed-now,dismissed-recent,late,waiting' then raise exception 'Unexpected rows'; end if;
 end;
 $test$;
 

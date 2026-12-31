@@ -14,6 +14,11 @@ beforeAll(async () => {
 afterAll(async () => browser?.close(), 120_000);
 const report = { id: "r", status: "received", taskLabel: "작업", description: "발판 깨짐", workerName: "합성" };
 
+// The count of waiting reports arrives with the cycle list.
+const counted = (page: Page, waitingReports: number) => page.route("**/ledger/cycles?**", r => r.fulfill({ json: {
+  cycles: [{ id: scope.cycleId, cycle_label: "합성 회차", status: "draft", assessment_type: "initial" }], waitingReports
+} }));
+
 async function manager(page: Page) {
   await page.route("**/ledger/report-links**", r => r.fulfill({ json: { links: [] } }));
   await page.route("**/ledger/worker-reports**", r => r.fulfill({ json: { reports: [report] } }));
@@ -31,11 +36,17 @@ it("shows pending count before expanding the inbox", async () => {
   page.on("request", req => {
     if (new URL(req.url()).pathname.endsWith("/ledger/worker-reports")) loads.push(req.method());
   });
-  await openCycle(page, assets ??= await memberBundle(), { connectLedger: manager });
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await manager(p);
+    await counted(p, 1);
+  } });
   const summary = page.locator("summary").filter({ hasText: "받은 위험" }).first();
   expect(await summary.evaluate(s => s.parentElement?.hasAttribute("open"))).toBe(false);
   await expect.poll(() => summary.textContent()).toMatch(/받은 위험\s*1/u);
-  expect(loads).toEqual(["GET"]);
+  // A site without reports makes no extra request until someone opens the inbox.
+  expect(loads).toEqual([]);
+  await summary.click();
+  await expect.poll(() => loads).toEqual(["GET"]);
   await page.close();
 }, 90_000);
 
@@ -542,6 +553,7 @@ it("lets the manager reword the hazard, decline with a reason, and see a report 
   const time = "2026-12-12T01:00:00Z";
   await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
     await manager(p);
+    await counted(p, 3);
     await p.route("**/ledger/worker-reports**", r => {
       if (r.request().method() === "GET") return r.fulfill({ json: { reports: [
         { ...report, id: "a", createdAt: time }, { ...report, id: "b", description: "난간 흔들림", createdAt: time },

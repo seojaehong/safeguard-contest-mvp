@@ -98,8 +98,8 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
   async function tasks(link: Link) {
     const scope = scopeOf(link);
     const cycles = await store.listCycles(scope);
-    // The open cycle first. Between cycles, workers still pick from the last confirmed one.
-    for (const cycle of [...cycles.filter(c => c.status === "draft"), ...cycles.filter(c => c.status !== "draft")]) {
+    // Newest first. While a new cycle is still empty, workers pick from the one before it.
+    for (const cycle of cycles) {
       const rows = await store.listAssessments(scope, cycle.id);
       const labels = new Set(rows.map(r => r.task?.trim() || r.process?.trim()).filter(Boolean));
       if (labels.size) return [...labels].map(label => ({ key: hash(link.id + ":" + label), label }));
@@ -234,6 +234,14 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
   }
 
   return {
+    /** Reports waiting for the manager. The caller has already checked the scope. */
+    async waiting(scope: Scope) {
+      const { count, error } = await db.from("ra_worker_reports").select("id", { count: "exact", head: true }).match(tenantOf(scope))
+        .in("status", ["received", "still_dangerous"]);
+      check(error);
+      return count ?? undefined;
+    },
+
     async manager(userId: string, scope: Scope, route: string, id: string, body: Body) {
       await assertLedgerScope(supabaseLedgerScopeReader(client), { userId, ...scope });
       const tenant = tenantOf(scope);

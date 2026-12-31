@@ -99,8 +99,15 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         return { status: 200, body: { ok: true, ...(await service.renameWorkspace(userId, scopeOf(body), body.companyName, body.siteName)) } };
       case "DELETE workspaces":
         return { status: 200, body: { ok: true, ...(await service.deleteWorkspace(userId, scopeOf(body))) } };
-      case "GET cycles":
-        return { status: 200, body: { ok: true, ...(await service.listCycles(userId, scopeOf(query))) } };
+      case "GET cycles": {
+        const listed = await service.listCycles(userId, scopeOf(query));
+        // 받은 위험 수는 덤이다. 읽지 못해도 평가표는 연다
+        const waitingReports = await extras.reports?.waiting(scopeOf(query)).catch((error: unknown) => {
+          console.error("waiting report count failed", { message: (error as Error)?.message });
+          return undefined;
+        });
+        return { status: 200, body: { ok: true, ...listed, ...(waitingReports === undefined ? {} : { waitingReports }) } };
+      }
       case "POST cycles":
         return {
           status: 201,

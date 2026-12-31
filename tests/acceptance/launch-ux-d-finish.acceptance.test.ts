@@ -117,6 +117,33 @@ describe("회원 회차 마지막 화면", { timeout: 20_000 }, () => {
     await primaryOnly(true);
   });
 
+  it.each([undefined, 0, 7])("받은 위험 · 회차 응답의 대기 수가 %s일 때 펼쳐야 제보와 링크를 조회한다", async waitingReports => {
+    const reads: string[] = [];
+    const reports = ["received", "still_dangerous", "dismissed"].map((status, i) => ({
+      id: String(i), status, taskLabel: "하역", description: "발판 " + i, anonymous: true, createdAt: "2026-12-12T09:00:00Z",
+    }));
+    await openCycle(page, assets, { waitingReports, connectLedger: async p => {
+      await p.route(/\/ledger\/(worker-reports|report-links)(?:\?|$)/u, route => {
+        const req = route.request();
+        const path = new URL(req.url()).pathname.split("/").pop();
+        reads.push(req.method() + " " + path);
+        return route.fulfill({ json: path === "worker-reports" ? { reports } : {
+          links: [{ id: "link", expires_at: "2027-01-10T09:00:00Z" }],
+        } });
+      });
+    } });
+    const summary = page.locator("summary:visible").filter({ hasText: "받은 위험" });
+    const title = async () => (await summary.innerText()).replace(/\s+/gu, " ").trim();
+    expect(await summary.evaluate(el => el.parentElement?.hasAttribute("open"))).toBe(false);
+    expect(await title()).toBe(`받은 위험 ${waitingReports === undefined ? "" : waitingReports + " "}· 근로자 참여 링크`);
+    expect(reads).toEqual([]);
+    await summary.click();
+    await button(page, "링크 폐기").waitFor();
+    expect(await page.getByText("발판 1", { exact: true }).isVisible()).toBe(true);
+    expect(await title()).toBe("받은 위험 2 · 근로자 참여 링크");
+    expect(reads.sort()).toEqual(["GET report-links", "GET worker-reports"]);
+  });
+
   it("D2 화면 전체에 남은 수는 정할 것 2행 형식", async () => {
     await openCycle(page, assets, { required: 2 });
     const text = await page.locator("body").innerText();
@@ -385,6 +412,6 @@ it("D9 기준 커밋 대비 보호 대상 DB·원본 서식 되쓰기 유지 (7�
   expect(git(["hash-object", workerConfirmation])).toBe("f025d99c173546ac5cf9f2fed3865c7d03c68005");
   expect(git(["hash-object", workerSessions])).toBe("7ea5830ef76bfc3ab25d13a0ccc0f6f693af7b10");
   expect(git(["hash-object", workerChanges])).toBe("3e7e47af8903e946cb4f130176d8813fa7493a4a");
-  expect(git(["hash-object", workerRetention])).toBe("d634c358702b52b17e82497b2885211133baf1dc");
-  expect(git(["hash-object", workerRetentionTest])).toBe("115fd8d87dcffe0ffd511f44f884c6361128a203");
+  expect(git(["hash-object", workerRetention])).toBe("c56e9379c80723fdab8ef51c9b410acbc31f4798");
+  expect(git(["hash-object", workerRetentionTest])).toBe("06ae3818505cd85e7c9ad6a1d422de80e83d8784");
 });

@@ -23,10 +23,10 @@ function localTime(time: string) {
   return new Date(time).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
 }
 
-export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh }: {
-  scope: Scope; cycleId: string; confirmed: boolean; visible: boolean; refresh: () => Promise<void>;
+export function WorkerReportInbox({ scope, cycleId, confirmed, visible, waiting, refresh }: {
+  waiting?: number; scope: Scope; cycleId: string; confirmed: boolean; visible: boolean; refresh: () => Promise<void>;
 }) {
-  const [reports, setReports] = useState<Report[]>([]);
+  const [reports, setReports] = useState<Report[]>();
   const [links, setLinks] = useState<Link[]>([]);
   const [agreementToken, setAgreementToken] = useState<string>();
   const [issued, setIssued] = useState<{ id: string; url: string }>();
@@ -37,7 +37,8 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh 
   const saves = useRef(0);
 
   useEffect(() => {
-    if (!visible) return;
+    // The count comes with the cycle list, so a site without reports makes no extra request.
+    if (!visible || !open) return;
     let active = true;
     async function load(): Promise<void> {
       const seen = saves.current;
@@ -47,11 +48,9 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh 
       // A list requested before a save here would undo it. Ask again.
       if (seen !== saves.current) return load();
       setReports(list.reports);
-      if (open) {
-        const available = await call<{ links: Link[] }>("GET", "report-links", undefined, scope);
-        if (!Array.isArray(available?.links)) throw new Error("참여 링크를 불러오지 못했어요.");
-        if (active) setLinks(available.links);
-      }
+      const available = await call<{ links: Link[] }>("GET", "report-links", undefined, scope);
+      if (!Array.isArray(available?.links)) throw new Error("참여 링크를 불러오지 못했어요.");
+      if (active) setLinks(available.links);
     }
     setError("");
     void load().catch(err => { if (active) setError(err.message); });
@@ -99,13 +98,14 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh 
     void run(async () => {
       const { report } = await call<{ report: Report }>("POST", "worker-reports/" + row.id, { ...scope, cycleId, ...fields });
       saves.current++;
-      setReports(items => items.map(r => r.id === row.id ? report : r));
+      setReports(items => items?.map(r => r.id === row.id ? report : r));
       await refresh();
     });
   }
 
+  const count = reports?.filter(r => r.status === "received" || r.status === "still_dangerous").length ?? waiting;
   return <details className={styles.finishConfirm} onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary>받은 위험 <span className={styles.finishBadge}>{reports.filter(r => r.status === "received" || r.status === "still_dangerous").length}</span> · 근로자 참여 링크</summary>
+    <summary>받은 위험 {count !== undefined && <span className={styles.finishBadge}>{count}</span>} · 근로자 참여 링크</summary>
     <div className={styles.bar}>
       <button type="button" disabled={busy} onClick={() => run(issue)}>참여 링크 만들기</button>
       <button type="button" disabled={busy} onClick={() => run(async () => {
@@ -124,7 +124,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh 
       <button type="button" disabled={busy} onClick={() => run(() => revoke(link.id))}>링크 폐기</button>
     </div>)}
     {error && <p role="alert">{error}</p>}
-    {open && reports.map(row => <article className={styles.block} key={row.id}>
+    {open && reports?.map(row => <article className={styles.block} key={row.id}>
       <h4>{row.taskLabel} · {labels[row.status]}</h4>
       <p>{row.description}</p>
       <p>{REPORT_KINDS[row.reportKind ?? "hazard"]} · {row.anonymous ? "익명 제보" : "제보자 " + row.workerName} · {localTime(row.createdAt)}</p>

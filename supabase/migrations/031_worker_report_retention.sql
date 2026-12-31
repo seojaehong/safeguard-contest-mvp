@@ -181,7 +181,8 @@ begin
   where (r.status = 'dismissed' and exists (
       select 1 from public.ra_worker_report_events e
       where e.report_id = r.id and e.event_kind = 'dismissed' and e.occurred_at <= now() - interval '1 year'))
-    or (r.accepted_at is not null and exists (
+    -- 확정할 때 완료일을 지난 날짜로 적어도, 넣은 지 3년이 안 된 제보는 지우지 않는다.
+    or (r.accepted_at <= now() - interval '3 years' and exists (
       select 1 from public.ra_cycles c
       where c.id = r.cycle_id and c.status <> 'draft' and c.retention_until <= (now() at time zone 'Asia/Seoul')::date));
   delete from public.ra_worker_report_events where report_id = any(due);

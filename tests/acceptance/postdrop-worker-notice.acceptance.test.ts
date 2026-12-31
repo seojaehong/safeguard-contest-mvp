@@ -17,6 +17,8 @@ it.each(["처리방침 화면", "처리방침 원고"])("G2-1 근로자 참여 �
   expect(row, item).toBeDefined();
   expect.soft(row).toContain(compact("평가표에 넣은 제보는 개선대책 수립을 마친 다음 날부터 3년"));
   expect(row).toContain(compact("반영하지 않은 제보는 반영하지 않기로 한 날부터 1년이 지나면 자동 삭제"));
+  expect(row).toContain(compact("고객사가 아직 처리하지 않은 제보는 회원 탈퇴 또는 삭제 요청 때까지"));
+  expect(row).toContain(compact("고객사가 발행한 평가표 파일에 실린 이름은 그 파일(작성 자료)과 함께 회원 탈퇴 또는 삭제 요청 때까지"));
 });
 
 it("G2-1 모바일 참여 명세에 261222 실명 결정과 관리자 한정 범위를 명시한다", () => {

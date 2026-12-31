@@ -56,6 +56,7 @@ const nextIp = () => "192.0.2." + (++ipIndex);
 let ip: string;
 let mem: files.MemoryRiskFileStore;
 let tables: Record<string, Row[]>;
+let failReportReads: boolean;
 let rpc: ReturnType<typeof workerReportRpc>;
 const writes: string[] = [];
 
@@ -86,6 +87,10 @@ async function postgrest(input: RequestInfo | URL, init?: RequestInit) {
   if (req.method === "GET" && url.pathname === "/rest/v1/safeclaw_hazard_library") return Response.json([]);
   const table = url.pathname.match(/^\/rest\/v1\/(\w+)$/u)?.[1];
   if (!table || !(table in tables || table.startsWith("ra_"))) throw new Error("Unexpected fixture path " + url.pathname);
+  const read = req.method === "GET" || req.method === "HEAD";
+  if (failReportReads && table === "ra_worker_reports" && read) {
+    return Response.json({ code: "REPORT_READ_FAILED", message: "Fixture read error" }, { status: 400 });
+  }
   const rows = tables[table] ??= [];
   const q = url.searchParams;
   // The conflict target of an event upsert is not a row filter.
@@ -108,25 +113,34 @@ async function postgrest(input: RequestInfo | URL, init?: RequestInit) {
   } else if (req.method === "PATCH") {
     const patch: Row = await req.json();
     data.forEach(row => Object.assign(row, patch, { updated_at: now }));
-  } else if (req.method !== "GET") throw new Error("Unexpected fixture method " + req.method);
+  } else if (!read) throw new Error("Unexpected fixture method " + req.method);
   if (table === "ra_cycles" && q.get("order")?.startsWith("created_at.desc")) {
     data.sort((a, b) => Date.parse(String(b.created_at)) - Date.parse(String(a.created_at))
       || String(a.id).localeCompare(String(b.id)));
   }
+  // PostgREST caps rows per response, but an exact count covers all matching rows.
+  const total = data.length;
   const offset = Number(q.get("offset"));
-  data = data.slice(offset, offset + Number(q.get("limit") ?? 1000));
+  data = data.slice(offset, offset + Math.min(1000, Number(q.get("limit") ?? 1000)));
+  const headers = new Headers();
+  if (read && req.headers.get("prefer")?.includes("count=exact")) {
+    const range = data.length ? `${offset}-${offset + data.length - 1}` : "*";
+    headers.set("content-range", `${range}/${total}`);
+  }
+  if (req.method === "HEAD") return new Response(null, { headers });
   const select = q.get("select");
   if (select && select !== "*") data = data.map(row => Object.fromEntries(select.split(",").map(k => [k, row[k] ?? null])));
   if (req.headers.get("accept")?.includes("vnd.pgrst.object")) {
     if (data.length !== 1) return Response.json({ code: "PGRST116", details: "The result contains " + data.length + " rows" }, { status: 406 });
     return Response.json(data[0]);
   }
-  return Response.json(data);
+  return Response.json(data, { headers });
 }
 
 beforeEach(() => {
   at(0);
   ip = nextIp();
+  failReportReads = false;
   writes.length = 0;
   tables = {
     organizations: [], sites: [], processing_agreements: [], ra_report_links: [], ra_worker_reports: [],
@@ -713,20 +727,91 @@ describe("G2-1 참여 링크와 사진 없는 위험 접수", { timeout: 30_000 
   });
 });
 
+it("G2-1 031 정리 SQL · 회차 보존기한이 지나도 평가표에 넣은 지 3년 미만이면 남긴다", () => {
+  const sql = (folder: string) => readFileSync(`supabase/${folder}/031_worker_report_retention.sql`, "utf8")
+    .replace(/--[^\n]*/gu, "").replace(/\s+/gu, " ");
+  const purge = sql("migrations").split("create function public.ra_purge_worker_reports()")[1]?.split("end;")[0];
+  expect(purge).toContain("or (r.accepted_at <= now() - interval '3 years' and exists (" +
+    " select 1 from public.ra_cycles c where c.id = r.cycle_id and c.status <> 'draft'" +
+    " and c.retention_until <= (now() at time zone 'Asia/Seoul')::date))");
+  const fixture = sql("tests/local");
+  expect(fixture).toContain("('assessed-recent', 0, 1)");
+  expect(fixture).toContain("('assessed-expired', 0, 4)");
+  const survivors = fixture.match(/string_agg\(description, ',' order by description\)[^;]+<> '([^']+)'/u)?.[1].split(",");
+  expect(survivors).toContain("assessed-recent");
+  expect(survivors).not.toContain("assessed-expired");
+});
+
 describe("G2-1 받은 위험과 원장", { timeout: 30_000 }, () => {
+  const close = async (scope: Scope) => {
+    const response = ok(await post("confirm", {
+      ...scope, measuresCompletedOn: "2026-12-22", confirmedByName: "합성 확인자", overrideReason: "합성 시험",
+    }));
+    expect(response.cycle).toMatchObject({ id: scope.cycleId, status: "confirmed" });
+  };
+
   it("4. 기존 원장에 평가 행만 있는 동안 받은 위험 목록은 비어 있다", async () => {
     const scope = await seed();
     expect(await assessments(scope)).toHaveLength(1);
     expect(await list(scope)).toEqual([]);
+    expect(await get("cycles", a)).toMatchObject({ status: 200, body: { waitingReports: 0 } });
+  });
+
+  it("4. 회차 목록에 이 사업장의 받음과 아직 위험해요만 합산한다", async () => {
+    const scope = await seed();
+    const statuses = ["received", "received", "still_dangerous", "accepted", "dismissed", "action_done", "worker_confirmed"];
+    for (const status of statuses) {
+      tables.ra_worker_reports.push({ id: randomUUID(), organization_id: a.organizationId, site_id: a.siteId, status });
+    }
+    tables.ra_worker_reports.push({ id: randomUUID(), organization_id: a.organizationId, site_id: randomUUID(), status: "received" });
+    expect(await get("cycles", a)).toMatchObject({
+      status: 200, body: { ok: true, cycles: [{ id: scope.cycleId }], waitingReports: 3 },
+    });
+  });
+
+  it("4. 제보가 한 페이지를 넘을 때도 회차의 대기 수와 펼친 목록의 받음 수가 같다", async () => {
+    await seed();
+    for (let i = 0; i < 1001; i++) {
+      tables.ra_worker_reports.push({
+        id: randomUUID(), organization_id: a.organizationId, site_id: a.siteId, status: "received", created_at: times[0],
+      });
+    }
+    const summary = await get("cycles", a);
+    expect(summary.status).toBe(200);
+    const received = (await list(a)).filter(row => row.status === "received");
+    expect(received).toHaveLength(1001);
+    expect(summary.body.waitingReports).toBe(received.length);
+  });
+
+  it("4. 제보 수 조회만 실패하면 회차 목록은 그대로 200이고 대기 수는 생략한다", async () => {
+    const scope = await seed();
+    await send(await openLink());
+    const before = await get("cycles", a);
+    expect(before).toMatchObject({ status: 200, body: { cycles: [{ id: scope.cycleId }], waitingReports: 1 } });
+    failReportReads = true;
+    const after = await get("cycles", a);
+    expect(after).toMatchObject({ status: 200, body: { ok: true } });
+    expect(after.body.cycles).toEqual(before.body.cycles);
+    expect(after.body).not.toHaveProperty("waitingReports");
+  });
+
+  it("1. 오래된 초안보다 최신 확정 회차를 먼저 보며 새 초안이 비었을 때만 직전 작업을 쓴다", async () => {
+    await seed(a, otherTask);
+    at(1);
+    await close(await seed());
+    const link = await issue();
+    const expected = [expect.objectContaining({ label: task })];
+    expect(ok(await tasks(await openSession(link))).tasks).toEqual(expected);
+    at(2);
+    const draft = ok(await post("cycles", { ...a, cycleLabel: "새 초안", assessmentType: "ad_hoc" })).cycle as Row;
+    const session = await openSession(link);
+    expect(ok(await tasks(session)).tasks).toEqual(expected);
+    const latestTask = "통로 청소";
+    ok(await post("assessments", { ...a, cycleId: draft.id, fields: { task: latestTask, hazard: "미끄러짐" } }));
+    expect(ok(await tasks(session)).tasks).toEqual([expect.objectContaining({ label: latestTask })]);
   });
 
   it("1·4. 초안이 없으면 마지막 확정 회차의 작업으로 제보하되 확정된 평가표는 바꾸지 않는다", async () => {
-    const close = async (scope: Scope) => {
-      const response = ok(await post("confirm", {
-        ...scope, measuresCompletedOn: "2026-12-22", confirmedByName: "합성 확인자", overrideReason: "합성 시험",
-      }));
-      expect(response.cycle).toMatchObject({ id: scope.cycleId, status: "confirmed" });
-    };
     await close(await seed(a, otherTask));
     at(1);
     const latest = await seed();
