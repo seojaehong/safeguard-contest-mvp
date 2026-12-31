@@ -422,8 +422,7 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       if (!events.length) return new Map();
       const reports = await pages<{ id: string; anonymous: boolean }>("제보 참여 구분 조회",
         client.from("ra_worker_reports").select("id,anonymous")
-          .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)
-          .eq("cycle_id", cycleId).order("id"));
+          .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId).order("id"));
       const named = new Set(reports.filter(r => r.anonymous === false).map(r => r.id));
       return new Map(events.map(event => [event.id, { anonymous: !named.has(event.report_id) }]));
     },
@@ -435,8 +434,7 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       if (!events.length) return new Map();
       const reports = await pages<{ id: string; worker_name: string | null; anonymous: boolean }>("참여자 조회",
         client.from("ra_worker_reports").select("id,worker_name,anonymous")
-          .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)
-          .eq("cycle_id", cycleId).order("id"));
+          .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId).order("id"));
       // The record keeps a name-hidden report apart from a named one.
       const byReport = new Map(reports.map(r => [r.id, r.anonymous ? "익명 참여" : r.worker_name]));
       const names = new Map<string, string>();

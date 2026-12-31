@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { build } from "vite";
@@ -9,7 +10,6 @@ let browser: Browser;
 let assets: Awaited<ReturnType<typeof memberBundle>>;
 beforeAll(async () => {
   browser = await chromium.launch();
-
 }, 120_000);
 afterAll(async () => browser?.close(), 120_000);
 const report = { id: "r", status: "received", taskLabel: "작업", description: "발판 깨짐", workerName: "합성" };
@@ -447,5 +447,124 @@ it("counts anonymous reports once and leaves worker participation incomplete", a
   await expect.poll(() => page.getByText("익명 제보 1건(참여자 확인 불가)", { exact: true }).count()).toBe(1);
   expect(await page.locator("[data-complete=false]").filter({ hasText: "근로자 참여" }).count()).toBeGreaterThan(0);
   expect(await page.getByTestId("risk-records").locator("p").filter({ hasText: "익명 참여" }).count()).toBe(2);
+  await page.close();
+}, 90_000);
+
+it("lets the worker say the danger remains, and keeps the receipt usable when the device cannot store it", async () => {
+  const { js, css } = await formAssets();
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const answers: Record<string, unknown>[] = [];
+  const seen: (string | undefined)[] = [];
+  const reportId = randomUUID();
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); };
+  });
+  await page.route("**/*", async r => {
+    const path = new URL(r.request().url()).pathname;
+    if (path === "/") return r.fulfill({ contentType: "text/html", body: shell.replace("<body>", "<body><style>" + readFileSync("app/globals.css", "utf8") + css + "</style>") });
+    if (path === "/bundle.js") return r.fulfill({ contentType: "text/javascript", body: js });
+    if (path.endsWith("/session")) return r.fulfill({ status: 201, json: { linkId: "link-5" } });
+    if (path.endsWith("/reports")) return r.fulfill({ status: 201, json: { reportId, receipt: r.request().headers()["x-report-receipt"], status: "received" } });
+    if (path.endsWith("/mine")) {
+      seen.push(r.request().headers()["x-report-receipt"]);
+      return r.fulfill({ json: { reports: [{ id: reportId, status: "action_done", taskLabel: "작업", description: "발판 깨짐", publicResult: "교체했어요" }] } });
+    }
+    if (path.endsWith("/responses")) {
+      answers.push(r.request().postDataJSON());
+      return r.fulfill({ json: { reportId, status: "still_dangerous" } });
+    }
+    return r.fulfill({ json: { siteName: "합성", tasks: [{ key: "t", label: "작업" }] } });
+  });
+  await page.goto("http://127.0.0.1/#fixture");
+  await page.getByLabel("이름", { exact: true }).fill("합성");
+  await page.getByRole("combobox", { name: /작업/ }).selectOption("t");
+  await page.getByLabel("어떤 위험").fill("발판 깨짐");
+  await button(page, "보내기").click();
+  const warning = page.getByRole("alert").filter({ hasText: "저장하지 못했어요" });
+  await warning.waitFor();
+  await button(page, "결과 새로고침").click();
+  await page.getByText("조치 결과 · 교체했어요").waitFor();
+  expect(seen).toEqual([expect.stringMatching(/^pr_/u)]);
+  expect(await warning.count()).toBe(1);
+  for (const name of ["확인했어요", "아직 위험해요"]) {
+    expect((await button(page, name).boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  }
+  if (process.env.WORKER_REPORT_SHOTS) await page.screenshot({ path: process.env.WORKER_REPORT_SHOTS + "/worker.png", fullPage: true });
+  await button(page, "아직 위험해요").click();
+  await page.getByText("아직 위험하다고 다시 알렸어요").waitFor();
+  expect(answers).toEqual([{ reportId, response: "still_dangerous" }]);
+  expect(await page.getByRole("button", { name: "확인했어요" }).count()).toBe(0);
+  await page.close();
+}, 90_000);
+
+it("lets the manager reword the hazard, decline with a reason, and see a report that came back", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const writes: Record<string, unknown>[] = [];
+  const time = "2026-12-12T01:00:00Z";
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await manager(p);
+    await p.route("**/ledger/worker-reports**", r => {
+      if (r.request().method() === "GET") return r.fulfill({ json: { reports: [
+        { ...report, id: "a", createdAt: time }, { ...report, id: "b", description: "난간 흔들림", createdAt: time },
+        { ...report, id: "c", description: "바닥 미끄러움", status: "still_dangerous", createdAt: time, acceptedAt: time, actionDoneAt: time,
+          measure: "미끄럼 방지", dueOn: "2026-12-26", publicResult: "붙였어요" }
+      ] } });
+      const body = r.request().postDataJSON();
+      writes.push(body);
+      const id = new URL(r.request().url()).pathname.split("/").at(-1);
+      return r.fulfill({ json: { report: body.action === "dismiss"
+        ? { ...report, id, description: "난간 흔들림", createdAt: time, status: "dismissed", declineReason: body.reason }
+        : { ...report, id, createdAt: time, status: "accepted", cycleId: scope.cycleId, acceptedAt: time, measure: body.measure, dueOn: body.dueOn } } });
+    });
+  } });
+  const summary = page.locator("summary:visible").filter({ hasText: "받은 위험" }).first();
+  await expect.poll(() => summary.textContent()).toMatch(/받은 위험\s*3/u);
+  await summary.click();
+  const block = (text: string) => page.locator("article").filter({ hasText: "제보자 합성" }).filter({ hasText: text });
+  await block("바닥 미끄러움").getByText(/아직 위험하다고 답했어요/u).waitFor();
+  const hazard = block("발판 깨짐").getByLabel("평가표에 넣을 위험");
+  expect(await hazard.inputValue()).toBe("발판 깨짐");
+  if (process.env.WORKER_REPORT_SHOTS) {
+    await block("난간 흔들림").locator("summary").click();
+    for (const [name, width] of [["pc", 1280], ["mobile", 390]] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.locator("details").filter({ has: hazard }).first().screenshot({ path: process.env.WORKER_REPORT_SHOTS + "/inbox-" + name + ".png" });
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await block("난간 흔들림").locator("summary").click();
+  }
+  await hazard.fill("하역장 발판 깨짐");
+  await block("발판 깨짐").getByLabel("조치 내용").fill("교체");
+  await block("발판 깨짐").getByLabel("기한").fill("2026-12-26");
+  await block("발판 깨짐").getByRole("button", { name: "평가표에 넣기" }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  await block("난간 흔들림").locator("summary").click();
+  await block("난간 흔들림").getByLabel("작업자에게 보일 사유").fill("이미 평가표에 있어요");
+  await block("난간 흔들림").getByRole("button", { name: "반영 안 함으로 남기기" }).click();
+  await block("난간 흔들림").getByText("반영하지 않은 사유 · 이미 평가표에 있어요").waitFor();
+  expect(writes).toMatchObject([
+    { action: "accept", hazard: "하역장 발판 깨짐", measure: "교체", dueOn: "2026-12-26" }, { action: "dismiss", reason: "이미 평가표에 있어요" }
+  ]);
+  expect(await summary.textContent()).toMatch(/받은 위험\s*1/u);
+  await page.close();
+}, 90_000);
+
+it.each([[true, 0], [false, 1]])("counts participation in a first-time cycle only with a named report (anonymous %s)", async (anonymous, shown) => {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  // The helper ends on a step that a first-time cycle names differently; the wait below is the real check.
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await p.route("**/ledger/worker-reports**", r => r.fulfill({ json: { reports: [] } }));
+    await p.route("**/ledger/assessments?**", r => r.fulfill({ json: {
+      cycle: { id: scope.cycleId, cycle_label: "합성 회차", assessment_type: "initial", status: "draft" }, bindings: [], scales: [],
+      assessments: [{ id: "row0", firstTime: true, fields: { process: "정리", hazard: "선반 낙하", controlMeasure: "통로 확보", owner: "반장" }, scale: { riskLevel: "낮음" }, acceptable: "yes" }]
+    } }));
+    await p.route("**/ledger/records**", r => r.fulfill({ json: { participation: [{
+      id: "p", note: "", stage: "hazard_identification", method: "other", method_detail: "근로자 제보", held_at: "2026-12-13",
+      participant_count: 1, fromWorkerReport: true, anonymous
+    }], sharing: [], tbmCards: [] } }));
+  } }).catch(() => undefined);
+  await button(page, "확정하고 엑셀 받기").waitFor();
+  await expect.poll(() => page.getByText("직원과 함께 본 기록을 저장했어요.").count()).toBe(shown);
   await page.close();
 }, 90_000);

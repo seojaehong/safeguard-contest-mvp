@@ -231,41 +231,8 @@ it("lists an anonymous report in the workbook's participation records as an anon
   ]);
 });
 
-it("accepts a short name that reads as an ordinary word and rejects it with a title", async () => {
+it("filters mismatched receipt pairs", async () => {
   const f = fixture();
-  for (const description of ["하나 씨가 직접 확인", "하나님이 발견", "하 나 씨 발견", "하나씨입니다"]) {
-    await expect(f.send({ workerName: "하나", description })).rejects.toMatchObject({ status: 400 });
-  }
-  const description = "발판 하나 깨졌어요. 고정 나사 하나가 빠졌어요";
-  await f.send({ workerName: "하나", description });
-  const reportId = f.rows.ra_worker_reports[0].id;
-  expect(await f.participate("GET mine", { reportId }, receipt)).toMatchObject({ reports: [{ description: description.replaceAll("하나", "작업자") }] });
-  await f.accept("하나씩 고정");
-  await f.done("하나씩 확인");
-  expect(f.rows.ra_assessments[1]).toMatchObject({ hazard_text: description.replaceAll("하나", "작업자") });
-  const g = fixture();
-  await expect(g.send({ workerName: "김하나", description: "확인자 김하나" })).rejects.toMatchObject({ status: 400 });
-  await g.send({ workerName: "김하나", description: "발판 하나 깨졌어요" });
-});
-
-it.each(["김 합성", "김·합성", "김\u200b합성", "김합성".normalize("NFD")])("keeps alternative spelling %s out of assessment and public output", async name => {
-  const f = fixture();
-  await f.send();
-  const report = f.rows.ra_worker_reports[0];
-  report.description = name + "님이 발견한 발판 파손";
-  const mine = await f.participate("GET mine", { reportId: report.id }, receipt);
-  await expect(f.accept(name + " 점검")).rejects.toMatchObject({ status: 400 });
-  await f.accept();
-  await expect(f.done(name + " 확인")).rejects.toMatchObject({ status: 400 });
-  for (const item of [mine, f.rows.ra_assessments[1]]) {
-    expect(JSON.stringify(item)).toContain("발판 파손");
-    expect(JSON.stringify(item)).not.toContain(name);
-  }
-});
-
-it("treats names containing punctuation literally and filters mismatched receipt pairs", async () => {
-  const f = fixture();
-  await expect(f.send({ workerName: "A+B", description: "제보자 A+B 점검" })).rejects.toMatchObject({ status: 400 });
   await f.send();
   const reportId = f.rows.ra_worker_reports[0].id;
   const tickets = [{ reportId, receipt: other }, { reportId: randomUUID(), receipt }];
@@ -295,33 +262,6 @@ it("recovers the original receipt on a changed retry after the event insert fail
   expect(f.rows.ra_worker_report_events).toMatchObject([{ report_id: reportId, event_kind: "received" }]);
 });
 
-it("keeps the hazard and removes name variants from meeting, broadcast, training and TBM inputs", async () => {
-  const f = fixture();
-  await f.send();
-  f.rows.ra_worker_reports[0].description = "김·합 성입니다. 발판이 깨졌어요";
-  await f.accept();
-  const ledger = memoryLedger([{ id: scope.organizationId, name: "합성 조직", owner_id: owner }],
-    [{ id: scope.siteId, organization_id: scope.organizationId, name: "합성 현장" }]);
-  const files = memoryRiskFileStore("http://127.0.0.1");
-  const jobs: OfficeJobRequest[] = [];
-  const service = createLedgerService({ store: ledger.store, scopeReader: ledger.reader, files: files.store,
-    runJob: fakeWorker(files, jobs), newId: randomUUID });
-  const { cycle } = await service.createCycle(owner, scope, { cycleLabel: "겨울", assessmentType: "ad_hoc" });
-  const day = "2026-12-23";
-  Object.assign(ledger.tables.cycles[0], { status: "confirmed", confirmed_at: day, measures_completed_on: day });
-  ledger.tables.assessments.push({ ...f.rows.ra_assessments[1], cycle_id: cycle.id } as AssessmentRow);
-  const input = { cycleId: cycle.id };
-  for (const kind of ["pre", "final", "broadcast"]) await service.exportMeeting(owner, scope, { ...input, kind });
-  await service.exportEducation(owner, scope, { ...input, educationDate: day, course: "hire" });
-  await service.exportTbm(owner, scope, { ...input, workDate: day });
-  expect(jobs).toHaveLength(5);
-  for (const job of jobs) {
-    const snapshot = JSON.stringify(job.args?.snapshot);
-    expect(snapshot, job.op).toContain("발판이 깨졌어요");
-    expect(snapshot.replace(/[·\s]/gu, ""), job.op).not.toContain(payload.workerName);
-  }
-});
-
 it("requires the revised annex only to issue a new participation link", async () => {
   const f = fixture();
   f.rows.processing_agreements[0].version = "2026-12-16";
@@ -337,9 +277,9 @@ it("requires the revised annex only to issue a new participation link", async ()
   await expect(f.send()).resolves.toHaveProperty("reportId");
 });
 
-it("sends a masked hazard to both workbook sheets and all meeting, broadcast, education and TBM inputs", async () => {
+it("keeps the name field out of the assessment sheets and all meeting, broadcast, education and TBM inputs", async () => {
   const f = fixture();
-  await f.send({ workerName: "허준", description: "허준이 직접 확인한 발판 파손" });
+  await f.send({ workerName: "허준", description: "발판 파손" });
   await f.accept();
   const { service, jobs } = f.outputs();
   const input = { cycleId, siteName: "합성 현장" };
@@ -385,4 +325,19 @@ it("keeps RQ-P01 for anonymous participation through confirmation and clears it 
   const mixed = await service.listRecords(owner, scope, cycleId);
   expect(JSON.stringify(mixed)).not.toContain("실명작업자");
   expect(mixed.participation.filter(row => "anonymous" in row && row.anonymous)).toHaveLength(2);
+});
+
+it("names a participant whose report stopped half-way and lets the retry reword the hazard", async () => {
+  const f = fixture();
+  await f.send();
+  f.fail("PATCH ra_worker_reports");
+  await expect(f.accept()).rejects.toThrow();
+  expect(f.rows.ra_worker_reports[0]).toMatchObject({ status: "received" });
+  const { participation } = await f.outputs().service.listRecords(owner, scope, cycleId);
+  expect(participation).toMatchObject([{ fromWorkerReport: true, anonymous: false }]);
+  expect(JSON.stringify(await f.workbookRows())).toContain(payload.workerName);
+  await f.api.manager(owner, scope, "POST worker-reports/:id", String(f.rows.ra_worker_reports[0].id),
+    { cycleId, action: "accept", measure: "발판 교체", dueOn: "2026-12-26", hazard: "하역장 발판 깨짐" });
+  expect(f.rows.ra_assessments).toHaveLength(2);
+  expect(f.rows.ra_assessments[1]).toMatchObject({ hazard_text: "하역장 발판 깨짐" });
 });

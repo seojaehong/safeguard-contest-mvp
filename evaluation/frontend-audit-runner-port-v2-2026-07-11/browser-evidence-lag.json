@@ -1000,5 +1000,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "위험 알리기 브랜치에 master 합침",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "efdce2448dc51f4253f77c48337a9bc199cbe984eab958cf455cc7e7fd3516d7",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "위험 알리기: 위험 문장 확인·반영 안 함·아직 위험해요와 처리방침 보유기간",
+    "recordedAt": "2026-12-30"
   }
 ]

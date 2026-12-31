@@ -62,3 +62,5 @@
 }
 .page button:disabled { opacity: 0.6; }
 .page .refresh { background: var(--paper); color: var(--sign-blue); }
+
+.page .answers { display: grid; gap: var(--space-2); }

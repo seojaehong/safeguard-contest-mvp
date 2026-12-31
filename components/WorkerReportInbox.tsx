@@ -15,7 +15,7 @@ const labels = {
 type Report = {
   id: string; cycleId?: string; status: keyof typeof labels; workerName: string | null; anonymous?: boolean; reportKind?: ReportKind;
   description: string; taskLabel: string; createdAt: string; acceptedAt?: string; actionDoneAt?: string;
-  workerConfirmedAt?: string; measure?: string; dueOn?: string; publicResult?: string;
+  workerConfirmedAt?: string; measure?: string; dueOn?: string; publicResult?: string; declineReason?: string;
 };
 type Link = { id: string; expires_at: string };
 
@@ -93,12 +93,9 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh 
     if (issued?.id === id) setIssued(undefined);
   }
 
-  function save(e: FormEvent<HTMLFormElement>, row: Report) {
+  function save(e: FormEvent<HTMLFormElement>, row: Report, action: "accept" | "dismiss" | "action_done") {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const fields = row.status === "received"
-      ? { action: "accept", measure: form.get("measure"), dueOn: form.get("dueOn") }
-      : { action: "action_done", publicResult: form.get("publicResult") };
+    const fields = { action, ...Object.fromEntries(new FormData(e.currentTarget)) };
     void run(async () => {
       const { report } = await call<{ report: Report }>("POST", "worker-reports/" + row.id, { ...scope, cycleId, ...fields });
       saves.current++;
@@ -108,7 +105,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh 
   }
 
   return <details className={styles.finishConfirm} onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary>받은 위험 <span className={styles.finishBadge}>{reports.filter(r => r.status === "received").length}</span> · 근로자 참여 링크</summary>
+    <summary>받은 위험 <span className={styles.finishBadge}>{reports.filter(r => r.status === "received" || r.status === "still_dangerous").length}</span> · 근로자 참여 링크</summary>
     <div className={styles.bar}>
       <button type="button" disabled={busy} onClick={() => run(issue)}>참여 링크 만들기</button>
       <button type="button" disabled={busy} onClick={() => run(async () => {
@@ -133,16 +130,26 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh 
       <p>{REPORT_KINDS[row.reportKind ?? "hazard"]} · {row.anonymous ? "익명 제보" : "제보자 " + row.workerName} · {localTime(row.createdAt)}</p>
       {row.acceptedAt && <p>평가표 반영 {localTime(row.acceptedAt)} · {row.measure} ({row.dueOn}까지)</p>}
       {row.actionDoneAt && <p>조치 완료 {localTime(row.actionDoneAt)} · {row.publicResult}</p>}
+      {row.declineReason && <p>반영하지 않은 사유 · {row.declineReason}</p>}
+      {row.status === "still_dangerous" && <p>작업자가 아직 위험하다고 답했어요. 현장을 다시 보고, 평가표의 조치를 「재조치」로 바꿔 주세요.</p>}
       {row.workerConfirmedAt && <p>작업자 확인 {localTime(row.workerConfirmedAt)}</p>}
       {row.status === "received" && (confirmed ? <p>초안 회차를 열어 평가표에 넣어 주세요.</p> :
-        <form className={styles.finishForm} onSubmit={e => save(e, row)}>
-          <p>위험 설명과 조치 내용이 평가표에 들어갑니다. 개인 정보가 없는지 확인하세요.</p>
+        <form className={styles.finishForm} onSubmit={e => save(e, row, "accept")}>
+          <label className={styles.field} style={{ flexBasis: "100%" }}>평가표에 넣을 위험<textarea style={{ width: "100%" }} name="hazard" required maxLength={500} rows={2} defaultValue={row.description} /></label>
+          <p>이 문장은 평가표와 회의·교육 자료에 그대로 실려요. 사람 이름이 있으면 지워 주세요.</p>
           <label className={styles.field}>조치 내용<input name="measure" required maxLength={1000} /></label>
           <label className={styles.field}>기한<input name="dueOn" required type="date" /></label>
           <button disabled={busy}>평가표에 넣기</button>
         </form>)}
+      {row.status === "received" && <details>
+        <summary>반영 안 함</summary>
+        <form className={styles.finishForm} onSubmit={e => save(e, row, "dismiss")}>
+          <label className={styles.field}>작업자에게 보일 사유<input name="reason" required maxLength={500} /></label>
+          <button disabled={busy}>반영 안 함으로 남기기</button>
+        </form>
+      </details>}
       {row.status === "accepted" && (row.cycleId && row.cycleId !== cycleId ? <p>평가표에 넣은 회차에서 조치 결과를 등록하세요.</p> :
-        <form className={styles.finishForm} onSubmit={e => save(e, row)}>
+        <form className={styles.finishForm} onSubmit={e => save(e, row, "action_done")}>
           <label className={styles.field}>작업자에게 보일 이행 결과<input name="publicResult" required maxLength={500} /></label>
           <button disabled={busy}>조치 완료 등록</button>
         </form>)}

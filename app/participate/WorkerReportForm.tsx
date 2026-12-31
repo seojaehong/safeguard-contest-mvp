@@ -8,11 +8,12 @@ type Worksite = { siteName: string; tasks: { key: string; label: string }[] };
 type Ticket = { reportId: string; receipt: string; status?: Report["status"] };
 type Report = {
   id: string; taskLabel: string; description: string; status: keyof typeof labels; reportKind?: ReportKind;
-  publicResult?: string; measure?: string; dueOn?: string;
+  publicResult?: string; measure?: string; dueOn?: string; declineReason?: string;
 };
+const isAnswered = (status?: Report["status"]) => status === "worker_confirmed" || status === "still_dangerous";
 const labels = {
   received: "접수했어요", accepted: "평가표에 넣었어요", action_done: "조치 결과가 왔어요",
-  worker_confirmed: "확인을 마쳤어요", dismissed: "반영하지 않았어요", still_dangerous: "다시 알렸어요"
+  worker_confirmed: "확인을 마쳤어요", dismissed: "반영하지 않았어요", still_dangerous: "아직 위험하다고 다시 알렸어요"
 };
 
 const questions: Record<ReportKind, string> = {
@@ -90,6 +91,7 @@ function LinkedReportForm({ token }: { token: string }) {
   const [reload, setReload] = useState(0);
   const tickets = useRef(new Map<string, Ticket>());
   const [partial, setPartial] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [kind, setKind] = useState<ReportKind>("hazard");
   const pending = useRef<{ requestId: string; receipt: string } | null>(null);
@@ -122,8 +124,9 @@ function LinkedReportForm({ token }: { token: string }) {
       if (!active) return;
       setSite(current);
       key.current = "safeclaw:report:" + await open();
-      const saved = savedTickets(key.current);
-      for (const ticket of saved) tickets.current.set(ticket.reportId, ticket);
+      for (const ticket of savedTickets(key.current)) tickets.current.set(ticket.reportId, ticket);
+      // Includes receipts this device could not store. They last until the page closes.
+      const saved = [...tickets.current.values()].map(({ reportId, receipt }) => ({ reportId, receipt }));
       let incomplete = false;
       // 100 UUID/receipt pairs fit the public 16 KiB body limit.
       for (let offset = 0; offset < saved.length; offset += 100) {
@@ -138,7 +141,7 @@ function LinkedReportForm({ token }: { token: string }) {
             const merged = new Map(items.map(item => [item.id, item]));
             for (const row of rows) {
               const previous = merged.get(row.id);
-              merged.set(row.id, previous?.status === "worker_confirmed"
+              merged.set(row.id, previous && isAnswered(previous.status)
                 ? { ...previous, ...row, publicResult: row.publicResult || previous.publicResult, status: previous.status }
                 : row);
             }
@@ -162,7 +165,7 @@ function LinkedReportForm({ token }: { token: string }) {
     try {
       localStorage.setItem(key.current + ":" + ticket.reportId, ticket.receipt);
     } catch {
-      setError("보냈지만 이 기기에 접수 내역을 저장하지 못했어요. 창을 닫으면 다시 확인하기 어렵습니다.");
+      setUnsaved(true);
     }
   }
 
@@ -205,14 +208,15 @@ function LinkedReportForm({ token }: { token: string }) {
     }
   }
 
-  async function confirm(reportId: string) {
+  async function respond(reportId: string, response: "confirmed" | "still_dangerous") {
     const ticket = tickets.current.get(reportId);
     if (busy || !ticket) return;
     setBusy(true);
     setError("");
     try {
-      await call("/responses", { reportId, response: "confirmed" }, ticket.receipt);
-      setReports(items => items.map(r => r.id === reportId ? { ...r, status: "worker_confirmed" } : r));
+      await call("/responses", { reportId, response }, ticket.receipt);
+      const status = response === "confirmed" ? "worker_confirmed" : response;
+      setReports(items => items.map(r => r.id === reportId ? { ...r, status } : r));
     } catch (err) {
       setError(message(err));
     } finally {
@@ -226,6 +230,7 @@ function LinkedReportForm({ token }: { token: string }) {
       <h1>위험 알리기</h1>
     </header>
     {error && <p role="alert">{error}</p>}
+    {unsaved && <p role="alert">보냈지만 이 기기에 접수 내역을 저장하지 못했어요. 창을 닫으면 다시 확인하기 어렵습니다.</p>}
     {!site && !error && <p role="status">작업 목록을 불러오고 있어요.</p>}
     {(partial || reports.length > 0) && <section aria-live="polite">
       <h2>내가 보낸 위험</h2>
@@ -235,7 +240,12 @@ function LinkedReportForm({ token }: { token: string }) {
         <p>{REPORT_KINDS[r.reportKind ?? "hazard"]} · {r.taskLabel} · {r.description}</p>
         {r.measure && <p>조치 계획 · {r.measure} ({r.dueOn}까지)</p>}
         {r.publicResult && <p>조치 결과 · {r.publicResult}</p>}
-        {r.status === "action_done" && r.publicResult?.trim() && <button disabled={busy} onClick={() => confirm(r.id)}>확인했어요</button>}
+        {r.declineReason && <p>사유 · {r.declineReason}</p>}
+        {r.status === "action_done" && r.publicResult?.trim() && <div className={styles.answers}>
+          <button disabled={busy} onClick={() => respond(r.id, "confirmed")}>확인했어요</button>
+          <button className={styles.refresh} disabled={busy} onClick={() => respond(r.id, "still_dangerous")}>아직 위험해요</button>
+        </div>}
+        {r.status === "still_dangerous" && <p>회사가 다시 확인할 수 있게 남겼어요. 급하면 담당자에게 바로 말해 주세요.</p>}
       </article>)}
       <button className={styles.refresh} disabled={busy} onClick={() => setReload(n => n + 1)}>결과 새로고침</button>
     </section>}
