@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { FactoryCheckItem } from "@/lib/factory-check/content";
-import { EMPTY_STATE, parseState, summarize, type Answer, type CheckArea, type FactoryCheckState } from "@/lib/factory-check/result";
+import { EMPTY_STATE, koreanToday, parseState, summarize, type Answer, type CheckArea, type FactoryCheckState } from "@/lib/factory-check/result";
+import { watchToday } from "@/lib/factory-check/watch-today";
 import { LAUNCH_HOME } from "@/lib/launch-home";
 
 import styles from "./FactoryCheck.module.css";
@@ -15,6 +16,9 @@ export type CheckConfig = {
   storageKey: string;
   oldStorageKey?: string;
   notice: (today: string) => string;
+  /** 시작 화면을 감싸는 안내. 쓰면 문항·결과 화면에는 title 만 남는다 */
+  landing?: (check: ReactNode, today: string) => ReactNode;
+  title?: string;
   /** 고르지 않고 모든 영역을 차례로 묻는다 */
   everyArea?: boolean;
   startTitle: string;
@@ -46,8 +50,6 @@ function storage(action: (store: Storage) => void) {
   }
 }
 
-const koreanToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
-
 function lawText(item: FactoryCheckItem) {
   // 같은 법령이 이어지면 법령 이름은 처음 한 번만 적는다
   const name = (index: number) => (item.laws[index] ? (item.laws[index].law ?? "산업안전보건기준에 관한 규칙") : "");
@@ -56,13 +58,13 @@ function lawText(item: FactoryCheckItem) {
     .join(", ");
 }
 
-export function CheckRunner({ config }: { config: CheckConfig }) {
+export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; openedOn?: string }) {
   const { storageKey, oldStorageKey, everyArea } = config;
   // 고르는 단계가 없는 점검은 늘 모든 영역을 고른 것으로 본다
   const withAreas = (value: FactoryCheckState): FactoryCheckState => (everyArea ? { ...value, areas: config.areas.map((item) => item.id) } : value);
   const [state, setState] = useState<FactoryCheckState>(() => withAreas(EMPTY_STATE));
   const [step, setStep] = useState<"pick" | "result" | number>("pick");
-  const [today, setToday] = useState("");
+  const [today, setToday] = useState(openedOn);
   const [storageNotice, setStorageNotice] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   // 지운 뒤나 다시 연 뒤에 뒤로 가기로 옛 단계가 되살아나지 않게 점검마다 번호를 붙인다
@@ -76,18 +78,16 @@ export function CheckRunner({ config }: { config: CheckConfig }) {
       setStorageNotice("점검 문항이 바뀌어 지난 답을 지웠어요. 다시 답해 주세요.");
     });
     run.current = Date.now() + Math.random();
-    const refreshToday = () => setToday(koreanToday());
     // 휴대폰의 뒤로 가기로도 앞 단계로 돌아간다
     const restoreStep = (event: PopStateEvent) => {
       setStep(event.state?.factoryRun === run.current ? event.state.factoryStep : "pick");
-      refreshToday();
+      setToday(koreanToday());
       focusHeading();
     };
-    refreshToday();
-    document.addEventListener("visibilitychange", refreshToday);
+    const stopWatching = watchToday(setToday);
     window.addEventListener("popstate", restoreStep);
     return () => {
-      document.removeEventListener("visibilitychange", refreshToday);
+      stopWatching();
       window.removeEventListener("popstate", restoreStep);
     };
     // 점검 하나가 화면 하나라 config 는 바뀌지 않는다
@@ -140,10 +140,11 @@ export function CheckRunner({ config }: { config: CheckConfig }) {
   const saveNotice = storageNotice ? <p role="status" className={styles.today}>{storageNotice}</p> : null;
 
   if (step === "pick" || areas.length === 0 || (typeof step === "number" && !area)) {
-    return (
+    const notice = config.notice(today);
+    const start = (
       <section className={styles.wrap}>
         {/* 날짜를 알기 전에도 자리를 잡아 두어 목록이 아래로 밀리지 않게 한다 */}
-        <p className={styles.notice} style={today ? undefined : { visibility: "hidden" }}>{keepDates(config.notice(today))}</p>
+        {notice ? <p className={styles.notice} style={today ? undefined : { visibility: "hidden" }}>{keepDates(notice)}</p> : null}
         {state.answeredOn && today && state.answeredOn < today && Object.keys(state.answers).length > 0 ? (
           <p className={styles.text}>{state.answeredOn}에 답한 내용이 남아 있어요. 그대로 이어서 고치거나 지우고 새로 시작하세요.</p>
         ) : null}
@@ -194,12 +195,16 @@ export function CheckRunner({ config }: { config: CheckConfig }) {
         <p className={styles.source}>{config.source}</p>
       </section>
     );
+    return config.landing ? config.landing(start, today) : start;
   }
+
+  const pageTitle = config.title ? <h1 className={styles.pageTitle}>{config.title}</h1> : null;
 
   if (area && typeof step === "number") {
     const last = step === areas.length - 1;
     return (
       <section className={styles.wrap}>
+        {pageTitle}
         <p className={styles.sub}>{step + 1} / {areas.length}</p>
         <h2 ref={heading} tabIndex={-1} className={styles.title}>{area.label}</h2>
         {area.note ? <p className={styles.today}>{area.note}</p> : null}
@@ -250,6 +255,7 @@ export function CheckRunner({ config }: { config: CheckConfig }) {
   const notPicked = config.areas.filter((candidate) => !areas.includes(candidate));
   return (
     <section className={styles.wrap}>
+      {pageTitle}
       <h2 ref={heading} tabIndex={-1} className={styles.title}>{headline}</h2>
       <p className={styles.text}>
         {result.total}개 중 {result.answered}개에 답했고, {result.yes}개는 괜찮다고 했어요.

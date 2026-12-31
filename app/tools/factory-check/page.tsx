@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { FactoryCheck } from "@/components/FactoryCheck";
 import { LaunchShell } from "@/components/LaunchShell";
+import { koreanToday } from "@/lib/factory-check/result";
 import { SAFECLAW_OG_IMAGE } from "@/lib/og-image";
 
 const TITLE = "제조업 6+1 사전점검 | SafeClaw";
@@ -17,10 +18,12 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [SAFECLAW_OG_IMAGE.url] },
 };
 
+export const dynamic = "force-dynamic";
+
 export default function FactoryCheckPage() {
   return (
-    <LaunchShell title="제조업 6+1 사전점검" description="우리 공장에 있는 위험만 골라 확인하고, 고칠 일을 정리해 인쇄해요.">
-      <FactoryCheck />
+    <LaunchShell>
+      <FactoryCheck today={koreanToday()} />
     </LaunchShell>
   );
 }

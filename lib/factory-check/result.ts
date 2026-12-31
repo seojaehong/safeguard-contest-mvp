@@ -56,6 +56,13 @@ export function parseState(raw: string | null, known: readonly CheckArea[] = FAC
 }
 
 /** today = 한국 날짜 YYYY-MM-DD */
+export const koreanToday = (now = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(now);
+
+/** 집중감독이 끝나는 날까지만 크게 알린다. 그 뒤에는 화면 아래 한 줄로 돌아간다. */
+export function factoryPromoOpen(today: string) {
+  return today <= FACTORY_CHECK_DATES.inspection[1];
+}
+
 export function periodNotice(today: string): string {
   const { precheck, inspection } = FACTORY_CHECK_DATES;
   if (today < precheck[0]) return "노동부가 1월 4일부터 8일까지를 사전점검 기간으로 잡았고, 집중감독은 1월 11일에 시작해요.";

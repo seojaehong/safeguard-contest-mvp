@@ -1,0 +1,77 @@
+.promo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 20px 24px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  word-break: keep-all;
+}
+
+.promo p,
+.promo h2 {
+  margin: 0;
+  color: inherit;
+}
+
+.promo p {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.promo h2 {
+  margin-block: 2px 4px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.promo .who {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.promo > a {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  align-content: center;
+  min-height: 52px;
+  padding: 6px 24px;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.promo > a small {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.promo > a:hover {
+  background: var(--desk-2);
+}
+
+.promo > a:focus-visible {
+  outline: 3px solid var(--paper);
+  outline-offset: 3px;
+}
+
+@media (max-width: 720px) {
+  .promo {
+    display: grid;
+    justify-content: stretch;
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .promo h2 {
+    font-size: 18px;
+  }
+}

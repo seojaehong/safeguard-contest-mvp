@@ -178,7 +178,7 @@ const FORM_EXAMPLES = [
 const cellText = (value: unknown) => (value === null || value === undefined ? "" : String(value)).slice(0, 40);
 
 type LedgerContext = { organizations: Org[]; canAnalyzePhotos?: boolean };
-type LedgerProps = { industries?: IndustryOption[]; guestEnabled?: boolean };
+type LedgerProps = { industries?: IndustryOption[]; guestEnabled?: boolean; /** 시작 화면에만 보이는 안내 */ promo?: React.ReactNode };
 
 // 화면 맨 아래에 걸린 단추를 눌러도 안내가 화면 밖에 뜨지 않게, 나타날 때 한 번만 보이는 곳까지 내린다
 const showInView = (element: HTMLElement | null) => element?.scrollIntoView({ block: "nearest", behavior: "instant" });
@@ -203,7 +203,7 @@ function LedgerSession(props: SessionProps) {
   return <SiteLedger key={selected?.scope.siteId ?? "initial"} {...props} selected={selected} select={select} />;
 }
 
-function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen, selected, select }: SessionProps & {
+function SiteLedger({ industries, promo, guestEnabled = false, guestOpen, setGuestOpen, selected, select }: SessionProps & {
   selected?: SiteSession;
   select: (site: SiteSession) => void;
 }) {
@@ -1408,6 +1408,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
       </div>}
       <div hidden={guestOpen} className={guestOpen ? undefined : `${styles.wrap} ${styles.workflow}`}>
         <div id="risk-step-start" className={styles.wrap}>
+          {promo}
           <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
           <div className={styles.choiceCards}>
             <button type="button" aria-labelledby="risk-guest-new-kicker risk-guest-new" aria-describedby="risk-guest-new-help" aria-pressed={guestEnabled ? guestOpen : undefined}
@@ -1754,6 +1755,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
           <div id="risk-step-start" hidden={activeStep !== "start"}>
             {!pickingFirstTime && entryChoice === null && activeStep === "start" && tasks?.[0] && <TodayTasks tasks={tasks} busy={Boolean(busy)}
               onOpen={task => leaveWork(() => void openTask(task))} />}
+            {/* 다른 화면으로 나가는 안내라 저장하지 않은 내용이 있으면 띄우지 않는다 */}
+            {!pickingFirstTime && entryChoice === null && !unsaved && !newLabel && newType === DEFAULT_ASSESSMENT_TYPE && promo && <div className={styles.startPromo}>{promo}</div>}
             {pickingFirstTime ? firstTimeFlow : <section className={styles.block} data-testid="risk-start">
               <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
               <div className={styles.choiceCards}>
