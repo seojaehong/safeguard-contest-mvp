@@ -346,7 +346,7 @@ it("offers the tasks of open cycles and of the cycle confirmed last, skipping on
   };
   const labels = async () => {
     const page = await f.participate("GET", {}, "");
-    return "tasks" in page ? page.tasks.map(t => t.label) : [];
+    return "tasks" in page ? page.tasks?.map(t => t.label) : [];
   };
   // Listed newest-created first, but the second one was confirmed later.
   cycle("세척", "2026-12-20T00:00:00Z");
@@ -356,4 +356,6 @@ it("offers the tasks of open cycles and of the cycle confirmed last, skipping on
   f.rows.ra_cycles[0].confirmed_at = "2026-12-19T00:00:00Z";
   cycle(null, "2026-12-22T00:00:00Z");
   expect(await labels()).toEqual(["하역"]);
+  // Picked before the list changed.
+  expect(await f.send()).toMatchObject({ status: "received" });
 });

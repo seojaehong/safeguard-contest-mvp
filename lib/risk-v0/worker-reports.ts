@@ -95,7 +95,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
 
   const links = () => db.from("ra_report_links").select("id,organization_id,site_id,revoked_at,expires_at");
 
-  async function tasks(link: Link) {
+  async function tasks(link: Link, everyCycle = false) {
     const scope = scopeOf(link);
     const cycles = await store.listCycles(scope);
     const named = async (cycle: { id: string }) => (await store.listAssessments(scope, cycle.id))
@@ -109,7 +109,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       const names = await named(cycle);
       if (!names.length) continue;
       found.set(cycle.id, names);
-      break;
+      if (!everyCycle) break;
     }
     const labels = new Set(cycles.flatMap(c => found.get(c.id) ?? []));
     return [...labels].map(label => ({ key: hash(link.id + ":" + label), label }));
@@ -183,7 +183,8 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       }
       return { reportId: existing.data.id, receipt, status: existing.data.status };
     }
-    const task = (await tasks(link)).find(t => t.key === body.taskKey);
+    // The list may have changed while the worker was typing. A task it once offered still counts.
+    const task = (await tasks(link, true)).find(t => t.key === body.taskKey);
     if (!task) invalid("작업 목록을 다시 열어 주세요.");
     const id = randomUUID();
     const created = now();
