@@ -61,6 +61,8 @@ export type QualityRowInput = {
   needsFieldCheck?: boolean | "situation";
   /** 처음 만든 평가표에 넣은 추천값(raw_values.origin.recommended) — 지금 값과 같으면 사람 확인 전 */
   recommended?: { riskLevel: XlsxRaw; acceptable: "acceptable" | "unacceptable" } | null;
+  /** 「처음 만들어요」로 만든 행 — 고른 일을 공종(process) 칸에 담고 작업 칸은 비워 둔다 */
+  firstTime?: boolean;
   /** 핵심요인 기술법(OPS) 원값 — 추가 개선 필요 여부(보존 항목 「위험성 결정 결과」 확인용) */
   ops?: { needsImprovement?: "yes" | "no" | null };
 };
@@ -434,8 +436,9 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     if (!levelless && blank(row.scale.riskLevel)) add("RQ-R01", "required", target, `${where}: 위험성 수준(결정 결과)이 비어 있습니다. 확인 필요`, [B.record37_4, B.share37_3After], "riskLevel");
     if (input.checkTaskClassification) {
       // 세부작업은 나눠 적을 때만 쓰는 칸이라 빈칸을 경고하지 않는다(공종·작업만)
+      // 공종과 작업 가운데 하나만 적는 서식이 많다. 둘 다 비었을 때만 알린다
       const missing = TASK_CLASS_FIELDS.filter((key) => key !== "taskDetail" && blank(row.fields[key]));
-      if (missing.length) add("RQ-R15", "warning", target, `${where}의 ${missing.map((key) => TASK_CLASSIFICATION[key]).join("·")} 칸이 비어 있습니다. 분류 확인 필요`, [], missing[0]);
+      if (missing.length === 2) add("RQ-R15", "warning", target, `${where}의 ${missing.map((key) => TASK_CLASSIFICATION[key]).join("·")} 칸이 비어 있습니다. 분류 확인 필요`, [], missing[0]);
     }
     if (row.recommended && String(row.scale.riskLevel ?? "") === String(row.recommended.riskLevel) && row.acceptable === row.recommended.acceptable) {
       add("RQ-R16", "warning", target, `${where}: 위험성 「${String(row.recommended.riskLevel)}」·허용 여부가 추천값 그대로입니다. 현장 사정에 맞는지 확인 필요`, [], "riskLevel");

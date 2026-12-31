@@ -24,6 +24,7 @@ const USER_CONTENT_STORAGE_KEYS = [
 const USER_CONTENT_STORAGE_PREFIXES = [
   "safeclaw-workpack:",
   "safeclaw:finish:",
+  "safeclaw:first-time-owner:",
   "safeclaw-risk-first-remaining:",
   "safeclaw.documentEditorialReview.v1:",
   "safeclaw.documentEditorialReviewReviewer.v1:",

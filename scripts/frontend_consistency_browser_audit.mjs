@@ -350,7 +350,7 @@ export function numericalContractFindings(row, { documentRole = false, expectedB
     fontSize: row.bodyFontSize, fontWeight: row.bodyFontWeight,
     lineHeight: row.bodyLineHeight, letterSpacing: row.bodyLetterSpacing,
   }, expectedBody));
-  if (!row.productFontLoaded) findings.push(`${documentRole ? "document" : "IBM Plex Sans KR"} font check failed`);
+  if (!row.productFontLoaded) findings.push(`${documentRole ? "document" : "Pretendard"} font check failed`);
   const documentExpectations = documentRole ? {
     title: { size: 28, weight: 700, lineHeight: 43.4, tracking: -1.12 },
     section: { size: 18, weight: 700, lineHeight: 27.9, tracking: 0 },

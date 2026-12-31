@@ -36,16 +36,16 @@ export async function handleGuestFirstTime(req: GuestRequest, extras: GuestExtra
   try {
     const hazards = extras.hazards;
     if (req.action === "jobs") {
-      const jobs = await firstTimeJobs(typeof body.business === "string" ? body.business : "", hazards?.firstTimeIndustry);
+      const jobs = await firstTimeJobs(typeof body.business === "string" ? body.business : "", hazards?.firstTimeIndustry, body.typeId);
       return { status: 200, body: { ok: true, jobs } };
     }
-    if (!hazards) return failure(503, "UNCONFIGURED", "위험요인 참고표 연결 전입니다.");
+    const typed = extras.allIndustries && body.answers && typeof body.answers === "object" && ("typeId" in body.answers || "customOnly" in body.answers && body.answers.customOnly === true);
+    if (!hazards && !typed) return failure(503, "UNCONFIGURED", "위험요인 참고표 연결 전입니다.");
     const input = {
       answers: parseFirstTimeAnswers(body.answers, { allIndustries: extras.allIndustries, presenceRequired: req.action === "draft" }),
-      readIndustry: extras.allIndustries ? hazards.firstTimeIndustry : undefined,
-      searchLibrary: hazards.firstTimeKeywordCandidates,
+      readIndustry: extras.allIndustries ? hazards?.firstTimeIndustry : undefined,
       guest: true as const,
-      suggest: createFirstTimeSuggest(hazards, { excludeNoncommercial: true })
+      suggest: hazards ? createFirstTimeSuggest(hazards, { excludeNoncommercial: true }) : async () => { throw new LedgerServiceError(503, "UNCONFIGURED", "위험요인 참고표를 읽지 못했어요. 다시 시도해 주세요."); }
     };
     if (req.action === "preview") return { status: 200, body: { ok: true, ...await firstTimePreview(input) } };
     const draft = await firstTimeDraft(input);

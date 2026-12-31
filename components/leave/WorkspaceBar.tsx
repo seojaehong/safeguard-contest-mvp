@@ -3,13 +3,13 @@
 import { useEffect, useState } from "react";
 
 import {
-  WORKSPACES_CHANGED,
   createWorkspace,
   deleteWorkspace,
   forgetEverything,
   getActiveWorkspace,
   getAudience,
   listWorkspaces,
+  onWorkspacesChanged,
   setActiveWorkspace,
   setAudience,
   setRemember,
@@ -28,7 +28,8 @@ export function WorkspaceBar() {
   const [active, setActive] = useState<Workspace | null>(null);
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState("");
-  /** 마운트 전에는 아무것도 그리지 않는다 — 저장소는 브라우저에만 있다 */
+  const [failed, setFailed] = useState(false);
+  /** 저장소는 브라우저에만 있다. 읽기 전에는 처음 온 사람이 볼 상자를 숨긴 채 자리만 잡아, 아래 제목이 밀리지 않게 한다 */
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -39,16 +40,13 @@ export function WorkspaceBar() {
       setReady(true);
     };
     sync();
-    window.addEventListener(WORKSPACES_CHANGED, sync);
-    return () => window.removeEventListener(WORKSPACES_CHANGED, sync);
+    return onWorkspacesChanged(sync);
   }, []);
-
-  if (!ready) return null;
 
   // ── ① 역할을 아직 안 고름
   if (!audience) {
     return (
-      <section className="lv-ws lv-ws--ask">
+      <section className="lv-ws lv-ws--ask" style={ready ? undefined : { visibility: "hidden" }}>
         <p className="lv-ws__ask">어떤 쪽으로 쓰시나요?</p>
         <div className="lv-ws__choices">
           <button type="button" onClick={() => setAudience("advisor")}>
@@ -159,7 +157,7 @@ export function WorkspaceBar() {
             <input
               type="checkbox"
               checked={active.remember}
-              onChange={(e) => setRemember(active.id, e.target.checked)}
+              onChange={(e) => setFailed(!setRemember(active.id, e.target.checked))}
             />
             이 브라우저에 「{active.name}」 명부를 기억하기
           </label>
@@ -168,6 +166,7 @@ export function WorkspaceBar() {
               ? "탭을 닫아도 이 브라우저에 남습니다 — 공용 PC 라면 끄시거나 다 쓰신 뒤 지워 주세요."
               : "탭을 닫으면 사라집니다."}
           </span>
+          {failed && <span role="alert" className="lv-ws__state">이 브라우저에 저장하지 못했습니다. 명부는 바꾸기 전 그대로입니다.</span>}
           <button
             type="button"
             className="lv-linklike"

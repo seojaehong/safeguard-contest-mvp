@@ -1,74 +1,37 @@
-import { createServer, type Server } from "node:http";
-import next from "next";
-import type { Locator, Page } from "playwright";
+import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { connectLocalNextBrowserHarness } from "../helpers/isolated-next-browser-harness";
+import { memberBundle } from "./helpers/launch-ux-d-page";
 
 const newCard = /처음\s*만들/u;
 const existingCard = /(?:쓰던|갖고\s*있는|가지고\s*있는|기존)\s*서식/u;
 
 describe("C1 비로그인 위험성평가표 시작 화면", () => {
-  let app: ReturnType<typeof next> | undefined;
-  let server: Server | undefined;
-  let harness: Awaited<ReturnType<typeof connectLocalNextBrowserHarness>>;
-
+  let browser: Browser;
+  let assets: Awaited<ReturnType<typeof memberBundle>>;
   beforeAll(async () => {
-    // 운영과 같은 켜짐 상태(페이지·비회원 체험·전 업종). 하네스 보정(Claude, 261211).
-    process.env.SAFECLAW_RISK_LEDGER_ENABLED = "true";
-    process.env.SAFECLAW_FIRST_TIME_GUEST = "true";
-    process.env.SAFECLAW_FIRST_TIME_ALL_INDUSTRIES = "true";
-    app = next({ dev: true, hostname: "127.0.0.1" });
-    await app.prepare();
-    server = createServer(app.getRequestHandler());
-    const localServer = server;
-    await new Promise<void>((resolve, reject) => {
-      localServer.once("error", reject);
-      localServer.listen(0, "127.0.0.1", resolve);
-    });
-    const address = localServer.address();
-    if (!address || typeof address === "string") throw new Error("Missing local HTTP port");
-    harness = await connectLocalNextBrowserHarness(`http://127.0.0.1:${address.port}`);
+    assets = await memberBundle();
+    browser = await chromium.launch();
   }, 120_000);
-
-  afterAll(async () => {
-    try {
-      await harness?.stop();
-    } finally {
-      try {
-        if (server?.listening) {
-          const localServer = server;
-          await new Promise<void>((resolve, reject) => {
-            localServer.close(error => error ? reject(error) : resolve());
-            localServer.closeAllConnections();
-          });
-        }
-      } finally {
-        await app?.close();
-      }
-    }
-  }, 30_000);
+  afterAll(async () => { await browser?.close(); }, 60_000);
 
   async function asGuest(check: (page: Page, start: Locator) => Promise<void>) {
-    const context = await harness.browser.newContext({ serviceWorkers: "block" });
+    const context = await browser.newContext({ serviceWorkers: "block" });
     try {
       const page = await context.newPage();
       page.setDefaultTimeout(12_000);
-      await page.route("**/*", async route => {
+      await page.route("**/*", route => {
         const url = new URL(route.request().url());
-        if (url.origin !== new URL(harness.baseUrl).origin) return route.abort();
+        if (url.origin !== "http://127.0.0.1") return route.abort();
+        if (url.pathname === "/tools/risk-ledger") return route.fulfill({ contentType: "text/html",
+          body: '<!doctype html><html lang="ko"><meta charset="utf-8"><link rel="stylesheet" href="/app.css"><div id="root"></div><script>window.process={env:{},browser:true}</script><script src="/app.js"></script></html>' });
+        if (url.pathname === "/app.css") return route.fulfill({ contentType: "text/css", body: assets.css });
+        if (url.pathname === "/app.js") return route.fulfill({ contentType: "application/javascript", body: assets.js });
         if (url.pathname.endsWith("/usage")) return route.fulfill({ json: {} });
-        if (url.pathname.startsWith("/api/risk-v0/ledger/")) {
-          return route.fulfill({
-            status: 401,
-            json: { code: "UNAUTHORIZED", message: "로그인이 필요해요." },
-          });
-        }
-        return route.continue();
+        if (url.pathname.startsWith("/api/risk-v0/ledger/")) return route.fulfill({ status: 401,
+          json: { code: "UNAUTHORIZED", message: "로그인이 필요해요." } });
+        return route.abort();
       });
-      await page.goto(`${harness.baseUrl}/tools/risk-ledger`, {
-        waitUntil: "domcontentloaded",
-        timeout: 90_000,
-      });
+      await page.goto("http://127.0.0.1/tools/risk-ledger#guest");
       const start = page.locator("#risk-step-start");
       await start.waitFor();
       await check(page, start);
@@ -84,9 +47,7 @@ describe("C1 비로그인 위험성평가표 시작 화면", () => {
         await start.getByRole("button", { name: newCard }).click();
       }
       await cta.waitFor();
-      expect(await cta.evaluate(link =>
-        link.classList.length > 0 || link.getAttribute("data-testid") === "login-cta",
-      )).toBe(true);
+      expect(await cta.getAttribute("href")).toBe("/login?next=/tools/risk-ledger");
 
       // Compare rendered text lines, allowing a paragraph, grid, flex or line break.
       const placement = await cta.evaluate(link => {
@@ -150,13 +111,12 @@ describe("C1 비로그인 위험성평가표 시작 화면", () => {
     });
   }, 120_000);
 
-  it("C1-4 빈 시작 화면에서 안내는 보이지 않고 평가표 확인은 잠겨 있다", async () => {
+  it("C1-4 선택 전 메뉴가 없고 처음 만들어요는 고르기부터 세 단계다", async () => {
     await asGuest(async (page, start) => {
       const menu = page.getByRole("navigation", { name: "위험성평가 진행 단계" });
-      const review = menu.getByRole("button", { name: /평가표\s*확인/u });
-      await review.waitFor();
-
-      const hint = menu.getByText(/서식을\s*먼저\s*올려\s*주세요/u);
+      await start.getByRole("button", { name: newCard }).waitFor();
+      expect(await menu.count()).toBe(0);
+      const hint = page.getByText(/서식을\s*먼저\s*올려\s*주세요/u);
       for (const element of await hint.all()) {
         if (!(await element.isVisible())) continue;
         // Playwright also considers a clipped screen-reader-only box visible.
@@ -174,13 +134,18 @@ describe("C1 비로그인 위험성평가표 시작 화면", () => {
         expect(visuallyHidden, "빈 단계 메뉴에 업로드 안내가 보임").toBe(true);
       }
 
-      const before = page.url();
-      expect(await review.isDisabled()).toBe(true);
-      await review.evaluate(button => (button as HTMLElement).click());
-      expect(page.url()).toBe(before);
-      expect(await start.isVisible()).toBe(true);
-      expect(await menu.getByRole("button", { name: /시작하기/u })
-        .getAttribute("aria-current")).toBe("step");
+      await start.getByRole("button", { name: newCard }).click();
+      await menu.waitFor();
+      await page.getByRole("searchbox", { name: "업종 검색" }).waitFor();
+      expect(await page.getByText(/준비\s*1\s*\/\s*2/).count()).toBe(0);
+      expect(await menu.count()).toBe(1);
+      expect(await menu.getByRole("button").count()).toBe(3);
+      for (const [i, title] of ["고르기", "정하기", "받기"].entries()) {
+        const step = menu.getByRole("button", { name: new RegExp("^" + title) });
+        expect(await step.and(menu.getByRole("button").nth(i)).count()).toBe(1);
+        expect((await step.getAttribute("aria-current")) === "step").toBe(i === 0);
+      }
+      expect(await menu.getByRole("button", { name: /평가표 확인/ }).count()).toBe(0);
     });
   }, 120_000);
 });

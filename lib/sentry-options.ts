@@ -70,7 +70,8 @@ export const sentryBaseOptions = {
   release: process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA,
   // SDK 11 disables recording only when both sampling options are absent.
   // Propagation is independent of recording, even for a sampled parent.
-  tracePropagationTargets: [],
+  // 공공데이터포털(apis.data.go.kr)이 baggage 헤더가 붙은 요청을 400 으로 거절한다(261223 실측). 외부 요청에 추적 헤더를 붙이지 않는다.
+  tracePropagationTargets: [] as string[],
   sendDefaultPii: false,
   dataCollection: {
     userInfo: false,

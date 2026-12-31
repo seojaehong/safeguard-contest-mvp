@@ -4,7 +4,7 @@ import type { HazardSuggestion } from "../hazard-suggest";
 
 export type FirstTimeSuggestion = HazardSuggestion | (Pick<HazardSuggestion,
   "id" | "hazard" | "measures" | "harm" | "task" | "agent" | "severity" | "legalBasis" | "libraryVersion"
-> & { source: "kosha"; citation: string });
+> & ({ source: "kosha"; citation: string } | { source: "supplement"; citation?: string }));
 
 export function koshaIndustry(code: string) {
   return catalog.industries.find(industry => industry.id === code);

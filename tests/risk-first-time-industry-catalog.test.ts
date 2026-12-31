@@ -57,6 +57,11 @@ describe("first-time KRAS catalog", () => {
     };
     const suggest = async (proc: string) => proc === job ? [item] : [];
     const preview = await firstTimePreview({ answers: { business, jobs: [] }, suggest, readIndustry });
+    if (business === "50109") {
+      // Borrow the job, but the synthetic donor sentence is outside this industry’s reviewed pairs.
+      expect(preview.rows).toEqual([]);
+      return;
+    }
     expect(preview.rows).toHaveLength(1);
     expect(preview.rows).toEqual((await firstTimePreview({ answers: { business: source, jobs: [] }, suggest, readIndustry })).rows
       .filter(row => !row.key.startsWith("K")));

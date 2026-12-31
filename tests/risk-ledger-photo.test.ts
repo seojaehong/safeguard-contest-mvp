@@ -7,8 +7,9 @@ const ledger = source("RiskLedgerWorkspace");
 const panel = () => source("RiskPhotoHazardPanel");
 
 describe("risk ledger photo suggestions", () => {
-  it("mounts the photo panel next to the word suggestions in the fix step", () => {
-    expect(ledger.indexOf("<RiskPhotoHazardPanel")).toBeGreaterThan(ledger.indexOf("<RiskHazardSuggestPanel"));
+  it("keeps photo analysis without the reference search in either flow", () => {
+    expect(ledger).toContain("<RiskPhotoHazardPanel");
+    expect(ledger).not.toMatch(/RiskHazardSuggestPanel|hazard-suggestions|참고 위험요인 찾기/);
     expect(panel()).toContain("사진으로 위험요인 찾기");
   });
 

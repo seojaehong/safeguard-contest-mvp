@@ -815,9 +815,10 @@ describe("G2-1 실명과 출력 범위", { timeout: 30_000 }, () => {
     // origin/master also stamps the download day on the cover, so check only that cell separately.
     for (const [sheets, day] of [[before, "2026-12-22"], [after, "2026-12-23"]] as const) {
       const cover = sheets.find(s => s.name === "0 표지·결재");
-      const basis = cover?.headerRows?.find(row => row[0] === "데이터 기준시점");
-      expect(basis?.[1]).toBe(day);
-      basis![1] = null;
+      const cells = JSON.stringify(cover);
+      expect(cells).toContain("작성 기준일");
+      expect(cells.split(day)).toHaveLength(2);
+      Object.assign(cover!, JSON.parse(cells.replace(day, "")));
     }
     expect(after).toEqual(before);
     ok(await request("PATCH", ledger + "assessments/" + old.id, { ...existing, fields: { owner: "정비반" } }, manager));

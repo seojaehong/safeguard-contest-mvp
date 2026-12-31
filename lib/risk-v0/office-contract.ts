@@ -191,12 +191,19 @@ export interface XlsxSpecColumn {
   header: string;
   width?: number;
   wrap?: boolean;
+  align?: "left" | "center" | "right";
+  group?: string;
+  tones?: Record<string, "red" | "amber" | "green" | "gray">;
 }
 
 export interface XlsxSpecSheet {
   name: string;
   /** 1행 제목. 있으면 열 수만큼 병합한다. */
   title?: string;
+  style?: "report";
+  info?: { label: string; value: string }[];
+  rowHeight?: number;
+  notes?: string[];
   columns: XlsxSpecColumn[];
   /** 열 머리행 위에 넣을 추가 머리행. 칸마다 글자 또는 null. */
   headerRows?: (string | null)[][];
@@ -204,7 +211,7 @@ export interface XlsxSpecSheet {
   validations?: { range: string; list: string[] }[];
   /** 틀고정: 고정되지 않은 첫 칸 주소(예 'B3') */
   freeze?: string;
-  print?: { orientation: "landscape" | "portrait"; paper: "A4"; fitToWidth?: number; printTitlesRows?: string };
+  print?: { orientation: "landscape" | "portrait"; paper: "A4"; fitToWidth?: number; printTitlesRows?: string; footer?: "page" };
   rows?: Record<string, FillValue | undefined>[];
 }
 

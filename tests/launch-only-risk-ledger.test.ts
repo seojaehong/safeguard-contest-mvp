@@ -80,7 +80,8 @@ describe("런칭 화면만 남기기", () => {
       vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", flag);
       const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({}) }));
       expect(html).toContain('class="public-home"');
-      expect(html).toContain(flag === "true" ? "쓰던 평가표 그대로, 확인할 칸부터 짚어 드립니다" : "작업 내용을 적고 안전 문서를 만드세요");
+      // 제목은 줄 끝에서 낱말이 갈라지지 않게 줄바꿈 없는 공백을 섞어 쓴다. 문구만 견준다.
+      expect(html.replaceAll("\u00a0", " ")).toContain(flag === "true" ? "쓰던 평가표 그대로, 확인할 칸부터 짚어 드립니다" : "작업 내용을 적고 안전 문서를 만드세요");
       expect(html).not.toMatch(/빠진|빠짐|교체 필요|내 평가표 열기/);
       expect(html).toContain(`href="${login}">로그인</a>`);
       const links = [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>위험성평가표( 시작하기)?<\/a>/g)];

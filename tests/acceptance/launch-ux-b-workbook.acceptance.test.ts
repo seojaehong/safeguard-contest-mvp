@@ -39,8 +39,16 @@ function sheet(sheets: readonly XlsxSpecSheet[], name: string) {
   return found;
 }
 
-function firstDataRow(s: XlsxSpecSheet) {
-  return (s.title ? 1 : 0) + (s.headerRows?.length ?? 0) + 2;
+type ReportSheet = XlsxSpecSheet & { info?: { label: string; value: string }[] };
+type ReportColumn = XlsxSpecSheet["columns"][number] & { group?: string };
+
+function methodInfo(s: ReportSheet) {
+  return (s.info ?? []).filter(({ label }) => label === "방법");
+}
+
+function firstDataRow(s: ReportSheet) {
+  const hasGroup = (s.columns as ReportColumn[]).some(col => Boolean(col.group));
+  return (s.title ? 1 : 0) + (s.info?.length ?? 0) + (s.headerRows?.length ?? 0) + Number(hasGroup) + 2;
 }
 
 function columnLetter(index: number) {
@@ -118,12 +126,30 @@ describe("기본 서식 엑셀", () => {
     expect(hits, hits.join("\n")).toEqual([]);
   });
 
-  it("B6 평가표에서 번호 열과 머리까지 고정한다", () => {
-    const main = sheet(buildV0WorkbookSpec(meta, rows).sheets, "3 위험성평가표");
+  it("B6 평가표의 번호 열과 묶음 머리까지 고정한다", () => {
+    const method = getScale(rows[1].scaleId)?.method;
+    if (!method) throw new Error("등록된 합성 척도가 필요합니다");
+    const { sheets } = buildV0WorkbookSpec(meta, [rows[1]]);
+    const main = sheet(sheets, "3 위험성평가표");
+    expect(main.columns[0].header).toBe("번호");
+    expect((main.columns as ReportColumn[]).map(col => col.group)).toContain("작업");
+    expect(methodInfo(main)).toEqual([{ label: "방법", value: method }]);
     expect(main.freeze).toBe(`B${firstDataRow(main)}`);
+    // delta_13 §5: a new header line must not change which data rows are frozen.
+    const front = sheet(sheets, "0 표지·결재") as ReportSheet;
+    const total = front.info?.find(item => item.label === "위험 수")?.value;
+    expect(total).toMatch(/^전체 1건 · 상 \d+ · 중 \d+ · 하 \d+/u);
+    const head = (main as ReportSheet).info?.map(item => item.value) ?? [];
+    expect.soft(head).toContain(total);
+    expect.soft(main.rows).toHaveLength(1);
+    expect(front.columns.map(column => column.header)).toEqual(["작성 담당자", "검토자", "근로자대표", "승인자"]);
+    const approval = front.rows?.map(row => front.columns.map(column => row[column.key] ?? "")) ?? [];
+    expect.soft(approval[0]).toEqual(["", "", "", ""]);
+    expect(approval[1]).toHaveLength(4);
+    for (const value of approval[1] ?? []) expect(String(value)).toMatch(/^(?:|날짜\s*[:：]?)$/u);
   });
 
-  it("B7 허용 여부·방법·대책 단계 목록이 이동한 열의 데이터 행에 적용된다", () => {
+  it("B7 허용 여부·대책 단계와 혼합 방법 목록이 이동한 자료 행을 덮는다", () => {
     const main = sheet(buildV0WorkbookSpec(meta, rows).sheets, "3 위험성평가표");
     function listFor(key: string) {
       const index = main.columns.findIndex(c => c.key === key);
@@ -144,9 +170,26 @@ describe("기본 서식 엑셀", () => {
     expect(stages).toHaveLength(4);
     expect(new Set(stages).size).toBe(4);
     for (const r of main.rows ?? []) expect(stages).toContain(r.controlStage);
+    expect(methodInfo(main)).toEqual([]);
+
+    const uniform = sheet(buildV0WorkbookSpec(meta, [rows[0], rows[0]]).sheets, "3 위험성평가표");
+    const method = getScale(rows[0].scaleId)?.method;
+    if (!method) throw new Error("등록된 합성 척도가 필요합니다");
+    expect(uniform.columns.some(col => col.key === "method" || col.header === "방법")).toBe(false);
+    expect(methodInfo(uniform)).toEqual([{ label: "방법", value: method }]);
+    // Every remaining validation must still cover the real data rows. The old method
+    // validation must disappear together with its editable column.
+    const first = firstDataRow(uniform);
+    expect(uniform.validations ?? []).toHaveLength((main.validations ?? []).length - 1);
+    for (const { range } of uniform.validations ?? []) {
+      const bounds = /^\$?([A-Z]+)\$?(\d+):\$?([A-Z]+)\$?(\d+)$/.exec(range);
+      expect(bounds?.[1]).toBe(bounds?.[3]);
+      expect(Number(bounds?.[2])).toBe(first);
+      expect(Number(bounds?.[4])).toBeGreaterThanOrEqual(first + 1);
+    }
   });
 
-  it("B8 원장 행의 등록 척도는 기준표·평가표·방법 목록에서 같은 이름이고 미등록 척도는 행의 방법을 쓴다", () => {
+  it("B8 원장 방법은 기준표와 평가표에서 같고 공통 방법은 안내 행에 보존된다", () => {
     const cases = [
       { scaleKey: "three_level_v1", method: "3단계 판단법" },
       { scaleKey: "kosha_3x3_v1", method: "빈도·강도법" },
@@ -174,6 +217,10 @@ describe("기본 서식 엑셀", () => {
     const methodIndex = main.columns.findIndex(col => col.key === "method");
     expect(methodIndex).toBeGreaterThanOrEqual(0);
     const letter = columnLetter(methodIndex);
+    expect(methodInfo(main)).toEqual([]);
+    expect(main.rows?.map(row => row[main.columns[methodIndex].key])).toEqual(
+      cases.map(({ scaleKey, method }) => getScale(scaleKey)?.method ?? method),
+    );
 
     for (const [i, { scaleKey, method }] of cases.entries()) {
       const cell = main.rows?.[i]?.[main.columns[methodIndex].key];
@@ -192,7 +239,18 @@ describe("기본 서식 엑셀", () => {
           && Number(m[2]) <= rowNumber && Number(m[4]) >= rowNumber;
       });
       expect(rule?.list, `${letter}${rowNumber} 방법 목록`).toContain(cell);
+
+      const single = buildV0WorkbookSpec(meta, [input[i]]);
+      const singleMain = sheet(single.sheets, "3 위험성평가표");
+      const singleCriteria = sheet(single.sheets, "1 판단기준·허용수준");
+      expect(singleMain.columns.some(col => col.key === "method" || col.header === "방법")).toBe(false);
+      expect(methodInfo(singleMain)).toEqual([{ label: "방법", value: registered.method }]);
+      expect(singleCriteria.rows?.map(row => row[singleCriteria.columns[0].key])).toContain(registered.method);
     }
+
+    const unregistered = sheet(buildV0WorkbookSpec(meta, [input[2]]).sheets, "3 위험성평가표");
+    expect(unregistered.columns.some(col => col.key === "method" || col.header === "방법")).toBe(false);
+    expect(methodInfo(unregistered)).toEqual([{ label: "방법", value: cases[2].method }]);
   });
 
   it("B9 개선 전후 원값의 키 순서와 행이 달라도 같은 추가 항목 번호를 쓰고 1부터 빈틈없이 붙인다", () => {

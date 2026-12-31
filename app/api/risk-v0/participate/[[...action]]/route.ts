@@ -21,6 +21,9 @@ function limits(limit: number) {
 // Opening the page has its own budget. A crew scanning one code at the start of a shift must not use up the reports.
 const budgets = { read: limits(60), write: limits(20), open: limits(60) };
 
+// Anything else, including the retired /{token} addresses, does not exist. Say so before reading a session.
+const routes = new Set(["GET", "POST session", "POST reports", "GET mine", "POST mine", "POST responses"]);
+
 function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "cache-control": "no-store" } });
 }
@@ -28,8 +31,8 @@ function json(body: unknown, status = 200) {
 async function handle(req: NextRequest, ctx: { params: Promise<{ action?: string[] }> }) {
   if (!riskLedgerEnabled(process.env)) return json({ code: "NOT_FOUND" }, 404);
   const { action = [] } = await ctx.params;
-  if (action.length > 1) return json({ code: "NOT_FOUND" }, 404);
   const route = [req.method, ...action].join(" ");
+  if (!routes.has(route)) return json({ code: "NOT_FOUND" }, 404);
   const opening = route === "POST session";
   if (opening) {
     const origin = req.headers.get("origin");

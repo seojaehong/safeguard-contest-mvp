@@ -1,3 +1,4 @@
+import { BUILTIN_SPECS, viewOf } from "@/lib/risk-v0/scale-spec";
 import path from "node:path";
 import { chromium } from "playwright";
 import { expect, it } from "vitest";
@@ -132,6 +133,8 @@ it.skipIf(!port && !offline).each(["fresh", "scales unavailable"])("adds a strea
     await target.selectOption("added");
     expect(await target.inputValue()).toBe("added");
     await menu.getByRole("button", { name: /^시작하기 /u }).click();
+    // 조치 대상을 골라 두고 저장하지 않았으므로 먼저 묻는다
+    page.once("dialog", dialog => dialog.accept());
     await page.getByTestId("cycle-select").selectOption("confirmed");
     await menu.getByRole("button", { name: /^고치기 /u }).click();
     expect(await input.isDisabled()).toBe(true);
@@ -140,3 +143,224 @@ it.skipIf(!port && !offline).each(["fresh", "scales unavailable"])("adds a strea
     await browser.close();
   }
 }, 240_000);
+
+it.skipIf(!offline)("tells the user when an edit was not saved and keeps text typed while a save is pending", async () => {
+  const html = await buildOfflinePage();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const cycle = { id: "draft", status: "draft", cycle_label: "합성", assessment_type: "regular" };
+    const scale = viewOf(Object.values(BUILTIN_SPECS)[0]);
+    const rows = ["A", "B", "C"].map((id, i) => ({
+      id, fields: { hazard: id }, scale: {}, anchorRow: i + 4, scaleId: null, acceptable: "unknown"
+    }));
+    const data: Record<string, unknown> = {
+      context: { organizations: [{ id: "org", name: "조직", sites: [{ id: "site", name: "현장" }] }] },
+      cycles: { cycles: [cycle] }, assessments: { cycle, assessments: rows, bindings: [], scales: [] },
+      scales: { builtins: [scale], registered: [] }, actions: { actions: [] }, decisions: { decisions: [] },
+      records: { participation: [], sharing: [], tbmCards: [] },
+      quality: { policy: "reason", summary: { required: 0, warning: 0 }, findings: [] }
+    };
+    const writes: string[] = [];
+    let release!: () => void;
+    let pending = new Promise<void>(resolve => { release = resolve; });
+    const recordPatches: Record<string, string>[] = [];
+    await page.route("**/*", async route => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/") return route.fulfill({ contentType: "text/html", body: html });
+      if (!url.pathname.startsWith("/api/risk-v0/ledger/")) return route.abort();
+      const key = url.pathname.split("/").at(-1) ?? "";
+      if (route.request().method() === "PATCH") {
+        writes.push(key);
+        if (key === "draft") recordPatches.push(route.request().postDataJSON());
+        await pending;
+        return route.fulfill({ json: key === "draft"
+          ? { cycle: { ...cycle, person_in_charge: "합성 담당", conducted_from: recordPatches.at(-1)?.conductedFrom ?? null } }
+          : { assessment: { id: key, acceptable: "acceptable" } } });
+      }
+      if (route.request().method() === "POST" && key === "confirm") {
+        writes.push("confirm");
+        return route.fulfill({ json: { cycle: { ...cycle, status: "confirmed" }, issued: 0 } });
+      }
+      if (key === "cycle-scale") return route.fulfill({ json: { scale: { name: "합성 척도" }, updated: 3 } });
+      return route.fulfill({ json: data[key] ?? {} });
+    });
+    await page.addInitScript(() => localStorage.setItem("sb-127-auth-token", JSON.stringify({
+      access_token: "synthetic-token", refresh_token: "fixture", expires_at: 4102444800,
+      user: { id: "test", aud: "authenticated", user_metadata: {}, app_metadata: {} }
+    })));
+    await page.goto("http://127.0.0.1/");
+    await page.getByText("저장한 평가표 열기", { exact: true }).click();
+    await page.getByTestId("cycle-select").selectOption("draft");
+    await page.getByRole("navigation").getByRole("button", { name: /^고치기 /u }).click();
+    const inputs = page.locator('#risk-step-fix table select[aria-label$="행 허용 여부"]');
+    await inputs.first().waitFor();
+    await inputs.evaluateAll(selects => {
+      for (const select of selects) {
+        (select as HTMLSelectElement).value = "acceptable";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+    // 같은 순간에 들어온 나머지 수정은 보내지 않고, 저장하지 못했다고 알린다
+    await expect.poll(() => writes.slice()).toEqual(["A"]);
+    release();
+    const ledger = page.getByTestId("risk-ledger");
+    await expect.poll(() => ledger.innerText()).toContain("한 번 더 눌러 주세요");
+    await expect.poll(() => inputs.nth(1).isEnabled()).toBe(true);
+    await inputs.nth(1).selectOption("acceptable");
+    await expect.poll(() => writes.slice()).toEqual(["A", "B"]);
+    await expect.poll(() => ledger.innerText()).not.toContain("한 번 더 눌러 주세요");
+
+    // 평가 기록: 담당자를 저장하는 동안 적은 날짜가 남는다
+    pending = new Promise<void>(resolve => { release = resolve; });
+    await page.getByLabel("평가 담당자", { exact: true }).fill("합성 담당");
+    await page.getByRole("button", { name: "실시 시기·담당자 저장", exact: true }).click();
+    await expect.poll(() => writes.at(-1)).toBe("draft");
+    await page.getByLabel("실시 시작일", { exact: true }).fill("2026-12-30");
+    release();
+    await expect.poll(() => ledger.innerText()).toContain("실시 시기·담당자를 저장했습니다.");
+    expect(await page.getByLabel("실시 시작일", { exact: true }).inputValue()).toBe("2026-12-30");
+    expect(await page.getByLabel("평가 담당자", { exact: true }).inputValue()).toBe("합성 담당");
+
+    // 같은 회차를 다시 읽어도 저장하지 않은 날짜는 남는다
+    await page.locator("#risk-step-fix").getByLabel("척도 바꾸기(이 회차 모든 행)").first().selectOption(`builtin:${scale.key}`);
+    await page.getByRole("button", { name: "이 회차 모든 행에 척도 적용", exact: true }).click();
+    await expect.poll(() => ledger.innerText()).toContain("합성 척도");
+    await expect.poll(() => page.getByLabel("실시 시작일", { exact: true }).inputValue()).toBe("2026-12-30");
+
+    // 다른 창에서 담당자가 바뀌었으면 적던 이름 대신 새 이름을 보여 준다
+    await page.getByLabel("평가 담당자", { exact: true }).fill("적던 이름");
+    data.assessments = { cycle: { ...cycle, person_in_charge: "다른 창" }, assessments: rows, bindings: [], scales: [] };
+    await page.locator("#risk-step-fix").getByLabel("척도 바꾸기(이 회차 모든 행)").first().selectOption(`builtin:${scale.key}`);
+    await page.getByRole("button", { name: "이 회차 모든 행에 척도 적용", exact: true }).click();
+    await expect.poll(() => page.getByLabel("평가 담당자", { exact: true }).inputValue()).toBe("다른 창");
+    expect(await page.getByLabel("실시 시작일", { exact: true }).inputValue()).toBe("2026-12-30");
+
+    // 다른 창에서 허용 여부가 바뀌면 적던 조건을 비우고, 원래 값으로 돌아와도 되살리지 않는다
+    const applyScale = async () => {
+      await page.locator("#risk-step-fix").getByLabel("척도 바꾸기(이 회차 모든 행)").first().selectOption(`builtin:${scale.key}`);
+      await page.getByRole("button", { name: "이 회차 모든 행에 척도 적용", exact: true }).click();
+    };
+    const reload = (acceptable: string) => {
+      data.assessments = { cycle: { ...cycle, person_in_charge: "다른 창" }, assessments: rows.map(row => ({ ...row, acceptable })), bindings: [], scales: [] };
+    };
+    await inputs.nth(2).selectOption("conditional");
+    const typedCondition = page.locator("#risk-step-fix table").getByLabel("허용 조건", { exact: true });
+    await typedCondition.fill("적던 조건");
+    reload("unacceptable");
+    await applyScale();
+    await expect.poll(() => inputs.nth(2).inputValue()).toBe("unacceptable");
+    reload("unknown");
+    await applyScale();
+    await expect.poll(() => inputs.nth(2).inputValue()).toBe("unknown");
+    expect(await typedCondition.count()).toBe(0);
+
+    // 저장하지 않은 날짜가 있으면 확정을 막고, 저장하러 가게 한다
+    await page.getByRole("button", { name: "확정·내려받기로", exact: true }).click();
+    await page.locator("summary", { hasText: "평가 확정" }).click();
+    await page.getByLabel("확정한 사람", { exact: true }).fill("합성 담당");
+    const confirm = page.getByRole("button", { name: "평가 확정하기", exact: true });
+    expect(await confirm.isDisabled()).toBe(true);
+    await page.getByRole("button", { name: "저장하러 가기", exact: true }).click();
+    await page.getByRole("button", { name: "실시 시기·담당자 저장", exact: true }).click();
+    await expect.poll(() => writes.at(-1)).toBe("draft");
+    await expect.poll(() => ledger.innerText()).toContain("실시 시기·담당자를 저장했습니다.");
+    await page.getByRole("button", { name: "확정·내려받기로", exact: true }).click();
+    await expect.poll(() => confirm.isEnabled()).toBe(true);
+    await confirm.click();
+    await expect.poll(() => writes.slice(-2)).toEqual(["draft", "confirm"]);
+    expect(recordPatches.at(-1)).toMatchObject({ conductedFrom: "2026-12-30" });
+  } finally {
+    await browser.close();
+  }
+}, 120_000);
+
+it.skipIf(!offline)("asks before opening another ledger or file when something is not saved", async () => {
+  const html = await buildOfflinePage();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const cycles = ["draft", "other"].map(id => ({ id, status: "draft", cycle_label: "합성 " + id, assessment_type: "regular" }));
+    const row = { fields: { hazard: "합성 위험" }, scale: {}, anchorRow: 4, scaleId: null, acceptable: "unknown" };
+    const opened: string[] = [];
+    const posts: string[] = [];
+    await page.route("**/*", async route => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/") return route.fulfill({ contentType: "text/html", body: html });
+      if (!url.pathname.startsWith("/api/risk-v0/ledger/")) return route.abort();
+      const key = url.pathname.split("/").at(-1) ?? "";
+      const cycle = cycles.find(item => item.id === url.searchParams.get("cycleId"));
+      if (key === "assessments" && cycle) opened.push(cycle.id);
+      if (route.request().method() === "POST" && key !== "usage") {
+        posts.push(key);
+        return route.fulfill({ status: 503, json: { message: "합성 실패" } });
+      }
+      const data: Record<string, unknown> = {
+        context: { organizations: [{ id: "org", name: "조직", sites: [{ id: "site", name: "현장" }] }] },
+        cycles: { cycles }, assessments: { cycle, assessments: [{ ...row, id: cycle?.id + "-row" }], bindings: [], scales: [] },
+        scales: { builtins: [], registered: [] }, actions: { actions: [] }, decisions: { decisions: [] },
+        records: { participation: [], sharing: [], tbmCards: [] },
+        quality: { policy: "reason", summary: { required: 0, warning: 0 }, findings: [] }
+      };
+      return route.fulfill({ json: data[key] ?? {} });
+    });
+    await page.addInitScript(() => localStorage.setItem("sb-127-auth-token", JSON.stringify({
+      access_token: "synthetic-token", refresh_token: "fixture", expires_at: 4102444800,
+      user: { id: "test", aud: "authenticated", user_metadata: {}, app_metadata: {} }
+    })));
+    await page.goto("http://127.0.0.1/");
+    const select = page.getByTestId("cycle-select");
+    const step = (name: RegExp) => page.getByRole("navigation", { name: "위험성평가 진행 단계" }).getByRole("button", { name }).click();
+    const manager = page.getByLabel("평가 담당자", { exact: true });
+    const asked: string[] = [];
+    let accept = false;
+    page.on("dialog", dialog => { asked.push(dialog.message()); return accept ? dialog.accept() : dialog.dismiss(); });
+    await page.getByText("저장한 평가표 열기", { exact: true }).click();
+
+    // 적던 것이 없으면 묻지 않는다
+    await select.selectOption("other");
+    await expect.poll(() => opened.at(-1)).toBe("other");
+    await step(/^시작하기 /u);
+    await select.selectOption("draft");
+    await expect.poll(() => opened.at(-1)).toBe("draft");
+    expect(asked).toEqual([]);
+
+    // 적던 것이 있으면 먼저 묻고, 취소하면 그대로 남아 있다
+    await step(/^고치기 /u);
+    await manager.fill("적던 이름");
+    await page.getByText("회차 설정", { exact: true }).click();
+    const label = page.getByLabel("새 회차 이름", { exact: true });
+    await label.fill("합성 새 회차");
+    await page.getByRole("button", { name: "회차 만들기", exact: true }).click();
+    await expect.poll(() => asked.length).toBe(1);
+    expect(asked[0]).toContain("저장하지 않은 내용이 있어요");
+    await label.fill("");
+    await step(/^시작하기 /u);
+    const before = opened.length;
+    await select.selectOption("other");
+    await expect.poll(() => asked.length).toBe(2);
+    expect(await select.inputValue()).toBe("draft");
+    await page.getByRole("button", { name: /^처음 만들어요/u }).click();
+    await expect.poll(() => asked.length).toBe(3);
+    await page.getByRole("button", { name: /^쓰던 서식이 있어요/u }).click();
+    const file = { name: "합성.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from("PK") };
+    await page.getByTestId("start-upload").setInputFiles(file);
+    await expect.poll(() => asked.length).toBe(4);
+    expect(posts).toEqual([]);
+    expect(opened.length).toBe(before);
+    await step(/^고치기 /u);
+    expect(await manager.inputValue()).toBe("적던 이름");
+
+    // 넘어가겠다고 하면 그대로 진행한다
+    accept = true;
+    await step(/^시작하기 /u);
+    await page.getByTestId("start-upload").setInputFiles(file);
+    await expect.poll(() => posts.length).toBeGreaterThan(0);
+    await select.selectOption("other");
+    await expect.poll(() => opened.at(-1)).toBe("other");
+    await step(/^고치기 /u);
+    expect(await manager.inputValue()).toBe("");
+  } finally {
+    await browser.close();
+  }
+}, 120_000);

@@ -25,7 +25,7 @@ const payload = { requestId: randomUUID(), reportKind: "hazard", workerName: "�
 function fixture() {
   const rows: Record<string, Row[]> = {
     organizations: [{ id: scope.organizationId, owner_id: owner }],
-    sites: [{ ...tenant, id: scope.siteId }],
+    sites: [{ ...tenant, id: scope.siteId, name: "합성 현장" }],
     processing_agreements: [{ ...tenant, version: PROCESSING_AGREEMENT_VERSION }],
     ra_report_links: [{ ...tenant, id: link, token_hash: hash(token), expires_at: "2099-01-01" }],
     ra_cycles: [{ ...tenant, id: cycleId, status: "draft", revision_no: 1, cycle_label: "겨울" }],

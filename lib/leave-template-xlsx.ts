@@ -60,7 +60,7 @@ export const LEAVE_TEMPLATE_SHEETS: SheetSpec[] = [
       ["계산 결과는 입력값 기준의 참고 자료입니다. 개별 사안은 전문가 검토가 필요합니다."],
       [""],
       // 2026-10-25 결정 16 — 제작처는 SafeClaw 문의처로 둔다(특정 노무법인 연락처를 싣지 않는다)
-      ["이 서식과 계산 도구 — SafeClaw (safeclaw.kr/tools/leave)"],
+      ["이 서식과 계산 도구 — 일의 무늬 (yellowenvelope.kr/tools/leave)"],
       ["문의는 safeclaw.kr 「도입 문의」로 해 주십시오."],
     ],
   },

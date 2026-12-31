@@ -38,7 +38,7 @@ export async function memberBundle() {
 }
 
 export const button = (p: Page, name: string | RegExp) => p.getByRole("button", { name, exact: true });
-export const disclosure = (p: Page, name: RegExp) => button(p, name)
+export const disclosure = (p: Page, name: string | RegExp) => button(p, name)
   .or(p.getByRole("link", { name })).or(p.locator("summary:visible").filter({ hasText: name }));
 
 export async function openCycle(page: Page, assets: Awaited<ReturnType<typeof memberBundle>>, opt: Options = {}) {

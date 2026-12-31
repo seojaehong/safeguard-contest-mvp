@@ -3,8 +3,9 @@ import { createClient } from "@supabase/supabase-js";
 import type { WorkspaceDatabase } from "@/lib/supabase-admin";
 
 export type WorkspaceWriter = {
-  createOrganization(userId: string, name: string): Promise<void>;
-  createSite(organizationId: string, name: string): Promise<void>;
+  createOrganization(userId: string, name: string, id?: string): Promise<void>;
+  createSite(organizationId: string, name: string, id?: string): Promise<void>;
+  requestKeys?(userId: string, requestId: string, siteName: string): { organizationId: string; siteId: string };
 };
 
 // Stable UUIDv8 keys make concurrent first-use inserts converge across instances.
@@ -26,12 +27,22 @@ export function ledgerWorkspaceWriter(headers: Headers): WorkspaceWriter | undef
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
   });
   return {
-    async createOrganization(userId, name) {
-      const { error } = await client.from("organizations").insert({ id: initialId(secret, "organization", userId), owner_id: userId, name });
+    requestKeys(userId, requestId, siteName) {
+      const key = `workspace:${userId}:${requestId}`;
+      // Bind the requested site name even when only the organization insert survives.
+      const prefix = initialId(secret, "organization", key).slice(0, 24);
+      const suffix = initialId(secret, "organization", `${key}:${siteName}`).slice(24);
+      return { organizationId: prefix + suffix, siteId: initialId(secret, "site", key) };
+    },
+    async createOrganization(userId, name, id = initialId(secret, "organization", userId)) {
+      const { error } = await client.from("organizations").insert({ id, owner_id: userId, name });
       if (error && error.code !== "23505") throw error;
     },
-    async createSite(organizationId, name) {
-      const { error } = await client.from("sites").insert({ id: initialId(secret, "site", organizationId), organization_id: organizationId, name });
+    async createSite(organizationId, name, id) {
+      const { error } = await client.from("sites").insert({
+        ...(id ? { id, created_at: new Date().toISOString() } : { id: initialId(secret, "site", organizationId) }),
+        organization_id: organizationId, name
+      });
       if (error && error.code !== "23505") throw error;
     }
   };

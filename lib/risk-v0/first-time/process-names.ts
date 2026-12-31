@@ -1,9 +1,11 @@
-const processNames = new Map([
-  ["WATER이송/취급", "물 이송/취급"],
-  ["FRAME가공", "프레임 가공"],
-  ["BLANK작업", "블랭킹 작업"],
-]);
+import names from "./process-names.json";
+
+const processNames: Readonly<Record<string, string>> = names;
 
 export function displayProcessName(name: string): string {
-  return processNames.get(name.trim()) ?? name;
+  const key = name.trim();
+  if (Object.hasOwn(processNames, key)) return processNames[key];
+  // 「목가구 공장 · 도장/건조」처럼 앞말이 붙은 이름은 뒤의 일만 다듬는다
+  const at = key.lastIndexOf(" · ");
+  return at < 0 ? name : key.slice(0, at + 3) + displayProcessName(key.slice(at + 3));
 }

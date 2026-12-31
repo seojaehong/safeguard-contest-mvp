@@ -10,7 +10,6 @@ import { krasIndustryDefinition, type IndustryRow, type ProcessRow, type ReadFir
 import { processIndustryCode } from "@/lib/risk-v0/first-time/industry-borrow";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { LedgerServiceError } from "@/lib/risk-v0/ledger-error";
-import { keywordFilter } from "@/lib/risk-v0/first-time/custom-job";
 
 export type TaxonomyRow = {
   id: string;
@@ -65,6 +64,7 @@ export type LibraryHarmRow = Pick<HazardLibraryRow, "concept_id" | "harm_code" |
 
 export interface HazardSuggestionReader {
   firstTimeByProcess?(procCds: string[], defaults: HazardSuggestDefaults): Promise<Map<string, HazardSuggestion[]>>;
+  /** @deprecated Kept for typed legacy readers only. No lookup is performed. */
   firstTimeKeywordCandidates?(name: string): Promise<Array<{ concept: string; hazard: string }>>;
   libraryLinks(filter: LibraryLinkFilter): Promise<LibraryLinkRow[]>;
   library(conceptIds: string[]): Promise<HazardLibraryRow[]>;
@@ -539,17 +539,6 @@ export function supabaseHazardSuggestionReader(typed: SupabaseClient): HazardSug
         }).items);
       }
       return suggestions;
-    },
-    firstTimeKeywordCandidates: async (name) => {
-      const filter = keywordFilter(name);
-      if (!filter) return [];
-      const candidates = await rows<{ concept_id: string; hazard: string }>(
-        client.from("safeclaw_hazard_library").select("concept_id,hazard")
-          .in("status", [...VISIBLE_LIBRARY_STATUSES]).is("restricted", null)
-          .or(filter).order("concept_id").limit(5),
-        "safeclaw_hazard_library"
-      );
-      return candidates.map((row) => ({ concept: row.concept_id, hazard: row.hazard }));
     },
     libraryLinks: async (filter) => {
       if (filter.refs === undefined) return allLinks(filter);

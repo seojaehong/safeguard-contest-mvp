@@ -1,8 +1,8 @@
 export const frontendTypography = {
   fonts: {
-    product: '"IBM Plex Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif',
+    product: '"Pretendard Variable", "Pretendard Fallback", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif',
     // 고정폭 라벨 폐기(DESIGN.md) — hud 역할도 제품 글꼴을 쓴다.
-    hud: '"IBM Plex Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif',
+    hud: '"Pretendard Variable", "Pretendard Fallback", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif',
     multilingual:
       '"Noto Sans", "Noto Sans KR", "Noto Sans Thai", "Noto Sans Khmer", "Noto Sans Myanmar", "Noto Sans Devanagari", "Malgun Gothic", sans-serif',
     document: '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif',
@@ -225,6 +225,10 @@ export const standaloneToolRoutes = [
   "/tools/risk-ledger",
   // The worker form has its own mobile layout behind the ledger flag.
   "/participate",
+  // 제조업 6+1 사전점검(2026-12-29). LaunchShell 을 쓰는 공개 화면. 브라우저 증빙(111행)을 찍기 전까지 명시적 예외로 둔다.
+  "/tools/factory-check",
+  // 한파 5대 수칙 점검(2026-12-30). 위와 같은 공개 화면이라 같은 이유로 명시적 예외로 둔다.
+  "/tools/cold-check",
   // 회사·대표 소개(2026-12-13 검색 기초). LaunchShell 을 쓰는 정적 안내 화면이라 브라우저 증빙(111행)을
   // 찍기 전까지 명시적 예외로 둔다.
   "/about",

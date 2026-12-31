@@ -15,6 +15,8 @@ const sessionData = new Map<string, string>();
 const events: string[] = [];
 function fakeStorage(m: Map<string, string>) {
   return {
+    get length() { return m.size; },
+    key: (i: number) => [...m.keys()][i] ?? null,
     getItem: (k: string) => m.get(k) ?? null,
     setItem: (k: string, v: string) => void m.set(k, v),
     removeItem: (k: string) => void m.delete(k),
@@ -124,6 +126,46 @@ ck("사업장 목록·역할에는 사람 정보가 없다", () => {
   assert.ok(!metaBlobs.includes("홍길동"), "목록·역할에 이름이 섞였다");
 });
 
+ck("저장이 막혀도 기억하기를 바꾸다 명부를 잃지 않는다", () => {
+  const ws = W.createWorkspace("가나상사", "client")!;
+  W.setMembers(ws, MEMBERS(2));
+  const real = window.localStorage.setItem;
+  window.localStorage.setItem = () => { throw new Error("QuotaExceededError"); };
+  try { assert.equal(W.setRemember(ws.id, true), false); } finally { window.localStorage.setItem = real; }
+  assert.equal(W.getActiveWorkspace()?.remember, false);
+  assert.equal(W.getMembers(W.getActiveWorkspace()).length, 2, "원본을 잃었다");
+});
+
+ck("다른 탭에서 기억하기를 끈 뒤 옛 사업장 값으로 담아도 브라우저에 남지 않는다", () => {
+  const old = W.createWorkspace("가나상사", "client", true)!;
+  W.setRemember(old.id, false);
+  W.setMembers(old, MEMBERS(2));
+  assert.equal([...localData.keys()].filter((k) => k.includes("members")).length, 0);
+});
+
+ck("빈 명부로 기억하기를 켰다 꺼도 옛 명부가 되살아나지 않는다", () => {
+  const ws = W.createWorkspace("가나상사", "client")!;
+  W.setRemember(ws.id, true);
+  sessionData.set([...localData.keys()].find((k) => k.includes("members"))!, JSON.stringify(MEMBERS(2)));
+  W.setRemember(ws.id, false);
+  assert.equal(W.getMembers(W.getActiveWorkspace()).length, 0);
+});
+
+ck("다른 탭이 사업장을 바꿔도 이 탭에서 고른 것은 그대로다", () => {
+  const a = W.createWorkspace("가", "client")!;
+  const b = W.createWorkspace("나", "client")!;
+  W.setActiveWorkspace(a.id);
+  for (const [k, v] of localData) if (v === JSON.stringify(a.id)) localData.set(k, JSON.stringify(b.id));
+  assert.equal(W.getActiveWorkspace()?.id, a.id);
+});
+
+ck("지운 사업장에는 담지 않는다", () => {
+  const ws = W.createWorkspace("가나상사", "client", true)!;
+  W.deleteWorkspace(ws.id);
+  assert.equal(W.setMembers(ws, MEMBERS(2)), null);
+  assert.equal([...localData.keys(), ...sessionData.keys()].filter((k) => k.includes("members")).length, 0);
+});
+
 // ── 명부 규칙 (leave-roster 에서 옮겨 온 것) ────────────────
 ck("쓰기는 덮어쓰기다 — 앞의 목록이 남지 않는다", () => {
   const ws = W.createWorkspace("A", "client")!;
@@ -189,6 +231,28 @@ ck("사업장마다 명부가 따로다", () => {
   assert.deepEqual(W.getMembers(a).map((m) => m.name), ["가"]);
 });
 
+ck("처음 보여 준 사업장도 이 탭에 고정돼 다른 탭이 바꿔도 그대로다", () => {
+  const a = W.createWorkspace("A", "client")!;
+  const b = W.createWorkspace("B", "client")!;
+  W.setActiveWorkspace(a.id);
+  sessionData.clear(); // 새 탭
+  assert.equal(W.getActiveWorkspace()?.id, a.id);
+  localData.set("safeclaw.leave.workspace.active.v1", JSON.stringify(b.id)); // 다른 탭이 B 를 고름
+  assert.equal(W.getActiveWorkspace()?.id, a.id);
+});
+
+ck("명부가 없는 탭에서 켠 기억하기가 다른 탭의 명부를 지우지 않는다", () => {
+  const a = W.createWorkspace("A", "client")!;
+  W.setMembers(a, MEMBERS(1));
+  const tabA = [...sessionData]; // A 탭의 저장소를 떼어 둔다
+  sessionData.clear();
+  assert.equal(W.setRemember(a.id, true), true); // 빈 B 탭에서 켬
+  sessionData.clear();
+  for (const [k, v] of tabA) sessionData.set(k, v);
+  assert.equal(W.setRemember(a.id, false), true); // A 탭으로 돌아와 끔
+  assert.equal(W.getMembers(W.listWorkspaces()[0]).length, 1);
+});
+
 // ── 지우기 ───────────────────────────────────────────────────
 ck("사업장을 지우면 명부도 양쪽 저장소에서 사라진다", () => {
   const a = W.createWorkspace("A상사", "client", true)!;
@@ -210,6 +274,7 @@ ck("활성 사업장을 지우면 남은 것으로 넘어간다", () => {
 ck("전부 지우기 — 목록·역할·명부가 모두 사라진다 (공용 PC 비상 버튼)", () => {
   const a = W.createWorkspace("A", "client", true)!;
   W.setMembers(a, MEMBERS(2));
+  localData.set("safeclaw.leave.members.v1:목록에없는곳", JSON.stringify(MEMBERS(1)));
   W.setAudience("advisor");
   W.forgetEverything();
   assert.deepEqual(W.listWorkspaces(), []);
@@ -249,4 +314,4 @@ ck("명부를 localStorage 에 쓰는 것은 remember 를 거쳐야만 가능하
 });
 
 if (fail) { console.error(`\nleave-workspaces: 실패 ${fail}건`); process.exit(1); }
-console.log("leave-workspaces: 24건 통과 (사업장 분리·저장소 전환·덮어쓰기·개인정보 최소화)");
+console.log("leave-workspaces: 31건 통과 (사업장 분리·저장소 전환·덮어쓰기·개인정보 최소화)");

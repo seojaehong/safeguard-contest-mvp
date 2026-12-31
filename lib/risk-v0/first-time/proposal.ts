@@ -10,6 +10,7 @@ export function initialProposalJobs(options: readonly { id: string }[]) {
 }
 
 export type PreviewRow = {
+  alsoIn?: string[];
   key: string; job: string; group: string; question: string;
   hazard: string; controlMeasure: string; harmLabel?: string;
 };

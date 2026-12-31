@@ -1,0 +1,35 @@
+[
+  {
+    "industry": "21847",
+    "typeId": "repair",
+    "job": "T06710",
+    "concept": "C-DUST-DUST_SRC-GENERAL",
+    "hazard": "브레이크 등 오래된 마찰 부품을 분해하거나 바꾸다 쌓여 있던 미세한 가루를 들이마실 위험",
+    "fromJob": "T06710",
+    "toJob": "T06700",
+    "fromLabel": "부품 교환과 정비",
+    "toLabel": "고장 진단·부품 교환과 정비"
+  },
+  {
+    "industry": "90714",
+    "typeId": "clinic",
+    "job": "S-ece27ba05ce32607",
+    "concept": "F-BIOLOGICAL-NONE-HEALTHCARE",
+    "hazard": "접수 직원이 가까이서 기침하는 환자를 연달아 안내하다 호흡기 질환에 걸린다",
+    "fromJob": "S-ece27ba05ce32607",
+    "toJob": "S-1ca5a7647ee8160d",
+    "fromLabel": "진료·처방과 감염 예방",
+    "toLabel": "접수·대기 안내"
+  },
+  {
+    "industry": "90714",
+    "typeId": "clinic",
+    "job": "S-fdb93e41aceaf172",
+    "concept": "N-9ecf68baa6d2cc2c",
+    "hazard": "진료실 청소 중 락스에 산성 세제를 섞다가 유해가스를 마실 위험",
+    "fromJob": "S-fdb93e41aceaf172",
+    "toJob": "S-b2556dd209341885",
+    "fromLabel": "진료·처방과 감염 예방",
+    "toLabel": "진료실 소독"
+  }
+]

@@ -6,11 +6,11 @@ export const metadata = {
   title: "연차 일수 계산 | SafeClaw",
   description:
     "이름과 입사일만 붙여넣으면 입사일 기준 연차 발생일수를 한 번에 계산합니다. 대장 값을 함께 넣으면 차이까지 대조합니다.",
-  alternates: { canonical: "https://www.safeclaw.kr/tools/leave" },
+  alternates: { canonical: "https://yellowenvelope.kr/tools/leave" },
   openGraph: {
     title: "연차 일수 계산 | SafeClaw",
     description: "이름과 입사일만 붙여넣으면 입사일 기준 연차 발생일수를 한 번에 계산합니다. 대장 값을 함께 넣으면 차이까지 대조합니다.",
-    url: "https://www.safeclaw.kr/tools/leave",
+    url: "https://yellowenvelope.kr/tools/leave",
     siteName: "SafeClaw",
     locale: "ko_KR",
     type: "website",
@@ -64,7 +64,7 @@ export default function LeaveToolPage() {
         <h2 className="lv-scope__title">계산 범위</h2>
         <ul className="lv-scope__list">
           <li>
-            <strong>상시 5인 이상 사업장</strong>의 <strong>1주 소정근로시간 15시간 이상</strong>
+            <strong>상시 5인 이상 사업장</strong>의 <strong>1주 소정근로시간 15시간 이상</strong>{" "}
             근로자를 전제로 합니다
           </li>
           <li>

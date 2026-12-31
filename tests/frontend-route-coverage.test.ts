@@ -236,7 +236,7 @@ const approvedSpacingTokens = new Set([
 ]);
 const justifiedSemanticSpacingTokens = new Set(["--os-gutter", "--module-nav-inline", "--decision-header-inline"]);
 const justifiedResponsiveSpacingExpressions = new Set([
-  // IBM Plex Sans KR 글자 상자(1.5em)가 줄높이보다 커서, 글자 2배 확대에서도 눈썹 라벨과 겹치지 않게 글자 크기 비례 여백을 둔다.
+  // 글자 상자가 줄높이보다 커서, 글자 2배 확대에서도 눈썹 라벨과 겹치지 않게 글자 크기 비례 여백을 둔다.
   ".safeclaw-module-shell[data-module-route=\"/reports\"] .safeclaw-page-decision-copy h1|margin-top|0.2em",
   ".safeclaw-landing-nav nav|gap|clamp(var(--space-4), 2.4vw, var(--space-10))",
   ".safeclaw-core-section|padding|clamp(var(--space-10), 6vw, var(--space-20))",
@@ -681,9 +681,9 @@ describe("browser evidence reconciliation", () => {
       consoleErrors: [], pageErrors: [], horizontalOverflow: 0,
       visiblePrimaryContent: "작업 화면을 준비하고 있습니다", boundaryMarker: "loading",
       boundaryMarkerCount: 1,
-      bodyFont: '"IBM Plex Sans KR", "Malgun Gothic", sans-serif', bodyFontSize: "15px",
+      bodyFont: '"Pretendard Variable", "Malgun Gothic", sans-serif', bodyFontSize: "15px",
       bodyFontWeight: "500", bodyLineHeight: "24px", bodyLetterSpacing: "0px", productFontLoaded: true,
-      primaryHeading: { fontFamily: '"IBM Plex Sans KR"', fontSize: "40px", fontWeight: "800", lineHeight: "46px", letterSpacing: "-1.4px" },
+      primaryHeading: { fontFamily: '"Pretendard Variable"', fontSize: "40px", fontWeight: "800", lineHeight: "46px", letterSpacing: "-1.4px" },
       renderedControls: [], keySurfaces: [], documentTypography: {},
     };
     const result = runBrowserContractProbe(
@@ -934,9 +934,9 @@ describe("browser evidence reconciliation", () => {
       route: "/workspace", viewport: "desktop-1440", theme: "Night", workspaceTheme: "Night",
       status: 200, consoleErrors: [], pageErrors: [],
       horizontalOverflow: 0, visiblePrimaryContent: "작업공간", boundaryMarker: "",
-      bodyFont: '"IBM Plex Sans KR", "Malgun Gothic", sans-serif', bodyFontSize: "15px", bodyFontWeight: "500",
+      bodyFont: '"Pretendard Variable", "Malgun Gothic", sans-serif', bodyFontSize: "15px", bodyFontWeight: "500",
       bodyLineHeight: "24px", bodyLetterSpacing: "0px", productFontLoaded: true,
-      primaryHeading: { tag: "h1", text: "작업공간", fontFamily: '"IBM Plex Sans KR"', fontSize: "72px", fontWeight: "800", lineHeight: "82.8px", letterSpacing: "-3.24px" },
+      primaryHeading: { tag: "h1", text: "작업공간", fontFamily: '"Pretendard Variable"', fontSize: "72px", fontWeight: "800", lineHeight: "82.8px", letterSpacing: "-3.24px" },
       renderedControls: [], keySurfaces: [], documentTypography: {},
     };
     const mutations = [
@@ -956,9 +956,9 @@ describe("browser evidence reconciliation", () => {
     const row = {
       route: "/", viewport: "desktop-1440", status: 200,
       consoleErrors: [], pageErrors: [], horizontalOverflow: 0, visiblePrimaryContent: "작업",
-      bodyFont: '"IBM Plex Sans KR", "Malgun Gothic", sans-serif', bodyFontSize: "15px", bodyFontWeight: "500",
+      bodyFont: '"Pretendard Variable", "Malgun Gothic", sans-serif', bodyFontSize: "15px", bodyFontWeight: "500",
       bodyLineHeight: "24px", bodyLetterSpacing: "0px", productFontLoaded: true,
-      primaryHeading: { fontFamily: '"IBM Plex Sans KR"', fontSize: "40px", fontWeight: "800", lineHeight: "46px", letterSpacing: "-1.4px" },
+      primaryHeading: { fontFamily: '"Pretendard Variable"', fontSize: "40px", fontWeight: "800", lineHeight: "46px", letterSpacing: "-1.4px" },
       renderedControls: [], keySurfaces: [], documentTypography: {},
     };
     const documentMobile = { ...row, route: "/documents", viewport: "mobile-390", primaryHeading: { ...row.primaryHeading, fontSize: "24px", lineHeight: "30px", letterSpacing: "-0.6px" } };
@@ -992,10 +992,10 @@ describe("browser evidence reconciliation", () => {
     const row = {
       route: "generated:document-preview", viewport: "desktop-1440", status: 200,
       consoleErrors: [], pageErrors: [], horizontalOverflow: 0, visiblePrimaryContent: "문서",
-      boundaryMarker: "", bodyFont: '"IBM Plex Sans KR", "Malgun Gothic", sans-serif',
+      boundaryMarker: "", bodyFont: '"Pretendard Variable", "Malgun Gothic", sans-serif',
       bodyFontSize: "15px", bodyFontWeight: "500", bodyLineHeight: "24px", bodyLetterSpacing: "0px",
       productFontLoaded: true,
-      primaryHeading: { fontFamily: '"IBM Plex Sans KR"', fontSize: "40px", fontWeight: "800", lineHeight: "46px", letterSpacing: "-1.4px" },
+      primaryHeading: { fontFamily: '"Pretendard Variable"', fontSize: "40px", fontWeight: "800", lineHeight: "46px", letterSpacing: "-1.4px" },
       renderedControls: [], keySurfaces: [],
       documentTypography: {
         title: { ...role(documentFamily), fontSize: "26.6667px", lineHeight: "32px", letterSpacing: "-0.533333px" },
@@ -1028,9 +1028,9 @@ describe("browser evidence reconciliation", () => {
       route: "/workspace", viewport: "desktop-1440", status: 200,
       expectedStatuses: [200], expectedFinalPath: "/workspace", finalUrl: "http://127.0.0.1:3011/workspace",
       consoleErrors: [], pageErrors: [], horizontalOverflow: 0, visiblePrimaryContent: "작업공간",
-      boundaryMarker: "", bodyFont: '"IBM Plex Sans KR", "Malgun Gothic", sans-serif', bodyFontSize: "15px",
+      boundaryMarker: "", bodyFont: '"Pretendard Variable", "Malgun Gothic", sans-serif', bodyFontSize: "15px",
       bodyFontWeight: "500", bodyLineHeight: "24px", bodyLetterSpacing: "0px", productFontLoaded: true,
-      primaryHeading: { fontFamily: '"IBM Plex Sans KR"', fontSize: "72px", fontWeight: "800", lineHeight: "82.8px", letterSpacing: "-3.24px" },
+      primaryHeading: { fontFamily: '"Pretendard Variable"', fontSize: "72px", fontWeight: "800", lineHeight: "82.8px", letterSpacing: "-3.24px" },
       renderedControls: [], keySurfaces: [], documentTypography: {},
     };
     const probe = (row: object) => runBrowserContractProbe(`audit.numericalContractFindings(${JSON.stringify(row)})`) as { findings: string[] };
@@ -1045,9 +1045,9 @@ describe("browser evidence reconciliation", () => {
       expectedStatuses: [500], expectedFinalPath: "/dryrun", finalUrl: "http://127.0.0.1:3011/dryrun",
       consoleErrors: [], pageErrors: [], horizontalOverflow: 0, visiblePrimaryContent: "일시적인 오류",
       boundaryMarker: "error", boundaryMarkerCount: 2,
-      bodyFont: '"IBM Plex Sans KR", "Malgun Gothic", sans-serif', bodyFontSize: "15px",
+      bodyFont: '"Pretendard Variable", "Malgun Gothic", sans-serif', bodyFontSize: "15px",
       bodyFontWeight: "500", bodyLineHeight: "24px", bodyLetterSpacing: "0px", productFontLoaded: true,
-      primaryHeading: { fontFamily: '"IBM Plex Sans KR"', fontSize: "40px", fontWeight: "800", lineHeight: "46px", letterSpacing: "-1.4px" },
+      primaryHeading: { fontFamily: '"Pretendard Variable"', fontSize: "40px", fontWeight: "800", lineHeight: "46px", letterSpacing: "-1.4px" },
       renderedControls: [], keySurfaces: [], documentTypography: {},
     };
     const result = runBrowserContractProbe(
