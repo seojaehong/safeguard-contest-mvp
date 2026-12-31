@@ -101,7 +101,12 @@ function Journal({ rows, records, cards, received, today, busy, onSave, onDirty 
   }
   return <details className={styles.block}>
     <summary>작업 전 점검 기록 {records.filter(item => item.method === "periodic_meeting" && item.method_detail === TBM_LOG_LABEL).length}건</summary>
-    <form onSubmit={save} onChange={() => { setConfirmed(false); setResultConfirmed(false); }}>
+    <form onSubmit={save} onChange={e => {
+      setConfirmed(false);
+      setResultConfirmed(false);
+      // 적기 시작하면 지금 보이는 카드로 정한다. 뒤에 받은 카드가 저절로 붙지 않는다
+      if ((e.target as HTMLInputElement).type !== "date") setCardId(id => id ?? cardId);
+    }}>
       <fieldset disabled={busy}><legend>작업 전에 공유한 평가 결과</legend>
         <label className={styles.field}>작업일<input type="date" value={date} required onChange={(e) => { setDate(e.target.value); setCardId(undefined); setSelected(""); }} /></label>
         <label className={styles.field}>공유한 작업과 위험<select value={selected} required onChange={(e) => setSelected(e.target.value)}>

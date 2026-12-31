@@ -1006,5 +1006,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "2번 검수 반영 — 적던 기록 유지, 확정 뒤 안내 정정, 저장 안 한 줄 확정 막기",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "d954016c74cdb7c7fc8ad457309b90fec1353c4c0434b4dd3119d42fb61f2b81",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "2번 재검수 반영 — TBM 카드 자동 바뀜 방지, 저장 안 한 허용 조건 확정 막기",
+    "recordedAt": "2026-12-30"
   }
 ]

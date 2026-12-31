@@ -262,9 +262,6 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const participantPanel = useRef<HTMLDetailsElement>(null);
   const sharingPanel = useRef<HTMLDetailsElement>(null);
   const educationPanel = useRef<HTMLDetailsElement>(null);
-  // 자료를 받으면 그 기록 양식을 연다. 처음 만들어요에서는 바깥 묶음도 접혀 있어 함께 연다
-  useEffect(() => { if (receipts.broadcast?.id) openPanel(sharingPanel.current); }, [receipts.broadcast?.id]);
-  useEffect(() => { if (receipts.education?.id) openPanel(educationPanel.current); }, [receipts.education?.id]);
   const [eduCourse, setEduCourse] = useState<"regular" | "hire" | "change">("regular");
   const [quality, setQuality] = useState<Quality | null>(null);
   // 확정했지만 점검 결과를 아직 다시 읽지 못했다 — 확정 전 결과로 「남긴 것」을 말하지 않는다
@@ -380,6 +377,12 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const common = commonAssignment(assessments);
   const assignmentSummary = { owner: common.owner || assignmentDefaults.owner, due: common.due || assignmentDefaults.due };
   const confirmed = cycle?.status === "confirmed";
+  // 자료를 받으면 그 기록 양식을 연다. 처음 만들어요에서는 바깥 묶음도 접혀 있어 함께 연다
+  const finishShown = Boolean(cycle && quality);
+  useEffect(() => { if (receipts.broadcast?.id) openPanel(sharingPanel.current); }, [receipts.broadcast?.id, cycleId, firstTimeCycle, finishShown]);
+  useEffect(() => { if (receipts.education?.id) openPanel(educationPanel.current); }, [receipts.education?.id, cycleId, firstTimeCycle, finishShown]);
+  // 고치고 저장하지 않은 평가 행(허용 조건 포함). 두 화면에 같은 행이 있어 행 번호로 센다
+  const unsavedRows = new Set([...dirtyRows, ...dirtyForms.filter(name => /^(?:table-)?condition:/u.test(name)).map(name => name.slice(name.indexOf(":") + 1))]).size;
   /** 올린 서식에서 온 행이 하나라도 있나 — 없으면 처음 만들어요·직접 만든 회차 */
   const fromForm = assessments.some((a) => a.anchorRow !== null);
   useEffect(() => {
@@ -1107,7 +1110,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   }
 
   async function confirmCycle() {
-    if (!scope || !cycleId || !quality || recordDirty || dirtyRows.length) return;
+    if (!scope || !cycleId || !quality || recordDirty || unsavedRows) return;
     await run("confirm", async () => {
       const data = await call<{ cycle: Cycle; issued: number }>("POST", "confirm", { ...scope, cycleId, measuresCompletedOn: completedOn, confirmedByName: confirmName, overrideReason: quality.summary.required && quality.policy === "reason" && showReason ? overrideReason.trim() || undefined : undefined });
       setDownload(null);
@@ -1267,6 +1270,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
             }
             setCycles(all => all.map(item => item.id === cycleId ? { ...item, ...confirmedCycle } : item));
             setDownload(null);
+            setQualityStale(true);
             // 저장한 참여 기록과 평가한 날이 점검 결과에도 보이게 한다. 앞선 시도에서 저장했을 수도 있어 늘 읽는다.
             // 다시 읽지 못해도 확정과 받기는 이어 간다
             try {
@@ -1572,6 +1576,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     });
   }
   function recordWarnings(prefix: string) {
+    if (qualityStale) return null;
     return quality?.findings.filter(item => item.ruleId.startsWith(prefix)).map(item =>
       <p key={item.ruleId + item.message} className={styles.muted}>{finishFindingText(item.message)}</p>);
   }
@@ -2173,6 +2178,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                 <div><p>{siteName} · {cycle.cycle_label}</p>
                   <h2 tabIndex={-1} ref={activeStep === "finish" ? stepHeading : undefined}>평가표가 준비됐어요</h2>
                 </div>
+                {busy && <span className={styles.srOnly} id="finish-busy">앞선 요청을 처리하고 있어요.</span>}
+                {!firstTimeCycle && unsavedRows > 0 && <p role="status">저장하지 않은 줄 {unsavedRows}개는 엑셀에 이전 내용으로 나가요.</p>}
                 {!firstTimeCycle && <div className={styles.bar}>
                   {bindings.length > 0 && <label className={styles.field}>엑셀 서식<select value={format} disabled={Boolean(busy)} onChange={e => {
                     setFormat(e.target.value === "standard" ? "standard" : "source");
@@ -2184,7 +2191,6 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                     aria-describedby={!hasRows || (useSource && !exportReview) ? "excel-hint" : busyHint} disabled={!hasRows || Boolean(busy) || (useSource && !exportReview)} onClick={useSource ? exportWorkbook : exportStandard}>
                     {busy === "standard-export" || busy === "export" ? "만드는 중…" : "엑셀 받기"}
                   </button>
-                  {busy && <span className={styles.srOnly} id="finish-busy">앞선 요청을 처리하고 있어요.</span>}
                   {download && renderRetry(download, "엑셀 다시 받기", setDownload)}
                   {(!hasRows || (useSource && !exportReview)) && <p id="excel-hint">{!hasRows ? "평가 행을 먼저 추가해 주세요." : "원본과 바뀐 칸을 먼저 확인해요."}</p>}
                   {lastExcel && <p>마지막으로 받은 파일 · {lastExcel} (한국 시각)</p>}
@@ -2358,8 +2364,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                     <textarea value={overrideReason} onChange={e => setOverrideReason(e.target.value)} />
                   </label>}
                   {(!required || (showReason && quality?.policy === "reason")) && <button className={styles.finishPrimary} type="button" onClick={confirmCycle}
-                    aria-describedby={busyHint ?? "confirm-hint"} disabled={!quality || recordDirty || dirtyRows.length > 0 || !completedOn || !confirmName.trim() || Boolean(busy) || (required > 0 && !overrideReason.trim())}>평가 확정하기</button>}
-                  {dirtyRows.length > 0 && <p role="alert">저장하지 않은 줄이 {dirtyRows.length}개 있어요. 저장한 뒤 확정해 주세요. <button type="button" onClick={() => setActiveStep("fix")}>저장하러 가기</button></p>}
+                    aria-describedby={busyHint ?? "confirm-hint"} disabled={!quality || recordDirty || unsavedRows > 0 || !completedOn || !confirmName.trim() || Boolean(busy) || (required > 0 && !overrideReason.trim())}>평가 확정하기</button>}
+                  {unsavedRows > 0 && <p role="alert">저장하지 않은 줄이 {unsavedRows}개 있어요. 저장한 뒤 확정해 주세요. <button type="button" onClick={() => setActiveStep("fix")}>저장하러 가기</button></p>}
                   {recordDirty && <p role="alert">저장하지 않은 실시 시기나 담당자가 있어요. 저장한 뒤 확정해 주세요. <button type="button" onClick={() => setActiveStep("fix")}>저장하러 가기</button></p>}
                   <p id="confirm-hint">점검 결과를 확인하고 완료일과 확정한 사람을 적어 주세요.{showReason && " 남은 항목이 있으면 사유도 적어 주세요."}</p>
                 </>}

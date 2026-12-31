@@ -52,7 +52,9 @@ function SharingForm({ receipt, education, today, busy, onSave, onDirty }: {
   const lastSaved = useRef({ key: "" });
   const values = JSON.stringify([day, target, count, instructor, method, timing, manualCourse, resultConfirmed, detail, newWorkers, evidence]);
   const start = useRef<string | null>(null);
+  const latest = useRef(values);
   useEffect(() => {
+    latest.current = values;
     start.current ??= values;
     onDirty?.(values !== start.current);
   }, [values, onDirty]);
@@ -76,6 +78,11 @@ function SharingForm({ receipt, education, today, busy, onSave, onDirty }: {
     setRepeatNotice(false);
     if (await onSave(input)) {
       lastSaved.current = { key };
+      // 저장하는 동안 더 고친 내용은 아직 저장되지 않았다. 지우거나 새 자료로 넘기지 않는다
+      if (latest.current !== values) {
+        start.current = values;
+        return;
+      }
       start.current = null;
       onDirty?.(false);
       setResultConfirmed(false);

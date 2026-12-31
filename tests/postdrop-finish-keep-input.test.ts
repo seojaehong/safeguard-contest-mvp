@@ -19,7 +19,7 @@ describe("받기 화면은 적던 내용을 지키고, 저장 안 한 고침이 
       n += 1;
       const fileName = "자료" + n + ".pptx";
       return route.fulfill({ status: 201, json: { download: { url: "http://127.0.0.1/file?name=" + encodeURIComponent(fileName), fileName, expiresInSeconds: 600 },
-        artifact: { id: "file-" + n, edition: "TBM 카드", issued_at: "2026-12-13T00:00:0" + n + "Z" }, shownRisks: [], slides: [], omitted: [], overflowEstimates: [] } });
+        artifact: { id: "file-" + n, edition: "1판 TBM 카드 " + route.request().postDataJSON().workDate, issued_at: "2026-12-13T00:00:0" + n + "Z" }, shownRisks: [], slides: [], omitted: [], overflowEstimates: [] } });
     });
   }
 
@@ -37,13 +37,17 @@ describe("받기 화면은 적던 내용을 지키고, 저장 안 한 고침이 
       await finish.getByText("자료2.pptx", { exact: false }).first().waitFor({ state: "attached" });
       expect(await role.inputValue()).toBe("작업반장");
       // 작업 전 점검 일지도 같다
-      await button(page, "작업 전 점검(TBM) 자료 받기").click();
       await finish.locator("summary").filter({ hasText: /^작업 전 점검 기록/ }).click();
+      // 카드를 받기 전에 적기 시작한 일지에 나중 카드가 저절로 붙지 않는다
+      const card = finish.getByLabel("사용한 카드");
       const leader = finish.getByLabel("진행 역할").first();
       await leader.fill("현장 반장");
+      const chosen = await card.inputValue();
       await button(page, "작업 전 점검(TBM) 자료 받기").click();
-      await page.waitForFunction(() => JSON.stringify({ ...sessionStorage }).includes("자료4.pptx"));
+      await page.waitForFunction(() => JSON.stringify({ ...sessionStorage }).includes("자료3.pptx"));
       expect(await leader.inputValue()).toBe("현장 반장");
+      expect(await card.locator("option").count()).toBeGreaterThan(1);
+      expect(await card.inputValue()).toBe(chosen);
     } finally {
       await page.close();
     }
@@ -67,6 +71,25 @@ describe("받기 화면은 적던 내용을 지키고, 저장 안 한 고침이 
       expect(await form.isVisible()).toBe(false);
       await button(page, "교육 교안 PPT 받기").click();
       await form.waitFor();
+    } finally {
+      await page.close();
+    }
+  });
+
+  it("허용 조건을 적고 저장하지 않았으면 확정하지 않고, 엑셀에 이전 내용이 나간다고 알린다", async () => {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(10_000);
+    try {
+      await openCycle(page, assets, {});
+      const nav = page.getByRole("navigation", { name: "위험성평가 진행 단계" });
+      await nav.getByRole("button", { name: /^고치기/ }).click();
+      await page.getByLabel(/허용 여부$/).filter({ visible: true }).first().selectOption("conditional");
+      await page.getByLabel("허용 조건").filter({ visible: true }).first().fill("안전모 착용");
+      await nav.getByRole("button", { name: /^확정·내려받기/ }).click();
+      await page.getByText("저장하지 않은 줄 1개는 엑셀에 이전 내용으로 나가요.").waitFor();
+      await page.locator("summary").filter({ hasText: /^평가 확정/ }).click();
+      await page.getByRole("alert").filter({ hasText: "저장하지 않은 줄이 1개" }).waitFor();
+      expect(await button(page, "평가 확정하기").isDisabled()).toBe(true);
     } finally {
       await page.close();
     }
