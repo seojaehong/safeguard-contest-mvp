@@ -954,9 +954,27 @@
     "recordedAt": "2026-12-30"
   },
   {
-    "sourceIdentity": "9f804fe5d3fc4f543b5403acf017cbb984fd66a85c6dab04ddde95047794c1d3",
+    "sourceIdentity": "0175e434702832617843a7b693a389a09f8c5049eb94b92a1d50f08cc11013ab",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "연차 화면 세 곳을 열면 일의 무늬의 같은 화면으로 보내고, 이 브라우저에 직원 명부가 남아 있으면 넘기지 않고 엑셀로 받아 가게 한다. 로컬 화면에서 두 경우를 확인했고 전체 브라우저 행렬은 갱신하지 않았다.",
+    "reason": "평가표에 저장하지 않은 내용이 있을 때 다른 회차나 새 엑셀을 열면 시작 화면에 묻는 상자를 보여 준다. 합성 자료 브라우저 시험으로 확인했고 전체 브라우저 행렬은 갱신하지 않았다.",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "9c6b8cc3011e41aca43794b20cd617dce7e9c3dc40fffa6e78db0831250c39ef",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "평가표에 저장하지 않은 내용이 있을 때 다른 평가표·새 엑셀·새 회차로 넘어가면 화면 위쪽 한 곳에서 묻는다. 합성 자료 브라우저 시험으로 확인했고 전체 브라우저 행렬은 갱신하지 않았다.",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "db82ec992215463a34e6ffb2c192db1d94b7e34152c628c30a12e445dbfd3db0",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "평가표에 저장하지 않은 내용이 있을 때 다른 평가표·새 엑셀·새 회차로 넘어가면 브라우저 확인창으로 묻는다. 화면 배치는 바뀌지 않았고 합성 자료 브라우저 시험으로 확인했다.",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "a4ec8cb0b5146b4ae7bd21dc6e65a3b087950115f1dc7f0b90648869f8c825c1",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "연차 화면 세 곳을 일의 무늬로 옮김(#267), master 합침",
     "recordedAt": "2026-12-30"
   }
 ]

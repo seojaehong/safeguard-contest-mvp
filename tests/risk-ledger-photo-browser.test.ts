@@ -133,6 +133,8 @@ it.skipIf(!port && !offline).each(["fresh", "scales unavailable"])("adds a strea
     await target.selectOption("added");
     expect(await target.inputValue()).toBe("added");
     await menu.getByRole("button", { name: /^시작하기 /u }).click();
+    // 조치 대상을 골라 두고 저장하지 않았으므로 먼저 묻는다
+    page.once("dialog", dialog => dialog.accept());
     await page.getByTestId("cycle-select").selectOption("confirmed");
     await menu.getByRole("button", { name: /^고치기 /u }).click();
     expect(await input.isDisabled()).toBe(true);
@@ -268,6 +270,96 @@ it.skipIf(!offline)("tells the user when an edit was not saved and keeps text ty
     await confirm.click();
     await expect.poll(() => writes.slice(-2)).toEqual(["draft", "confirm"]);
     expect(recordPatches.at(-1)).toMatchObject({ conductedFrom: "2026-12-30" });
+  } finally {
+    await browser.close();
+  }
+}, 120_000);
+
+it.skipIf(!offline)("asks before opening another ledger or file when something is not saved", async () => {
+  const html = await buildOfflinePage();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const cycles = ["draft", "other"].map(id => ({ id, status: "draft", cycle_label: "합성 " + id, assessment_type: "regular" }));
+    const row = { fields: { hazard: "합성 위험" }, scale: {}, anchorRow: 4, scaleId: null, acceptable: "unknown" };
+    const opened: string[] = [];
+    const posts: string[] = [];
+    await page.route("**/*", async route => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/") return route.fulfill({ contentType: "text/html", body: html });
+      if (!url.pathname.startsWith("/api/risk-v0/ledger/")) return route.abort();
+      const key = url.pathname.split("/").at(-1) ?? "";
+      const cycle = cycles.find(item => item.id === url.searchParams.get("cycleId"));
+      if (key === "assessments" && cycle) opened.push(cycle.id);
+      if (route.request().method() === "POST" && key !== "usage") {
+        posts.push(key);
+        return route.fulfill({ status: 503, json: { message: "합성 실패" } });
+      }
+      const data: Record<string, unknown> = {
+        context: { organizations: [{ id: "org", name: "조직", sites: [{ id: "site", name: "현장" }] }] },
+        cycles: { cycles }, assessments: { cycle, assessments: [{ ...row, id: cycle?.id + "-row" }], bindings: [], scales: [] },
+        scales: { builtins: [], registered: [] }, actions: { actions: [] }, decisions: { decisions: [] },
+        records: { participation: [], sharing: [], tbmCards: [] },
+        quality: { policy: "reason", summary: { required: 0, warning: 0 }, findings: [] }
+      };
+      return route.fulfill({ json: data[key] ?? {} });
+    });
+    await page.addInitScript(() => localStorage.setItem("sb-127-auth-token", JSON.stringify({
+      access_token: "synthetic-token", refresh_token: "fixture", expires_at: 4102444800,
+      user: { id: "test", aud: "authenticated", user_metadata: {}, app_metadata: {} }
+    })));
+    await page.goto("http://127.0.0.1/");
+    const select = page.getByTestId("cycle-select");
+    const step = (name: RegExp) => page.getByRole("navigation", { name: "위험성평가 진행 단계" }).getByRole("button", { name }).click();
+    const manager = page.getByLabel("평가 담당자", { exact: true });
+    const asked: string[] = [];
+    let accept = false;
+    page.on("dialog", dialog => { asked.push(dialog.message()); return accept ? dialog.accept() : dialog.dismiss(); });
+    await page.getByText("저장한 평가표 열기", { exact: true }).click();
+
+    // 적던 것이 없으면 묻지 않는다
+    await select.selectOption("other");
+    await expect.poll(() => opened.at(-1)).toBe("other");
+    await step(/^시작하기 /u);
+    await select.selectOption("draft");
+    await expect.poll(() => opened.at(-1)).toBe("draft");
+    expect(asked).toEqual([]);
+
+    // 적던 것이 있으면 먼저 묻고, 취소하면 그대로 남아 있다
+    await step(/^고치기 /u);
+    await manager.fill("적던 이름");
+    await page.getByText("회차 설정", { exact: true }).click();
+    const label = page.getByLabel("새 회차 이름", { exact: true });
+    await label.fill("합성 새 회차");
+    await page.getByRole("button", { name: "회차 만들기", exact: true }).click();
+    await expect.poll(() => asked.length).toBe(1);
+    expect(asked[0]).toContain("저장하지 않은 내용이 있어요");
+    await label.fill("");
+    await step(/^시작하기 /u);
+    const before = opened.length;
+    await select.selectOption("other");
+    await expect.poll(() => asked.length).toBe(2);
+    expect(await select.inputValue()).toBe("draft");
+    await page.getByRole("button", { name: /^처음 만들어요/u }).click();
+    await expect.poll(() => asked.length).toBe(3);
+    await page.getByRole("button", { name: /^쓰던 서식이 있어요/u }).click();
+    const file = { name: "합성.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from("PK") };
+    await page.getByTestId("start-upload").setInputFiles(file);
+    await expect.poll(() => asked.length).toBe(4);
+    expect(posts).toEqual([]);
+    expect(opened.length).toBe(before);
+    await step(/^고치기 /u);
+    expect(await manager.inputValue()).toBe("적던 이름");
+
+    // 넘어가겠다고 하면 그대로 진행한다
+    accept = true;
+    await step(/^시작하기 /u);
+    await page.getByTestId("start-upload").setInputFiles(file);
+    await expect.poll(() => posts.length).toBeGreaterThan(0);
+    await select.selectOption("other");
+    await expect.poll(() => opened.at(-1)).toBe("other");
+    await step(/^고치기 /u);
+    expect(await manager.inputValue()).toBe("");
   } finally {
     await browser.close();
   }
