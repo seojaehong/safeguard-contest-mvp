@@ -11,7 +11,7 @@ export const metadata = {
   openGraph: {
     title: "연차 사용촉진 · 반차 환산 | SafeClaw",
     description: "연차 사용촉진 일정을 법정 기간과 대조하고, 반차·반반차·시간차를 일수로 환산합니다.",
-    url: "https://www.safeclaw.kr/tools/leave/advanced",
+    url: "https://yellowenvelope.kr/tools/leave/advanced",
     siteName: "SafeClaw",
     locale: "ko_KR",
     type: "website",

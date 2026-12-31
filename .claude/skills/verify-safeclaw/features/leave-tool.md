@@ -4,7 +4,7 @@
 
 ## Sub-features
 
-- `leave-roster` 명부가 있으면 「명부 엑셀로 받기」와 「일의 무늬로 가기」가 보이고, 기존 도구도 그대로 쓸 수 있다.
+- `leave-roster` 명부가 있으면 사업장마다 「○○ N명 엑셀로 받기」와 「일의 무늬로 가기」가 보이고, 기존 도구도 그대로 쓸 수 있다.
 - `leave-redirect` 명부가 없으면 일의 무늬의 같은 화면으로 넘어간다.
 
 ## Driving it with verify.mts

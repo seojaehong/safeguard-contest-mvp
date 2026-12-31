@@ -976,5 +976,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "연차 화면 세 곳을 일의 무늬로 옮김(#267), master 합침",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "b9e429041fce4a4613ba4ab7c6b3b0c9b472429d83973540b644d8f850b72322",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "연차 명부를 사업장마다 따로 받게 함(#267)",
+    "recordedAt": "2026-12-30"
   }
 ]

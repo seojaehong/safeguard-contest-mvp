@@ -342,10 +342,10 @@ async function driveLeaveTool(ctx: DriveContext): Promise<void> {
     localStorage.setItem("safeclaw.leave.members.v1:w1", JSON.stringify([{ name: "합성가", hireDate: "2019-03-02" }]));
   });
   await page.goto(`${base}/tools/leave/settlement`, { waitUntil: "domcontentloaded", timeout: GENERATION_TIMEOUT_MS });
-  const save = page.getByRole("button", { name: "명부 엑셀로 받기", exact: true });
+  const save = page.getByRole("button", { name: "「합성상사」 1명 엑셀로 받기", exact: true });
   await save.waitFor({ state: "visible", timeout: 30_000 });
   const [file] = await Promise.all([page.waitForEvent("download", { timeout: 30_000 }), save.click()]);
-  check("명부 엑셀 내려받기", file.suggestedFilename(), "연차_직원명부.xlsx");
+  check("명부 엑셀 내려받기", file.suggestedFilename(), "연차_직원명부_합성상사.xlsx");
   check("일의 무늬로 가기 주소", await page.getByRole("link", { name: "일의 무늬로 가기", exact: true }).getAttribute("href"), "https://yellowenvelope.kr/tools/leave/settlement");
   await shot("leave-roster");
   await page.evaluate(() => localStorage.clear());
