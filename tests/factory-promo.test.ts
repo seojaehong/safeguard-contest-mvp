@@ -1,7 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { FactoryPromo, factoryPromoOpen } from "@/components/FactoryPromo";
+import { FactoryPromo } from "@/components/FactoryPromo";
+import { factoryPromoOpen } from "@/lib/factory-check/result";
 
 const html = (today: string) => renderToStaticMarkup(createElement(FactoryPromo, { today }));
 

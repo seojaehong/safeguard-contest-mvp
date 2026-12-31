@@ -3,7 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { guestAccessText } from "@/lib/risk-ledger-faq";
-import { FactoryPromo, factoryPromoOpen } from "@/components/FactoryPromo";
+import { FactoryPromo } from "@/components/FactoryPromo";
+import { factoryPromoOpen, koreanToday } from "@/lib/factory-check/result";
 import { LaunchShell } from "@/components/LaunchShell";
 import { RiskLedgerGuide } from "@/components/RiskLedgerGuide";
 import { industryOptions } from "@/lib/risk-v0/first-time/industry-options";
@@ -41,7 +42,7 @@ export const dynamic = "force-dynamic";
 
 export default function RiskLedgerPage() {
   if (!riskLedgerEnabled(process.env)) redirect("/?composer=1");
-  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  const today = koreanToday();
   return (
     <LaunchShell
       title="위험성평가표 만들기·점검"

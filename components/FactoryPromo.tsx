@@ -1,14 +1,19 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { FACTORY_CHECK_DATES } from "@/lib/factory-check/content";
-import { periodNotice } from "@/lib/factory-check/result";
+import { factoryPromoOpen, koreanToday, periodNotice } from "@/lib/factory-check/result";
 import styles from "./FactoryPromo.module.css";
 
-/** 집중감독이 끝나는 날까지만 크게 알린다. 그 뒤에는 화면 아래 한 줄로 돌아간다. */
-export function factoryPromoOpen(today: string) {
-  return today <= FACTORY_CHECK_DATES.inspection[1];
-}
-
-export function FactoryPromo({ today }: { today: string }) {
+export function FactoryPromo({ today: opened }: { today: string }) {
+  const [today, setToday] = useState(opened);
+  useEffect(() => {
+    // 열어 둔 채 날이 바뀐 탭도 돌아오면 맞는 안내를 보인다
+    const refresh = () => setToday(koreanToday());
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, []);
   if (!factoryPromoOpen(today)) return null;
   const started = today >= FACTORY_CHECK_DATES.inspection[0];
   return <aside className={styles.promo} aria-labelledby="factory-promo-title">

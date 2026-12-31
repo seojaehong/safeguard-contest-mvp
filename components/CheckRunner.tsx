@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { FactoryCheckItem } from "@/lib/factory-check/content";
-import { EMPTY_STATE, parseState, summarize, type Answer, type CheckArea, type FactoryCheckState } from "@/lib/factory-check/result";
+import { EMPTY_STATE, koreanToday, parseState, summarize, type Answer, type CheckArea, type FactoryCheckState } from "@/lib/factory-check/result";
 import { LAUNCH_HOME } from "@/lib/launch-home";
 
 import styles from "./FactoryCheck.module.css";
@@ -45,8 +45,6 @@ function storage(action: (store: Storage) => void) {
     return false;
   }
 }
-
-const koreanToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
 
 function lawText(item: FactoryCheckItem) {
   // 같은 법령이 이어지면 법령 이름은 처음 한 번만 적는다
