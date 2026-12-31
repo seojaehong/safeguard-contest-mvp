@@ -1066,5 +1066,35 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "오늘 할 일 마지막 검수 반영",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "6a3c12aab22dbb529b6d8134d668c2c777b29cc7715cb4b97fc5e2d7d8bc88e6",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "받기 화면 참여 링크와 동의 카드 모양 정리",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "9d54060a8049e5effd5fe87fb7a13aef35ab9d14bfce3d514620b2d7b227e713",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "참여 링크 검수 지적 반영",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "0ae0cb64d9bc1340d79ce315d8b19d4a0b80955702924e4bcae87c91e40c15fd",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "사업장 고르는 줄 정리와 2차 검수 반영",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "fb0d6c1c0e7931260f7fe18a502c0da374248be2b31f540c44287606cbc1e5f2",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "동의·발급 길을 하나로 줄이고 긴 사업장 이름 표시",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "77265352a33f3dfb2cc6e85fdfad1e8535fd34bc494e59d47399d60aef818142",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "동의 흐름을 운영 방식으로 되돌림",
+    "recordedAt": "2026-12-30"
   }
 ]

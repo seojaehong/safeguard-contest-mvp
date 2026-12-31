@@ -68,6 +68,7 @@ const localOnly = [
   ].map(name => `tests/acceptance/${name}.acceptance.test.ts`),
   "tests/first-time-finish-notice.test.ts",
   "tests/first-time-upload-save-error.test.ts",
+  "tests/report-link-short.test.ts",
   "tests/two-tables-ask.test.ts",
 ];
 

@@ -26,6 +26,24 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* 휴대폰에서는 고르는 칸이 좁아 긴 이름이 잘린다. 넓은 화면에서는 같은 이름을 두 번 보이지 않는다 */
+.fullSite {
+  flex-basis: 100%;
+  margin-top: -8px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+@media (min-width: 961px) {
+  .siteBar .fullSite {
+    order: 1;
+  }
+
+  .siteBar .fullSite:not([data-long]) {
+    display: none;
+  }
+}
+
 .siteBar select,
 .siteBar input {
   min-width: 0;
@@ -1238,6 +1256,22 @@
 .finishMaterials > summary { min-height: 44px; line-height: 32px; }
 .finishMaterials > .bar + .bar { margin-top: 16px; }
 .finishConfirm[open] > :not(summary) { margin-top: 12px; }
+.finish .inlineFields { margin: 0; padding: 0; border: 0; }
+.finish .inlineFields.finishConfirm { padding: clamp(16px, 2.4vw, 32px); border: 1px solid var(--rule-soft); }
+.finish .inlineFields small { display: block; margin-top: 6px; color: var(--ink-2); font-size: 14px; }
+.finishConfirm > h3 + .field, .finishConfirm > .bar + .inlineFields { margin-top: 12px; }
+.finishConfirm > .bar:has(> .link) { align-items: center; gap: 4px 12px; }
+.finishConfirm > .bar > button.link { padding-inline: 0; }
+.reportInbox { display: grid; gap: 12px; }
+.reportInbox p { margin: 0; color: var(--ink-2); }
+.reportInbox p[role="alert"] { color: var(--ink); font-weight: 600; }
+.reportInbox > p:empty { margin-top: -12px; }
+.reportInbox > details { border-top: 1px solid var(--rule-soft); padding-top: 8px; }
+.reportInbox > details > summary { gap: 6px; padding-block: 11px; }
+.reportInbox > details[open] > :not(summary) { margin-top: 12px; }
+.reportInbox > :global(.processing-agreement) { margin: 0; }
+.copyRow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.copyRow > .field { flex: 1 1 240px; min-width: 0; }
 .mobilePaper { display: none; }
 @media (max-width: 760px) {
   .finish { gap: 12px; }

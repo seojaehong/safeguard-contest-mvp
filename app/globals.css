@@ -7080,14 +7080,47 @@ ul {
 }
 
 .processing-agreement .consent-check {
-  padding-block: var(--space-2);
+  align-items: center;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
   cursor: pointer;
+}
+
+.processing-agreement [role="radiogroup"] {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.processing-agreement .consent-check:has(input:checked) {
+  border-color: var(--sign-blue);
 }
 
 .processing-agreement .consent-check input {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--sign-blue);
+}
+
+/* 화면마다 있는 공용 단추 규칙보다 앞서 주 행동을 파랑으로 둔다 */
+.processing-agreement button.button.full-button {
+  min-height: 52px;
+  background: var(--sign-blue);
+  border-color: var(--sign-blue);
+  color: var(--on-sign);
+  font-weight: 700;
+}
+
+/* 문서 화면의 :hover 규칙보다 앞서야 누를 수 없는 단추가 파랗게 보이지 않는다 */
+.processing-agreement button.button.full-button[type="button"]:disabled {
+  background: var(--desk-2);
+  border-color: var(--desk-2);
+  color: var(--ink-2);
+  opacity: 1;
 }
 
 .worker-language-preview {

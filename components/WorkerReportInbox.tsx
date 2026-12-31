@@ -31,12 +31,15 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
   const [links, setLinks] = useState<Link[]>([]);
   const [agreementToken, setAgreementToken] = useState<string>();
   const [issued, setIssued] = useState<{ id: string; url: string }>();
+  const [copied, setCopied] = useState<{ url: string; text: string }>();
+  const address = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [waiting, setWaiting] = useState<number>();
   const [open, setOpen] = useState(false);
   const [version, setVersion] = useState(0);
   const saves = useRef(0);
+  const linkChanges = useRef(0);
   const folded = useRef(true);
   const box = useRef<HTMLDetailsElement>(null);
   const sending = useRef<HTMLFormElement>(null);
@@ -73,9 +76,12 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
       // A list requested before a save here would undo it. Ask again.
       if (seen !== saves.current) return load();
       setReports(list.reports);
+      const seenLinks = linkChanges.current;
       const available = await call<{ links: Link[] }>("GET", "report-links", undefined, scope);
       if (!Array.isArray(available?.links)) throw new Error("참여 링크를 불러오지 못했어요.");
-      if (active) setLinks(available.links);
+      if (!active) return;
+      if (seenLinks !== linkChanges.current) return load();
+      setLinks(available.links);
     }
     setError("");
     void load().catch(err => { if (active) setError(err.message); });
@@ -107,12 +113,35 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
 
   async function issue() {
     const link = await call<{ id: string; token: string; expiresAt: string }>("POST", "report-links", scope);
+    linkChanges.current++;
     setIssued({ id: link.id, url: window.location.origin + "/participate#" + link.token });
     setLinks(items => [{ id: link.id, expires_at: link.expiresAt }, ...items.filter(item => item.id !== link.id)]);
   }
 
+  async function copy() {
+    if (!issued) return;
+    // Emptied first, so a second copy is announced too.
+    setCopied(undefined);
+    let done = true;
+    try {
+      await navigator.clipboard.writeText(issued.url);
+    } catch (err) {
+      console.warn("Could not copy the report link", err);
+      done = false;
+    }
+    // Replaced or revoked meanwhile: say nothing about the old link.
+    if (address.current?.value !== issued.url) return;
+    if (done) setCopied({ url: issued.url, text: "복사했어요. 작업자에게 보내 주세요." });
+    else {
+      address.current.focus();
+      address.current.select();
+      setCopied({ url: issued.url, text: "자동으로 복사하지 못했어요. 선택된 링크를 직접 복사해 주세요." });
+    }
+  }
+
   async function revoke(id: string) {
     await call("DELETE", "report-links/" + id, undefined, scope);
+    linkChanges.current++;
     setLinks(items => items.filter(l => l.id !== id));
     if (issued?.id === id) setIssued(undefined);
   }
@@ -137,29 +166,38 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
   }
 
   const count = reports?.filter(r => r.status === "received" || r.status === "still_dangerous").length ?? waiting;
-  return <details className={styles.finishConfirm} data-today="worker_reports" ref={box} onInput={checkDirty} onToggle={e => {
+  return <section className={styles.finishConfirm + " " + styles.reportInbox}>
+    <div className={styles.finishRowHead}>
+      <h3>작업자에게 위험을 물어보세요</h3>
+      <button type="button" disabled={busy} onClick={() => run(issue)}>참여 링크 만들기</button>
+    </div>
+    <p>링크를 받은 작업자가 휴대폰으로 위험을 알려요.</p>
+    {agreementToken && <ProcessingAgreementCard token={agreementToken} organizationId={scope.organizationId}
+      onAgreed={() => { setAgreementToken(undefined); void run(issue); }} />}
+    {issued && <div className={styles.copyRow}>
+      <label className={styles.field}>지금 복사할 참여 링크
+        <input ref={address} readOnly value={issued.url} onFocus={e => e.currentTarget.select()} />
+      </label>
+      <button type="button" className={styles.finishPrimary} disabled={busy} onClick={() => void copy()}>링크 복사</button>
+    </div>}
+    <p role="status">{copied && copied.url === issued?.url ? copied.text : ""}</p>
+    {error && <p role="alert">{error}</p>}
+    <details data-today="worker_reports" ref={box} onInput={checkDirty} onToggle={e => {
     folded.current = !e.currentTarget.open;
     setOpen(e.currentTarget.open);
   }}>
     <summary>받은 위험 {count !== undefined && <span className={styles.finishBadge}>{count}</span>} · 근로자 참여 링크</summary>
     <div className={styles.bar}>
-      <button type="button" disabled={busy} onClick={() => run(issue)}>참여 링크 만들기</button>
       <button type="button" disabled={busy} onClick={() => run(async () => {
         setVersion(v => v + 1);
         await refresh();
       })}>제보 새로고침</button>
     </div>
-    <p>이 사업장의 작업자에게 링크를 전달하세요. 링크는 90일 동안 쓸 수 있고, 폐기하면 기존 제보도 확인할 수 없습니다.</p>
-    {agreementToken && <ProcessingAgreementCard token={agreementToken} organizationId={scope.organizationId}
-      onAgreed={() => { setAgreementToken(undefined); void run(issue); }} />}
-    {issued && <label className={styles.field}>지금 복사할 참여 링크
-      <input readOnly value={issued.url} onFocus={e => e.currentTarget.select()} />
-    </label>}
+    <p>링크는 90일 동안 쓸 수 있고, 폐기하면 작업자가 그 링크로 제보를 다시 불러올 수 없어요.</p>
     {links.map(link => <div className={styles.bar} key={link.id}>
       <span>{issued?.id === link.id ? "새 링크" : "참여 링크"} · {localTime(link.expires_at)}까지</span>
       <button type="button" disabled={busy} onClick={() => run(() => revoke(link.id))}>링크 폐기</button>
     </div>)}
-    {error && <p role="alert">{error}</p>}
     {open && reports?.map(row => <article className={styles.block} key={row.id}>
       <h4>{row.taskLabel} · {labels[row.status]}</h4>
       <p>{row.description}</p>
@@ -191,5 +229,6 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
           <button disabled={busy}>조치 완료 등록</button>
         </form>)}
     </article>)}
-  </details>;
+    </details>
+  </section>;
 }
