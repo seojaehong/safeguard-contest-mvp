@@ -2290,7 +2290,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                 {retention.length > 0 && <p aria-label="보존 항목 입력 확인">보존 항목 입력 확인 · {retention.filter(item => item.recorded).length}/5 — {retention.map(({ label, recorded }) => `${label} ${recorded ? "입력됨" : "확인 필요"}`).join(" · ")}. 입력된 칸만 봐요. 참여한 사람을 확인할 명단·서명부는 따로 보관해 주세요.</p>}
               </section>
               {cycle && <WorkerReportInbox key={cycleId} scope={scope} cycleId={cycleId} confirmed={confirmed} visible={activeStep === "finish"}
-                onDirty={markForm("worker-report")}
+                onDirty={markForm("worker-report")} cycles={cycles}
                 refresh={async () => {
                   leftStart.current = true;
                   setTaskVersion(v => v + 1);

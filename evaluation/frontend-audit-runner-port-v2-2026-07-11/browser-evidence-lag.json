@@ -1060,5 +1060,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "오늘 할 일 재검수 반영",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "1c347d2ffc8cd865525b8756bd44af065af25a5d864a179f5095aee5d3fffd88",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "오늘 할 일 마지막 검수 반영",
+    "recordedAt": "2026-12-30"
   }
 ]

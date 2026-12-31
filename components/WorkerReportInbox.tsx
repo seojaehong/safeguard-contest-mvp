@@ -23,9 +23,9 @@ function localTime(time: string) {
   return new Date(time).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
 }
 
-export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh, onDirty }: {
+export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh, onDirty, cycles }: {
   scope: Scope; cycleId: string; confirmed: boolean; visible: boolean; refresh: () => Promise<void>;
-  onDirty: (dirty: boolean) => void;
+  onDirty: (dirty: boolean) => void; cycles: readonly { id: string; cycle_label: string }[];
 }) {
   const [reports, setReports] = useState<Report[]>();
   const [links, setLinks] = useState<Link[]>([]);
@@ -45,7 +45,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
     if (box.current) onDirty([...box.current.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("form input, form textarea")]
       .some(field => field.form !== sending.current && field.value !== field.defaultValue));
   };
-  useEffect(checkDirty, [reports, open]);
+  useEffect(checkDirty, [reports, open, confirmed]);
   useEffect(() => () => onDirty(false), []);
 
   useEffect(() => {
@@ -168,7 +168,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
       {row.actionDoneAt && <p>조치 완료 {localTime(row.actionDoneAt)} · {row.publicResult}</p>}
       {row.declineReason && <p>반영하지 않은 사유 · {row.declineReason}</p>}
       {row.status === "still_dangerous" && <p>작업자가 아직 위험하다고 답했어요. 현장을 다시 보고, 평가표의 조치를 「재조치」로 바꿔 주세요.</p>}
-      {row.status === "still_dangerous" && row.cycleId && row.cycleId !== cycleId && <p>그 조치는 이 위험을 넣은 다른 평가표에 있어요.</p>}
+      {row.status === "still_dangerous" && row.cycleId && row.cycleId !== cycleId && <p>그 조치는 {cycles.find(c => c.id === row.cycleId)?.cycle_label ?? "다른"} 평가표에 있어요.</p>}
       {row.workerConfirmedAt && <p>작업자 확인 {localTime(row.workerConfirmedAt)}</p>}
       {row.status === "received" && (confirmed ? <p>초안 회차를 열어 평가표에 넣어 주세요.</p> :
         <form className={styles.finishForm} onSubmit={e => save(e, row, "accept")}>

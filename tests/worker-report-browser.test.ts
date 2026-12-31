@@ -154,6 +154,19 @@ it.each([false, true])("lists the row that holds the late date and opens it (fir
   await page.close();
 }, 90_000);
 
+it("names the cycle that holds a returned report's action", async () => {
+  const page = await browser.newPage();
+  const cycles = [scope.cycleId, "old"].map(id => ({ id, cycle_label: id === "old" ? "지난 회차" : "이번 회차", status: "draft", assessment_type: "initial" }));
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await manager(p);
+    await p.route("**/ledger/cycles**", r => r.fulfill({ json: { cycles, waitingReports: 1 } }));
+    await p.route("**/ledger/worker-reports**", r => r.fulfill({ json: { reports: [{ ...report, status: "still_dangerous", cycleId: "old" }] } }));
+  } });
+  await page.locator("summary:visible").filter({ hasText: "받은 위험" }).first().click();
+  await page.getByText("그 조치는 지난 회차 평가표에 있어요.").waitFor();
+  await page.close();
+}, 90_000);
+
 it("still asks about a second answer while the first is being saved", async () => {
   const page = await browser.newPage();
   const cycles = [scope.cycleId, "next"].map(id => ({ id, cycle_label: id, status: "draft", assessment_type: "initial" }));
