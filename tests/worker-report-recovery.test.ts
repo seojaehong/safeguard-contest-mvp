@@ -336,3 +336,24 @@ it("keeps RQ-P01 for anonymous participation through confirmation and clears it 
   expect(JSON.stringify(mixed)).not.toContain("실명작업자");
   expect(mixed.participation.filter(row => "anonymous" in row && row.anonymous)).toHaveLength(2);
 });
+
+it("offers the tasks of open cycles and of the cycle confirmed last, skipping one that names no task", async () => {
+  const f = fixture();
+  const cycle = (task: string | null, confirmed_at: string | null) => {
+    const id = randomUUID();
+    f.rows.ra_cycles.push({ ...tenant, id, status: confirmed_at ? "confirmed" : "draft", confirmed_at, cycle_label: id });
+    f.rows.ra_assessments.push({ ...tenant, id: randomUUID(), cycle_id: id, task, raw_values: {} });
+  };
+  const labels = async () => {
+    const page = await f.participate("GET", {}, "");
+    return "tasks" in page ? page.tasks.map(t => t.label) : [];
+  };
+  // Listed newest-created first, but the second one was confirmed later.
+  cycle("세척", "2026-12-20T00:00:00Z");
+  cycle("하역", "2026-12-21T00:00:00Z");
+  expect(await labels()).toEqual(["운반", "하역"]);
+  f.rows.ra_cycles[0].status = "confirmed";
+  f.rows.ra_cycles[0].confirmed_at = "2026-12-19T00:00:00Z";
+  cycle(null, "2026-12-22T00:00:00Z");
+  expect(await labels()).toEqual(["하역"]);
+});

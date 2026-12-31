@@ -307,7 +307,7 @@ function LinkedReportForm({ token, onForget }: { token: string; onForget: () => 
       <button type="submit" disabled={busy}>보내기</button>
     </form> : <p>지금은 선택할 작업이 없어요. 회사 담당자에게 알려 주세요.</p>)}
     {site && <section>
-      <p>여럿이 쓰는 기기라면 보낸 내역을 다음 사람이 볼 수 있어요. 지우면 조치 결과도 다시 볼 수 없어요.</p>
+      <p>여럿이 쓰는 기기라면 보낸 내역을 다음 사람이 볼 수 있어요. 지우면 이 링크로 보낸 위험의 조치 결과도 다시 볼 수 없어요.</p>
       <button className={styles.refresh} disabled={busy} onClick={forget}>이 기기에서 내역 지우기</button>
     </section>}
   </main>;

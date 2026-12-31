@@ -1024,5 +1024,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "3번 위험 알리기 — 이 기기에서 내역 지우기, 받은 위험 수를 화면에 들어올 때마다 읽기",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "b6426524e6d1a52d9aa910a8eaca5e3e1016057c62b158ed8eb4a80f7fcf350c",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "3번 위험 알리기 — 접은 채 저장한 뒤 받은 위험 수 다시 읽기, 지우기 안내 문구",
+    "recordedAt": "2026-12-30"
   }
 ]

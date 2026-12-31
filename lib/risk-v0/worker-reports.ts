@@ -98,15 +98,20 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
   async function tasks(link: Link) {
     const scope = scopeOf(link);
     const cycles = await store.listCycles(scope);
-    // Work in every open cycle and in the last confirmed one, newest cycle first. Neither hides the other.
-    const labels = new Set<string>();
-    const lastConfirmed = cycles.find(c => c.status !== "draft");
-    for (const cycle of cycles.filter(c => c.status === "draft" || c === lastConfirmed)) {
-      for (const row of await store.listAssessments(scope, cycle.id)) {
-        const label = row.task?.trim() || row.process?.trim();
-        if (label) labels.add(label);
-      }
+    const named = async (cycle: { id: string }) => (await store.listAssessments(scope, cycle.id))
+      .flatMap(row => row.task?.trim() || row.process?.trim() || []);
+    // Work in every open cycle and in the last confirmed one that names any. Neither hides the other.
+    const found = new Map<string, string[]>();
+    for (const cycle of cycles.filter(c => c.status === "draft")) found.set(cycle.id, await named(cycle));
+    const confirmed = cycles.filter(c => c.status !== "draft")
+      .sort((a, b) => (Date.parse(b.confirmed_at ?? "") || 0) - (Date.parse(a.confirmed_at ?? "") || 0));
+    for (const cycle of confirmed) {
+      const names = await named(cycle);
+      if (!names.length) continue;
+      found.set(cycle.id, names);
+      break;
     }
+    const labels = new Set(cycles.flatMap(c => found.get(c.id) ?? []));
     return [...labels].map(label => ({ key: hash(link.id + ":" + label), label }));
   }
 

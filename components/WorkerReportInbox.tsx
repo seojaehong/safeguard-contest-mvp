@@ -36,6 +36,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh 
   const [open, setOpen] = useState(false);
   const [version, setVersion] = useState(0);
   const saves = useRef(0);
+  const folded = useRef(true);
 
   useEffect(() => {
     if (!visible) return;
@@ -112,13 +113,18 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh 
     void run(async () => {
       const { report } = await call<{ report: Report }>("POST", "worker-reports/" + row.id, { ...scope, cycleId, ...fields });
       saves.current++;
+      // Folded meanwhile: the count was read before this save.
+      if (folded.current) setVersion(v => v + 1);
       setReports(items => items?.map(r => r.id === row.id ? report : r));
       await refresh();
     });
   }
 
   const count = reports?.filter(r => r.status === "received" || r.status === "still_dangerous").length ?? waiting;
-  return <details className={styles.finishConfirm} onToggle={e => setOpen(e.currentTarget.open)}>
+  return <details className={styles.finishConfirm} onToggle={e => {
+    folded.current = !e.currentTarget.open;
+    setOpen(e.currentTarget.open);
+  }}>
     <summary>받은 위험 {count !== undefined && <span className={styles.finishBadge}>{count}</span>} · 근로자 참여 링크</summary>
     <div className={styles.bar}>
       <button type="button" disabled={busy} onClick={() => run(issue)}>참여 링크 만들기</button>
