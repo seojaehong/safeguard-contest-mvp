@@ -57,6 +57,12 @@ function scopeOf(source: Record<string, unknown>) {
   return { organizationId: str(source.organizationId), siteId: str(source.siteId) };
 }
 
+/** The start screen must not wait on extras. Late means none. */
+function inTime<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([work, new Promise<undefined>(resolve => { timer = setTimeout(resolve, ms, undefined); })]).finally(() => clearTimeout(timer));
+}
+
 export async function handleLedgerApi(service: LedgerService, userId: string, request: LedgerApiRequest, extras: LedgerApiExtras = {}): Promise<LedgerApiResponse> {
   const body = record(request.body);
   const query = Object.fromEntries(request.query.entries());
@@ -101,12 +107,18 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
         return { status: 200, body: { ok: true, ...(await service.deleteWorkspace(userId, scopeOf(body))) } };
       case "GET cycles": {
         const listed = await service.listCycles(userId, scopeOf(query));
+        const deadline = Date.now() + 1_500;
         // 받은 위험 수는 덤이다. 읽지 못해도 평가표는 연다
         const waitingReports = await extras.reports?.waiting(scopeOf(query)).catch((error: unknown) => {
           console.error("waiting report count failed", { message: (error as Error)?.message });
           return undefined;
         });
-        return { status: 200, body: { ok: true, ...listed, ...(waitingReports === undefined ? {} : { waitingReports }) } };
+        const todayTasks = query.today === "1" && listed.cycles.length && (waitingReports !== undefined || !extras.reports)
+          ? await inTime(service.todayTasks(userId, scopeOf(query), listed.cycles, waitingReports), Math.max(0, deadline - Date.now())).catch((error: unknown) => {
+            console.error("today tasks failed", { message: (error as Error)?.message });
+            return undefined;
+          }) : undefined;
+        return { status: 200, body: { ok: true, ...listed, ...(waitingReports === undefined ? {} : { waitingReports }), ...(todayTasks ? { todayTasks } : {}) } };
       }
       case "POST cycles":
         return {

@@ -587,7 +587,8 @@ it("C2 ignores same-tick confirmation clicks", async () => {
   await page.getByLabel(/수립 완료일/).fill("2026-12-21");
   await page.getByLabel("확정한 사람").fill("확인자");
   await button("평가 확정하기").evaluate(el => { (el as HTMLElement).click(); (el as HTMLElement).click(); });
-  await page.getByText("평가를 확정했어요.").waitFor();
+  // The notice and the finish panel can both show this line for a moment.
+  await page.getByText("평가를 확정했어요.").first().waitFor();
   expect(calls).toBe(1);
 }, 30000);
 

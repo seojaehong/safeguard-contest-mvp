@@ -1042,5 +1042,29 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "3번 위험 알리기에 1번(#269)·2번(#270)을 합침",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "4a84389288a453ca8a3f108ef0f461ef90d97a768e83807fc1c9429a1183423c",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "시작 화면에 오늘 할 일 한 가지 카드",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "60b6bbed44df4fc0f3ccf5d70517591e509ccad5e394a3699fe7898fc9dd93fc",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "오늘 할 일 카드 검수 반영",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "dfabee4df32217ff7a72cbe46936b3daa943f015452fd99c3460f708d0302c11",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "오늘 할 일 재검수 반영",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "1c347d2ffc8cd865525b8756bd44af065af25a5d864a179f5095aee5d3fffd88",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "오늘 할 일 마지막 검수 반영",
+    "recordedAt": "2026-12-30"
   }
 ]

@@ -112,6 +112,92 @@ it("does not refresh a previous cycle after a delayed acceptance reply", async (
   await page.close();
 }, 90_000);
 
+it("asks before a task card drops a half-written report answer", async () => {
+  const page = await browser.newPage();
+  const cycles = [scope.cycleId, "next"].map(id => ({ id, cycle_label: id, status: "draft", assessment_type: "initial" }));
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await manager(p);
+    await p.route("**/ledger/cycles**", r => r.fulfill({ json: { cycles, waitingReports: 1,
+      todayTasks: [{ kind: "open_cycle", cycleId: "next", cycleLabel: "next" }] } }));
+  } });
+  await page.locator("summary:visible").filter({ hasText: "받은 위험" }).first().click();
+  await page.getByLabel("조치 내용").fill("교체");
+  await page.getByRole("navigation", { name: "위험성평가 진행 단계" }).getByRole("button").first().click();
+  const asked: string[] = [];
+  page.on("dialog", dialog => { asked.push(dialog.message()); void dialog.dismiss(); });
+  await button(page, "이어서 하기").click();
+  expect(asked).toHaveLength(1);
+  expect(await page.getByLabel("조치 내용").inputValue()).toBe("교체");
+  await page.close();
+}, 90_000);
+
+it.each([false, true])("lists the row that holds the late date and opens it (first-time table: %s)", async firstTime => {
+  const page = await browser.newPage();
+  const cycle = { id: scope.cycleId, cycle_label: "합성 회차", status: "draft", assessment_type: "initial" };
+  const row = { id: "row", firstTime: false, fields: { process: "하역", hazard: "운반대 충돌", controlMeasure: "통로 분리", due: "2026-12-01" }, scale: {}, acceptable: "yes", cells: {} };
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await manager(p);
+    await p.route("**/ledger/cycles**", r => r.fulfill({ json: { cycles: [cycle], waitingReports: 0,
+      todayTasks: [{ kind: "overdue_actions", cycleId: scope.cycleId, cycleLabel: "합성 회차", count: 1 }] } }));
+    await p.route("**/ledger/assessments**", r => r.fulfill({ json: { cycle, assessments: [row], scales: [] } }));
+    await p.route("**/ledger/quality**", r => r.fulfill({ json: { policy: "reason", summary: { required: 0, warning: 1 }, findings: [
+      { ruleId: "RQ-R08", level: "warning", message: "기한 경과", basis: [], field: "due", target: { kind: "row", assessmentId: "row", anchorRow: null, hazardId: null } }] } }));
+  } });
+  await page.getByRole("navigation", { name: "위험성평가 진행 단계" }).getByRole("button").first().click();
+  row.firstTime = firstTime;
+  await button(page, "조치 확인하기").click();
+  const listed = page.getByTestId("late-rows");
+  await listed.getByText("운반대 충돌").waitFor();
+  await listed.getByRole("button", { name: "이 줄 고치기" }).click();
+  const editor = page.locator(firstTime ? "[id^='first-risk-']" : "#risk-edit-row").first();
+  await expect.poll(() => editor.evaluate(el => el.contains(document.activeElement))).toBe(true);
+  await page.close();
+}, 90_000);
+
+it("names the cycle that holds a returned report's action", async () => {
+  const page = await browser.newPage();
+  const cycles = [scope.cycleId, "old"].map(id => ({ id, cycle_label: id === "old" ? "지난 회차" : "이번 회차", status: "draft", assessment_type: "initial" }));
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await manager(p);
+    await p.route("**/ledger/cycles**", r => r.fulfill({ json: { cycles, waitingReports: 1 } }));
+    await p.route("**/ledger/worker-reports**", r => r.fulfill({ json: { reports: [{ ...report, status: "still_dangerous", cycleId: "old" }] } }));
+  } });
+  await page.locator("summary:visible").filter({ hasText: "받은 위험" }).first().click();
+  await page.getByText("그 조치는 지난 회차 평가표에 있어요.").waitFor();
+  await page.close();
+}, 90_000);
+
+it("still asks about a second answer while the first is being saved", async () => {
+  const page = await browser.newPage();
+  const cycles = [scope.cycleId, "next"].map(id => ({ id, cycle_label: id, status: "draft", assessment_type: "initial" }));
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await manager(p);
+    await p.route("**/ledger/cycles**", r => r.fulfill({ json: { cycles, waitingReports: 2 } }));
+    await p.route("**/ledger/worker-reports?**", r => r.fulfill({ json: { reports: [report, { ...report, id: "second", description: "난간 흔들림" }] } }));
+    await p.route("**/ledger/worker-reports/r", async r => {
+      await gate;
+      await r.fulfill({ json: { report: { ...report, status: "accepted" } } });
+    });
+  } });
+  await page.locator("summary:visible").filter({ hasText: "받은 위험" }).first().click();
+  const first = page.locator("article").filter({ hasText: "발판 깨짐" });
+  await page.locator("article").filter({ hasText: "난간 흔들림" }).getByLabel("조치 내용").fill("보강");
+  await first.getByLabel("조치 내용").fill("교체");
+  await first.getByLabel("기한", { exact: true }).fill("2026-12-26");
+  const sent = page.waitForRequest("**/ledger/worker-reports/r");
+  await first.getByRole("button", { name: "평가표에 넣기" }).click();
+  await sent;
+  await page.getByRole("navigation", { name: "위험성평가 진행 단계" }).getByRole("button").first().click();
+  const asked: string[] = [];
+  page.on("dialog", dialog => { asked.push(dialog.message()); void dialog.dismiss(); });
+  await page.getByRole("combobox", { name: "회차", exact: true }).selectOption("next");
+  expect(asked).toHaveLength(1);
+  release();
+  await page.close();
+}, 90_000);
+
 it("shows an anonymous report without a name in the inbox", async () => {
   const page = await browser.newPage();
   await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {

@@ -1231,6 +1231,7 @@
   color: var(--ink);
   justify-content: center;
 }
+.wrap .todayAction { min-height: 52px; padding-inline: 24px; background: var(--sign-blue); color: white; border-color: var(--sign-blue); font-weight: 700; }
 .finish .finishPrimary { background: var(--sign-blue); color: white; border-color: var(--sign-blue); font-weight: 700; }
 .finishHead .finishPrimary { min-height: 52px; padding-inline: 24px; }
 .finishMaterials { width: 100%; border-top: 1px solid var(--rule-soft); padding-top: 8px; }
