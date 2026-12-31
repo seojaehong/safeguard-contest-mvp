@@ -15,7 +15,7 @@ const GUEST_TOKEN = "synthetic-guest-session-token";
 
 type Calls = { embedding: number; vectorRpc: number; auth: number; catalog: number };
 
-function stubNetwork(onAuth?: (signal: AbortSignal | null) => Response | void | Promise<Response>): Calls {
+function stubNetwork(onAuth?: (signal: AbortSignal | null) => Response | void | Promise<Response | void>, vectorRows: object[] = []): Calls {
   const calls: Calls = { embedding: 0, vectorRpc: 0, auth: 0, catalog: 0 };
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
@@ -40,7 +40,7 @@ function stubNetwork(onAuth?: (signal: AbortSignal | null) => Response | void | 
     }
     if (url.pathname.endsWith("/match_safety_reference_embeddings")) {
       calls.vectorRpc++;
-      return Response.json([]);
+      return Response.json(vectorRows);
     }
     calls.catalog++;
     if (url.pathname.endsWith("/search_safety_references_ranked")) return Response.json({ code: "PGRST202" }, { status: 404 });
@@ -98,7 +98,7 @@ afterEach(() => {
 });
 
 describe("안전 지식 검색 — 임베딩 호출은 로그인한 요청만", () => {
-  it("인증 대기 중에도 글자 검색을 마치고 1.5초에 인증만 중단한다", async () => {
+  it("인증이 1.5초 안에 끝나지 않으면 인증만 중단하고 글자 검색으로 답한다", async () => {
     vi.useFakeTimers();
     const signals: (AbortSignal | null)[] = [];
     const auth = Promise.withResolvers<Response>();
@@ -112,10 +112,10 @@ describe("안전 지식 검색 — 임베딩 호출은 로그인한 요청만", 
     try {
       await vi.advanceTimersByTimeAsync(1499);
       expect(calls.auth).toBe(1);
-      expect(calls.catalog).toBeGreaterThan(1); // Ranked RPC and its REST fallback.
       expect(responses).toHaveLength(0);
       await vi.advanceTimersByTimeAsync(1);
       expect(signals.map(signal => signal?.aborted)).toEqual([true]);
+      await vi.advanceTimersByTimeAsync(100);
       expect(responses[0]?.status).toBe(200);
       expect(await responses[0].json()).toMatchObject({
         items: [{ id: "keyword-result", retrieval_source: "rest" }],
@@ -208,7 +208,7 @@ describe("안전 지식 검색 — 임베딩 호출은 로그인한 요청만", 
     const response = await search("합성 질의 비로그인 외벽 도장");
     const body = await response.json() as Body;
 
-    expect(response.status).not.toBe(401);
+    expect(response.status).toBe(200);
     expect(calls.catalog).toBeGreaterThan(0);
     expect(calls).toMatchObject({ embedding: 0, vectorRpc: 0, auth: 0 });
     expect(body.vectorSearch).toMatchObject({ enabled: false, attempted: false, reason: "disabled" });
@@ -219,12 +219,55 @@ describe("안전 지식 검색 — 임베딩 호출은 로그인한 요청만", 
     const wrong = await search("합성 질의 틀린 토큰", "synthetic-wrong-token");
     const guest = await search("합성 질의 익명 세션", GUEST_TOKEN);
 
-    expect([wrong.status, guest.status]).not.toContain(401);
+    expect([wrong.status, guest.status]).toEqual([200, 200]);
     expect(calls).toMatchObject({ embedding: 0, vectorRpc: 0, auth: 2 });
   });
 
-  it("같은 질의가 겹쳐도 비로그인 요청이 회원 요청의 벡터 검색에 묻어가지 않는다", async () => {
+  it.each([{}, { user: null }])("인증 서버가 회원 번호 없이 200 %o 을 주면 회원으로 보지 않는다", async body => {
+    const calls = stubNetwork(() => Response.json(body));
+    expect((await search("합성 빈 회원 " + JSON.stringify(body), MEMBER_TOKEN)).status).toBe(200);
+    expect(calls).toMatchObject({ auth: 1, embedding: 0, vectorRpc: 0 });
+  });
+
+  it("같은 질의에 틀린 토큰이 여럿 겹쳐도 비로그인 검색이 막히지 않는다", async () => {
     const calls = stubNetwork();
+    const responses = await Promise.all([..."abcdef"].map(id => search("합성 토큰 겹침", "wrong-" + id)).concat(search("합성 토큰 겹침")));
+    expect(responses.map(r => r.status)).toEqual(Array(7).fill(200));
+    expect(calls).toMatchObject({ auth: 6, embedding: 0 });
+  });
+
+  it("겹친 요청도 회원 확인을 각자 거친다", async () => {
+    let checks = 0;
+    const calls = stubNetwork(() => ++checks === 1 ? undefined : Response.json({ msg: "expired" }, { status: 401 }));
+    const bodies = await Promise.all([1, 2].map(async () => await (await search("합성 만료 겹침", MEMBER_TOKEN)).json() as Body));
+    expect(bodies.map(b => b.vectorSearch.attempted).sort()).toEqual([false, true]);
+    expect(calls).toMatchObject({ auth: 2, embedding: 1 });
+  });
+
+  it("글자 검색이 예외로 끝난 뒤에 임베딩을 시작하지 않는다", async () => {
+    const calls = stubNetwork();
+    const network = globalThis.fetch;
+    let failed = false;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input instanceof Request ? input.url : input).includes("search_safety_references_ranked")) {
+        failed = true;
+        return new Response("{", { headers: { "content-type": "application/json" } });
+      }
+      return network(input, init);
+    });
+    await search("합성 깨진 응답", MEMBER_TOKEN).catch(() => undefined);
+    expect(failed).toBe(true);
+    const embedded = calls.embedding;
+    await new Promise(resolve => setTimeout(resolve, 100));
+    expect(calls.embedding).toBe(embedded);
+  });
+
+  it("같은 질의가 겹쳐도 비로그인 요청이 회원 요청의 벡터 검색에 묻어가지 않는다", async () => {
+    const calls = stubNetwork(undefined, [{
+        id: "vector-only", source_id: "fixture", item_type: "sif-case", review_status: "published",
+        title: "합성 지연", summary: "합성 지연", category: null, subcategory: null,
+        keywords: ["합성", "지연"], risk_tags: [], primary_documents: [], controls: [], source_url: null,
+      }]);
     const [member, anonymous, guest] = await Promise.all([
       search("합성 질의 겹침 외벽 도장", MEMBER_TOKEN),
       search("합성 질의 겹침 외벽 도장"),
@@ -232,9 +275,9 @@ describe("안전 지식 검색 — 임베딩 호출은 로그인한 요청만", 
     ]);
 
     expect(calls.embedding).toBe(1);
-    expect((await member.json() as Body).vectorSearch.attempted).toBe(true);
-    expect((await anonymous.json() as Body).vectorSearch.attempted).toBe(false);
-    expect((await guest.json() as Body).vectorSearch.attempted).toBe(false);
+    const bodies = await Promise.all([member, anonymous, guest].map(async r => await r.json() as Body & { items: { id: string }[] }));
+    expect(bodies.map(b => b.vectorSearch.attempted)).toEqual([true, false, false]);
+    expect(bodies.map(b => b.items.some(item => item.id === "vector-only"))).toEqual([true, false, false]);
   });
 
   it("벡터 검색이 꺼진 구성에서는 로그인 확인도 하지 않는다", async () => {

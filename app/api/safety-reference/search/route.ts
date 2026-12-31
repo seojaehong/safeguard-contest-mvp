@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import {
   buildPublicSafetyReferenceItem,
@@ -62,15 +61,9 @@ function waitForSearch<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> 
 
 async function searchCoalesced(
   input: Parameters<typeof searchSafetyReferences>[0],
-  request: NextRequest,
+  signal: AbortSignal,
 ) {
-  const { headers, signal } = request;
-  const authorization = headers.get("authorization");
-  // Until verification finishes, only identical credentials may share a vector decision.
-  const authScope = authorization && supportsRankedReferenceSearch(input) && resolveSafetyReferenceVectorSearchState().enabled
-    ? createHash("sha256").update(authorization).digest("hex")
-    : null;
-  const key = JSON.stringify([input, authScope]);
+  const key = JSON.stringify(input);
   let entry = inFlightSearches.get(key);
   if (!entry) {
     const controller = new AbortController();
@@ -78,11 +71,7 @@ async function searchCoalesced(
     const promise = (async () => {
       const lease = await acquirePublicSearchWorkLease("safety-reference");
       try {
-        return await searchSafetyReferences({
-          ...input,
-          signal: controller.signal,
-          allowVectorSearch: authScope ? () => mayUseVectorSearch(headers, controller.signal) : false,
-        });
+        return await searchSafetyReferences({ ...input, signal: controller.signal });
       } finally {
         await lease.release();
       }
@@ -110,8 +99,10 @@ async function searchCoalesced(
 /**
  * 임베딩은 유료 외부 호출이다. 이 경로는 로그인 없이 열려 있으므로 벡터 검색이 켜져 있어도
  * 로그인한 회원 요청에만 쓴다. 비로그인·익명 세션·틀린 토큰은 막지 않고 text/ranked 검색으로 답한다.
+ * 요청마다 검색 전에 확인을 끝낸다. 겹친 요청은 토큰이 아니라 이 판정이 같을 때만 검색을 함께 쓴다.
  */
 async function mayUseVectorSearch(headers: Headers, signal: AbortSignal): Promise<boolean> {
+  if (!headers.get("authorization") || !resolveSafetyReferenceVectorSearchState().enabled) return false;
   signal.throwIfAborted();
   const deadline = new AbortController();
   const authSignal = AbortSignal.any([signal, deadline.signal]);
@@ -181,14 +172,10 @@ export async function GET(request: NextRequest) {
   request.signal.throwIfAborted();
 
   try {
-    const result = await searchCoalesced({
-      query,
-      limit,
-      itemType,
-      sourceId,
-      riskTag,
-      evidenceRole
-    }, request);
+    const input: Parameters<typeof searchSafetyReferences>[0] = { query, limit, itemType, sourceId, riskTag, evidenceRole };
+    const allowVectorSearch = supportsRankedReferenceSearch(input)
+      && await mayUseVectorSearch(request.headers, request.signal);
+    const result = await searchCoalesced({ ...input, allowVectorSearch }, request.signal);
     const publicResult = {
       ...result,
       items: result.items.map(buildPublicSafetyReferenceItem),

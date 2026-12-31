@@ -118,6 +118,32 @@ describe("같은 내용 다시 내려받기 — 저장소 객체", () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it("지우기가 끝나지 않아도 2초 뒤에는 내려받고, 저장소 오류 글은 로그에 남기지 않는다", async () => {
+    const ctx = setup();
+    const cycleId = await newCycle(ctx, "2026 정기");
+    await uploadAndBind(ctx, cycleId, original());
+    const first = await exportSame(ctx, cycleId);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const remove = vi.spyOn(ctx.mem.store, "remove").mockReturnValueOnce(new Promise(() => undefined));
+    const started = Date.now();
+    expect((await exportSame(ctx, cycleId)).artifact.id).toBe(first.artifact.id);
+    expect(Date.now() - started).toBeLessThan(10_000);
+    remove.mockRejectedValueOnce(new Error("failure synthetic-secret"));
+    await exportSame(ctx, cycleId);
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("synthetic-secret");
+  });
+
+  it("같은 내용을 동시에 두 번 받아도 기록된 파일 하나만 남고 둘 다 받는다", async () => {
+    const ctx = setup();
+    const cycleId = await newCycle(ctx, "2026 정기");
+    await uploadAndBind(ctx, cycleId, original());
+    const [a, b] = await Promise.all([exportSame(ctx, cycleId), exportSame(ctx, cycleId)]);
+    expect(b.artifact.id).toBe(a.artifact.id);
+    expect(storedArtifacts(ctx)).toEqual(recordedArtifacts(ctx));
+    expect(ctx.mem.get(b.download.url)).toEqual(ctx.mem.get(a.download.url));
+  });
+
   it("내용이 달라지면 새 파일을 그대로 둔다", async () => {
     const ctx = setup();
     const cycleId = await newCycle(ctx, "2026 정기");

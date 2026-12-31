@@ -3605,11 +3605,12 @@ export type SafetyReferenceSearchOptions = {
   /** taskIds 와 함께 쓸 작업 프로필 키워드 — DB keywords 배열 겹침(ov). taskIds 가 없으면 무시한다. */
   keywords?: readonly string[];
   evidenceRole?: "direct" | "supporting";
-  /** Evaluate the optional member check only when an embedding would be requested. */
-  allowVectorSearch?: boolean | (() => Promise<boolean>);
+  /** false = 유료 임베딩을 부르지 않는다. 생략하면 구성에 따른다. */
+  allowVectorSearch?: boolean;
   signal?: AbortSignal;
 };
 
+/** 필터가 없는 질의만 ranked·벡터 검색을 쓴다. */
 export function supportsRankedReferenceSearch(options: SafetyReferenceSearchOptions): boolean {
   return Boolean(options.query.trim() && !options.sourceId && !options.riskTag && !sanitizeTaskIds(options.taskIds).length);
 }
@@ -3649,6 +3650,7 @@ export async function searchSafetyReferences(options: SafetyReferenceSearchOptio
   const limit = Math.min(Math.max(options.limit || 12, 1), 50);
   const fetchLimit = options.evidenceRole ? Math.min(limit * SAFETY_REFERENCE_ROLE_OVERSAMPLE, 50) : limit;
   const vectorRuntime = resolveSafetyReferenceVectorSearchState();
+  let vectorSearch = vectorRuntime.status;
   if (!config) {
     return {
       ok: false,
@@ -3657,65 +3659,70 @@ export async function searchSafetyReferences(options: SafetyReferenceSearchOptio
       count: 0,
       items: [],
       retrievalMode: "unconfigured",
-      vectorSearch: vectorRuntime.status,
+      vectorSearch,
       message: "Supabase service role key가 없어 안전 지식 DB 검색을 실행하지 않았습니다."
     };
   }
 
   config.acquireDbSlot = options.acquireDbSlot;
 
-  const rankedEligible = supportsRankedReferenceSearch(options);
-  const searchKeywords = async () => {
-    if (rankedEligible) {
-      const rankedKey = JSON.stringify([config.url, query, fetchLimit, options.itemType]);
-      const ranked = await rankedLookups.get(config.serviceRoleKey, rankedKey, options.signal, (sharedSignal) =>
-        fetchRankedReferences(config, query, fetchLimit, options.itemType, sharedSignal));
-      if (ranked?.ok && ranked.items.length) {
-        const published = await enrichProvenanceColumns(config, ranked.items, options.signal);
-        return {
-          ok: true,
-          mode: "ranked-rpc" as const,
-          items: published.filter(isPublishedSafetyReference)
-            .map((item) => withRetrievalSource(item, "ranked", item.vector_similarity))
+  // Track E-3: try the ranked RPC first when no specialised filters block it.
+  // RPC handles only `query` + `itemType`. For sourceId/riskTag/taskIds we still use the
+  // legacy REST path. evidenceRole is post-filtered on returned items.
+  // 벡터 결과는 키워드(ranked, 없으면 REST ilike) 결과를 대체하지 않고 남는 칸을 보충한다(mergeKeywordAndVectorSafetyReferences).
+  let vectorItems: SafetyReferenceItem[] = [];
+  let rankedKeywordItems: SafetyReferenceItem[] | null = null;
+  if (supportsRankedReferenceSearch(options)) {
+    const memberOnly = vectorRuntime.enabled && options.allowVectorSearch === false;
+    const vector = vectorRuntime.enabled && !memberOnly
+      ? await fetchVectorReferences(config, query, fetchLimit, options.itemType, vectorRuntime, options.signal, options.evidenceRole)
+      : {
+          status: memberOnly
+            ? { ...vectorRuntime.status, enabled: false, reason: "disabled" as const, message: SAFETY_REFERENCE_VECTOR_MEMBER_ONLY_MESSAGE }
+            : vectorRuntime.status,
+          items: []
         };
-      }
+    vectorSearch = vector.status;
+    const rankedKey = JSON.stringify([config.url, query, fetchLimit, options.itemType]);
+    const ranked = await rankedLookups.get(config.serviceRoleKey, rankedKey, options.signal, (sharedSignal) =>
+      fetchRankedReferences(config, query, fetchLimit, options.itemType, sharedSignal));
+    const rankedItems = ranked && ranked.ok ? ranked.items : [];
+    // RPC(010 match_safety_reference_embeddings)는 review_status 를 거르지도 돌려주지도 않는다.
+    // id 로 011 칸을 보강한 뒤 published 만 남긴다(TS 후처리 — RPC 교체 마이그레이션은 만들지 않는다).
+    const [publishedVector, publishedRanked] = await Promise.all([
+      enrichProvenanceColumns(config, vector.items, options.signal),
+      enrichProvenanceColumns(config, rankedItems, options.signal)
+    ]);
+    vectorItems = publishedVector.filter(isPublishedSafetyReference);
+    if (rankedItems.length) {
+      rankedKeywordItems = publishedRanked
+        .filter(isPublishedSafetyReference)
+        .map((item) => withRetrievalSource(item, "ranked", item.vector_similarity));
     }
+  }
+
+  let keywordItems: SafetyReferenceItem[];
+  let keywordMode: SafetyReferenceRetrievalMode;
+  if (rankedKeywordItems) {
+    keywordItems = rankedKeywordItems;
+    keywordMode = "ranked-rpc";
+  } else {
     const rest = await fetchRestKeywordReferences(config, options, query, limit, fetchLimit);
-    return { ok: rest.ok, mode: "rest-ilike" as const, items: rest.ok ? rest.items : [] };
-  };
-  const searchVector = async (): Promise<VectorFetchResult> => {
-    if (!rankedEligible || !vectorRuntime.enabled) return { status: vectorRuntime.status, items: [] };
-    const allowed = typeof options.allowVectorSearch === "function"
-      ? await options.allowVectorSearch()
-      : options.allowVectorSearch;
-    options.signal?.throwIfAborted();
-    if (allowed === false) {
+    if (!rest.ok && !vectorItems.length) {
       return {
-        status: { ...vectorRuntime.status, enabled: false, reason: "disabled", message: SAFETY_REFERENCE_VECTOR_MEMBER_ONLY_MESSAGE },
-        items: []
+        ok: false,
+        configured: true,
+        errorCode: SAFETY_REFERENCE_SEARCH_FAILURE_CODE,
+        query,
+        count: 0,
+        items: [],
+        retrievalMode: "rest-ilike",
+        vectorSearch,
+        message: SAFETY_REFERENCE_SEARCH_FAILURE_MESSAGE
       };
     }
-    const vector = await fetchVectorReferences(config, query, fetchLimit, options.itemType, vectorRuntime, options.signal, options.evidenceRole);
-    // The vector RPC omits review_status. Verify publication before merging either result set.
-    const published = await enrichProvenanceColumns(config, vector.items, options.signal);
-    return { status: vector.status, items: published.filter(isPublishedSafetyReference) };
-  };
-
-  // Start the full keyword path, including its REST fallback, independently of membership.
-  const [keywords, { status: vectorSearch, items: vectorItems }] = await Promise.all([searchKeywords(), searchVector()]);
-  const { items: keywordItems, mode: keywordMode } = keywords;
-  if (!keywords.ok && !vectorItems.length) {
-    return {
-      ok: false,
-      configured: true,
-      errorCode: SAFETY_REFERENCE_SEARCH_FAILURE_CODE,
-      query,
-      count: 0,
-      items: [],
-      retrievalMode: "rest-ilike",
-      vectorSearch,
-      message: SAFETY_REFERENCE_SEARCH_FAILURE_MESSAGE
-    };
+    keywordItems = rest.ok ? rest.items : [];
+    keywordMode = "rest-ilike";
   }
 
   const items = mergeKeywordAndVectorSafetyReferences({
