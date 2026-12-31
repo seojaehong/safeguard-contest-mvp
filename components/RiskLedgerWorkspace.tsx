@@ -1741,7 +1741,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
           : (entryChoice === "upload" || activeStep !== "start" || hasRows) && <RiskWorkflowMenu current={activeStep} steps={steps} onStep={setActiveStep} busy={Boolean(busy)} />}
         <div>
           <div id="risk-step-start" hidden={activeStep !== "start"}>
-            {!pickingFirstTime && entryChoice === null && !cycleId && tasks?.[0] && <TodayTasks tasks={tasks} busy={Boolean(busy)}
+            {!pickingFirstTime && entryChoice === null && activeStep === "start" && tasks?.[0] && <TodayTasks tasks={tasks} busy={Boolean(busy)}
               onOpen={task => leaveWork(() => void openTask(task))} />}
             {pickingFirstTime ? firstTimeFlow : <section className={styles.block} data-testid="risk-start">
               <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
