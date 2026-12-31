@@ -385,14 +385,72 @@ it("signs the selected organization's annex before retrying link issuance", asyn
         : r.fulfill({ status: 409, json: { code: "processing_agreement_required" } });
     });
   } });
-  await page.locator("summary:visible").filter({ hasText: "받은 위험" }).first().click();
   await button(page, "참여 링크 만들기").click();
+  expect(await button(page, "동의하고 계속").isDisabled()).toBe(true);
+  expect(await button(page, "참여 링크 만들기").isDisabled(), "one link per agreement").toBe(true);
   await page.getByRole("radio", { name: "대표자입니다" }).check();
   await page.getByRole("checkbox", { name: /개인정보 처리위탁/ }).check();
   await button(page, "동의하고 계속").click();
   await page.getByLabel("지금 복사할 참여 링크").waitFor();
   expect(await page.getByLabel("지금 복사할 참여 링크").inputValue()).toMatch(/^https?:\/\/[^/]+\/participate#fixture$/u);
   expect(writes).toMatchObject([{ organizationId: scope.organizationId, signerRole: "대표자" }]);
+  await page.close();
+}, 90_000);
+
+it("copies only the link on screen, and a late list does not undo a link change", async () => {
+  const page = await browser.newPage();
+  await page.addInitScript(() => {
+    const w = window as unknown as { settle?: (ok: boolean) => void };
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+      writeText: () => new Promise<void>((done, fail) => { w.settle = ok => ok ? done() : fail(new Error("denied")); })
+    } });
+  });
+  let links: { id: string; expires_at: string }[] = [], made = 0, reads = 0;
+  let release!: () => void;
+  const gate = new Promise<void>(done => { release = done; });
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await manager(p);
+    await p.route("**/ledger/report-links**", async r => {
+      if (r.request().method() === "DELETE") {
+        links = links.filter(link => !r.request().url().includes(link.id));
+        return r.fulfill({ json: {} });
+      }
+      if (r.request().method() === "POST") {
+        const id = "link" + ++made;
+        links = [{ id, expires_at: "2027-01-01T00:00:00Z" }, ...links];
+        return r.fulfill({ json: { id, token: "token" + made, expiresAt: "2027-01-01T00:00:00Z" } });
+      }
+      const listed = [...links];
+      if (!reads++) await gate;
+      return r.fulfill({ json: { links: listed } });
+    });
+  } });
+  const settle = (ok: boolean) => page.evaluate(yes => (window as unknown as { settle: (ok: boolean) => void }).settle(yes), ok);
+  const address = page.getByLabel("지금 복사할 참여 링크");
+  await page.locator("summary:visible").filter({ hasText: "받은 위험" }).first().click();
+  await expect.poll(() => reads).toBe(1);
+  await button(page, "참여 링크 만들기").click();
+  await address.waitFor();
+  release();
+  await expect.poll(() => reads).toBe(2);
+  await button(page, "링크 폐기").waitFor();
+
+  await button(page, "링크 복사").click();
+  await button(page, "참여 링크 만들기").click();
+  await expect.poll(() => address.inputValue()).toMatch(/token2$/u);
+  await settle(true);
+  await page.waitForTimeout(200);
+  expect(await page.getByText(/^복사했어요/u).count(), "the first link was copied, not this one").toBe(0);
+
+  await button(page, "링크 복사").click();
+  await settle(true);
+  await page.getByText(/^복사했어요/u).waitFor();
+  await button(page, "링크 복사").click();
+  await settle(false);
+  await page.getByText(/^자동으로 복사하지 못했어요/u).waitFor();
+  expect(await address.evaluate((e: HTMLInputElement) => document.activeElement === e && e.selectionEnd! - e.selectionStart! === e.value.length)).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await page.close();
 }, 90_000);
 

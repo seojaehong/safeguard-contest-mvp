@@ -157,10 +157,11 @@ it("G2-1 관리자 · 참여 링크 발급, 받은 위험 한 건과 실명, 대
         return route.fulfill({ json: { report: report() } });
       });
     } });
-    const panel = disclosure(page, /근로자 참여|받은 위험/).first();
-    const issue = button(page, /참여.*링크.*(?:만들|발급)|링크.*(?:만들|발급)/);
-    if (!await issue.isVisible() && await panel.isVisible()) await panel.click();
+    const inbox = page.locator("details > summary:visible").filter({ hasText: /받은 위험\s*\d*\s*·\s*근로자 참여 링크/u });
+    const issue = button(page, "참여 링크 만들기");
+    expect(await inbox.evaluate(el => el.closest("details")?.open)).toBe(false);
     expect(await issue.count(), "관리자 원장의 참여 링크 발급 버튼").toBeGreaterThan(0);
+    expect(await issue.isVisible(), "받은 위험함을 펼치기 전 참여 링크 발급 버튼").toBe(true);
     await issue.click();
     await expect.poll(() => issued).toBe(true);
     await expect.poll(() => page.evaluate(() => [
@@ -168,10 +169,9 @@ it("G2-1 관리자 · 참여 링크 발급, 받은 위험 한 건과 실명, 대
       ...Array.from(document.querySelectorAll("input, textarea"), el => (el as HTMLInputElement | HTMLTextAreaElement).value),
       ...Array.from(document.links, el => el.href),
     ].join("\n"))).toContain(address);
-    await expect.poll(() => text(page)).toMatch(/받은 위험\s*[\[(]?\s*1/u);
-    const inbox = disclosure(page, /받은 위험/).first();
-    if (!await page.getByText(workerName, { exact: false }).first().isVisible() && await inbox.isVisible()) await inbox.click();
-    for (const value of [workerName, description, task.label]) expect(await text(page)).toContain(value);
+    await inbox.click();
+    await expect.poll(() => inbox.innerText()).toMatch(/받은 위험\s*1\s*·\s*근로자 참여 링크/u);
+    for (const value of [workerName, description, task.label]) await expect.poll(() => text(page)).toContain(value);
     await page.getByRole("textbox", { name: /조치 내용|개선대책|할 일/ }).fill(measure);
     await page.getByLabel(/기한|언제까지/).filter({ visible: true }).fill(dueOn);
     await button(page, /평가표에 넣기/).click();

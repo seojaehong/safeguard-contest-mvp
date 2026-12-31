@@ -1567,6 +1567,15 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     downloadReady: download !== null,
   });
 
+  const reportInbox = cycle && <WorkerReportInbox key={cycleId} scope={scope} cycleId={cycleId} confirmed={confirmed} visible={activeStep === "finish"}
+    onDirty={markForm("worker-report")} cycles={cycles}
+    refresh={async () => {
+      leftStart.current = true;
+      setTaskVersion(v => v + 1);
+      if (cycleId !== currentCycle.current) return;
+      await refreshAssessments(cycleId);
+      if (cycleId === currentCycle.current) await refreshLifecycle(cycleId);
+    }} />;
   // 단계를 옮기면 이 양식들은 사라진다
   const finishBlock = !firstTimeCycle || confirmed ? "" : bulkDirty === "failed" ? "저장하지 못한 줄이 있어요. 다시 넣거나 「이 줄은 그대로 두기」를 눌러 주세요." : bulkDirty ? "한꺼번에 바꾸던 내용이 남아 있어요. 저장하거나 「한꺼번에 바꾸기」를 눌러 닫아 주세요."
     : dirtyForms.includes("risk") ? "적다 만 위험이 있어요. 「더하기」를 누르거나 지워 주세요."
@@ -2280,15 +2289,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                 {lastExcel && <p>마지막으로 받은 파일 · {lastExcel} (한국 시각)</p>}
                 {confirmed && confirmedMaterials}
               </>}
-              {cycle && <WorkerReportInbox key={cycleId} scope={scope} cycleId={cycleId} confirmed={confirmed} visible={activeStep === "finish"}
-                onDirty={markForm("worker-report")} cycles={cycles}
-                refresh={async () => {
-                  leftStart.current = true;
-                  setTaskVersion(v => v + 1);
-                  if (cycleId !== currentCycle.current) return;
-                  await refreshAssessments(cycleId);
-                  if (cycleId === currentCycle.current) await refreshLifecycle(cycleId);
-                }} />}
+              {firstTimeCycle && reportInbox}
               <Fold when={firstTimeCycle} title="참여·공유·교육 기록과 보존 항목">
               <section className={styles.finishProgress} aria-label="기록 진행">
                 {anonymousReports > 0 && <p className={styles.muted}>익명 제보 {anonymousReports}건(참여자 확인 불가)</p>}
@@ -2298,6 +2299,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                 <p className={styles.muted}>평가 결과는 실시 시기·담당자, 참여 노동자·노동자대표, 유해·위험 요인, 위험성 수준 결정 결과, 개선대책 수립 내용·이행 결과를 남기고, 개선대책 수립을 마친 다음 날부터 3년 보존해요.</p>
                 {retention.length > 0 && <p aria-label="보존 항목 입력 확인">보존 항목 입력 확인 · {retention.filter(item => item.recorded).length}/5 — {retention.map(({ label, recorded }) => `${label} ${recorded ? "입력됨" : "확인 필요"}`).join(" · ")}. 입력된 칸만 봐요. 참여한 사람을 확인할 명단·서명부는 따로 보관해 주세요.</p>}
               </section>
+              {!firstTimeCycle && reportInbox}
               <div className={styles.finishGrid}>
                 <section className={styles.finishPaper}>
                   <h3>평가표 첫 장</h3>

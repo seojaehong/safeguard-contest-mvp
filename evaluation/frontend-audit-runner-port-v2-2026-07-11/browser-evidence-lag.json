@@ -1072,5 +1072,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "받기 화면 참여 링크와 동의 카드 모양 정리",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "9d54060a8049e5effd5fe87fb7a13aef35ab9d14bfce3d514620b2d7b227e713",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "참여 링크 검수 지적 반영",
+    "recordedAt": "2026-12-30"
   }
 ]

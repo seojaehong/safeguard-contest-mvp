@@ -7115,7 +7115,8 @@ ul {
   font-weight: 700;
 }
 
-.processing-agreement button.button.full-button:disabled {
+/* 문서 화면의 :hover 규칙보다 앞서야 누를 수 없는 단추가 파랗게 보이지 않는다 */
+.processing-agreement button.button.full-button[type="button"]:disabled {
   background: var(--desk-2);
   border-color: var(--desk-2);
   color: var(--ink-2);

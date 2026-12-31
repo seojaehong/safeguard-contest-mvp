@@ -39,6 +39,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
   const [open, setOpen] = useState(false);
   const [version, setVersion] = useState(0);
   const saves = useRef(0);
+  const linkChanges = useRef(0);
   const folded = useRef(true);
   const box = useRef<HTMLDetailsElement>(null);
   const sending = useRef<HTMLFormElement>(null);
@@ -75,9 +76,12 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
       // A list requested before a save here would undo it. Ask again.
       if (seen !== saves.current) return load();
       setReports(list.reports);
+      const seenLinks = linkChanges.current;
       const available = await call<{ links: Link[] }>("GET", "report-links", undefined, scope);
       if (!Array.isArray(available?.links)) throw new Error("참여 링크를 불러오지 못했어요.");
-      if (active) setLinks(available.links);
+      if (!active) return;
+      if (seenLinks !== linkChanges.current) return load();
+      setLinks(available.links);
     }
     setError("");
     void load().catch(err => { if (active) setError(err.message); });
@@ -109,6 +113,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
 
   async function issue() {
     const link = await call<{ id: string; token: string; expiresAt: string }>("POST", "report-links", scope);
+    linkChanges.current++;
     setCopied("");
     setIssued({ id: link.id, url: window.location.origin + "/participate#" + link.token });
     setLinks(items => [{ id: link.id, expires_at: link.expiresAt }, ...items.filter(item => item.id !== link.id)]);
@@ -116,18 +121,28 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
 
   async function copy() {
     if (!issued) return;
+    // Emptied first, so a second copy is announced too.
+    setCopied("");
+    let copied = true;
     try {
       await navigator.clipboard.writeText(issued.url);
-      setCopied("복사했어요. 작업자에게 보내 주세요.");
     } catch (err) {
       console.warn("Could not copy the report link", err);
-      address.current?.select();
+      copied = false;
+    }
+    // Replaced or revoked meanwhile: say nothing about the old link.
+    if (address.current?.value !== issued.url) return;
+    if (copied) setCopied("복사했어요. 작업자에게 보내 주세요.");
+    else {
+      address.current.focus();
+      address.current.select();
       setCopied("자동으로 복사하지 못했어요. 선택된 링크를 직접 복사해 주세요.");
     }
   }
 
   async function revoke(id: string) {
     await call("DELETE", "report-links/" + id, undefined, scope);
+    linkChanges.current++;
     setLinks(items => items.filter(l => l.id !== id));
     if (issued?.id === id) {
       setIssued(undefined);
@@ -158,7 +173,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
   return <section className={styles.finishConfirm + " " + styles.reportInbox}>
     <div className={styles.finishRowHead}>
       <h3>작업자에게 위험을 물어보세요</h3>
-      <button type="button" disabled={busy} onClick={() => run(issue)}>참여 링크 만들기</button>
+      <button type="button" disabled={busy || Boolean(agreementToken)} onClick={() => run(issue)}>참여 링크 만들기</button>
     </div>
     <p>링크를 받은 작업자가 휴대폰으로 위험을 알려요.</p>
     {agreementToken && <ProcessingAgreementCard token={agreementToken} organizationId={scope.organizationId}
@@ -169,7 +184,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
       </label>
       <button type="button" className={styles.finishPrimary} onClick={() => void copy()}>링크 복사</button>
     </div>}
-    <p role="status" hidden={!copied}>{copied}</p>
+    <p role="status">{copied}</p>
     {error && <p role="alert">{error}</p>}
     <details data-today="worker_reports" ref={box} onInput={checkDirty} onToggle={e => {
     folded.current = !e.currentTarget.open;
@@ -182,7 +197,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
         await refresh();
       })}>제보 새로고침</button>
     </div>
-    <p>링크는 90일 동안 쓸 수 있고, 폐기하면 그 링크로 받은 제보도 작업자가 확인할 수 없어요.</p>
+    <p>링크는 90일 동안 쓸 수 있고, 폐기하면 작업자가 그 링크로 제보를 다시 불러올 수 없어요.</p>
     {links.map(link => <div className={styles.bar} key={link.id}>
       <span>{issued?.id === link.id ? "새 링크" : "참여 링크"} · {localTime(link.expires_at)}까지</span>
       <button type="button" disabled={busy} onClick={() => run(() => revoke(link.id))}>링크 폐기</button>

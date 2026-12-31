@@ -1246,9 +1246,10 @@
 .finishConfirm > .bar > button.link { padding-inline: 0; }
 .reportInbox { display: grid; gap: 12px; }
 .reportInbox p { margin: 0; color: var(--ink-2); }
-.reportInbox p[role="alert"] { color: var(--sign-red); }
+.reportInbox p[role="alert"] { color: var(--ink); font-weight: 600; }
+.reportInbox > p:empty { margin-top: -12px; }
 .reportInbox > details { border-top: 1px solid var(--rule-soft); padding-top: 8px; }
-.reportInbox > details > summary { gap: 6px; }
+.reportInbox > details > summary { display: flex; align-items: center; gap: 6px; min-height: 44px; }
 .reportInbox > details[open] > :not(summary) { margin-top: 12px; }
 .reportInbox > :global(.processing-agreement) { margin: 0; }
 .copyRow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
