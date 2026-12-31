@@ -1249,7 +1249,9 @@
   color: var(--ink);
   justify-content: center;
 }
-.wrap .todayAction { min-height: 52px; padding-inline: 24px; background: var(--sign-blue); color: white; border-color: var(--sign-blue); font-weight: 700; }
+.startPromo { margin-block: var(--space-4); }
+.startPromo:first-child { margin-top: 0; }
+.wrap .todayAction { justify-self: start; justify-content: center; min-width: 200px; text-align: center; min-height: 52px; padding-inline: 24px; background: var(--sign-blue); color: white; border-color: var(--sign-blue); font-weight: 700; }
 .finish .finishPrimary { background: var(--sign-blue); color: white; border-color: var(--sign-blue); font-weight: 700; }
 .finishHead .finishPrimary { min-height: 52px; padding-inline: 24px; }
 .finishMaterials { width: 100%; border-top: 1px solid var(--rule-soft); padding-top: 8px; }
@@ -1331,6 +1333,7 @@
 }
 
 @media (max-width: 760px) {
+  .wrap .todayAction { justify-self: stretch; }
   .onePath .rowCard strong { display: block; overflow: visible; overflow-wrap: anywhere; white-space: normal; }
   .onePath .rowCard > span { white-space: normal; overflow-wrap: anywhere; }
   .wrap .sheetChoices, .sheetChoices tbody { display: block; min-width: 0; width: 100%; }

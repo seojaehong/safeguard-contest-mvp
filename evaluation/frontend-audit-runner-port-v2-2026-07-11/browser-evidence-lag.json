@@ -1096,5 +1096,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "동의 흐름을 운영 방식으로 되돌림",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "f552f3c3343fffd9bed7260bcd36b41c7325c950dba270b48091a85ea37dac5f",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "6+1 사전점검 안내 띠",
+    "recordedAt": "2026-12-30"
   }
 ]
