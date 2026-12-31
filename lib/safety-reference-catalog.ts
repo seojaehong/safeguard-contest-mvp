@@ -135,6 +135,9 @@ export const SAFETY_REFERENCE_VECTOR_FAILURE_CODE = "safety_reference_vector_fai
 export const SAFETY_REFERENCE_VECTOR_FAILURE_MESSAGE =
   "벡터 조회를 완료하지 못해 text/ranked 검색으로 대체합니다.";
 
+const SAFETY_REFERENCE_VECTOR_MEMBER_ONLY_MESSAGE =
+  "로그인하지 않은 요청은 vector 검색을 실행하지 않고 text/ranked 검색으로 답합니다.";
+
 const log = createLogger("safety-reference-catalog");
 
 export type SafetyReferenceVectorStatus = {
@@ -3602,8 +3605,15 @@ export type SafetyReferenceSearchOptions = {
   /** taskIds 와 함께 쓸 작업 프로필 키워드 — DB keywords 배열 겹침(ov). taskIds 가 없으면 무시한다. */
   keywords?: readonly string[];
   evidenceRole?: "direct" | "supporting";
+  /** false = 유료 임베딩을 부르지 않는다. 생략하면 구성에 따른다. */
+  allowVectorSearch?: boolean;
   signal?: AbortSignal;
 };
+
+/** 필터가 없는 질의만 ranked·벡터 검색을 쓴다. */
+export function supportsRankedReferenceSearch(options: SafetyReferenceSearchOptions): boolean {
+  return Boolean(options.query.trim() && !options.sourceId && !options.riskTag && !sanitizeTaskIds(options.taskIds).length);
+}
 
 export function deriveSafetyReferenceRetrievalModeFromItems(
   items: readonly SafetyReferenceItem[],
@@ -3662,10 +3672,16 @@ export async function searchSafetyReferences(options: SafetyReferenceSearchOptio
   // 벡터 결과는 키워드(ranked, 없으면 REST ilike) 결과를 대체하지 않고 남는 칸을 보충한다(mergeKeywordAndVectorSafetyReferences).
   let vectorItems: SafetyReferenceItem[] = [];
   let rankedKeywordItems: SafetyReferenceItem[] | null = null;
-  if (query && !options.sourceId && !options.riskTag && !sanitizeTaskIds(options.taskIds).length) {
-    const vector = vectorRuntime.enabled
+  if (supportsRankedReferenceSearch(options)) {
+    const memberOnly = vectorRuntime.enabled && options.allowVectorSearch === false;
+    const vector = vectorRuntime.enabled && !memberOnly
       ? await fetchVectorReferences(config, query, fetchLimit, options.itemType, vectorRuntime, options.signal, options.evidenceRole)
-      : { status: vectorRuntime.status, items: [] };
+      : {
+          status: memberOnly
+            ? { ...vectorRuntime.status, enabled: false, reason: "disabled" as const, message: SAFETY_REFERENCE_VECTOR_MEMBER_ONLY_MESSAGE }
+            : vectorRuntime.status,
+          items: []
+        };
     vectorSearch = vector.status;
     const rankedKey = JSON.stringify([config.url, query, fetchLimit, options.itemType]);
     const ranked = await rankedLookups.get(config.serviceRoleKey, rankedKey, options.signal, (sharedSignal) =>
