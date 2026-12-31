@@ -47,7 +47,7 @@ const FEATURES: Record<string, { title: string; run: (ctx: DriveContext) => Prom
   "example-chips": { title: "첫 화면 예시 칩 → /workspace?scenario=&autogen=1", run: driveExampleChips },
   "workspace-result": { title: "작업공간 결과 머리·브리프·문서 깊게 보기", run: driveWorkspaceResult },
   "export-formats": { title: "편집기 내보내기 4형식(xlsx·hwp·PDF 인쇄·HWPX 베타)", run: driveExportFormats },
-  "leave-tool": { title: "연차 일수 계산 /tools/leave", run: driveLeaveTool }
+  "leave-tool": { title: "연차 도구 일의 무늬 이동 /tools/leave", run: driveLeaveTool }
 };
 
 type DriveContext = {
@@ -334,22 +334,24 @@ async function driveExportFormats(ctx: DriveContext): Promise<void> {
 }
 
 async function driveLeaveTool(ctx: DriveContext): Promise<void> {
-  const { page, base, check, shot, bodyText } = ctx;
-  await page.goto(`${base}/tools/leave`, { waitUntil: "networkidle", timeout: GENERATION_TIMEOUT_MS });
-  await shot("leave-empty");
-  const input = page.getByLabel("이름과 입사일 붙여넣기");
-  check("입력 textarea(aria-label 이름과 입사일 붙여넣기)", await input.count(), 1);
-  await input.fill("작업자A\t2024-03-01\n작업자B\t2026-01-15");
-  await page.getByText(/2명 계산/u).first().waitFor({ state: "visible", timeout: 30_000 });
-  check("「2명 계산」 표시", true);
-  const table = page.locator("table").first();
-  const headers = await table.locator("th").allInnerTexts();
-  check("결과 표 머리(이름·입사일·부여일수·대장·판정·적용 근거)", ["이름", "입사일", "부여일수", "대장", "판정", "적용 근거"].every((head) => headers.includes(head)), true, headers.join("/"));
-  const firstRow = await table.locator("tbody tr").first().locator("td").allInnerTexts();
-  check("첫 행 부여일수 숫자", /^\d+(\.\d+)?$/u.test((firstRow[2] || "").trim()), true, firstRow.join(" | "));
-  await shot("leave-result");
-  const text = await bodyText();
-  check("「노무사」·「자문」 직무 표방 없음(「법률 자문이 아니라」 문장은 허용)", (text.match(/노무사/gu) || []).length, 0);
+  const { page, base, check, shot } = ctx;
+  // 명부가 남은 브라우저는 넘기지 않고 받아 가게 한다. 명부가 없으면 일의 무늬로 간다.
+  await page.goto(`${base}/about`, { waitUntil: "domcontentloaded", timeout: GENERATION_TIMEOUT_MS });
+  await page.evaluate(() => {
+    localStorage.setItem("safeclaw.leave.workspaces.v1", JSON.stringify([{ id: "w1", name: "합성상사", kind: "own", remember: true }]));
+    localStorage.setItem("safeclaw.leave.members.v1:w1", JSON.stringify([{ name: "합성가", hireDate: "2019-03-02" }]));
+  });
+  await page.goto(`${base}/tools/leave/settlement`, { waitUntil: "domcontentloaded", timeout: GENERATION_TIMEOUT_MS });
+  const save = page.getByRole("button", { name: "「합성상사」 1명 엑셀로 받기", exact: true });
+  await save.waitFor({ state: "visible", timeout: 30_000 });
+  const [file] = await Promise.all([page.waitForEvent("download", { timeout: 30_000 }), save.click()]);
+  check("명부 엑셀 내려받기", file.suggestedFilename(), "연차_직원명부_합성상사.xlsx");
+  check("일의 무늬로 가기 주소", await page.getByRole("link", { name: "일의 무늬로 가기", exact: true }).getAttribute("href"), "https://yellowenvelope.kr/tools/leave/settlement");
+  await shot("leave-roster");
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(`${base}/tools/leave`, { waitUntil: "commit", timeout: GENERATION_TIMEOUT_MS });
+  await page.waitForURL("https://yellowenvelope.kr/tools/leave", { waitUntil: "commit", timeout: 30_000 });
+  check("명부가 없으면 일의 무늬로 이동", page.url(), "https://yellowenvelope.kr/tools/leave");
 }
 
 function writeReport(report: Report, outDir: string): void {

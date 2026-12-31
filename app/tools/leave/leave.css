@@ -603,6 +603,10 @@
 .lv-ws__state { flex: 1 1 240px; }
 .lv-ws__note { margin: 9px 0 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
 
+.lv-moved__title { margin: 0; font-size: 17px; font-weight: 700; }
+.lv-moved__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.lv-moved__actions a { display: inline-flex; align-items: center; text-decoration: none; }
+
 @media print { .lv-ws { display: none; } }
 
 /* 차이가 나온 순간에만 뜨는 안내 (2026-09-24) — 이 도구의 유일한 회수 지점 */
