@@ -1024,5 +1024,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "2번 4차 검수 반영 — 다시 읽지 못했을 때 받기 화면의 옛 안내 숨김",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "42488c7b6857358f263e94c79cfa9959178436caebc04560ea5d6efb96061605",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "2번 첫 화면 안내에서 근거 없는 시간 문구 뺌",
+    "recordedAt": "2026-12-30"
   }
 ]

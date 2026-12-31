@@ -7,7 +7,7 @@ import { button, memberBundle } from "./helpers/launch-ux-d-page";
 
 const origin = "http://127.0.0.1";
 const startPath = "/tools/risk-ledger";
-const notice = "5분이면 됩니다 · 저장은 로그인 뒤 · 올린 엑셀 원본은 바뀌지 않아요";
+const notice = "저장은 로그인 뒤 · 올린 엑셀 원본은 바뀌지 않아요";
 let browser: Browser;
 let assets: Awaited<ReturnType<typeof memberBundle>>;
 let home: string;
@@ -55,6 +55,7 @@ it.each([1280, 390])("U2 %ipx 첫 시작 버튼 바로 아래 작은 안내가 �
   page.setDefaultTimeout(5000);
   try {
     await openHome(page);
+    expect(await page.locator("body").innerText()).not.toMatch(/5\s*분/u);
     const main = page.getByRole("main");
     const start = main.getByRole("link", { name: "위험성평가표 시작하기", exact: true }).first();
     expect(await start.getAttribute("href")).toBe(startPath);
