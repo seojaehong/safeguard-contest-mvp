@@ -1,0 +1,119 @@
+/* 점검 기록 인쇄 서식. 굵은 바깥선과 가는 칸선은 DESIGN.md 6절을 따른다. */
+.record {
+  display: none;
+}
+
+@media print {
+  /* 배경까지 찍는 설정에서도 바깥 화면의 회색이 나오지 않게 한다 */
+  :has(.record) {
+    background: var(--paper);
+  }
+
+  .record {
+    display: block;
+    color: var(--ink);
+    font-family: var(--font-document);
+    font-size: 9pt;
+    line-height: 1.45;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  .record p {
+    margin: 6pt 0;
+  }
+
+  .record table {
+    width: 100%;
+    border: 2px solid var(--ink);
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  .record th,
+  .record td {
+    padding: 3pt 5pt;
+    border: 1px solid var(--rule);
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  .record th {
+    background: var(--desk-2);
+    font-weight: 700;
+    text-align: center;
+    print-color-adjust: exact;
+  }
+
+  .record tr {
+    break-inside: avoid;
+  }
+
+  .head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12pt;
+    margin-bottom: 8pt;
+  }
+
+  .record .title {
+    margin: 0;
+    font-size: 18pt;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .record .approval {
+    flex: none;
+    width: 60mm;
+  }
+
+  .approval td {
+    height: 13mm;
+  }
+
+  .info th {
+    width: 28mm;
+  }
+
+  .info td {
+    height: 9mm;
+  }
+
+  .record .count {
+    font-weight: 700;
+  }
+
+  .no {
+    width: 11mm;
+  }
+
+  .area {
+    width: 44mm;
+  }
+
+  .answer {
+    width: 24mm;
+  }
+
+  .record .section {
+    margin: 14pt 0 6pt;
+    font-size: 13pt;
+    font-weight: 700;
+    break-after: avoid;
+  }
+
+  .record .plan {
+    margin-bottom: 8pt;
+    break-inside: avoid;
+  }
+
+  .plan th {
+    width: 28mm;
+  }
+
+  .plan td {
+    height: 7mm;
+  }
+}

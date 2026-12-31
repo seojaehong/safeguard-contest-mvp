@@ -1108,5 +1108,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "6+1 사전점검 랜딩",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "cb486f0fa600cc92f386c7d4935e6e12b37ec3f0dcca5530595ab3307eb8e5f6",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "6+1·한파 점검 결과를 엑셀과 표로 된 인쇄 기록으로 받기, 확인법 접기",
+    "recordedAt": "2026-12-30"
   }
 ]

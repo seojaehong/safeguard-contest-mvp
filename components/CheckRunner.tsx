@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { CheckRecordPrint } from "@/components/CheckRecordPrint";
 import type { FactoryCheckItem } from "@/lib/factory-check/content";
+import { ANSWER_LABEL, buildRecord, lawText, type RecordText } from "@/lib/factory-check/record";
 import { EMPTY_STATE, koreanToday, parseState, summarize, type Answer, type CheckArea, type FactoryCheckState } from "@/lib/factory-check/result";
 import { watchToday } from "@/lib/factory-check/watch-today";
 import { LAUNCH_HOME } from "@/lib/launch-home";
@@ -30,15 +32,13 @@ export type CheckConfig = {
   /** 고칠 일 아래에 적는, 법에 적힌 것과 권하는 것의 구분 */
   lawNote: string;
   source: ReactNode;
+  /** 인쇄물과 엑셀에 쓰는 제목·파일 이름·출처 */
+  record: RecordText;
   /** 함께 볼 다른 점검 */
   related: ReactNode;
 };
 
-const CHOICES: { value: Answer; label: string }[] = [
-  { value: "yes", label: "괜찮아요" },
-  { value: "no", label: "고쳐야 해요" },
-  { value: "unsure", label: "모르겠어요" },
-];
+const CHOICES = (["yes", "no", "unsure"] as const).map((value): { value: Answer; label: string } => ({ value, label: ANSWER_LABEL[value] }));
 
 // 저장을 막아 둔 브라우저에서도 점검은 되어야 한다. 실패하면 false 를 돌려 화면에서 알린다.
 function storage(action: (store: Storage) => void) {
@@ -50,14 +50,6 @@ function storage(action: (store: Storage) => void) {
   }
 }
 
-function lawText(item: FactoryCheckItem) {
-  // 같은 법령이 이어지면 법령 이름은 처음 한 번만 적는다
-  const name = (index: number) => (item.laws[index] ? (item.laws[index].law ?? "산업안전보건기준에 관한 규칙") : "");
-  return item.laws
-    .map((law, index) => `${name(index) === name(index - 1) ? "" : `${name(index)} `}${law.article}(${law.title})`)
-    .join(", ");
-}
-
 export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; openedOn?: string }) {
   const { storageKey, oldStorageKey, everyArea } = config;
   // 고르는 단계가 없는 점검은 늘 모든 영역을 고른 것으로 본다
@@ -66,6 +58,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
   const [step, setStep] = useState<"pick" | "result" | number>("pick");
   const [today, setToday] = useState(openedOn);
   const [storageNotice, setStorageNotice] = useState("");
+  const [download, setDownload] = useState<"" | "busy" | "failed">("");
   const heading = useRef<HTMLHeadingElement>(null);
   // 지운 뒤나 다시 연 뒤에 뒤로 가기로 옛 단계가 되살아나지 않게 점검마다 번호를 붙인다
   const run = useRef(0);
@@ -212,8 +205,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
           {area.items.map((item) => (
             <li key={item.id} className={styles.card}>
               <h3 id={`q-${item.id}`} className={styles.question}>{item.question}</h3>
-              <p id={`how-${item.id}`} className={styles.text}>{item.how}</p>
-              <div role="radiogroup" aria-labelledby={`q-${item.id}`} aria-describedby={`how-${item.id}`} className={styles.choices}>
+              <div role="radiogroup" aria-labelledby={`q-${item.id}`} className={styles.choices}>
                 {[...CHOICES, ...(item.skip ? [{ value: "skip" as const, label: item.skip }] : [])].map((choice) => (
                   <label key={choice.value} className={choice.value === "skip" ? `${styles.choice} ${styles.skip}` : styles.choice}>
                     <input
@@ -227,6 +219,11 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
                   </label>
                 ))}
               </div>
+              {/* 아는 사람은 답만 누르고 지나가고, 모르겠다고 하면 바로 펼친다 */}
+              <details key={state.answers[item.id] === "unsure" ? "open" : "closed"} open={state.answers[item.id] === "unsure"} className={styles.how}>
+                <summary>확인하는 법</summary>
+                <p>{item.how}</p>
+              </details>
               <div aria-live="polite">
                 {state.answers[item.id] === "no" ? <p className={styles.today}><strong>오늘 할 일</strong> {item.today}</p> : null}
               </div>
@@ -253,8 +250,20 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
           : "아직 확인할 것이 남았어요";
   const areaOf = (item: FactoryCheckItem) => areas.find((candidate) => candidate.items.includes(item))?.label;
   const notPicked = config.areas.filter((candidate) => !areas.includes(candidate));
+  const record = buildRecord(state, config.areas, config.record);
+  const saveExcel = async () => {
+    setDownload("busy");
+    try {
+      const [{ buildRecordWorkbook, recordFileName }, { saveWorkbook }] = await Promise.all([import("@/lib/factory-check/record-xlsx"), import("@/lib/leave-xlsx")]);
+      await saveWorkbook(recordFileName(record), await buildRecordWorkbook(record));
+      setDownload("");
+    } catch {
+      setDownload("failed");
+    }
+  };
   return (
-    <section className={styles.wrap}>
+    <>
+    <section className={`${styles.wrap} ${styles.result}`}>
       {pageTitle}
       <h2 ref={heading} tabIndex={-1} className={styles.title}>{headline}</h2>
       <p className={styles.text}>
@@ -283,7 +292,6 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
                 <dt>남길 기록</dt><dd>{item.proof}</dd>
                 <dt>관련 조문</dt><dd>{lawText(item)}</dd>
               </dl>
-              <p className={styles.blank}>담당자 ______________ 끝낸 날 ______________</p>
             </li>
           ))}
         </ol>
@@ -294,14 +302,24 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
       <Remaining title="모르겠다고 답한 것" showHow items={result.unsure} />
       <Remaining title="아직 답하지 않은 것" items={result.unanswered} />
       <div className={styles.actions}>
-        {result.answered > 0 ? <button type="button" className={styles.primary} onClick={() => window.print()}>인쇄하기</button> : null}
+        {result.answered > 0 ? (
+          <>
+            <button type="button" className={styles.primary} disabled={download === "busy"} onClick={saveExcel}>{download === "busy" ? "만드는 중" : "엑셀로 받기"}</button>
+            <button type="button" className={styles.secondary} onClick={() => window.print()}>인쇄하기</button>
+          </>
+        ) : null}
         <Link prefetch={false} className={styles.secondary} href={LAUNCH_HOME}>위험성평가표 만들기</Link>
         <button type="button" className={styles.secondary} onClick={() => goBack(0)}>답 고치기</button>
         <button type="button" className={styles.secondary} onClick={reset}>지우고 처음부터</button>
       </div>
+      <p role="status" className={styles.sub}>
+        {download === "failed" ? "엑셀을 만들지 못했어요. 다시 누르거나 인쇄하기를 써 주세요." : "점검 기록과 개선 계획이 한 파일에 담겨요. 사업장 이름과 담당자는 받은 뒤에 적으세요."}
+      </p>
       <p className={`${styles.sub} ${styles.related}`}>{config.related}</p>
       <p className={styles.source}>{config.source}</p>
     </section>
+    <CheckRecordPrint record={record} />
+    </>
   );
 }
 

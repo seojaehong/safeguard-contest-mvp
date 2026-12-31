@@ -22,6 +22,12 @@ const config: CheckConfig = {
       <a href={COLD_CHECK_SOURCE_URL} target="_blank" rel="noreferrer">노동부 자료</a>를 바탕으로 SafeClaw가 다시 쓴 자체 점검이며 점검을 마쳐도 감독 대상에서 빠지는 것은 아니에요. 노동부 자료는 2026년 11월 13일에 나왔고, 감독 일정은 <a href={FACTORY_CHECK_SOURCE_URL} target="_blank" rel="noreferrer">12월 28일 발표</a>를 따랐어요.
     </>
   ),
+  record: {
+    title: "한파 5대 수칙 자체 점검 기록",
+    fileName: "한파5대수칙_자체점검기록",
+    lawNote: "산업안전보건법 제39조는 추위로 생기는 병을 막을 의무를 정합니다. 추운 곳에서 일하는 사람을 알맞게 쉬게 하는 것도 의무입니다(안전보건규칙 제566조). 한파특보 때의 시간대와 쉬는 시간은 노동부가 권하거나 SafeClaw가 제안하는 것입니다.",
+    source: `노동부 자료(2026년 11월 13일)를 바탕으로 SafeClaw가 다시 쓴 자체 점검이며 점검을 마쳐도 감독 대상에서 빠지는 것은 아닙니다. 노동부 자료: ${COLD_CHECK_SOURCE_URL}`,
+  },
   related: <>50인 미만 공장에서는 <Link prefetch={false} href="/tools/factory-check">제조업 6+1 사전점검</Link>도 해 보세요.</>,
 };
 

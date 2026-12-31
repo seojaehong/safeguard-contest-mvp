@@ -151,7 +151,26 @@
   margin: 4px 0 12px;
 }
 
+.how summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  color: var(--ink-2);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.how {
+  margin-bottom: -12px;
+}
+
+.how p {
+  margin: 0 0 12px;
+}
+
 .choices {
+  margin-top: 12px;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
@@ -197,10 +216,6 @@
 .plain {
   margin: 0;
   padding-left: 20px;
-}
-
-.blank {
-  display: none;
 }
 
 .actions {
@@ -275,8 +290,8 @@
     break-inside: avoid;
   }
 
-  .blank {
-    display: block;
-    margin: 12px 0 0;
+  /* 결과는 화면 모양 대신 표로 된 기록(CheckRecordPrint)을 찍는다 */
+  .result {
+    display: none;
   }
 }
