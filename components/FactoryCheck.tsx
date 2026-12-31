@@ -3,14 +3,18 @@
 import Link from "next/link";
 
 import { CheckRunner, type CheckConfig } from "@/components/CheckRunner";
+import { FactoryLanding } from "@/components/FactoryLanding";
 import { FACTORY_CHECK_AREAS, FACTORY_CHECK_SOURCE_URL } from "@/lib/factory-check/content";
-import { periodNotice } from "@/lib/factory-check/result";
+import { factoryPromoOpen, periodNotice } from "@/lib/factory-check/result";
 
 const config: CheckConfig = {
   areas: FACTORY_CHECK_AREAS,
   storageKey: "safeclaw:factory-check:2",
   oldStorageKey: "safeclaw:factory-check",
-  notice: periodNotice,
+  title: "제조업 6+1 사전점검",
+  // 감독이 끝나는 날까지는 안내 화면이 날짜를 크게 보이므로 같은 말을 두 번 적지 않는다
+  notice: (today) => (factoryPromoOpen(today) ? "" : periodNotice(today)),
+  landing: (check, today) => <FactoryLanding check={check} today={today} />,
   startTitle: "우리 공장에 있는 일을 모두 골라 주세요",
   startHint: "기계가 한 대라도 있으면 「멈추고 잠그기」도 골라 주세요.",
   picked: "고른 위험",
@@ -25,6 +29,6 @@ const config: CheckConfig = {
   related: <>추운 곳에서 일하는 사람이 있으면 <Link prefetch={false} href="/tools/cold-check">한파 5대 수칙 점검</Link>도 해 보세요.</>,
 };
 
-export function FactoryCheck() {
-  return <CheckRunner config={config} />;
+export function FactoryCheck({ today }: { today?: string }) {
+  return <CheckRunner config={config} openedOn={today} />;
 }

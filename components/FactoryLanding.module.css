@@ -88,9 +88,12 @@
   gap: 40px;
 }
 
-/* 날짜를 위에서 크게 보일 때는 같은 안내를 두 번 적지 않는다 */
-.page:has(.dates) [data-period] {
-  display: none;
+.check {
+  scroll-margin-top: 80px;
+}
+
+.check:focus {
+  outline: none;
 }
 
 .sample {
@@ -153,32 +156,12 @@
   cursor: pointer;
 }
 
+.faq a {
+  text-decoration: underline;
+}
+
 .faq details p {
   padding-bottom: 16px;
-}
-
-/* 점검을 시작하면 제목과 문항만 남긴다 */
-.page:has([data-checking]) {
-  gap: 24px;
-}
-
-.page:has([data-checking]) .hero {
-  padding: 0;
-  background: none;
-  color: var(--ink);
-}
-
-.page:has([data-checking]) .hero h1 {
-  margin: 0;
-  font-size: 28px;
-}
-
-.page:has([data-checking]) :is(.hero p, .start, .dates, .sample, .faq) {
-  display: none;
-}
-
-.page:has([data-checking]) .body {
-  display: block;
 }
 
 @media (max-width: 960px) {
@@ -193,9 +176,9 @@
   }
 
   .dates {
-    grid-template-columns: repeat(2, auto);
-    justify-content: start;
-    gap: 28px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 28px;
     padding: 20px 0 0;
     border-top: 1px solid var(--ink-3);
     border-left: 0;
@@ -224,15 +207,12 @@
     min-width: 0;
   }
 
-  .dates {
-    gap: 16px;
-  }
-
   .dates dt {
     font-size: 14px;
   }
 
   .dates dd {
     font-size: 16px;
+    white-space: normal;
   }
 }

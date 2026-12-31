@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { guestAccessText } from "@/lib/risk-ledger-faq";
-import { FactoryPromo } from "@/components/FactoryPromo";
-import { factoryPromoOpen, koreanToday } from "@/lib/factory-check/result";
+import { FactoryLine, FactoryPromo } from "@/components/FactoryPromo";
+import { koreanToday } from "@/lib/factory-check/result";
 import { LaunchShell } from "@/components/LaunchShell";
 import { RiskLedgerGuide } from "@/components/RiskLedgerGuide";
 import { industryOptions } from "@/lib/risk-v0/first-time/industry-options";
@@ -49,7 +48,7 @@ export default function RiskLedgerPage() {
       description={guestAccessText()}
     >
       <RiskLedgerWorkspace promo={<FactoryPromo today={today} />} guestEnabled={process.env.SAFECLAW_FIRST_TIME_GUEST === "true"} industries={process.env.SAFECLAW_FIRST_TIME_ALL_INDUSTRIES === "true" ? industryOptions : undefined} />
-      {!factoryPromoOpen(today) && <p>50인 미만 공장이라면 <Link prefetch={false} href="/tools/factory-check">제조업 6+1 사전점검</Link>도 로그인 없이 해 보세요.</p>}
+      <FactoryLine today={today} />
       <RiskLedgerGuide />
     </LaunchShell>
   );

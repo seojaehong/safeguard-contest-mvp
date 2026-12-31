@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { FactoryPromo } from "@/components/FactoryPromo";
+import { FactoryLine, FactoryPromo } from "@/components/FactoryPromo";
 import { factoryPromoOpen } from "@/lib/factory-check/result";
 
 const html = (today: string) => renderToStaticMarkup(createElement(FactoryPromo, { today }));
@@ -16,4 +16,7 @@ it("감독 전·중에는 날짜에 맞는 안내와 점검 링크를 크게 보
 it("감독 기간이 끝나면 저절로 내려간다", () => {
   expect(factoryPromoOpen("2027-01-23")).toBe(false);
   expect(html("2027-01-23")).toBe("");
+  const line = (today: string) => renderToStaticMarkup(createElement(FactoryLine, { today }));
+  expect(line("2027-01-22")).toBe("");
+  expect(line("2027-01-23")).toContain('href="/tools/factory-check"');
 });

@@ -3,17 +3,24 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { FACTORY_CHECK_DATES } from "@/lib/factory-check/content";
-import { factoryPromoOpen, koreanToday, periodNotice } from "@/lib/factory-check/result";
+import { factoryPromoOpen, periodNotice } from "@/lib/factory-check/result";
+import { watchToday } from "@/lib/factory-check/watch-today";
 import styles from "./FactoryPromo.module.css";
 
-export function FactoryPromo({ today: opened }: { today: string }) {
+function useToday(opened: string) {
   const [today, setToday] = useState(opened);
-  useEffect(() => {
-    // 열어 둔 채 날이 바뀐 탭도 돌아오면 맞는 안내를 보인다
-    const refresh = () => setToday(koreanToday());
-    document.addEventListener("visibilitychange", refresh);
-    return () => document.removeEventListener("visibilitychange", refresh);
-  }, []);
+  useEffect(() => watchToday(setToday), []);
+  return today;
+}
+
+/** 크게 알리는 기간이 끝나면 화면 아래에 남는 한 줄 */
+export function FactoryLine({ today: opened }: { today: string }) {
+  if (factoryPromoOpen(useToday(opened))) return null;
+  return <p>50인 미만 공장이라면 <Link prefetch={false} href="/tools/factory-check">제조업 6+1 사전점검</Link>도 로그인 없이 해 보세요.</p>;
+}
+
+export function FactoryPromo({ today: opened }: { today: string }) {
+  const today = useToday(opened);
   if (!factoryPromoOpen(today)) return null;
   const started = today >= FACTORY_CHECK_DATES.inspection[0];
   return <aside className={styles.promo} aria-labelledby="factory-promo-title">
