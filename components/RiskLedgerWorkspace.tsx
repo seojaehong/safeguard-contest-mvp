@@ -1756,7 +1756,7 @@ function SiteLedger({ industries, promo, guestEnabled = false, guestOpen, setGue
             {!pickingFirstTime && entryChoice === null && activeStep === "start" && tasks?.[0] && <TodayTasks tasks={tasks} busy={Boolean(busy)}
               onOpen={task => leaveWork(() => void openTask(task))} />}
             {/* 다른 화면으로 나가는 안내라 저장하지 않은 내용이 있으면 띄우지 않는다 */}
-            {!pickingFirstTime && entryChoice === null && !unsaved && promo && <div className={styles.startPromo}>{promo}</div>}
+            {!pickingFirstTime && entryChoice === null && !unsaved && !newLabel && newType === DEFAULT_ASSESSMENT_TYPE && promo && <div className={styles.startPromo}>{promo}</div>}
             {pickingFirstTime ? firstTimeFlow : <section className={styles.block} data-testid="risk-start">
               <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
               <div className={styles.choiceCards}>

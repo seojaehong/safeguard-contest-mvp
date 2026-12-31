@@ -56,7 +56,7 @@ export function parseState(raw: string | null, known: readonly CheckArea[] = FAC
 }
 
 /** today = 한국 날짜 YYYY-MM-DD */
-export const koreanToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
+export const koreanToday = (now = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(now);
 
 /** 집중감독이 끝나는 날까지만 크게 알린다. 그 뒤에는 화면 아래 한 줄로 돌아간다. */
 export function factoryPromoOpen(today: string) {
