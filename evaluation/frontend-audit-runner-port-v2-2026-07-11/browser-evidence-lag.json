@@ -1018,5 +1018,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "2번 3차 검수 반영 — 작업일을 바꿔도 카드가 저절로 붙지 않음, 저장하는 동안 칸 잠금",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "dcea0ed6dc1829475edb78d9c41b048cd60e05e53a44e322bb0cc6424c93d8fc",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "2번 4차 검수 반영 — 다시 읽지 못했을 때 받기 화면의 옛 안내 숨김",
+    "recordedAt": "2026-12-30"
   }
 ]

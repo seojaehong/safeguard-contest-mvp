@@ -1215,6 +1215,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
           const latest = { conductedFrom: current.conducted_from ?? "", conductedTo: current.conducted_to ?? "", personInCharge: current.person_in_charge ?? "" };
           if (current.status === "confirmed") {
             setCycles(cycles);
+            setQualityStale(true);
             setRecordDraft(latest);
             setRecordStart(latest);
             setDownload(null);
@@ -2180,7 +2181,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                 </div>
                 {busy && <span className={styles.srOnly} id="finish-busy">앞선 요청을 처리하고 있어요.</span>}
                 {!firstTimeCycle && unsavedRows > 0 && <p role="status">저장하지 않은 줄 {unsavedRows}개는 엑셀에 이전 내용으로 나가요.</p>}
-                {!firstTimeCycle && recordDirty && <p role="status">저장하지 않은 실시 시기나 담당자는 엑셀에 이전 내용으로 나가요.</p>}
+                {!firstTimeCycle && !useSource && recordDirty && <p role="status">저장하지 않은 실시 시기나 담당자는 엑셀에 이전 내용으로 나가요.</p>}
                 {!firstTimeCycle && <div className={styles.bar}>
                   {bindings.length > 0 && <label className={styles.field}>엑셀 서식<select value={format} disabled={Boolean(busy)} onChange={e => {
                     setFormat(e.target.value === "standard" ? "standard" : "source");
@@ -2205,7 +2206,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                 </p>}
               </header>
               {firstTimeCycle && quality && <>
-                <Finish rows={assessments} quality={quality} busy={Boolean(busy)} confirmed={confirmed}
+                <Finish rows={assessments} quality={qualityStale ? { ...quality, findings: [] } : quality} busy={Boolean(busy)} confirmed={confirmed}
                   record={recordDraft} changeRecord={next => {
                     if (!heldPicked && next.conductedFrom) {
                       setPartDraft(old => ({ ...old, heldAt: next.conductedFrom }));
