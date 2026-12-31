@@ -9,7 +9,7 @@ import { getRouteMatcher } from "next/dist/shared/lib/router/utils/route-matcher
 import { getRouteRegex } from "next/dist/shared/lib/router/utils/route-regex";
 import { chromium } from "playwright";
 import { build } from "vite";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import * as admin from "@/lib/supabase-admin";
 import { PROCESSING_AGREEMENT_VERSION } from "@/lib/processing-agreement";
 import * as files from "@/lib/risk-v0/file-store";
@@ -469,9 +469,7 @@ describe("G2-1 참여 링크와 사진 없는 위험 접수", { timeout: 30_000 
     expect(await list(scope)).toHaveLength(2);
   });
 
-  it("2. 접수 직후 응답이 끊겨 화면을 다시 열어도 같은 요청 번호와 접수증으로 한 건만 남긴다", async () => {
-    const scope = await seed();
-    const link = await issue();
+  async function workerPage(link: Invitation, dropReplyAt?: number) {
     const bundle = await build({
       configFile: false, envDir: false, publicDir: false, logLevel: "error",
       resolve: { alias: { "@": resolve(".") } }, oxc: { jsx: { runtime: "automatic", development: false } },
@@ -483,52 +481,190 @@ describe("G2-1 참여 링크와 사진 없는 위험 접수", { timeout: 30_000 
     if (!js) throw new Error("Missing worker report form bundle");
     const attempts: { requestId: unknown; receipt: string; reportId: unknown }[] = [];
     const browser = await chromium.launch();
-    try {
-      const page = await browser.newPage();
-      page.setDefaultTimeout(10_000);
-      await page.route("**/*", async route => {
-        const req = route.request();
-        const url = new URL(req.url());
-        if (url.origin !== origin) return route.abort();
-        if (url.pathname === "/participate") return route.fulfill({ contentType: "text/html", body:
-          '<!doctype html><meta charset="utf-8"><div id="root"></div><script>window.process={env:{},browser:true}</script><script src="/form.js"></script>' });
-        if (url.pathname === "/form.js") return route.fulfill({ contentType: "application/javascript", body: js.code });
-        if (!url.pathname.startsWith(participate)) return route.abort();
-        const headers = await req.allHeaders();
-        const body: Row | undefined = req.postData() ? req.postDataJSON() : undefined;
-        const receipt = headers["x-report-receipt"];
-        const res = await request(req.method(), url.pathname + url.search, body, {
-          origin: headers.origin, cookie: headers.cookie, linkId: headers["x-report-link"], receipt,
-        });
-        if (url.pathname === participate + "/reports") {
-          attempts.push({ requestId: body?.requestId, receipt, reportId: res.body.reportId });
-          // Drop the first reply only after the in-process route has persisted the report.
-          if (attempts.length === 1) return route.abort();
-        }
-        return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), json: res.body });
+    onTestFinished(() => browser.close());
+    const page = await browser.newPage();
+    page.setDefaultTimeout(10_000);
+    await page.route("**/*", async route => {
+      const req = route.request();
+      const url = new URL(req.url());
+      if (url.origin !== origin) return route.abort();
+      if (url.pathname === "/participate") return route.fulfill({ contentType: "text/html", body:
+        '<!doctype html><meta charset="utf-8"><div id="root"></div><script>window.process={env:{},browser:true}</script><script src="/form.js"></script>' });
+      if (url.pathname === "/form.js") return route.fulfill({ contentType: "application/javascript", body: js.code });
+      if (!url.pathname.startsWith(participate)) return route.abort();
+      const headers = await req.allHeaders();
+      const body: Row | undefined = req.postData() ? req.postDataJSON() : undefined;
+      const receipt = headers["x-report-receipt"];
+      const res = await request(req.method(), url.pathname + url.search, body, {
+        origin: headers.origin, cookie: headers.cookie, linkId: headers["x-report-link"], receipt,
       });
-      const submitForm = async () => {
-        await page.getByLabel("이름", { exact: true }).fill(worker);
-        await page.getByRole("combobox", { name: /작업/ }).selectOption({ label: task });
-        await page.getByLabel("어떤 위험").fill(description);
-        await page.getByRole("button", { name: "보내기", exact: true }).click();
-      };
-      await page.goto(origin + "/participate#" + link.token);
-      await submitForm();
-      await page.getByRole("alert").waitFor();
-      expect(attempts).toEqual([{ requestId: expect.any(String), receipt: expect.stringMatching(/^pr_[a-f0-9]{64}$/u), reportId: expect.any(String) }]);
-      const [first] = attempts;
-      expect(tables.ra_worker_reports).toMatchObject([{ id: first.reportId, request_id: first.requestId }]);
-      at(1);
-      await page.reload();
-      await submitForm();
-      await page.getByText("접수했어요", { exact: true }).waitFor();
-      expect(attempts).toEqual([first, first]);
-      expect(await list(scope)).toMatchObject([{ id: first.reportId, status: "received", description }]);
-      expect(tables.ra_worker_report_events).toMatchObject([{ report_id: first.reportId, event_kind: "received" }]);
+      if (url.pathname === participate + "/reports") {
+        attempts.push({ requestId: body?.requestId, receipt, reportId: res.body.reportId });
+        // Drop the selected reply only after the in-process route has persisted the report.
+        if (attempts.length === dropReplyAt) return route.abort();
+      }
+      return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), json: res.body });
+    });
+    const submitForm = async (text = description) => {
+      await page.getByLabel("이름", { exact: true }).fill(worker);
+      await page.getByRole("combobox", { name: /작업/ }).selectOption({ label: task });
+      await page.getByLabel("어떤 위험").fill(text);
+      await page.getByRole("button", { name: "보내기", exact: true }).click();
+    };
+    const visit = async (target: Invitation) => {
+      await page.goto("about:blank");
+      await page.goto(origin + "/participate#" + target.token);
+      await page.getByRole("combobox", { name: /작업/ }).waitFor();
+    };
+    const forget = page.getByRole("button", { name: "이 기기에서 내역 지우기", exact: true });
+    const stored = () => page.evaluate(() => Object.fromEntries(Object.entries(localStorage)
+      .filter(([name]) => name.startsWith("safeclaw:report:"))
+      .map(([name, value]) => [name, name.endsWith(":pending") ? JSON.parse(value) as unknown : value])));
+    await visit(link);
+    return { page, submitForm, attempts, visit, forget, stored };
+  }
+
+  it("2. 접수 직후 응답이 끊겨 화면을 다시 열어도 같은 요청 번호와 접수증으로 한 건만 남긴다", async () => {
+    const scope = await seed();
+    const link = await issue();
+    const { page, submitForm, attempts } = await workerPage(link, 1);
+    await submitForm();
+    await page.getByRole("alert").waitFor();
+    expect(attempts).toEqual([{ requestId: expect.any(String), receipt: expect.stringMatching(/^pr_[a-f0-9]{64}$/u), reportId: expect.any(String) }]);
+    const [first] = attempts;
+    expect(tables.ra_worker_reports).toMatchObject([{ id: first.reportId, request_id: first.requestId }]);
+    at(1);
+    await page.reload();
+    await submitForm();
+    await page.getByText("접수했어요", { exact: true }).waitFor();
+    expect(attempts).toEqual([first, first]);
+    expect(await list(scope)).toMatchObject([{ id: first.reportId, status: "received", description }]);
+    expect(tables.ra_worker_report_events).toMatchObject([{ report_id: first.reportId, event_kind: "received" }]);
+  }, 60_000);
+
+  it("2. 이 기기에서 내역을 지우면 이 링크의 접수증과 재시도 값만 사라지고 다른 링크와 서버 기록은 남는다", async () => {
+    const scope = await seed();
+    const other = await issue();
+    const link = await issue();
+    const { page, submitForm, attempts, visit, forget, stored } = await workerPage(other, 4);
+    const articles = page.getByRole("article");
+    await submitForm("다른 링크의 위험");
+    await articles.getByText(/다른 링크의 위험/).waitFor();
+    const keep = await stored();
+    expect(keep).toEqual({ [`safeclaw:report:${other.id}:${attempts[0].reportId}`]: attempts[0].receipt });
+
+    await visit(link);
+    await submitForm();
+    await articles.getByText(/발판 깨짐/).waitFor();
+    await submitForm("통로 물기");
+    await articles.getByText(/통로 물기/).waitFor();
+    await submitForm("난간 파손");
+    await page.getByRole("alert").waitFor();
+    expect(await articles.count()).toBe(2);
+    const [, first, second, pending] = attempts;
+    const key = "safeclaw:report:" + link.id;
+    expect(await stored()).toEqual({
+      ...keep, [key + ":" + first.reportId]: first.receipt, [key + ":" + second.reportId]: second.receipt,
+      [key + ":pending"]: { requestId: pending.requestId, receipt: pending.receipt },
+    });
+    const before = await list(scope);
+    expect(before).toHaveLength(4);
+    await forget.click();
+    expect(await articles.count()).toBe(0);
+    expect(await stored()).toEqual(keep);
+    expect(await list(scope)).toEqual(before);
+
+    // A later submission in the same tab must not retry the previous worker's request.
+    await submitForm("다음 작업자의 위험");
+    await articles.getByText(/다음 작업자의 위험/).waitFor();
+    expect(attempts[4].requestId).not.toBe(pending.requestId);
+    expect(attempts[4].receipt).not.toBe(pending.receipt);
+    await page.getByRole("button", { name: "결과 새로고침" }).click();
+    await page.waitForLoadState("networkidle");
+    expect(await articles.count()).toBe(1);
+    await page.reload();
+    await articles.getByText(/다음 작업자의 위험/).waitFor();
+    expect(await articles.count()).toBe(1);
+    await forget.click();
+    await page.reload({ waitUntil: "networkidle" });
+    expect(await page.getByRole("combobox", { name: /작업/ }).isVisible()).toBe(true);
+    expect(await articles.count()).toBe(0);
+    expect(await stored()).toEqual(keep);
+    await visit(other);
+    await articles.getByText(/다른 링크의 위험/).waitFor();
+    expect(await articles.count()).toBe(1);
+    expect(await list(scope)).toEqual(expect.arrayContaining(before));
+  }, 60_000);
+
+  it("2. 이전 버전에서 한 목록으로 저장한 접수증도 지우고 같은 링크를 다시 열어도 제보가 나타나지 않는다", async () => {
+    const scope = await seed();
+    const ticket = await send(await openLink());
+    const { page, forget, stored } = await workerPage(ticket);
+    await page.evaluate(({ key, reportId, receipt }) => {
+      localStorage.setItem(key, JSON.stringify([{ reportId, receipt }]));
+    }, { key: "safeclaw:report:" + ticket.id, reportId: ticket.reportId, receipt: ticket.receipt });
+    await page.reload();
+    const articles = page.getByRole("article");
+    await articles.getByText(/발판 깨짐/).waitFor();
+    await forget.click();
+    expect(await articles.count()).toBe(0);
+    expect.soft(Object.keys(await stored())).toEqual([]);
+    await page.reload({ waitUntil: "networkidle" });
+    expect(await page.getByRole("combobox", { name: /작업/ }).isVisible()).toBe(true);
+    expect(await list(scope)).toMatchObject([{ id: ticket.reportId, description, status: "received" }]);
+    expect(await articles.allTextContents()).toEqual([]);
+  }, 60_000);
+
+  it("2. 첫 접수 응답이 끊겨 재시도 값만 남아도 이 기기에서 내역을 지울 수 있다", async () => {
+    const scope = await seed();
+    const link = await issue();
+    const { page, submitForm, attempts, forget, stored } = await workerPage(link, 1);
+    await submitForm();
+    await page.getByRole("alert").waitFor();
+    expect(await stored()).toEqual({
+      ["safeclaw:report:" + link.id + ":pending"]: { requestId: attempts[0].requestId, receipt: attempts[0].receipt },
+    });
+    expect(await forget.isVisible(), "재시도 값이 저장된 기기에서 내역 지우기").toBe(true);
+    await forget.click();
+    expect(await stored()).toEqual({});
+    expect(await list(scope)).toMatchObject([{ id: attempts[0].reportId, description, status: "received" }]);
+  }, 60_000);
+
+  it("2. 내역을 지우기 전에 요청한 결과가 늦게 와도 앞사람의 제보가 다시 보이지 않는다", async () => {
+    const scope = await seed();
+    const { page, submitForm, forget, stored } = await workerPage(await issue());
+    await submitForm();
+    const articles = page.getByRole("article");
+    await articles.getByText(/발판 깨짐/).waitFor();
+    const history = /\/participate\/mine(?:\?|$)/u;
+    const release = Promise.withResolvers<void>();
+    await page.route(history, async route => {
+      await release.promise;
+      await route.fallback();
+    }, { times: 1 });
+    const reading = page.waitForRequest(history);
+    await page.getByRole("button", { name: "결과 새로고침" }).click();
+    const req = await reading;
+    // A form may also serialize these actions by disabling the button during refresh.
+    const enabled = await forget.isEnabled();
+    try {
+      if (enabled) {
+        await forget.click();
+        expect(await articles.count()).toBe(0);
+      }
     } finally {
-      await browser.close();
+      release.resolve();
     }
+    const response = await req.response();
+    if (response) {
+      expect(response.status()).toBe(200);
+      expect(await response.json()).toMatchObject({ reports: [{ description }] });
+    }
+    await page.waitForLoadState("networkidle");
+    if (!enabled) await forget.click();
+    expect(await stored()).toEqual({});
+    expect(await list(scope)).toMatchObject([{ description, status: "received" }]);
+    expect(await articles.allTextContents()).toEqual([]);
   }, 60_000);
 
   it.each([
@@ -795,20 +931,24 @@ describe("G2-1 받은 위험과 원장", { timeout: 30_000 }, () => {
     expect(after.body).not.toHaveProperty("waitingReports");
   });
 
-  it("1. 오래된 초안보다 최신 확정 회차를 먼저 보며 새 초안이 비었을 때만 직전 작업을 쓴다", async () => {
-    await seed(a, otherTask);
+  it("1. 모든 초안과 마지막 확정 회차의 작업만 최신 회차부터 같은 이름은 한 번씩 보여 준다", async () => {
+    await close(await seed(a, "이전 확정 회차 전용 작업"));
     at(1);
+    await seed(a, otherTask);
+    at(2);
     await close(await seed());
     const link = await issue();
-    const expected = [expect.objectContaining({ label: task })];
-    expect(ok(await tasks(await openSession(link))).tasks).toEqual(expected);
-    at(2);
+    const labels = async (session: Session) => (ok(await tasks(session)).tasks as { label: string }[]).map(t => t.label);
+    expect(await labels(await openSession(link))).toEqual([task, otherTask]);
+    at(3);
     const draft = ok(await post("cycles", { ...a, cycleLabel: "새 초안", assessmentType: "ad_hoc" })).cycle as Row;
     const session = await openSession(link);
-    expect(ok(await tasks(session)).tasks).toEqual(expected);
+    expect(await labels(session)).toEqual([task, otherTask]);
     const latestTask = "통로 청소";
     ok(await post("assessments", { ...a, cycleId: draft.id, fields: { task: latestTask, hazard: "미끄러짐" } }));
-    expect(ok(await tasks(session)).tasks).toEqual([expect.objectContaining({ label: latestTask })]);
+    expect(await labels(session)).toEqual([latestTask, task, otherTask]);
+    ok(await post("assessments", { ...a, cycleId: draft.id, fields: { task: otherTask, hazard: "불꽃 비산" } }));
+    expect(await labels(session)).toEqual([latestTask, otherTask, task]);
   });
 
   it("1·4. 초안이 없으면 마지막 확정 회차의 작업으로 제보하되 확정된 평가표는 바꾸지 않는다", async () => {

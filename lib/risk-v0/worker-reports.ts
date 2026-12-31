@@ -98,13 +98,16 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
   async function tasks(link: Link) {
     const scope = scopeOf(link);
     const cycles = await store.listCycles(scope);
-    // Newest first. While a new cycle is still empty, workers pick from the one before it.
-    for (const cycle of cycles) {
-      const rows = await store.listAssessments(scope, cycle.id);
-      const labels = new Set(rows.map(r => r.task?.trim() || r.process?.trim()).filter(Boolean));
-      if (labels.size) return [...labels].map(label => ({ key: hash(link.id + ":" + label), label }));
+    // Work in every open cycle and in the last confirmed one, newest cycle first. Neither hides the other.
+    const labels = new Set<string>();
+    const lastConfirmed = cycles.find(c => c.status !== "draft");
+    for (const cycle of cycles.filter(c => c.status === "draft" || c === lastConfirmed)) {
+      for (const row of await store.listAssessments(scope, cycle.id)) {
+        const label = row.task?.trim() || row.process?.trim();
+        if (label) labels.add(label);
+      }
     }
-    return [];
+    return [...labels].map(label => ({ key: hash(link.id + ":" + label), label }));
   }
 
   async function mine(link: Link, reportId: unknown, receipt: string) {

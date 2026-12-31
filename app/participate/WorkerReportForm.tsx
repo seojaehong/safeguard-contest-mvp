@@ -77,6 +77,7 @@ function message(error: unknown) {
 // The token stays in the URL fragment, which is never sent, and is posted once per session.
 export function WorkerReportForm() {
   const [token, setToken] = useState<string>();
+  const [cleared, setCleared] = useState(0);
   useEffect(() => {
     const read = () => setToken(window.location.hash.slice(1));
     read();
@@ -87,10 +88,10 @@ export function WorkerReportForm() {
     <header><strong>SafeClaw</strong><h1>위험 알리기</h1></header>
     <p role="status">작업 목록을 불러오고 있어요.</p>
   </main>;
-  return <LinkedReportForm key={token} token={token} />;
+  return <LinkedReportForm key={cleared + ":" + token} token={token} onForget={() => setCleared(n => n + 1)} />;
 }
 
-function LinkedReportForm({ token }: { token: string }) {
+function LinkedReportForm({ token, onForget }: { token: string; onForget: () => void }) {
   const key = useRef("");
   const linked = useRef<Promise<string>>(undefined);
   const [site, setSite] = useState<Worksite>();
@@ -233,6 +234,19 @@ function LinkedReportForm({ token }: { token: string }) {
     }
   }
 
+  // A shared phone or tablet would show these reports to the next person.
+  // Starting over also drops any reply still on its way.
+  function forget() {
+    try {
+      for (const name of Object.keys(localStorage)) if (name === key.current || name.startsWith(key.current + ":")) localStorage.removeItem(name);
+    } catch (err) {
+      setError("이 기기에서 지우지 못했어요. 브라우저의 방문 기록과 사이트 자료를 지워 주세요.");
+      console.warn("Could not forget the reports", (err as Error).name);
+      return;
+    }
+    onForget();
+  }
+
   async function respond(reportId: string, response: "confirmed" | "still_dangerous") {
     const ticket = tickets.current.get(reportId);
     if (busy || !ticket) return;
@@ -292,5 +306,9 @@ function LinkedReportForm({ token }: { token: string }) {
       <p>보낸 뒤 이 기기에서 같은 링크를 열면 조치 결과를 볼 수 있어요.</p>
       <button type="submit" disabled={busy}>보내기</button>
     </form> : <p>지금은 선택할 작업이 없어요. 회사 담당자에게 알려 주세요.</p>)}
+    {site && <section>
+      <p>여럿이 쓰는 기기라면 보낸 내역을 다음 사람이 볼 수 있어요. 지우면 조치 결과도 다시 볼 수 없어요.</p>
+      <button className={styles.refresh} disabled={busy} onClick={forget}>이 기기에서 내역 지우기</button>
+    </section>}
   </main>;
 }

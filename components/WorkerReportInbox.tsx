@@ -23,8 +23,8 @@ function localTime(time: string) {
   return new Date(time).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
 }
 
-export function WorkerReportInbox({ scope, cycleId, confirmed, visible, waiting, refresh }: {
-  waiting?: number; scope: Scope; cycleId: string; confirmed: boolean; visible: boolean; refresh: () => Promise<void>;
+export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh }: {
+  scope: Scope; cycleId: string; confirmed: boolean; visible: boolean; refresh: () => Promise<void>;
 }) {
   const [reports, setReports] = useState<Report[]>();
   const [links, setLinks] = useState<Link[]>([]);
@@ -32,14 +32,28 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, waiting,
   const [issued, setIssued] = useState<{ id: string; url: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [waiting, setWaiting] = useState<number>();
   const [open, setOpen] = useState(false);
   const [version, setVersion] = useState(0);
   const saves = useRef(0);
 
   useEffect(() => {
-    // The count comes with the cycle list, so a site without reports makes no extra request.
-    if (!visible || !open) return;
+    if (!visible) return;
     let active = true;
+    if (!open) {
+      // The count comes with the cycle list. Ask on every visit, since workers report at any time.
+      call<{ waitingReports?: number }>("GET", "cycles", undefined, scope).then(listed => {
+        if (!active) return;
+        setReports(undefined);
+        setWaiting(listed.waitingReports);
+      }).catch((err: Error) => {
+        console.warn("Waiting report count unavailable", err.name);
+        if (!active) return;
+        setReports(undefined);
+        setWaiting(undefined);
+      });
+      return () => { active = false; };
+    }
     async function load(): Promise<void> {
       const seen = saves.current;
       const list = await call<{ reports: Report[] }>("GET", "worker-reports", undefined, scope);

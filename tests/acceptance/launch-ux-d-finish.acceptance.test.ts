@@ -117,6 +117,10 @@ describe("회원 회차 마지막 화면", { timeout: 20_000 }, () => {
     await primaryOnly(true);
   });
 
+  const inbox = () => page.locator("summary:visible").filter({ hasText: "받은 위험" });
+  const title = async () => (await inbox().innerText()).replace(/\s+/gu, " ").trim();
+  const step = (name: RegExp) => page.getByRole("navigation", { name: "위험성평가 진행 단계" }).getByRole("button", { name });
+
   it.each([undefined, 0, 7])("받은 위험 · 회차 응답의 대기 수가 %s일 때 펼쳐야 제보와 링크를 조회한다", async waitingReports => {
     const reads: string[] = [];
     const reports = ["received", "still_dangerous", "dismissed"].map((status, i) => ({
@@ -132,16 +136,78 @@ describe("회원 회차 마지막 화면", { timeout: 20_000 }, () => {
         } });
       });
     } });
-    const summary = page.locator("summary:visible").filter({ hasText: "받은 위험" });
-    const title = async () => (await summary.innerText()).replace(/\s+/gu, " ").trim();
+    const summary = inbox();
     expect(await summary.evaluate(el => el.parentElement?.hasAttribute("open"))).toBe(false);
-    expect(await title()).toBe(`받은 위험 ${waitingReports === undefined ? "" : waitingReports + " "}· 근로자 참여 링크`);
+    await expect.poll(title).toBe(`받은 위험 ${waitingReports === undefined ? "" : waitingReports + " "}· 근로자 참여 링크`);
     expect(reads).toEqual([]);
     await summary.click();
     await button(page, "링크 폐기").waitFor();
     expect(await page.getByText("발판 1", { exact: true }).isVisible()).toBe(true);
     expect(await title()).toBe("받은 위험 2 · 근로자 참여 링크");
     expect(reads.sort()).toEqual(["GET report-links", "GET worker-reports"]);
+  });
+
+  it("받은 위험 · 처음 진입, 같은 회차 재진입, 다른 회차 진입마다 접힌 수만 새로 읽는다", async () => {
+    const other = { id: "other", cycle_label: "여름 정기평가", assessment_type: "initial", status: "draft" };
+    const cycles = [{ ...other, id: scope.cycleId, cycle_label: label }, other];
+    const reads: string[] = [];
+    let waitingReports = 8;
+    await openCycle(page, assets, { connectLedger: async p => {
+      await p.route(/\/ledger\/(cycles|worker-reports|report-links)(?:\?|$)/u, route => {
+        const req = route.request();
+        const path = new URL(req.url()).pathname.split("/").pop();
+        reads.push(req.method() + " " + path);
+        if (path !== "cycles") return route.abort();
+        // The site picker saw an older count before the finish screen opened.
+        return route.fulfill({ json: { cycles, waitingReports: reads.length === 1 ? 99 : waitingReports } });
+      });
+      await p.route(/\/ledger\/assessments\?/u, route => {
+        if (new URL(route.request().url()).searchParams.get("cycleId") !== other.id) return route.fallback();
+        return route.fulfill({ json: { cycle: other, bindings: [], scales: [], assessments: [
+          { id: "summer", fields: { process: "하역", hazard: "낙하" }, scale: { riskLevel: "낮음" }, cells: {} },
+        ] } });
+      });
+    } });
+    await expect.poll(title).toBe("받은 위험 8 · 근로자 참여 링크");
+    expect(reads).toEqual(["GET cycles", "GET cycles"]);
+    await step(/^고치기/).click();
+    waitingReports = 0;
+    await step(/^확정·내려받기/).click();
+    await expect.poll(title).toBe("받은 위험 0 · 근로자 참여 링크");
+    expect(reads).toEqual(Array(3).fill("GET cycles"));
+    await step(/^시작하기/).click();
+    await page.getByRole("combobox", { name: "회차", exact: true }).selectOption(other.id);
+    waitingReports = 5;
+    await step(/^확정·내려받기/).click();
+    await expect.poll(title).toBe("받은 위험 5 · 근로자 참여 링크");
+    expect(await page.locator("body").innerText()).toContain(other.cycle_label);
+    expect(reads).toEqual(Array(4).fill("GET cycles"));
+    expect(await inbox().evaluate(el => el.parentElement?.hasAttribute("open"))).toBe(false);
+  });
+
+  it.each([200, 503])("받은 위험 · 재진입 때 대기 수를 읽지 못하면 이전 숫자를 숨기고 엑셀 받기는 유지한다 (HTTP %i)", async status => {
+    const lists: string[] = [];
+    await openCycle(page, assets, { waitingReports: 6, connectLedger: async p => {
+      await p.route(/\/ledger\/(worker-reports|report-links)(?:\?|$)/u, route => {
+        lists.push(new URL(route.request().url()).pathname);
+        return route.abort();
+      });
+    } });
+    await expect.poll(title).toBe("받은 위험 6 · 근로자 참여 링크");
+    await step(/^고치기/).click();
+    const cycles = /\/ledger\/cycles\?/u;
+    await page.route(cycles, route => route.fulfill({ status, json: status === 200
+      ? { cycles: [{ id: scope.cycleId, cycle_label: label, assessment_type: "initial", status: "draft" }] }
+      : { message: "조회 실패" } }));
+    const response = page.waitForResponse(cycles);
+    await step(/^확정·내려받기/).click();
+    const res = await response;
+    expect(res.request().method()).toBe("GET");
+    expect(res.status()).toBe(status);
+    expect(await res.json()).not.toHaveProperty("waitingReports");
+    expect(await receive(button(page, excel))).toMatch(/\.xlsx$/u);
+    expect(lists).toEqual([]);
+    await expect.poll(title).toBe("받은 위험 · 근로자 참여 링크");
   });
 
   it("D2 화면 전체에 남은 수는 정할 것 2행 형식", async () => {
