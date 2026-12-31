@@ -88,8 +88,9 @@ it.each([1280, 390])("U2 %ipx 첫 시작 버튼 바로 아래 작은 안내가 �
     await start.click();
     await button(page, /^처음 만들어요/).click();
     await page.getByRole("searchbox", { name: "업종 검색" }).fill("한식");
-    const result = page.getByRole("group", { name: "검색 결과" }).getByRole("button", { name: "한식 음식점", exact: true });
+    const result = button(page, /^한식당(?:\s|$)/u);
     await result.waitFor();
+    expect((await result.innerText()).split("\n")[0]).toBe("한식당");
     expect(await result.isEnabled()).toBe(true);
     await button(page, "이전").click();
     await button(page, /^쓰던 서식이 있어요/).click();

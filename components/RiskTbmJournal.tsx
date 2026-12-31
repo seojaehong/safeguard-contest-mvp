@@ -38,7 +38,19 @@ export function TbmCalendar({ month, records }: { month: string; records: Record
   </>;
 }
 
-export function RiskTbmJournal({ rows, records, cards, received, today, busy, onSave, onDirty }: {
+type JournalProps = Parameters<typeof Journal>[0];
+
+/** 새 카드를 받으면 그 카드로 새로 시작한다. 적던 내용이 있으면 저장할 때까지 그대로 둔다 */
+export function RiskTbmJournal({ received, onDirty, ...props }: JournalProps) {
+  const [held, setHeld] = useState<{ received: JournalProps["received"] } | null>(null);
+  const current = held ? held.received : received;
+  return <Journal key={current?.id ?? "manual"} {...props} received={current} onDirty={dirty => {
+    setHeld(old => dirty ? old ?? { received: current } : null);
+    onDirty?.(dirty);
+  }} />;
+}
+
+function Journal({ rows, records, cards, received, today, busy, onSave, onDirty }: {
   onDirty?: (dirty: boolean) => void;
   received?: { id: string; date: string; shownAssessmentIds?: string[]; shownRisks?: CardRisk[] };
   rows: Assessment[]; records: RecordItem[]; cards: Card[]; today: string; busy: boolean; onSave: (entry: Entry) => Promise<boolean>;

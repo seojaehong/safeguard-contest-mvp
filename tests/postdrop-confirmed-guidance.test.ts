@@ -71,15 +71,15 @@ describe("확정 뒤 단계 안내", () => {
       }
     });
 
-    it("공유 기록만 미결이면 확정 뒤에도 남긴 행으로 세지 않는다", async () => {
+    it("공유 기록만 미결이면 확정 뒤에도 끝났다고 하지 않는다", async () => {
       const page = await browser.newPage();
       try {
         await openCycle(page, assets, {
           confirmed: true,
           connectLedger: async page => {
             await page.route("**/api/risk-v0/ledger/quality**", route => route.fulfill({ json: {
-              policy: "reason", summary: { required: 1, warning: 0 },
-              findings: [{ ruleId: "RQ-S02", level: "required", message: "공유 기록을 확인해 주세요.", basis: [], target: { kind: "cycle" } }],
+              policy: "reason", summary: { required: 0, warning: 1 },
+              findings: [{ ruleId: "RQ-S02", level: "warning", message: "공유 기록을 확인해 주세요.", basis: [], target: { kind: "cycle" } }],
             } }));
           },
         });
@@ -87,6 +87,25 @@ describe("확정 뒤 단계 안내", () => {
         await nav.getByRole("button", { name: "고치기 기록 확인", exact: true }).click();
         await page.getByRole("heading", { name: "고치기", exact: true }).waitFor();
         expect(await nav.getByRole("button", { name: "고치기 기록 확인", exact: true }).count()).toBe(1);
+      } finally {
+        await page.close();
+      }
+    });
+
+    it("확정 뒤 점검 결과를 다시 읽지 못하면 옛 결과로 「정하지 않았다」고 하지 않는다", async () => {
+      const page = await browser.newPage();
+      page.setDefaultTimeout(10_000);
+      try {
+        await openCycle(page, assets, { required: 2, policy: "reason" });
+        await page.route("**/api/risk-v0/ledger/quality**", route => route.fulfill({ status: 503, json: { message: "잠시 뒤 다시 해 주세요." } }));
+        await page.locator("summary").filter({ hasText: /^평가 확정/ }).click();
+        await button(page, "그래도 지금 확정할래요").click();
+        await page.getByRole("textbox", { name: "정할 것 2행이 남은 이유" }).fill("다음 회의에서 합니다.");
+        await button(page, "평가 확정하기").click();
+        const finish = page.locator("#risk-step-finish");
+        await finish.getByText("평가를 확정했어요.", { exact: false }).waitFor();
+        expect(await page.locator("body").innerText()).not.toMatch(/정하지 않고 확정|남긴 것/);
+        expect(await page.getByRole("navigation", { name: "위험성평가 진행 단계" }).getByRole("button", { name: "고치기 기록 확인", exact: true }).count()).toBe(1);
       } finally {
         await page.close();
       }

@@ -1000,5 +1000,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "시작 카드 문구, 확정 뒤 안내, 확정 화면 회의·교육 자료 묶음",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "bd841c6ff103d1f57489393f89e0ed6f17a65bc04a7ca85b219233fc116921e7",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "2번 검수 반영 — 적던 기록 유지, 확정 뒤 안내 정정, 저장 안 한 줄 확정 막기",
+    "recordedAt": "2026-12-30"
   }
 ]

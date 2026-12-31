@@ -135,16 +135,23 @@ export function SharingRecord({ materials, education, today, busy, onSave, onDir
   onSave: (input: SharingInput) => Promise<boolean>;
 }) {
   const ordered = [...materials].sort((a, b) => (Date.parse(b.issuedAt ?? "") || 0) - (Date.parse(a.issuedAt ?? "") || 0));
-  const [chosen, setId] = useState<string>();
-  const id = chosen ?? ordered[0]?.id ?? "";
+  const newest = ordered[0]?.id ?? "";
+  // 새 자료를 받으면 그 자료로 넘어간다. 적던 내용이 있으면 저장하거나 직접 바꿀 때까지 그대로 둔다
+  const [chosen, setChosen] = useState<{ id: string; newest: string }>();
+  const [held, setHeld] = useState<string | null>(null);
+  const id = held ?? (chosen?.newest === newest ? chosen.id : newest);
+  const markDirty = (dirty: boolean) => {
+    setHeld(dirty ? id : null);
+    onDirty?.(dirty);
+  };
   const selected = ordered.find(item => item.id === id);
   return <>
     {materials.length > 0 && <label className={styles.field}>기록에 쓸 자료
-      <select value={id} onChange={e => setId(e.target.value)}>
+      <select value={id} onChange={e => { setHeld(null); setChosen({ id: e.target.value, newest }); }}>
         <option value="">자료 연결 없이 기록</option>
         {ordered.map((item, i) => <option key={item.id} value={item.id}>{item.fileName} · {item.issuedAt ? issueTime(item.issuedAt) : "발행 시각 미상"} · {ordered.length - i}번째</option>)}
       </select>
     </label>}
-    <SharingForm key={id} onDirty={onDirty} education={education} receipt={selected} today={today} busy={busy} onSave={onSave} />
+    <SharingForm key={id} onDirty={markDirty} education={education} receipt={selected} today={today} busy={busy} onSave={onSave} />
   </>;
 }
