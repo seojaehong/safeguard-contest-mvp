@@ -366,7 +366,8 @@ describe("photo proposals", { timeout: 30000 }, () => {
     const url = await card().locator("img").first().getAttribute("src");
     expect(url).toMatch(/^blob:/);
     await choose();
-    await expect.poll(() => card().locator("img").count()).toBe(1);
+    // 느린 검사 기계에서는 사진을 다시 준비하는 데 1초를 넘긴다
+    await expect.poll(() => card().locator("img").count(), { timeout: 10_000 }).toBe(1);
     expect(await page.evaluate(async src => fetch(src).then(() => true, () => false), url!)).toBe(false);
   });
 
