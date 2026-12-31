@@ -31,6 +31,8 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
   const [links, setLinks] = useState<Link[]>([]);
   const [agreementToken, setAgreementToken] = useState<string>();
   const [issued, setIssued] = useState<{ id: string; url: string }>();
+  const [copied, setCopied] = useState("");
+  const address = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [waiting, setWaiting] = useState<number>();
@@ -107,14 +109,30 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
 
   async function issue() {
     const link = await call<{ id: string; token: string; expiresAt: string }>("POST", "report-links", scope);
+    setCopied("");
     setIssued({ id: link.id, url: window.location.origin + "/participate#" + link.token });
     setLinks(items => [{ id: link.id, expires_at: link.expiresAt }, ...items.filter(item => item.id !== link.id)]);
+  }
+
+  async function copy() {
+    if (!issued) return;
+    try {
+      await navigator.clipboard.writeText(issued.url);
+      setCopied("복사했어요. 작업자에게 보내 주세요.");
+    } catch (err) {
+      console.warn("Could not copy the report link", err);
+      address.current?.select();
+      setCopied("자동으로 복사하지 못했어요. 선택된 링크를 직접 복사해 주세요.");
+    }
   }
 
   async function revoke(id: string) {
     await call("DELETE", "report-links/" + id, undefined, scope);
     setLinks(items => items.filter(l => l.id !== id));
-    if (issued?.id === id) setIssued(undefined);
+    if (issued?.id === id) {
+      setIssued(undefined);
+      setCopied("");
+    }
   }
 
   function save(e: FormEvent<HTMLFormElement>, row: Report, action: "accept" | "dismiss" | "action_done") {
@@ -137,29 +155,38 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
   }
 
   const count = reports?.filter(r => r.status === "received" || r.status === "still_dangerous").length ?? waiting;
-  return <details className={styles.finishConfirm} data-today="worker_reports" ref={box} onInput={checkDirty} onToggle={e => {
+  return <section className={styles.finishConfirm + " " + styles.reportInbox}>
+    <div className={styles.finishRowHead}>
+      <h3>작업자에게 위험을 물어보세요</h3>
+      <button type="button" disabled={busy} onClick={() => run(issue)}>참여 링크 만들기</button>
+    </div>
+    <p>링크를 받은 작업자가 휴대폰으로 위험을 알려요.</p>
+    {agreementToken && <ProcessingAgreementCard token={agreementToken} organizationId={scope.organizationId}
+      onAgreed={() => { setAgreementToken(undefined); void run(issue); }} />}
+    {issued && <div className={styles.copyRow}>
+      <label className={styles.field}>지금 복사할 참여 링크
+        <input ref={address} readOnly value={issued.url} onFocus={e => e.currentTarget.select()} />
+      </label>
+      <button type="button" className={styles.finishPrimary} onClick={() => void copy()}>링크 복사</button>
+    </div>}
+    <p role="status" hidden={!copied}>{copied}</p>
+    {error && <p role="alert">{error}</p>}
+    <details data-today="worker_reports" ref={box} onInput={checkDirty} onToggle={e => {
     folded.current = !e.currentTarget.open;
     setOpen(e.currentTarget.open);
   }}>
     <summary>받은 위험 {count !== undefined && <span className={styles.finishBadge}>{count}</span>} · 근로자 참여 링크</summary>
     <div className={styles.bar}>
-      <button type="button" disabled={busy} onClick={() => run(issue)}>참여 링크 만들기</button>
       <button type="button" disabled={busy} onClick={() => run(async () => {
         setVersion(v => v + 1);
         await refresh();
       })}>제보 새로고침</button>
     </div>
-    <p>이 사업장의 작업자에게 링크를 전달하세요. 링크는 90일 동안 쓸 수 있고, 폐기하면 기존 제보도 확인할 수 없습니다.</p>
-    {agreementToken && <ProcessingAgreementCard token={agreementToken} organizationId={scope.organizationId}
-      onAgreed={() => { setAgreementToken(undefined); void run(issue); }} />}
-    {issued && <label className={styles.field}>지금 복사할 참여 링크
-      <input readOnly value={issued.url} onFocus={e => e.currentTarget.select()} />
-    </label>}
+    <p>링크는 90일 동안 쓸 수 있고, 폐기하면 그 링크로 받은 제보도 작업자가 확인할 수 없어요.</p>
     {links.map(link => <div className={styles.bar} key={link.id}>
       <span>{issued?.id === link.id ? "새 링크" : "참여 링크"} · {localTime(link.expires_at)}까지</span>
       <button type="button" disabled={busy} onClick={() => run(() => revoke(link.id))}>링크 폐기</button>
     </div>)}
-    {error && <p role="alert">{error}</p>}
     {open && reports?.map(row => <article className={styles.block} key={row.id}>
       <h4>{row.taskLabel} · {labels[row.status]}</h4>
       <p>{row.description}</p>
@@ -191,5 +218,6 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
           <button disabled={busy}>조치 완료 등록</button>
         </form>)}
     </article>)}
-  </details>;
+    </details>
+  </section>;
 }

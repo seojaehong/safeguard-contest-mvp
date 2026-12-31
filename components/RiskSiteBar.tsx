@@ -140,14 +140,14 @@ export function RiskSiteBar({ organizations, scope, userId, locked, chooseDestin
         </select>
         {!chooseDestination && label && label.length > 20 && <span>{label}</span>}
       </label>}
-      {onRename && !chooseDestination && !open && !manage && <button ref={manageButton} type="button" aria-disabled={locked} aria-describedby={locked ? "site-locked" : undefined}
+      {onRename && !chooseDestination && !open && !manage && <button ref={manageButton} type="button" className={styles.quiet} aria-disabled={locked} aria-describedby={locked ? "site-locked" : undefined}
         onFocus={() => setShowReason(locked)} onClick={() => {
           if (locked) return setShowReason(true);
           const org = organizations.find(item => item.id === scope.organizationId);
           const start = { companyName: org?.name ?? "", siteName: org?.sites.find(item => item.id === scope.siteId)?.name ?? "" };
           setManage({ ...start, start });
         }}>관리</button>}
-      {!open && !manage && <button type="button" aria-disabled={locked} aria-describedby={locked ? "site-locked" : undefined}
+      {!open && !manage && <button type="button" className={styles.quiet} aria-disabled={locked} aria-describedby={locked ? "site-locked" : undefined}
         onFocus={() => setShowReason(locked)} onClick={() => locked ? setShowReason(true) : setOpen(true)}>사업장 추가</button>}
     </div>
     {locked && <p id="site-locked" hidden={!showReason} role="status" className={styles.notice + " " + styles.siteReason}>작성 중에는 사업장을 바꿀 수 없어요. 먼저 저장하거나 처음 화면으로 돌아가 주세요.</p>}
@@ -159,7 +159,7 @@ export function RiskSiteBar({ organizations, scope, userId, locked, chooseDestin
         <input required maxLength={60} value={manage.siteName} disabled={locked} onChange={event => setManage({ ...manage, siteName: event.target.value })} />
       </label>
       <button type="submit" disabled={locked}>이름 저장</button>
-      <button type="button" disabled={locked} onClick={() => { closeManage(); setError(""); }}>취소</button>
+      <button type="button" className={styles.quiet} disabled={locked} onClick={() => { closeManage(); setError(""); }}>취소</button>
       {error && <p role="alert">{error}</p>}
     </form>}
     {open && <form className={styles.bar} onSubmit={event => { event.preventDefault(); void add(); }}>
@@ -176,7 +176,7 @@ export function RiskSiteBar({ organizations, scope, userId, locked, chooseDestin
         <input required maxLength={60} value={siteName} disabled={locked} onChange={event => setSiteName(event.target.value)} />
       </label>
       <button type="submit" disabled={locked}>추가하기</button>
-      <button type="button" disabled={submitting.current} onClick={() => {
+      <button type="button" className={styles.quiet} disabled={submitting.current} onClick={() => {
         setOpen(false);
         setError("");
         setOrganizationId("");

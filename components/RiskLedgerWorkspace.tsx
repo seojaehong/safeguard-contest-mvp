@@ -2280,15 +2280,6 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                 {lastExcel && <p>마지막으로 받은 파일 · {lastExcel} (한국 시각)</p>}
                 {confirmed && confirmedMaterials}
               </>}
-              <Fold when={firstTimeCycle} title="참여·공유·교육 기록과 보존 항목">
-              <section className={styles.finishProgress} aria-label="기록 진행">
-                {anonymousReports > 0 && <p className={styles.muted}>익명 제보 {anonymousReports}건(참여자 확인 불가)</p>}
-                <strong>참여·공유·교육 기록 3가지 중 {done.filter(Boolean).length}가지 남김</strong>
-                <div>{["근로자 참여", "결과 공유", "교육"].map((name, i) => <span key={name} data-complete={done[i]}>{done[i] && <span aria-hidden="true">✓ </span>}{name}<small className={styles.srOnly}>{done[i] ? " 완료" : " 미완료"}</small></span>)}</div>
-                {/* 노동부 안내서(2026.12.) 61쪽 — 판정하지 않고 보존 항목 이름만 안내한다. */}
-                <p className={styles.muted}>평가 결과는 실시 시기·담당자, 참여 노동자·노동자대표, 유해·위험 요인, 위험성 수준 결정 결과, 개선대책 수립 내용·이행 결과를 남기고, 개선대책 수립을 마친 다음 날부터 3년 보존해요.</p>
-                {retention.length > 0 && <p aria-label="보존 항목 입력 확인">보존 항목 입력 확인 · {retention.filter(item => item.recorded).length}/5 — {retention.map(({ label, recorded }) => `${label} ${recorded ? "입력됨" : "확인 필요"}`).join(" · ")}. 입력된 칸만 봐요. 참여한 사람을 확인할 명단·서명부는 따로 보관해 주세요.</p>}
-              </section>
               {cycle && <WorkerReportInbox key={cycleId} scope={scope} cycleId={cycleId} confirmed={confirmed} visible={activeStep === "finish"}
                 onDirty={markForm("worker-report")} cycles={cycles}
                 refresh={async () => {
@@ -2298,6 +2289,15 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                   await refreshAssessments(cycleId);
                   if (cycleId === currentCycle.current) await refreshLifecycle(cycleId);
                 }} />}
+              <Fold when={firstTimeCycle} title="참여·공유·교육 기록과 보존 항목">
+              <section className={styles.finishProgress} aria-label="기록 진행">
+                {anonymousReports > 0 && <p className={styles.muted}>익명 제보 {anonymousReports}건(참여자 확인 불가)</p>}
+                <strong>참여·공유·교육 기록 3가지 중 {done.filter(Boolean).length}가지 남김</strong>
+                <div>{["근로자 참여", "결과 공유", "교육"].map((name, i) => <span key={name} data-complete={done[i]}>{done[i] && <span aria-hidden="true">✓ </span>}{name}<small className={styles.srOnly}>{done[i] ? " 완료" : " 미완료"}</small></span>)}</div>
+                {/* 노동부 안내서(2026.12.) 61쪽 — 판정하지 않고 보존 항목 이름만 안내한다. */}
+                <p className={styles.muted}>평가 결과는 실시 시기·담당자, 참여 노동자·노동자대표, 유해·위험 요인, 위험성 수준 결정 결과, 개선대책 수립 내용·이행 결과를 남기고, 개선대책 수립을 마친 다음 날부터 3년 보존해요.</p>
+                {retention.length > 0 && <p aria-label="보존 항목 입력 확인">보존 항목 입력 확인 · {retention.filter(item => item.recorded).length}/5 — {retention.map(({ label, recorded }) => `${label} ${recorded ? "입력됨" : "확인 필요"}`).join(" · ")}. 입력된 칸만 봐요. 참여한 사람을 확인할 명단·서명부는 따로 보관해 주세요.</p>}
+              </section>
               <div className={styles.finishGrid}>
                 <section className={styles.finishPaper}>
                   <h3>평가표 첫 장</h3>

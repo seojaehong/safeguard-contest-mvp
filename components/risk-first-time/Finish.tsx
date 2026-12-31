@@ -136,7 +136,7 @@ export function Finish({ rows, quality, busy, confirmed, record, changeRecord, j
         <button type="button" className={styles.quiet} disabled={busy} onClick={first}>먼저 적기</button>
       </div>}
     </>}
-    {!confirmed && <fieldset className={styles.inlineFields} disabled={busy}>
+    {!confirmed && <fieldset className={styles.inlineFields + " " + styles.finishConfirm} disabled={busy}>
       <div><label className={styles.field}>확정한 사람<input required value={name} onChange={e => changeName(e.target.value)} /></label>
       <small>대신 작성할 때는 확정한 분의 이름을 적어 주세요.</small></div>
       <label className={styles.field}>개선대책 수립 완료일<input type="date" required value={date} onChange={e => changeDate(e.target.value)} /></label>

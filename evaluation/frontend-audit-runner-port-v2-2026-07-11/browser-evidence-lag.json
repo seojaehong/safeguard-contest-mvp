@@ -1066,5 +1066,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "오늘 할 일 마지막 검수 반영",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "6a3c12aab22dbb529b6d8134d668c2c777b29cc7715cb4b97fc5e2d7d8bc88e6",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "받기 화면 참여 링크와 동의 카드 모양 정리",
+    "recordedAt": "2026-12-30"
   }
 ]
