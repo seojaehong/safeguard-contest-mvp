@@ -25,6 +25,7 @@ import type { ReadFirstTimeIndustry } from "@/lib/risk-v0/first-time/industries"
 import type { FirstTimeOrigin } from "@/lib/risk-v0/first-time/draft";
 import { firstTimeDraft, firstTimeJobs, firstTimePreview, type FirstTimeInput } from "@/lib/risk-v0/first-time/assessment";
 import { LedgerServiceError } from "@/lib/risk-v0/ledger-error";
+import type { ReportKind } from "@/lib/risk-v0/report-kinds";
 
 /** 처음 하는 소규모 사업장 기본 척도 — 3단계 판단(상·중·하). 결과 화면에서 바꿀 수 있다(연구 문서 6절 3번) */
 export const FIRST_TIME_SCALE = "three_level_v1" as const;
@@ -64,7 +65,7 @@ import { buildMeetingSnapshot } from "@/lib/risk-v0/meeting-snapshot";
 import { EDUCATION_MEASURE_FIT, TBM_MEASURE_FIT, buildTbmSnapshot, tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
 import { RISK_V0_ACCEPTABLE, rowKey } from "@/lib/risk-v0/row";
 import { SCALE_IDS, isScaleId } from "@/lib/risk-v0/scale-registry";
-import { boundaryGrades, type GradeManagement, type ScaleBoundary, applyRiskInput, BUILTIN_SPECS, shapeOf, specFromRow, validateCustomScale, viewOf, type CustomScaleInput, type ScaleSpec, type ScaleView } from "@/lib/risk-v0/scale-spec";
+import { boundaryGrades, type GradeManagement, type ScaleBoundary, applyRiskInput, BUILTIN_SPECS, dominantScaleId, inheritedScale, shapeOf, specFromRow, validateCustomScale, viewOf, type CustomScaleInput, type ScaleSpec, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import type { Json } from "@/lib/supabase-admin";
 
 export type RunOfficeJob = <T>(request: OfficeJobRequest) => Promise<OfficeJobSuccess<T>>;
@@ -139,7 +140,7 @@ function withoutRoster<T extends object>(row: T): T {
   return rest as T;
 }
 
-function workbookRecords(participation: readonly ParticipationRow[], sharing: readonly SharingRow[], artifacts: readonly RecordArtifact[]) {
+function workbookRecords(participation: readonly ParticipationRow[], sharing: readonly SharingRow[], artifacts: readonly RecordArtifact[], names?: ReadonlyMap<string, string>) {
   const references = new Map<string, string>();
   for (const { template_id, id } of artifacts) {
     const prefix = { broadcast: "사용 전파본 · ", education: "사용 교안 · ", tbm: "사용 카드 " }[template_id];
@@ -150,7 +151,7 @@ function workbookRecords(participation: readonly ParticipationRow[], sharing: re
     step: PARTICIPATION_STEPS[PARTICIPATION_STAGES.findIndex(s => s.key === p.stage)],
     date: kstToday(Date.parse(p.held_at)),
     participants: [
-      `${p.participant_count}명`, p.participant_roles,
+      `${p.participant_count}명`, p.participant_roles, names?.get(p.id),
       p.principal_worker_count != null && `도급인 ${p.principal_worker_count}명`,
       p.contractor_worker_count != null && `수급인 ${p.contractor_worker_count}명`
     ].filter(Boolean).join(" · "),
@@ -213,9 +214,9 @@ export function storeErrorToService(error: unknown): unknown {
 
 /** ops = 핵심요인 기술법(OPS) 행 입력 중 원장 칸에 없는 것(누가 위험한가·추가 개선 필요 여부) — 원값으로만 둔다 */
 export type OpsRaw = { who?: string; needsImprovement?: "yes" | "no" | null };
-/** origin = 처음 만들어요 초안 행의 재현 기록(답 코드·질문 목록 판·개념·라이브러리 판). 행을 고쳐도 그대로 둔다 */
+/** origin = 처음 만들어요 초안 행의 재현 기록(답 코드·질문 목록 판·개념·라이브러리 판) 또는 행의 출처(사진·직접·근로자 제보). 행을 고쳐도 그대로 둔다 */
 type FirstTimeResult = { cycleId: string; cycleLabel: string; assessmentType: CycleRow["assessment_type"]; rowCount: number; needsCheck: number; unreviewedCount: number; excluded: number; qsetVersion: string };
-type RowOrigin = FirstTimeOrigin | ({ kind: "photo" | "manual" } & Partial<Omit<FirstTimeOrigin, "kind">>);
+type RowOrigin = FirstTimeOrigin | ({ kind: "photo" | "manual" | "worker_report"; reportKind?: ReportKind } & Partial<Omit<FirstTimeOrigin, "kind">>);
 type RawValues = { carriedFirstTime?: true; firstTimeResult?: FirstTimeResult; cells?: Record<string, CellOriginal>; extra?: Partial<Record<LedgerField, string>>; scale?: Partial<Record<ScaleAxis, XlsxRaw>>; ops?: OpsRaw; origin?: RowOrigin };
 
 function rawValuesOf(row: AssessmentRow): RawValues {
@@ -347,13 +348,6 @@ function scaleView(row: ScaleRow): ScaleView {
   return viewOf(specFromRow(row));
 }
 
-/** 이 회차 행에 가장 많이 걸린 척도 id(제안값) */
-function dominantScaleId(rows: AssessmentRow[]): string | null {
-  const counts = new Map<string, number>();
-  for (const r of rows) if (r.scale_id) counts.set(r.scale_id, (counts.get(r.scale_id) ?? 0) + 1);
-  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-}
-
 const CLEANUP_TIMEOUT_MS = 2_000;
 
 export function createLedgerService(deps: LedgerServiceDeps) {
@@ -414,6 +408,11 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     return evaluateQuality(await qualityInput(scope, cycle, codes));
   }
 
+  function reportParticipation(scope: Scope, cycleId: string, rows: readonly ParticipationRow[]) {
+    return rows.some(p => p.method === "other" && ["근로자 제보", "제보자 조치 결과 확인"].includes(p.method_detail))
+      ? store.reportParticipation?.(scope, cycleId) : undefined;
+  }
+
   async function qualityInput(scope: Scope, cycle: CycleRow, codes: ContentCodes = {}): Promise<QualityInput> {
     const [rows, scales, actions, participation, sharing, previous, reference] = await Promise.all([
       store.listAssessments(scope, cycle.id),
@@ -430,6 +429,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           })
         : Promise.resolve(null)
     ]);
+    const automatic = await reportParticipation(scope, cycle.id, participation);
     const previousRows = new Map<string, ContentPreviousRow>(previous.filter((r) => r.hazard_id).map((r) => [r.hazard_id!, { fields: fieldsOf(r), scale: rawValuesOf(r).scale ?? {} }]));
     return {
       checkTaskClassification: true,
@@ -442,7 +442,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           recommended: origin?.recommended ?? null, firstTime: origin?.kind === "first_time", ops: ops ? { needsImprovement: ops.needsImprovement ?? null } : undefined };
       }),
       actions: actions.map((a) => ({ id: a.id, assessmentId: a.assessment_id, measure: a.measure, controlStage: a.control_stage, owner: a.owner, dueOn: a.due_on, status: a.status })),
-      participation: participation.map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested, workerRepParticipated: p.worker_rep_participated, participantCount: p.participant_count })),
+      participation: participation.filter(p => !automatic?.get(p.id)?.anonymous).map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested, workerRepParticipated: p.worker_rep_participated, participantCount: p.participant_count })),
       sharing: sharing.map((s) => ({ timing: s.timing, resultSharingMethod: isResultSharingMethod(s), forNewOrChangedWorkers: s.for_new_or_changed_workers })),
       today: today(),
       content: { reference, previousRows }
@@ -1523,17 +1523,14 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       }
       if (!String(fields.hazard ?? "").trim()) throw new LedgerServiceError(400, "BAD_INPUT", "위험요인 문장이 필요하다");
       const rows = await store.listAssessments(scope, input.cycleId);
-      const scaleId = dominantScaleId(rows);
-      const scales = await store.listScales(scope, input.cycleId);
-      const scaleRow = scaleId ? scales.find(s => s.id === scaleId) : !rows.length && scales.length === 1 ? scales[0] : undefined;
-      const spec = scaleRow ? specFromRow(scaleRow) : null;
-      const scale = riskInput(spec, input.scale ?? {}, {});
+      const inherited = inheritedScale(rows, await store.listScales(scope, input.cycleId));
+      const scale = riskInput(inherited.spec, input.scale ?? {}, {});
       const [row] = await store
         .insertAssessments(scope, [
           {
             cycle_id: input.cycleId,
             hazard_id: null,
-            scale_id: scaleRow?.id ?? null,
+            scale_id: inherited.id,
             source_file_id: null,
             anchor_sha256: null,
             anchor_sheet: null,
@@ -1549,7 +1546,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
             accident_type: "",
             hazard_text: "",
             current_controls: "",
-            method: spec ? spec.method || spec.name : "",
+            method: inherited.method,
             acceptable: "unknown",
             ...assessmentColumns(fields, scale, {}, undefined, input.defaultAssignment && fields.controlMeasure?.trim()
               ? { kind: fields.process ? "manual" : "photo", defaultAssignment: true } : undefined)
@@ -1804,7 +1801,9 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         return [{ kind: a.template_id, id: a.id, fileName: exportFileName(base, label, "pptx"), issuedAt: a.issued_at,
           date: kstToday(Date.parse(a.issued_at)), ...education }];
       });
-      return { participation: participation.map(withoutRoster), sharing, materials,
+      const automatic = await reportParticipation(scope, cycleId, participation);
+      return { participation: participation.map(p => automatic?.has(p.id)
+        ? { ...withoutRoster(p), fromWorkerReport: true, ...automatic.get(p.id) } : withoutRoster(p)), sharing, materials,
         tbmCards: artifacts.filter(a => a.template_id === "tbm").map(cardDetails) };
     },
 
@@ -1906,6 +1905,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         relatedNumbers: d.assessment_id ? numbers.get(d.assessment_id) : "회차 전체",
         note: `확인 ${d.confirmed_by_name}\n근거 ${d.basis}`
       }));
+      const names = participation.some(p => p.method === "other" && ["근로자 제보", "제보자 조치 결과 확인"].includes(p.method_detail))
+        ? await store.reportParticipantNames?.(scope, cycle.id) : undefined;
       const spec = buildV0WorkbookSpec({
         siteName: site,
         cycle: cycle.cycle_label,
@@ -1914,7 +1915,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         period: cycle.conducted_from || cycle.conducted_to ? `${cycle.conducted_from ?? ""} ~ ${cycle.conducted_to ?? ""}` : "",
         personInCharge: cycle.person_in_charge ?? "",
         status: confirmed ? { label: "확정", version: cycle.revision_no } : { label: "초안" },
-        ...workbookRecords(participation.map(withoutRoster), sharing, artifacts),
+        ...workbookRecords(participation.map(withoutRoster), sharing, artifacts, names),
         meetings
       }, v0Rows);
       const artifactId = deps.newId();

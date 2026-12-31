@@ -36,7 +36,7 @@ export function ledgerRowToV0Row(row: AssessmentRow, fields: Partial<Record<Ledg
     accidentType: f("accidentType"),
     hazard: f("hazard"),
     identificationMethod: f("identificationMethod"),
-    workerReported: null,
+    workerReported: isRecord(raw.origin) && raw.origin.kind === "worker_report" ? true : null,
     currentControls: f("currentControls"),
     method: row.method,
     // 원장 척도 키(내장 척도면 등록부 id 와 같다). 척도가 없으면 「none」 — 스냅숏이 「척도 없음」으로 적는다

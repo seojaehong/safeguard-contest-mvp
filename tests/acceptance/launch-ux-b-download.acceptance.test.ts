@@ -166,6 +166,9 @@ async function openMemberCycle(page: Page, script: string) {
     if (url.pathname === "/fixture-session") return route.fulfill({ json: session });
     if (url.pathname === "/fixture-workpack") return route.fulfill({ json: buildMockAskResponse("합성 현장", [], "mock", "test") });
     if (!url.pathname.startsWith(ledgerPath)) return route.abort();
+    if (url.pathname === ledgerPath + "worker-reports" && route.request().method() === "GET") {
+      return route.fulfill({ json: { reports: [] } });
+    }
     switch (url.pathname.slice(ledgerPath.length)) {
       case "context": return route.fulfill({ json: { organizations: [org] } });
       case "cycles": return route.fulfill({ json: { cycles: created ? [cycle] : [] } });

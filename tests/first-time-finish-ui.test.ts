@@ -43,6 +43,8 @@ describe("first-time review and finish", { timeout: 30000 }, () => {
     // 0명은 저장할 참여 기록이 없다. 확정한 뒤 사업장을 바꾸지 못하게 막지 않는다
     await expect.poll(() => button(p, "사업장 추가").getAttribute("aria-disabled")).toBe("false");
     // 작업 전 점검 기록을 적다 말면 사업장을 바꿀 수 없고, 지우면 다시 풀린다
+    await p.route("**/ledger/worker-reports**", r => r.fulfill({ json: { reports: [] } }));
+    await p.route("**/ledger/report-links**", r => r.fulfill({ json: { links: [] } }));
     await p.evaluate(() => document.querySelectorAll("details").forEach(item => { item.open = true; }));
     await field(p, "진행 역할").fill("현장 반장");
     await expect.poll(() => button(p, "사업장 추가").getAttribute("aria-disabled")).toBe("true");

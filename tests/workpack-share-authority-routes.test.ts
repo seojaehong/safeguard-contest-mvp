@@ -205,16 +205,22 @@ function publicSession(siteId: string | null = "site-1") {
   };
 }
 
-function agreementQuery(agreed: boolean) {
+function agreementQuery(agreed: boolean | string) {
+  let matchesVersion = false;
   const query = {
     select() { return query; },
     eq() { return query; },
-    async maybeSingle() { return { data: agreed ? { id: "signature" } : null, error: null }; }
+    in(key: string, versions: string[]) {
+      matchesVersion = key === "version" && (agreed === true || (typeof agreed === "string" && versions.includes(agreed)));
+      return query;
+    },
+    limit() { return query; },
+    async maybeSingle() { return { data: matchesVersion ? { id: "signature" } : null, error: null }; }
   };
   return query;
 }
 
-function makeShareInsertClient(agreed = true) {
+function makeShareInsertClient(agreed: boolean | string = true) {
   let inserted: unknown = null;
   return {
     client: {
@@ -899,6 +905,17 @@ describe("share session route authority", () => {
     });
     expect(response.status).toBe(200);
     expect(tables).not.toHaveBeenCalledWith("processing_agreements");
+  });
+
+  it("creates a workpack share session under the previous annex", async () => {
+    const fake = makeShareInsertClient("2026-12-24");
+    mocks.createSupabaseAdminClient.mockReturnValue(fake.client);
+    const { POST } = await import("@/app/api/workpacks/[id]/share-sessions/route");
+    const response = await POST(jsonRequest(`/api/workpacks/${WORKPACK_ID}/share-sessions`, {
+      recipients: [WORKER_ID]
+    }), { params: Promise.resolve({ id: WORKPACK_ID }) });
+    expect(response.status).toBe(200);
+    expect(fake.inserted()).toMatchObject({ recipients_snapshot: [serverRecipient] });
   });
 
   it("blocks session creation before loading recipients when the organization has not signed", async () => {

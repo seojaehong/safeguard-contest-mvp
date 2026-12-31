@@ -1036,5 +1036,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "2번 확정·받기 화면에 1번 저장 안정성(#269)을 합침",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "6b010be51f00ef74125913078f88a4ff62b59ffbe2786576023bb76854f729fe",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "3번 위험 알리기에 1번(#269)·2번(#270)을 합침",
+    "recordedAt": "2026-12-30"
   }
 ]

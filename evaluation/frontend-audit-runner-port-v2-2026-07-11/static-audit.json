@@ -1,12 +1,12 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-31T08:19:46.686Z",
-  "sourceSha": "57d17aa101969820c1fcf7a0eac5753ce5c38efd",
-  "sourceIdentity": "42488c7b6857358f263e94c79cfa9959178436caebc04560ea5d6efb96061605",
+  "generatedAt": "2026-12-31T08:28:17.469Z",
+  "sourceSha": "e832b830c1f03cb2eea495b7d7e4e8085f885341",
+  "sourceIdentity": "6b010be51f00ef74125913078f88a4ff62b59ffbe2786576023bb76854f729fe",
   "status": "pass",
   "counts": {
-    "pageFiles": 44,
-    "componentFiles": 59,
+    "pageFiles": 45,
+    "componentFiles": 60,
     "cssLines": 26037,
     "importantDeclarations": 0
   },
@@ -84,6 +84,7 @@
     "standaloneRoutes": [
       "/about",
       "/account",
+      "/participate",
       "/privacy",
       "/terms",
       "/tools/cold-check",

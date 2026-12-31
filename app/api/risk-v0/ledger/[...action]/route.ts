@@ -15,6 +15,7 @@ import { supabaseLedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
 import { buildContentReference } from "@/lib/risk-v0/content-reference";
 import { createLedgerService } from "@/lib/risk-v0/ledger-service";
 import { supabaseLedgerStore } from "@/lib/risk-v0/ledger-store";
+import { workerReports } from "@/lib/risk-v0/worker-reports";
 import { qualityPolicyFromEnv } from "@/lib/risk-v0/quality";
 import { checkProposalLimit } from "@/lib/risk-v0/proposal-limit";
 import { supabaseUsageSink, usageRecorder } from "@/lib/risk-v0/usage-events";
@@ -71,6 +72,7 @@ async function handle(request: NextRequest, context: { params: Promise<{ action:
     contentReference: (codes) => buildContentReference(hazards, codes)
   });
   const result = await handleLedgerApi(service, user.id, { method: request.method, segments: action, query: request.nextUrl.searchParams, body }, {
+    reports: workerReports(client),
     hazards,
     canAnalyzePhotos: canMemberAnalyzePhotos(isInvitedAdmin(user)),
     allIndustries: process.env.SAFECLAW_FIRST_TIME_ALL_INDUSTRIES === "true",

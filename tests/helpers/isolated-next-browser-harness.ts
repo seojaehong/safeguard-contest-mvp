@@ -27,6 +27,16 @@ type HarnessOptions = {
   environment?: Readonly<Record<string, string | undefined>>;
 };
 
+export function isolatedServerEnvironment(
+  parent: NodeJS.ProcessEnv, overrides: HarnessOptions["environment"] = {}
+) {
+  const env = { ...parent };
+  for (const key of Object.keys(env)) {
+    if (/^(?:NEXT_PUBLIC_)?SUPABASE_/iu.test(key)) delete env[key];
+  }
+  return { ...env, ...overrides, NEXT_TELEMETRY_DISABLED: "1" };
+}
+
 export type IsolatedNextBrowserHarness = {
   baseUrl: string;
   browser: Browser;
@@ -237,23 +247,17 @@ async function startIsolatedNextBrowserHarnessAttempt(
 
   let server: ChildProcessWithoutNullStreams;
   try {
-    server = mode === "prod"
-      ? spawn(
-        process.execPath,
-        [path.join(nextModule, "dist", "bin", "next"), "start", "-H", "127.0.0.1", "-p", String(port)],
-        {
-          cwd: tempPaths?.temporaryDirectory ?? process.cwd(),
-          env: { ...process.env, ...options.environment, NEXT_TELEMETRY_DISABLED: "1" },
-          windowsHide: true
-        }
-      )
-      : spawn(process.execPath, ["-e", `
+    const entry = "isolated-next-server.cjs";
+    if (tempPaths) {
+      // Next forks static-paths workers with process.execArgv. With node -e each
+      // worker would start this HTTP server again and fail with EADDRINUSE.
+      fs.writeFileSync(path.join(tempPaths.temporaryDirectory, entry), `
       const http = require("node:http");
       const imported = require(${JSON.stringify(nextModule)});
       const createNextServer = imported.default || imported;
       const app = createNextServer({
         dev: true,
-        dir: ${JSON.stringify(tempPaths?.temporaryDirectory)},
+        dir: __dirname,
         hostname: "127.0.0.1",
         port: ${port}
       });
@@ -285,11 +289,16 @@ async function startIsolatedNextBrowserHarnessAttempt(
           console.error(error);
           process.exit(1);
         });
-      `], {
-        cwd: tempPaths?.temporaryDirectory,
-        env: { ...process.env, ...options.environment, NEXT_TELEMETRY_DISABLED: "1" },
-        windowsHide: true
-      });
+      `, "utf8");
+    }
+    const args = mode === "prod"
+      ? [path.join(nextModule, "dist", "bin", "next"), "start", "-H", "127.0.0.1", "-p", String(port)]
+      : [entry];
+    server = spawn(process.execPath, args, {
+      cwd: tempPaths?.temporaryDirectory ?? process.cwd(),
+      env: isolatedServerEnvironment(process.env, options.environment),
+      windowsHide: true
+    });
   } catch (error) {
     cleanupTemporaryDirectory();
     throw error;

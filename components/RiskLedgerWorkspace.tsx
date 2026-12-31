@@ -41,6 +41,7 @@ import { RiskSheetPreview, type PreviewFocus } from "./RiskSheetPreview";
 import { FirstTimeMenu, RiskWorkflowMenu, riskWorkflowSteps, type RiskWorkflowStep } from "./RiskWorkflowMenu";
 
 import styles from "./RiskLedgerWorkspace.module.css";
+import { WorkerReportInbox } from "./WorkerReportInbox";
 
 // 위험성평가 원장 수직 조각 화면. 파일은 브라우저가 서명 URL 로 저장소에 바로 올리고, 서버는 파일을 열지 않는다
 // (읽기·채우기는 변환 작업자). 열 바인딩 후보는 머리글 사전에서 나오고 사람이 확정한다.
@@ -92,7 +93,9 @@ type BindingView = { sheet: string; standard?: boolean; columns: Column[]; rowCl
 } };
 export type Quality = { policy: "reason" | "block"; summary: { required: number; warning: number }; findings: Finding[]; retention?: { label: string; recorded: boolean }[] };
 type ActionItem = { id: string; assessment_id: string; measure: string; control_stage: ControlStage | null; owner: string; due_on: string | null; status: ActionStatus; allowedNext: ActionStatus[]; events: unknown[] };
-type ParticipationItem = { id: string; stage: string; method: string; held_at: string; participant_count: number; participant_roles: string; worker_rep_requested?: boolean | null; worker_rep_participated?: boolean | null; walkthrough_exception_reason?: string | null; note?: string };
+type ParticipationItem = { id: string; fromWorkerReport?: boolean; anonymous?: boolean; stage: string; method: string; held_at: string; participant_count: number; participant_roles: string; worker_rep_requested?: boolean | null; worker_rep_participated?: boolean | null; walkthrough_exception_reason?: string | null; note?: string };
+// An anonymous report cannot show who took part.
+const isKnownParticipation = (item: ParticipationItem) => !item.anonymous && item.participant_count > 0;
 type TbmCard = Pick<ArtifactRow, "id" | "issued_at" | "edition">;
 type SharingItem = { id: string; timing: string; method: string; shared_at: string; audience: string; audience_count: number | null; method_detail?: string; note?: string; for_new_or_changed_workers: boolean; evidence_refs?: unknown[] };
 
@@ -209,6 +212,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const [flowState, setFlowState] = useState<"working" | "saved" | "picking">("picking");
   const [cycles, setCycles] = useState<Cycle[]>([]);
   const [cycleId, setCycleId] = useState("");
+  const currentCycle = useRef("");
   const [newLabel, setNewLabel] = useState("");
   const [newType, setNewType] = useState<AssessmentType>(DEFAULT_ASSESSMENT_TYPE);
   const [busy, setBusy] = useState("");
@@ -532,6 +536,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
       call<{ cycle: Cycle; assessments: Assessment[]; scales: ScaleView[]; bindings?: BindingView[] }>("GET", "assessments", undefined, { ...scope, cycleId: id }),
       call<ScaleOptions>("GET", "scales", undefined, { ...scope, cycleId: id })
     ]);
+    if (id !== currentCycle.current || data.cycle.id !== id) return;
     setDownload(null);
     setAssessments([...data.assessments].sort((a, b) => (a.anchorRow ?? 1e9) - (b.anchorRow ?? 1e9)));
     setBindings((data.bindings ?? []).map((b) => ({ ...b, columns: Array.isArray(b.columns) ? b.columns : [] })));
@@ -692,6 +697,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     setFirstTimeCycle(false);
     resetResult();
     setMessage(null);
+    currentCycle.current = id;
     setAskTables(null);
     setCycleId(id);
     setRegistered(null);
@@ -811,6 +817,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
       call<{ participation: ParticipationItem[]; sharing: SharingItem[]; tbmCards: TbmCard[]; materials?: typeof recordMaterials }>("GET", "records", undefined, q),
       call<{ decisions: DecisionItem[] }>("GET", "decisions", undefined, q)
     ]);
+    if (id !== currentCycle.current) return;
     acceptQuality(id, qual);
     setActions(act.actions);
     setDecisionList(dec.decisions);
@@ -849,7 +856,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     }, [item.id, toStatus]);
   }
 
-  const hasParticipation = quickJoined || participation.some(item => item.participant_count > 0);
+  const hasParticipation = quickJoined || participation.some(isKnownParticipation);
   const hasParticipants = Number(partDraft.participantCount) > 0;
 
   async function saveParticipation(quick = false) {
@@ -1235,7 +1242,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
           const fresh = await call<{ participation: ParticipationItem[] }>("GET", "records", undefined, { ...scope, cycleId });
           setParticipation(fresh.participation);
           setQuickJoined(false);
-          const joined = fresh.participation.some(item => item.participant_count > 0);
+          const joined = fresh.participation.some(isKnownParticipation);
           if (!joined) lastParticipation.current = { key: "" };
           if (!hasParticipants && joined !== hasParticipation) {
             setMessage({ tone: "error", text: "참여 기록이 바뀌었어요. 확인하고 다시 눌러 주세요." });
@@ -1556,7 +1563,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const educated = sharing.filter(item => item.method === "safety_education");
   const isJournal = (item: SharingItem) => item.method === "periodic_meeting" && item.method_detail === TBM_LOG_LABEL;
   const shared = sharing.filter(item => isResultSharingMethod(item) || (item.method !== "safety_education" && !isJournal(item)));
-  const done = [firstTimeCycle ? hasParticipation : participation.length > 0, shared.some(item => item.timing === "after"), educated.length > 0];
+  const anonymousReports = participation.filter(p => p.anonymous && p.stage === "hazard_identification").length;
+  const done = [firstTimeCycle ? hasParticipation : participation.some(p => !p.anonymous), shared.some(item => item.timing === "after"), educated.length > 0];
   const retention = qualityStale ? [] : quality?.retention ?? [];
   const badge = (recorded: boolean, received: boolean) => <span className={styles.finishBadge} data-done={recorded}>{recorded ? "기록 남김" : received ? "자료 받음" : "안 함"}</span>;
   const firstSheet = preview ? { ...preview, rows: preview.rows.slice(0, 8) } : {
@@ -2225,12 +2233,19 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
               </>}
               <Fold when={firstTimeCycle} title="참여·공유·교육 기록과 보존 항목">
               <section className={styles.finishProgress} aria-label="기록 진행">
+                {anonymousReports > 0 && <p className={styles.muted}>익명 제보 {anonymousReports}건(참여자 확인 불가)</p>}
                 <strong>참여·공유·교육 기록 3가지 중 {done.filter(Boolean).length}가지 남김</strong>
                 <div>{["근로자 참여", "결과 공유", "교육"].map((name, i) => <span key={name} data-complete={done[i]}>{done[i] && <span aria-hidden="true">✓ </span>}{name}<small className={styles.srOnly}>{done[i] ? " 완료" : " 미완료"}</small></span>)}</div>
                 {/* 노동부 안내서(2026.12.) 61쪽 — 판정하지 않고 보존 항목 이름만 안내한다. */}
                 <p className={styles.muted}>평가 결과는 실시 시기·담당자, 참여 노동자·노동자대표, 유해·위험 요인, 위험성 수준 결정 결과, 개선대책 수립 내용·이행 결과를 남기고, 개선대책 수립을 마친 다음 날부터 3년 보존해요.</p>
                 {retention.length > 0 && <p aria-label="보존 항목 입력 확인">보존 항목 입력 확인 · {retention.filter(item => item.recorded).length}/5 — {retention.map(({ label, recorded }) => `${label} ${recorded ? "입력됨" : "확인 필요"}`).join(" · ")}. 입력된 칸만 봐요. 참여한 사람을 확인할 명단·서명부는 따로 보관해 주세요.</p>}
               </section>
+              {cycle && <WorkerReportInbox key={cycleId} scope={scope} cycleId={cycleId} confirmed={confirmed} visible={activeStep === "finish"}
+                refresh={async () => {
+                  if (cycleId !== currentCycle.current) return;
+                  await refreshAssessments(cycleId);
+                  if (cycleId === currentCycle.current) await refreshLifecycle(cycleId);
+                }} />}
               <div className={styles.finishGrid}>
                 <section className={styles.finishPaper}>
                   <h3>평가표 첫 장</h3>
@@ -2289,7 +2304,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                   <button type="button" onClick={addParticipation} aria-describedby="part-save-hint" disabled={!partDraft.heldAt || (firstTimeCycle ? !hasParticipants : partDraft.participantCount === "") || Boolean(busy)}>참여 기록 추가</button>
                 </fieldset>
                       <p id="part-save-hint">참여한 날과 인원을 적은 뒤 저장해 주세요. 저장할 때마다 참여 기록이 하나씩 추가돼요.</p>
-                      {participation.map(p => <p key={p.id}>{kstDate(p.held_at)} · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {p.participant_roles} {p.participant_count}명 · 근로자대표 요구 {p.worker_rep_requested == null ? "미기재" : p.worker_rep_requested ? "있음" : "없음"}{` · 참여 ${p.worker_rep_participated === true ? "확인" : p.worker_rep_participated === false ? "불참" : "미기재"}`}{p.walkthrough_exception_reason ? ` · 순회 점검 못 한 사정: ${p.walkthrough_exception_reason}` : ""} {p.note} {deleteControl(`participation/${p.id}`)}</p>)}
+                      {participation.map(p => <p key={p.id}>{kstDate(p.held_at)} · {labelOf(PARTICIPATION_STAGES, p.stage)} · {labelOf(PARTICIPATION_METHODS, p.method)} · {p.anonymous ? "익명 참여" : `${p.participant_roles} ${p.participant_count}명`} · 근로자대표 요구 {p.worker_rep_requested == null ? "미기재" : p.worker_rep_requested ? "있음" : "없음"}{` · 참여 ${p.worker_rep_participated === true ? "확인" : p.worker_rep_participated === false ? "불참" : "미기재"}`}{p.walkthrough_exception_reason ? ` · 순회 점검 못 한 사정: ${p.walkthrough_exception_reason}` : ""} {p.note} {!p.fromWorkerReport && deleteControl(`participation/${p.id}`)}</p>)}
                     </details>
                   </article>
                   <article>
