@@ -1251,6 +1251,7 @@
 }
 .startPromo { margin-block: var(--space-4); }
 .startPromo:first-child { margin-top: 0; }
+.startPromo:empty { display: none; }
 .wrap .todayAction { justify-self: start; justify-content: center; min-width: 200px; text-align: center; min-height: 52px; padding-inline: 24px; background: var(--sign-blue); color: white; border-color: var(--sign-blue); font-weight: 700; }
 .finish .finishPrimary { background: var(--sign-blue); color: white; border-color: var(--sign-blue); font-weight: 700; }
 .finishHead .finishPrimary { min-height: 52px; padding-inline: 24px; }

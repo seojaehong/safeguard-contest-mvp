@@ -39,6 +39,11 @@
   scroll-margin-top: 80px;
 }
 
+/* 화면 이름이 위에 있으면 그것까지 보이게 멈춘다 */
+.pageTitle ~ .title {
+  scroll-margin-top: 128px;
+}
+
 .title:focus {
   outline: none;
 }

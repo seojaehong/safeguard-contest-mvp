@@ -2,12 +2,18 @@ import { koreanToday } from "./result";
 
 /** 화면을 열어 둔 채 날이 바뀌어도 날짜 안내가 따라오게 한다 */
 export function watchToday(update: (today: string) => void) {
-  const refresh = () => update(koreanToday());
+  const DAY = 86_400_000;
+  let timer: ReturnType<typeof setTimeout>;
+  const refresh = () => {
+    update(koreanToday());
+    clearTimeout(timer);
+    // 다음 한국 시각 0시에 맞춘다. 화면 안의 안내가 모두 같은 순간에 바뀐다
+    timer = setTimeout(refresh, DAY - ((Date.now() + 9 * 3_600_000) % DAY));
+  };
   refresh();
-  const timer = setInterval(refresh, 60_000);
   document.addEventListener("visibilitychange", refresh);
   return () => {
-    clearInterval(timer);
+    clearTimeout(timer);
     document.removeEventListener("visibilitychange", refresh);
   };
 }
