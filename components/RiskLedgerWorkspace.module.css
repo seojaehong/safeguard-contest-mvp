@@ -26,6 +26,18 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* 휴대폰에서는 고르는 칸이 좁아 긴 이름이 잘린다. 넓은 화면에서는 같은 이름을 두 번 보이지 않는다 */
+.fullSite {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+@media (min-width: 721px) {
+  .siteBar .fullSite {
+    display: none;
+  }
+}
+
 .siteBar select,
 .siteBar input {
   min-width: 0;
@@ -1249,7 +1261,7 @@
 .reportInbox p[role="alert"] { color: var(--ink); font-weight: 600; }
 .reportInbox > p:empty { margin-top: -12px; }
 .reportInbox > details { border-top: 1px solid var(--rule-soft); padding-top: 8px; }
-.reportInbox > details > summary { display: flex; align-items: center; gap: 6px; min-height: 44px; }
+.reportInbox > details > summary { gap: 6px; padding-block: 11px; }
 .reportInbox > details[open] > :not(summary) { margin-top: 12px; }
 .reportInbox > :global(.processing-agreement) { margin: 0; }
 .copyRow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }

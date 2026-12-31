@@ -31,7 +31,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
   const [links, setLinks] = useState<Link[]>([]);
   const [agreementToken, setAgreementToken] = useState<string>();
   const [issued, setIssued] = useState<{ id: string; url: string }>();
-  const [copied, setCopied] = useState("");
+  const [copied, setCopied] = useState<{ url: string; text: string }>();
   const address = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -40,6 +40,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
   const [version, setVersion] = useState(0);
   const saves = useRef(0);
   const linkChanges = useRef(0);
+  const awaitingConsent = useRef(false);
   const folded = useRef(true);
   const box = useRef<HTMLDetailsElement>(null);
   const sending = useRef<HTMLFormElement>(null);
@@ -101,6 +102,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
           return null;
         }))?.access_token;
         if (token) {
+          awaitingConsent.current = true;
           setAgreementToken(token);
           return;
         }
@@ -112,9 +114,11 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
   }
 
   async function issue() {
+    // This request makes the link, so a consent still being saved must not make another.
+    awaitingConsent.current = false;
     const link = await call<{ id: string; token: string; expiresAt: string }>("POST", "report-links", scope);
     linkChanges.current++;
-    setCopied("");
+    setAgreementToken(undefined);
     setIssued({ id: link.id, url: window.location.origin + "/participate#" + link.token });
     setLinks(items => [{ id: link.id, expires_at: link.expiresAt }, ...items.filter(item => item.id !== link.id)]);
   }
@@ -122,21 +126,21 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
   async function copy() {
     if (!issued) return;
     // Emptied first, so a second copy is announced too.
-    setCopied("");
-    let copied = true;
+    setCopied(undefined);
+    let done = true;
     try {
       await navigator.clipboard.writeText(issued.url);
     } catch (err) {
       console.warn("Could not copy the report link", err);
-      copied = false;
+      done = false;
     }
     // Replaced or revoked meanwhile: say nothing about the old link.
     if (address.current?.value !== issued.url) return;
-    if (copied) setCopied("복사했어요. 작업자에게 보내 주세요.");
+    if (done) setCopied({ url: issued.url, text: "복사했어요. 작업자에게 보내 주세요." });
     else {
       address.current.focus();
       address.current.select();
-      setCopied("자동으로 복사하지 못했어요. 선택된 링크를 직접 복사해 주세요.");
+      setCopied({ url: issued.url, text: "자동으로 복사하지 못했어요. 선택된 링크를 직접 복사해 주세요." });
     }
   }
 
@@ -144,10 +148,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
     await call("DELETE", "report-links/" + id, undefined, scope);
     linkChanges.current++;
     setLinks(items => items.filter(l => l.id !== id));
-    if (issued?.id === id) {
-      setIssued(undefined);
-      setCopied("");
-    }
+    if (issued?.id === id) setIssued(undefined);
   }
 
   function save(e: FormEvent<HTMLFormElement>, row: Report, action: "accept" | "dismiss" | "action_done") {
@@ -173,18 +174,18 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
   return <section className={styles.finishConfirm + " " + styles.reportInbox}>
     <div className={styles.finishRowHead}>
       <h3>작업자에게 위험을 물어보세요</h3>
-      <button type="button" disabled={busy || Boolean(agreementToken)} onClick={() => run(issue)}>참여 링크 만들기</button>
+      <button type="button" disabled={busy} onClick={() => run(issue)}>참여 링크 만들기</button>
     </div>
     <p>링크를 받은 작업자가 휴대폰으로 위험을 알려요.</p>
     {agreementToken && <ProcessingAgreementCard token={agreementToken} organizationId={scope.organizationId}
-      onAgreed={() => { setAgreementToken(undefined); void run(issue); }} />}
+      onAgreed={() => { setAgreementToken(undefined); if (awaitingConsent.current) void run(issue); }} />}
     {issued && <div className={styles.copyRow}>
       <label className={styles.field}>지금 복사할 참여 링크
         <input ref={address} readOnly value={issued.url} onFocus={e => e.currentTarget.select()} />
       </label>
       <button type="button" className={styles.finishPrimary} onClick={() => void copy()}>링크 복사</button>
     </div>}
-    <p role="status">{copied}</p>
+    <p role="status">{copied && copied.url === issued?.url ? copied.text : ""}</p>
     {error && <p role="alert">{error}</p>}
     <details data-today="worker_reports" ref={box} onInput={checkDirty} onToggle={e => {
     folded.current = !e.currentTarget.open;

@@ -369,29 +369,36 @@ it("merges receipts across tabs and delayed partial history, batches requests an
 
 it("signs the selected organization's annex before retrying link issuance", async () => {
   const page = await browser.newPage();
-  let signed = false;
+  let signed = false, made = 0, expired = true;
   const writes: Record<string, unknown>[] = [];
   await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
     await manager(p);
     await p.route("**/api/processing-agreement", r => {
       const body = r.request().postDataJSON();
+      if (expired) return r.fulfill({ status: 401, json: { ok: false } });
       writes.push(body);
       signed = true;
       return r.fulfill({ json: { ok: true, version: body.version, agreed: true } });
     });
     await p.route("**/ledger/report-links**", r => {
       if (r.request().method() === "GET") return r.fulfill({ json: { links: [] } });
+      if (signed) made++;
       return signed ? r.fulfill({ json: { id: "link", token: "fixture", expiresAt: "2027-01-01" } })
         : r.fulfill({ status: 409, json: { code: "processing_agreement_required" } });
     });
   } });
   await button(page, "참여 링크 만들기").click();
   expect(await button(page, "동의하고 계속").isDisabled()).toBe(true);
-  expect(await button(page, "참여 링크 만들기").isDisabled(), "one link per agreement").toBe(true);
   await page.getByRole("radio", { name: "대표자입니다" }).check();
   await page.getByRole("checkbox", { name: /개인정보 처리위탁/ }).check();
   await button(page, "동의하고 계속").click();
+  await page.getByText("동의를 저장하지 못했어요", { exact: false }).waitFor();
+  // An expired sign-in: asking for the link again picks up the current one.
+  expired = false;
+  await button(page, "참여 링크 만들기").click();
+  await button(page, "동의하고 계속").click();
   await page.getByLabel("지금 복사할 참여 링크").waitFor();
+  expect(made, "one link per agreement").toBe(1);
   expect(await page.getByLabel("지금 복사할 참여 링크").inputValue()).toMatch(/^https?:\/\/[^/]+\/participate#fixture$/u);
   expect(writes).toMatchObject([{ organizationId: scope.organizationId, signerRole: "대표자" }]);
   await page.close();
