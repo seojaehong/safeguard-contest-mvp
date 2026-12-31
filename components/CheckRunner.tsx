@@ -141,7 +141,7 @@ export function CheckRunner({ config }: { config: CheckConfig }) {
     return (
       <section className={styles.wrap}>
         {/* 날짜를 알기 전에도 자리를 잡아 두어 목록이 아래로 밀리지 않게 한다 */}
-        <p className={styles.notice} style={today ? undefined : { visibility: "hidden" }}>{keepDates(config.notice(today))}</p>
+        <p data-period className={styles.notice} style={today ? undefined : { visibility: "hidden" }}>{keepDates(config.notice(today))}</p>
         {state.answeredOn && today && state.answeredOn < today && Object.keys(state.answers).length > 0 ? (
           <p className={styles.text}>{state.answeredOn}에 답한 내용이 남아 있어요. 그대로 이어서 고치거나 지우고 새로 시작하세요.</p>
         ) : null}
@@ -197,7 +197,7 @@ export function CheckRunner({ config }: { config: CheckConfig }) {
   if (area && typeof step === "number") {
     const last = step === areas.length - 1;
     return (
-      <section className={styles.wrap}>
+      <section data-checking className={styles.wrap}>
         <p className={styles.sub}>{step + 1} / {areas.length}</p>
         <h2 ref={heading} tabIndex={-1} className={styles.title}>{area.label}</h2>
         {area.note ? <p className={styles.today}>{area.note}</p> : null}
@@ -247,7 +247,7 @@ export function CheckRunner({ config }: { config: CheckConfig }) {
   const areaOf = (item: FactoryCheckItem) => areas.find((candidate) => candidate.items.includes(item))?.label;
   const notPicked = config.areas.filter((candidate) => !areas.includes(candidate));
   return (
-    <section className={styles.wrap}>
+    <section data-checking className={styles.wrap}>
       <h2 ref={heading} tabIndex={-1} className={styles.title}>{headline}</h2>
       <p className={styles.text}>
         {result.total}개 중 {result.answered}개에 답했고, {result.yes}개는 괜찮다고 했어요.

@@ -1102,5 +1102,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "6+1 사전점검 안내 띠",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "238c4beb76ca226316bb50044cd52f0146a48a8db58ad45648332b47af683b41",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "6+1 사전점검 랜딩",
+    "recordedAt": "2026-12-30"
   }
 ]

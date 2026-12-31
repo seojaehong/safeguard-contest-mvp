@@ -1,0 +1,238 @@
+.page {
+  display: grid;
+  gap: 40px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+:is(.hero, .sample, .faq) :is(h1, h2, h3, p, dl, dd) {
+  margin: 0;
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 40px;
+  padding: 56px 48px;
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.who,
+.free,
+.dates dt {
+  font-size: 15px;
+}
+
+.hero h1 {
+  margin-block: 8px 12px;
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.lead {
+  max-width: 520px;
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.start {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 240px;
+  min-height: 56px;
+  margin-block: 28px 12px;
+  padding-inline: 28px;
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 700;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.start:hover {
+  background: var(--desk-2);
+}
+
+.start:focus-visible {
+  outline: 3px solid var(--paper);
+  outline-offset: 3px;
+}
+
+.dates {
+  display: grid;
+  flex: none;
+  gap: 20px;
+  padding-left: 40px;
+  border-left: 1px solid var(--ink-3);
+}
+
+.dates dd {
+  margin: 4px 0 0;
+  font-size: 24px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 720px) minmax(0, 1fr);
+  align-items: start;
+  gap: 40px;
+}
+
+/* 날짜를 위에서 크게 보일 때는 같은 안내를 두 번 적지 않는다 */
+.page:has(.dates) [data-period] {
+  display: none;
+}
+
+.sample {
+  display: grid;
+  gap: 12px;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.sample h2,
+.faq h2 {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.card {
+  display: grid;
+  gap: 8px;
+  padding: 20px;
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+}
+
+.card h3 {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.card dt {
+  margin-top: 8px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.card dd {
+  margin-left: 0;
+}
+
+.faq {
+  max-width: 720px;
+  color: var(--ink-2);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.faq details {
+  border-bottom: 1px solid var(--rule);
+}
+
+.faq summary {
+  padding-block: 12px;
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.faq details p {
+  padding-bottom: 16px;
+}
+
+/* 점검을 시작하면 제목과 문항만 남긴다 */
+.page:has([data-checking]) {
+  gap: 24px;
+}
+
+.page:has([data-checking]) .hero {
+  padding: 0;
+  background: none;
+  color: var(--ink);
+}
+
+.page:has([data-checking]) .hero h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.page:has([data-checking]) :is(.hero p, .start, .dates, .sample, .faq) {
+  display: none;
+}
+
+.page:has([data-checking]) .body {
+  display: block;
+}
+
+@media (max-width: 960px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hero {
+    display: grid;
+    gap: 28px;
+    padding: 40px 32px;
+  }
+
+  .dates {
+    grid-template-columns: repeat(2, auto);
+    justify-content: start;
+    gap: 28px;
+    padding: 20px 0 0;
+    border-top: 1px solid var(--ink-3);
+    border-left: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .page {
+    gap: 32px;
+  }
+
+  .hero {
+    padding: 28px 20px;
+  }
+
+  .hero h1 {
+    font-size: 32px;
+  }
+
+  .lead {
+    font-size: 16px;
+  }
+
+  .start {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .dates {
+    gap: 16px;
+  }
+
+  .dates dt {
+    font-size: 14px;
+  }
+
+  .dates dd {
+    font-size: 16px;
+  }
+}
