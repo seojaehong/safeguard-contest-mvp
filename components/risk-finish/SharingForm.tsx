@@ -52,6 +52,8 @@ function SharingForm({ receipt, education, today, busy, onSave, onDirty }: {
   const lastSaved = useRef({ key: "" });
   const values = JSON.stringify([day, target, count, instructor, method, timing, manualCourse, resultConfirmed, detail, newWorkers, evidence]);
   const start = useRef<string | null>(null);
+  // 저장하는 동안에는 칸을 잠근다. 보낸 내용과 화면에 남는 내용이 달라지지 않게
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
     start.current ??= values;
     onDirty?.(values !== start.current);
@@ -74,7 +76,9 @@ function SharingForm({ receipt, education, today, busy, onSave, onDirty }: {
       return;
     }
     setRepeatNotice(false);
-    if (await onSave(input)) {
+    setSaving(true);
+    const saved = await onSave(input).finally(() => setSaving(false));
+    if (saved) {
       lastSaved.current = { key };
       start.current = null;
       onDirty?.(false);
@@ -90,7 +94,7 @@ function SharingForm({ receipt, education, today, busy, onSave, onDirty }: {
     }
   }
 
-  return <form className={styles.finishForm} onSubmit={submit}>
+  return <form onSubmit={submit}><fieldset className={styles.finishForm} style={{ border: 0, margin: 0, padding: 0 }} disabled={saving}>
     {receipt && <h4>{course ? "이 교안으로 교육했어요" : "이 자료로 공유했어요"}</h4>}
     {receipt?.course && <p>{COURSE_LABEL[receipt.course]}</p>}
     {education && !receipt && <label className={styles.field}>실시한 교육 종류<select value={manualCourse} onChange={e => setManualCourse(e.target.value as keyof typeof COURSE_LABEL)}>
@@ -119,7 +123,7 @@ function SharingForm({ receipt, education, today, busy, onSave, onDirty }: {
     {busy && <span id={busyHint}>앞선 요청을 처리하고 있어요.</span>}
     <button type="submit" disabled={busy} aria-describedby={busy ? busyHint : undefined}>{course ? "교육 기록 저장" : "공유 기록 저장"}</button>
     {repeatNotice && <p role="status">방금 저장한 기록이에요. 시점이나 날짜를 바꾼 뒤 저장해 주세요.</p>}
-  </form>;
+  </fieldset></form>;
 }
 
 export function issueTime(stamp: string) {
@@ -135,16 +139,23 @@ export function SharingRecord({ materials, education, today, busy, onSave, onDir
   onSave: (input: SharingInput) => Promise<boolean>;
 }) {
   const ordered = [...materials].sort((a, b) => (Date.parse(b.issuedAt ?? "") || 0) - (Date.parse(a.issuedAt ?? "") || 0));
-  const [chosen, setId] = useState<string>();
-  const id = chosen ?? ordered[0]?.id ?? "";
+  const newest = ordered[0]?.id ?? "";
+  // 새 자료를 받으면 그 자료로 넘어간다. 적던 내용이 있으면 저장하거나 직접 바꿀 때까지 그대로 둔다
+  const [chosen, setChosen] = useState<{ id: string; newest: string }>();
+  const [held, setHeld] = useState<string | null>(null);
+  const id = held ?? (chosen?.newest === newest ? chosen.id : newest);
+  const markDirty = (dirty: boolean) => {
+    setHeld(dirty ? id : null);
+    onDirty?.(dirty);
+  };
   const selected = ordered.find(item => item.id === id);
   return <>
     {materials.length > 0 && <label className={styles.field}>기록에 쓸 자료
-      <select value={id} onChange={e => setId(e.target.value)}>
+      <select value={id} onChange={e => { setHeld(null); setChosen({ id: e.target.value, newest }); }}>
         <option value="">자료 연결 없이 기록</option>
         {ordered.map((item, i) => <option key={item.id} value={item.id}>{item.fileName} · {item.issuedAt ? issueTime(item.issuedAt) : "발행 시각 미상"} · {ordered.length - i}번째</option>)}
       </select>
     </label>}
-    <SharingForm key={id} onDirty={onDirty} education={education} receipt={selected} today={today} busy={busy} onSave={onSave} />
+    <SharingForm key={id} onDirty={markDirty} education={education} receipt={selected} today={today} busy={busy} onSave={onSave} />
   </>;
 }

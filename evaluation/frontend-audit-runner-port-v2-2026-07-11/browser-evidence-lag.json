@@ -994,5 +994,47 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "전부 지우기가 숨은 명부도 지움(#267)",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "32de6a5134a20fc5e274fa937b933be76400b9ff4c8b5f7f1b6f82ed7b341fad",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "시작 카드 문구, 확정 뒤 안내, 확정 화면 회의·교육 자료 묶음",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "bd841c6ff103d1f57489393f89e0ed6f17a65bc04a7ca85b219233fc116921e7",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "2번 검수 반영 — 적던 기록 유지, 확정 뒤 안내 정정, 저장 안 한 줄 확정 막기",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "d954016c74cdb7c7fc8ad457309b90fec1353c4c0434b4dd3119d42fb61f2b81",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "2번 재검수 반영 — TBM 카드 자동 바뀜 방지, 저장 안 한 허용 조건 확정 막기",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "d7cc84e78a8314babce7e6c55433761cb777cb3837ee12097b900b1a944e9673",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "2번 3차 검수 반영 — 작업일을 바꿔도 카드가 저절로 붙지 않음, 저장하는 동안 칸 잠금",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "dcea0ed6dc1829475edb78d9c41b048cd60e05e53a44e322bb0cc6424c93d8fc",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "2번 4차 검수 반영 — 다시 읽지 못했을 때 받기 화면의 옛 안내 숨김",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "42488c7b6857358f263e94c79cfa9959178436caebc04560ea5d6efb96061605",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "2번 첫 화면 안내에서 근거 없는 시간 문구 뺌",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "42488c7b6857358f263e94c79cfa9959178436caebc04560ea5d6efb96061605",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "2번 확정·받기 화면에 1번 저장 안정성(#269)을 합침",
+    "recordedAt": "2026-12-30"
   }
 ]

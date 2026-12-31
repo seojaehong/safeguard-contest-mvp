@@ -67,6 +67,11 @@ type Proposal = {
 };
 type SheetDecision = { name: string; status: "adopted" | "excluded" | "unknown"; reason?: string };
 type Registered = { standard?: boolean; sourceFile: { id: string; file_name: string; sha256: string }; sheetDecisions: SheetDecision[]; proposals: Proposal[]; reusedPreviousBinding: boolean };
+/** 시작 카드 — 큰 글씨는 하려던 일, 작은 꼬리표는 지금 상황. 버튼 이름은 꼬리표로 시작한다(수락 시험이 그 이름으로 찾는다) */
+const START_CARDS = {
+  new: { kicker: "처음 만들어요", title: "우리 업종 위험 바로 보기" },
+  upload: { kicker: "쓰던 서식이 있어요", title: "내 엑셀 점검받기" },
+} as const;
 /** 서식 없이 만든 회차(처음 만들어요)의 척도 안내 — 서식에서 읽을 것이 없으므로 시작 기준과 바꾸는 법을 알린다 */
 const SAVE_SKIPPED = "앞의 저장을 마치기 전에 누른 것은 저장하지 못했어요. 한 번 더 눌러 주세요.";
 const FIRST_TIME_SCALE_NOTE = "처음 만든 평가표는 「위험성 수준 3단계(상·중·하)」로 시작해요. 회사에서 쓰는 다른 기준(3×3·5×4 등)이 있으면 아래에서 바꿀 수 있어요.";
@@ -255,8 +260,12 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const [lastExcel, setLastExcel] = useState("");
   const [recordMaterials, setRecordMaterials] = useState<(MaterialReceipt & { kind: "broadcast" | "education" })[]>([]);
   const participantPanel = useRef<HTMLDetailsElement>(null);
+  const sharingPanel = useRef<HTMLDetailsElement>(null);
+  const educationPanel = useRef<HTMLDetailsElement>(null);
   const [eduCourse, setEduCourse] = useState<"regular" | "hire" | "change">("regular");
   const [quality, setQuality] = useState<Quality | null>(null);
+  // 확정했지만 점검 결과를 아직 다시 읽지 못했다 — 확정 전 결과로 「남긴 것」을 말하지 않는다
+  const [qualityStale, setQualityStale] = useState(false);
   const [overrideReason, setOverrideReason] = useState("");
   const [actions, setActions] = useState<ActionItem[]>([]);
   const [materialStart, setMaterialStart] = useState({ tbmDate, educationDate, eduCourse });
@@ -368,6 +377,12 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const common = commonAssignment(assessments);
   const assignmentSummary = { owner: common.owner || assignmentDefaults.owner, due: common.due || assignmentDefaults.due };
   const confirmed = cycle?.status === "confirmed";
+  // 자료를 받으면 그 기록 양식을 연다. 처음 만들어요에서는 바깥 묶음도 접혀 있어 함께 연다
+  const finishShown = Boolean(cycle && quality);
+  useEffect(() => { if (receipts.broadcast?.id) openPanel(sharingPanel.current); }, [receipts.broadcast?.id, cycleId, firstTimeCycle, finishShown]);
+  useEffect(() => { if (receipts.education?.id) openPanel(educationPanel.current); }, [receipts.education?.id, cycleId, firstTimeCycle, finishShown]);
+  // 고치고 저장하지 않은 평가 행(허용 조건 포함). 두 화면에 같은 행이 있어 행 번호로 센다
+  const unsavedRows = new Set([...dirtyRows, ...dirtyForms.filter(name => /^(?:table-)?condition:/u.test(name)).map(name => name.slice(name.indexOf(":") + 1))]).size;
   /** 올린 서식에서 온 행이 하나라도 있나 — 없으면 처음 만들어요·직접 만든 회차 */
   const fromForm = assessments.some((a) => a.anchorRow !== null);
   useEffect(() => {
@@ -640,6 +655,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     lastParticipation.current = { key: "" };
     joinRequest.current = null;
     setQuality(null);
+    setQualityStale(false);
     setDownload(null);
     setLastExcel("");
     setRecordMaterials([]);
@@ -775,6 +791,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
 
   // 점검 결과 받기 — 원장에 행이 생긴 뒤 처음 받은 남은 확인 수를 그 회차의 N 으로 남기고, 그 뒤에는 「처음 N곳 → 지금 M곳」으로 보인다
   function acceptQuality(id: string, qual: Quality) {
+    setQualityStale(false);
     setQuality({ policy: qual.policy, summary: qual.summary, findings: qual.findings, retention: qual.retention });
     if (!id || rowCount.current === 0) return;
     const first = readBaseline(id);
@@ -1093,14 +1110,20 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   }
 
   async function confirmCycle() {
-    if (!scope || !cycleId || !quality || recordDirty) return;
+    if (!scope || !cycleId || !quality || recordDirty || unsavedRows) return;
     await run("confirm", async () => {
       const data = await call<{ cycle: Cycle; issued: number }>("POST", "confirm", { ...scope, cycleId, measuresCompletedOn: completedOn, confirmedByName: confirmName, overrideReason: quality.summary.required && quality.policy === "reason" && showReason ? overrideReason.trim() || undefined : undefined });
       setDownload(null);
       setCycles((all) => all.map((c) => (c.id === cycleId ? { ...c, status: data.cycle.status } : c)));
+      setQualityStale(true);
       setMessage({ tone: "ok", text: "평가를 확정했어요." });
-      await refreshAssessments();
-      await refreshLifecycle();
+      try {
+        await refreshAssessments();
+        await refreshLifecycle();
+      } catch (error) {
+        console.warn("Cycle confirmed but could not be refreshed", error);
+        setMessage({ tone: "error", text: "평가를 확정했어요. 화면을 다시 불러오지 못했으니 새로고침해 주세요." });
+      }
     });
   }
 
@@ -1192,6 +1215,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
           const latest = { conductedFrom: current.conducted_from ?? "", conductedTo: current.conducted_to ?? "", personInCharge: current.person_in_charge ?? "" };
           if (current.status === "confirmed") {
             setCycles(cycles);
+            setQualityStale(true);
             setRecordDraft(latest);
             setRecordStart(latest);
             setDownload(null);
@@ -1247,6 +1271,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
             }
             setCycles(all => all.map(item => item.id === cycleId ? { ...item, ...confirmedCycle } : item));
             setDownload(null);
+            setQualityStale(true);
             // 저장한 참여 기록과 평가한 날이 점검 결과에도 보이게 한다. 앞선 시도에서 저장했을 수도 있어 늘 읽는다.
             // 다시 읽지 못해도 확정과 받기는 이어 간다
             try {
@@ -1337,13 +1362,15 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
         <div id="risk-step-start" className={styles.wrap}>
           <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
           <div className={styles.choiceCards}>
-            <button type="button" aria-labelledby="risk-guest-new" aria-describedby="risk-guest-new-help" aria-pressed={guestEnabled ? guestOpen : undefined}
+            <button type="button" aria-labelledby="risk-guest-new-kicker risk-guest-new" aria-describedby="risk-guest-new-help" aria-pressed={guestEnabled ? guestOpen : undefined}
               onClick={() => { if (guestEnabled) setGuestOpen(true); else loginCta.current?.focus(); }}>
-              <strong id="risk-guest-new">처음 만들어요</strong>
+              <span id="risk-guest-new-kicker" className={styles.choiceKicker}>{START_CARDS.new.kicker}</span>
+              <strong id="risk-guest-new">{guestEnabled ? START_CARDS.new.title : "로그인하고 새로 만들기"}</strong>
               <small id="risk-guest-new-help">{industries ? "업종을" : "음식점 종류를"} 고르면 살펴볼 위험을 제안해요</small>
             </button>
-            <button type="button" aria-labelledby="risk-guest-upload" aria-describedby="risk-guest-upload-help" onClick={() => window.location.assign(loginHref)}>
-              <strong id="risk-guest-upload">쓰던 서식이 있어요</strong>
+            <button type="button" aria-labelledby="risk-guest-upload-kicker risk-guest-upload" aria-describedby="risk-guest-upload-help" onClick={() => window.location.assign(loginHref)}>
+              <span id="risk-guest-upload-kicker" className={styles.choiceKicker}>{START_CARDS.upload.kicker}</span>
+              <strong id="risk-guest-upload">{START_CARDS.upload.title}</strong>
               <small id="risk-guest-upload-help">로그인하고 엑셀을 올리면 고칠 칸을 짚어 드려요</small>
             </button>
           </div>
@@ -1477,11 +1504,18 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const pendingSource = Boolean(registered && !saveResult);
   const hasRows = !pendingSource && assessments.length > 0;
   const hasResult = hasRows && quality !== null;
+  const required = quality?.summary.required ?? 0;
+  const pendingRows = qualityStale ? 0 : new Set(quality?.findings.filter(item => item.level === "required" && item.target.kind !== "cycle")
+    .map(item => item.target.kind !== "cycle" ? item.target.assessmentId : "")).size;
+  const showRows = confirmed || activeStep === "finish";
+  const remaining = showRows ? pendingRows : resultSummary(cards, baseline).remaining;
   const steps = riskWorkflowSteps({
     hasSource: registered !== null,
     hasRows,
-    remaining: hasResult ? resultSummary(cards, baseline).remaining : null,
-    confirmed: cycle?.status === "confirmed",
+    remaining: hasResult ? remaining : null,
+    confirmed,
+    showRows,
+    needsRecordCheck: qualityStale || required > 0 || (quality?.summary.warning ?? 0) > 0,
     downloadReady: download !== null,
   });
 
@@ -1523,13 +1557,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const isJournal = (item: SharingItem) => item.method === "periodic_meeting" && item.method_detail === TBM_LOG_LABEL;
   const shared = sharing.filter(item => isResultSharingMethod(item) || (item.method !== "safety_education" && !isJournal(item)));
   const done = [firstTimeCycle ? hasParticipation : participation.length > 0, shared.some(item => item.timing === "after"), educated.length > 0];
-  const retention = quality?.retention ?? [];
-  const required = quality?.summary.required ?? 0;
-  const pendingRows = new Set(quality?.findings.filter(item => item.level === "required" && item.target.kind !== "cycle")
-    .map(item => item.target.kind !== "cycle" ? item.target.assessmentId : "")).size;
+  const retention = qualityStale ? [] : quality?.retention ?? [];
   const badge = (recorded: boolean, received: boolean) => <span className={styles.finishBadge} data-done={recorded}>{recorded ? "기록 남김" : received ? "자료 받음" : "안 함"}</span>;
-  const finishSteps = steps.map(item => item.id === "fix"
-    ? { ...item, status: pendingRows ? "정할 것 " + pendingRows + "행" : required ? "기록 확인" : "끝남" } : item);
   const firstSheet = preview ? { ...preview, rows: preview.rows.slice(0, 8) } : {
     sheet: cycle?.cycle_label ?? "평가표",
     columns: [{ col: "A", header: "작업" }, { col: "B", header: "위험요인" }, { col: "C", header: "대책" }],
@@ -1548,10 +1577,41 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     });
   }
   function recordWarnings(prefix: string) {
+    if (qualityStale) return null;
     return quality?.findings.filter(item => item.ruleId.startsWith(prefix)).map(item =>
       <p key={item.ruleId + item.message} className={styles.muted}>{finishFindingText(item.message)}</p>);
   }
   const busyHint = busy ? "finish-busy" : undefined;
+  const meetingReview = <button type="button" aria-describedby={busyHint} disabled={Boolean(busy)} onClick={() => exportMeeting("pre")}>회의 전 검토안 PPT 받기</button>;
+  const meetingFinal = <button type="button" aria-describedby={!confirmed ? "final-hint" : busyHint} disabled={Boolean(busy) || !confirmed} onClick={() => exportMeeting("final")}>회의 후 확정본 받기</button>;
+  const meetingBroadcast = <button type="button" aria-describedby={!confirmed ? "broadcast-hint" : busyHint} disabled={Boolean(busy) || !confirmed} onClick={() => exportMeeting("broadcast")}>회의 결과 전파본 받기</button>;
+  const educationExport = (
+    <div className={styles.bar}>
+      <label className={styles.field}>교육 종류<select value={eduCourse} onChange={e => setEduCourse(e.target.value as typeof eduCourse)}>
+        {Object.entries(COURSE_LABEL).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+      </select></label>
+      <label className={styles.field}>교안에 넣을 날짜<input type="date" value={educationDate} onChange={e => setEducationDate(e.target.value)} /></label>
+      <button type="button" aria-describedby={!educationDate ? "edu-hint" : busyHint} disabled={Boolean(busy) || !educationDate} onClick={exportEducation}>교육 교안 PPT 받기</button>
+      {!educationDate && <p id="edu-hint">교안에 넣을 날짜를 골라 주세요.</p>}
+    </div>
+  );
+  const tbmExport = (
+    <div className={styles.bar}>
+      <label className={styles.field}>작업일<input type="date" value={tbmDate} onChange={e => setTbmDate(e.target.value)} /></label>
+      <button type="button" aria-describedby={!tbmDate ? "card-hint" : busyHint} disabled={Boolean(busy) || !tbmDate} onClick={exportTbm}>작업 전 점검(TBM) 자료 받기</button>
+      {!tbmDate && <p id="card-hint">작업일을 골라 주세요.</p>}
+    </div>
+  );
+  const pptRetry = meetingDownload && <div className={styles.bar}>{meetingDownload.summary} {renderRetry(meetingDownload, "PPT 다시 받기", setMeetingDownload)}</div>;
+  const confirmedMaterials = (
+    <details className={styles.finishMaterials}>
+      <summary>회의·교육 자료</summary>
+      <div className={styles.bar}>{meetingReview}{meetingFinal}{meetingBroadcast}</div>
+      {educationExport}
+      {tbmExport}
+      {pptRetry}
+    </details>
+  );
   function materialsFor(kind: "education" | "broadcast") {
     const local = issuedMaterials.filter(item => item.kind === kind);
     const issued = recordMaterials.filter(item => item.kind === kind);
@@ -1630,18 +1690,20 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
       <div className={pickingFirstTime ? undefined : styles.workflow}>
         {pickingFirstTime || firstTimeCycle
           ? <FirstTimeMenu current={activeStep} busy={Boolean(busy)} onStep={pickingFirstTime ? undefined : goToStep} />
-          : (entryChoice === "upload" || activeStep !== "start" || hasRows) && <RiskWorkflowMenu current={activeStep} steps={activeStep === "finish" ? finishSteps : steps} onStep={setActiveStep} busy={Boolean(busy)} />}
+          : (entryChoice === "upload" || activeStep !== "start" || hasRows) && <RiskWorkflowMenu current={activeStep} steps={steps} onStep={setActiveStep} busy={Boolean(busy)} />}
         <div>
           <div id="risk-step-start" hidden={activeStep !== "start"}>
             {pickingFirstTime ? firstTimeFlow : <section className={styles.block} data-testid="risk-start">
               <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
               <div className={styles.choiceCards}>
                 <button type="button" aria-pressed={entryChoice === "new"} onClick={() => leaveWork(() => setEntryChoice("new"))} disabled={Boolean(busy)}>
-                  <strong>처음 만들어요</strong>
+                  <span className={styles.choiceKicker}>{START_CARDS.new.kicker}</span>{" "}
+                  <strong>{START_CARDS.new.title}</strong>{" "}
                   <small>업종을 고르면 우리 사업장에서 살펴볼 위험을 제안해요</small>
                 </button>
                 <button type="button" aria-pressed={entryChoice === "upload"} onClick={startOwnUpload} disabled={Boolean(busy)}>
-                  <strong>쓰던 서식이 있어요</strong>
+                  <span className={styles.choiceKicker}>{START_CARDS.upload.kicker}</span>{" "}
+                  <strong>{START_CARDS.upload.title}</strong>{" "}
                   <small>엑셀을 올리면 고칠 칸을 짚어 드려요</small>
                 </button>
               </div>
@@ -1858,7 +1920,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                 </fieldset>
               </details>
               <details><summary>남은 것 자세히 보기</summary>
-                {quality.findings.map((finding, i) => <p key={i}>{finishFindingText(finding.message)}</p>)}
+                {!qualityStale && quality.findings.map((finding, i) => <p key={i}>{finishFindingText(finding.message)}</p>)}
                 <button type="button" disabled={Boolean(busy)} onClick={() => void run("quality", () => refreshLifecycle())}>다시 불러오기</button>
               </details>
             </>}
@@ -2117,6 +2179,9 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                 <div><p>{siteName} · {cycle.cycle_label}</p>
                   <h2 tabIndex={-1} ref={activeStep === "finish" ? stepHeading : undefined}>평가표가 준비됐어요</h2>
                 </div>
+                {busy && <span className={styles.srOnly} id="finish-busy">앞선 요청을 처리하고 있어요.</span>}
+                {!firstTimeCycle && unsavedRows > 0 && <p role="status">저장하지 않은 줄 {unsavedRows}개는 엑셀에 이전 내용으로 나가요.</p>}
+                {!firstTimeCycle && !useSource && recordDirty && <p role="status">저장하지 않은 실시 시기나 담당자는 엑셀에 이전 내용으로 나가요.</p>}
                 {!firstTimeCycle && <div className={styles.bar}>
                   {bindings.length > 0 && <label className={styles.field}>엑셀 서식<select value={format} disabled={Boolean(busy)} onChange={e => {
                     setFormat(e.target.value === "standard" ? "standard" : "source");
@@ -2128,7 +2193,6 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                     aria-describedby={!hasRows || (useSource && !exportReview) ? "excel-hint" : busyHint} disabled={!hasRows || Boolean(busy) || (useSource && !exportReview)} onClick={useSource ? exportWorkbook : exportStandard}>
                     {busy === "standard-export" || busy === "export" ? "만드는 중…" : "엑셀 받기"}
                   </button>
-                  {busy && <span className={styles.srOnly} id="finish-busy">앞선 요청을 처리하고 있어요.</span>}
                   {download && renderRetry(download, "엑셀 다시 받기", setDownload)}
                   {(!hasRows || (useSource && !exportReview)) && <p id="excel-hint">{!hasRows ? "평가 행을 먼저 추가해 주세요." : "원본과 바뀐 칸을 먼저 확인해요."}</p>}
                   {lastExcel && <p>마지막으로 받은 파일 · {lastExcel} (한국 시각)</p>}
@@ -2136,12 +2200,13 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                 {useSource && bindings.some(item => item.standard) &&
                   <p className={styles.finishConflict}>「같은 서식」은 위험성평가표 시트만 바꿔요. 표지와 감소대책 실행, 참여 기록 같은 다른 시트는 올린 파일 그대로예요.
                     모두 맞추려면 「기본 서식」으로 받아 주세요. 대신 올린 파일에만 적은 값(확인자 등)은 빠져요.</p>}
+                {confirmed && !firstTimeCycle && confirmedMaterials}
                 {useSource && Boolean(exportReview?.conflicts.length) && <p className={styles.finishConflict}>
                   원본에서 바꿀 수 없는 칸이 있어요. <a href="#finish-changes">변경 내용 보기</a>
                 </p>}
               </header>
               {firstTimeCycle && quality && <>
-                <Finish rows={assessments} quality={quality} busy={Boolean(busy)} confirmed={confirmed}
+                <Finish rows={assessments} quality={qualityStale ? { ...quality, findings: [] } : quality} busy={Boolean(busy)} confirmed={confirmed}
                   record={recordDraft} changeRecord={next => {
                     if (!heldPicked && next.conductedFrom) {
                       setPartDraft(old => ({ ...old, heldAt: next.conductedFrom }));
@@ -2156,6 +2221,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                   save={saveRecord} go={finishFirst} edit={target => { setFocusRisk(target); setActiveStep("fix"); }} />
                 {download && renderRetry(download, "엑셀 다시 받기", setDownload)}
                 {lastExcel && <p>마지막으로 받은 파일 · {lastExcel} (한국 시각)</p>}
+                {confirmed && confirmedMaterials}
               </>}
               <Fold when={firstTimeCycle} title="참여·공유·교육 기록과 보존 항목">
               <section className={styles.finishProgress} aria-label="기록 진행">
@@ -2175,11 +2241,10 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                   <h3>이 문서로 할 수 있는 일</h3>
                   <article>
                     <div className={styles.finishRowHead}><h4>근로자 참여</h4>{badge(done[0], Boolean(receipts.pre || receipts.final))}</div>
-                    <div className={styles.bar}>
-                      <button type="button" aria-describedby={busyHint} disabled={Boolean(busy)} onClick={() => exportMeeting("pre")}>회의 전 검토안 PPT 받기</button>
-                      <button type="button" aria-describedby={!confirmed ? "final-hint" : busyHint} disabled={Boolean(busy) || !confirmed} onClick={() => exportMeeting("final")}>회의 후 확정본 받기</button>
-                    </div>
-                    {!confirmed && <p id="final-hint">평가를 확정하면 받을 수 있어요</p>}
+                    {!confirmed && <>
+                      <div className={styles.bar}>{meetingReview}{meetingFinal}</div>
+                      <p id="final-hint">회의 후 확정본은 <span>평가를 확정하면 받을 수 있어요</span>.</p>
+                    </>}
                     {recordTrace("participation")}
                     {recordWarnings("RQ-P")}
                     <details ref={participantPanel}><summary>근로자 참여 기록하기</summary>
@@ -2229,11 +2294,13 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                   </article>
                   <article>
                     <div className={styles.finishRowHead}><h4>결과 공유</h4>{badge(done[1], Boolean(receipts.broadcast))}</div>
-                    <button type="button" aria-describedby={!confirmed ? "broadcast-hint" : busyHint} disabled={Boolean(busy) || !confirmed} onClick={() => exportMeeting("broadcast")}>회의 결과 전파본 받기</button>
-                    {!confirmed && <p id="broadcast-hint">전파본은 평가를 확정한 뒤에 받을 수 있어요.</p>}
+                    {!confirmed && <>
+                      {meetingBroadcast}
+                      <p id="broadcast-hint">전파본은 평가를 확정한 뒤에 받을 수 있어요.</p>
+                    </>}
                     {recordTrace("sharing")}
                     {recordWarnings("RQ-S")}
-                    <details key={receipts.broadcast?.id ?? "manual"} open={receipts.broadcast ? true : undefined}>
+                    <details ref={sharingPanel}>
                       <summary>결과 공유 기록하기</summary>
                       <SharingRecord onDirty={markForm("broadcast")} materials={materialsFor("broadcast")} today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
                       {recordHistory(shared)}
@@ -2241,25 +2308,14 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                   </article>
                   <article>
                     <div className={styles.finishRowHead}><h4>교육</h4>{badge(done[2], Boolean(receipts.education || receipts.tbm))}</div>
-                    <div className={styles.bar}>
-                      <label className={styles.field}>교육 종류<select value={eduCourse} onChange={e => setEduCourse(e.target.value as typeof eduCourse)}>
-                        {Object.entries(COURSE_LABEL).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
-                      </select></label>
-                      <label className={styles.field}>교안에 넣을 날짜<input type="date" value={educationDate} onChange={e => setEducationDate(e.target.value)} /></label>
-                      <button type="button" aria-describedby={!educationDate ? "edu-hint" : busyHint} disabled={Boolean(busy) || !educationDate} onClick={exportEducation}>교육 교안 PPT 받기</button>
-                      {!educationDate && <p id="edu-hint">교안에 넣을 날짜를 골라 주세요.</p>}
-                    </div>
-                    <details key={receipts.education?.id ?? "education"} open={receipts.education ? true : undefined}>
+                    {!confirmed && educationExport}
+                    <details ref={educationPanel}>
                       <summary>교육 기록하기</summary>
                       <SharingRecord onDirty={markForm("education")} materials={materialsFor("education")} education today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
                       {recordHistory(educated)}
                     </details>
-                    <div className={styles.bar}>
-                      <label className={styles.field}>작업일<input type="date" value={tbmDate} onChange={e => setTbmDate(e.target.value)} /></label>
-                      <button type="button" aria-describedby={!tbmDate ? "card-hint" : busyHint} disabled={Boolean(busy) || !tbmDate} onClick={exportTbm}>작업 전 점검(TBM) 자료 받기</button>
-                      {!tbmDate && <p id="card-hint">작업일을 골라 주세요.</p>}
-                    </div>
-                <RiskTbmJournal onDirty={markForm("tbm")} key={receipts.tbm?.id ?? cycle.id} received={receipts.tbm} rows={assessments} cards={tbmCards.map(card => ({ ...card, ...issuedMaterials.find(item => item.kind === "tbm" && item.id === card.id) }))} records={sharing} today={kstToday()} busy={Boolean(busy)}
+                    {!confirmed && tbmExport}
+                <RiskTbmJournal onDirty={markForm("tbm")} received={receipts.tbm} rows={assessments} cards={tbmCards.map(card => ({ ...card, ...issuedMaterials.find(item => item.kind === "tbm" && item.id === card.id) }))} records={sharing} today={kstToday()} busy={Boolean(busy)}
                   onSave={async (entry) => {
                     if (!scope || recordRequest.current) return false;
                     recordRequest.current = true;
@@ -2277,7 +2333,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                     return Boolean(saved);
                   }} />
                   </article>
-                  {meetingDownload && <div className={styles.bar}>{meetingDownload.summary} {renderRetry(meetingDownload, "PPT 다시 받기", setMeetingDownload)}</div>}
+                  {!confirmed && pptRetry}
                 </section>
               </div>
               </Fold>
@@ -2291,7 +2347,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
             </section> : null}
               {!firstTimeCycle && <details className={styles.finishConfirm}>
                 <summary>평가 확정 {confirmed ? "완료" : pendingRows ? "· 정할 것 " + pendingRows + "행" : required ? "· 기록 확인" : ""}</summary>
-                {confirmed ? <p>평가를 확정했어요.</p> : <>
+                {confirmed ? <p>{pendingRows ? pendingRows + "행은 정하지 않고 확정했어요. 확정한 평가표는 고칠 수 없어요." : "평가를 확정했어요."}</p> : <>
                   <div className={styles.bar}>
                     <label className={styles.field}>개선대책 수립 완료일<input type="date" value={completedOn} onChange={e => setCompletedOn(e.target.value)} /></label>
                     <label className={styles.field}>확정한 사람<input value={confirmName} onChange={e => setConfirmName(e.target.value)} /></label>
@@ -2310,7 +2366,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                     <textarea value={overrideReason} onChange={e => setOverrideReason(e.target.value)} />
                   </label>}
                   {(!required || (showReason && quality?.policy === "reason")) && <button className={styles.finishPrimary} type="button" onClick={confirmCycle}
-                    aria-describedby={busyHint ?? "confirm-hint"} disabled={!quality || recordDirty || !completedOn || !confirmName.trim() || Boolean(busy) || (required > 0 && !overrideReason.trim())}>평가 확정하기</button>}
+                    aria-describedby={busyHint ?? "confirm-hint"} disabled={!quality || recordDirty || unsavedRows > 0 || !completedOn || !confirmName.trim() || Boolean(busy) || (required > 0 && !overrideReason.trim())}>평가 확정하기</button>}
+                  {unsavedRows > 0 && <p role="alert">저장하지 않은 줄이 {unsavedRows}개 있어요. 저장한 뒤 확정해 주세요. <button type="button" onClick={() => setActiveStep("fix")}>저장하러 가기</button></p>}
                   {recordDirty && <p role="alert">저장하지 않은 실시 시기나 담당자가 있어요. 저장한 뒤 확정해 주세요. <button type="button" onClick={() => setActiveStep("fix")}>저장하러 가기</button></p>}
                   <p id="confirm-hint">점검 결과를 확인하고 완료일과 확정한 사람을 적어 주세요.{showReason && " 남은 항목이 있으면 사유도 적어 주세요."}</p>
                 </>}
@@ -2322,6 +2379,10 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
       </div>
     </div>
   );
+}
+
+function openPanel(panel: HTMLDetailsElement | null) {
+  for (let node = panel; node; node = node.parentElement?.closest("details") ?? null) node.open = true;
 }
 
 function Fold({ when, title, children }: { when: boolean; title: string; children: React.ReactNode }) {
