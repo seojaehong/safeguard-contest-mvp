@@ -982,5 +982,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "연차 명부를 사업장마다 따로 받게 함(#267)",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "630ae63ea8f50f805b8be038e70ab84d41c0ba122416c54669227062419296f0",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "연차 명부를 저장소에서 바로 내줌(#267)",
+    "recordedAt": "2026-12-30"
   }
 ]

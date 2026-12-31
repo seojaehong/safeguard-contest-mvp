@@ -20,12 +20,18 @@ it("사업장 하나의 명부를 이름과 입사일 그대로 담는다", asyn
   ]);
 });
 
-it("화면에 나오지 않는 명부도 세고, 저장소를 못 읽으면 비었다고 하지 않는다", () => {
+it("목록이나 기억하기와 상관없이 저장소에 남은 명부를 모두 내준다", () => {
   const store = (items: Record<string, string>) => ({ length: Object.keys(items).length, key: (i: number) => Object.keys(items)[i], getItem: (k: string) => items[k] ?? null }) as Storage;
+  const key = "safeclaw.leave.members.v1:";
   const one = '[{"name":"합성가","hireDate":"2019-03-02"}]';
-  expect(storedRosters(() => [store({ "safeclaw.leave.workspaces.v1": "[]", "safeclaw.leave.members.v1:a": "[]" }), store({})])).toBe(0);
-  expect(storedRosters(() => [store({ "safeclaw.leave.workspaces.v1": "{깨짐" }), store({ "safeclaw.leave.members.v1:a": one })])).toBe(1);
-  expect(storedRosters(() => { throw new Error("차단"); })).toBeNull();
+  const two = '[{"name":"합성나","hireDate":"2020-01-02"},{"name":"합성다"}]';
+  const got = (stores: () => Storage[], names = {}) => { const { rosters, unreadable } = storedRosters(stores, names); return [rosters.map((r) => [r.workspace, r.members.map((m) => m.name).join()]), unreadable]; };
+  expect(got(() => [store({ "safeclaw.leave.workspaces.v1": "[]", [key + "a"]: "[]" }), store({})])).toEqual([[], false]);
+  // 같은 사업장의 서로 다른 명부는 둘 다, 똑같은 사본은 한 번
+  expect(got(() => [store({ [key + "a"]: one }), store({ [key + "a"]: two })], { a: "합성상사" })).toEqual([[["합성상사", "합성가"], ["합성상사 (2)", "합성나,합성다"]], false]);
+  expect(got(() => [store({ [key + "a"]: one }), store({ [key + "a"]: one })], { a: "합성상사" })).toEqual([[["합성상사", "합성가"]], false]);
+  expect(got(() => [store({ [key + "a"]: one, [key + "b"]: "{깨짐" })])).toEqual([[["이름 없는 사업장", "합성가"]], true]);
+  expect(got(() => { throw new Error("차단"); })).toEqual([[], true]);
 });
 
 it("검색엔진에도 옮긴 주소를 알린다", () => {

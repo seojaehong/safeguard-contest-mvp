@@ -5,35 +5,32 @@ import { useEffect, useState } from "react";
 
 import { leaveMovedTo, rosterSheet, storedRosters } from "@/lib/leave-moved";
 import type { KeptRoster } from "@/lib/leave-moved";
-import { getMembers, listWorkspaces, WORKSPACES_CHANGED } from "@/lib/leave-workspaces";
+import { listWorkspaces, WORKSPACES_CHANGED } from "@/lib/leave-workspaces";
 import { downloadXlsx } from "@/lib/leave-xlsx";
 
-function keptRosters(): KeptRoster[] {
-  return listWorkspaces()
-    .map((ws) => ({ workspace: ws.name, members: getMembers(ws) }))
-    .filter(({ members }) => members.length > 0);
-}
-
-const stored = () => storedRosters(() => [window.localStorage, window.sessionStorage]);
+const stored = () => storedRosters(
+  () => [window.localStorage, window.sessionStorage],
+  Object.fromEntries(listWorkspaces().map((ws) => [ws.id, ws.name])),
+);
 
 /** 연차 도구가 옮겨 간 곳으로 보낸다. 이 브라우저에 명부가 남아 있으면 넘기지 않고 먼저 받아 가게 한다. */
 export function LeaveMoved() {
   const target = leaveMovedTo(usePathname());
   const [kept, setKept] = useState<KeptRoster[]>([]);
-  const [hidden, setHidden] = useState(false);
+  const [unreadable, setUnreadable] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     // 처음 들어왔을 때만 넘긴다. 쓰는 도중에는 넘기지 않는다
-    if (stored() === 0) {
+    const first = stored();
+    if (first.rosters.length === 0 && !first.unreadable) {
       window.location.replace(leaveMovedTo(window.location.pathname));
       return;
     }
     const sync = () => {
-      const rosters = keptRosters();
-      const count = stored();
-      setKept(rosters);
-      setHidden(count === null || count > rosters.length);
+      const now = stored();
+      setKept(now.rosters);
+      setUnreadable(now.unreadable);
     };
     sync();
     window.addEventListener(WORKSPACES_CHANGED, sync);
@@ -52,10 +49,8 @@ export function LeaveMoved() {
           이 브라우저에 직원 명부가 있어요. 새 주소로는 따라가지 않아요. 엑셀로 받은 뒤 일의 무늬에서 열어 주세요.
         </p>
       )}
-      {hidden && (
-        <p className="lv-ws__note">
-          이 브라우저에 화면에 나오지 않는 명부가 남아 있을 수 있어요. 다른 탭에서 기억하기를 바꿨다면 아래에서 되돌려 확인해 주세요.
-        </p>
+      {unreadable && (
+        <p className="lv-ws__note">읽지 못한 명부가 있을 수 있어요. 필요한 명단이 아래에 다 있는지 확인해 주세요.</p>
       )}
       <div className="lv-moved__actions">
         {kept.map((roster, index) => (
