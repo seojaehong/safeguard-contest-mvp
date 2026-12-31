@@ -1012,5 +1012,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "2번 재검수 반영 — TBM 카드 자동 바뀜 방지, 저장 안 한 허용 조건 확정 막기",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "d7cc84e78a8314babce7e6c55433761cb777cb3837ee12097b900b1a944e9673",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "2번 3차 검수 반영 — 작업일을 바꿔도 카드가 저절로 붙지 않음, 저장하는 동안 칸 잠금",
+    "recordedAt": "2026-12-30"
   }
 ]

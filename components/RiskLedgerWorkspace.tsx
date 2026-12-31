@@ -1556,7 +1556,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const isJournal = (item: SharingItem) => item.method === "periodic_meeting" && item.method_detail === TBM_LOG_LABEL;
   const shared = sharing.filter(item => isResultSharingMethod(item) || (item.method !== "safety_education" && !isJournal(item)));
   const done = [firstTimeCycle ? hasParticipation : participation.length > 0, shared.some(item => item.timing === "after"), educated.length > 0];
-  const retention = quality?.retention ?? [];
+  const retention = qualityStale ? [] : quality?.retention ?? [];
   const badge = (recorded: boolean, received: boolean) => <span className={styles.finishBadge} data-done={recorded}>{recorded ? "기록 남김" : received ? "자료 받음" : "안 함"}</span>;
   const firstSheet = preview ? { ...preview, rows: preview.rows.slice(0, 8) } : {
     sheet: cycle?.cycle_label ?? "평가표",
@@ -1919,7 +1919,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                 </fieldset>
               </details>
               <details><summary>남은 것 자세히 보기</summary>
-                {quality.findings.map((finding, i) => <p key={i}>{finishFindingText(finding.message)}</p>)}
+                {!qualityStale && quality.findings.map((finding, i) => <p key={i}>{finishFindingText(finding.message)}</p>)}
                 <button type="button" disabled={Boolean(busy)} onClick={() => void run("quality", () => refreshLifecycle())}>다시 불러오기</button>
               </details>
             </>}
@@ -2180,6 +2180,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                 </div>
                 {busy && <span className={styles.srOnly} id="finish-busy">앞선 요청을 처리하고 있어요.</span>}
                 {!firstTimeCycle && unsavedRows > 0 && <p role="status">저장하지 않은 줄 {unsavedRows}개는 엑셀에 이전 내용으로 나가요.</p>}
+                {!firstTimeCycle && recordDirty && <p role="status">저장하지 않은 실시 시기나 담당자는 엑셀에 이전 내용으로 나가요.</p>}
                 {!firstTimeCycle && <div className={styles.bar}>
                   {bindings.length > 0 && <label className={styles.field}>엑셀 서식<select value={format} disabled={Boolean(busy)} onChange={e => {
                     setFormat(e.target.value === "standard" ? "standard" : "source");

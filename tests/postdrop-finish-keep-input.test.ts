@@ -48,6 +48,14 @@ describe("받기 화면은 적던 내용을 지키고, 저장 안 한 고침이 
       expect(await leader.inputValue()).toBe("현장 반장");
       expect(await card.locator("option").count()).toBeGreaterThan(1);
       expect(await card.inputValue()).toBe(chosen);
+      // 작업일을 바꾼 뒤 그날의 카드를 받아도 같다. 직접 고른 카드만 붙는다
+      await finish.locator("details", { has: page.getByText(/^작업 전 점검 기록/) }).last().getByLabel("작업일").fill("2026-11-20");
+      const exportDay = button(page, "작업 전 점검(TBM) 자료 받기").locator("xpath=preceding-sibling::label[1]").getByLabel("작업일");
+      await exportDay.fill("2026-11-20");
+      await button(page, "작업 전 점검(TBM) 자료 받기").click();
+      await expect.poll(() => card.locator("option").count()).toBe(2);
+      expect(await card.inputValue()).toBe("");
+      expect(await leader.inputValue()).toBe("현장 반장");
     } finally {
       await page.close();
     }

@@ -59,8 +59,9 @@ function Journal({ rows, records, cards, received, today, busy, onSave, onDirty 
   const [date, setDate] = useState(received?.date ?? today);
   const [selected, setSelected] = useState("");
   const [chosenCard, setCardId] = useState<string | undefined>(received?.id);
-  const datedCards = cards.filter(card => (card.id === received?.id && received.date === date) || card.edition.endsWith(` TBM 카드 ${date}`))
+  const cardsOn = (day: string) => cards.filter(card => (card.id === received?.id && received.date === day) || card.edition.endsWith(` TBM 카드 ${day}`))
     .sort((a, b) => Date.parse(b.issued_at) - Date.parse(a.issued_at));
+  const datedCards = cardsOn(date);
   const cardId = chosenCard ?? datedCards[0]?.id ?? "";
   const [role, setRole] = useState("");
   const [principal, setPrincipal] = useState("");
@@ -101,14 +102,14 @@ function Journal({ rows, records, cards, received, today, busy, onSave, onDirty 
   }
   return <details className={styles.block}>
     <summary>작업 전 점검 기록 {records.filter(item => item.method === "periodic_meeting" && item.method_detail === TBM_LOG_LABEL).length}건</summary>
-    <form onSubmit={save} onChange={e => {
+    <form onSubmit={save} onChange={() => {
       setConfirmed(false);
       setResultConfirmed(false);
       // 적기 시작하면 지금 보이는 카드로 정한다. 뒤에 받은 카드가 저절로 붙지 않는다
-      if ((e.target as HTMLInputElement).type !== "date") setCardId(id => id ?? cardId);
+      setCardId(id => id ?? cardId);
     }}>
       <fieldset disabled={busy}><legend>작업 전에 공유한 평가 결과</legend>
-        <label className={styles.field}>작업일<input type="date" value={date} required onChange={(e) => { setDate(e.target.value); setCardId(undefined); setSelected(""); }} /></label>
+        <label className={styles.field}>작업일<input type="date" value={date} required onChange={(e) => { setDate(e.target.value); setCardId(cardsOn(e.target.value)[0]?.id ?? ""); setSelected(""); }} /></label>
         <label className={styles.field}>공유한 작업과 위험<select value={selected} required onChange={(e) => setSelected(e.target.value)}>
           <option value="">평가표에서 선택</option>{choices.map((r) => <option key={r.id} value={r.id} disabled={r.changed}>{r.task} — {r.hazard}{r.changed && " (평가표가 바뀌었어요)"}</option>)}
         </select></label>

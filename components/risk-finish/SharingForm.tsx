@@ -52,9 +52,9 @@ function SharingForm({ receipt, education, today, busy, onSave, onDirty }: {
   const lastSaved = useRef({ key: "" });
   const values = JSON.stringify([day, target, count, instructor, method, timing, manualCourse, resultConfirmed, detail, newWorkers, evidence]);
   const start = useRef<string | null>(null);
-  const latest = useRef(values);
+  // 저장하는 동안에는 칸을 잠근다. 보낸 내용과 화면에 남는 내용이 달라지지 않게
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
-    latest.current = values;
     start.current ??= values;
     onDirty?.(values !== start.current);
   }, [values, onDirty]);
@@ -76,13 +76,10 @@ function SharingForm({ receipt, education, today, busy, onSave, onDirty }: {
       return;
     }
     setRepeatNotice(false);
-    if (await onSave(input)) {
+    setSaving(true);
+    const saved = await onSave(input).finally(() => setSaving(false));
+    if (saved) {
       lastSaved.current = { key };
-      // 저장하는 동안 더 고친 내용은 아직 저장되지 않았다. 지우거나 새 자료로 넘기지 않는다
-      if (latest.current !== values) {
-        start.current = values;
-        return;
-      }
       start.current = null;
       onDirty?.(false);
       setResultConfirmed(false);
@@ -97,7 +94,7 @@ function SharingForm({ receipt, education, today, busy, onSave, onDirty }: {
     }
   }
 
-  return <form className={styles.finishForm} onSubmit={submit}>
+  return <form onSubmit={submit}><fieldset className={styles.finishForm} style={{ border: 0, margin: 0, padding: 0 }} disabled={saving}>
     {receipt && <h4>{course ? "이 교안으로 교육했어요" : "이 자료로 공유했어요"}</h4>}
     {receipt?.course && <p>{COURSE_LABEL[receipt.course]}</p>}
     {education && !receipt && <label className={styles.field}>실시한 교육 종류<select value={manualCourse} onChange={e => setManualCourse(e.target.value as keyof typeof COURSE_LABEL)}>
@@ -126,7 +123,7 @@ function SharingForm({ receipt, education, today, busy, onSave, onDirty }: {
     {busy && <span id={busyHint}>앞선 요청을 처리하고 있어요.</span>}
     <button type="submit" disabled={busy} aria-describedby={busy ? busyHint : undefined}>{course ? "교육 기록 저장" : "공유 기록 저장"}</button>
     {repeatNotice && <p role="status">방금 저장한 기록이에요. 시점이나 날짜를 바꾼 뒤 저장해 주세요.</p>}
-  </form>;
+  </fieldset></form>;
 }
 
 export function issueTime(stamp: string) {
