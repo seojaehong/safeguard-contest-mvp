@@ -9,6 +9,7 @@ import { supabaseLedgerScopeReader } from "@/lib/risk-v0/ledger-scope";
 import type { XlsxSpec } from "@/lib/risk-v0/office-contract";
 import type { OfficeJobRequest } from "@/lib/risk-v0/office-worker-client";
 import { fakeWorker, memoryLedger } from "./helpers/risk-ledger-fakes";
+import { workerReportRpc } from "./helpers/worker-report-rpc";
 import { PROCESSING_AGREEMENT_VERSION } from "@/lib/processing-agreement";
 import { workerReports } from "@/lib/risk-v0/worker-reports";
 
@@ -36,31 +37,22 @@ function fixture() {
   let failure = "";
   let attempt = 1;
   const calls: Row[] = [];
-  // Model the RPC boundary. The PostgreSQL failure triggers live in supabase/tests/local.
-  function confirmation(args: Row) {
-    calls.push(args);
-    const report = rows.ra_worker_reports.find(r => r.id === args.p_report_id &&
-      r.link_id === args.p_link_id && r.receipt_hash === args.p_receipt_hash);
-    if (!report || failure === "inactive") return Response.json({ code: "RA006" }, { status: 400 });
-    if (report.status === "worker_confirmed") return Response.json(report.id);
-    if (report.status !== "action_done") return Response.json({ code: "RA007" }, { status: 400 });
-    const id = randomUUID(), time = new Date().toISOString();
-    const shared = { ...tenant, cycle_id: report.cycle_id, id };
-    const event = { ...shared, event_kind: "worker_confirmed", occurred_at: time, report_id: report.id };
-    const record = { ...shared, stage: "post_control_check", method: "other", method_detail: "제보자 조치 결과 확인",
-      held_at: time, participant_roles: "작업자", participant_count: 1 };
-    if (failure) return Response.json({ code: "offline" }, { status: 400 });
-    rows.ra_worker_report_events.push({ ...event, participation_id: id });
-    rows.ra_participation.push(record);
-    Object.assign(report, { status: "worker_confirmed", worker_confirmed_at: time });
-    return Response.json(report.id);
-  }
+  const rpc = workerReportRpc(rows, () => failure !== "inactive");
   const db = createClient<WorkspaceDatabase>("https://offline.invalid", "fixture", {
     auth: { persistSession: false }, global: { fetch: async (input, init) => {
       const req = new Request(input, init);
       const { pathname, searchParams: q } = new URL(req.url);
-      if (req.method === "POST" && pathname === "/rest/v1/rpc/ra_confirm_worker_report") {
-        return confirmation(await req.json());
+      if (pathname.startsWith("/rest/v1/rpc/")) {
+        const args: Row = await req.json();
+        if (pathname.endsWith("/ra_confirm_worker_report")) calls.push(args);
+        if (failure === "storage" || failure === pathname.split("/").at(-1)) return Response.json({ code: "offline" }, { status: 400 });
+        const reply = rpc(pathname, args);
+        // The database finished, but the reply never arrived.
+        if (failure === "lost reply") {
+          failure = "";
+          return Response.json({ code: "offline" }, { status: 400 });
+        }
+        return reply;
       }
       const table = pathname.split("/").at(-1)!;
       if (failure === req.method + " " + table && --attempt === 0) {
@@ -128,18 +120,36 @@ it("repairs a missing receipt event without changing the report or receipt date"
   expect(f.rows.ra_worker_report_events).toMatchObject([{ event_kind: "received", occurred_at: f.rows.ra_worker_reports[0].created_at }]);
 });
 
-it.each(["POST ra_actions", "POST ra_participation", "PATCH ra_worker_reports"])("finishes acceptance after %s fails and the cycle closes", async op => {
+it("repeats a decision whose reply was lost, even after the cycle closes", async () => {
   const f = fixture();
   await f.send();
-  f.fail(op);
+  f.fail("lost reply");
   await expect(f.accept()).rejects.toThrow();
   f.rows.ra_cycles[0].status = "confirmed";
   await f.accept();
-  await f.accept();
+  await expect(f.accept("다른 대책")).rejects.toMatchObject({ status: 409 });
+  f.fail("lost reply");
+  await expect(f.done()).rejects.toThrow();
+  await f.done();
   expect(f.rows.ra_assessments).toHaveLength(2);
   expect(f.rows.ra_actions).toHaveLength(1);
+  expect(f.rows.ra_action_events).toHaveLength(2);
   expect(f.rows.ra_participation).toHaveLength(1);
-  expect(f.rows.ra_worker_reports[0]).toMatchObject({ status: "accepted", action_id: f.rows.ra_actions[0].id });
+  expect(f.rows.ra_worker_reports[0]).toMatchObject({ status: "action_done", action_id: f.rows.ra_actions[0].id });
+});
+
+it("rates a reported hazard on the cycle's own scale and lets workers report after the cycle is confirmed", async () => {
+  const f = fixture();
+  const scale = { ...tenant, id: randomUUID(), cycle_id: cycleId, scale_key: "3x3", name: "3×3", method: "빈도·강도", formula: "product" };
+  f.rows.ra_scales.push(scale);
+  f.rows.ra_assessments[0].scale_id = scale.id;
+  await f.send();
+  await f.accept();
+  expect(f.rows.ra_assessments[1]).toMatchObject({ scale_id: scale.id, method: "빈도·강도", acceptable: "unknown" });
+  f.rows.ra_cycles[0].status = "confirmed";
+  expect(await f.participate("GET", {}, "")).toMatchObject({ tasks: [{ label: "운반" }] });
+  const late = f.participate("POST reports", { ...payload, requestId: randomUUID() }, other);
+  await expect(late).resolves.toMatchObject({ status: "received" });
 });
 
 it.each(["draft", "confirmed"])("keeps the %s workbook and records unchanged on RPC failure, then confirms once", async status => {
@@ -325,19 +335,4 @@ it("keeps RQ-P01 for anonymous participation through confirmation and clears it 
   const mixed = await service.listRecords(owner, scope, cycleId);
   expect(JSON.stringify(mixed)).not.toContain("실명작업자");
   expect(mixed.participation.filter(row => "anonymous" in row && row.anonymous)).toHaveLength(2);
-});
-
-it("names a participant whose report stopped half-way and lets the retry reword the hazard", async () => {
-  const f = fixture();
-  await f.send();
-  f.fail("PATCH ra_worker_reports");
-  await expect(f.accept()).rejects.toThrow();
-  expect(f.rows.ra_worker_reports[0]).toMatchObject({ status: "received" });
-  const { participation } = await f.outputs().service.listRecords(owner, scope, cycleId);
-  expect(participation).toMatchObject([{ fromWorkerReport: true, anonymous: false }]);
-  expect(JSON.stringify(await f.workbookRows())).toContain(payload.workerName);
-  await f.api.manager(owner, scope, "POST worker-reports/:id", String(f.rows.ra_worker_reports[0].id),
-    { cycleId, action: "accept", measure: "발판 교체", dueOn: "2026-12-26", hazard: "하역장 발판 깨짐" });
-  expect(f.rows.ra_assessments).toHaveLength(2);
-  expect(f.rows.ra_assessments[1]).toMatchObject({ hazard_text: "하역장 발판 깨짐" });
 });

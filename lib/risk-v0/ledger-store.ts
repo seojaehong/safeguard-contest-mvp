@@ -414,7 +414,7 @@ export function supabaseLedgerStore(typed: SupabaseClient): LedgerStore {
       return data?.length === 1;
     },
     async reportParticipation(scope, cycleId) {
-      // The event id is reserved before participation_id is linked. Keep partial retries protected too.
+      // A report's participation record shares its event's id (029, 031).
       const events = await pages<{ id: string; report_id: string }>("제보 참여 연결 조회",
         client.from("ra_worker_report_events").select("id,report_id")
           .eq("organization_id", scope.organizationId).eq("site_id", scope.siteId)

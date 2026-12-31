@@ -32,7 +32,7 @@ it("purges through the database function and reports failures by code only", asy
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   const rpc = client({ data: 3 });
   expect(await (await run("cron-secret")).json()).toEqual({ ok: true, configured: true, purged: 3 });
-  expect(rpc.mock.calls).toEqual([["ra_purge_dismissed_worker_reports"]]);
+  expect(rpc.mock.calls).toEqual([["ra_purge_worker_reports"]]);
   client({ error: { code: "PGRST202", message: "synthetic detail" } });
   const missing = await run("cron-secret");
   expect([missing.status, await missing.json()]).toEqual([503, { ok: false, configured: true, code: "report_retention_not_migrated" }]);

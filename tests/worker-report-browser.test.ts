@@ -344,6 +344,45 @@ it.each(["action_done", "worker_confirmed"])("waits for the result and preserves
   await page.close();
 }, 90_000);
 
+it("repeats an unanswered report after the page is reopened instead of sending a second one", async () => {
+  const js = await formBundle();
+  const page = await browser.newPage();
+  page.setDefaultTimeout(10_000);
+  const sent: { requestId: string; receipt?: string }[] = [];
+  await page.route("**/*", r => {
+    const path = new URL(r.request().url()).pathname;
+    if (path === "/") return r.fulfill({ contentType: "text/html", body: shell });
+    if (path === "/bundle.js") return r.fulfill({ contentType: "text/javascript", body: js });
+    if (path.endsWith("/session")) return r.fulfill({ status: 201, json: { linkId: "link" } });
+    if (path.endsWith("/reports")) {
+      const receipt = r.request().headers()["x-report-receipt"];
+      if (sent.push({ requestId: r.request().postDataJSON().requestId, receipt }) === 1) return r.abort();
+      return r.fulfill({ status: 201, json: { reportId: "r" + sent.length, receipt, status: "received" } });
+    }
+    if (path.endsWith("/mine")) return r.fulfill({ json: { reports: [report] } });
+    return r.fulfill({ json: { siteName: "현장", tasks: [{ key: "t", label: "작업" }] } });
+  });
+  const send = async () => {
+    await page.getByLabel("이름", { exact: true }).fill("합성");
+    await page.getByRole("combobox", { name: /작업/ }).selectOption("t");
+    await page.getByLabel("어떤 위험").fill("발판 깨짐");
+    await button(page, "보내기").click();
+  };
+  await page.goto("http://127.0.0.1/#fixture");
+  await send();
+  await page.getByRole("alert").waitFor();
+  await page.reload();
+  await send();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]).toEqual(sent[0]);
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage))).toEqual(["safeclaw:report:link:r2"]);
+  // The next report is a new one.
+  await send();
+  await expect.poll(() => sent.length).toBe(3);
+  expect(sent[2].requestId).not.toBe(sent[0].requestId);
+  await page.close();
+}, 90_000);
+
 it("sends no name when the worker chooses to hide it", async () => {
   const { js, css } = await formAssets();
   expect(css).toContain("min-height");

@@ -39,10 +39,19 @@ function savedTickets(key: string): Ticket[] {
   for (const name of Object.keys(localStorage)) {
     if (!name.startsWith(key + ":")) continue;
     const reportId = name.slice(key.length + 1);
+    if (reportId === "pending") continue;
     const receipt = localStorage.getItem(name);
     if (receipt) saved.set(reportId, { reportId, receipt });
   }
   return [...saved.values()];
+}
+
+type Attempt = { requestId: string; receipt: string };
+
+/** A report sent without a reply yet. Reopening the page must retry it, not send a second one. */
+function savedAttempt(key: string): Attempt | null {
+  const saved = JSON.parse(localStorage.getItem(key + ":pending") ?? "null");
+  return typeof saved?.requestId === "string" && typeof saved.receipt === "string" ? saved : null;
 }
 
 // The session cookie is HttpOnly. linkId names this tab's link in case another tab opened a different one.
@@ -94,7 +103,7 @@ function LinkedReportForm({ token }: { token: string }) {
   const [unsaved, setUnsaved] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [kind, setKind] = useState<ReportKind>("hazard");
-  const pending = useRef<{ requestId: string; receipt: string } | null>(null);
+  const pending = useRef<Attempt | null>(null);
 
   function open(renew = false) {
     if (renew || !linked.current) {
@@ -125,6 +134,7 @@ function LinkedReportForm({ token }: { token: string }) {
       setSite(current);
       key.current = "safeclaw:report:" + await open();
       for (const ticket of savedTickets(key.current)) tickets.current.set(ticket.reportId, ticket);
+      pending.current ??= savedAttempt(key.current);
       // Includes receipts this device could not store. They last until the page closes.
       const saved = [...tickets.current.values()].map(({ reportId, receipt }) => ({ reportId, receipt }));
       let incomplete = false;
@@ -169,6 +179,16 @@ function LinkedReportForm({ token }: { token: string }) {
     }
   }
 
+  function settle() {
+    try {
+      // Another tab may have its own report on the way.
+      if (savedAttempt(key.current)?.requestId === pending.current?.requestId) localStorage.removeItem(key.current + ":pending");
+    } catch (err) {
+      console.warn("Could not clear the sent report", (err as Error).name);
+    }
+    pending.current = null;
+  }
+
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -182,6 +202,11 @@ function LinkedReportForm({ token }: { token: string }) {
         requestId: crypto.randomUUID(),
         receipt: "pr_" + Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("")
       };
+      try {
+        localStorage.setItem(key.current + ":pending", JSON.stringify(attempt));
+      } catch (err) {
+        console.warn("Could not keep the report for a retry", (err as Error).name);
+      }
       const ticket = await call<Ticket>("/reports", {
         requestId: attempt.requestId, ...(hidden ? { anonymous: true } : { workerName: input.get("workerName") }), taskKey: input.get("taskKey"),
         reportKind: kind, description: input.get("description")
@@ -196,12 +221,12 @@ function LinkedReportForm({ token }: { token: string }) {
       }, ...items.filter(item => item.id !== ticket.reportId)]);
       setKind("hazard");
       if (status !== "received") setReload(n => n + 1);
-      pending.current = null;
+      settle();
     } catch (err) {
       setError(message(err));
       if (err instanceof ReportChanged && pending.current) {
         if (err.reportId) remember({ reportId: err.reportId, receipt: pending.current.receipt });
-        pending.current = null;
+        settle();
       }
     } finally {
       setBusy(false);

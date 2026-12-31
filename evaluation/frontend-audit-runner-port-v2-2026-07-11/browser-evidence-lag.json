@@ -1006,5 +1006,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "위험 알리기: 위험 문장 확인·반영 안 함·아직 위험해요와 처리방침 보유기간",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "d08502b420c080257b99966513072f34e6cffc911b58dd5d614745fd75ff7ec7",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "3번 위험 알리기 — 답을 못 받은 제보를 다시 열어도 한 건으로",
+    "recordedAt": "2026-12-30"
   }
 ]

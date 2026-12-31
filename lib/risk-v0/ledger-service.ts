@@ -65,7 +65,7 @@ import { buildMeetingSnapshot } from "@/lib/risk-v0/meeting-snapshot";
 import { EDUCATION_MEASURE_FIT, TBM_MEASURE_FIT, buildTbmSnapshot, tbmTaskLabel } from "@/lib/risk-v0/tbm-snapshot";
 import { RISK_V0_ACCEPTABLE, rowKey } from "@/lib/risk-v0/row";
 import { SCALE_IDS, isScaleId } from "@/lib/risk-v0/scale-registry";
-import { boundaryGrades, type GradeManagement, type ScaleBoundary, applyRiskInput, BUILTIN_SPECS, shapeOf, specFromRow, validateCustomScale, viewOf, type CustomScaleInput, type ScaleSpec, type ScaleView } from "@/lib/risk-v0/scale-spec";
+import { boundaryGrades, type GradeManagement, type ScaleBoundary, applyRiskInput, BUILTIN_SPECS, dominantScaleId, inheritedScale, shapeOf, specFromRow, validateCustomScale, viewOf, type CustomScaleInput, type ScaleSpec, type ScaleView } from "@/lib/risk-v0/scale-spec";
 import type { Json } from "@/lib/supabase-admin";
 
 export type RunOfficeJob = <T>(request: OfficeJobRequest) => Promise<OfficeJobSuccess<T>>;
@@ -346,13 +346,6 @@ function opsInput(input: Record<string, unknown> | undefined, current: OpsRaw | 
 
 function scaleView(row: ScaleRow): ScaleView {
   return viewOf(specFromRow(row));
-}
-
-/** 이 회차 행에 가장 많이 걸린 척도 id(제안값) */
-function dominantScaleId(rows: AssessmentRow[]): string | null {
-  const counts = new Map<string, number>();
-  for (const r of rows) if (r.scale_id) counts.set(r.scale_id, (counts.get(r.scale_id) ?? 0) + 1);
-  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
 export function createLedgerService(deps: LedgerServiceDeps) {
@@ -1512,17 +1505,14 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       }
       if (!String(fields.hazard ?? "").trim()) throw new LedgerServiceError(400, "BAD_INPUT", "위험요인 문장이 필요하다");
       const rows = await store.listAssessments(scope, input.cycleId);
-      const scaleId = dominantScaleId(rows);
-      const scales = await store.listScales(scope, input.cycleId);
-      const scaleRow = scaleId ? scales.find(s => s.id === scaleId) : !rows.length && scales.length === 1 ? scales[0] : undefined;
-      const spec = scaleRow ? specFromRow(scaleRow) : null;
-      const scale = riskInput(spec, input.scale ?? {}, {});
+      const inherited = inheritedScale(rows, await store.listScales(scope, input.cycleId));
+      const scale = riskInput(inherited.spec, input.scale ?? {}, {});
       const [row] = await store
         .insertAssessments(scope, [
           {
             cycle_id: input.cycleId,
             hazard_id: null,
-            scale_id: scaleRow?.id ?? null,
+            scale_id: inherited.id,
             source_file_id: null,
             anchor_sha256: null,
             anchor_sheet: null,
@@ -1538,7 +1528,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
             accident_type: "",
             hazard_text: "",
             current_controls: "",
-            method: spec ? spec.method || spec.name : "",
+            method: inherited.method,
             acceptable: "unknown",
             ...assessmentColumns(fields, scale, {}, undefined, input.defaultAssignment && fields.controlMeasure?.trim()
               ? { kind: fields.process ? "manual" : "photo", defaultAssignment: true } : undefined)

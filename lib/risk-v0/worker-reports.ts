@@ -6,6 +6,7 @@ import { LedgerServiceError } from "./ledger-error";
 import { assertLedgerScope, supabaseLedgerScopeReader } from "./ledger-scope";
 import { supabaseLedgerStore, type Scope } from "./ledger-store";
 import { REPORT_KINDS, type ReportKind } from "./report-kinds";
+import { inheritedScale } from "./scale-spec";
 
 type Body = Record<string, unknown>;
 type Tenant = { organization_id: string; site_id: string };
@@ -19,10 +20,6 @@ type Report = Tenant & {
   measure: string | null; due_on: string | null; public_result: string | null;
   accepted_at: string | null; action_done_at: string | null; worker_confirmed_at: string | null;
   action_id: string | null; assessment_id: string | null; decline_reason: string | null;
-};
-type ReportEvent = {
-  id: string; occurred_at: string; cycle_id: string; measure?: string; due_on?: string;
-  assessment_id?: string; action_id?: string; public_result?: string;
 };
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu;
 const sessionMs = 3600_000;
@@ -101,8 +98,8 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
   async function tasks(link: Link) {
     const scope = scopeOf(link);
     const cycles = await store.listCycles(scope);
-    for (const cycle of cycles) {
-      if (cycle.status !== "draft") continue;
+    // The open cycle first. Between cycles, workers still pick from the last confirmed one.
+    for (const cycle of [...cycles.filter(c => c.status === "draft"), ...cycles.filter(c => c.status !== "draft")]) {
       const rows = await store.listAssessments(scope, cycle.id);
       const labels = new Set(rows.map(r => r.task?.trim() || r.process?.trim()).filter(Boolean));
       if (labels.size) return [...labels].map(label => ({ key: hash(link.id + ":" + label), label }));
@@ -192,139 +189,48 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
     return { reportId: id, receipt, status: "received" };
   }
 
-  // A retry after a lost response must use the first event's IDs, time and payload.
-  async function reserve(row: Report, kind: "accepted" | "action_done", cycleId: string, values: Body, allowNew = true) {
-    const key = { ...tenantOf(scopeOf(row)), report_id: row.id, event_kind: kind };
-    const existing = await db.from("ra_worker_report_events").select("*").match(key).maybeSingle<ReportEvent>();
-    check(existing.error);
-    if (existing.data) {
-      if (existing.data.cycle_id !== cycleId) conflict();
-      return existing.data;
-    }
-    if (!allowNew) conflict();
-    const event = { ...key, ...values, id: randomUUID(), cycle_id: cycleId, occurred_at: now() };
-    check((await db.from("ra_worker_report_events").insert(event)).error);
-    return event as ReportEvent;
-  }
-
-  async function recordIdentification(row: Report, event: ReportEvent) {
-    const tenant = tenantOf(scopeOf(row));
-    const saved = await db.from("ra_participation").upsert({
-      ...tenant, id: event.id, cycle_id: event.cycle_id, stage: "hazard_identification", method: "other",
-      method_detail: "근로자 제보", participant_count: 1, participant_roles: "작업자", held_at: row.created_at
-    }, { ignoreDuplicates: true });
-    check(saved.error);
-    const linked = await db.from("ra_worker_report_events").update({ participation_id: event.id })
-      .match(tenant).eq("report_id", row.id).eq("id", event.id).select("id").maybeSingle();
-    check(linked.error);
-    if (!linked.data) conflict();
-  }
-
-  async function move(row: Report, status: Status, patch: Body) {
-    const { data, error } = await db.from("ra_worker_reports").update({ ...patch, status })
-      .match(tenantOf(scopeOf(row))).eq("id", row.id).eq("status", row.status).select("*").maybeSingle<Report>();
+  /** Runs one database function. Each decision is a single transaction there, so a lost reply is safe to retry. */
+  async function decide(fn: string, reportId: string, args: Body) {
+    const { data, error } = await db.rpc(fn, { ...args, p_report_id: reportId });
     check(error);
-    return data ?? conflict();
-  }
-
-  /** Records a decision that has no assessment row. Safe to repeat. */
-  async function decided(row: Report, kind: "dismissed" | "still_dangerous", actor?: string) {
-    check((await db.from("ra_worker_report_events").upsert({
-      ...tenantOf(scopeOf(row)), report_id: row.id, event_kind: kind, occurred_at: now(),
-      cycle_id: row.cycle_id, actor_user_id: actor ?? null
-    }, { onConflict: "report_id,event_kind", ignoreDuplicates: true })).error);
-    return row;
-  }
-
-  async function dismiss(row: Report, userId: string, reason: string) {
-    if (row.status === "dismissed" && row.decline_reason === reason) return decided(row, "dismissed", userId);
-    if (row.status !== "received") conflict();
-    // An interrupted "accept" may already have written the assessment row. Finish that instead.
-    const accepted = await db.from("ra_worker_report_events").select("id")
-      .match({ ...tenantOf(scopeOf(row)), report_id: row.id, event_kind: "accepted" }).maybeSingle();
-    check(accepted.error);
-    if (accepted.data) conflict();
-    return decided(await move(row, "dismissed", { decline_reason: reason }), "dismissed", userId);
+    if (data !== reportId) throw new Error("Unexpected report result");
   }
 
   async function review(scope: Scope, userId: string, id: string, body: Body) {
-    const tenant = tenantOf(scope);
-    const { data: row, error } = await db.from("ra_worker_reports").select("*")
-      .match(tenant).eq("id", idOf(id)).maybeSingle<Report>();
-    check(error);
-    if (!row) missing();
-    if (body.action === "dismiss") return dismiss(row, userId, sentence(body.reason, 500));
+    const read = async () => {
+      const { data, error } = await db.from("ra_worker_reports").select("*")
+        .match(tenantOf(scope)).eq("id", idOf(id)).maybeSingle<Report>();
+      check(error);
+      return data ?? missing();
+    };
+    const row = await read();
+    const who = { p_organization_id: scope.organizationId, p_site_id: scope.siteId, p_actor_user_id: userId };
+    if (body.action === "dismiss") {
+      await decide("ra_dismiss_worker_report", row.id, { ...who, p_reason: sentence(body.reason, 500) });
+      return read();
+    }
     const cycleId = idOf(body.cycleId);
     if (body.action === "accept") {
-      // The manager may reword the hazard, for example to leave out a name. The report itself stays as sent.
-      const hazard = body.hazard === undefined ? row.description : sentence(body.hazard, 500);
       const measure = required(body.measure, 1000);
       const due = required(body.dueOn, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/u.test(due) || !Number.isFinite(Date.parse(due))
         || new Date(due).toISOString().slice(0, 10) !== due) invalid("기한을 확인해 주세요.");
-      if (row.status !== "received") {
-        if (row.cycle_id !== cycleId || row.measure !== measure || row.due_on !== due || !row.assessment_id) conflict();
-        if (body.hazard !== undefined && (await store.getAssessment(scope, row.assessment_id))?.hazard_text !== hazard) conflict();
-        return row;
-      }
-      const cycle = await store.getCycle(scope, cycleId);
-      if (!cycle) missing();
-      const event = await reserve(row, "accepted", cycleId, {
-        actor_user_id: userId, measure, due_on: due, assessment_id: randomUUID(), action_id: randomUUID()
-      }, cycle.status === "draft");
-      if (!event.assessment_id || !event.action_id || event.measure !== measure || event.due_on !== due) conflict();
-      const shared = { ...tenant, cycle_id: cycleId };
-      // A confirmed cycle rejects even an INSERT ... ON CONFLICT DO NOTHING.
-      // Only finish the reserved action when its assessment already exists.
-      const saved = await store.getAssessment(scope, event.assessment_id);
-      if (saved ? saved.cycle_id !== cycleId : cycle.status !== "draft") conflict();
-      // A retry after a partial failure may bring new wording. Use it while the cycle is open.
-      if (saved && saved.hazard_text !== hazard) {
-        if (cycle.status !== "draft") conflict();
-        check((await db.from("ra_assessments").update({ hazard_text: hazard }).match(shared).eq("id", saved.id)).error);
-      }
-      if (!saved) check((await db.from("ra_assessments").upsert({
-        ...shared, id: event.assessment_id, task: row.task_label,
-        hazard_text: hazard,
-        hazard_id: null, acceptable: "unknown", raw_values: {
+      // The new row follows the cycle's rating scale, like a row typed into the assessment.
+      const scale = inheritedScale(await store.listAssessments(scope, cycleId), await store.listScales(scope, cycleId));
+      await decide("ra_accept_worker_report", row.id, {
+        ...who, p_cycle_id: cycleId, p_measure: measure, p_due_on: due, p_scale_id: scale.id, p_method: scale.method,
+        // The manager may reword the hazard, for example to leave out a name. The report itself stays as sent.
+        p_hazard: body.hazard === undefined ? null : sentence(body.hazard, 500),
+        p_raw_values: {
           origin: { kind: "worker_report", reportKind: row.report_kind },
           extra: { identificationMethod: identifiedBy[row.report_kind], controlMeasure: measure, due }
         }
-      }, { ignoreDuplicates: true })).error);
-      check((await db.from("ra_actions").upsert({
-        ...shared, id: event.action_id, assessment_id: event.assessment_id, measure: measure, due_on: due,
-        status: "planned", created_by: userId
-      }, { ignoreDuplicates: true })).error);
-      await recordIdentification(row, event);
-      return move(row, "accepted", {
-        cycle_id: cycleId, assessment_id: event.assessment_id, action_id: event.action_id,
-        measure, due_on: due, accepted_at: event.occurred_at
       });
+      return read();
     }
     if (body.action !== "action_done") invalid();
-    if (row.cycle_id !== cycleId || !row.action_id) conflict();
-    const result = required(body.publicResult, 500);
-    if (row.status !== "accepted") {
-      if (row.action_done_at && row.public_result === result) return row;
-      conflict();
-    }
-    const action = await store.getAction(scope, row.action_id);
-    if (!action || action.cycle_id !== cycleId) missing();
-    if (action.status === "on_hold") conflict();
-    const event = await reserve(row, "action_done", cycleId, { actor_user_id: userId, public_result: result });
-    if (event.public_result !== result) conflict();
-    const audit = { ...tenant, cycle_id: cycleId, action_id: action.id, created_by: userId, occurred_at: event.occurred_at };
-    if (action.status === "planned" || action.status === "redo") {
-      check((await db.from("ra_action_events").insert({
-        ...audit, from_status: action.status, to_status: "in_progress"
-      })).error);
-    }
-    if (action.status !== "evidence_submitted" && action.status !== "effect_verified") {
-      check((await db.from("ra_action_events").insert({
-        ...audit, from_status: "in_progress", to_status: "evidence_submitted", evidence_refs: [result]
-      })).error);
-    }
-    return move(row, "action_done", { public_result: result, action_done_at: event.occurred_at });
+    await decide("ra_complete_worker_report", row.id, { ...who, p_cycle_id: cycleId, p_result: required(body.publicResult, 500) });
+    return read();
   }
 
   return {
@@ -413,20 +319,13 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
       if (route === "POST mine") return history(link, body.tickets);
       if (route === "GET mine") return { reports: [publicView(await mine(link, body.reportId, receipt))] };
       if (route !== "POST responses" || !isCredential("pr", receipt)) missing();
-      if (body.response === "still_dangerous") {
-        const row = await mine(link, body.reportId, receipt);
-        if (row.status !== "action_done" && row.status !== "still_dangerous") conflict();
-        await decided(row.status === "action_done" ? await move(row, "still_dangerous", {}) : row, "still_dangerous");
-        return { reportId: row.id, status: "still_dangerous" };
-      }
-      if (body.response !== "confirmed") invalid();
+      const answer = body.response;
+      if (answer !== "confirmed" && answer !== "still_dangerous") invalid();
       const reportId = idOf(body.reportId).toLowerCase();
-      const { data, error } = await db.rpc("ra_confirm_worker_report", {
-        p_link_id: link.id, p_report_id: reportId, p_receipt_hash: hash(receipt)
+      await decide(answer === "confirmed" ? "ra_confirm_worker_report" : "ra_reject_worker_report_result", reportId, {
+        p_link_id: link.id, p_receipt_hash: hash(receipt)
       });
-      check(error);
-      if (data !== reportId) throw new Error("Unexpected confirmation result");
-      return { reportId, status: "worker_confirmed" };
+      return { reportId, status: answer === "confirmed" ? "worker_confirmed" : answer };
     }
   };
 }

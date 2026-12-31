@@ -1,5 +1,5 @@
-// 「반영 안 함」 위험 제보 보존 — Vercel cron 이 매일 호출한다(vercel.json).
-// 반영하지 않기로 한 지 1년이 지난 제보를 지운다(261222 결정, 031). 일은 DB 함수 하나가 한다.
+// 위험 제보 보존 — Vercel cron 이 매일 호출한다(vercel.json).
+// 반영하지 않기로 한 지 1년이 지난 제보와, 회차 보존 기한(3년)이 지난 제보를 지운다(261222 결정, 031). 일은 DB 함수 하나가 한다.
 
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const { data, error } = await (client as unknown as RpcClient).rpc("ra_purge_dismissed_worker_reports");
+    const { data, error } = await (client as unknown as RpcClient).rpc("ra_purge_worker_reports");
     if (error) {
       const code = typeof error.code === "string" ? error.code : "";
       console.error("report retention rpc failed", { code });

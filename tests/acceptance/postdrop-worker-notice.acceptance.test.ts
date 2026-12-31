@@ -7,13 +7,16 @@ import PrivacyPage from "@/app/privacy/page";
 const item = "근로자 참여 기록(이름·작업·제보 내용·조치 및 확인 이력)";
 const pending = "[보유기간 확정 필요]";
 
-it.each(["처리방침 화면", "처리방침 원고"])("G2-1 실명 기록의 범위와 미확정 보유기간을 함께 밝힌다 · %s", source => {
+it.each(["처리방침 화면", "처리방침 원고"])("G2-1 근로자 참여 기록의 범위와 반영 여부별 보유기간을 밝힌다 · %s", source => {
   const text = source === "처리방침 화면"
-    ? renderToStaticMarkup(createElement(PrivacyPage)).replace(/<[^>]+>/gu, " ")
+    ? renderToStaticMarkup(createElement(PrivacyPage)).replaceAll("</tr>", "\n").replace(/<[^>]+>/gu, " ")
     : readFileSync("docs/legal/privacy-draft-2026-12-24.md", "utf8");
-  const compact = text.replace(/[\s|*]/gu, "");
-  expect.soft(compact.includes(item.replaceAll(" ", "")), item).toBe(true);
-  expect(/근로자참여기록.{0,100}\[보유기간확정필요\]/u.test(compact), pending).toBe(true);
+  const compact = (value: string) => value.replace(/[\s|*]/gu, "");
+  expect.soft(compact(text)).not.toContain(compact(pending));
+  const row = text.split("\n").map(compact).find(line => line.includes(compact(item)));
+  expect(row, item).toBeDefined();
+  expect.soft(row).toContain(compact("평가표에 넣은 제보는 개선대책 수립을 마친 다음 날부터 3년"));
+  expect(row).toContain(compact("반영하지 않은 제보는 반영하지 않기로 한 날부터 1년이 지나면 자동 삭제"));
 });
 
 it("G2-1 모바일 참여 명세에 261222 실명 결정과 관리자 한정 범위를 명시한다", () => {

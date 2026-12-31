@@ -522,6 +522,21 @@ export function specFromRow(row: ScaleRowLike): ScaleSpec {
   };
 }
 
+/** 이 회차 행에 가장 많이 걸린 척도 id(제안값) */
+export function dominantScaleId(rows: readonly { scale_id: string | null }[]): string | null {
+  const counts = new Map<string, number>();
+  for (const r of rows) if (r.scale_id) counts.set(r.scale_id, (counts.get(r.scale_id) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
+/** 새 행이 따를 척도 — 이 회차 행에 가장 많이 걸린 것. 행이 없으면 하나뿐인 척도 */
+export function inheritedScale(rows: readonly { scale_id: string | null }[], scales: readonly (ScaleRowLike & { id: string })[]) {
+  const dominant = dominantScaleId(rows);
+  const row = dominant ? scales.find(s => s.id === dominant) : !rows.length && scales.length === 1 ? scales[0] : undefined;
+  const spec = row ? specFromRow(row) : null;
+  return { id: row?.id ?? null, spec, method: spec ? spec.method || spec.name : "" };
+}
+
 const NOTE: Record<ScaleShape, string> = {
   frequency_severity: "가능성·중대성을 고르면 위험성이 계산됩니다",
   level: "위험성 수준을 고릅니다",

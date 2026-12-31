@@ -2,10 +2,13 @@
 // QA-Spec G2-1. Route requests run in-process. Only login, PostgREST and Office I/O are synthetic.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest } from "next/server";
 import { getRouteMatcher } from "next/dist/shared/lib/router/utils/route-matcher";
 import { getRouteRegex } from "next/dist/shared/lib/router/utils/route-regex";
+import { chromium } from "playwright";
+import { build } from "vite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as admin from "@/lib/supabase-admin";
 import { PROCESSING_AGREEMENT_VERSION } from "@/lib/processing-agreement";
@@ -14,6 +17,7 @@ import * as office from "@/lib/risk-v0/office-worker-client";
 import type { XlsxSpec } from "@/lib/risk-v0/office-contract";
 import { runSampleCheck, sampleWorkbookRows } from "@/lib/risk-v0/sample-trial";
 import { fakeWorker } from "../helpers/risk-ledger-fakes";
+import { workerReportRpc } from "../helpers/worker-report-rpc";
 import { localEngine, slideTexts } from "./helpers/launch-ux-d2-engine";
 import { label, site } from "./helpers/launch-ux-d-page";
 
@@ -52,9 +56,11 @@ const nextIp = () => "192.0.2." + (++ipIndex);
 let ip: string;
 let mem: files.MemoryRiskFileStore;
 let tables: Record<string, Row[]>;
+let rpc: ReturnType<typeof workerReportRpc>;
+const writes: string[] = [];
 
 // Like tests/helpers/hazard-reference-server, exercise the SDK against an isolated transport.
-// Table requests use generic filters. Only the confirmation RPC models a transaction.
+// Table requests use generic filters. Report decisions go through the 029 and 031 RPCs.
 function matches(row: Row, column: string, filter: string) {
   const value = row[column] ?? null;
   const arg = filter.slice(filter.indexOf(".") + 1);
@@ -70,50 +76,21 @@ function matches(row: Row, column: string, filter: string) {
   throw new Error("Unhandled fixture filter " + column + "." + filter);
 }
 
-function confirmWorkerReport({ p_link_id: linkId, p_report_id: reportId, p_receipt_hash: receiptHash }: Row) {
-  const time = Date.now();
-  const link = tables.ra_report_links?.find(row =>
-    row.id === linkId && row.revoked_at == null && Date.parse(String(row.expires_at)) > time);
-  const report = tables.ra_worker_reports?.find(row => row.id === reportId && row.link_id === linkId);
-  if (!link || !report || typeof receiptHash !== "string" || !receiptHash || report.receipt_hash !== receiptHash) {
-    return Response.json({ code: "RA006" }, { status: 400 });
-  }
-  if (report.status === "worker_confirmed") return Response.json(report.id);
-  if (report.status !== "action_done") return Response.json({ code: "RA007" }, { status: 400 });
-
-  const now = new Date(time).toISOString();
-  const scope = { organization_id: report.organization_id, site_id: report.site_id, cycle_id: report.cycle_id };
-  const participation = {
-    ...scope, id: randomUUID(), stage: "post_control_check", held_at: now, participant_count: 1,
-    participant_roles: "작업자", method: "other", method_detail: "제보자 조치 결과 확인",
-  };
-  // Model the same event/participation key pairing as the acceptance entry.
-  const event = {
-    ...scope, id: participation.id, report_id: report.id, participation_id: participation.id,
-    event_kind: "worker_confirmed", occurred_at: now,
-  };
-  const confirmed = { ...report, status: "worker_confirmed", worker_confirmed_at: now, updated_at: now };
-  tables = {
-    ...tables,
-    ra_worker_report_events: [...(tables.ra_worker_report_events ?? []), event],
-    ra_participation: [...(tables.ra_participation ?? []), participation],
-    ra_worker_reports: tables.ra_worker_reports.map(row => row === report ? confirmed : row),
-  };
-  return Response.json(report.id);
-}
-
 async function postgrest(input: RequestInfo | URL, init?: RequestInit) {
   const req = new Request(input, init);
   const url = new URL(req.url);
-  if (req.method === "POST" && url.pathname === "/rest/v1/rpc/ra_confirm_worker_report") {
-    return confirmWorkerReport(await req.json());
+  if (req.method !== "GET" && req.method !== "HEAD") writes.push(req.method + " " + url.pathname);
+  if (req.method === "POST" && url.pathname.startsWith("/rest/v1/rpc/")) {
+    return rpc(url.pathname, await req.json());
   }
   if (req.method === "GET" && url.pathname === "/rest/v1/safeclaw_hazard_library") return Response.json([]);
   const table = url.pathname.match(/^\/rest\/v1\/(\w+)$/u)?.[1];
   if (!table || !(table in tables || table.startsWith("ra_"))) throw new Error("Unexpected fixture path " + url.pathname);
   const rows = tables[table] ??= [];
   const q = url.searchParams;
-  const filters = [...q].filter(([k]) => !["select", "order", "limit", "offset", "columns"].includes(k));
+  // The conflict target of an event upsert is not a row filter.
+  const filters = [...q].filter(([k]) => !["select", "order", "limit", "offset", "columns"].includes(k)
+    && !(req.method === "POST" && k === "on_conflict"));
   let data = rows.filter(row => filters.every(([key, value]) => matches(row, key, value)));
   const now = new Date().toISOString();
   if (req.method === "POST") {
@@ -132,6 +109,10 @@ async function postgrest(input: RequestInfo | URL, init?: RequestInit) {
     const patch: Row = await req.json();
     data.forEach(row => Object.assign(row, patch, { updated_at: now }));
   } else if (req.method !== "GET") throw new Error("Unexpected fixture method " + req.method);
+  if (table === "ra_cycles" && q.get("order")?.startsWith("created_at.desc")) {
+    data.sort((a, b) => Date.parse(String(b.created_at)) - Date.parse(String(a.created_at))
+      || String(a.id).localeCompare(String(b.id)));
+  }
   const offset = Number(q.get("offset"));
   data = data.slice(offset, offset + Number(q.get("limit") ?? 1000));
   const select = q.get("select");
@@ -146,7 +127,14 @@ async function postgrest(input: RequestInfo | URL, init?: RequestInit) {
 beforeEach(() => {
   at(0);
   ip = nextIp();
-  tables = { organizations: [], sites: [], processing_agreements: [] };
+  writes.length = 0;
+  tables = {
+    organizations: [], sites: [], processing_agreements: [], ra_report_links: [], ra_worker_reports: [],
+    ra_worker_report_events: [], ra_assessments: [], ra_actions: [], ra_action_events: [], ra_participation: [], ra_scales: [],
+  };
+  rpc = workerReportRpc(tables, report => tables.ra_report_links.some(link =>
+    link.id === report.link_id && link.organization_id === report.organization_id && link.site_id === report.site_id
+    && link.revoked_at == null && Date.parse(String(link.expires_at)) > Date.now()));
   for (const [s, user, name] of [[a, owner, site], [b, randomUUID(), "다른 현장"]] as const) {
     tables.organizations.push({ id: s.organizationId, name: "합성 조직", owner_id: user });
     tables.sites.push({ id: s.siteId, organization_id: s.organizationId, name });
@@ -272,12 +260,26 @@ async function send(link: Link, extra: Row = {}): Promise<Ticket> {
 }
 const mine = (t: Ticket, receipt = t.receipt) =>
   request("GET", participate + "/mine?reportId=" + t.reportId, undefined, { ...t.session, receipt });
+const history = (t: Ticket, receipt = t.receipt) =>
+  request("POST", participate + "/mine", { tickets: [{ reportId: t.reportId, receipt }] }, t.session);
+async function decision(fn: string, path: string, body: Row, options: Options) {
+  const start = writes.length;
+  const res = await request("POST", path, body, options);
+  if (res.status >= 200 && res.status < 300) {
+    expect(writes.slice(start), res.route).toEqual(["POST /rest/v1/rpc/" + fn]);
+  }
+  return res;
+}
 const confirm = (t: Ticket, receipt = t.receipt) =>
-  request("POST", participate + "/responses", { reportId: t.reportId, response: "confirmed" }, { ...t.session, receipt });
-const accept = (scope: Scope, t: Ticket) =>
-  post("worker-reports/" + t.reportId, { ...scope, action: "accept", measure, dueOn });
+  decision("ra_confirm_worker_report", participate + "/responses", { reportId: t.reportId, response: "confirmed" }, { ...t.session, receipt });
+const stillDangerous = (t: Ticket, receipt = t.receipt) =>
+  decision("ra_reject_worker_report_result", participate + "/responses", { reportId: t.reportId, response: "still_dangerous" }, { ...t.session, receipt });
+const accept = (scope: Scope, t: Ticket, hazard?: string) =>
+  decision("ra_accept_worker_report", ledger + "worker-reports/" + t.reportId, { ...scope, action: "accept", measure, dueOn, hazard }, manager);
+const dismiss = (scope: Site, t: Ticket, reason?: string) =>
+  decision("ra_dismiss_worker_report", ledger + "worker-reports/" + t.reportId, { ...scope, action: "dismiss", reason }, manager);
 const complete = (scope: Scope, t: Ticket) =>
-  post("worker-reports/" + t.reportId, { ...scope, action: "action_done", publicResult: result });
+  decision("ra_complete_worker_report", ledger + "worker-reports/" + t.reportId, { ...scope, action: "action_done", publicResult: result }, manager);
 
 async function status(scope: Scope, t: Ticket, expected: string) {
   const entry = (await list(scope)).find(row => row.id === t.reportId);
@@ -453,14 +455,72 @@ describe("G2-1 참여 링크와 사진 없는 위험 접수", { timeout: 30_000 
     expect(await list(scope)).toHaveLength(2);
   });
 
+  it("2. 접수 직후 응답이 끊겨 화면을 다시 열어도 같은 요청 번호와 접수증으로 한 건만 남긴다", async () => {
+    const scope = await seed();
+    const link = await issue();
+    const bundle = await build({
+      configFile: false, envDir: false, publicDir: false, logLevel: "error",
+      resolve: { alias: { "@": resolve(".") } }, oxc: { jsx: { runtime: "automatic", development: false } },
+      define: { "process.env.NODE_ENV": JSON.stringify("production") },
+      build: { write: false, lib: { entry: resolve("tests/helpers/worker-report-page.ts"), name: "Form", formats: ["iife"] } },
+    });
+    const output = Array.isArray(bundle) ? bundle[0] : bundle;
+    const js = "output" in output && output.output.find(part => part.type === "chunk");
+    if (!js) throw new Error("Missing worker report form bundle");
+    const attempts: { requestId: unknown; receipt: string; reportId: unknown }[] = [];
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      page.setDefaultTimeout(10_000);
+      await page.route("**/*", async route => {
+        const req = route.request();
+        const url = new URL(req.url());
+        if (url.origin !== origin) return route.abort();
+        if (url.pathname === "/participate") return route.fulfill({ contentType: "text/html", body:
+          '<!doctype html><meta charset="utf-8"><div id="root"></div><script>window.process={env:{},browser:true}</script><script src="/form.js"></script>' });
+        if (url.pathname === "/form.js") return route.fulfill({ contentType: "application/javascript", body: js.code });
+        if (!url.pathname.startsWith(participate)) return route.abort();
+        const headers = await req.allHeaders();
+        const body: Row | undefined = req.postData() ? req.postDataJSON() : undefined;
+        const receipt = headers["x-report-receipt"];
+        const res = await request(req.method(), url.pathname + url.search, body, {
+          origin: headers.origin, cookie: headers.cookie, linkId: headers["x-report-link"], receipt,
+        });
+        if (url.pathname === participate + "/reports") {
+          attempts.push({ requestId: body?.requestId, receipt, reportId: res.body.reportId });
+          // Drop the first reply only after the in-process route has persisted the report.
+          if (attempts.length === 1) return route.abort();
+        }
+        return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), json: res.body });
+      });
+      const submitForm = async () => {
+        await page.getByLabel("이름", { exact: true }).fill(worker);
+        await page.getByRole("combobox", { name: /작업/ }).selectOption({ label: task });
+        await page.getByLabel("어떤 위험").fill(description);
+        await page.getByRole("button", { name: "보내기", exact: true }).click();
+      };
+      await page.goto(origin + "/participate#" + link.token);
+      await submitForm();
+      await page.getByRole("alert").waitFor();
+      expect(attempts).toEqual([{ requestId: expect.any(String), receipt: expect.stringMatching(/^pr_[a-f0-9]{64}$/u), reportId: expect.any(String) }]);
+      const [first] = attempts;
+      expect(tables.ra_worker_reports).toMatchObject([{ id: first.reportId, request_id: first.requestId }]);
+      at(1);
+      await page.reload();
+      await submitForm();
+      await page.getByText("접수했어요", { exact: true }).waitFor();
+      expect(attempts).toEqual([first, first]);
+      expect(await list(scope)).toMatchObject([{ id: first.reportId, status: "received", description }]);
+      expect(tables.ra_worker_report_events).toMatchObject([{ report_id: first.reportId, event_kind: "received" }]);
+    } finally {
+      await browser.close();
+    }
+  }, 60_000);
+
   it.each([
     ["이름 누락", { workerName: undefined }], ["빈 이름", { workerName: "" }],
     ["공백 이름", { workerName: "  \t　" }], ["이름 상한 초과", { workerName: "김".repeat(2048) }],
     ["빈 설명", { description: "   " }], ["설명 상한 초과", { description: "가".repeat(8192) }],
-    ["실명 자기소개", { description: "저는 김합성입니다. 발판 깨짐" }],
-    ["제보자 지칭", { description: "제보자: 김합성. 발판 깨짐" }],
-    ["짧은 이름 자기소개", { workerName: "하나", description: "저는 하나입니다. 발판 깨짐" }],
-    ["익명 자기소개", { anonymous: true, workerName: undefined, description: "저는 김합성입니다. 발판 깨짐" }],
     ["익명과 실명 동시 전송", { anonymous: true }],
     ["미등록 제보 종류", { reportKind: "other" }],
   ] as const)("3. %s 거절 뒤 짧은 정상 제보만 저장한다", async (_, invalid) => {
@@ -474,24 +534,102 @@ describe("G2-1 참여 링크와 사진 없는 위험 접수", { timeout: 30_000 
   });
 
   it.each([
-    ["하나", "안전모 하나 부족", "안전모", "부족"],
-    ["김합성", "김합성의 작업대 발판 깨짐", "작업대", "발판 깨짐"],
-  ])("3·6. 이름이 %s일 때 일반 문장을 접수하고 관리자 설명·평가표·표준 엑셀에서 이름을 가린다", async (name, sentence, first, last) => {
+    ["실명 자기소개", worker, "저는 김합성입니다. 발판 깨짐", "하역장 발판 파손으로 넘어질 위험"],
+    ["제보자 지칭", worker, "제보자: 김합성. 발판 깨짐", "하역장 발판 파손으로 넘어질 위험"],
+    ["짧은 이름 자기소개", "하나", "저는 하나입니다. 발판 깨짐", "하역장 발판 파손으로 넘어질 위험"],
+    ["익명 자기소개", null, "저는 김합성입니다. 발판 깨짐", "하역장 발판 파손으로 넘어질 위험"],
+    ["수량과 겹치는 이름", "하나", "안전모 하나 부족", "안전모 한 개 부족"],
+    ["작업대 설명과 겹치는 이름", worker, "김합성의 작업대 발판 깨짐", "작업대 발판 깨짐으로 추락 위험"],
+  ] as const)("3·4·6. %s도 원문으로 접수하고 평가표와 엑셀에는 관리자가 고친 위험만 싣는다", async (_, name, sentence, hazard) => {
     const scope = await seed();
-    const t = await send(await openLink(), { workerName: name, description: sentence });
-    const reports = await list(scope);
-    expect(reports).toMatchObject([{ id: t.reportId, workerName: name, status: "received" }]);
-    ok(await accept(scope, t));
+    const anonymous = name === null;
+    const t = await send(await openLink(), { anonymous, workerName: name ?? undefined, description: sentence });
+    const report = { id: t.reportId, anonymous, workerName: name, description: sentence };
+    expect(await list(scope)).toMatchObject([{ ...report, status: "received" }]);
+    ok(await accept(scope, t, hazard));
+    expect(await list(scope)).toMatchObject([{ ...report, status: "accepted" }]);
+
+    const hidden = name ?? worker;
     const rows = await assessments(scope);
     expect(rows).toHaveLength(2);
+    expect(rows.find(row => (row.fields as Row).hazard === hazard)).toMatchObject({ fields: { task, controlMeasure: measure } });
+    expect(JSON.stringify(rows)).not.toContain(sentence);
+    expect(JSON.stringify(rows)).not.toContain(hidden);
     const sheets = await standard(scope);
-    for (const output of [reports[0].description, rows, sheets.filter(s => s.name !== "5 참여 기록")]) {
-      const text = JSON.stringify(output);
-      expect(text).toContain(first);
-      expect(text).toContain(last);
-      expect(text).not.toContain(name);
+    for (const title of ["2 사전조사", "3 위험성평가표"]) {
+      expect(sheets.find(s => s.name === title)?.rows, title).toContainEqual(expect.objectContaining({ hazard }));
     }
-    expect(JSON.stringify(sheets.find(s => s.name === "5 참여 기록")!.rows)).toContain(name);
+    for (const sheet of sheets) {
+      expect(JSON.stringify(sheet), sheet.name).not.toContain(sentence);
+      if (sheet.name !== "5 참여 기록" || anonymous) expect(JSON.stringify(sheet), sheet.name).not.toContain(hidden);
+    }
+    const participation = sheets.find(s => s.name === "5 참여 기록")!.rows;
+    expect(participation).toMatchObject([{ participants: expect.stringContaining(name ?? "익명 참여") }]);
+  });
+
+  it("4·6·8. 수락 뒤에도 본인 접수증으로만 단건·목록에서 원문을 읽고 이름 칸과 수정문은 받지 않는다", async () => {
+    const scope = await seed();
+    const sentence = "제보자: 김합성. 발판 깨짐";
+    const t = await send(await openLink(), { workerName: worker, description: sentence });
+    const other = await send(t, { workerName: "정가상", description: "바닥 물기" });
+    const hazard = "하역장 발판 파손으로 넘어질 위험";
+    ok(await accept(scope, t, hazard));
+    for (const res of [await mine(t), await history(t)]) {
+      const body = ok(res);
+      expect(body).toMatchObject({ reports: [{ id: t.reportId, status: "accepted", description: sentence }] });
+      const [report] = body.reports as Row[];
+      expect(report, res.route).not.toHaveProperty("workerName");
+      expect(report, res.route).not.toHaveProperty("worker_name");
+      expect(JSON.stringify(body), res.route).not.toContain(hazard);
+      expect(JSON.stringify(body).replace(sentence, ""), res.route).not.toContain(worker);
+    }
+    for (const receipt of ["", other.receipt]) {
+      const denied = await mine(t, receipt);
+      expect(denied.status).toBe(404);
+      expect(JSON.stringify(denied.body)).not.toContain(sentence);
+      expect(ok(await history(t, receipt))).toEqual({ reports: [] });
+    }
+  });
+
+  it("4. 수정하지 않으면 이름과 겹치는 수량 표현도 평가표와 엑셀에 그대로 쓴다", async () => {
+    const scope = await seed();
+    const sentence = "안전모 하나 부족";
+    const t = await send(await openLink(), { workerName: "하나", description: sentence });
+    ok(await accept(scope, t));
+    expect(await assessments(scope)).toContainEqual(expect.objectContaining({ fields: expect.objectContaining({ hazard: sentence }) }));
+    const sheets = await standard(scope);
+    for (const title of ["2 사전조사", "3 위험성평가표"]) {
+      expect(sheets.find(s => s.name === title)?.rows, title).toContainEqual(expect.objectContaining({ hazard: sentence }));
+    }
+  });
+
+  it.each([
+    ["하나", "하역장 발판 파손"], [worker, "안전모 하나 부족"],
+  ])("4·6. 수정이 없으면 원문을 쓰고 이름 칸의 %s는 작업자 응답과 평가표에 넣지 않는다", async (name, sentence) => {
+    const scope = await seed();
+    const t = await send(await openLink(), { workerName: name, description: sentence });
+    expect(JSON.stringify(ok(await tasks(t.session))), "작업 목록").not.toContain(name);
+    async function checkReplies(state: string) {
+      for (const res of [await mine(t), await history(t)]) {
+        expect(ok(res)).toMatchObject({ reports: [{ id: t.reportId, status: state }] });
+        expect(JSON.stringify(res.body), res.route + " " + state).not.toContain(name);
+      }
+    }
+    await checkReplies("received");
+    ok(await accept(scope, t));
+    await checkReplies("accepted");
+    ok(await complete(scope, t));
+    await checkReplies("action_done");
+    expect(JSON.stringify(ok(await confirm(t))), "확인 응답").not.toContain(name);
+    await checkReplies("worker_confirmed");
+    const rows = await assessments(scope);
+    expect(rows).toContainEqual(expect.objectContaining({ fields: expect.objectContaining({ hazard: sentence }) }));
+    expect(JSON.stringify(rows)).not.toContain(name);
+    const sheets = await standard(scope);
+    expect(sheets.find(s => s.name === "3 위험성평가표")?.rows).toContainEqual(expect.objectContaining({ hazard: sentence }));
+    for (const sheet of sheets) {
+      if (sheet.name !== "5 참여 기록") expect(JSON.stringify(sheet), sheet.name).not.toContain(name);
+    }
   });
 
   it.each([
@@ -580,6 +718,145 @@ describe("G2-1 받은 위험과 원장", { timeout: 30_000 }, () => {
     const scope = await seed();
     expect(await assessments(scope)).toHaveLength(1);
     expect(await list(scope)).toEqual([]);
+  });
+
+  it("1·4. 초안이 없으면 마지막 확정 회차의 작업으로 제보하되 확정된 평가표는 바꾸지 않는다", async () => {
+    const close = async (scope: Scope) => {
+      const response = ok(await post("confirm", {
+        ...scope, measuresCompletedOn: "2026-12-22", confirmedByName: "합성 확인자", overrideReason: "합성 시험",
+      }));
+      expect(response.cycle).toMatchObject({ id: scope.cycleId, status: "confirmed" });
+    };
+    await close(await seed(a, otherTask));
+    at(1);
+    const latest = await seed();
+    await close(latest);
+    const original = await assessments(latest);
+    const t = await send(await openLink());
+    expect(await list(a)).toMatchObject([{ id: t.reportId, taskLabel: task, description, status: "received" }]);
+    expect(ok(await mine(t))).toMatchObject({ reports: [{ id: t.reportId, taskLabel: task, description }] });
+    expect(await accept(latest, t)).toMatchObject({ status: 409, body: { code: "REPORT_CONFLICT" } });
+    await status(latest, t, "received");
+    expect(await assessments(latest)).toEqual(original);
+    expect((await records(latest)).participation).toEqual([]);
+  });
+
+  it("4. 수락한 평가 행은 회차에서 가장 많이 쓰는 척도 ID와 평가 방법을 함께 물려받는다", async () => {
+    const scope = await seed();
+    const tenant = { organization_id: scope.organizationId, site_id: scope.siteId, cycle_id: scope.cycleId };
+    const first = { ...tenant, id: randomUUID(), scale_key: "list", name: "확인표", method: "체크리스트", formula: null };
+    const common = { ...tenant, id: randomUUID(), scale_key: "3x3", name: "3×3", method: "빈도·강도", formula: "product" };
+    tables.ra_scales.push(first, common);
+    const [base] = tables.ra_assessments;
+    Object.assign(base, { scale_id: first.id, method: first.method });
+    for (const scale of [common, common, common, first]) {
+      tables.ra_assessments.push({ ...base, id: randomUUID(), scale_id: scale.id, method: scale.method });
+    }
+    const original = structuredClone(tables.ra_assessments);
+    const t = await send(await openLink());
+    ok(await accept(scope, t));
+    const added = tables.ra_worker_reports.find(row => row.id === t.reportId)!.assessment_id;
+    expect(tables.ra_assessments).toEqual([...original, expect.objectContaining({
+      id: added, cycle_id: scope.cycleId, scale_id: common.id, method: common.method, hazard_text: description, acceptable: "unknown",
+    })]);
+    expect(await assessments(scope)).toContainEqual(expect.objectContaining({ id: added, scaleId: common.id }));
+  });
+
+  it("4. 반영 안 함은 사유가 없거나 비어 있으면 받음 상태를 유지한다", async () => {
+    const scope = await seed();
+    const t = await send(await openLink());
+    const original = await assessments(scope);
+    for (const reason of [undefined, "", "  \t　"]) {
+      expect(await dismiss(a, t, reason)).toMatchObject({ status: 400, body: { code: "BAD_INPUT" } });
+      await status(scope, t, "received");
+    }
+    expect(await assessments(scope)).toEqual(original);
+    expect((await records(scope)).participation).toEqual([]);
+  });
+
+  it("4·8. 반영 안 함 사유는 본인 접수증으로만 읽고 평가 행과 참여 기록은 만들지 않는다", async () => {
+    const scope = await seed();
+    const original = await assessments(scope);
+    const link = await openLink();
+    const t = await send(link);
+    const other = await send(link, { workerName: "정가상", description: "바닥 물기" });
+    const reason = "기존 정기평가에 같은 발판 파손이 등록돼 있어요";
+    const decision = { id: t.reportId, status: "dismissed", declineReason: reason };
+    expect(ok(await dismiss(a, t, reason))).toMatchObject({ report: decision });
+    expect(await status(scope, t, "dismissed")).toMatchObject(decision);
+    for (const res of [await mine(t), await history(t)]) {
+      expect(ok(res)).toMatchObject({ reports: [decision] });
+      expect(JSON.stringify(res.body), res.route).not.toContain(worker);
+    }
+    for (const receipt of ["", other.receipt]) {
+      const denied = await mine(t, receipt);
+      expect(denied.status).toBe(404);
+      expect(JSON.stringify(denied.body)).not.toContain(reason);
+      expect(ok(await history(t, receipt))).toEqual({ reports: [] });
+    }
+    expect(JSON.stringify(ok(await mine(other)))).not.toContain(reason);
+    expect((await dismiss(a, t, "다른 사유")).status).toBe(409);
+    expect((await accept(scope, t)).status).toBe(409);
+    expect((await stillDangerous(t)).status).toBe(409);
+    expect(ok(await mine(t))).toMatchObject({ reports: [decision] });
+    expect(await assessments(scope)).toEqual(original);
+    expect((await records(scope)).participation).toEqual([]);
+    expect(tables.ra_participation ?? []).toEqual([]);
+  });
+
+  it("4·5. 평가표에 넣은 뒤에는 반영 안 함으로 바꿀 수 없고 조치 전에는 아직 위험해요를 받지 않는다", async () => {
+    const scope = await seed();
+    const t = await send(await openLink());
+    expect((await stillDangerous(t)).status).toBe(409);
+    await status(scope, t, "received");
+    ok(await accept(scope, t));
+    expect((await stillDangerous(t)).status).toBe(409);
+    expect((await dismiss(a, t, "중복 제보")).status).toBe(409);
+    await status(scope, t, "accepted");
+    ok(await complete(scope, t));
+    expect((await dismiss(a, t, "중복 제보")).status).toBe(409);
+    await status(scope, t, "action_done");
+    expect(await assessments(scope)).toHaveLength(2);
+    expect((await records(scope)).participation).toMatchObject([{ stage: "hazard_identification" }]);
+  });
+
+  it("5·8. 조치 뒤 본인이 아직 위험해요로 답하면 확인으로 바뀌지 않고 이행 후 확인 기록도 없다", async () => {
+    const scope = await seed();
+    const t = await flow(scope, await openLink(), false);
+    const other = await send(t, { workerName: "정가상", description: "바닥 물기" });
+    const before = (await records(scope)).participation;
+    expect(before).toMatchObject([{ stage: "hazard_identification" }]);
+    for (const receipt of ["", other.receipt]) {
+      expect((await stillDangerous(t, receipt)).status).toBe(404);
+      await status(scope, t, "action_done");
+    }
+    await revisit(t, 3);
+    expect(ok(await stillDangerous(t))).toEqual({ reportId: t.reportId, status: "still_dangerous" });
+    await status(scope, t, "still_dangerous");
+    expect(ok(await mine(t))).toMatchObject({ reports: [{ id: t.reportId, status: "still_dangerous", publicResult: result }] });
+    expect((await records(scope)).participation).toEqual(before);
+    expect((await confirm(t)).status).toBe(409);
+    expect((await dismiss(a, t, "중복 제보")).status).toBe(409);
+    const entry = await status(scope, t, "still_dangerous");
+    expect(entry.workerConfirmedAt ?? null).toBeNull();
+    expect((await records(scope)).participation).toEqual(before);
+    expect(tables.ra_participation).toMatchObject([{ stage: "hazard_identification" }]);
+    expect(tables.ra_worker_report_events.filter(e => e.report_id === t.reportId).map(e => e.event_kind))
+      .toEqual(["received", "accepted", "action_done", "still_dangerous"]);
+    expect((await standard(scope)).find(s => s.name === "5 참여 기록")?.rows)
+      .toMatchObject([{ step: "유해ㆍ위험 요인 파악" }]);
+  });
+
+  it("5. 확인했어요 뒤에는 아직 위험해요와 반영 안 함을 거절하고 확인 기록을 보존한다", async () => {
+    const scope = await seed();
+    const t = await flow(scope, await openLink());
+    const before = (await records(scope)).participation;
+    expect(before.filter(p => p.stage === "post_control_check")).toHaveLength(1);
+    expect((await stillDangerous(t)).status).toBe(409);
+    expect((await dismiss(a, t, "중복 제보")).status).toBe(409);
+    await status(scope, t, "worker_confirmed");
+    expect((await records(scope)).participation).toEqual(before);
+    expect(tables.ra_worker_report_events.some(e => e.event_kind === "still_dangerous")).toBe(false);
   });
 
   it("4. 평가표에 두 번 넣어도 기존 행 옆에 근로자 제보 출처·작업·대책이 있는 행 하나만 생긴다", async () => {

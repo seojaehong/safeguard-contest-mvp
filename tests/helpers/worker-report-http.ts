@@ -9,6 +9,7 @@ import { PROCESSING_AGREEMENT_VERSION } from "@/lib/processing-agreement";
 import * as files from "@/lib/risk-v0/file-store";
 import * as office from "@/lib/risk-v0/office-worker-client";
 import * as admin from "@/lib/supabase-admin";
+import { workerReportRpc } from "./worker-report-rpc";
 
 export type Row = Record<string, unknown>;
 type Handler = (req: NextRequest, ctx: { params: Promise<never> }) => Promise<Response>;
@@ -64,26 +65,12 @@ export function workerReportHttp() {
       && link.site_id === row.site_id && link.revoked_at == null && Date.parse(String(link.expires_at)) > Date.now());
   }
 
-  // Same checks and writes as the SQL function. One participation row shares the event ID.
-  function confirm({ p_link_id, p_report_id, p_receipt_hash }: Row) {
-    const report = tables.ra_worker_reports.find(row => row.id === p_report_id && row.link_id === p_link_id
-      && row.receipt_hash === p_receipt_hash);
-    if (!report || !openLink(report)) return Response.json({ code: "RA006" }, { status: 400 });
-    if (report.status === "worker_confirmed") return Response.json(report.id);
-    if (report.status !== "action_done" || !report.cycle_id) return Response.json({ code: "RA007" }, { status: 400 });
-    const id = randomUUID(), time = new Date().toISOString();
-    const shared = { ...tenant, cycle_id: report.cycle_id, id };
-    tables.ra_worker_report_events.push({ ...shared, report_id: report.id, event_kind: "worker_confirmed", occurred_at: time, participation_id: id });
-    tables.ra_participation.push({ ...shared, stage: "post_control_check", method: "other", method_detail: "제보자 조치 결과 확인",
-      participant_count: 1, participant_roles: "작업자", held_at: time });
-    Object.assign(report, { status: "worker_confirmed", worker_confirmed_at: time });
-    return Response.json(report.id);
-  }
+  const rpc = workerReportRpc(tables, openLink);
 
   async function postgrest(input: RequestInfo | URL, init?: RequestInit) {
     const req = new Request(input, init);
     const url = new URL(req.url);
-    if (req.method === "POST" && url.pathname === "/rest/v1/rpc/ra_confirm_worker_report") return confirm(await req.json());
+    if (req.method === "POST" && url.pathname.startsWith("/rest/v1/rpc/ra_")) return rpc(url.pathname, await req.json());
     if (url.pathname === "/rest/v1/safeclaw_hazard_library") return Response.json([]);
     const table = url.pathname.match(/^\/rest\/v1\/(\w+)$/u)?.[1];
     if (!table || !(table in tables)) throw new Error("Unexpected fixture path " + url.pathname);
