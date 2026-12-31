@@ -618,12 +618,13 @@ export function toJson(value: unknown): Json {
   return JSON.parse(JSON.stringify(value)) as Json;
 }
 
-export function createSupabaseAdminClient(): SupabaseClient<WorkspaceDatabase> | null {
+export function createSupabaseAdminClient(fetchOverride?: typeof fetch): SupabaseClient<WorkspaceDatabase> | null {
   const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceRoleKey) return null;
 
   return createClient<WorkspaceDatabase>(url, serviceRoleKey, {
+    ...(fetchOverride ? { global: { fetch: fetchOverride } } : {}),
     auth: {
       autoRefreshToken: false,
       persistSession: false
@@ -634,14 +635,19 @@ export function createSupabaseAdminClient(): SupabaseClient<WorkspaceDatabase> |
 export async function getWorkspaceUser(
   client: SupabaseClient<WorkspaceDatabase>,
   headers: Headers,
-  allowPublicMember = false
+  allowPublicMember = false,
+  onAuthError?: () => void
 ): Promise<WorkspaceUser | null> {
   const authorization = headers.get("authorization") || "";
-  const token = authorization.startsWith("Bearer ") ? authorization.slice("Bearer ".length).trim() : "";
+  const token = /^Bearer /i.test(authorization) ? authorization.slice("Bearer ".length).trim() : "";
   if (!token) return null;
 
   const { data, error } = await client.auth.getUser(token);
-  if (error || !data.user || data.user.is_anonymous) return null;
+  if (error) {
+    onAuthError?.();
+    return null;
+  }
+  if (!data.user || data.user.is_anonymous) return null;
 
   const user = normalizeUser(data.user);
   return allowPublicMember || isInvitedAdmin(user) ? user : null;

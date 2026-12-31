@@ -379,7 +379,14 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     } catch (error) {
       if (error instanceof LedgerStoreError && error.code === "23505") {
         const existing = await store.findArtifact(scope, row.cycle_id, row.sha256);
-        if (existing) return ownFile(scope, existing, "artifacts");
+        if (existing) {
+          const kept = ownFile(scope, existing, "artifacts");
+          // 같은 내용을 다시 발행하면 방금 올린 새 파일은 어떤 기록도 가리키지 않는다. 지우지 못해도 내려받기는 막지 않는다
+          if (kept.storage_path !== row.storage_path) {
+            await files.remove(row.storage_path).catch((cause) => console.warn("risk duplicate artifact cleanup failed", { message: (cause as Error)?.message }));
+          }
+          return kept;
+        }
       }
       throw storeErrorToService(error);
     }
