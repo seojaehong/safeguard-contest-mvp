@@ -1054,5 +1054,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "오늘 할 일 카드 검수 반영",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "dfabee4df32217ff7a72cbe46936b3daa943f015452fd99c3460f708d0302c11",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "오늘 할 일 재검수 반영",
+    "recordedAt": "2026-12-30"
   }
 ]

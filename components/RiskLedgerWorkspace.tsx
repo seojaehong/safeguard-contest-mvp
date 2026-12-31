@@ -369,13 +369,12 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     if (activeStep !== "start") stepHeading.current?.focus();
   }, [activeStep]);
   const [tasks, setTasks] = useState<TodayTask[]>();
-  const [arrival, setArrival] = useState<Pick<TodayTask, "kind" | "rowId">>();
+  const [arrival, setArrival] = useState<TodayTask["kind"]>();
   // 할 일 단추로 왔으면 그 일을 하는 칸을 펼쳐 보인다
   useEffect(() => {
     if (!arrival) return;
     setArrival(undefined);
-    if (arrival.rowId) { openRowEditor(arrival.rowId); return; }
-    const target = document.querySelector<HTMLElement>(`[data-today="${arrival.kind}"]`);
+    const target = document.querySelector<HTMLElement>(`[data-today="${arrival}"]`);
     if (!target) return;
     for (let el: HTMLElement | null = target; el; el = el.parentElement) if (el instanceof HTMLDetailsElement) el.open = true;
     const focus = target.querySelector<HTMLElement>("summary, h2");
@@ -566,10 +565,10 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     return () => { active = false; };
   }, [activeStep, knowsTasks, scope, taskVersion]);
 
-  async function openTask(task: Pick<TodayTask, "kind" | "cycleId" | "rowId">) {
+  async function openTask(task: TodayTask) {
     if (!await chooseCycle(task.cycleId) || task.kind === "open_cycle") return;
     setActiveStep(task.kind === "overdue_actions" ? "fix" : "finish");
-    setArrival(task);
+    setArrival(task.kind);
   }
 
   async function refreshAssessments(id = cycleId) {
@@ -1710,6 +1709,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
       || (!confirmed && (dirtyRows.length > 0 || !!bulkDirty || recordDirty || confirmationDirty || reasonDirty
         || !!overrideReason || Object.values(actionDraft).some(Boolean) || JSON.stringify(decisionDraft) !== JSON.stringify(emptyDecision)));
   /** 저장하지 않은 내용이 있으면 확인을 받고 넘어간다. 브라우저 확인창이라 답하기 전에는 화면이 바뀌지 않는다 */
+  const lateRows = assessments.filter(a => quality?.findings.some(f => f.ruleId === "RQ-R08" && f.target.kind === "row" && f.target.assessmentId === a.id));
   const leaveWork = (go: () => void) => {
     if (!unsaved || window.confirm("저장하지 않은 내용이 있어요. 넘어가면 사라져요.\n\n저장하지 않고 넘어갈까요?")) go();
   };
@@ -2177,6 +2177,11 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
             {cycle && assessments.length > 0 ? (
               <section className={styles.block} data-testid="risk-actions" data-today="overdue_actions">
                 <h2 tabIndex={-1}>조치({actions.length}건)</h2>
+                {!confirmed && lateRows.length > 0 && <div data-testid="late-rows">
+                  <p>평가표 줄에 적은 기한이 지났어요. 끝났으면 완료일을, 아니면 새 기한을 적어 주세요.</p>
+                  {lateRows.map(row => <div className={styles.bar} key={row.id}><span>{cellText(row.fields.hazard)}</span>
+                    <button type="button" disabled={Boolean(busy)} onClick={() => firstTimeCycle ? setFocusRisk({ id: row.id, field: "기한" }) : openRowEditor(row.id)}>이 줄 고치기</button></div>)}
+                </div>}
                 {cycle.status !== "confirmed" ? (
                   <div className={styles.bar}>
                     <label className={styles.field}>
@@ -2286,7 +2291,6 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
               </section>
               {cycle && <WorkerReportInbox key={cycleId} scope={scope} cycleId={cycleId} confirmed={confirmed} visible={activeStep === "finish"}
                 onDirty={markForm("worker-report")}
-                onOpenActions={id => leaveWork(() => void openTask({ kind: "overdue_actions", cycleId: id }))}
                 refresh={async () => {
                   leftStart.current = true;
                   setTaskVersion(v => v + 1);

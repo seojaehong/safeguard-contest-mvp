@@ -2,7 +2,7 @@
 import type { QualityFinding } from "@/lib/risk-v0/quality";
 
 export type TodayTaskKind = "worker_reports" | "overdue_actions" | "open_cycle" | "share_result";
-export type TodayTask = { kind: TodayTaskKind; cycleId: string; cycleLabel: string; count?: number; confirmed?: boolean; rowId?: string };
+export type TodayTask = { kind: TodayTaskKind; cycleId: string; cycleLabel: string; count?: number; confirmed?: boolean };
 type Cycle = { id: string; cycle_label: string };
 type Checked = { cycle: Cycle; findings: readonly QualityFinding[] };
 
@@ -15,10 +15,8 @@ export function todayTasks({ waiting, draft, emptyDraft, confirmed }: { waiting?
   for (const checked of [confirmed, draft]) {
     if (!checked) continue;
     // Rows are closed once confirmed. Only action records can still be updated there.
-    const late = checked.findings.filter(f => f.ruleId === "RQ-R08" && (checked === draft || f.target.kind === "action")).map(f => f.target);
-    // With no action record the date lives on the row itself, so open that row.
-    const row = late.some(t => t.kind === "action") ? undefined : late.find(t => t.kind === "row");
-    if (late.length) tasks.push({ kind: "overdue_actions", ...about(checked), count: late.length, ...(row?.kind === "row" ? { rowId: row.assessmentId } : {}) });
+    const count = checked.findings.filter(f => f.ruleId === "RQ-R08" && (checked === draft || f.target.kind === "action")).length;
+    if (count) tasks.push({ kind: "overdue_actions", ...about(checked), count });
   }
   if (draft) tasks.push({ kind: "open_cycle", ...about(draft) });
   if (confirmed?.findings.some(f => f.ruleId === "RQ-S02")) tasks.push({ kind: "share_result", ...about(confirmed) });
@@ -31,7 +29,7 @@ export function todayTaskText(task: TodayTask): { title: string; reason: string;
     case "worker_reports":
       return { title: `받은 위험 ${task.count}건이 답을 기다려요`, action: "받은 위험 보기",
         reason: task.confirmed ? "내용을 먼저 확인해 주세요. 확정한 평가표에는 넣을 수 없어서, 넣을 위험이 있으면 새 평가표를 만들어야 해요."
-          : "작업자가 알린 위험이에요. 새로 받은 것과 「아직 위험해요」라고 답한 것이 함께 들어 있어요.",
+          : "작업자가 알린 위험이에요. 내용을 보고 어떻게 할지 정해 주세요.",
         why: "위험성평가에는 근로자를 참여시켜야 해요(산업안전보건법 제36조제2항)." };
     case "overdue_actions":
       return { title: `기한 지난 조치 ${task.count}건이 있어요`, action: "조치 확인하기",

@@ -801,7 +801,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const day = today();
       // Only what the late-action and sharing rules read, so the list stays quick.
       const check = async (cycle: CycleRow, rows: readonly AssessmentRow[]) => {
-        const [actions, sharing] = await Promise.all([store.listActions(scope, cycle.id), store.listSharing(scope, cycle.id)]);
+        const [actions, sharing] = await Promise.all([store.listActions(scope, cycle.id), rows.length ? [] : store.listSharing(scope, cycle.id)]);
         return { cycle, findings: evaluateQuality({ cycle: { conductedFrom: cycle.conducted_from, personInCharge: cycle.person_in_charge },
           scales: [], participation: [], ...qualityRecords(rows, actions, sharing), today: day }) };
       };
@@ -812,8 +812,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
           if (rows.length) return check(cycle, rows);
         }
       };
-      const last = cycles.filter(c => c.status === "confirmed").sort((a, b) => (b.confirmed_at ?? "").localeCompare(a.confirmed_at ?? ""))[0];
-      const [draft, confirmed] = await Promise.all([openDraft(), last && store.listAssessments(scope, last.id).then(rows => check(last, rows))]);
+      const last = cycles.filter(c => c.status === "confirmed").sort((a, b) => (Date.parse(b.confirmed_at ?? "") || 0) - (Date.parse(a.confirmed_at ?? "") || 0))[0];
+      const [draft, confirmed] = await Promise.all([openDraft(), last && check(last, [])]);
       return todayTasks({ waiting, draft, emptyDraft: drafts[0], confirmed });
     },
 

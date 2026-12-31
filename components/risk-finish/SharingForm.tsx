@@ -49,7 +49,7 @@ function SharingForm({ receipt, education, today, busy, onSave, onDirty }: {
   const [evidence, setEvidence] = useState(receipt?.fileName ?? "");
   const [repeatNotice, setRepeatNotice] = useState(false);
   // 대상·인원이 유지되므로 같은 시점·같은 날 기록을 다시 내지 않게(이중 클릭)
-  const lastSaved = useRef({ key: "" });
+  const lastSaved = useRef({ key: "", confirmed: false });
   const values = JSON.stringify([day, target, count, instructor, method, timing, manualCourse, resultConfirmed, detail, newWorkers, evidence]);
   const start = useRef<string | null>(null);
   // 저장하는 동안에는 칸을 잠근다. 보낸 내용과 화면에 남는 내용이 달라지지 않게
@@ -70,8 +70,9 @@ function SharingForm({ receipt, education, today, busy, onSave, onDirty }: {
       ...(course ? { course, instructorRole: instructor.trim(), materialId: receipt?.id }
         : receipt ? { artifactId: receipt.id } : {}),
     };
-    const key = JSON.stringify([input.timing, input.sharedAt, input.method, input.audience, input.course ?? "", input.resultConfirmed ?? false]);
-    if (key === lastSaved.current.key) {
+    const key = JSON.stringify([input.timing, input.sharedAt, input.method, input.audience, input.course ?? ""]);
+    // Adding the missing confirmation to the same record is not a repeat.
+    if (key === lastSaved.current.key && (lastSaved.current.confirmed || !input.resultConfirmed)) {
       setRepeatNotice(true);
       return;
     }
@@ -79,7 +80,7 @@ function SharingForm({ receipt, education, today, busy, onSave, onDirty }: {
     setSaving(true);
     const saved = await onSave(input).finally(() => setSaving(false));
     if (saved) {
-      lastSaved.current = { key };
+      lastSaved.current = { key, confirmed: Boolean(input.resultConfirmed) };
       start.current = null;
       onDirty?.(false);
       setResultConfirmed(false);

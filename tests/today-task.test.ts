@@ -27,9 +27,7 @@ describe("today's task", () => {
     expect(todayTaskText(task).reason).toContain("새 평가표를 만들어야 해요");
   });
 
-  it("opens the row when the late date has no action record, and an empty draft for new reports", () => {
-    expect(todayTasks({ draft: checked("draft", [late("row")]) })[0]).toMatchObject({ kind: "overdue_actions", count: 1, rowId: "a" });
-    expect(todayTasks({ draft: checked("draft", [late("row"), late("action")]) })[0]).not.toHaveProperty("rowId");
+  it("sends new reports to an empty draft before a confirmed cycle", () => {
     expect(todayTasks({ waiting: 1, emptyDraft: { id: "empty", cycle_label: "empty" }, confirmed: checked("done") })[0])
       .toEqual({ kind: "worker_reports", cycleId: "empty", cycleLabel: "empty", count: 1 });
   });
