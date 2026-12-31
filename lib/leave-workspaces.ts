@@ -20,7 +20,7 @@ export const WORKSPACES_CHANGED = "safeclaw:leave-workspaces-changed";
 
 const INDEX_KEY = "safeclaw.leave.workspaces.v1";
 const ACTIVE_KEY = "safeclaw.leave.workspace.active.v1";
-const MEMBERS_PREFIX = "safeclaw.leave.members.v1:";
+export const MEMBERS_PREFIX = "safeclaw.leave.members.v1:";
 /** 사용자가 노무사인지 회사 담당자인지 — 다음 안내가 갈린다 */
 const AUDIENCE_KEY = "safeclaw.leave.audience.v1";
 
@@ -249,10 +249,13 @@ export function memberKey(m: WorkspaceMember): string {
 
 /** 이 브라우저에 남아 있는 것을 전부 지운다 — 공용 PC 에서 쓰는 비상 버튼. */
 export function forgetEverything(): void {
-  const all = listWorkspaces();
-  for (const w of all) {
-    try { session()?.removeItem(MEMBERS_PREFIX + w.id); } catch { /* 무시 */ }
-    try { local()?.removeItem(MEMBERS_PREFIX + w.id); } catch { /* 무시 */ }
+  // 사업장 목록이 깨졌으면 목록으로는 찾지 못하는 명부가 있다. 저장소의 키로 지운다
+  for (const store of [session(), local()]) {
+    if (!store) continue;
+    try {
+      const keys = Array.from({ length: store.length }, (_, i) => store.key(i));
+      for (const key of keys) if (key?.startsWith(MEMBERS_PREFIX)) store.removeItem(key);
+    } catch { /* 무시 */ }
   }
   try {
     meta()?.removeItem(INDEX_KEY);

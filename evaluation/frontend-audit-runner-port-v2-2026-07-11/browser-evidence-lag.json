@@ -988,5 +988,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "연차 명부를 저장소에서 바로 내줌(#267)",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "8b6074029e1bc30da624cdbcd0e8fe024538eacaa892ab1c212bf11153f043cf",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "전부 지우기가 숨은 명부도 지움(#267)",
+    "recordedAt": "2026-12-30"
   }
 ]

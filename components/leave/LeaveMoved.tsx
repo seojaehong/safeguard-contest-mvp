@@ -9,8 +9,8 @@ import { listWorkspaces, WORKSPACES_CHANGED } from "@/lib/leave-workspaces";
 import { downloadXlsx } from "@/lib/leave-xlsx";
 
 const stored = () => storedRosters(
-  () => [window.localStorage, window.sessionStorage],
-  Object.fromEntries(listWorkspaces().map((ws) => [ws.id, ws.name])),
+  [() => window.localStorage, () => window.sessionStorage],
+  new Map(listWorkspaces().map((ws) => [ws.id, ws.name])),
 );
 
 /** 연차 도구가 옮겨 간 곳으로 보낸다. 이 브라우저에 명부가 남아 있으면 넘기지 않고 먼저 받아 가게 한다. */

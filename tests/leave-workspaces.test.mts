@@ -15,6 +15,8 @@ const sessionData = new Map<string, string>();
 const events: string[] = [];
 function fakeStorage(m: Map<string, string>) {
   return {
+    get length() { return m.size; },
+    key: (i: number) => [...m.keys()][i] ?? null,
     getItem: (k: string) => m.get(k) ?? null,
     setItem: (k: string, v: string) => void m.set(k, v),
     removeItem: (k: string) => void m.delete(k),
@@ -272,6 +274,7 @@ ck("활성 사업장을 지우면 남은 것으로 넘어간다", () => {
 ck("전부 지우기 — 목록·역할·명부가 모두 사라진다 (공용 PC 비상 버튼)", () => {
   const a = W.createWorkspace("A", "client", true)!;
   W.setMembers(a, MEMBERS(2));
+  localData.set("safeclaw.leave.members.v1:목록에없는곳", JSON.stringify(MEMBERS(1)));
   W.setAudience("advisor");
   W.forgetEverything();
   assert.deepEqual(W.listWorkspaces(), []);

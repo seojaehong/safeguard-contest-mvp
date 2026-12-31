@@ -25,13 +25,16 @@ it("목록이나 기억하기와 상관없이 저장소에 남은 명부를 모�
   const key = "safeclaw.leave.members.v1:";
   const one = '[{"name":"합성가","hireDate":"2019-03-02"}]';
   const two = '[{"name":"합성나","hireDate":"2020-01-02"},{"name":"합성다"}]';
-  const got = (stores: () => Storage[], names = {}) => { const { rosters, unreadable } = storedRosters(stores, names); return [rosters.map((r) => [r.workspace, r.members.map((m) => m.name).join()]), unreadable]; };
-  expect(got(() => [store({ "safeclaw.leave.workspaces.v1": "[]", [key + "a"]: "[]" }), store({})])).toEqual([[], false]);
+  const got = (stores: Storage[], names = {}) => { const { rosters, unreadable } = storedRosters(stores.map((s) => () => s), new Map(Object.entries(names))); return [rosters.map((r) => [r.workspace, r.members.map((m) => m.name).join()]), unreadable]; };
+  expect(got([store({ "safeclaw.leave.workspaces.v1": "[]", [key + "a"]: "[]" }), store({})])).toEqual([[], false]);
   // 같은 사업장의 서로 다른 명부는 둘 다, 똑같은 사본은 한 번
-  expect(got(() => [store({ [key + "a"]: one }), store({ [key + "a"]: two })], { a: "합성상사" })).toEqual([[["합성상사", "합성가"], ["합성상사 (2)", "합성나,합성다"]], false]);
-  expect(got(() => [store({ [key + "a"]: one }), store({ [key + "a"]: one })], { a: "합성상사" })).toEqual([[["합성상사", "합성가"]], false]);
-  expect(got(() => [store({ [key + "a"]: one, [key + "b"]: "{깨짐" })])).toEqual([[["이름 없는 사업장", "합성가"]], true]);
-  expect(got(() => { throw new Error("차단"); })).toEqual([[], true]);
+  expect(got([store({ [key + "a"]: one }), store({ [key + "a"]: two })], { a: "합성상사" })).toEqual([[["합성상사", "합성가"], ["합성상사 (2)", "합성나,합성다"]], false]);
+  expect(got([store({ [key + "a"]: one }), store({ [key + "a"]: one })], { a: "합성상사" })).toEqual([[["합성상사", "합성가"]], false]);
+  expect(got([store({ [key + "a"]: one, [key + "b"]: "{깨짐" })])).toEqual([[["이름 없는 사업장", "합성가"]], true]);
+  expect(got([store({ [key + "a"]: one, [key + "b"]: two, [key + "c"]: one })], { a: "서울", b: "서울 (2)", c: "서울" })[0]).toEqual([["서울", "합성가"], ["서울 (2)", "합성나,합성다"], ["서울 (3)", "합성가"]]);
+  // 저장소 하나가 막혀도 다른 쪽 명부는 내준다
+  const half = storedRosters([() => { throw new Error("차단"); }, () => store({ [key + "a"]: one })], new Map());
+  expect([half.rosters.length, half.unreadable]).toEqual([1, true]);
 });
 
 it("검색엔진에도 옮긴 주소를 알린다", () => {
