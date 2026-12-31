@@ -106,7 +106,12 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
           console.error("waiting report count failed", { message: (error as Error)?.message });
           return undefined;
         });
-        return { status: 200, body: { ok: true, ...listed, ...(waitingReports === undefined ? {} : { waitingReports }) } };
+        const todayTasks = query.today === "1" && listed.cycles.length
+          ? await service.todayTasks(userId, scopeOf(query), listed.cycles, waitingReports).catch((error: unknown) => {
+            console.error("today tasks failed", { message: (error as Error)?.message });
+            return undefined;
+          }) : undefined;
+        return { status: 200, body: { ok: true, ...listed, ...(waitingReports === undefined ? {} : { waitingReports }), ...(todayTasks ? { todayTasks } : {}) } };
       }
       case "POST cycles":
         return {

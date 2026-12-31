@@ -51,6 +51,7 @@ import {
   type SheetBinding,
   type TargetKey
 } from "@/lib/risk-v0/sheet-binding";
+import { todayTasks } from "@/lib/risk-v0/today-task";
 import { DEFAULT_QUALITY_POLICY, evaluateQuality, qualityGate, retentionProgress, summarize, type QualityFinding, type QualityInput, type QualityPolicy } from "@/lib/risk-v0/quality";
 import type { ContentPreviousRow, ContentReference } from "@/lib/risk-v0/quality-content";
 import { toExtractResult } from "@/lib/risk-v0/extract-mapping";
@@ -786,6 +787,20 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     async listCycles(userId: string, scope: Scope) {
       await guard(userId, scope);
       return { cycles: await store.listCycles(scope) };
+    },
+
+    /** 시작 화면의 할 일. 평가표 안 점검과 같은 규칙으로 센다. 읽기만 한다 */
+    async todayTasks(userId: string, scope: Scope, cycles: readonly CycleRow[], waiting?: number) {
+      await guard(userId, scope);
+      const confirmed = cycles.filter(c => c.status === "confirmed")
+        .sort((a, b) => (Date.parse(b.confirmed_at ?? "") || 0) - (Date.parse(a.confirmed_at ?? "") || 0))[0];
+      let draft: CycleRow | undefined;
+      for (const cycle of cycles.filter(c => c.status === "draft")) {
+        if ((await store.listAssessments(scope, cycle.id)).length) { draft = cycle; break; }
+      }
+      const check = async (cycle?: CycleRow) => cycle && { cycle, findings: evaluateQuality(await qualityInput(scope, cycle, {})) };
+      const [openCycle, lastConfirmed] = await Promise.all([check(draft), check(confirmed)]);
+      return todayTasks({ waiting, draft: openCycle, confirmed: lastConfirmed });
     },
 
     async createCycle(userId: string, scope: Scope, input: { cycleLabel: string; assessmentType: string; previousCycleId?: string | null }) {

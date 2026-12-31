@@ -1042,5 +1042,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "3번 위험 알리기에 1번(#269)·2번(#270)을 합침",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "89a713572bcd30e7e666446ea34cebd5b18c29dfa20d71a61c0fddc90c09de2a",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "시작 화면에 오늘 할 일 한 가지 카드",
+    "recordedAt": "2026-12-30"
   }
 ]

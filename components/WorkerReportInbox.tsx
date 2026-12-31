@@ -121,7 +121,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh 
   }
 
   const count = reports?.filter(r => r.status === "received" || r.status === "still_dangerous").length ?? waiting;
-  return <details className={styles.finishConfirm} onToggle={e => {
+  return <details className={styles.finishConfirm} data-today="worker_reports" onToggle={e => {
     folded.current = !e.currentTarget.open;
     setOpen(e.currentTarget.open);
   }}>

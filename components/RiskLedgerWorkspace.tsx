@@ -42,6 +42,7 @@ import { FirstTimeMenu, RiskWorkflowMenu, riskWorkflowSteps, type RiskWorkflowSt
 
 import styles from "./RiskLedgerWorkspace.module.css";
 import { WorkerReportInbox } from "./WorkerReportInbox";
+import { todayTaskText, type TodayTask } from "@/lib/risk-v0/today-task";
 
 // 위험성평가 원장 수직 조각 화면. 파일은 브라우저가 서명 URL 로 저장소에 바로 올리고, 서버는 파일을 열지 않는다
 // (읽기·채우기는 변환 작업자). 열 바인딩 후보는 머리글 사전에서 나오고 사람이 확정한다.
@@ -367,6 +368,19 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     }
     if (activeStep !== "start") stepHeading.current?.focus();
   }, [activeStep]);
+  const [tasks, setTasks] = useState<TodayTask[]>();
+  const [arrival, setArrival] = useState<TodayTask["kind"]>();
+  // 할 일 단추로 왔으면 그 일을 하는 칸을 펼쳐 보인다
+  useEffect(() => {
+    if (!arrival) return;
+    setArrival(undefined);
+    const target = document.querySelector<HTMLElement>(`[data-today="${arrival}"]`);
+    if (!target) return;
+    for (let el: HTMLElement | null = target; el; el = el.parentElement) if (el instanceof HTMLDetailsElement) el.open = true;
+    const focus = target.querySelector<HTMLElement>("summary, h2");
+    focus?.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "start" });
+  }, [arrival]);
 
   function openOwnUpload() {
     if (cycle?.status === "confirmed") resetCycle("");
@@ -527,8 +541,34 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
 
   useEffect(() => {
     if (!scope) return;
-    void run("cycles", async () => setCycles((await call<{ cycles: Cycle[] }>("GET", "cycles", undefined, scope)).cycles));
+    setTasks(undefined);
+    void run("cycles", async () => {
+      const listed = await call<{ cycles: Cycle[]; todayTasks?: TodayTask[] }>("GET", "cycles", undefined, { ...scope, today: "1" });
+      setCycles(listed.cycles);
+      setTasks(listed.todayTasks);
+    });
   }, [scope]);
+
+  // 일을 하고 돌아오면 할 일을 다시 읽는다. 처음에 받은 적이 없으면 묻지 않는다
+  const leftStart = useRef(false);
+  const knowsTasks = tasks !== undefined;
+  useEffect(() => {
+    if (activeStep !== "start") { leftStart.current = true; return; }
+    if (!leftStart.current || !knowsTasks || !scope) return;
+    leftStart.current = false;
+    let active = true;
+    setTasks([]);
+    call<{ todayTasks?: TodayTask[] }>("GET", "cycles", undefined, { ...scope, today: "1" })
+      .then(listed => { if (active) setTasks(listed.todayTasks ?? []); })
+      .catch((error: Error) => console.warn("Today tasks unavailable", error.name));
+    return () => { active = false; };
+  }, [activeStep, knowsTasks, scope]);
+
+  async function openTask(task: TodayTask) {
+    if (!await chooseCycle(task.cycleId) || task.kind === "open_cycle") return;
+    setActiveStep(task.kind === "overdue_actions" ? "fix" : "finish");
+    setArrival(task.kind);
+  }
 
   async function refreshAssessments(id = cycleId) {
     if (!scope || !id) return;
@@ -1701,6 +1741,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
           : (entryChoice === "upload" || activeStep !== "start" || hasRows) && <RiskWorkflowMenu current={activeStep} steps={steps} onStep={setActiveStep} busy={Boolean(busy)} />}
         <div>
           <div id="risk-step-start" hidden={activeStep !== "start"}>
+            {!pickingFirstTime && entryChoice === null && !cycleId && tasks?.[0] && <TodayTasks tasks={tasks} busy={Boolean(busy)}
+              onOpen={task => leaveWork(() => void openTask(task))} />}
             {pickingFirstTime ? firstTimeFlow : <section className={styles.block} data-testid="risk-start">
               <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
               <div className={styles.choiceCards}>
@@ -2131,8 +2173,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
             </Fold>}
             <Fold when={firstTimeCycle} title="조치 진행 적기">
             {cycle && assessments.length > 0 ? (
-              <section className={styles.block} data-testid="risk-actions">
-                <h2>조치({actions.length}건)</h2>
+              <section className={styles.block} data-testid="risk-actions" data-today="overdue_actions">
+                <h2 tabIndex={-1}>조치({actions.length}건)</h2>
                 {cycle.status !== "confirmed" ? (
                   <div className={styles.bar}>
                     <label className={styles.field}>
@@ -2315,7 +2357,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                     </>}
                     {recordTrace("sharing")}
                     {recordWarnings("RQ-S")}
-                    <details ref={sharingPanel}>
+                    <details ref={sharingPanel} data-today="share_result">
                       <summary>결과 공유 기록하기</summary>
                       <SharingRecord onDirty={markForm("broadcast")} materials={materialsFor("broadcast")} today={kstToday()} busy={Boolean(busy)} onSave={addSharing} />
                       {recordHistory(shared)}
@@ -2398,6 +2440,24 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
 
 function openPanel(panel: HTMLDetailsElement | null) {
   for (let node = panel; node; node = node.parentElement?.closest("details") ?? null) node.open = true;
+}
+
+function TodayTasks({ tasks: [first, ...rest], busy, onOpen }: { tasks: TodayTask[]; busy: boolean; onOpen: (task: TodayTask) => void }) {
+  const text = todayTaskText(first);
+  return <section className={styles.block} data-testid="today-task" aria-labelledby="today-task-title">
+    <p className={styles.choiceKicker}>오늘 할 일</p>
+    <h2 id="today-task-title" className={styles.startQuestion}>{text.title}</h2>
+    <p>{text.reason}</p>
+    <button type="button" className={styles.todayAction} disabled={busy} onClick={() => onOpen(first)}>{text.action}</button>
+    {text.why && <details><summary>왜 필요한가요?</summary><p>{text.why}</p></details>}
+    {rest.length > 0 && <details><summary>다른 할 일 {rest.length}개</summary>
+      {rest.map(task => {
+        const { title, reason, action } = todayTaskText(task);
+        return <div key={task.kind + task.cycleId}><p><strong>{title}</strong> {reason}</p>
+          <button type="button" disabled={busy} onClick={() => onOpen(task)}>{action}</button></div>;
+      })}
+    </details>}
+  </section>;
 }
 
 function Fold({ when, title, children }: { when: boolean; title: string; children: React.ReactNode }) {
