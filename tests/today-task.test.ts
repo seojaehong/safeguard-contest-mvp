@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { handleLedgerApi } from "@/lib/risk-v0/ledger-api";
 import type { QualityFinding } from "@/lib/risk-v0/quality";
 import { todayTasks, todayTaskText } from "@/lib/risk-v0/today-task";
 
@@ -25,6 +26,25 @@ describe("today's task", () => {
     expect(task).toMatchObject({ kind: "worker_reports", cycleId: "done", confirmed: true });
     expect(todayTaskText(task).reason).toContain("새 평가표를 만들어야 해요");
   });
+
+  it("opens the row when the late date has no action record, and an empty draft for new reports", () => {
+    expect(todayTasks({ draft: checked("draft", [late("row")]) })[0]).toMatchObject({ kind: "overdue_actions", count: 1, rowId: "a" });
+    expect(todayTasks({ draft: checked("draft", [late("row"), late("action")]) })[0]).not.toHaveProperty("rowId");
+    expect(todayTasks({ waiting: 1, emptyDraft: { id: "empty", cycle_label: "empty" }, confirmed: checked("done") })[0])
+      .toEqual({ kind: "worker_reports", cycleId: "empty", cycleLabel: "empty", count: 1 });
+  });
+
+  it("answers with the plain list when the extras are late or the report count is unknown", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const list = (tasks: () => Promise<unknown>, waiting: () => Promise<number>) => handleLedgerApi(
+      { listCycles: async () => ({ cycles: [{ id: "c" }] }), todayTasks: tasks } as never, "user",
+      { method: "GET", segments: ["cycles"], body: {}, query: new URLSearchParams({ organizationId: "o", siteId: "s", today: "1" }) },
+      { reports: { waiting } as never });
+    const never = await list(() => new Promise(() => {}), async () => 2);
+    expect(never).toEqual({ status: 200, body: { ok: true, cycles: [{ id: "c" }], waitingReports: 2 } });
+    const unknown = await list(async () => [{ kind: "open_cycle" }], async () => { throw new Error("offline"); });
+    expect(unknown).toEqual({ status: 200, body: { ok: true, cycles: [{ id: "c" }] } });
+  }, 5_000);
 
   it("stays quiet with nothing to do or nowhere to open", () => {
     expect(todayTasks({ waiting: 0, confirmed: checked("done") })).toEqual([]);

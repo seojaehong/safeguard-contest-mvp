@@ -23,8 +23,9 @@ function localTime(time: string) {
   return new Date(time).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
 }
 
-export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh }: {
+export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh, onDirty, onOpenActions }: {
   scope: Scope; cycleId: string; confirmed: boolean; visible: boolean; refresh: () => Promise<void>;
+  onDirty: (dirty: boolean) => void; onOpenActions: (cycleId: string) => void;
 }) {
   const [reports, setReports] = useState<Report[]>();
   const [links, setLinks] = useState<Link[]>([]);
@@ -37,6 +38,14 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh 
   const [version, setVersion] = useState(0);
   const saves = useRef(0);
   const folded = useRef(true);
+  const box = useRef<HTMLDetailsElement>(null);
+  const checkDirty = () => {
+    // A late reply to a closed inbox must not clear the mark of the one now open.
+    if (box.current) onDirty([...box.current.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("form input, form textarea")]
+      .some(field => field.value !== field.defaultValue));
+  };
+  useEffect(checkDirty, [reports, open]);
+  useEffect(() => () => onDirty(false), []);
 
   useEffect(() => {
     if (!visible) return;
@@ -110,6 +119,8 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh 
   function save(e: FormEvent<HTMLFormElement>, row: Report, action: "accept" | "dismiss" | "action_done") {
     e.preventDefault();
     const fields = { action, ...Object.fromEntries(new FormData(e.currentTarget)) };
+    // On its way, so leaving now loses nothing. A failed save makes it unsaved again.
+    onDirty(false);
     void run(async () => {
       const { report } = await call<{ report: Report }>("POST", "worker-reports/" + row.id, { ...scope, cycleId, ...fields });
       saves.current++;
@@ -117,11 +128,11 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh 
       if (folded.current) setVersion(v => v + 1);
       setReports(items => items?.map(r => r.id === row.id ? report : r));
       await refresh();
-    });
+    }).finally(checkDirty);
   }
 
   const count = reports?.filter(r => r.status === "received" || r.status === "still_dangerous").length ?? waiting;
-  return <details className={styles.finishConfirm} data-today="worker_reports" onToggle={e => {
+  return <details className={styles.finishConfirm} data-today="worker_reports" ref={box} onInput={checkDirty} onToggle={e => {
     folded.current = !e.currentTarget.open;
     setOpen(e.currentTarget.open);
   }}>
@@ -152,6 +163,8 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh 
       {row.actionDoneAt && <p>조치 완료 {localTime(row.actionDoneAt)} · {row.publicResult}</p>}
       {row.declineReason && <p>반영하지 않은 사유 · {row.declineReason}</p>}
       {row.status === "still_dangerous" && <p>작업자가 아직 위험하다고 답했어요. 현장을 다시 보고, 평가표의 조치를 「재조치」로 바꿔 주세요.</p>}
+      {(row.status === "still_dangerous" || row.status === "accepted") && row.cycleId && row.cycleId !== cycleId
+        && <button type="button" disabled={busy} onClick={() => onOpenActions(row.cycleId!)}>이 위험의 조치가 있는 평가표 열기</button>}
       {row.workerConfirmedAt && <p>작업자 확인 {localTime(row.workerConfirmedAt)}</p>}
       {row.status === "received" && (confirmed ? <p>초안 회차를 열어 평가표에 넣어 주세요.</p> :
         <form className={styles.finishForm} onSubmit={e => save(e, row, "accept")}>

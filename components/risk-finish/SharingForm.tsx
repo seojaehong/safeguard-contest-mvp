@@ -70,7 +70,7 @@ function SharingForm({ receipt, education, today, busy, onSave, onDirty }: {
       ...(course ? { course, instructorRole: instructor.trim(), materialId: receipt?.id }
         : receipt ? { artifactId: receipt.id } : {}),
     };
-    const key = JSON.stringify([input.timing, input.sharedAt, input.method, input.audience, input.course ?? ""]);
+    const key = JSON.stringify([input.timing, input.sharedAt, input.method, input.audience, input.course ?? "", input.resultConfirmed ?? false]);
     if (key === lastSaved.current.key) {
       setRepeatNotice(true);
       return;

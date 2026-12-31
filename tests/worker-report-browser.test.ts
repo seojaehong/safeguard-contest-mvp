@@ -112,6 +112,44 @@ it("does not refresh a previous cycle after a delayed acceptance reply", async (
   await page.close();
 }, 90_000);
 
+it("asks before a task card drops a half-written report answer", async () => {
+  const page = await browser.newPage();
+  const cycles = [scope.cycleId, "next"].map(id => ({ id, cycle_label: id, status: "draft", assessment_type: "initial" }));
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await manager(p);
+    await p.route("**/ledger/cycles**", r => r.fulfill({ json: { cycles, waitingReports: 1,
+      todayTasks: [{ kind: "open_cycle", cycleId: "next", cycleLabel: "next" }] } }));
+  } });
+  await page.locator("summary:visible").filter({ hasText: "받은 위험" }).first().click();
+  await page.getByLabel("조치 내용").fill("교체");
+  await page.getByRole("navigation", { name: "위험성평가 진행 단계" }).getByRole("button").first().click();
+  const asked: string[] = [];
+  page.on("dialog", dialog => { asked.push(dialog.message()); void dialog.dismiss(); });
+  await button(page, "이어서 하기").click();
+  expect(asked).toHaveLength(1);
+  expect(await page.getByLabel("조치 내용").inputValue()).toBe("교체");
+  await page.close();
+}, 90_000);
+
+it("opens the row that holds the late date", async () => {
+  const page = await browser.newPage();
+  const row = { id: "row", fields: { hazard: "운반대 충돌", due: "2026-12-01" }, scale: {}, acceptable: "yes", cells: {} };
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await manager(p);
+    await p.route("**/ledger/cycles**", r => r.fulfill({ json: {
+      cycles: [{ id: scope.cycleId, cycle_label: "합성 회차", status: "draft", assessment_type: "initial" }], waitingReports: 0,
+      todayTasks: [{ kind: "overdue_actions", cycleId: scope.cycleId, cycleLabel: "합성 회차", count: 1, rowId: "row" }] } }));
+    await p.route("**/ledger/assessments**", r => r.fulfill({ json: {
+      cycle: { id: scope.cycleId, cycle_label: "합성 회차", status: "draft", assessment_type: "initial" }, assessments: [row], scales: [] } }));
+  } });
+  await page.getByRole("navigation", { name: "위험성평가 진행 단계" }).getByRole("button").first().click();
+  await button(page, "조치 확인하기").click();
+  const editor = page.locator("#risk-edit-row");
+  await expect.poll(() => editor.evaluate(el => el.contains(document.activeElement))).toBe(true);
+  expect(await editor.locator("details").first().evaluate(el => (el as HTMLDetailsElement).open)).toBe(true);
+  await page.close();
+}, 90_000);
+
 it("shows an anonymous report without a name in the inbox", async () => {
   const page = await browser.newPage();
   await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {

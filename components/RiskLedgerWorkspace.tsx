@@ -369,12 +369,13 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
     if (activeStep !== "start") stepHeading.current?.focus();
   }, [activeStep]);
   const [tasks, setTasks] = useState<TodayTask[]>();
-  const [arrival, setArrival] = useState<TodayTask["kind"]>();
+  const [arrival, setArrival] = useState<Pick<TodayTask, "kind" | "rowId">>();
   // 할 일 단추로 왔으면 그 일을 하는 칸을 펼쳐 보인다
   useEffect(() => {
     if (!arrival) return;
     setArrival(undefined);
-    const target = document.querySelector<HTMLElement>(`[data-today="${arrival}"]`);
+    if (arrival.rowId) { openRowEditor(arrival.rowId); return; }
+    const target = document.querySelector<HTMLElement>(`[data-today="${arrival.kind}"]`);
     if (!target) return;
     for (let el: HTMLElement | null = target; el; el = el.parentElement) if (el instanceof HTMLDetailsElement) el.open = true;
     const focus = target.querySelector<HTMLElement>("summary, h2");
@@ -551,6 +552,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
 
   // 일을 하고 돌아오면 할 일을 다시 읽는다. 처음에 받은 적이 없으면 묻지 않는다
   const leftStart = useRef(false);
+  const [taskVersion, setTaskVersion] = useState(0);
   const knowsTasks = tasks !== undefined;
   useEffect(() => {
     if (activeStep !== "start") { leftStart.current = true; return; }
@@ -562,12 +564,12 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
       .then(listed => { if (active) setTasks(listed.todayTasks ?? []); })
       .catch((error: Error) => console.warn("Today tasks unavailable", error.name));
     return () => { active = false; };
-  }, [activeStep, knowsTasks, scope]);
+  }, [activeStep, knowsTasks, scope, taskVersion]);
 
-  async function openTask(task: TodayTask) {
+  async function openTask(task: Pick<TodayTask, "kind" | "cycleId" | "rowId">) {
     if (!await chooseCycle(task.cycleId) || task.kind === "open_cycle") return;
     setActiveStep(task.kind === "overdue_actions" ? "fix" : "finish");
-    setArrival(task.kind);
+    setArrival(task);
   }
 
   async function refreshAssessments(id = cycleId) {
@@ -1704,7 +1706,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
 
   const unsaved = pendingSource
       || tbmDate !== materialStart.tbmDate || educationDate !== materialStart.educationDate || eduCourse !== materialStart.eduCourse
-      || dirtyForms.some(name => !confirmed || name === "broadcast" || name === "education" || name === "tbm") || joinDirty || Object.values(eventDraft).some(Boolean)
+      || dirtyForms.some(name => !confirmed || name === "broadcast" || name === "education" || name === "tbm" || name === "worker-report") || joinDirty || Object.values(eventDraft).some(Boolean)
       || (!confirmed && (dirtyRows.length > 0 || !!bulkDirty || recordDirty || confirmationDirty || reasonDirty
         || !!overrideReason || Object.values(actionDraft).some(Boolean) || JSON.stringify(decisionDraft) !== JSON.stringify(emptyDecision)));
   /** 저장하지 않은 내용이 있으면 확인을 받고 넘어간다. 브라우저 확인창이라 답하기 전에는 화면이 바뀌지 않는다 */
@@ -1729,8 +1731,8 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
         onSelect={site => select({ ...site, userId, memberName: memberName.current, canAnalyzePhotos })}
         onRename={updated => { setOrgs(updated); setSetupNotice(""); setMessage({ tone: "ok", text: "이름을 바꿨어요. 이미 받은 엑셀에는 전 이름이 그대로 있어요." }); }} />
       {pendingSource && !busy && <button type="button" onClick={() => { resetCycle(""); setEntryChoice(null); }}>처음 화면으로</button>}
-      {firstTimeCycle && activeStep !== "start" && cycles.length > 1 && !pendingSource && <button type="button" className={styles.link} disabled={siteLocked}
-        onClick={() => { resetCycle(""); setEntryChoice(null); requestAnimationFrame(() => cycleSelect.current?.focus()); }}>다른 평가표 열기</button>}
+      {firstTimeCycle && activeStep !== "start" && (cycles.length > 1 || tasks !== undefined) && !pendingSource && <button type="button" className={styles.link} disabled={siteLocked}
+        onClick={() => { resetCycle(""); setEntryChoice(null); requestAnimationFrame(() => cycleSelect.current?.focus()); }}>{cycles.length > 1 ? "다른 평가표 열기" : "처음 화면으로"}</button>}
       {activeStep === "start" && setupNotice && <p role="status" style={{ overflowWrap: "anywhere" }}>{setupNotice}</p>}
       {message && !saveError ? <p ref={message.tone === "error" && firstTimeCycle ? showInView : undefined} style={{ scrollMarginBlock: 16 }}
         className={message.tone === "error" ? styles.error : styles.ok} role="status">{message.text}</p> : null}
@@ -2283,7 +2285,11 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                 {retention.length > 0 && <p aria-label="보존 항목 입력 확인">보존 항목 입력 확인 · {retention.filter(item => item.recorded).length}/5 — {retention.map(({ label, recorded }) => `${label} ${recorded ? "입력됨" : "확인 필요"}`).join(" · ")}. 입력된 칸만 봐요. 참여한 사람을 확인할 명단·서명부는 따로 보관해 주세요.</p>}
               </section>
               {cycle && <WorkerReportInbox key={cycleId} scope={scope} cycleId={cycleId} confirmed={confirmed} visible={activeStep === "finish"}
+                onDirty={markForm("worker-report")}
+                onOpenActions={id => leaveWork(() => void openTask({ kind: "overdue_actions", cycleId: id }))}
                 refresh={async () => {
+                  leftStart.current = true;
+                  setTaskVersion(v => v + 1);
                   if (cycleId !== currentCycle.current) return;
                   await refreshAssessments(cycleId);
                   if (cycleId === currentCycle.current) await refreshLifecycle(cycleId);

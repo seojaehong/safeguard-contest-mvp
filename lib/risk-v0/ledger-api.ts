@@ -57,6 +57,12 @@ function scopeOf(source: Record<string, unknown>) {
   return { organizationId: str(source.organizationId), siteId: str(source.siteId) };
 }
 
+/** The start screen must not wait on extras. Late means none. */
+function inTime<T>(work: Promise<T>, ms = 1_500): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([work, new Promise<undefined>(resolve => { timer = setTimeout(resolve, ms, undefined); })]).finally(() => clearTimeout(timer));
+}
+
 export async function handleLedgerApi(service: LedgerService, userId: string, request: LedgerApiRequest, extras: LedgerApiExtras = {}): Promise<LedgerApiResponse> {
   const body = record(request.body);
   const query = Object.fromEntries(request.query.entries());
@@ -106,8 +112,8 @@ export async function handleLedgerApi(service: LedgerService, userId: string, re
           console.error("waiting report count failed", { message: (error as Error)?.message });
           return undefined;
         });
-        const todayTasks = query.today === "1" && listed.cycles.length
-          ? await service.todayTasks(userId, scopeOf(query), listed.cycles, waitingReports).catch((error: unknown) => {
+        const todayTasks = query.today === "1" && listed.cycles.length && (waitingReports !== undefined || !extras.reports)
+          ? await inTime(service.todayTasks(userId, scopeOf(query), listed.cycles, waitingReports)).catch((error: unknown) => {
             console.error("today tasks failed", { message: (error as Error)?.message });
             return undefined;
           }) : undefined;

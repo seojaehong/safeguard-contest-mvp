@@ -414,6 +414,19 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       ? store.reportParticipation?.(scope, cycleId) : undefined;
   }
 
+  function qualityRecords(rows: readonly AssessmentRow[], actions: readonly ActionRow[], sharing: readonly SharingRow[]): Pick<QualityInput, "rows" | "actions" | "sharing"> {
+    return {
+      rows: rows.map(r => {
+        const { origin, scale, ops } = rawValuesOf(r);
+        return { id: r.id, hazardId: r.hazard_id, anchorRow: r.anchor_row, scaleId: r.scale_id, acceptable: r.acceptable,
+          fields: fieldsOf(r), scale: scale ?? {}, needsFieldCheck: origin?.fieldCheck && origin.presence === "yes" ? "situation" : origin?.presence === "unknown",
+          recommended: origin?.recommended ?? null, firstTime: origin?.kind === "first_time", ops: ops ? { needsImprovement: ops.needsImprovement ?? null } : undefined };
+      }),
+      actions: actions.map((a) => ({ id: a.id, assessmentId: a.assessment_id, measure: a.measure, controlStage: a.control_stage, owner: a.owner, dueOn: a.due_on, status: a.status })),
+      sharing: sharing.map((s) => ({ timing: s.timing, resultSharingMethod: isResultSharingMethod(s), forNewOrChangedWorkers: s.for_new_or_changed_workers })),
+    };
+  }
+
   async function qualityInput(scope: Scope, cycle: CycleRow, codes: ContentCodes = {}): Promise<QualityInput> {
     const [rows, scales, actions, participation, sharing, previous, reference] = await Promise.all([
       store.listAssessments(scope, cycle.id),
@@ -436,15 +449,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       checkTaskClassification: true,
       cycle: { conductedFrom: cycle.conducted_from, personInCharge: cycle.person_in_charge },
       scales: scales.map((s) => ({ id: s.id, formula: s.formula, axes: s.axes, scaleKey: s.scale_key, spec: specFromRow(s) })),
-      rows: rows.map(r => {
-        const { origin, scale, ops } = rawValuesOf(r);
-        return { id: r.id, hazardId: r.hazard_id, anchorRow: r.anchor_row, scaleId: r.scale_id, acceptable: r.acceptable,
-          fields: fieldsOf(r), scale: scale ?? {}, needsFieldCheck: origin?.fieldCheck && origin.presence === "yes" ? "situation" : origin?.presence === "unknown",
-          recommended: origin?.recommended ?? null, firstTime: origin?.kind === "first_time", ops: ops ? { needsImprovement: ops.needsImprovement ?? null } : undefined };
-      }),
-      actions: actions.map((a) => ({ id: a.id, assessmentId: a.assessment_id, measure: a.measure, controlStage: a.control_stage, owner: a.owner, dueOn: a.due_on, status: a.status })),
+      ...qualityRecords(rows, actions, sharing),
       participation: participation.filter(p => !automatic?.get(p.id)?.anonymous).map((p) => ({ stage: p.stage, method: p.method, walkthroughExceptionReason: p.walkthrough_exception_reason, workerRepRequested: p.worker_rep_requested, workerRepParticipated: p.worker_rep_participated, participantCount: p.participant_count })),
-      sharing: sharing.map((s) => ({ timing: s.timing, resultSharingMethod: isResultSharingMethod(s), forNewOrChangedWorkers: s.for_new_or_changed_workers })),
       today: today(),
       content: { reference, previousRows }
     };
@@ -792,15 +798,23 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     /** 시작 화면의 할 일. 평가표 안 점검과 같은 규칙으로 센다. 읽기만 한다 */
     async todayTasks(userId: string, scope: Scope, cycles: readonly CycleRow[], waiting?: number) {
       await guard(userId, scope);
-      const confirmed = cycles.filter(c => c.status === "confirmed")
-        .sort((a, b) => (Date.parse(b.confirmed_at ?? "") || 0) - (Date.parse(a.confirmed_at ?? "") || 0))[0];
-      let draft: CycleRow | undefined;
-      for (const cycle of cycles.filter(c => c.status === "draft")) {
-        if ((await store.listAssessments(scope, cycle.id)).length) { draft = cycle; break; }
-      }
-      const check = async (cycle?: CycleRow) => cycle && { cycle, findings: evaluateQuality(await qualityInput(scope, cycle, {})) };
-      const [openCycle, lastConfirmed] = await Promise.all([check(draft), check(confirmed)]);
-      return todayTasks({ waiting, draft: openCycle, confirmed: lastConfirmed });
+      const day = today();
+      // Only what the late-action and sharing rules read, so the list stays quick.
+      const check = async (cycle: CycleRow, rows: readonly AssessmentRow[]) => {
+        const [actions, sharing] = await Promise.all([store.listActions(scope, cycle.id), store.listSharing(scope, cycle.id)]);
+        return { cycle, findings: evaluateQuality({ cycle: { conductedFrom: cycle.conducted_from, personInCharge: cycle.person_in_charge },
+          scales: [], participation: [], ...qualityRecords(rows, actions, sharing), today: day }) };
+      };
+      const drafts = cycles.filter(c => c.status === "draft");
+      const openDraft = async () => {
+        for (const cycle of drafts) {
+          const rows = await store.listAssessments(scope, cycle.id);
+          if (rows.length) return check(cycle, rows);
+        }
+      };
+      const last = cycles.filter(c => c.status === "confirmed").sort((a, b) => (b.confirmed_at ?? "").localeCompare(a.confirmed_at ?? ""))[0];
+      const [draft, confirmed] = await Promise.all([openDraft(), last && store.listAssessments(scope, last.id).then(rows => check(last, rows))]);
+      return todayTasks({ waiting, draft, emptyDraft: drafts[0], confirmed });
     },
 
     async createCycle(userId: string, scope: Scope, input: { cycleLabel: string; assessmentType: string; previousCycleId?: string | null }) {
