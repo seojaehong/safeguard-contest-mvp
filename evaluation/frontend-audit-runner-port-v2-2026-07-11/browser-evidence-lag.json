@@ -1090,5 +1090,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "동의·발급 길을 하나로 줄이고 긴 사업장 이름 표시",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "77265352a33f3dfb2cc6e85fdfad1e8535fd34bc494e59d47399d60aef818142",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "동의 흐름을 운영 방식으로 되돌림",
+    "recordedAt": "2026-12-30"
   }
 ]

@@ -88,13 +88,6 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
     return () => { active = false; };
   }, [scope, visible, open, version]);
 
-  async function agreementSession() {
-    return (await memberSession().catch((error: unknown) => {
-      console.error("Agreement session unavailable", error);
-      return null;
-    }))?.access_token;
-  }
-
   async function run(action: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -103,7 +96,10 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
       await action();
     } catch (err) {
       if (err instanceof ApiError && err.code === PROCESSING_AGREEMENT_REQUIRED) {
-        const token = await agreementSession();
+        const token = (await memberSession().catch((error: unknown) => {
+          console.error("Agreement session unavailable", error);
+          return null;
+        }))?.access_token;
         if (token) {
           setAgreementToken(token);
           return;
@@ -173,12 +169,11 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
   return <section className={styles.finishConfirm + " " + styles.reportInbox}>
     <div className={styles.finishRowHead}>
       <h3>작업자에게 위험을 물어보세요</h3>
-      <button type="button" disabled={busy || Boolean(agreementToken)} onClick={() => run(issue)}>참여 링크 만들기</button>
+      <button type="button" disabled={busy} onClick={() => run(issue)}>참여 링크 만들기</button>
     </div>
     <p>링크를 받은 작업자가 휴대폰으로 위험을 알려요.</p>
     {agreementToken && <ProcessingAgreementCard token={agreementToken} organizationId={scope.organizationId}
-      onAgreed={() => { setAgreementToken(undefined); void run(issue); }}
-      onFailed={async () => { const token = await agreementSession(); if (token) setAgreementToken(token); }} />}
+      onAgreed={() => { setAgreementToken(undefined); void run(issue); }} />}
     {issued && <div className={styles.copyRow}>
       <label className={styles.field}>지금 복사할 참여 링크
         <input ref={address} readOnly value={issued.url} onFocus={e => e.currentTarget.select()} />

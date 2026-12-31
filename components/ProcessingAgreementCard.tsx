@@ -60,11 +60,7 @@ export function useProcessingAgreement(token?: string) {
   };
 }
 
-export function ProcessingAgreementCard({ token, organizationId, onAgreed, onFailed }: {
-  token: string; organizationId?: string; onAgreed: () => void;
-  /** 저장하지 못했을 때. 로그인이 만료됐으면 새 토큰을 다시 내려 준다 */
-  onFailed?: () => Promise<void>;
-}) {
+export function ProcessingAgreementCard({ token, organizationId, onAgreed }: { token: string; organizationId?: string; onAgreed: () => void }) {
   const group = useId();
   const [role, setRole] = useState<SignerRole>();
   const [checked, setChecked] = useState(false);
@@ -80,7 +76,6 @@ export function ProcessingAgreementCard({ token, organizationId, onAgreed, onFai
       onAgreed();
     } catch (error) {
       console.error("processing agreement save failed", error);
-      await onFailed?.();
       setFailed(true);
     } finally {
       setSaving(false);
