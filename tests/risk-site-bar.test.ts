@@ -101,6 +101,15 @@ it("사업장을 추가하고 바꿔도 저장된 회차가 섞이지 않고 마
     expect(requests[0]).toEqual({ requestId: expect.stringMatching(/^[\da-f-]{36}$/), organizationId: "org", siteName: "분점" });
     expect(requests[1]).toEqual(requests[0]);
     expect(await current.inputValue()).toBe("b");
+    // A name too long for the box stays readable in full, beside level buttons.
+    for (const width of [390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await page.locator("span", { hasText: org.name + " · 분점" }).isVisible(), String(width)).toBe(true);
+      expect(await fits(), String(width)).toBe(true);
+    }
+    const bottom = async (item: typeof add) => { const box = (await item.boundingBox())!; return box.y + box.height; };
+    expect(Math.abs(await bottom(current) - await bottom(add))).toBeLessThanOrEqual(1);
+    await page.setViewportSize({ width: 390, height: 844 });
     await add.click();
     await page.getByLabel("사업장 이름").fill("추가");
     expect(await current.isDisabled()).toBe(true);

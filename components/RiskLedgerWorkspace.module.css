@@ -28,12 +28,18 @@
 
 /* 휴대폰에서는 고르는 칸이 좁아 긴 이름이 잘린다. 넓은 화면에서는 같은 이름을 두 번 보이지 않는다 */
 .fullSite {
+  flex-basis: 100%;
+  margin-top: -8px;
   color: var(--ink-2);
   font-size: 14px;
 }
 
-@media (min-width: 721px) {
+@media (min-width: 961px) {
   .siteBar .fullSite {
+    order: 1;
+  }
+
+  .siteBar .fullSite:not([data-long]) {
     display: none;
   }
 }

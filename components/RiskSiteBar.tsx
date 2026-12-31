@@ -138,8 +138,8 @@ export function RiskSiteBar({ organizations, scope, userId, locked, chooseDestin
           {chooseDestination && <option value="" disabled>사업장을 골라 주세요</option>}
           {sites.map(site => <option key={site.id} value={site.id}>{site.label}</option>)}
         </select>
-        {!chooseDestination && label && label.length > 20 && <span className={styles.fullSite}>{label}</span>}
       </label>}
+      {sites.length > 1 && !chooseDestination && label && label.length > 20 && <span className={styles.fullSite} data-long={label.length > 40 || undefined}>{label}</span>}
       {onRename && !chooseDestination && !open && !manage && <button ref={manageButton} type="button" className={styles.quiet} aria-disabled={locked} aria-describedby={locked ? "site-locked" : undefined}
         onFocus={() => setShowReason(locked)} onClick={() => {
           if (locked) return setShowReason(true);

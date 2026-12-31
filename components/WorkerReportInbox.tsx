@@ -40,7 +40,6 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
   const [version, setVersion] = useState(0);
   const saves = useRef(0);
   const linkChanges = useRef(0);
-  const awaitingConsent = useRef(false);
   const folded = useRef(true);
   const box = useRef<HTMLDetailsElement>(null);
   const sending = useRef<HTMLFormElement>(null);
@@ -89,6 +88,13 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
     return () => { active = false; };
   }, [scope, visible, open, version]);
 
+  async function agreementSession() {
+    return (await memberSession().catch((error: unknown) => {
+      console.error("Agreement session unavailable", error);
+      return null;
+    }))?.access_token;
+  }
+
   async function run(action: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -97,12 +103,8 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
       await action();
     } catch (err) {
       if (err instanceof ApiError && err.code === PROCESSING_AGREEMENT_REQUIRED) {
-        const token = (await memberSession().catch((error: unknown) => {
-          console.error("Agreement session unavailable", error);
-          return null;
-        }))?.access_token;
+        const token = await agreementSession();
         if (token) {
-          awaitingConsent.current = true;
           setAgreementToken(token);
           return;
         }
@@ -114,11 +116,8 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
   }
 
   async function issue() {
-    // This request makes the link, so a consent still being saved must not make another.
-    awaitingConsent.current = false;
     const link = await call<{ id: string; token: string; expiresAt: string }>("POST", "report-links", scope);
     linkChanges.current++;
-    setAgreementToken(undefined);
     setIssued({ id: link.id, url: window.location.origin + "/participate#" + link.token });
     setLinks(items => [{ id: link.id, expires_at: link.expiresAt }, ...items.filter(item => item.id !== link.id)]);
   }
@@ -174,16 +173,17 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
   return <section className={styles.finishConfirm + " " + styles.reportInbox}>
     <div className={styles.finishRowHead}>
       <h3>작업자에게 위험을 물어보세요</h3>
-      <button type="button" disabled={busy} onClick={() => run(issue)}>참여 링크 만들기</button>
+      <button type="button" disabled={busy || Boolean(agreementToken)} onClick={() => run(issue)}>참여 링크 만들기</button>
     </div>
     <p>링크를 받은 작업자가 휴대폰으로 위험을 알려요.</p>
     {agreementToken && <ProcessingAgreementCard token={agreementToken} organizationId={scope.organizationId}
-      onAgreed={() => { setAgreementToken(undefined); if (awaitingConsent.current) void run(issue); }} />}
+      onAgreed={() => { setAgreementToken(undefined); void run(issue); }}
+      onFailed={async () => { const token = await agreementSession(); if (token) setAgreementToken(token); }} />}
     {issued && <div className={styles.copyRow}>
       <label className={styles.field}>지금 복사할 참여 링크
         <input ref={address} readOnly value={issued.url} onFocus={e => e.currentTarget.select()} />
       </label>
-      <button type="button" className={styles.finishPrimary} onClick={() => void copy()}>링크 복사</button>
+      <button type="button" className={styles.finishPrimary} disabled={busy} onClick={() => void copy()}>링크 복사</button>
     </div>}
     <p role="status">{copied && copied.url === issued?.url ? copied.text : ""}</p>
     {error && <p role="alert">{error}</p>}

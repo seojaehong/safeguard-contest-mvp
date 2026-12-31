@@ -393,9 +393,9 @@ it("signs the selected organization's annex before retrying link issuance", asyn
   await page.getByRole("checkbox", { name: /개인정보 처리위탁/ }).check();
   await button(page, "동의하고 계속").click();
   await page.getByText("동의를 저장하지 못했어요", { exact: false }).waitFor();
-  // An expired sign-in: asking for the link again picks up the current one.
+  expect(await button(page, "참여 링크 만들기").isDisabled(), "one way to make the link").toBe(true);
+  // An expired sign-in: the card retries with the current one, and keeps the answers.
   expired = false;
-  await button(page, "참여 링크 만들기").click();
   await button(page, "동의하고 계속").click();
   await page.getByLabel("지금 복사할 참여 링크").waitFor();
   expect(made, "one link per agreement").toBe(1);
