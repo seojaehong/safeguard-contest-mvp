@@ -952,5 +952,23 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "평가표 고치기 화면에서 겹쳐 눌러 저장하지 못한 수정을 알리고, 저장하지 않은 평가 기록이 있으면 확정을 막고 저장하러 가게 하며, 카드와 표가 저장 전 허용 여부 입력을 나눠 쓰되 저장된 값이 바뀌면 새 값을 보여 준다. 관련 브라우저 시험만 실행했고 전체 브라우저 행렬은 갱신하지 않았다.",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "0175e434702832617843a7b693a389a09f8c5049eb94b92a1d50f08cc11013ab",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "평가표에 저장하지 않은 내용이 있을 때 다른 회차나 새 엑셀을 열면 시작 화면에 묻는 상자를 보여 준다. 합성 자료 브라우저 시험으로 확인했고 전체 브라우저 행렬은 갱신하지 않았다.",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "9c6b8cc3011e41aca43794b20cd617dce7e9c3dc40fffa6e78db0831250c39ef",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "평가표에 저장하지 않은 내용이 있을 때 다른 평가표·새 엑셀·새 회차로 넘어가면 화면 위쪽 한 곳에서 묻는다. 합성 자료 브라우저 시험으로 확인했고 전체 브라우저 행렬은 갱신하지 않았다.",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "db82ec992215463a34e6ffb2c192db1d94b7e34152c628c30a12e445dbfd3db0",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "평가표에 저장하지 않은 내용이 있을 때 다른 평가표·새 엑셀·새 회차로 넘어가면 브라우저 확인창으로 묻는다. 화면 배치는 바뀌지 않았고 합성 자료 브라우저 시험으로 확인했다.",
+    "recordedAt": "2026-12-30"
   }
 ]

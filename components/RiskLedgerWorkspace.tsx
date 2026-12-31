@@ -1594,12 +1594,24 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
   const scalesInUse = cycleScales.filter(scale => assessments.some(row => row.scaleId === scale.id));
   const saveError = message?.atSave && activeStep === "review" ? message.text : "";
 
-  const siteLocked = Boolean(busy) || pendingSource || (activeStep === "finish" && useSource && !exportReview && !previewError)
-      || (entryChoice === "new" && flowState !== "saved")
+  const unsaved = pendingSource
       || tbmDate !== materialStart.tbmDate || educationDate !== materialStart.educationDate || eduCourse !== materialStart.eduCourse
-      || dirtyForms.some(name => !confirmed || name === "broadcast" || name === "education" || name === "tbm") || !!newLabel || newType !== DEFAULT_ASSESSMENT_TYPE || joinDirty || Object.values(eventDraft).some(Boolean)
+      || dirtyForms.some(name => !confirmed || name === "broadcast" || name === "education" || name === "tbm") || joinDirty || Object.values(eventDraft).some(Boolean)
       || (!confirmed && (dirtyRows.length > 0 || !!bulkDirty || recordDirty || confirmationDirty || reasonDirty
         || !!overrideReason || Object.values(actionDraft).some(Boolean) || JSON.stringify(decisionDraft) !== JSON.stringify(emptyDecision)));
+  /** 저장하지 않은 내용이 있으면 확인을 받고 넘어간다. 브라우저 확인창이라 답하기 전에는 화면이 바뀌지 않는다 */
+  const leaveWork = (go: () => void) => {
+    if (!unsaved || window.confirm("저장하지 않은 내용이 있어요. 넘어가면 사라져요.\n\n저장하지 않고 넘어갈까요?")) go();
+  };
+  const startOwnUpload = () => confirmed ? leaveWork(openOwnUpload) : openOwnUpload();
+  const pickUpload = (file: File | undefined) => {
+    if (!file || busy) return;
+    if (unsaved && uploadInput.current) uploadInput.current.value = "";
+    leaveWork(() => void upload(file));
+  };
+  const siteLocked = Boolean(busy) || pendingSource || (activeStep === "finish" && useSource && !exportReview && !previewError)
+      || (entryChoice === "new" && flowState !== "saved")
+      || !!newLabel || newType !== DEFAULT_ASSESSMENT_TYPE || unsaved;
 
   return (
     <div className={styles.wrap} data-testid="risk-ledger" onClickCapture={() => clock.current.click()}>
@@ -1624,11 +1636,11 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
             {pickingFirstTime ? firstTimeFlow : <section className={styles.block} data-testid="risk-start">
               <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
               <div className={styles.choiceCards}>
-                <button type="button" aria-pressed={entryChoice === "new"} onClick={() => setEntryChoice("new")} disabled={Boolean(busy)}>
+                <button type="button" aria-pressed={entryChoice === "new"} onClick={() => leaveWork(() => setEntryChoice("new"))} disabled={Boolean(busy)}>
                   <strong>처음 만들어요</strong>
                   <small>업종을 고르면 우리 사업장에서 살펴볼 위험을 제안해요</small>
                 </button>
-                <button type="button" aria-pressed={entryChoice === "upload"} onClick={openOwnUpload} disabled={Boolean(busy)}>
+                <button type="button" aria-pressed={entryChoice === "upload"} onClick={startOwnUpload} disabled={Boolean(busy)}>
                   <strong>쓰던 서식이 있어요</strong>
                   <small>엑셀을 올리면 고칠 칸을 짚어 드려요</small>
                 </button>
@@ -1644,7 +1656,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                 <div className={styles.bar}>
                   <label className={styles.field}>
                     <span>회차</span>
-                    <select ref={cycleSelect} disabled={Boolean(busy)} value={cycleId} onChange={(e) => void chooseCycle(e.target.value)} data-testid="cycle-select">
+                    <select ref={cycleSelect} disabled={Boolean(busy)} value={cycleId} onChange={(e) => { const id = e.target.value; leaveWork(() => void chooseCycle(id)); }} data-testid="cycle-select">
                       <option value="">회차를 골라 주세요</option>
                       {cycles.map((c) => <option key={c.id} value={c.id}>{cycleOptionText(c)}</option>)}
                     </select>
@@ -1658,10 +1670,10 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                   <div data-testid="risk-upload">
                     <p className={styles.lead}>쓰던 위험성평가 엑셀을 올리면 확인할 칸을 짚어 드리고, 같은 서식으로 돌려드립니다.</p>
                     {bindings.length > 0 ? <p className={styles.notice}>다른 원본을 올리면 새 회차에서 확인합니다.</p> : null}
-                    <label className={styles.dropzone} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!busy) void upload(e.dataTransfer.files?.[0]); }}>
+                    <label className={styles.dropzone} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pickUpload(e.dataTransfer.files?.[0]); }}>
                       <strong>엑셀 파일을 여기로 끌어다 놓거나, 눌러서 고르세요</strong>
                       <small>xlsx · 50MB 이하</small>
-                      <input ref={uploadInput} type="file" accept=".xlsx" className={styles.srOnly} onChange={(e) => void upload(e.target.files?.[0])} disabled={Boolean(busy)} data-testid="start-upload" />
+                      <input ref={uploadInput} type="file" accept=".xlsx" className={styles.srOnly} onChange={(e) => pickUpload(e.target.files?.[0])} disabled={Boolean(busy)} data-testid="start-upload" />
                     </label>
                     <div role="log" aria-label="판독 진행">
                       {uploadProgress.map((line) => <div key={line}>{line}</div>)}
@@ -1673,7 +1685,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
               </div>
               <details className={styles.examples} ref={sampleDisclosure}>
                 <summary>견본 서식으로 먼저 보기</summary>
-                <RiskSampleTrial loginHref="" embedded onOwnUpload={openOwnUpload} />
+                <RiskSampleTrial loginHref="" embedded onOwnUpload={startOwnUpload} />
               </details>
             </section>}
           </div>
@@ -1864,7 +1876,7 @@ function SiteLedger({ industries, guestEnabled = false, guestOpen, setGuestOpen,
                     <span>새 회차 이름</span>
                     <input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder={cycleLabelPlaceholder(kstToday(), cycles.map((c) => c.cycle_label), newType)} />
                   </label>
-                  <button type="button" onClick={createCycle} disabled={!newLabel.trim() || Boolean(busy)}>회차 만들기</button>
+                  <button type="button" onClick={() => leaveWork(() => void createCycle())} disabled={!newLabel.trim() || Boolean(busy)}>회차 만들기</button>
                 </div>
               </details>
             ) : null}
