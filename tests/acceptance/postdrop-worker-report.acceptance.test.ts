@@ -20,7 +20,9 @@ import { label, site } from "./helpers/launch-ux-d-page";
 type Row = Record<string, unknown>;
 type Site = { organizationId: string; siteId: string };
 type Scope = Site & { cycleId: string };
-type Link = { id: string; token: string; taskKey: string };
+type Invitation = { id: string; token: string };
+type Session = { cookie: string; linkId: string };
+type Link = Invitation & { session: Session; taskKey: string };
 type Ticket = Link & { reportId: string; receipt: string };
 type Handler = (req: NextRequest, ctx: { params: Promise<Row> }) => Promise<Response>;
 const routes = import.meta.glob<Record<string, Handler>>([
@@ -43,7 +45,8 @@ const dueOn = "2026-12-26";
 const result = "새 발판을 고정했어요";
 const times = ["2026-12-21T15:05:00Z", "2026-12-22T01:00:00Z", "2026-12-22T09:00:00Z", "2026-12-22T15:05:00Z"];
 const ledger = "/api/risk-v0/ledger/";
-const participate = "/api/risk-v0/participate/";
+const origin = "http://localhost";
+const participate = "/api/risk-v0/participate";
 let ipIndex = 0;
 const nextIp = () => "192.0.2." + (++ipIndex);
 let ip: string;
@@ -62,6 +65,8 @@ function matches(row: Row, column: string, filter: string) {
   if (filter === "not.is.null") return value !== null;
   if (filter.startsWith("gt.")) return String(value) > arg;
   if (filter.startsWith("gte.")) return String(value) >= arg;
+  if (column === "expires_at" && filter.startsWith("lt.")) return Date.parse(String(value)) < Date.parse(arg);
+  if (column === "expires_at" && filter.startsWith("lte.")) return Date.parse(String(value)) <= Date.parse(arg);
   throw new Error("Unhandled fixture filter " + column + "." + filter);
 }
 
@@ -82,8 +87,9 @@ function confirmWorkerReport({ p_link_id: linkId, p_report_id: reportId, p_recei
     ...scope, id: randomUUID(), stage: "post_control_check", held_at: now, participant_count: 1,
     participant_roles: "작업자", method: "other", method_detail: "제보자 조치 결과 확인",
   };
+  // Model the same event/participation key pairing as the acceptance entry.
   const event = {
-    ...scope, id: randomUUID(), report_id: report.id, participation_id: participation.id,
+    ...scope, id: participation.id, report_id: report.id, participation_id: participation.id,
     event_kind: "worker_confirmed", occurred_at: now,
   };
   const confirmed = { ...report, status: "worker_confirmed", worker_confirmed_at: now, updated_at: now };
@@ -119,6 +125,9 @@ async function postgrest(input: RequestInfo | URL, init?: RequestInit) {
       ...row,
     }));
     rows.push(...data);
+  } else if (req.method === "DELETE" && table === "ra_report_sessions" && q.has("expires_at")) {
+    tables[table] = rows.filter(row => !data.includes(row));
+    return new Response(null, { status: 204 });
   } else if (req.method === "PATCH") {
     const patch: Row = await req.json();
     data.forEach(row => Object.assign(row, patch, { updated_at: now }));
@@ -165,12 +174,15 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-type Options = { bearer?: string; ip?: string; receipt?: string };
+type Options = Partial<Session> & { bearer?: string; ip?: string; receipt?: string; origin?: string; contentType?: string };
 async function request(method: string, path: string, body?: Row, opt: Options = {}) {
-  const headers = new Headers({ "content-type": "application/json", "x-forwarded-for": opt.ip ?? ip });
+  const headers = new Headers({ "content-type": opt.contentType ?? "application/json", "x-forwarded-for": opt.ip ?? ip });
+  if (opt.origin) headers.set("origin", opt.origin);
+  if (opt.cookie) headers.set("cookie", opt.cookie);
+  if (opt.linkId) headers.set("x-report-link", opt.linkId);
   if (opt.bearer) headers.set("authorization", "Bearer " + opt.bearer);
   if (opt.receipt) headers.set("x-report-receipt", opt.receipt);
-  const req = new NextRequest("http://localhost" + path, { method, headers, body: body && JSON.stringify(body) });
+  const req = new NextRequest(origin + path, { method, headers, body: body && JSON.stringify(body) });
   for (const route of paths) {
     const params = route.match(req.nextUrl.pathname);
     if (!params) continue;
@@ -207,27 +219,48 @@ async function seed(s: Site = a, work = task): Promise<Scope> {
 async function issue(s: Site = a) {
   const body = ok(await post("report-links", { organizationId: s.organizationId, siteId: s.siteId }));
   const link = (body.link ?? body) as Row;
-  const token = body.token ?? link.token ?? String(body.url ?? link.url ?? "").split("/participate/")[1];
+  const token = body.token ?? link.token ?? String(body.url ?? link.url ?? "").split("/participate#")[1];
   const id = link.id ?? body.linkId;
   expect(token, "participation token").toEqual(expect.stringMatching(/^\S+$/u));
   expect(id, "revocable link ID").toEqual(expect.any(String));
   return { token: token as string, id: id as string };
 }
+const exchange = (token: string, options: Options = {}) =>
+  request("POST", participate + "/session", { token }, { origin, ...options });
+async function openSession(link: Invitation, caller = ip): Promise<Session> {
+  const response = await exchange(link.token, { ip: caller });
+  expect(response.status).toBe(201);
+  expect(response.body.linkId).toBe(link.id);
+  const lifetime = Date.parse(String(response.body.expiresAt)) - Date.now();
+  expect(lifetime).toBeGreaterThan(0);
+  expect(lifetime).toBeLessThanOrEqual(3_600_000);
+  const header = response.headers.get("set-cookie") ?? "";
+  const cookie = header.split(";")[0];
+  expect(cookie).toMatch(/^safeclaw-participate=ps_[^;\s]+$/u);
+  expect(cookie).not.toContain(link.token);
+  const attributes = header.toLowerCase().split(/;\s*/u);
+  expect(attributes).toEqual(expect.arrayContaining(["httponly", "secure", "samesite=strict", "path=" + participate]));
+  const maxAge = Number(attributes.find(a => a.startsWith("max-age="))?.split("=")[1]);
+  expect(maxAge).toBeGreaterThan(0);
+  expect(maxAge).toBeLessThanOrEqual(3600);
+  return { cookie, linkId: link.id };
+}
+const tasks = (session: Session, caller = ip) => request("GET", participate, undefined, { ...session, ip: caller });
 async function openLink(s: Site = a, caller = ip): Promise<Link> {
   const link = await issue(s);
-  const body = ok(await request("GET", participate + link.token, undefined, { ip: caller }));
+  const session = await openSession(link, caller);
+  const body = ok(await tasks(session, caller));
   expect(body.tasks).toEqual([expect.objectContaining({ label: task })]);
   const taskKey = (body.tasks as { key: string }[])[0].key;
   expect(taskKey).toBeTruthy();
-  return { ...link, taskKey };
+  return { ...link, session, taskKey };
 }
 
-// G1 §2-4 paths. Provisional wire names follow the ledger's camelCase requests and G1 §7.
 function payload(link: Link, extra: Row = {}) {
   return { taskKey: link.taskKey, reportKind: "hazard", workerName: worker, description, requestId: randomUUID(), ...extra };
 }
 const submit = (link: Link, body = payload(link), caller = ip) =>
-  request("POST", participate + link.token + "/reports", body, { ip: caller });
+  request("POST", participate + "/reports", body, { ...link.session, ip: caller });
 async function send(link: Link, extra: Row = {}): Promise<Ticket> {
   const body = ok(await submit(link, payload(link, extra)));
   const { reportId, receipt } = body;
@@ -238,9 +271,9 @@ async function send(link: Link, extra: Row = {}): Promise<Ticket> {
   return { ...link, reportId: reportId as string, receipt: receipt as string };
 }
 const mine = (t: Ticket, receipt = t.receipt) =>
-  request("GET", participate + t.token + "/mine?reportId=" + t.reportId, undefined, { receipt });
+  request("GET", participate + "/mine?reportId=" + t.reportId, undefined, { ...t.session, receipt });
 const confirm = (t: Ticket, receipt = t.receipt) =>
-  request("POST", participate + t.token + "/responses", { reportId: t.reportId, response: "confirmed" }, { receipt });
+  request("POST", participate + "/responses", { reportId: t.reportId, response: "confirmed" }, { ...t.session, receipt });
 const accept = (scope: Scope, t: Ticket) =>
   post("worker-reports/" + t.reportId, { ...scope, action: "accept", measure, dueOn });
 const complete = (scope: Scope, t: Ticket) =>
@@ -255,18 +288,23 @@ async function status(scope: Scope, t: Ticket, expected: string) {
   expect(JSON.stringify(view)).not.toContain(worker);
   return entry!;
 }
+// Each later visit is more than one hour after the previous one. Keep the original receipt.
+async function revisit(t: Ticket, index: number) {
+  at(index);
+  t.session = await openSession(t);
+}
 async function flow(scope: Scope, link: Link, check = true) {
   at(0);
   const t = await send(link);
   await status(scope, t, "received");
-  at(1);
+  await revisit(t, 1);
   ok(await accept(scope, t));
   await status(scope, t, "accepted");
-  at(2);
+  await revisit(t, 2);
   ok(await complete(scope, t));
   await status(scope, t, "action_done");
   if (check) {
-    at(3);
+    await revisit(t, 3);
     ok(await confirm(t));
     await status(scope, t, "worker_confirmed");
   }
@@ -275,12 +313,65 @@ async function flow(scope: Scope, link: Link, check = true) {
 
 describe("G2-1 참여 링크와 사진 없는 위험 접수", { timeout: 30_000 }, () => {
   it("1. 로그인 없이 유효하지 않은 링크로 작업 목록과 접수를 열지 않는다", async () => {
-    const link = { id: randomUUID(), token: randomUUID(), taskKey: task };
-    for (const res of [await request("GET", participate + link.token), await submit(link)]) {
-      expect([400, 401, 403, 404, 410]).toContain(res.status);
+    await seed();
+    const link = await openLink();
+    const invalid = await exchange("pl_" + "0".repeat(64));
+    expect(invalid.status).toBe(404);
+    expect(invalid.headers.has("set-cookie")).toBe(false);
+    const missing = { linkId: link.id };
+    const view = await request("GET", participate, undefined, missing);
+    const report = await request("POST", participate + "/reports", payload(link), missing);
+    for (const res of [view, report]) expect(res).toMatchObject({ status: 401, body: { code: "SESSION_REQUIRED" } });
+    for (const res of [invalid, view, report]) {
       expect(res.body).not.toHaveProperty("tasks");
       expect(res.body).not.toHaveProperty("receipt");
     }
+    expect(await list(a)).toEqual([]);
+  });
+
+  it("1. 유효한 토큰도 다른 출처나 JSON 이외의 본문으로는 세션을 발급하지 않는다", async () => {
+    await seed();
+    const link = await issue();
+    const foreign = await exchange(link.token, { origin: "https://other.invalid" });
+    const plain = await exchange(link.token, { contentType: "text/plain" });
+    expect(foreign).toMatchObject({ status: 403, body: { code: "FORBIDDEN" } });
+    expect(plain).toMatchObject({ status: 415, body: { code: "UNSUPPORTED_MEDIA_TYPE" } });
+    for (const res of [foreign, plain]) {
+      expect(res.headers.has("set-cookie")).toBe(false);
+      expect(res.body).not.toHaveProperty("linkId");
+    }
+    ok(await tasks(await openSession(link)));
+  });
+
+  it("1. 옛 토큰 경로의 작업 목록·접수·조회·확인 API는 모두 404다", async () => {
+    const scope = await seed();
+    const link = await openLink();
+    const old = participate + "/" + link.token;
+    const retired = {
+      tasks: await request("GET", old),
+      reports: await request("POST", old + "/reports", payload(link)),
+      mine: await request("GET", old + "/mine?reportId=" + randomUUID()),
+      responses: await request("POST", old + "/responses", { reportId: randomUUID(), response: "confirmed" }),
+    };
+    for (const res of Object.values(retired)) {
+      expect(res.body).not.toHaveProperty("tasks");
+      expect(res.body).not.toHaveProperty("receipt");
+    }
+    expect(await list(scope)).toEqual([]);
+    expect(Object.fromEntries(Object.entries(retired).map(([name, res]) => [name, res.status]))).toEqual({
+      tasks: 404, reports: 404, mine: 404, responses: 404,
+    });
+  });
+
+  it("1. 세션이 만료되면 다시 열어야 하며 새 세션으로 기존 접수값을 쓸 수 있다", async () => {
+    const scope = await seed();
+    const t = await send(await openLink());
+    await status(scope, t, "received");
+    vi.setSystemTime(Date.now() + 3_600_000);
+    expect(await mine(t)).toMatchObject({ status: 401, body: { code: "SESSION_REQUIRED" } });
+    const renewed = await openSession(t);
+    expect(renewed.cookie).not.toBe(t.session.cookie);
+    await status(scope, { ...t, session: renewed }, "received");
   });
 
   it("1. 해당 사업장 작업만 열고 원장·다른 사업장에는 접근하지 못한다", async () => {
@@ -289,7 +380,7 @@ describe("G2-1 참여 링크와 사진 없는 위험 접수", { timeout: 30_000 
     tables.sites.push({ id: sibling.siteId, name: "별관", organization_id: a.organizationId });
     const other = await seed(sibling, otherTask);
     const link = await openLink();
-    const publicView = ok(await request("GET", participate + link.token));
+    const publicView = ok(await tasks(link.session));
     for (const hidden of ["선반 낙하", otherTask, scope.cycleId, "고정띠 확인", owner]) expect(JSON.stringify(publicView)).not.toContain(hidden);
     for (const path of ["assessments", "records", "worker-reports"]) {
       ok(await get(path, scope));
@@ -299,8 +390,18 @@ describe("G2-1 참여 링크와 사진 없는 위험 접수", { timeout: 30_000 
     const foreign = await get("worker-reports", b);
     expect([403, 404]).toContain(foreign.status);
     const otherLink = await issue(sibling);
-    const otherTasks = ok(await request("GET", participate + otherLink.token)).tasks as Row[];
+    const otherTasks = ok(await tasks(await openSession(otherLink))).tasks as Row[];
     expect(otherTasks).toEqual([expect.objectContaining({ label: otherTask })]);
+    for (const linkId of [undefined, otherLink.id]) {
+      const wrong = { cookie: link.session.cookie, linkId };
+      const view = await request("GET", participate, undefined, wrong);
+      const report = await request("POST", participate + "/reports", payload(link), wrong);
+      for (const res of [view, report]) {
+        expect(res).toMatchObject({ status: 401, body: { code: "SESSION_REQUIRED" } });
+        expect(res.body).not.toHaveProperty("tasks");
+        expect(res.body).not.toHaveProperty("receipt");
+      }
+    }
     const cross = await submit(link, payload(link, { ...other, taskKey: otherTasks[0].key }));
     expect([400, 403, 404, 422]).toContain(cross.status);
     expect(await list(other)).toEqual([]);
@@ -314,9 +415,11 @@ describe("G2-1 참여 링크와 사진 없는 위험 접수", { timeout: 30_000 
     const scope = await seed();
     const link = await openLink();
     const t = await flow(scope, link, false);
+    ok(await tasks(t.session));
     ok(await request("DELETE", ledger + "report-links/" + link.id + "?" + new URLSearchParams(a), a, manager));
-    for (const res of [await request("GET", participate + link.token), await submit(link), await mine(t), await confirm(t)]) {
-      expect([401, 403, 404, 410], res.route).toContain(res.status);
+    for (const res of [await tasks(t.session), await submit(t), await mine(t), await confirm(t), await exchange(link.token)]) {
+      expect(res.status, res.route).toBe(404);
+      expect(res.headers.has("set-cookie")).toBe(false);
       expect(JSON.stringify(res.body)).not.toContain(description);
     }
     expect(await list(scope)).toMatchObject([{ status: "action_done" }]);
@@ -327,8 +430,23 @@ describe("G2-1 참여 링크와 사진 없는 위험 접수", { timeout: 30_000 
     const link = await openLink();
     const body = payload(link);
     const first = ok(await submit(link, body));
+    const saved = structuredClone(tables.ra_worker_reports);
+    expect(saved).toMatchObject([{ id: first.reportId, request_id: body.requestId, status: "received" }]);
     const retry = await submit(link, body);
     expect([200, 201, 204, 409]).toContain(retry.status);
+    expect(await list(scope)).toMatchObject([{ id: first.reportId, status: "received" }]);
+    expect(tables.ra_worker_reports).toEqual(saved);
+    const anotherSession = await openSession(link);
+    const renewedRetry = await submit({ ...link, session: anotherSession }, body);
+    for (const res of [retry, renewedRetry]) {
+      if (res.status === 409) {
+        expect(res.body.code).toBe("REPORT_CONFLICT");
+        expect(res.body).not.toHaveProperty("receipt");
+      } else {
+        expect(ok(res)).toMatchObject({ reportId: first.reportId, status: "received" });
+      }
+    }
+    expect(tables.ra_worker_reports).toEqual(saved);
     expect(await list(scope)).toMatchObject([{ id: first.reportId, status: "received" }]);
     const next = await send(link);
     expect(next.reportId).not.toBe(first.reportId);
@@ -339,6 +457,12 @@ describe("G2-1 참여 링크와 사진 없는 위험 접수", { timeout: 30_000 
     ["이름 누락", { workerName: undefined }], ["빈 이름", { workerName: "" }],
     ["공백 이름", { workerName: "  \t　" }], ["이름 상한 초과", { workerName: "김".repeat(2048) }],
     ["빈 설명", { description: "   " }], ["설명 상한 초과", { description: "가".repeat(8192) }],
+    ["실명 자기소개", { description: "저는 김합성입니다. 발판 깨짐" }],
+    ["제보자 지칭", { description: "제보자: 김합성. 발판 깨짐" }],
+    ["짧은 이름 자기소개", { workerName: "하나", description: "저는 하나입니다. 발판 깨짐" }],
+    ["익명 자기소개", { anonymous: true, workerName: undefined, description: "저는 김합성입니다. 발판 깨짐" }],
+    ["익명과 실명 동시 전송", { anonymous: true }],
+    ["미등록 제보 종류", { reportKind: "other" }],
   ] as const)("3. %s 거절 뒤 짧은 정상 제보만 저장한다", async (_, invalid) => {
     const scope = await seed();
     const link = await openLink();
@@ -347,6 +471,61 @@ describe("G2-1 참여 링크와 사진 없는 위험 접수", { timeout: 30_000 
     expect(await list(scope)).toEqual([]);
     await send(link, { workerName: "이솔", description: "물기" });
     expect(await list(scope)).toMatchObject([{ description: "물기" }]);
+  });
+
+  it.each([
+    ["하나", "안전모 하나 부족", "안전모", "부족"],
+    ["김합성", "김합성의 작업대 발판 깨짐", "작업대", "발판 깨짐"],
+  ])("3·6. 이름이 %s일 때 일반 문장을 접수하고 관리자 설명·평가표·표준 엑셀에서 이름을 가린다", async (name, sentence, first, last) => {
+    const scope = await seed();
+    const t = await send(await openLink(), { workerName: name, description: sentence });
+    const reports = await list(scope);
+    expect(reports).toMatchObject([{ id: t.reportId, workerName: name, status: "received" }]);
+    ok(await accept(scope, t));
+    const rows = await assessments(scope);
+    expect(rows).toHaveLength(2);
+    const sheets = await standard(scope);
+    for (const output of [reports[0].description, rows, sheets.filter(s => s.name !== "5 참여 기록")]) {
+      const text = JSON.stringify(output);
+      expect(text).toContain(first);
+      expect(text).toContain(last);
+      expect(text).not.toContain(name);
+    }
+    expect(JSON.stringify(sheets.find(s => s.name === "5 참여 기록")!.rows)).toContain(name);
+  });
+
+  it.each([
+    ["hazard", "근로자 제보"], ["near_miss", "아차사고"], ["suggestion", "개선 제안"],
+  ])("3·4. 익명 %s도 평가표에 한 번 반영하며 확인 뒤에도 참여자 확인 경고가 남는다", async (reportKind, label) => {
+    const scope = await seed();
+    const t = await send(await openLink(), { anonymous: true, workerName: undefined, reportKind });
+    expect(await list(scope)).toMatchObject([{ id: t.reportId, anonymous: true, reportKind }]);
+    expect(tables.ra_worker_reports).toMatchObject([{ anonymous: true, worker_name: null }]);
+    ok(await accept(scope, t));
+    const rows = await assessments(scope);
+    expect(rows).toHaveLength(2);
+    const added = rows.find(row => (row.fields as Row).hazard === description);
+    expect(added).toMatchObject({ fields: { task, controlMeasure: measure } });
+    const method = (added!.fields as Row).identificationMethod;
+    expect(method).toContain("근로자 제보");
+    if (reportKind === "hazard") expect(method).toBe(label);
+    else expect(method).toContain(label);
+    if (reportKind === "near_miss") expect(method).toContain("제10조제3항");
+    const rules = async () => (ok(await get("quality", scope)).findings as Row[]).map(f => f.ruleId);
+    expect(await rules()).toContain("RQ-P01");
+    ok(await complete(scope, t));
+    ok(await confirm(t));
+    await status(scope, t, "worker_confirmed");
+    const entries = (await records(scope)).participation;
+    expect(entries).toHaveLength(2);
+    expect(entries).toEqual(expect.arrayContaining([
+      expect.objectContaining({ stage: "hazard_identification", anonymous: true }),
+      expect.objectContaining({ stage: "post_control_check", anonymous: true }),
+    ]));
+    expect(await rules()).toContain("RQ-P01");
+    const participation = (await standard(scope)).find(s => s.name === "5 참여 기록")!.rows!;
+    expect(participation).toHaveLength(2);
+    for (const row of participation) expect(JSON.stringify(row)).toContain("익명 참여");
   });
 
   it.each(["토큰", "IP"])("3. %s별 접수 제한은 다른 축을 바꿔도 작동하며 무관한 접수는 허용한다", async axis => {
@@ -359,18 +538,15 @@ describe("G2-1 참여 링크와 사진 없는 위험 접수", { timeout: 30_000 
       await seed(s);
       return openLink(s, "203.0.113." + (++counter));
     }
-    // Bounded probe, not a prescribed product quota. No request leaves the fixture.
-    let blocked = false;
-    for (let i = 0; i < 120; i++) {
-      const link = axis === "토큰" || i === 0 ? base : await freshLink();
-      const res = await submit(link, payload(link), axis === "IP" ? ip : "198.51.100." + (i + 1));
-      if (i > 0 && res.status === 429) {
-        blocked = true;
-        break;
-      }
-      ok(res);
+    // A fresh session per attempt keeps the link and caller limits independent.
+    for (let i = 0; i <= 20; i++) {
+      const caller = axis === "IP" ? ip : "198.51.100." + (i + 1);
+      const link = axis === "토큰" ? { ...base, session: await openSession(base, caller) }
+        : i === 0 ? base : await freshLink();
+      const res = await submit(link, payload(link), caller);
+      if (i === 20) expect(res.status, axis + "별 429").toBe(429);
+      else ok(res);
     }
-    expect(blocked, axis + "별 429").toBe(true);
     const control = await freshLink();
     ok(await submit(control, payload(control), nextIp()));
   }, 30_000);
@@ -379,7 +555,7 @@ describe("G2-1 참여 링크와 사진 없는 위험 접수", { timeout: 30_000 
     const scope = await seed();
     const link = await openLink();
     const t = await flow(scope, link, false);
-    const second = await send(link, { workerName: "정가상", description: "바닥 물기" });
+    const second = await send(t, { workerName: "정가상", description: "바닥 물기" });
     expect(t.receipt).not.toBe(second.receipt);
     ok(await accept(scope, second));
     ok(await complete(scope, second));
@@ -434,16 +610,16 @@ describe("G2-1 받은 위험과 원장", { timeout: 30_000 }, () => {
     const t = await send(link);
     await status(scope, t, "received");
     expect([400, 409, 422]).toContain((await complete(scope, t)).status);
-    at(1);
+    await revisit(t, 1);
     ok(await accept(scope, t));
     await status(scope, t, "accepted");
     expect([400, 409, 422]).toContain((await confirm(t)).status);
-    at(2);
+    await revisit(t, 2);
     ok(await complete(scope, t));
     await status(scope, t, "action_done");
     expect(JSON.stringify(ok(await mine(t)))).toContain(result);
     expect((await records(scope)).participation).toHaveLength(1);
-    at(3);
+    await revisit(t, 3);
     ok(await confirm(t));
     const entry = await status(scope, t, "worker_confirmed");
     const stamps = [entry.acceptedAt ?? entry.accepted_at, entry.actionDoneAt ?? entry.action_done_at,
@@ -468,6 +644,7 @@ describe("G2-1 받은 위험과 원장", { timeout: 30_000 }, () => {
     const link = tables.ra_report_links.find(row => row.id === t.id)!;
     vi.setSystemTime(new Date(String(link.expires_at)));
     expect([401, 403, 404, 410]).toContain((await confirm(t)).status);
+    expect((await exchange(t.token)).status).toBe(404);
     expect(evidence()).toEqual(confirmed);
   });
 
@@ -488,7 +665,7 @@ describe("G2-1 받은 위험과 원장", { timeout: 30_000 }, () => {
     expect(Date.parse(String(halfway.participation[0].held_at))).toBe(Date.parse(times[0]));
     expect(await rules()).not.toContain("RQ-P01");
     expect(await rules()).toContain("RQ-P02");
-    at(3);
+    await revisit(t, 3);
     ok(await confirm(t));
     const after = await records(scope);
     expect(after.sharing).toEqual(before.sharing);
@@ -534,7 +711,7 @@ describe("G2-1 실명과 출력 범위", { timeout: 30_000 }, () => {
     for (const path of ["records", "assessments", "quality", "actions"]) {
       expect(JSON.stringify(ok(await get(path, scope))), path).not.toContain(worker);
     }
-    for (const body of [ok(await request("GET", participate + link.token)), ok(await mine(t))]) {
+    for (const body of [ok(await tasks(t.session)), ok(await mine(t))]) {
       expect(JSON.stringify(body)).not.toContain(worker);
     }
   });

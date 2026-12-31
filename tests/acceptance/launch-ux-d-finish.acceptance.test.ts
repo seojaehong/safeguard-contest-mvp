@@ -358,14 +358,17 @@ describe("회원 회차 마지막 화면", { timeout: 20_000 }, () => {
 // 그 파일은 기준 커밋 대신 바꾼 뒤의 내용(git blob 해시)으로 다시 고정한다. 나머지는 종전대로 기준 커밋과 같아야 한다.
 // 갱신 261219 — 재홍님 허가로 처리위탁 동의 기록 표(026, 약관 제7조③) 한 파일만 더했다. 그 파일도 내용 해시로 고정한다.
 // 갱신 261221 — 재홍님 허가로 새 회원의 첫 회사·사업장 만들기 정책(028) 한 파일을 더했다. 내용 해시로 고정한다.
-it("D9 기준 커밋 대비 DB·엑셀 생성기 변경 없음 (026·028·7번 029는 해시 고정)", () => {
+it("D9 기준 커밋 대비 DB·엑셀 생성기 변경 없음 (026·028·7번 029·030은 해시 고정)", () => {
   const allowed = "supabase/migrations/026_processing_agreements.sql";
   const memberPolicies = "supabase/migrations/028_member_workspace_policies.sql";
   const workerReports = "supabase/migrations/029_worker_hazard_reports.sql";
   const workerConfirmation = "supabase/tests/local/029_worker_confirmation.sql";
+  const workerSessions = "supabase/migrations/030_worker_report_sessions_anonymous_kinds.sql";
+  const workerChanges = "supabase/tests/local/030_worker_report_changes.sql";
   const paths = [
     "supabase", "lib/risk-v0/workbook-spec.ts", "lib/xlsx-builder.ts",
     `:(exclude)${allowed}`, `:(exclude)${memberPolicies}`, `:(exclude)${workerReports}`, `:(exclude)${workerConfirmation}`,
+    `:(exclude)${workerSessions}`, `:(exclude)${workerChanges}`,
   ];
   const git = (args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
   const base = "ee5c56f096b4459bff64c396642618973e2e6366";
@@ -376,4 +379,6 @@ it("D9 기준 커밋 대비 DB·엑셀 생성기 변경 없음 (026·028·7번 0
   expect(git(["hash-object", memberPolicies])).toBe("179167ad5881431b9ee65c68fb1d3d60365a0035");
   expect(git(["hash-object", workerReports])).toBe("69188232c8a7682bae6c2534f27662e1fc4625f3");
   expect(git(["hash-object", workerConfirmation])).toBe("f025d99c173546ac5cf9f2fed3865c7d03c68005");
+  expect(git(["hash-object", workerSessions])).toBe("7ea5830ef76bfc3ab25d13a0ccc0f6f693af7b10");
+  expect(git(["hash-object", workerChanges])).toBe("3e7e47af8903e946cb4f130176d8813fa7493a4a");
 });

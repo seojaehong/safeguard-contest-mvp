@@ -1,14 +1,21 @@
 /// <reference types="vite/client" />
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
+import { parse } from "node:path";
 import { getRouteMatcher } from "next/dist/shared/lib/router/utils/route-matcher";
 import { getRouteRegex } from "next/dist/shared/lib/router/utils/route-regex";
 import { chromium, type Page } from "playwright";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { startIsolatedNextBrowserHarness } from "../helpers/isolated-next-browser-harness";
 import { button, disclosure, memberBundle, openCycle, site } from "./helpers/launch-ux-d-page";
 
-const token = "fixture-" + randomUUID();
-const receipt = randomUUID();
+const credential = (prefix: string) => prefix + randomBytes(32).toString("hex");
+const token = credential("pl_");
+const path = "/participate";
+const address = path + "#" + token;
+const base = "/api/risk-v0/participate";
+const linkId = randomUUID();
+const receipt = credential("pr_");
 const reportId = randomUUID();
 const workerName = "김합성";
 const task = { key: "unload", label: "하역" };
@@ -28,44 +35,68 @@ async function mobileWidth(page: Page) {
 
 it("G2-1 작업자 390px · 안내를 읽고 사진 없이 보내고 같은 기기로 돌아와 결과를 확인한다", async () => {
   // Resolve the public page export before starting a cold Next server for the mobile interaction.
-  const path = "/participate/" + token;
   const pages = import.meta.glob<{ default: unknown }>("/app/participate/**/page.tsx");
   const entry = Object.entries(pages).find(([file]) =>
     getRouteMatcher(getRouteRegex(file.slice("/app".length, -"/page.tsx".length)))(path));
   const pageModule = await entry?.[1]();
-  expect(pageModule?.default, "GET /participate/[token] 공개 화면").toBeDefined();
+  expect(pageModule?.default, "GET /participate 공개 화면").toBeDefined();
+  // Next dev resolves its client entries relative to the isolated app. Windows cannot do that across drives.
+  const crossDrive = process.platform === "win32" && parse(tmpdir()).root !== parse(process.cwd()).root;
+  if (crossDrive) vi.stubEnv("TEMP", process.cwd());
   const h = await startIsolatedNextBrowserHarness({
     slug: "worker-report", portSalt: 714, initialPath: "/brand/ClawMark.svg",
     environment: { SAFECLAW_RISK_LEDGER_ENABLED: "true" },
-  });
+  }).finally(() => { if (crossDrive) vi.unstubAllEnvs(); });
   try {
     const page = await h.browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
     page.setDefaultTimeout(5000);
     const calls: { path: string; body: Record<string, unknown>; receipt?: string }[] = [];
+    const invalidRequests: string[] = [];
+    let cookie = "";
     let done = false;
     await page.route("**/*", async route => {
       const req = route.request();
       const url = new URL(req.url());
+      if (req.url().split("#")[0].includes(token)) invalidRequests.push("token in URL");
       if (url.origin !== h.baseUrl) return route.abort();
       if (!url.pathname.startsWith("/api/")) return route.continue();
-      const base = "/api/risk-v0/participate/" + token;
       if (!url.pathname.startsWith(base)) return route.abort();
       const path = url.pathname.slice(base.length);
       const body = req.postData() ? req.postDataJSON() : {};
-      const credential = req.headers()["x-report-receipt"];
-      calls.push({ path, body, receipt: credential });
-      if (!path) return route.fulfill({ json: { siteName: site, tasks: [task] } });
-      if (path === "/reports") return route.fulfill({ status: 201, json: { reportId, receipt, status: "received" } });
-      if (credential !== receipt) return route.fulfill({ status: 403, json: { ok: false } });
+      const headers = await req.allHeaders();
+      calls.push({ path, body, receipt: headers["x-report-receipt"] });
+      if (path === "/session") {
+        if (req.method() !== "POST" || headers.origin !== h.baseUrl || body.token !== token
+          || headers["content-type"]?.split(";")[0] !== "application/json") {
+          invalidRequests.push("session request");
+          return route.fulfill({ status: 403, json: { code: "FORBIDDEN" } });
+        }
+        cookie = "safeclaw-participate=" + credential("ps_");
+        return route.fulfill({
+          status: 201, headers: { "Set-Cookie": cookie + "; HttpOnly; Secure; SameSite=Strict; Path=" + base + "; Max-Age=3600" },
+          json: { linkId, expiresAt: new Date(Date.now() + 3_600_000).toISOString() },
+        });
+      }
+      if (!cookie || !headers.cookie?.split(/;\s*/u).includes(cookie) || headers["x-report-link"] !== linkId
+        || req.postData()?.includes(token)) {
+        invalidRequests.push("session credentials");
+        return route.fulfill({ status: 401, json: { code: "SESSION_REQUIRED" } });
+      }
+      if (!path && req.method() === "GET") return route.fulfill({ json: { siteName: site, tasks: [task] } });
+      if (path === "/reports" && req.method() === "POST") return route.fulfill({ status: 201, json: { reportId, receipt, status: "received" } });
+      if (headers["x-report-receipt"] !== receipt) return route.fulfill({ status: 403, json: { ok: false } });
       if (path === "/mine") return route.fulfill({ json: { reports: [
         done ? { ...sent, status: "action_done", publicResult } : { ...sent, status: "received" },
       ] } });
-      if (path === "/responses") return route.fulfill({ json: { reportId, status: "worker_confirmed" } });
+      if (path === "/responses" && req.method() === "POST") return route.fulfill({ json: { reportId, status: "worker_confirmed" } });
       return route.abort();
     });
-    const response = await page.goto(h.baseUrl + path, { waitUntil: "commit", timeout: 90_000 });
-    expect(response?.status(), "GET /participate/[token]").toBe(200);
+    // Let the cold dev server deliver the client scripts before timing interactions.
+    const response = await page.goto(h.baseUrl + address, { waitUntil: "load", timeout: 90_000 });
+    expect(response?.status(), "GET /participate\n" + h.readServerOutput()).toBe(200);
     await page.getByText("이름은 회사의 위험성평가 기록에 남습니다", { exact: false }).first().waitFor();
+    expect(calls[0]).toMatchObject({ path: "/session", body: { token } });
+    expect(calls.some(c => c.path === "")).toBe(true);
     await mobileWidth(page);
     await page.getByRole("textbox", { name: /이름/ }).fill(workerName);
     const work = page.getByRole("combobox", { name: /작업|하는 일/ });
@@ -84,7 +115,8 @@ it("G2-1 작업자 390px · 안내를 읽고 사진 없이 보내고 같은 기�
     await expect.poll(() => text(page)).toMatch(/받았|받음|접수|보냈/u);
     expect(await button(page, /확인했어요/).isVisible()).toBe(false);
     done = true;
-    await page.reload();
+    const refreshed = await page.reload({ waitUntil: "load", timeout: 90_000 });
+    expect(refreshed?.status(), "Reload /participate").toBe(200);
     const mine = disclosure(page, /내가 보낸|내 제보/);
     if (await mine.isVisible()) await mine.click();
     await page.getByText(publicResult, { exact: false }).first().waitFor();
@@ -94,6 +126,10 @@ it("G2-1 작업자 390px · 안내를 읽고 사진 없이 보내고 같은 기�
     await expect.poll(() => calls.filter(c => c.path === "/responses")).toMatchObject([
       { receipt, body: { reportId, response: "confirmed" } },
     ]);
+    expect(calls.some(c => c.path === "/mine" && c.receipt === receipt)).toBe(true);
+    expect(invalidRequests).toEqual([]);
+    const retired = await page.request.get(h.baseUrl + path + "/" + token, { maxRedirects: 0, timeout: 90_000 });
+    expect(retired.status(), "GET /participate/[token]").toBe(404);
   } finally {
     await h.stop();
   }
@@ -113,7 +149,7 @@ it("G2-1 관리자 · 참여 링크 발급, 받은 위험 한 건과 실명, 대
       await p.route("**/ledger/report-links**", route => {
         if (route.request().method() === "GET") return route.fulfill({ json: { links: [] } });
         issued = true;
-        return route.fulfill({ status: 201, json: { id: randomUUID(), token, url: "http://127.0.0.1/participate/" + token } });
+        return route.fulfill({ status: 201, json: { id: linkId, token, url: "http://127.0.0.1" + address } });
       });
       await p.route("**/ledger/worker-reports**", route => {
         if (route.request().method() === "GET") return route.fulfill({ json: { reports: [report()] } });
@@ -127,6 +163,11 @@ it("G2-1 관리자 · 참여 링크 발급, 받은 위험 한 건과 실명, 대
     expect(await issue.count(), "관리자 원장의 참여 링크 발급 버튼").toBeGreaterThan(0);
     await issue.click();
     await expect.poll(() => issued).toBe(true);
+    await expect.poll(() => page.evaluate(() => [
+      document.body.innerText,
+      ...Array.from(document.querySelectorAll("input, textarea"), el => (el as HTMLInputElement | HTMLTextAreaElement).value),
+      ...Array.from(document.links, el => el.href),
+    ].join("\n"))).toContain(address);
     await expect.poll(() => text(page)).toMatch(/받은 위험\s*[\[(]?\s*1/u);
     const inbox = disclosure(page, /받은 위험/).first();
     if (!await page.getByText(workerName, { exact: false }).first().isVisible() && await inbox.isVisible()) await inbox.click();
