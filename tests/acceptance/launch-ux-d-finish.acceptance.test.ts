@@ -142,6 +142,7 @@ describe("회원 회차 마지막 화면", { timeout: 20_000 }, () => {
     expect(reads).toEqual([]);
     await summary.click();
     await button(page, "링크 폐기").waitFor();
+    expect(await page.getByText("링크는 90일 동안 쓸 수 있고").isVisible()).toBe(true);
     expect(await page.getByText("발판 1", { exact: true }).isVisible()).toBe(true);
     expect(await title()).toBe("받은 위험 2 · 근로자 참여 링크");
     expect(reads.sort()).toEqual(["GET report-links", "GET worker-reports"]);
@@ -478,6 +479,6 @@ it("D9 기준 커밋 대비 보호 대상 DB·원본 서식 되쓰기 유지 (7�
   expect(git(["hash-object", workerConfirmation])).toBe("f025d99c173546ac5cf9f2fed3865c7d03c68005");
   expect(git(["hash-object", workerSessions])).toBe("7ea5830ef76bfc3ab25d13a0ccc0f6f693af7b10");
   expect(git(["hash-object", workerChanges])).toBe("3e7e47af8903e946cb4f130176d8813fa7493a4a");
-  expect(git(["hash-object", workerRetention])).toBe("c56e9379c80723fdab8ef51c9b410acbc31f4798");
-  expect(git(["hash-object", workerRetentionTest])).toBe("06ae3818505cd85e7c9ad6a1d422de80e83d8784");
+  expect(git(["hash-object", workerRetention])).toBe("3daf873a5339de5a48f3306aa47caeb7c6d55107");
+  expect(git(["hash-object", workerRetentionTest])).toBe("b0bc5efecc854d3dbaa8dfa0b1807e7bf0d86fde");
 });

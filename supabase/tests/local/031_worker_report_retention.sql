@@ -111,12 +111,13 @@ begin
 
   -- Retention. A dismissed report counts from the decision, an assessed one from its cycle.
   for item in select * from (values
-    ('dismissed-expired', interval '1 year'), ('dismissed-recent', interval '364 days'), ('waiting', null)
+    ('dismissed-expired', interval '1 year'), ('dismissed-recent', interval '364 days'), ('waiting-expired', null), ('waiting-recent', null)
   ) as t(label, decided) loop
     insert into ra_worker_reports (organization_id, site_id, link_id, request_id, receipt_hash, worker_name, report_kind,
         task_key, task_label, description, status, decline_reason, created_at)
       values (org, site, link, gen_random_uuid(), encode(sha256(item.label::bytea), 'hex'), 'Fixture', 'hazard', 'task', 'Task', item.label,
-        case when item.decided is null then 'received' else 'dismissed' end, case when item.decided is not null then 'Reason' end, now() - interval '4 years')
+        case when item.decided is null then 'received' else 'dismissed' end, case when item.decided is not null then 'Reason' end,
+        now() - case when item.label = 'waiting-recent' then interval '2 years' else interval '4 years' end)
       returning id into report;
     insert into ra_worker_report_events (organization_id, site_id, report_id, event_kind, occurred_at)
       values (org, site, report, 'received', now() - interval '4 years');
@@ -161,10 +162,10 @@ begin
   exception when sqlstate 'RA007' then null; end;
 
   set local role service_role;
-  if ra_purge_worker_reports() <> 2 or ra_purge_worker_reports() <> 0 then raise exception 'Unexpected purge count'; end if;
+  if ra_purge_worker_reports() <> 3 or ra_purge_worker_reports() <> 0 then raise exception 'Unexpected purge count'; end if;
   reset role;
   if (select string_agg(description, ',' order by description) from ra_worker_reports where link_id = link)
-    <> 'accepted,assessed-draft,assessed-last-day,assessed-recent,dismissed-now,dismissed-recent,late,waiting' then raise exception 'Unexpected rows'; end if;
+    <> 'accepted,assessed-draft,assessed-last-day,assessed-recent,dismissed-now,dismissed-recent,late,waiting-recent' then raise exception 'Unexpected rows'; end if;
 end;
 $test$;
 

@@ -259,7 +259,7 @@ export function workerReports(client: SupabaseClient<WorkspaceDatabase>) {
         if (denied) throw new LedgerServiceError(denied.status, "processing_agreement_required", "회사 설정에서 개인정보 처리 위탁에 동의해 주세요.");
         const token = secret("pl");
         const linkId = randomUUID();
-        const expiresAt = new Date(Date.now() + 30 * 86400000).toISOString();
+        const expiresAt = new Date(Date.now() + 90 * 86400000).toISOString();
         check((await db.from("ra_report_links").insert({
           ...tenant, id: linkId, token_hash: hash(token), expires_at: expiresAt, created_by: userId
         })).error);

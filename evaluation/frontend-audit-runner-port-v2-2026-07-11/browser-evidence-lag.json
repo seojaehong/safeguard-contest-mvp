@@ -1030,5 +1030,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "3번 위험 알리기 — 접은 채 저장한 뒤 받은 위험 수 다시 읽기, 지우기 안내 문구",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "c2d2b127a3ad195ce94e19b8b40942858f9218f2f7e8b1f22f7f8e222c1139e4",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "3번 위험 알리기 — 참여 링크 90일, 처리하지 않은 제보 3년",
+    "recordedAt": "2026-12-30"
   }
 ]

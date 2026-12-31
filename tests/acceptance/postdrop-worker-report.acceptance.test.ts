@@ -225,7 +225,7 @@ async function issue(s: Site = a) {
   const id = link.id ?? body.linkId;
   expect(token, "participation token").toEqual(expect.stringMatching(/^\S+$/u));
   expect(id, "revocable link ID").toEqual(expect.any(String));
-  return { token: token as string, id: id as string };
+  return { token: token as string, id: id as string, expiresAt: link.expiresAt };
 }
 const exchange = (token: string, options: Options = {}) =>
   request("POST", participate + "/session", { token }, { origin, ...options });
@@ -377,6 +377,23 @@ describe("G2-1 참여 링크와 사진 없는 위험 접수", { timeout: 30_000 
     expect(Object.fromEntries(Object.entries(retired).map(([name, res]) => [name, res.status]))).toEqual({
       tasks: 404, reports: 404, mine: 404, responses: 404,
     });
+  });
+
+  it("1. 참여 링크는 발급 후 90일 동안 열리고 만료 시각부터 새 세션을 발급하지 않는다", async () => {
+    await seed();
+    const expires = Date.now() + 90 * 86_400_000;
+    const link = await issue();
+    const expected = new Date(expires).toISOString();
+    expect(link.expiresAt).toBe(expected);
+    expect(tables.ra_report_links.find(row => row.id === link.id)?.expires_at).toBe(expected);
+
+    vi.setSystemTime(expires - 1);
+    const session = await openSession(link);
+    expect(ok(await tasks(session)).tasks).toEqual([expect.objectContaining({ label: task })]);
+    vi.setSystemTime(expires);
+    const expired = await exchange(link.token);
+    expect(expired.status).toBe(404);
+    expect(expired.headers.has("set-cookie")).toBe(false);
   });
 
   it("1. 세션이 만료되면 다시 열어야 하며 새 세션으로 기존 접수값을 쓸 수 있다", async () => {
@@ -863,17 +880,24 @@ describe("G2-1 참여 링크와 사진 없는 위험 접수", { timeout: 30_000 
   });
 });
 
-it("G2-1 031 정리 SQL · 회차 보존기한이 지나도 평가표에 넣은 지 3년 미만이면 남긴다", () => {
+it("G2-1 031 정리 SQL · 받음은 접수 3년 뒤 삭제하고 평가표에 넣은 지 3년 미만이면 회차 기한이 지나도 남긴다", () => {
   const sql = (folder: string) => readFileSync(`supabase/${folder}/031_worker_report_retention.sql`, "utf8")
     .replace(/--[^\n]*/gu, "").replace(/\s+/gu, " ");
   const purge = sql("migrations").split("create function public.ra_purge_worker_reports()")[1]?.split("end;")[0];
+  expect(purge).toContain("or (r.status = 'received' and r.created_at <= now() - interval '3 years')");
+  expect(purge).toContain("delete from public.ra_worker_reports where id = any(due);");
   expect(purge).toContain("or (r.accepted_at <= now() - interval '3 years' and exists (" +
     " select 1 from public.ra_cycles c where c.id = r.cycle_id and c.status <> 'draft'" +
     " and c.retention_until <= (now() at time zone 'Asia/Seoul')::date))");
   const fixture = sql("tests/local");
+  expect(fixture).toContain("('waiting-expired', null)");
+  expect(fixture).toContain("('waiting-recent', null)");
+  expect(fixture).toContain("now() - case when item.label = 'waiting-recent' then interval '2 years' else interval '4 years' end");
   expect(fixture).toContain("('assessed-recent', 0, 1)");
   expect(fixture).toContain("('assessed-expired', 0, 4)");
   const survivors = fixture.match(/string_agg\(description, ',' order by description\)[^;]+<> '([^']+)'/u)?.[1].split(",");
+  expect(survivors).toContain("waiting-recent");
+  expect(survivors).not.toContain("waiting-expired");
   expect(survivors).toContain("assessed-recent");
   expect(survivors).not.toContain("assessed-expired");
 });

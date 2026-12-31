@@ -133,7 +133,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh 
         await refresh();
       })}>제보 새로고침</button>
     </div>
-    <p>이 사업장의 작업자에게 링크를 전달하세요. 링크는 30일 동안 쓸 수 있고, 폐기하면 기존 제보도 확인할 수 없습니다.</p>
+    <p>이 사업장의 작업자에게 링크를 전달하세요. 링크는 90일 동안 쓸 수 있고, 폐기하면 기존 제보도 확인할 수 없습니다.</p>
     {agreementToken && <ProcessingAgreementCard token={agreementToken} organizationId={scope.organizationId}
       onAgreed={() => { setAgreementToken(undefined); void run(issue); }} />}
     {issued && <label className={styles.field}>지금 복사할 참여 링크

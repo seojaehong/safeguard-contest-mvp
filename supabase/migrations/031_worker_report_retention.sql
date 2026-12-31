@@ -170,7 +170,8 @@ $$;
 
 -- 보존(261222 결정, 처리방침 제3조). 크론 /api/risk-v0/report-retention 이 매일 부른다.
 --   반영 안 함 = 그렇게 정한 날부터 1년 · 평가표에 넣은 제보 = 그 회차의 보존 기한(013 retention_until, 3년)까지.
--- 아직 처리하지 않은 제보와 확정하지 않은 회차의 제보는 건드리지 않는다. 처리 기록을 먼저 지운다(외래키).
+--   처리하지 않은 제보 = 접수한 날부터 3년(261231 결정).
+-- 확정하지 않은 회차에 넣은 제보는 건드리지 않는다. 처리 기록을 먼저 지운다(외래키).
 create function public.ra_purge_worker_reports() returns integer
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
@@ -181,6 +182,7 @@ begin
   where (r.status = 'dismissed' and exists (
       select 1 from public.ra_worker_report_events e
       where e.report_id = r.id and e.event_kind = 'dismissed' and e.occurred_at <= now() - interval '1 year'))
+    or (r.status = 'received' and r.created_at <= now() - interval '3 years')
     -- 확정할 때 완료일을 지난 날짜로 적어도, 넣은 지 3년이 안 된 제보는 지우지 않는다.
     or (r.accepted_at <= now() - interval '3 years' and exists (
       select 1 from public.ra_cycles c
