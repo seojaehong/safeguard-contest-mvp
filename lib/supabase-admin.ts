@@ -647,7 +647,8 @@ export async function getWorkspaceUser(
     onAuthError?.();
     return null;
   }
-  if (!data.user?.id || data.user.is_anonymous) return null;
+  const id: unknown = data.user?.id;
+  if (!data.user || typeof id !== "string" || !id.trim() || data.user.is_anonymous) return null;
 
   const user = normalizeUser(data.user);
   return allowPublicMember || isInvitedAdmin(user) ? user : null;

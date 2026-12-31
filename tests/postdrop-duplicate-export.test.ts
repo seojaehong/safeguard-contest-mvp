@@ -125,9 +125,9 @@ describe("같은 내용 다시 내려받기 — 저장소 객체", () => {
     const first = await exportSame(ctx, cycleId);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const remove = vi.spyOn(ctx.mem.store, "remove").mockReturnValueOnce(new Promise(() => undefined));
-    const started = Date.now();
+    const timer = vi.spyOn(globalThis, "setTimeout");
     expect((await exportSame(ctx, cycleId)).artifact.id).toBe(first.artifact.id);
-    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(timer.mock.calls.map(call => call[1])).toContain(2_000);
     remove.mockRejectedValueOnce(new Error("failure synthetic-secret"));
     await exportSame(ctx, cycleId);
     expect(warn).toHaveBeenCalledTimes(2);

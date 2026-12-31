@@ -80,6 +80,9 @@ beforeEach(() => {
   vi.stubEnv("KOSHA_GUIDE_CORPUS_DIR", "");
   vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
   vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "");
+  vi.stubEnv("KV_REST_API_URL", "");
+  vi.stubEnv("KV_REST_API_TOKEN", "");
+  vi.stubEnv("VERCEL_ENV", "");
   // 벡터 검색이 켜진 운영 구성(검증 지문·모델·키가 모두 맞음)
   vi.stubEnv("SAFETY_REFERENCE_VECTOR_SEARCH", "1");
   vi.stubEnv("OPENAI_API_KEY", "fixture");
@@ -111,7 +114,7 @@ describe("안전 지식 검색 — 임베딩 호출은 로그인한 요청만", 
       .then(response => responses.push(response));
     try {
       await vi.advanceTimersByTimeAsync(1499);
-      expect(calls.auth).toBe(1);
+      expect(calls).toMatchObject({ auth: 1, catalog: 0 });
       expect(responses).toHaveLength(0);
       await vi.advanceTimersByTimeAsync(1);
       expect(signals.map(signal => signal?.aborted)).toEqual([true]);
@@ -242,6 +245,37 @@ describe("안전 지식 검색 — 임베딩 호출은 로그인한 요청만", 
     const bodies = await Promise.all([1, 2].map(async () => await (await search("합성 만료 겹침", MEMBER_TOKEN)).json() as Body));
     expect(bodies.map(b => b.vectorSearch.attempted).sort()).toEqual([false, true]);
     expect(calls).toMatchObject({ auth: 2, embedding: 1 });
+  });
+
+  it.each([{ id: " " }, { id: 7 }, { id: {} }])("회원 번호 모양이 아니면 회원으로 보지 않는다: %j", async user => {
+    const calls = stubNetwork(() => Response.json({ ...user, is_anonymous: false }));
+    expect((await search("합성 번호 " + JSON.stringify(user.id), MEMBER_TOKEN)).status).toBe(200);
+    expect(calls).toMatchObject({ auth: 1, embedding: 0 });
+  });
+
+  it("앞 요청이 취소돼도 같은 질의의 다음 요청은 새로 검색한다", async () => {
+    stubNetwork();
+    const network = globalThis.fetch;
+    const started = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    let hold = true;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (hold) {
+        started.resolve();
+        await gate.promise;
+      }
+      return network(input, init);
+    });
+    const first = new AbortController();
+    const cancelled = search("합성 취소 뒤", undefined, { signal: first.signal }).catch(() => undefined);
+    await started.promise;
+    hold = false;
+    first.abort();
+    await cancelled;
+    const next = search("합성 취소 뒤").then(response => response.status, (error: unknown) => error);
+    await new Promise(resolve => setTimeout(resolve, 30)); // The cancelled search is still winding down.
+    gate.resolve();
+    expect(await next).toBe(200);
   });
 
   it("글자 검색이 예외로 끝난 뒤에 임베딩을 시작하지 않는다", async () => {

@@ -91,6 +91,8 @@ async function searchCoalesced(
   } finally {
     entry.consumers -= 1;
     if (entry.consumers === 0 && !entry.settled) {
+      // 취소한 검색에 다음 요청이 붙지 않게 먼저 뺀다.
+      if (inFlightSearches.get(key) === entry) inFlightSearches.delete(key);
       entry.controller.abort(new Error("all safety-reference request consumers disconnected"));
     }
   }
