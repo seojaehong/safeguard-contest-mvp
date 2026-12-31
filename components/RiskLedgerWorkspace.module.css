@@ -1036,6 +1036,14 @@
   font-size: 18px;
 }
 
+/* 지금 상황을 적는 작은 꼬리표 — 큰 글씨(하려던 일) 위에 둔다 */
+.choiceKicker {
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 .choiceCards small {
   color: var(--ink-3);
   font-size: 14px;
@@ -1224,6 +1232,10 @@
   justify-content: center;
 }
 .finish .finishPrimary { background: var(--sign-blue); color: white; border-color: var(--sign-blue); font-weight: 700; }
+.finishHead .finishPrimary { min-height: 52px; padding-inline: 24px; }
+.finishMaterials { width: 100%; border-top: 1px solid var(--rule-soft); padding-top: 8px; }
+.finishMaterials > summary { min-height: 44px; line-height: 32px; }
+.finishMaterials > .bar + .bar { margin-top: 16px; }
 .finishConfirm[open] > :not(summary) { margin-top: 12px; }
 .mobilePaper { display: none; }
 @media (max-width: 760px) {

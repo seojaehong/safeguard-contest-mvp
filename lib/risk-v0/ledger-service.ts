@@ -348,6 +348,8 @@ function scaleView(row: ScaleRow): ScaleView {
   return viewOf(specFromRow(row));
 }
 
+const CLEANUP_TIMEOUT_MS = 2_000;
+
 export function createLedgerService(deps: LedgerServiceDeps) {
   const { store, files, runJob, scopeReader } = deps;
   const today = deps.today ?? (() => kstToday());
@@ -367,13 +369,29 @@ export function createLedgerService(deps: LedgerServiceDeps) {
     return ownFile(scope, (await store.getSourceFile(scope, id)) ?? notFound("원본 파일"), "sources");
   }
 
+  /** 버려진 파일 정리. 실패하거나 늦어도 내려받기를 붙잡지 않는다. 저장소 응답 글은 로그에 남기지 않는다. */
+  async function removeUnused(path: string) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<boolean>(resolve => { timer = setTimeout(resolve, CLEANUP_TIMEOUT_MS, false); });
+    const removed = await Promise.race([files.remove(path).then(() => true, () => false), late]);
+    clearTimeout(timer);
+    if (!removed) console.warn("risk duplicate artifact cleanup did not finish");
+  }
+
   async function recordArtifact(scope: Scope, row: Parameters<LedgerStore["insertArtifact"]>[1] & { id: string }) {
     try {
       return await store.insertArtifact(scope, row);
     } catch (error) {
       if (error instanceof LedgerStoreError && error.code === "23505") {
         const existing = await store.findArtifact(scope, row.cycle_id, row.sha256);
-        if (existing) return ownFile(scope, existing, "artifacts");
+        if (existing) {
+          const kept = ownFile(scope, existing, "artifacts");
+          // 같은 내용을 다시 발행하면 방금 올린 새 파일은 어떤 기록도 가리키지 않는다. 지우지 못해도 내려받기는 막지 않는다
+          if (kept.storage_path !== row.storage_path) {
+            await removeUnused(row.storage_path);
+          }
+          return kept;
+        }
       }
       throw storeErrorToService(error);
     }

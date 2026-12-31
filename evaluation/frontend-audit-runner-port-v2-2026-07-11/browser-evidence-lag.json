@@ -996,45 +996,51 @@
     "recordedAt": "2026-12-30"
   },
   {
-    "sourceIdentity": "50fa011abdfb84d9295ee99d83f148cc4508ba74c9cd368bd49b5fe45adb7162",
+    "sourceIdentity": "32de6a5134a20fc5e274fa937b933be76400b9ff4c8b5f7f1b6f82ed7b341fad",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "위험 알리기 브랜치에 master 합침",
+    "reason": "시작 카드 문구, 확정 뒤 안내, 확정 화면 회의·교육 자료 묶음",
     "recordedAt": "2026-12-30"
   },
   {
-    "sourceIdentity": "efdce2448dc51f4253f77c48337a9bc199cbe984eab958cf455cc7e7fd3516d7",
+    "sourceIdentity": "bd841c6ff103d1f57489393f89e0ed6f17a65bc04a7ca85b219233fc116921e7",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "위험 알리기: 위험 문장 확인·반영 안 함·아직 위험해요와 처리방침 보유기간",
+    "reason": "2번 검수 반영 — 적던 기록 유지, 확정 뒤 안내 정정, 저장 안 한 줄 확정 막기",
     "recordedAt": "2026-12-30"
   },
   {
-    "sourceIdentity": "d08502b420c080257b99966513072f34e6cffc911b58dd5d614745fd75ff7ec7",
+    "sourceIdentity": "d954016c74cdb7c7fc8ad457309b90fec1353c4c0434b4dd3119d42fb61f2b81",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "3번 위험 알리기 — 답을 못 받은 제보를 다시 열어도 한 건으로",
+    "reason": "2번 재검수 반영 — TBM 카드 자동 바뀜 방지, 저장 안 한 허용 조건 확정 막기",
     "recordedAt": "2026-12-30"
   },
   {
-    "sourceIdentity": "efd702124a367c11678d0cf6e7bc0af6cbcae621f05d840bea10d18f2bd5ca7f",
+    "sourceIdentity": "d7cc84e78a8314babce7e6c55433761cb777cb3837ee12097b900b1a944e9673",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "3번 위험 알리기 — 받은 위험 목록은 펼칠 때만 불러오고 수는 회차 목록과 함께",
+    "reason": "2번 3차 검수 반영 — 작업일을 바꿔도 카드가 저절로 붙지 않음, 저장하는 동안 칸 잠금",
     "recordedAt": "2026-12-30"
   },
   {
-    "sourceIdentity": "1689f68cdcce78f427d763990c6f56cd5d2f17644f2397733c58b69a41c5e8e0",
+    "sourceIdentity": "dcea0ed6dc1829475edb78d9c41b048cd60e05e53a44e322bb0cc6424c93d8fc",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "3번 위험 알리기 — 이 기기에서 내역 지우기, 받은 위험 수를 화면에 들어올 때마다 읽기",
+    "reason": "2번 4차 검수 반영 — 다시 읽지 못했을 때 받기 화면의 옛 안내 숨김",
     "recordedAt": "2026-12-30"
   },
   {
-    "sourceIdentity": "b6426524e6d1a52d9aa910a8eaca5e3e1016057c62b158ed8eb4a80f7fcf350c",
+    "sourceIdentity": "42488c7b6857358f263e94c79cfa9959178436caebc04560ea5d6efb96061605",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "3번 위험 알리기 — 접은 채 저장한 뒤 받은 위험 수 다시 읽기, 지우기 안내 문구",
+    "reason": "2번 첫 화면 안내에서 근거 없는 시간 문구 뺌",
     "recordedAt": "2026-12-30"
   },
   {
-    "sourceIdentity": "c2d2b127a3ad195ce94e19b8b40942858f9218f2f7e8b1f22f7f8e222c1139e4",
+    "sourceIdentity": "42488c7b6857358f263e94c79cfa9959178436caebc04560ea5d6efb96061605",
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
-    "reason": "3번 위험 알리기 — 참여 링크 90일, 처리하지 않은 제보 3년",
+    "reason": "2번 확정·받기 화면에 1번 저장 안정성(#269)을 합침",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "6b010be51f00ef74125913078f88a4ff62b59ffbe2786576023bb76854f729fe",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "3번 위험 알리기에 1번(#269)·2번(#270)을 합침",
     "recordedAt": "2026-12-30"
   }
 ]

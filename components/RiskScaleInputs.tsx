@@ -294,7 +294,8 @@ export function RowRiskEditor(props: { inline?: boolean; onDirty?: (dirty: boole
     for (const [key, value] of Object.entries(implementation)) if (value !== (row.fields[key] ?? "")) fields[key] = value;
     if (measure !== (row.fields.controlMeasure ?? "")) fields.controlMeasure = measure;
     const ops: OpsValues = {};
-    if (who !== (row.ops?.who ?? "")) ops.who = who;
+    // 서버가 앞뒤 빈칸을 뗀다. 빈칸만 다르면 바뀐 것이 아니다
+    if (who.trim() !== (row.ops?.who ?? "").trim()) ops.who = who.trim();
     if (needs !== (row.ops?.needsImprovement ?? "")) ops.needsImprovement = needs === "" ? null : (needs as "yes" | "no");
     const changedAcceptance = props.inline && acceptable !== (row.acceptable ?? "unknown");
     if (props.inline && acceptable === "conditional" && condition.trim() !== (row.fields.acceptanceCondition ?? "").trim()) {
