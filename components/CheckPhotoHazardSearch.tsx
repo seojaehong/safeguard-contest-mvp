@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-import { canAcceptHazardPhotoCandidate, type HazardPhotoGenerationCandidate } from "@/lib/operation-improvements";
+import type { HazardPhotoGenerationCandidate } from "@/lib/operation-improvements";
 import { photoPrivacyNotice, prepareHazardPhotos, type PreparedPhoto } from "@/lib/photo-client-resize";
 import { memberSession } from "@/lib/risk-v0/ledger-client";
 
@@ -12,9 +12,10 @@ import styles from "./FactoryCheck.module.css";
 import flow from "./RiskFirstTimeFlow.module.css";
 import { PhotoThumbnails, RiskPhotoCard, useRiskPhotoAnalysis } from "./RiskPhotoHazardPanel";
 
-const toHazard = (candidate: HazardPhotoGenerationCandidate) => ({
+// 자료에서 찾아 붙은 대책은 사진과 맞지 않는 것이 섞여 나온다. 대책 칸은 비워 두고 현장을 본 사람이 적는다
+export const toHazard = (candidate: HazardPhotoGenerationCandidate) => ({
   hazard: [candidate.label, candidate.detail].filter(Boolean).join(" · "),
-  measure: candidate.harness?.confirmedControls.map((control) => control.text.trim()).filter(Boolean).join("\n") ?? "",
+  measure: "",
 });
 
 const FACE_NOTE: Record<PreparedPhoto["faceStatus"], string> = {
@@ -63,7 +64,12 @@ export function CheckPhotoHazardSearch({ photo, question, picked, onPick, onDrop
     <div>
       <p ref={notice} tabIndex={-1} className={styles.sub}>{photoPrivacyNotice}</p>
       {member === false ? (
-        <p className={styles.sub}><Link prefetch={false} href={`/login?next=${window.location.pathname}`}>로그인</Link>하면 쓸 수 있어요. 답과 사진은 이 브라우저에 남아 있으니, 돌아와서 「지난 결과 보기」를 누르세요.</p>
+        <>
+          <p className={styles.sub}>로그인하면 쓸 수 있어요. 답과 사진은 이 브라우저에 남아 있으니, 돌아와서 「지난 결과 보기」를 누르세요.</p>
+          <div className={styles.actions}>
+            <Link prefetch={false} className={styles.secondary} href={`/login?next=${window.location.pathname}`}>로그인하기</Link>
+          </div>
+        </>
       ) : (
         <>
         {found.length === 0 ? <PhotoThumbnails photos={ready} /> : null}
@@ -77,13 +83,13 @@ export function CheckPhotoHazardSearch({ photo, question, picked, onPick, onDrop
         </>
       )}
       <p role="status" className={styles.sub}>{blocked || analysis.status || (member && ready.length === 0 ? "얼굴을 찾아 흐리고 있어요." : "")}</p>
-      {found.length > 0 ? <p className={styles.sub}>AI가 찾은 후보라 틀리거나 빠진 것이 있을 수 있어요. 현장에서 맞는지 본 것만 넣으세요.</p> : null}
+      {found.length > 0 ? <p className={styles.sub}>AI가 찾은 후보라 틀리거나 빠진 것이 있을 수 있어요. 현장에서 맞는지 본 것만 넣고, 대책은 초안에 직접 적으세요.</p> : null}
       <div className={flow.flow}>
-        <RiskPhotoCard photo={analysis} actions={null} controls={(candidate) => {
+        <RiskPhotoCard photo={analysis} actions={null} plain controls={(candidate) => {
           const hazard = toHazard(candidate);
           const added = picked.some((item) => item.hazard === hazard.hazard);
           return (
-            <button type="button" aria-pressed={added} disabled={!added && !canAcceptHazardPhotoCandidate(candidate)}
+            <button type="button" aria-pressed={added}
               onClick={() => (added ? onDrop(hazard.hazard) : onPick(hazard))}>{added ? "초안에서 빼기" : "평가표 초안에 넣기"}</button>
           );
         }} />

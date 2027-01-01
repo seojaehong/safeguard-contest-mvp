@@ -158,10 +158,12 @@ export function PhotoThumbnails({ photos }: { photos: PreparedPhoto[] }) {
   </>;
 }
 
-export function RiskPhotoCard({ photo: { analysis, photos }, actions, mark, controls }: {
+export function RiskPhotoCard({ photo: { analysis, photos }, actions, mark, plain, controls }: {
   photo: PhotoState;
   actions: React.ReactNode;
   mark?: (key: string) => string;
+  /** 찾은 위험만 보이고 자료에서 찾은 근거는 보이지 않는다 */
+  plain?: boolean;
   controls: (candidate: HazardPhotoGenerationCandidate, key: string) => React.ReactNode;
 }) {
   const [open, setOpen] = useState(true);
@@ -176,15 +178,15 @@ export function RiskPhotoCard({ photo: { analysis, photos }, actions, mark, cont
       {analysis.candidates.map(candidate => {
         const key = photoKey(candidate);
         return <article key={key} className={f.proposalRow}>
-          <small>{mark && <>{mark(key)} · </>}<span>{photoEvidenceLabel(candidate)}</span></small>
+          {plain ? null : <small>{mark && <>{mark(key)} · </>}<span>{photoEvidenceLabel(candidate)}</span></small>}
           <p>{candidate.label}</p>
-          <details open={!mark}>
+          {plain ? <p>{candidate.detail}</p> : <details open={!mark}>
             <summary>근거 보기</summary>
             <p>{candidate.detail}</p>
             {candidate.harness?.evidence.map(item => (
               <p key={item.sourceId}>{item.title}{item.excerpt && ` · ${item.excerpt}`}</p>
             ))}
-          </details>
+          </details>}
           <div className={f.markButtons}>{controls(candidate, key)}</div>
         </article>;
       })}
