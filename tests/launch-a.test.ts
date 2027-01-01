@@ -65,7 +65,10 @@ it("공개 문구는 로그인 조건과 시행일을 명시하고 이월을 약
     expect(text).toContain("내 엑셀 점검·저장·내려받기는 로그인 후");
     expect(text.replace("서재홍 노무사가 2012년부터", "")).not.toContain("노무사");
     expect(text).not.toMatch(/빠진|다음\s*회차|적중률|확률/);
-    for (const sentence of text.replace(/<\/?span[^>]*>/g, "").match(/과태료[^.<]*/g) ?? []) expect(sentence).toMatch(/50명 이상.*2027년 1월 1일.*50명 미만.*2028년 1월 1일/);
+    // 첫 화면의 시행일 표는 두 날짜를 모두 보여야 하고, 표 밖의 과태료 문장은 문장마다 두 날짜를 말해야 한다.
+    const dates = text.match(/<section[^>]*aria-label="위험성평가 과태료 시행일">[\s\S]*?<\/section>/)?.[0] ?? "";
+    if (dates) expect(dates).toMatch(/50명 이상.*2027년 1월 1일.*50명 미만.*2028년 1월 1일/);
+    for (const sentence of text.replace(dates, "").replace(/<\/?span[^>]*>/g, "").match(/과태료[^.<]*/g) ?? []) expect(sentence).toMatch(/50명 이상.*2027년 1월 1일.*50명 미만.*2028년 1월 1일/);
   }
 });
 

@@ -285,13 +285,13 @@ describe("module shell design regression", () => {
 
     for (const metrics of results) {
       expect(metrics.hasShell, metrics.route).toBe(true);
-      expect(metrics.shellBackground, metrics.route).toBe("rgb(238, 240, 242)");
-      expect(metrics.shellColor, metrics.route).toBe("rgb(27, 28, 30)");
-      expect(metrics.h1Color, metrics.route).toBe("rgb(27, 28, 30)");
+      expect(metrics.shellBackground, metrics.route).toBe("rgb(241, 248, 250)");
+      expect(metrics.shellColor, metrics.route).toBe("rgb(11, 42, 54)");
+      expect(metrics.h1Color, metrics.route).toBe("rgb(11, 42, 54)");
       expect(metrics.railBackground, metrics.route).not.toBe("rgb(1, 1, 2)");
       if (metrics.route === "/documents") {
         expect(metrics.cockpitBackground, metrics.route).toBe("rgb(255, 255, 255)");
-        expect(metrics.documentIndexButtonBackground, metrics.route).toBe("rgb(238, 240, 242)");
+        expect(metrics.documentIndexButtonBackground, metrics.route).toBe("rgb(241, 248, 250)");
       }
       expect(metrics.heroTop, metrics.route).toBeLessThanOrEqual(70);
       expect(metrics.h1FontSize, metrics.route).toBeGreaterThanOrEqual(24);
@@ -313,7 +313,7 @@ describe("module shell design regression", () => {
 
     for (const [workspace, module] of [[workspaceDay, moduleDay], [workspaceNight, moduleNight]] as const) {
       const expectedAccent = workspaceAccent[workspace.theme];
-      const expectedRgb = workspace.theme === "day" ? "rgb(29, 90, 166)" : "rgb(138, 180, 248)";
+      const expectedRgb = workspace.theme === "day" ? "rgb(0, 106, 142)" : "rgb(138, 180, 248)";
       expect(workspace.accent, `workspace ${workspace.theme}`).toBe(expectedAccent);
       expect(module.accent, `module ${module.theme}`).toBe(expectedAccent);
       expect(module.principalBackground, `command ${module.theme}`).toBe(expectedRgb);
@@ -346,13 +346,13 @@ describe("module shell design regression", () => {
       expect(metrics.navHeight, metrics.route).toBeLessThanOrEqual(90);
       expect(metrics.heroTop, metrics.route).toBeLessThanOrEqual(260);
       expect(metrics.h1Top, metrics.route).toBeLessThanOrEqual(330);
-      expect(metrics.h1Color, metrics.route).toBe("rgb(27, 28, 30)");
+      expect(metrics.h1Color, metrics.route).toBe("rgb(11, 42, 54)");
       expect(metrics.h1FontSize, metrics.route).toBeGreaterThanOrEqual(22);
       expect(metrics.h1FontSize, metrics.route).toBeLessThanOrEqual(32);
       expect(metrics.contentTop, metrics.route).toBeLessThanOrEqual(workspace.mainStartTop + 80);
       if (metrics.route === "/documents") {
         expect(metrics.cockpitBackground, metrics.route).toBe("rgb(255, 255, 255)");
-        expect(metrics.documentIndexButtonBackground, metrics.route).toBe("rgb(238, 240, 242)");
+        expect(metrics.documentIndexButtonBackground, metrics.route).toBe("rgb(241, 248, 250)");
       }
       expect(metrics.horizontalOverflow, metrics.route).toBe(false);
     }
