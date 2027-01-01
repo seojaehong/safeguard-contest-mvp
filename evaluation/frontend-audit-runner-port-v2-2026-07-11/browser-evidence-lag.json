@@ -1156,5 +1156,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "점검 사진에서 찾은 위험의 대책 칸을 비우고 로그인 안내를 단추로 바꿈(390px 로컬 확인)",
     "recordedAt": "2027-01-01"
+  },
+  {
+    "sourceIdentity": "554de0e5ce40f69748e3a2aa9991bdc56cbde2858e2c5c8a7ee233c281dbbfa6",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "6+1 홍보 소개 화면 /factory 추가(320·390·1280px 로컬 확인)",
+    "recordedAt": "2027-01-01"
   }
 ]

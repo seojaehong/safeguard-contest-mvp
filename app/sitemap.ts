@@ -10,6 +10,7 @@ const PUBLIC_PATHS = [
   "/",
   "/tools/risk-ledger",
   "/tools/factory-check",
+  "/factory",
   "/tools/cold-check",
   "/about",
   "/privacy",

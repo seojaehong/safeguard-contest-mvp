@@ -1,0 +1,347 @@
+.page {
+  display: grid;
+  gap: 88px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.page :where(h1, h2, h3, p, dl, dd, ul, figure) {
+  margin: 0;
+  padding: 0;
+}
+
+.page ul {
+  list-style: none;
+}
+
+.page img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.page :is(h1, h2, h3, dt) {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.page :is(h1, h2) {
+  text-wrap: balance;
+}
+
+.page h2 {
+  font-size: 30px;
+  line-height: 1.35;
+}
+
+.page h3 {
+  font-size: 18px;
+  line-height: 1.45;
+}
+
+.page figcaption {
+  margin-top: 10px;
+  color: var(--ink-3);
+  font-size: 14px;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 48px;
+  padding-top: 32px;
+}
+
+.hero img,
+.papers span {
+  border: 1px solid var(--rule-soft);
+  background: var(--paper);
+}
+
+.who {
+  color: var(--sign-blue);
+  font-weight: 700;
+}
+
+.hero h1 {
+  margin-block: 10px 16px;
+  font-size: 44px;
+  line-height: 1.25;
+}
+
+.hero h1 span {
+  display: block;
+}
+
+.lead {
+  font-size: 19px;
+}
+
+.start {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 240px;
+  min-height: 56px;
+  margin-top: 28px;
+  padding-inline: 28px;
+  border-radius: var(--radius-md);
+  background: var(--sign-blue);
+  color: var(--paper);
+  font-size: 18px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.start:hover {
+  background: var(--sign-blue-hover);
+}
+
+.start:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.page .free {
+  margin-top: 12px;
+  font-size: 15px;
+}
+
+.dates {
+  display: grid;
+  gap: 16px;
+  padding: 28px 32px;
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.dates dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 64px;
+}
+
+.page .dates dt {
+  color: var(--paper);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.dates dd {
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.dates p {
+  font-size: 15px;
+}
+
+.dates a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.page .sub {
+  max-width: 640px;
+  margin-top: 10px;
+}
+
+.risks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 32px 20px;
+  margin-top: 32px;
+}
+
+.crop {
+  display: block;
+  overflow: hidden;
+  margin-bottom: 14px;
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  aspect-ratio: 4 / 3;
+}
+
+/* 나란히 그린 그림에서 괜찮은 모습(왼쪽)만 보인다 */
+.page .crop img {
+  width: 200%;
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+  object-position: left center;
+}
+
+.risks p,
+.papers p {
+  margin-top: 4px;
+  font-size: 16px;
+}
+
+.only {
+  display: grid;
+  align-content: center;
+  padding: 20px;
+  border-radius: var(--radius-md);
+  background: var(--paper);
+}
+
+.only .start {
+  min-width: 0;
+  margin-top: 16px;
+  padding-inline: 12px;
+  font-size: 16px;
+}
+
+.how {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 48px;
+}
+
+.question {
+  overflow: hidden;
+  padding: 24px;
+  border-radius: var(--radius-md);
+  background: var(--paper);
+}
+
+.question > p {
+  margin-bottom: 16px;
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.question > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 12px;
+  font-size: 15px;
+}
+
+.question strong {
+  display: block;
+  color: var(--ink);
+}
+
+.papers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 32px;
+}
+
+.papers span {
+  display: block;
+  overflow: hidden;
+  margin-bottom: 16px;
+  aspect-ratio: 4 / 3;
+}
+
+.faq dl {
+  max-width: 760px;
+  margin-top: 20px;
+}
+
+.faq dt {
+  margin-top: 24px;
+  font-size: 18px;
+}
+
+.page .faq dd {
+  margin-top: 4px;
+}
+
+.last {
+  padding: 56px 24px;
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  text-align: center;
+}
+
+@media (max-width: 960px) {
+  .page {
+    gap: 64px;
+  }
+
+  .hero,
+  .how {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .risks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .papers {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  .papers span {
+    aspect-ratio: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .page {
+    font-size: 16px;
+  }
+
+  .page h2 {
+    font-size: 24px;
+  }
+
+  .hero {
+    padding-top: 0;
+  }
+
+  .hero h1 {
+    font-size: 32px;
+  }
+
+  .lead {
+    font-size: 17px;
+  }
+
+  .start {
+    width: 100%;
+  }
+
+  .dates {
+    padding: 24px 20px;
+  }
+
+  .dates dd {
+    font-size: 22px;
+  }
+
+  .risks {
+    gap: 28px 14px;
+  }
+
+  .risks h3 {
+    font-size: 16px;
+  }
+
+  .risks p {
+    font-size: 15px;
+  }
+
+  .question {
+    padding: 20px 16px;
+  }
+
+  .last {
+    padding: 40px 20px;
+  }
+}

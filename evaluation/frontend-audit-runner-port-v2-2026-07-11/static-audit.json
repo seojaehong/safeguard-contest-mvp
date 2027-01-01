@@ -1,12 +1,12 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2027-01-01T10:10:18.239Z",
-  "sourceSha": "bc42251354fce4c64f2fd2e5b64f052f8cfb9ced",
-  "sourceIdentity": "25a55f819a8f33f3e09e6ec23f641142bae58a455723ac99d374ed69ce2d6b12",
+  "generatedAt": "2027-01-01T10:14:22.632Z",
+  "sourceSha": "348707cbbdd4c227b3d0c2c2e72588788503e1ce",
+  "sourceIdentity": "554de0e5ce40f69748e3a2aa9991bdc56cbde2858e2c5c8a7ee233c281dbbfa6",
   "status": "pass",
   "counts": {
-    "pageFiles": 45,
-    "componentFiles": 66,
+    "pageFiles": 46,
+    "componentFiles": 67,
     "cssLines": 26070,
     "importantDeclarations": 0
   },
@@ -84,6 +84,7 @@
     "standaloneRoutes": [
       "/about",
       "/account",
+      "/factory",
       "/participate",
       "/privacy",
       "/terms",
