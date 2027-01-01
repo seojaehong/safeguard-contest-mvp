@@ -22365,6 +22365,7 @@ body:has(.safeclaw-landing) :is(
 }
 
 .safeclaw-module-menu-button {
+  background: var(--paper);
   display: none;
 }
 
