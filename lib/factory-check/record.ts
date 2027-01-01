@@ -7,7 +7,7 @@ import type { Answer, CheckArea, FactoryCheckState } from "./result";
 
 export type RecordText = { title: string; fileName: string; source: string; lawNote: string };
 export type RecordRow = { no: number; area: string; question: string; answer: string; laws: string };
-export type RecordPlan = RecordRow & { today: string; fix: string; proof: string };
+export type RecordPlan = RecordRow & { /** 문항 이름. 사진을 찾을 때 쓴다 */ id: string; today: string; fix: string; proof: string };
 export type CheckRecord = RecordText & {
   answeredOn: string;
   rows: RecordRow[];
@@ -67,8 +67,8 @@ export function buildRecord(state: FactoryCheckState, areas: readonly CheckArea[
       .filter(({ answer }) => answer === wanted)
       .map(({ item, row }) =>
         wanted === "no"
-          ? { ...row, today: item.today, fix: item.fix, proof: item.proof }
-          : { ...row, today: `먼저 현장에서 확인하세요. ${item.how}`, fix: "", proof: "" },
+          ? { ...row, id: item.id, today: item.today, fix: item.fix, proof: item.proof }
+          : { ...row, id: item.id, today: `먼저 현장에서 확인하세요. ${item.how}`, fix: "", proof: "" },
       );
   const rows = entries.map(({ row }) => row);
   return {

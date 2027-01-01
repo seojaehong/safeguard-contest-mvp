@@ -1,5 +1,6 @@
-import type { Worksheet } from "exceljs";
+import type { Workbook, Worksheet } from "exceljs";
 
+import { PHOTO_SIDES, photoKey, type PhotoMap, type StoredPhoto } from "./photos";
 import { LAW_NAME, NO_PLAN, type CheckRecord, type RecordPlan } from "./record";
 import { BOX, FONT, lines, MARGINS, noteHeight, put, WARN } from "./xlsx-cells";
 
@@ -38,8 +39,31 @@ function table(sheet: Worksheet, start: number, columns: readonly (readonly [str
   return start + 1 + rows.length;
 }
 
+/** 엑셀은 글자 하나를 7픽셀로 보고 칸마다 5픽셀을 더한다 */
+const columnPixels = (width: number) => width * 7 + 5;
+const EMU = 9525;
+const PHOTO_MARGIN = 4;
+
+/** 사진을 두 칸을 합친 자리 가운데에 비율대로 넣는다. column 은 0부터 센다 */
+function placePhoto(book: Workbook, sheet: Worksheet, photo: StoredPhoto, column: number, row: number) {
+  const first = columnPixels(PLAN_WIDTHS[column]);
+  const box = { width: first + columnPixels(PLAN_WIDTHS[column + 1]), height: (PHOTO_HEIGHT * 4) / 3 };
+  const scale = Math.min((box.width - PHOTO_MARGIN * 2) / photo.width, (box.height - PHOTO_MARGIN * 2) / photo.height);
+  const size = { width: Math.round(photo.width * scale), height: Math.round(photo.height * scale) };
+  const left = (box.width - size.width) / 2;
+  const inSecond = left >= first;
+  const anchor = {
+    nativeCol: inSecond ? column + 1 : column,
+    nativeColOff: Math.round((inSecond ? left - first : left) * EMU),
+    nativeRow: row - 1,
+    nativeRowOff: Math.round(((box.height - size.height) / 2) * EMU),
+  };
+  const id = book.addImage({ buffer: photo.bytes, extension: "jpeg" });
+  sheet.addImage(id, { tl: anchor as never, ext: size, editAs: "oneCell" });
+}
+
 /** 한 건을 표 한 묶음으로 적고 다음 행과 묶음 높이를 돌려준다 */
-function planCard(sheet: Worksheet, start: number, plan: RecordPlan) {
+function planCard(book: Workbook, sheet: Worksheet, start: number, plan: RecordPlan, photos: PhotoMap) {
   let row = start;
   let total = 0;
   const finish = (height: number) => {
@@ -86,12 +110,16 @@ function planCard(sheet: Worksheet, start: number, plan: RecordPlan) {
   finish(PLAN_ROW);
   merge(1, 2);
   merge(3, 4);
+  PHOTO_SIDES.forEach((side, index) => {
+    const photo = photos[photoKey(plan.id, side)];
+    if (photo) placePhoto(book, sheet, photo, index * 2, row);
+  });
   finish(PHOTO_HEIGHT);
   half("끝낸 날", "확인자");
   return { next: row, height: total };
 }
 
-export async function buildRecordWorkbook(record: CheckRecord) {
+export async function buildRecordWorkbook(record: CheckRecord, photos: PhotoMap = {}) {
   const ExcelJS = (await import("exceljs")).default;
   const book = new ExcelJS.Workbook();
   book.creator = "SafeClaw";
@@ -156,13 +184,13 @@ export async function buildRecordWorkbook(record: CheckRecord) {
     note(plan, 2, NO_PLAN, planWidth, 4);
     return book;
   }
-  note(plan, 2, "사진은 빈칸을 누르고 「삽입」의 「그림」으로 넣은 뒤 칸에 맞게 줄이세요.", planWidth, 4);
+  note(plan, 2, "비어 있는 사진 칸은 누르고 「삽입」의 「그림」으로 넣은 뒤 칸에 맞게 줄이세요.", planWidth, 4);
   let end = 3;
   let used = 32 + (plan.getRow(2).height ?? 0);
   const notes = [record.lawNote, LAW_NAME];
   const notesHeight = notes.reduce((sum, text) => sum + noteHeight(text, planWidth), 0);
   for (const entry of record.plans) {
-    const card = planCard(plan, end, entry);
+    const card = planCard(book, plan, end, entry, photos);
     const after = card.next;
     // 마지막 안내문만 다음 쪽으로 넘어가지 않게 마지막 묶음에 붙여 센다
     const height = card.height + (entry === record.plans.at(-1) ? GAP + notesHeight : 0);

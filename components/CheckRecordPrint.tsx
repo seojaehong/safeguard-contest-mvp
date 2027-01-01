@@ -1,9 +1,11 @@
+import { PHOTO_LABEL, PHOTO_SIDES, photoKey } from "@/lib/factory-check/photos";
 import { LAW_NAME, NO_PLAN, type CheckRecord } from "@/lib/factory-check/record";
 
 import styles from "./CheckRecordPrint.module.css";
+import type { ShownPhoto } from "./useCheckPhotos";
 
 /** 화면에는 보이지 않고 인쇄할 때만 나오는 A4 기록. 엑셀과 같은 내용을 쓴다 */
-export function CheckRecordPrint({ record }: { record: CheckRecord }) {
+export function CheckRecordPrint({ record, photos = {} }: { record: CheckRecord; photos?: Readonly<Record<string, ShownPhoto | undefined>> }) {
   return (
     <div className={styles.record}>
       <div className={styles.head}>
@@ -44,7 +46,17 @@ export function CheckRecordPrint({ record }: { record: CheckRecord }) {
             {plan.laws ? <tr><th>관련 조문</th><td colSpan={3}>{plan.laws}</td></tr> : null}
             <tr><th>담당자</th><td /><th>끝낼 날</th><td /></tr>
             <tr><th colSpan={2}>고치기 전 사진</th><th colSpan={2}>고친 뒤 사진</th></tr>
-            <tr className={styles.photos}><td colSpan={2} /><td colSpan={2} /></tr>
+            <tr className={styles.photos}>
+              {PHOTO_SIDES.map((side) => {
+                const photo = photos[photoKey(plan.id, side)];
+                return (
+                  <td key={side} colSpan={2}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- 이 브라우저 안의 사진이라 주소가 없다 */}
+                    {photo ? <img src={photo.url} alt={`${PHOTO_LABEL[side]} 사진`} /> : null}
+                  </td>
+                );
+              })}
+            </tr>
             <tr><th>끝낸 날</th><td /><th>확인자</th><td /></tr>
           </tbody>
         </table>
