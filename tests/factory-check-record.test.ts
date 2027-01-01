@@ -62,17 +62,17 @@ it("엑셀을 다시 열어도 점검표와 개선 계획이 그대로다", asyn
     record.plans.flatMap((row) => [
       [`${row.no}번`, row.area, "", row.answer],
       ["점검 내용", row.question, "", ""],
-      ["오늘 할 일", row.today, "", ""],
-      ["개선 대책", row.fix, "", ""],
-      ["남길 기록", row.proof, "", ""],
+      ["즉시 조치사항", row.today, "", ""],
+      ["개선대책", row.fix, "", ""],
+      ["증빙자료", row.proof, "", ""],
       ["관련 조문", row.laws, "", ""],
-      ["담당자", "", "끝낼 날", ""],
-      ["고치기 전 사진", "", "고친 뒤 사진", ""],
-      ["끝낸 날", "", "확인자", ""],
+      ["담당자", "", "개선 예정일", ""],
+      ["개선 전 사진", "", "개선 후 사진", ""],
+      ["개선 완료일", "", "확인자", ""],
     ]),
   );
   const all = checklist.flat().join("\n");
-  for (const label of ["사업장", "점검한 사람", "참여 근로자", "담당", "검토", "승인", "2027-01-04", text.source]) expect(all).toContain(label);
+  for (const label of ["사업장", "점검자", "참여 근로자", "담당", "검토", "승인", "2027-01-04", text.source]) expect(all).toContain(label);
   // 폭만 맞춘다. 세로까지 한 장에 맞추면 글씨가 너무 작아지고 쪽 나눔도 무시된다
   expect(book.worksheets.map(({ pageSetup }) => [pageSetup.paperSize, pageSetup.orientation, pageSetup.fitToWidth, pageSetup.fitToHeight])).toEqual([[9, "portrait", 1, 0], [9, "portrait", 1, 0]]);
   expect(recordFileName(record)).toBe("제조업6+1_자체점검기록_2027-01-04.xlsx");
@@ -90,7 +90,7 @@ it("인쇄물도 같은 기록을 쓴다", () => {
   const plain = html.replace(/<[^>]+>/gu, "\n").replaceAll("&quot;", '"').replaceAll("&amp;", "&");
   for (const row of record.rows) expect(plain).toContain(row.question);
   for (const plan of record.plans) expect(plain).toContain(plan.today);
-  for (const label of ["고치기 전 사진", "고친 뒤 사진"]) expect(plain.split(label)).toHaveLength(record.plans.length + 1);
+  for (const label of ["개선 전 사진", "개선 후 사진"]) expect(plain.split(label)).toHaveLength(record.plans.length + 1);
   for (const [label, count] of record.counts) expect(plain).toContain(`${label} ${count}`);
   expect(plain).toContain(text.source);
 });
@@ -148,7 +148,7 @@ it.each(everything)("$name: 개선 계획 한 건이 두 쪽으로 갈라지지 
       expect(inside, `${row}행`).toBe(false);
       height = 0;
     }
-    if (label === "끝낸 날") inside = false;
+    if (label === "개선 완료일") inside = false;
   }
 });
 

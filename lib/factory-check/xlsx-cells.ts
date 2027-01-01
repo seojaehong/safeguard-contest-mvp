@@ -2,11 +2,11 @@ import type { Cell } from "exceljs";
 
 // 점검 기록과 위험성평가표 초안이 함께 쓰는 칸 모양
 
-const INK = { argb: "FF1B1C1E" };
+const INK = { argb: "FF0B2A36" };
 export const FONT = { name: "맑은 고딕", size: 10, color: INK };
-export const HEAD = { type: "pattern" as const, pattern: "solid" as const, fgColor: { argb: "FFE2E6EA" } };
+export const HEAD = { type: "pattern" as const, pattern: "solid" as const, fgColor: { argb: "FFE4F4F8" } };
 export const WARN = { type: "pattern" as const, pattern: "solid" as const, fgColor: { argb: "FFFDF6D2" } };
-export const LINE = { style: "thin" as const, color: { argb: "FFB9C0C7" } };
+export const LINE = { style: "thin" as const, color: { argb: "FFAFC3CB" } };
 export const BOX = { top: LINE, left: LINE, bottom: LINE, right: LINE };
 export const MARGINS = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
 

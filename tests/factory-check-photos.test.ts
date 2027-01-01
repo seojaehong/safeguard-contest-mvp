@@ -31,9 +31,9 @@ async function placed(photos: PhotoMap) {
 it("사진은 그 문항의 고치기 전·고친 뒤 칸에 비율대로 들어간다", async () => {
   const images = await placed({ [photoKey("C1", "before")]: photo(1280, 960, 1), [photoKey("C1", "after")]: photo(960, 1280, 2), [photoKey("C2", "after")]: photo(1280, 200, 3) });
   expect(images.map(({ mark, plan, head }) => [mark, plan, head])).toEqual([
-    [1, "1번", "고치기 전 사진"],
-    [2, "1번", "고친 뒤 사진"],
-    [3, "2번", "고친 뒤 사진"],
+    [1, "1번", "개선 전 사진"],
+    [2, "1번", "개선 후 사진"],
+    [3, "2번", "개선 후 사진"],
   ]);
   for (const [index, ratio] of [1280 / 960, 960 / 1280, 1280 / 200].entries()) {
     const { size, rowHeight } = images[index];

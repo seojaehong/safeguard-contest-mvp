@@ -76,8 +76,8 @@ it.each(["yes", "no", "unsure"] as const)("초안을 올리면 %s 답이 평가�
     "유해·위험요인": "field:hazard",
     "현재 안전조치": "field:currentControls",
     "위험성": "scale:riskLevel",
-    "허용 여부": "acceptable",
-    "감소대책": "field:controlMeasure",
+    "허용 가능 여부": "acceptable",
+    "개선대책": "field:controlMeasure",
     "개선 후 위험성": "scale:residualRiskLevel",
     "담당자": "field:owner",
     "개선 예정일": "field:due",
@@ -89,7 +89,7 @@ it.each(["yes", "no", "unsure"] as const)("초안을 올리면 %s 답이 평가�
 
 it("위험성과 허용 여부는 비워 두고 사람이 고르게 한다", async () => {
   const { sheet, rows } = await upload("no", FACTORY_CHECK_AREAS);
-  const head = 6;
+  const head = 7;
   expect(sheet.getCell(head, 1).value).toBe("번호");
   for (let row = head + 1; row <= head + rows.length; row += 1) {
     expect([7, 8, 10].map((column) => sheet.getCell(row, column).value), `${row}행`).toEqual(["", "", ""]);

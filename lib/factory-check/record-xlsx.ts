@@ -7,7 +7,7 @@ import { BOX, FONT, lines, MARGINS, noteHeight, put, WARN } from "./xlsx-cells";
 // 브라우저 안에서만 만든다. 서버로 아무것도 보내지 않는다.
 
 const CHECK_COLUMNS = [["번호", 6], ["위험", 25], ["점검 내용", 60], ["점검 결과", 14], ["메모", 14], ["", 14]] as const;
-/** 개선 계획은 한 건이 한 묶음이고, 왼쪽 두 칸 아래가 고치기 전 사진, 오른쪽 두 칸 아래가 고친 뒤 사진이다 */
+/** 개선 계획은 한 건이 한 묶음이고, 왼쪽 두 칸 아래가 개선 전 사진, 오른쪽 두 칸 아래가 개선 후 사진이다 */
 const PLAN_WIDTHS = [11, 32, 11, 32];
 const PHOTO_HEIGHT = 132;
 const PLAN_ROW = 20;
@@ -88,7 +88,7 @@ function planCard(book: Workbook, sheet: Worksheet, start: number, plan: RecordP
       put(sheet.getCell(row, index * 2 + 1), label, true);
       const cell = sheet.getCell(row, index * 2 + 2);
       put(cell, "");
-      if (label === "끝낼 날" || label === "끝낸 날") cell.numFmt = "yyyy-mm-dd";
+      if (label === "개선 예정일" || label === "개선 완료일") cell.numFmt = "yyyy-mm-dd";
     });
     finish(PLAN_ROW);
   };
@@ -100,15 +100,15 @@ function planCard(book: Workbook, sheet: Worksheet, start: number, plan: RecordP
   sheet.getCell(row, 4).fill = WARN;
   finish(PLAN_ROW);
   wide("점검 내용", plan.question);
-  wide("오늘 할 일", plan.today);
-  wide("개선 대책", plan.fix);
-  wide("남길 기록", plan.proof);
+  wide("즉시 조치사항", plan.today);
+  wide("개선대책", plan.fix);
+  wide("증빙자료", plan.proof);
   wide("관련 조문", plan.laws);
-  half("담당자", "끝낼 날");
+  half("담당자", "개선 예정일");
   merge(1, 2);
-  put(sheet.getCell(row, 1), "고치기 전 사진", true);
+  put(sheet.getCell(row, 1), "개선 전 사진", true);
   merge(3, 4);
-  put(sheet.getCell(row, 3), "고친 뒤 사진", true);
+  put(sheet.getCell(row, 3), "개선 후 사진", true);
   finish(PLAN_ROW);
   merge(1, 2);
   merge(3, 4);
@@ -117,7 +117,7 @@ function planCard(book: Workbook, sheet: Worksheet, start: number, plan: RecordP
     if (photo) placePhoto(book, sheet, photo, index * 2, row);
   });
   finish(PHOTO_HEIGHT);
-  half("끝낸 날", "확인자");
+  half("개선 완료일", "확인자");
   return { next: row, height: total };
 }
 
@@ -159,8 +159,8 @@ export async function buildRecordWorkbook(record: CheckRecord, photos: PhotoMap 
     for (const column of [2, 6]) sheet.getCell(row, column).border = BOX;
     sheet.getRow(row).height = 32;
   };
-  pair(3, ["사업장", ""], ["점검한 사람", ""]);
-  pair(4, ["마지막으로 답한 날", record.answeredOn], ["참여 근로자", ""]);
+  pair(3, ["사업장", ""], ["점검자", ""]);
+  pair(4, ["점검일", record.answeredOn], ["참여 근로자", ""]);
   note(sheet, 5, `문항 ${record.rows.length}개: ${record.counts.map(([label, count]) => `${label} ${count}`).join(", ")}`, width, 6);
   sheet.getCell(5, 1).font = { ...FONT, bold: true };
   sheet.getRow(6).height = 6;

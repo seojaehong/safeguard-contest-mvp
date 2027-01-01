@@ -396,7 +396,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
         <p className={styles.sub}>
           {record.plans.length > 0
             ? "점검 기록과 개선 계획이 한 파일에 담겨요. 사업장 이름과 담당자를 적으세요."
-            : "점검 기록을 파일로 받아 사업장 이름과 점검한 사람을 적으세요."}
+            : "점검 기록을 파일로 받아 사업장 이름과 점검자를 적으세요."}
         </p>
       ) : null}
       <div className={styles.ledger}>

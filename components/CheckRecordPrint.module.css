@@ -51,7 +51,7 @@
   }
 
   .record th {
-    background: var(--desk-2);
+    background: #e4f4f8;
     font-weight: 700;
     text-align: center;
     print-color-adjust: exact;

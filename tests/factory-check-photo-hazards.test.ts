@@ -18,9 +18,9 @@ it("고른 위험은 초안의 한 줄이 되고, 사진으로 정할 수 없는
   };
   const row = head + 2;
   expect(at("유해·위험요인", row).value).toBe(press.hazard);
-  expect(at("감소대책", row).value).toBe(press.measure);
+  expect(at("개선대책", row).value).toBe(press.measure);
   expect(at("비고", row).value).toBe("사진에서 찾음, 현장 확인");
-  for (const label of ["작업", "현재 안전조치", "위험성", "허용 여부"]) {
+  for (const label of ["작업", "현재 안전조치", "위험성", "허용 가능 여부"]) {
     expect(at(label, row).value || null, label).toBeNull();
     expect(at(label, row).fill, label).toMatchObject({ type: "pattern" });
   }
