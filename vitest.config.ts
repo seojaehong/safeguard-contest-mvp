@@ -71,6 +71,7 @@ const localOnly = [
   "tests/first-time-upload-save-error.test.ts",
   "tests/report-link-short.test.ts",
   "tests/two-tables-ask.test.ts",
+  "tests/risk-v0-law-terms.test.ts",
 ];
 
 export default defineConfig({
