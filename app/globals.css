@@ -75,6 +75,7 @@
   --focus-ring: 2px solid var(--sign-blue);
 
   /* 야간 테마(사용자가 고를 때만) — 잠정. 어두운 바탕에서 4.5:1을 넘는 밝은 판. */
+  --night-surface: #1b4454;     /* 야간에서 가장 밝은 면 */
   --night-sign-blue: #9adbe8;
   --night-sign-blue-hover: #c5ecf3;
   --night-sign-green: #5fd08a;
@@ -22236,7 +22237,7 @@ body:has(.safeclaw-landing) :is(
   --workspace-canvas: var(--ink);
   --workspace-surface-1: #123644;
   --workspace-surface-2: #18404f;
-  --workspace-surface-3: #1e4a5a;
+  --workspace-surface-3: var(--night-surface);
   --workspace-ink: #ffffff;
   --workspace-muted: #c4d5dc;
   --workspace-subtle: #a9c0c9;

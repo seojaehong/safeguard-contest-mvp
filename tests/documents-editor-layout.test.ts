@@ -3008,11 +3008,11 @@ describe("documents editor layout", () => {
       title: expect.closeTo(-0.533334, 5),
       section: expect.closeTo(-0.186667, 5)
     });
-    expect(metrics.sectionTitleBackground).toBe("rgb(238, 240, 242)");
-    expect(metrics.sectionTitleColor).toBe("rgb(27, 28, 30)");
+    expect(metrics.sectionTitleBackground).toBe("rgb(241, 248, 250)");
+    expect(metrics.sectionTitleColor).toBe("rgb(11, 42, 54)");
     expect(metrics.sectionTitleBorderRadius).toBeGreaterThanOrEqual(2);
-    expect(metrics.firstHeaderBackground).toBe("rgb(238, 240, 242)");
-    expect(metrics.firstHeaderColor).toBe("rgb(27, 28, 30)");
+    expect(metrics.firstHeaderBackground).toBe("rgb(241, 248, 250)");
+    expect(metrics.firstHeaderColor).toBe("rgb(11, 42, 54)");
     expect(metrics.firstHeaderBorderColor).toBe("rgb(207, 223, 228)");
   }, 90_000);
 

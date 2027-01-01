@@ -1322,7 +1322,7 @@ describe("Reports Wave 1 browser design contract", () => {
           return { color: style.outlineColor, width: style.outlineWidth };
         });
         expect(photoApprovalFocus).toEqual({
-          color: scenario.theme === "day" ? "rgb(29, 90, 166)" : "rgb(138, 180, 248)",
+          color: scenario.theme === "day" ? "rgb(0, 106, 142)" : "rgb(154, 219, 232)",
           width: "2px"
         });
         expect(await photoApproval.isChecked()).toBe(false);
@@ -1652,8 +1652,8 @@ describe("Reports Wave 1 browser design contract", () => {
       expect(metrics.heroCtaClipped).toBe(false);
       expect(metrics.heroMetaCtaOverlap).toBe(false);
     }
-    expect(focusOutline).toBe(theme === "day" ? "rgb(29, 90, 166)" : "rgb(138, 180, 248)");
-    expect(metrics.accentText).toBe(theme === "day" ? "rgb(29, 90, 166)" : "rgb(138, 180, 248)");
+    expect(focusOutline).toBe(theme === "day" ? "rgb(0, 106, 142)" : "rgb(154, 219, 232)");
+    expect(metrics.accentText).toBe(theme === "day" ? "rgb(0, 106, 142)" : "rgb(154, 219, 232)");
     expect(metrics.tuples).toEqual({
       factLabel: ["12px", "600", "18px", "normal"],
       factValue: ["15px", "500", "24px", "normal"],

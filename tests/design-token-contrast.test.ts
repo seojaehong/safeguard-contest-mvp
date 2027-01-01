@@ -67,11 +67,11 @@ const documentedPairs: Array<[foreground: string, background: string]> = [
   ["--sign-red", "--sign-red-soft"],
   ["--sign-green", "--paper"],
   ["--sign-green", "--sign-green-soft"],
-  // 야간 테마(사용자 선택)의 밝은 판 — --ink(#0b2a36)는 야간 바탕(#010102~#18191a)보다 밝아 보수적인 기준이다.
-  ["--night-sign-blue", "--ink"],
-  ["--night-sign-green", "--ink"],
-  ["--night-sign-yellow", "--ink"],
-  ["--night-sign-red", "--ink"],
+  // 야간 테마(사용자 선택)의 밝은 판 — 야간에서 가장 밝은 면 위에서도 읽혀야 한다.
+  ["--night-sign-blue", "--night-surface"],
+  ["--night-sign-green", "--night-surface"],
+  ["--night-sign-yellow", "--night-surface"],
+  ["--night-sign-red", "--night-surface"],
   ["--paper", "--ink"],
 ];
 
