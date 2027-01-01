@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { CheckPhotoHazards, type CheckPhotoHazardsProps } from "@/components/CheckPhotoHazards";
 import { CheckPhotos } from "@/components/CheckPhotos";
 import { CheckRecordPrint } from "@/components/CheckRecordPrint";
-import { useCheckPhotos } from "@/components/useCheckPhotos";
+import { useCheckPhotos, type ShownPhoto } from "@/components/useCheckPhotos";
 import type { FactoryCheckItem } from "@/lib/factory-check/content";
-import { clearPhotos } from "@/lib/factory-check/photos";
+import { addPhotoHazard, parsePhotoHazards, photoHazardRows, photoHazardsKey, type PhotoHazard } from "@/lib/factory-check/photo-hazards";
+import { clearPhotos, photoKey } from "@/lib/factory-check/photos";
 import { CHECK_PICTURES } from "@/lib/factory-check/pictures";
 import { ledgerDraftRows } from "@/lib/factory-check/ledger-draft";
 import { ANSWER_LABEL, buildRecord, lawText, type RecordText } from "@/lib/factory-check/record";
@@ -56,6 +58,11 @@ function storage(action: (store: Storage) => void) {
   }
 }
 
+/** 사진을 바꾸면 앞 사진의 결과는 버린다 */
+function PhotoSearch({ photo, ...rest }: Omit<CheckPhotoHazardsProps, "photo"> & { photo: ShownPhoto | undefined }) {
+  return photo ? <CheckPhotoHazards key={photo.url} photo={photo} {...rest} /> : null;
+}
+
 export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; openedOn?: string }) {
   const { storageKey, oldStorageKey, everyArea } = config;
   // 고르는 단계가 없는 점검은 늘 모든 영역을 고른 것으로 본다
@@ -72,6 +79,8 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
     setDownload("");
   };
   const photos = useCheckPhotos(storageKey);
+  /** 사진에서 찾은 위험 가운데 평가표 초안에 넣기로 고른 것 */
+  const [photoHazards, setPhotoHazards] = useState<readonly PhotoHazard[]>([]);
   const heading = useRef<HTMLHeadingElement>(null);
   // 지운 뒤나 다시 연 뒤에 뒤로 가기로 옛 단계가 되살아나지 않게 점검마다 번호를 붙인다
   const run = useRef(0);
@@ -79,8 +88,10 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
   useEffect(() => {
     storage((store) => {
       setState(withAreas(parseState(store.getItem(storageKey), config.areas)));
+      setPhotoHazards(parsePhotoHazards(store.getItem(photoHazardsKey(storageKey))));
       if (!oldStorageKey || store.getItem(oldStorageKey) === null) return;
       store.removeItem(oldStorageKey);
+      store.removeItem(photoHazardsKey(oldStorageKey));
       clearPhotos(oldStorageKey).catch(() => undefined);
       setStorageNotice("점검 문항이 바뀌어 지난 답을 지웠어요. 다시 답해 주세요.");
     });
@@ -116,6 +127,13 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
     if (!saved) storage((store) => store.removeItem(storageKey));
     setStorageNotice(saved ? "" : "이 브라우저에는 방금 답이 저장되지 않았어요. 다시 열면 지난 답이 보일 수 있으니, 화면을 닫기 전에 결과를 엑셀로 받거나 인쇄해 두세요.");
   };
+  const savePhotoHazards = (next: readonly PhotoHazard[]) => {
+    clearDownload();
+    setPhotoHazards(next);
+    const saved = storage((store) => store.setItem(photoHazardsKey(storageKey), JSON.stringify(next)));
+    if (!saved) storage((store) => store.removeItem(photoHazardsKey(storageKey)));
+    setStorageNotice(saved ? "" : "사진에서 고른 위험이 이 브라우저에 저장되지 않았어요. 화면을 닫기 전에 위험성평가표 초안을 받아 두세요.");
+  };
   const answer = (id: string, value: Answer) =>
     save({ ...state, answers: { ...state.answers, [id]: value }, answeredOn: koreanToday() });
   // 이번 점검에서 지나온 단계. 마지막이 지금 화면이다
@@ -137,7 +155,11 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
   };
   const reset = () => {
     setState(withAreas(EMPTY_STATE));
-    const removed = storage((store) => store.removeItem(storageKey));
+    setPhotoHazards([]);
+    const removed = storage((store) => {
+      store.removeItem(storageKey);
+      store.removeItem(photoHazardsKey(storageKey));
+    });
     setStorageNotice(removed ? "" : "지난 답을 지우지 못했어요. 브라우저 설정에서 이 사이트의 데이터를 지워 주세요.");
     photos.clear();
     run.current += 1;
@@ -289,7 +311,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
       if (job === downloadJob.current) setDownload("failed");
     }
   };
-  const draftRows = ledgerDraftRows(state, config.areas);
+  const draftRows = [...ledgerDraftRows(state, config.areas), ...photoHazardRows(photoHazards)];
   const saveDraft = async () => {
     const job = ++downloadJob.current;
     setDownload("draftBusy");
@@ -343,6 +365,9 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
                 onAdd={(key, file) => { clearDownload(); void photos.add(key, file); }}
                 onRemove={(key) => { clearDownload(); photos.remove(key); }}
               />
+              <PhotoSearch photo={photos.photos[photoKey(item.id, "before")]} question={item.question} picked={photoHazards}
+                onPick={(next) => savePhotoHazards(addPhotoHazard(photoHazards, next))}
+                onDrop={(hazard) => savePhotoHazards(photoHazards.filter((entry) => entry.hazard !== hazard))} />
             </li>
           ))}
         </ol>
@@ -350,7 +375,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
       {result.todo.length > 0 ? (
         <>
           <p role="status" className={styles.sub}>{photos.notice}</p>
-          <p className={styles.sub}>사진은 개선 계획의 사진 칸에 들어가요. 이 브라우저에만 남고 SafeClaw로 보내지 않아요. 찍은 위치 정보는 지우고 넣어요. 오래 열지 않으면 브라우저가 지울 수 있으니 엑셀로 받아 두세요.</p>
+          <p className={styles.sub}>사진은 개선 계획의 사진 칸에 들어가요. 이 브라우저에만 남고, 「이 사진 보내고 위험 찾기」를 눌렀을 때만 그 사진을 보내요. 찍은 위치 정보는 지우고 넣어요. 오래 열지 않으면 브라우저가 지울 수 있으니 엑셀로 받아 두세요.</p>
           <p className={styles.sub}>{config.lawNote}</p>
         </>
       ) : null}
@@ -378,7 +403,15 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
         <h3 className={styles.question}>위험성평가표로 이어서 쓰기</h3>
         {draftRows.length > 0 ? (
           <>
-            <p className={styles.text}>답한 내용 {draftRows.length}줄을 위험성평가표 초안에 옮겨 드려요. 위험성의 크기는 현장을 보고 작업하는 사람과 함께 정하세요. 점검하지 않은 기계와 작업은 직접 더해야 해요.</p>
+            <p className={styles.text}>{photoHazards.length > 0 ? `답한 내용과 사진에서 고른 위험 ${photoHazards.length}개를 더해 ` : "답한 내용 "}{draftRows.length}줄을 위험성평가표 초안에 옮겨 드려요. 위험성의 크기는 현장을 보고 작업하는 사람과 함께 정하세요. 점검하지 않은 기계와 작업은 직접 더해야 해요.</p>
+            {photoHazards.length > 0 ? (
+              <ul className={styles.plain} aria-label="사진에서 고른 위험">
+                {photoHazards.map(({ hazard }) => (
+                  <li key={hazard} className={styles.text}>{hazard}<br /><button type="button" className={styles.secondary} aria-label={`${hazard} 초안에서 빼기`}
+                    onClick={() => savePhotoHazards(photoHazards.filter((entry) => entry.hazard !== hazard))}>빼기</button></li>
+                ))}
+              </ul>
+            ) : null}
             <div className={styles.actions}>
               <button type="button" className={styles.secondary} onClick={saveDraft}>위험성평가표 초안 받기</button>
             </div>

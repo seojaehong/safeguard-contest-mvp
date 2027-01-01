@@ -73,6 +73,20 @@ describe("browser hazard photo preparation", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("blurs what it found and still asks when the tiles do not finish", async () => {
+    vi.resetModules();
+    const { prepareHazardPhotos: prepareBatch } = await import("@/lib/photo-client-resize");
+    browser(1000, 800);
+    vi.stubGlobal("window", { confirm: vi.fn(() => true) });
+    detect.mockResolvedValueOnce([{ x: 4, y: 4, width: 10, height: 10 }]);
+    detect.mockReturnValueOnce(new Promise<never>(() => {}));
+    vi.useFakeTimers();
+    const result = prepareBatch([new File(["pixels"], "site.png")]);
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(await result).toMatchObject([{ faceCount: 1, faceStatus: "unavailable" }]);
+    expect(window.confirm).toHaveBeenCalledOnce();
+  });
+
   it("keeps equal hazard text independently selectable across JPEG name collisions", async () => {
     browser(32, 32);
     const photos = await prepareHazardPhotos([new File(["a"], "site.png"), new File(["b"], "site.jpg")]);

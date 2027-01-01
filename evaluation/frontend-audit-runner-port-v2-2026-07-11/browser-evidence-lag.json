@@ -1144,5 +1144,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "제보 목록을 접어도 적던 내용을 지우지 않게 함",
     "recordedAt": "2027-01-01"
+  },
+  {
+    "sourceIdentity": "a57a67ab287558c0bf8748e315d5bb8211252058ce81e9f419df1157d01b959f",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "점검 사진에서 다른 위험을 찾아 평가표 초안에 넣기",
+    "recordedAt": "2027-01-01"
   }
 ]

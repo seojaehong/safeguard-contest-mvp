@@ -39,7 +39,7 @@ const COLUMNS = [
 ] as const;
 const WIDTH = COLUMNS.reduce((sum, [, width]) => sum + width, 0);
 /** 사업장이 채울 칸. 비어 있으면 눈에 띄게 둔다 */
-const TO_FILL = new Set(["현재 안전조치", "위험성", "허용 여부", "감소대책"]);
+const TO_FILL = new Set(["작업", "현재 안전조치", "위험성", "허용 여부", "감소대책"]);
 const DATES = new Set(["개선 예정일", "완료일"]);
 const CHOICES: Record<string, string> = { "위험성": "상,중,하", "개선 후 위험성": "상,중,하", "허용 여부": "허용,불가" };
 const HEAD_ROW = 6;
@@ -47,7 +47,7 @@ const HEAD_ROW = 6;
 const SPARE_ROWS = 5;
 
 const GUIDE = [
-  "사전점검 답으로 채운 초안입니다. 노란 칸(현재 안전조치, 위험성, 허용 여부, 감소대책)은 현장을 본 뒤 작업하는 사람과 함께 정해 적으세요.",
+  "사전점검에서 옮긴 초안입니다. 노란 칸(작업, 현재 안전조치, 위험성, 허용 여부, 감소대책)은 현장을 본 뒤 작업하는 사람과 함께 정해 적으세요.",
   "사전점검은 주요 위험만 다룹니다. 점검하지 않은 기계와 작업의 위험도 아래 빈 줄에 더해 적어야 합니다.",
 ];
 

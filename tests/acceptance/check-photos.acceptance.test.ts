@@ -423,16 +423,29 @@ describe("2. 사진을 안 주면 빈칸, 개선 계획에 없는 문항의 사�
 });
 
 // ── 3. 서버로 보내지 않는다 ─────────────────────────────────
+// 270101 바뀐 약속(제품 책임자 승인): 회원이 「이 사진 보내고 위험 찾기」를 누른 때에만, 얼굴을 흐린 그 사진 한 장을
+// 기존 분석 주소로 보낸다. 그 화면(SEND_SCREEN)으로 가는 길은 지연해서 받는 import() 하나만 예외로 두고 따라가지 않는다.
+// 나머지 파일은 예전처럼 전송 금지를 엄격하게 본다. 점검 답은 여전히 보내지 않는다.
 
 const ENTRY_FILES = [
   "components/useCheckPhotos.ts",
   "components/CheckPhotos.tsx",
   "components/CheckRunner.tsx",
   "components/CheckRecordPrint.tsx",
+  "components/CheckPhotoHazards.tsx",
   "lib/factory-check/photos.ts",
+  "lib/factory-check/photo-hazards.ts",
+  "lib/factory-check/ledger-draft.ts",
   "lib/factory-check/record-xlsx.ts",
   "lib/factory-check/record.ts",
 ];
+
+/** 사진을 보내는 화면. 여기로 가는 길은 지연 import() 하나뿐이어야 한다 */
+const SEND_SCREEN = path.normalize(path.join(ROOT, "components", "CheckPhotoHazardSearch.tsx"));
+/** 저장소 안 파일을 부르는 모든 형태(정적 import·export from·지연 import()·require) */
+const IMPORT_PATTERN = /(?:\bfrom\s+|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)["']([^"']+)["']/gu;
+
+type SendEdge = { from: string; statement: string; lazy: boolean; insideDynamic: boolean };
 
 function resolveImport(from: string, spec: string): string | undefined {
   let base: string;
@@ -443,21 +456,38 @@ function resolveImport(from: string, spec: string): string | undefined {
   return candidates.find((candidate) => /\.tsx?$/u.test(candidate) && existsSync(candidate));
 }
 
-/** 진입 파일에서 저장소 안 import 를 끝까지 따라간다 */
-function closure(): Map<string, string> {
+/** 진입 파일에서 저장소 안 import 를 끝까지 따라간다. 보내는 화면으로 가는 길만 기록하고 따라가지 않는다 */
+function walk(): { files: Map<string, string>; toSend: SendEdge[]; opaque: string[] } {
   const seen = new Map<string, string>();
-  const queue = ENTRY_FILES.map((file) => path.join(ROOT, file));
+  const toSend: SendEdge[] = [];
+  /** 글자로 적지 않아 따라갈 수 없는 import()·require() */
+  const opaque: string[] = [];
+  const queue = ENTRY_FILES.map((file) => path.normalize(path.join(ROOT, file)));
   while (queue.length > 0) {
     const file = queue.shift();
     if (file === undefined || seen.has(file)) continue;
     const source = readFileSync(file, "utf8");
     seen.set(file, source);
-    for (const match of source.matchAll(/(?:\bfrom\s+|\bimport\s*\(\s*|\bimport\s+)["']([^"']+)["']/gu)) {
-      const next = resolveImport(file, match[1]);
+    for (const match of source.matchAll(/\b(?:import|require)\s*\(\s*(?!["'\s])/gu)) {
+      opaque.push(`${path.relative(ROOT, file)}: ${source.slice(match.index, match.index + 40)}`);
+    }
+    for (const match of source.matchAll(IMPORT_PATTERN)) {
+      const found = resolveImport(file, match[1]);
+      const next = found === undefined ? undefined : path.normalize(found);
+      if (next === SEND_SCREEN) {
+        const before = source.slice(0, match.index).trimEnd();
+        toSend.push({
+          from: path.relative(ROOT, file),
+          statement: match[0],
+          lazy: /^import\s*\(/u.test(match[0]),
+          insideDynamic: /\bdynamic\s*\(\s*(?:async\s*)?\(\s*\)\s*=>$/u.test(before),
+        });
+        continue;
+      }
       if (next && !seen.has(next)) queue.push(next);
     }
   }
-  return seen;
+  return { files: seen, toSend, opaque };
 }
 
 const NETWORK: readonly (readonly [string, RegExp])[] = [
@@ -470,15 +500,32 @@ const NETWORK: readonly (readonly [string, RegExp])[] = [
   ["form 전송", /<form\b[^>]*\baction=/u],
 ];
 
-describe("3. 사진과 답은 서버로 보내지 않는다", () => {
-  it("관련 파일과 그 파일이 부르는 저장소 안 파일에 네트워크 전송·서버 내보내기 주소가 없다", () => {
-    const files = closure();
-    for (const entry of ENTRY_FILES) expect([...files.keys()], entry).toContain(path.join(ROOT, entry));
+describe("3. 사진과 답은 서버로 보내지 않는다 — 누른 사진 한 장을 보내는 화면으로 가는 지연 import() 하나만 예외", () => {
+  it("관련 파일과 그 파일이 부르는 저장소 안 파일(보내는 화면 제외)에 네트워크 전송·서버 내보내기 주소가 없다", () => {
+    const { files } = walk();
+    for (const entry of ENTRY_FILES) expect([...files.keys()], entry).toContain(path.normalize(path.join(ROOT, entry)));
+    // 보내는 화면은 예외 길 말고는 닿지 않으므로 검사 묶음에 들어오지 않는다
+    expect([...files.keys()], "보내는 화면이 다른 길로 들어왔다").not.toContain(SEND_SCREEN);
     const hits: string[] = [];
     for (const [file, source] of files) {
       for (const [label, pattern] of NETWORK) if (pattern.test(source)) hits.push(`${path.relative(ROOT, file)}: ${label}`);
     }
     expect(hits).toEqual([]);
+  });
+
+  it("보내는 화면으로 가는 길은 꼭 하나이고, next/dynamic 안에서 지연해서 받는 import() 다(정적 import·export from·require 아님)", () => {
+    expect(existsSync(SEND_SCREEN), "보내는 화면 파일").toBe(true);
+    const { toSend } = walk();
+    expect(toSend.map((edge) => `${edge.from}: ${edge.statement}`), "보내는 화면으로 가는 길").toHaveLength(1);
+    const [edge] = toSend;
+    expect(edge?.lazy, `정적으로 부른다 — ${edge?.statement}`).toBe(true);
+    expect(edge?.insideDynamic, `누르기 전부터 받는다(dynamic(() => import()) 밖) — ${edge?.from}`).toBe(true);
+    // 예외 길을 가진 파일 자신도 전송 금지 검사 묶음 안에 있다
+    expect(edge?.from).toBe(path.join("components", "CheckPhotoHazards.tsx"));
+  });
+
+  it("따라갈 수 없는 import()·require()(글자로 적지 않은 경로)로 검사를 비켜 가지 않는다", () => {
+    expect(walk().opaque).toEqual([]);
   });
 
   it("엑셀을 만들고 인쇄물·사진 칸을 그려도 fetch·sendBeacon·XMLHttpRequest 를 부르지 않는다", async () => {
@@ -498,6 +545,11 @@ describe("3. 사진과 답은 서버로 보내지 않는다", () => {
     await write(record, photos);
     renderToStaticMarkup(createElement(CheckRecordPrint, { record, photos: shownOf(photos) }));
     renderToStaticMarkup(createElement(CheckPhotos, { itemId: "C1", question: questionOf("C1"), photos: shownOf(photos), busy: "", onAdd: () => undefined, onRemove: () => undefined }));
+    // 누르기 전의 「다른 위험 찾기」 단추도 아무것도 보내지 않는다
+    const { CheckPhotoHazards } = await import("@/components/CheckPhotoHazards");
+    const shown = shownOf(photos)[photoKey("C1", "before")];
+    expect(shown, "C1 고치기 전 사진").toBeDefined();
+    if (shown) renderToStaticMarkup(createElement(CheckPhotoHazards, { photo: shown, question: questionOf("C1"), picked: [], onPick: () => undefined, onDrop: () => undefined }));
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(beacon).not.toHaveBeenCalled();
     expect(xhr).not.toHaveBeenCalled();
