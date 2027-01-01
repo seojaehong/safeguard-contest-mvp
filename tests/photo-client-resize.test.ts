@@ -79,7 +79,7 @@ describe("browser hazard photo preparation", () => {
     browser(1000, 800);
     vi.stubGlobal("window", { confirm: vi.fn(() => true) });
     detect.mockResolvedValueOnce([{ x: 4, y: 4, width: 10, height: 10 }]);
-    detect.mockRejectedValueOnce(new Error("tile failed"));
+    detect.mockReturnValueOnce(new Promise<never>(() => {}));
     vi.useFakeTimers();
     const result = prepareBatch([new File(["pixels"], "site.png")]);
     await vi.advanceTimersByTimeAsync(20000);
