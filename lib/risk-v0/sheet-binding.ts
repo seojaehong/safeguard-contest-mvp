@@ -24,6 +24,15 @@ export const V0_SHEET_NAMES = [
   "7 회의·결정"
 ] as const;
 
+/**
+ * 우리 서식의 이름을 견줄 때만 쓴다. 2027년 시행 산업안전보건법 제36조의 용어로 받은 파일과 예전 용어로 받은 파일을 같은 서식으로 본다.
+ */
+export const sameTerm = (name: string) => name.replace(/개선대책/gu, "감소대책").replace(/허용(\s?)가능\s?여부/gu, "허용$1여부");
+
+/** 시트 이름이 순서까지 우리 표준 서식과 같은지 */
+export const isStandardSheetOrder = (names: readonly string[]) =>
+  names.length === V0_SHEET_NAMES.length && V0_SHEET_NAMES.every((name, i) => sameTerm(names[i]) === sameTerm(name));
+
 export const LEDGER_FIELDS = [
   "location",
   "process",
@@ -288,10 +297,11 @@ export function shiftedTableRow(extract: ExtractXlsxRowsResult, headerRows: read
   const grid = gridOf(extract);
   type Label = [col: number, text: string];
   // 1행은 병합된 빈 칸이 열 문자로, 되풀이된 이름이 「비고#I」 꼴로 온다
+  const nameOf = (raw: unknown) => sameTerm(squeeze(String(raw ?? "")));
   const cellsOf = (row: number): Label[] => (row === 1
-    ? extract.headers.map((text, i): Label => [i + 1, squeeze(String(text ?? ""))]).filter(([col, text]) => text !== numberToCol(col))
+    ? extract.headers.map((text, i): Label => [i + 1, nameOf(text)]).filter(([col, text]) => text !== numberToCol(col))
       .map(([col, text]): Label => [col, text.endsWith("#" + numberToCol(col)) ? text.slice(0, text.lastIndexOf("#")) : text])
-    : [...grid.get(row) ?? []].map(([col, cell]): Label => [colToNumber(col), squeeze(String(cell.raw ?? ""))]))
+    : [...grid.get(row) ?? []].map(([col, cell]): Label => [colToNumber(col), nameOf(cell.raw)]))
     .filter(([, text]) => text).sort((x, y) => x[0] - y[0]);
   // 옆으로 병합한 이름은 첫 칸만 남긴다
   const once = (cells: Label[]) => cells.filter(([col, text], i) => i === 0 || cells[i - 1][1] !== text || cells[i - 1][0] + 1 !== col);

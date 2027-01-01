@@ -3,7 +3,7 @@
 // ★ 순수 모듈 — 서버 전용 모듈(ledger-service·office-worker-client·file-store)을 import 하지 않는다.
 import type { ExtractXlsxRowsResult, XlsxRaw, XlsxSheetInfo } from "@/lib/risk-v0/office-contract";
 import { ASSESSMENT_TYPES, ASSESSMENT_TYPE_LABEL, proposeSheetDecisions, type AssessmentType } from "@/lib/risk-v0/result-view";
-import { V0_SHEET_NAMES, classifyRows, lastRowOf, proposeSheetBinding, type RowClassification, type SheetBinding } from "@/lib/risk-v0/sheet-binding";
+import { V0_SHEET_NAMES, classifyRows, lastRowOf, proposeSheetBinding, sameTerm, type RowClassification, type SheetBinding } from "@/lib/risk-v0/sheet-binding";
 
 export type SheetProposal = {
   sheet: string;
@@ -113,7 +113,7 @@ export function readStandardCover(data: ExtractXlsxRowsResult): StandardCover | 
 }
 
 export function isStandardWorkbook(names: readonly string[], binding: SheetBinding) {
-  return names.length === V0_SHEET_NAMES.length && V0_SHEET_NAMES.every(name => names.includes(name))
+  return names.length === V0_SHEET_NAMES.length && V0_SHEET_NAMES.every(name => names.some(n => sameTerm(n) === sameTerm(name)))
     && binding.sheet === V0_SHEET_NAMES[3]
-    && ["위험한 상황과 결과", "감소대책", "허용 여부"].every(label => binding.columns.some(c => c.header.includes(label)));
+    && ["위험한 상황과 결과", "감소대책", "허용 여부"].every(label => binding.columns.some(c => sameTerm(c.header).includes(label)));
 }
