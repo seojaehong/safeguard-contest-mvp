@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { FACTORY_CHECK_AREAS, FACTORY_CHECK_DATES } from "@/lib/factory-check/content";
@@ -63,7 +62,7 @@ export function FactoryLanding({ check, today }: { check: ReactNode; today: stri
         </details>
         <details>
           <summary>위험성평가를 대신하나요?</summary>
-          <p>대신하지 않아요. 여기서 찾은 위험을 <Link prefetch={false} href="/tools/risk-ledger">위험성평가표</Link>에 옮겨 적고 작업자와 함께 살펴보세요.</p>
+          <p>대신하지 않아요. 결과 화면에서 답한 내용을 위험성평가표 초안으로 받을 수 있어요. 위험성의 크기를 작업자와 함께 정하고, 점검하지 않은 작업의 위험도 더하세요.</p>
         </details>
       </section>
     </div>

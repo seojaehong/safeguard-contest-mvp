@@ -1126,5 +1126,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "한파 조문 개정 반영과 점검 기록 인쇄·엑셀 보완. 390px 한파 화면과 인쇄물을 눈으로 확인",
     "recordedAt": "2027-01-01"
+  },
+  {
+    "sourceIdentity": "e4261c39e3074908cb738cb742905efdbc14139f8407dcf1222439e229194ddc",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "점검 결과 화면에 위험성평가표 초안 받기 추가",
+    "recordedAt": "2027-01-01"
   }
 ]
