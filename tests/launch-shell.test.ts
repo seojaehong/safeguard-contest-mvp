@@ -21,7 +21,11 @@ describe("런칭 틀(LaunchShell)", () => {
     const globalCss = read("app/globals.css");
     expect(globalCss).toContain("--sign-blue: #1d5aa6;");
     expect(globalCss).toContain("--desk: #eef0f2;");
-    expect(css).not.toMatch(/--(?:sign-blue|desk)\s*:/);
+    // 새 브랜드(270101)는 rebrand 를 켠 화면에서만 색을 바꾼다. 그 구역 밖의 색은 그대로여야 한다
+    const brand = css.match(/^\.rebrand \{[^}]*\}/mu)?.[0] ?? "";
+    expect(brand).toContain("--sign-blue: #006a8e;");
+    expect(brand).toContain("--desk: #ffffff;");
+    expect(css.replace(brand, "")).not.toMatch(/--(?:sign-blue|desk)\s*:/);
     for (const token of ["--sign-blue-hover: #103e80;", "--ink: #191f28;", "--sign-blue-soft: #e8f3ff;"]) {
       expect(css).toContain(token);
     }
