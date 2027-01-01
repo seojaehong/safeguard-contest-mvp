@@ -7,6 +7,8 @@ import { FactoryLanding } from "@/components/FactoryLanding";
 import { FACTORY_CHECK_AREAS, FACTORY_CHECK_SOURCE_URL } from "@/lib/factory-check/content";
 import { factoryPromoOpen, periodNotice } from "@/lib/factory-check/result";
 
+import styles from "./FactoryLanding.module.css";
+
 const config: CheckConfig = {
   areas: FACTORY_CHECK_AREAS,
   storageKey: "safeclaw:factory-check:2",
@@ -36,5 +38,5 @@ const config: CheckConfig = {
 };
 
 export function FactoryCheck({ today }: { today?: string }) {
-  return <CheckRunner config={config} openedOn={today} />;
+  return <div className={styles.room}><CheckRunner config={config} openedOn={today} /></div>;
 }

@@ -1,6 +1,17 @@
+/* 새 브랜드 화면은 너비를 다 쓰므로 여백을 여기서 준다 */
+.room {
+  padding: 40px var(--edge) 112px;
+}
+
+@media print {
+  .room {
+    padding: 0;
+  }
+}
+
 .page {
   display: grid;
-  gap: 40px;
+  gap: clamp(56px, 6vw, 88px);
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
@@ -14,10 +25,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 40px;
-  padding: 56px 48px;
-  border-radius: var(--radius-md);
-  background: var(--ink);
-  color: var(--paper);
+  margin: -40px calc(-1 * var(--edge)) 0;
+  padding: clamp(40px, 5vw, 72px) var(--edge);
+  background: var(--orange);
+  color: var(--ink);
 }
 
 .who,
@@ -28,9 +39,11 @@
 
 .hero h1 {
   margin-block: 8px 12px;
-  font-size: 40px;
+  color: var(--paper);
+  font-size: clamp(36px, 5vw, 72px);
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.12;
+  letter-spacing: -0.045em;
 }
 
 .lead {
@@ -62,7 +75,7 @@
 }
 
 .start:focus-visible {
-  outline: 3px solid var(--paper);
+  outline: 3px solid var(--ink);
   outline-offset: 3px;
 }
 
@@ -71,7 +84,7 @@
   flex: none;
   gap: 20px;
   padding-left: 40px;
-  border-left: 1px solid var(--ink-3);
+  border-left: 1px solid var(--ink);
 }
 
 .dates dd {
@@ -172,7 +185,6 @@
   .hero {
     display: grid;
     gap: 28px;
-    padding: 40px 32px;
   }
 
   .dates {
@@ -180,22 +192,14 @@
     flex-wrap: wrap;
     gap: 16px 28px;
     padding: 20px 0 0;
-    border-top: 1px solid var(--ink-3);
+    border-top: 1px solid var(--ink);
     border-left: 0;
   }
 }
 
 @media (max-width: 640px) {
   .page {
-    gap: 32px;
-  }
-
-  .hero {
-    padding: 28px 20px;
-  }
-
-  .hero h1 {
-    font-size: 32px;
+    gap: 48px;
   }
 
   .lead {
