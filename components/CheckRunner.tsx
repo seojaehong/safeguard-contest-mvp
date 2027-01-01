@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { CheckPhotos } from "@/components/CheckPhotos";
 import { CheckRecordPrint } from "@/components/CheckRecordPrint";
+import { useCheckPhotos } from "@/components/useCheckPhotos";
 import type { FactoryCheckItem } from "@/lib/factory-check/content";
+import { clearPhotos } from "@/lib/factory-check/photos";
 import { CHECK_PICTURES } from "@/lib/factory-check/pictures";
 import { ledgerDraftRows } from "@/lib/factory-check/ledger-draft";
 import { ANSWER_LABEL, buildRecord, lawText, type RecordText } from "@/lib/factory-check/record";
@@ -68,6 +71,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
     downloadJob.current += 1;
     setDownload("");
   };
+  const photos = useCheckPhotos(storageKey);
   const heading = useRef<HTMLHeadingElement>(null);
   // 지운 뒤나 다시 연 뒤에 뒤로 가기로 옛 단계가 되살아나지 않게 점검마다 번호를 붙인다
   const run = useRef(0);
@@ -77,6 +81,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
       setState(withAreas(parseState(store.getItem(storageKey), config.areas)));
       if (!oldStorageKey || store.getItem(oldStorageKey) === null) return;
       store.removeItem(oldStorageKey);
+      clearPhotos(oldStorageKey).catch(() => undefined);
       setStorageNotice("점검 문항이 바뀌어 지난 답을 지웠어요. 다시 답해 주세요.");
     });
     run.current = Date.now() + Math.random();
@@ -134,6 +139,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
     setState(withAreas(EMPTY_STATE));
     const removed = storage((store) => store.removeItem(storageKey));
     setStorageNotice(removed ? "" : "지난 답을 지우지 못했어요. 브라우저 설정에서 이 사이트의 데이터를 지워 주세요.");
+    photos.clear();
     run.current += 1;
     go("pick");
   };
@@ -191,9 +197,12 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
         <p className={styles.sub}>{config.startHint}</p>
         <div className={styles.actions}>
           <button type="button" className={styles.primary} disabled={areas.length === 0} onClick={() => go(0)}>점검 시작</button>
-          {Object.keys(state.answers).length > 0 ? <button type="button" className={styles.secondary} onClick={reset}>지난 답 지우기</button> : null}
+          {/* 고친 뒤 사진을 넣으러 다시 온 사람이 문항을 다시 넘기지 않게 한다 */}
+          {summarize(state, config.areas).answered > 0 ? <button type="button" className={styles.secondary} onClick={() => go("result")}>지난 결과 보기</button> : null}
+          {Object.keys(state.answers).length > 0 ? <button type="button" className={styles.secondary} onClick={reset}>{photos.count > 0 ? "지난 답과 사진 지우기" : "지난 답 지우기"}</button> : null}
         </div>
         {saveNotice}
+        <p role="status" className={styles.sub}>{photos.notice}</p>
         <p className={styles.sub}>답은 이 브라우저에만 남고 SafeClaw로 보내지 않아요.</p>
         <p className={`${styles.sub} ${styles.related}`}>{config.related}</p>
         <p className={styles.source}>{config.source}</p>
@@ -264,13 +273,15 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
           : "아직 확인할 것이 남았어요";
   const areaOf = (item: FactoryCheckItem) => areas.find((candidate) => candidate.items.includes(item))?.label;
   const notPicked = config.areas.filter((candidate) => !areas.includes(candidate));
+  // 화면에 사진 칸이 있는 「고쳐야 해요」 문항의 사진만 문서에 넣는다
+  const recordPhotos = Object.fromEntries(Object.entries(photos.photos).filter(([key]) => state.answers[key.split("/")[0]] === "no"));
   const record = buildRecord(state, config.areas, config.record);
   const saveExcel = async () => {
     const job = ++downloadJob.current;
     setDownload("busy");
     try {
       const [{ buildRecordWorkbook, recordFileName }, { saveWorkbook }] = await Promise.all([import("@/lib/factory-check/record-xlsx"), import("@/lib/leave-xlsx")]);
-      const book = await buildRecordWorkbook(record);
+      const book = await buildRecordWorkbook(record, recordPhotos);
       if (job !== downloadJob.current) return;
       await saveWorkbook(recordFileName(record), book);
       if (job === downloadJob.current) setDownload("done");
@@ -324,30 +335,42 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
                 <dt>남길 기록</dt><dd>{item.proof}</dd>
                 <dt>관련 조문</dt><dd>{lawText(item)}</dd>
               </dl>
+              <CheckPhotos
+                itemId={item.id}
+                question={item.question}
+                photos={photos.photos}
+                busy={[...photos.busy]}
+                onAdd={(key, file) => { clearDownload(); void photos.add(key, file); }}
+                onRemove={(key) => { clearDownload(); photos.remove(key); }}
+              />
             </li>
           ))}
         </ol>
       ) : null}
       {result.todo.length > 0 ? (
-        <p className={styles.sub}>{config.lawNote}</p>
+        <>
+          <p role="status" className={styles.sub}>{photos.notice}</p>
+          <p className={styles.sub}>사진은 개선 계획의 사진 칸에 들어가요. 이 브라우저에만 남고 SafeClaw로 보내지 않아요. 찍은 위치 정보는 지우고 넣어요. 오래 열지 않으면 브라우저가 지울 수 있으니 엑셀로 받아 두세요.</p>
+          <p className={styles.sub}>{config.lawNote}</p>
+        </>
       ) : null}
       <Remaining title="모르겠다고 답한 것" showHow items={result.unsure} />
       <Remaining title="아직 답하지 않은 것" items={result.unanswered} />
       <div className={styles.actions}>
         {hasRecord ? (
           <>
-            <button type="button" className={styles.primary} onClick={saveExcel}>점검 기록 엑셀로 받기</button>
-            <button type="button" className={styles.secondary} onClick={() => window.print()}>인쇄하기</button>
+            <button type="button" className={styles.primary} disabled={photos.busy.size > 0} onClick={saveExcel}>점검 기록 엑셀로 받기</button>
+            <button type="button" className={styles.secondary} disabled={photos.busy.size > 0} onClick={() => window.print()}>인쇄하기</button>
           </>
         ) : null}
         <button type="button" className={styles.secondary} onClick={() => goBack(0)}>답 고치기</button>
-        <button type="button" className={styles.secondary} onClick={reset}>지우고 처음부터</button>
+        <button type="button" className={styles.secondary} onClick={reset}>{photos.count > 0 ? "답과 사진 지우고 처음부터" : "지우고 처음부터"}</button>
       </div>
       <p role="status" className={styles.sub}>{download.startsWith("draft") ? "" : DOWNLOAD_STATUS[download]}</p>
       {hasRecord ? (
         <p className={styles.sub}>
           {record.plans.length > 0
-            ? "점검 기록과 개선 계획이 한 파일에 담겨요. 사업장 이름과 담당자를 적고, 고치기 전과 고친 뒤 사진을 빈칸에 넣으세요."
+            ? "점검 기록과 개선 계획이 한 파일에 담겨요. 사업장 이름과 담당자를 적으세요."
             : "점검 기록을 파일로 받아 사업장 이름과 점검한 사람을 적으세요."}
         </p>
       ) : null}
@@ -369,7 +392,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
       <p className={`${styles.sub} ${styles.related}`}>{config.related}</p>
       <p className={styles.source}>{config.source}</p>
     </section>
-    <CheckRecordPrint record={record} />
+    <CheckRecordPrint record={record} photos={recordPhotos} />
     </>
   );
 }
