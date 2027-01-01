@@ -6,7 +6,7 @@ import type { CycleRow } from "@/lib/risk-v0/ledger-store";
 import type { RiskV0Acceptable } from "@/lib/risk-v0/row";
 import { V0_SHEET_NAMES } from "@/lib/risk-v0/workbook-spec";
 import { rowLabel } from "@/lib/risk-v0/row-label";
-import { columnReading, LEDGER_FIELDS, SCALE_AXES, type LedgerField, type ScaleAxis, type TargetKey } from "@/lib/risk-v0/sheet-binding";
+import { columnReading, isStandardSheetOrder, LEDGER_FIELDS, SCALE_AXES, type LedgerField, type ScaleAxis, type TargetKey } from "@/lib/risk-v0/sheet-binding";
 
 const FIELD_LABEL: Record<LedgerField, string> = {
   location: "장소",
@@ -121,7 +121,7 @@ export const NO_ROWS_REASON = "평가 행이 없습니다(자동 제외 — 바�
  * 그 밖(행이 있는 다른 시트·읽지 않은 시트)은 미확인 — 사람이 고른다.
  */
 export function proposeSheetDecisions(sheetNames: readonly string[], proposals: readonly { sheet: string; score: number; adopted: number }[]): SheetDecision[] {
-  const standard = sheetNames.length === V0_SHEET_NAMES.length && V0_SHEET_NAMES.every((name, i) => sheetNames[i] === name);
+  const standard = isStandardSheetOrder(sheetNames);
   const best = standard
     ? proposals.find(p => p.sheet === V0_SHEET_NAMES[3])
     : [...proposals].sort((a, b) => b.score - a.score)[0];
