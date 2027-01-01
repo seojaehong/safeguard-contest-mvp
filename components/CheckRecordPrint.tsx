@@ -24,7 +24,7 @@ export function CheckRecordPrint({ record }: { record: CheckRecord }) {
       <p className={styles.count}>문항 {record.rows.length}개: {record.counts.map(([label, count]) => `${label} ${count}`).join(", ")}</p>
       <table>
         <colgroup><col className={styles.no} /><col className={styles.area} /><col /><col className={styles.answer} /></colgroup>
-        <thead><tr><th>번호</th><th>위험</th><th>점검 내용</th><th>답</th></tr></thead>
+        <thead><tr><th>번호</th><th>위험</th><th>점검 내용</th><th>점검 결과</th></tr></thead>
         <tbody>
           {record.rows.map((row) => (
             <tr key={row.no}><td>{row.no}</td><td>{row.area}</td><td>{row.question}</td><td>{row.answer}</td></tr>

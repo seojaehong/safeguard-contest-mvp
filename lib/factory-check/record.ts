@@ -18,12 +18,12 @@ export type CheckRecord = RecordText & {
 };
 
 export const ANSWER_LABEL: Record<Answer, string> = { yes: "괜찮아요", no: "고쳐야 해요", unsure: "모르겠어요", skip: "해당 없음" };
-/** 결재를 받는 문서라 답을 짧은 말로 적는다. 본인 답이지 판정이 아니므로 「적합」 같은 말은 쓰지 않는다 */
-const RECORD_ANSWER: Record<Answer, string> = { yes: "괜찮음", no: "고칠 것", unsure: "모름", skip: "해당 없음" };
-const UNANSWERED = "답하지 않음";
-const NOT_CHECKED = "확인하지 않음";
+/** 문서에는 노동부 「한랭질환 예방 및 휴게시설 사전점검표」의 답 칸(적정 / 개선 필요)과 같은 말을 쓴다. 「모르겠어요」는 그 표에 없어 「확인 필요」로 적는다 */
+const RECORD_ANSWER: Record<Answer, string> = { yes: "적정", no: "개선 필요", unsure: "확인 필요", skip: "해당 없음" };
+const UNANSWERED = "미응답";
+const NOT_CHECKED = "미점검";
 
-export const NO_PLAN = "「고칠 것」이나 「모름」으로 답한 문항이 없습니다. 답하지 않은 문항과 확인하지 않은 위험은 점검 기록에 있습니다.";
+export const NO_PLAN = "「개선 필요」나 「확인 필요」로 답한 문항이 없습니다. 「미응답」과 「미점검」 문항은 점검 기록에 있습니다.";
 
 export const LAW_NAME = "안전보건규칙은 산업안전보건기준에 관한 규칙을 줄인 말입니다.";
 

@@ -40,8 +40,8 @@ const cells = (sheet: ExcelJS.Worksheet) => {
 it("점검하지 않은 것까지 32문항을 모두 적고, 답을 판정으로 바꾸지 않는다", () => {
   expect(record.rows).toHaveLength(32);
   const answer = (id: string) => record.rows.find((row) => row.question === item(id).question)?.answer;
-  expect(["C1", "C2", "C3", "C4", "C5", "F1"].map(answer)).toEqual(["괜찮음", "고칠 것", "모름", "답하지 않음", "해당 없음", "확인하지 않음"]);
-  expect(record.counts).toEqual([["고칠 것", 1], ["모름", 1], ["괜찮음", 1], ["답하지 않음", 1], ["해당 없음", 1], ["확인하지 않음", 27]]);
+  expect(["C1", "C2", "C3", "C4", "C5", "F1"].map(answer)).toEqual(["적정", "개선 필요", "확인 필요", "미응답", "해당 없음", "미점검"]);
+  expect(record.counts).toEqual([["개선 필요", 1], ["확인 필요", 1], ["적정", 1], ["미응답", 1], ["해당 없음", 1], ["미점검", 27]]);
 });
 
 it("개선 계획에는 고칠 것과 모르는 것만 넣고, 고르지 않은 위험의 옛 답은 넣지 않는다", () => {
@@ -81,7 +81,7 @@ it("엑셀을 다시 열어도 점검표와 개선 계획이 그대로다", asyn
 it("고칠 것이 없으면 빈 표 대신 그렇게 적는다", async () => {
   const none = buildRecord({ areas: ["crane"], answers: { C1: "yes" } }, FACTORY_CHECK_AREAS, text);
   expect(none.plans).toEqual([]);
-  expect(cells((await reopen(none)).worksheets[1]).flat().join("\n")).toContain("「고칠 것」이나 「모름」으로 답한 문항이 없습니다");
+  expect(cells((await reopen(none)).worksheets[1]).flat().join("\n")).toContain("「개선 필요」나 「확인 필요」로 답한 문항이 없습니다");
   expect(recordFileName(none)).toBe("제조업6+1_자체점검기록.xlsx");
 });
 

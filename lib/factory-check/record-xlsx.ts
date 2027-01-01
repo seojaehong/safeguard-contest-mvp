@@ -11,7 +11,7 @@ const WARN = { type: "pattern" as const, pattern: "solid" as const, fgColor: { a
 const LINE = { style: "thin" as const, color: { argb: "FFB9C0C7" } };
 const BOX = { top: LINE, left: LINE, bottom: LINE, right: LINE };
 
-const CHECK_COLUMNS = [["번호", 6], ["위험", 25], ["점검 내용", 60], ["답", 14], ["메모", 14], ["", 14]] as const;
+const CHECK_COLUMNS = [["번호", 6], ["위험", 25], ["점검 내용", 60], ["점검 결과", 14], ["메모", 14], ["", 14]] as const;
 /** 개선 계획은 한 건이 한 묶음이고, 왼쪽 두 칸 아래가 고치기 전 사진, 오른쪽 두 칸 아래가 고친 뒤 사진이다 */
 const PLAN_WIDTHS = [11, 32, 11, 32];
 const PHOTO_HEIGHT = 132;
@@ -53,8 +53,8 @@ function table(sheet: Worksheet, start: number, columns: readonly (readonly [str
     const row = sheet.getRow(start + 1 + offset);
     columns.forEach(([label], index) => {
       const cell = row.getCell(index + 1);
-      put(cell, values[index] ?? "", false, label === "번호" || label === "답");
-      if (label === "답" && (values[index] === "고칠 것" || values[index] === "모름")) cell.fill = WARN;
+      put(cell, values[index] ?? "", false, label === "번호" || label === "점검 결과");
+      if (label === "점검 결과" && (values[index] === "개선 필요" || values[index] === "확인 필요")) cell.fill = WARN;
     });
     row.height = Math.max(...columns.map(([, width], index) => lines(String(values[index] ?? ""), width))) * 16 + 6;
   });
