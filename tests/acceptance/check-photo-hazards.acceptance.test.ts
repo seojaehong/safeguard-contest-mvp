@@ -148,19 +148,31 @@ describe("1. 사람이 고른 위험만 초안에 한 줄씩 들어가고, 사�
     for (const entry of unpicked) expect(data.some((row) => row.values["유해·위험요인"] === entry.hazard), entry.hazard).toBe(false);
   });
 
-  it("사진에서 온 줄은 작업·현재 안전조치·위험성·허용 여부가 비어 있고 눈에 띄게 칠해진다", async () => {
+  it("사진에서 온 줄은 작업·현재 안전조치·위험성·허용 가능 여부가 비어 있고 눈에 띄게 칠해진다", async () => {
     const { head, data } = await draftSheet([...answerRows, ...photoRows]);
-    for (const label of ["작업", "현재 안전조치", "위험성", "허용 여부", "비고", "유해·위험요인"]) expect(head, label).toContain(label);
+    for (const label of ["작업", "현재 안전조치", "위험성", "허용 가능 여부", "비고", "유해·위험요인"]) expect(head, label).toContain(label);
     const mine = data.slice(answerRows.length);
     expect(mine).toHaveLength(PICKED_INDEX.length);
     for (const row of mine) {
       const who = row.values["유해·위험요인"];
-      for (const label of ["작업", "현재 안전조치", "위험성", "허용 여부"]) {
+      for (const label of ["작업", "현재 안전조치", "위험성", "허용 가능 여부"]) {
         expect(row.values[label], `${who} — ${label} 비어 있음`).toBe("");
         expect(row.fills[label], `${who} — ${label} 칠함`).not.toBe("");
       }
       // 채워진 위험 칸은 칠하지 않는다 — 칠은 「채울 칸」 표시다
       expect(row.fills["유해·위험요인"], `${who} — 위험 칸은 칠하지 않음`).toBe("");
+    }
+  });
+
+  it("사진에서 고른 위험마다 개선대책이 그대로 옮겨지고 초안에 옛 칸 이름이 없다", async () => {
+    const { head, data, allText } = await draftSheet([...answerRows, ...photoRows]);
+    expect(head.filter(label => label === "개선대책")).toHaveLength(1);
+    expect(head.filter(label => label === "허용 가능 여부")).toHaveLength(1);
+    expect(allText).not.toMatch(/감소\s*대책|허용\s*여부/u);
+    for (const index of PICKED_INDEX) {
+      const { hazard, measure } = FOUND[index];
+      const row = data.find(entry => entry.values["유해·위험요인"] === hazard);
+      expect(row?.values["개선대책"], hazard).toBe(measure);
     }
   });
 

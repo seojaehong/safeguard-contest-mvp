@@ -6,6 +6,9 @@ import { COLD_CHECK_AREAS } from "@/lib/cold-check/content";
 import { FACTORY_CHECK_AREAS } from "@/lib/factory-check/content";
 import { CHECK_HAZARDS } from "@/lib/factory-check/hazards";
 import { buildLedgerDraftWorkbook, ledgerDraftRows } from "@/lib/factory-check/ledger-draft";
+import type { ExtractXlsxRowsResult } from "@/lib/risk-v0/office-contract";
+import { proposeFromExtract } from "@/lib/risk-v0/proposal";
+import { buildRowDrafts, numberToCol } from "@/lib/risk-v0/sheet-binding";
 
 type State = Parameters<typeof ledgerDraftRows>[0];
 type Areas = Parameters<typeof ledgerDraftRows>[1];
@@ -70,12 +73,16 @@ const taskHeader = /^작업(?:명|내용)?(?:\(.*\))?$/u;
 
 function rowTexts(sheet: Worksheet, row: number): string[] {
   const texts: string[] = [];
-  for (let column = 1; column <= sheet.columnCount; column++) texts.push(cellText(sheet.getRow(row).getCell(column)));
+  for (let column = 1; column <= sheet.columnCount; column++) {
+    const cell = sheet.getRow(row).findCell(column);
+    texts.push(cell ? cellText(cell) : "");
+  }
   return texts;
 }
 
 type Table = {
   sheet: Worksheet;
+  header: number;
   notice: string;
   labels: string[];
   data: number[];
@@ -115,6 +122,7 @@ function readTable(book: Workbook): Table {
   const notice = Array.from({ length: header - 1 }, (_, index) => rowTexts(sheet, index + 1).join(" ")).join("\n");
   return {
     sheet,
+    header,
     notice,
     labels,
     data,
@@ -192,7 +200,7 @@ describe("명세 1 — 어떤 문항이 줄이 되나", () => {
 });
 
 describe("명세 2·3 — 답별 칸", () => {
-  it("no 는 감소대책 = 문항의 fix, 현재 안전조치는 빈칸", () => {
+  it("no 는 개선대책 = 문항의 fix, 현재 안전조치는 빈칸", () => {
     for (const [name, areas] of sets) {
       const rows = ledgerDraftRows(everyAnswer(areas, "no"), areas);
       rows.forEach((row, index) => {
@@ -203,7 +211,7 @@ describe("명세 2·3 — 답별 칸", () => {
     }
   });
 
-  it("yes 는 현재 안전조치가 채워지고 감소대책은 빈칸", () => {
+  it("yes 는 현재 안전조치가 채워지고 개선대책은 빈칸", () => {
     for (const [name, areas] of sets) {
       const rows = ledgerDraftRows(everyAnswer(areas, "yes"), areas);
       rows.forEach((row, index) => {
@@ -214,7 +222,7 @@ describe("명세 2·3 — 답별 칸", () => {
     }
   });
 
-  it("unsure 는 현재 안전조치·감소대책이 모두 빈칸이고 비고로 현장 확인이 필요함을 알린다", () => {
+  it("unsure 는 현재 안전조치·개선대책이 모두 빈칸이고 비고로 현장 확인이 필요함을 알린다", () => {
     for (const [name, areas] of sets) {
       const rows = ledgerDraftRows(everyAnswer(areas, "unsure"), areas);
       rows.forEach((row, index) => {
@@ -227,7 +235,7 @@ describe("명세 2·3 — 답별 칸", () => {
     }
   });
 
-  it.each(replies)("파일에서 %s 답의 줄: 위험요인·현재 안전조치·감소대책·비고가 줄 값대로이고 위험성·허용 여부·개선 후 위험성·담당자·예정일·완료일은 비어 있다", async reply => {
+  it.each(replies)("파일에서 %s 답의 줄: 위험요인·현재 안전조치·개선대책·비고가 줄 값대로이고 위험성·허용 가능 여부·개선 후 위험성·담당자·예정일·완료일은 비어 있다", async reply => {
     for (const [name, areas] of sets) {
       const rows = ledgerDraftRows(everyAnswer(areas, reply), areas);
       const { table } = await build(rows);
@@ -235,11 +243,12 @@ describe("명세 2·3 — 답별 칸", () => {
       const [hazard] = table.column(label => label.includes("유해·위험요인"));
       const [task] = table.column(label => taskHeader.test(label));
       const control = table.column(label => label.includes("현재안전조치"));
-      const measure = table.column(label => label.includes("감소대책"));
+      const measure = table.column(label => label === "개선대책");
       const empty = table.column(riskColumns);
       expect(control, "현재 안전조치 칸").toHaveLength(1);
-      expect(measure, "감소대책 칸").toHaveLength(1);
-      expect(empty.length, "위험성·허용 여부·담당자 칸").toBeGreaterThanOrEqual(3);
+      expect(measure, "개선대책 칸").toHaveLength(1);
+      expect(table.column(label => label === "허용가능여부"), "허용 가능 여부 칸").toHaveLength(1);
+      expect(empty.length, "위험성·허용 가능 여부·담당자 칸").toBeGreaterThanOrEqual(3);
       table.data.forEach((line, index) => {
         const row = rows[index];
         const where = `${name} ${reply} ${line}행`;
@@ -247,7 +256,7 @@ describe("명세 2·3 — 답별 칸", () => {
         const shownTask = table.text(line, task);
         expect(shownTask === row.task || (shownTask === "" && index > 0 && rows[index - 1].task === row.task), `${where} 작업`).toBe(true);
         expect(table.text(line, control[0]), `${where} 현재 안전조치`).toBe(row.control);
-        expect(table.text(line, measure[0]), `${where} 감소대책`).toBe(row.measure);
+        expect(table.text(line, measure[0]), `${where} 개선대책`).toBe(row.measure);
         if (row.note.trim()) expect(norm(rowTexts(table.sheet, line).join("")), `${where} 비고`).toContain(norm(row.note));
         for (const column of empty) expect(table.text(line, column), `${where} ${table.labels[column - 1]}`).toBe("");
       });
@@ -256,7 +265,29 @@ describe("명세 2·3 — 답별 칸", () => {
 });
 
 describe("명세 4·5 — 시트 모양", () => {
-  it("시트 하나 「위험성평가표」, 위에 초안 안내, 머리글 일곱 가지, 내용 줄 아래 빈 줄", async () => {
+  it.each(sets)("%s 초안 머리글 위에 기록 항목이 한 번씩 있고 각각의 값 칸은 비어 있다", async (_, areas) => {
+    const { table: { sheet, header } } = await build(ledgerDraftRows(everyAnswer(areas, "no"), areas));
+    const fields = ["사업장", "위험성평가 실시일", "위험성평가 담당자", "참여 근로자", "참여 근로자대표"];
+    const found: string[] = [];
+    const values = new Set<string>();
+    for (let row = 1; row < header; row++) {
+      const line = sheet.getRow(row);
+      line.eachCell((cell, column) => {
+        if (cell.master !== cell || !fields.includes(cell.text)) return;
+        found.push(cell.text);
+        let next = column + 1;
+        while (line.findCell(next)?.master === cell) next++;
+        const value = line.findCell(next);
+        if (!value || value.master !== value) throw new Error(`${cell.text} 오른쪽에 독립된 값 칸이 없습니다`);
+        expect([null, ""], `${cell.text} 값 칸 ${value.address}`).toContain(value.value);
+        values.add(value.address);
+      });
+    }
+    expect(found.sort()).toEqual(fields.sort());
+    expect(values.size, "서로 다른 값 칸").toBe(fields.length);
+  });
+
+  it("시트 하나 「위험성평가표」, 위에 초안 안내, 머리글 14개, 내용 줄 아래 빈 줄", async () => {
     const state: State = { areas: ["crane", "fire"], answers: { C1: "yes", C2: "no", C3: "unsure", I1: "no", I2: "yes" } };
     const rows = ledgerDraftRows(state, factory);
     const { built, table } = await build(rows);
@@ -270,10 +301,10 @@ describe("명세 4·5 — 시트 모양", () => {
     // 「점검하지 않은 기계와 작업의 위험도 … 더해」처럼 사이에 말이 끼어도 한 문장 안이면 된다
     expect(notice, "점검하지 않은 작업도 더하기").toMatch(/점검하지않은[^.]*작업[^.]*(?:더하|더해|추가|넣)/u);
 
-    for (const need of ["유해·위험요인", "현재안전조치", "위험성", "허용여부", "감소대책", "담당자"]) {
-      expect(table.labels.some(label => label.includes(need)), `머리글 ${need} (${table.labels.join(" | ")})`).toBe(true);
-    }
-    expect(table.labels.some(label => taskHeader.test(label)), "머리글 작업").toBe(true);
+    expect(rowTexts(table.sheet, table.header)).toEqual([
+      "번호", "작업", "유해·위험요인", "재해형태", "관련 근거", "현재 안전조치", "위험성", "허용 가능 여부",
+      "개선대책", "개선 후 위험성", "담당자", "개선 예정일", "완료일", "비고",
+    ]);
 
     expect(table.data).toHaveLength(rows.length);
     const last = table.data[table.data.length - 1];
@@ -286,6 +317,50 @@ describe("명세 4·5 — 시트 모양", () => {
       expect(hasBorder(table.sheet.getRow(last + 1).getCell(hazard)), "빈 줄도 표 선이 있어 적을 수 있다").toBe(true);
     }
   });
+});
+
+it("초안을 다시 올리면 개선대책과 허용 가능 여부가 원래 문항의 대책과 허용 판단으로 읽힌다", async () => {
+  const rows = ledgerDraftRows({ areas: ["crane"], answers: { C1: "yes", C2: "no", C3: "unsure" } }, factory);
+  const { book, table } = await build(rows);
+  const column = rowTexts(table.sheet, table.header).indexOf("허용 가능 여부") + 1;
+  expect(column).toBeGreaterThan(0);
+  expect(table.data).toHaveLength(3);
+  table.sheet.getCell(table.data[0], column).value = "허용";
+  table.sheet.getCell(table.data[1], column).value = "불가";
+
+  // Preserve the physical first row and merges so the importer has to find the header itself.
+  const saved = new Workbook();
+  await saved.xlsx.load(await book.xlsx.writeBuffer());
+  const sheet = saved.worksheets[0];
+  const headers = Array.from({ length: sheet.columnCount }, (_, index) => {
+    const cell = sheet.getCell(1, index + 1);
+    return cell.master === cell && cell.text ? cell.text : numberToCol(index + 1);
+  });
+  const extract: ExtractXlsxRowsResult = {
+    ok: true, sheet: sheet.name, headers, warnings: [],
+    rows: Array.from({ length: sheet.rowCount - 1 }, (_, index) => {
+      const rowNumber = index + 2;
+      const cells = Object.fromEntries(headers.map((key, col) => {
+        const cell = sheet.getCell(rowNumber, col + 1);
+        const raw = typeof cell.value === "number" || typeof cell.value === "string" ? cell.value : null;
+        return [key, cell.master === cell ? { cell: cell.address, raw }
+          : { cell: cell.address, raw: null, mergedFrom: cell.master.address }];
+      }));
+      return { rowNumber, cells };
+    }),
+  };
+  const info = { name: sheet.name, dims: `A1:${numberToCol(sheet.columnCount)}${sheet.rowCount}`, merges: sheet.model.merges };
+  const proposal = proposeFromExtract(info, extract);
+  expect(proposal.binding.columns).toEqual(expect.arrayContaining([
+    expect.objectContaining({ header: "개선대책", target: "field:controlMeasure" }),
+    expect.objectContaining({ header: "허용 가능 여부", target: "acceptable" }),
+  ]));
+  const drafts = buildRowDrafts(extract, proposal.binding, { fileSha256: "0".repeat(64), adoptedRows: proposal.rows.adopted });
+  expect(drafts.map(({ fields, acceptable }) => [fields.hazard, fields.controlMeasure, acceptable])).toEqual([
+    [hazardOf("C1"), "", "acceptable"],
+    [hazardOf("C2"), itemOf(factory, "C2").fix, "unacceptable"],
+    [hazardOf("C3"), "", "unknown"],
+  ]);
 });
 
 describe("명세 6 — 위험요인 문장", () => {
@@ -319,7 +394,9 @@ describe("명세 7·8 — 금지어와 네트워크", () => {
           const { bytes } = await build(rows);
           const xml = await fileText(bytes);
           expect(norm(xml), `${name} ${reply} 파일`).not.toMatch(forbidden);
-          expect(norm(xml.replace(/<[^>]*>/gu, "")), `${name} ${reply} 파일 글자`).not.toMatch(forbidden);
+          const words = norm(xml.replace(/<[^>]*>/gu, ""));
+          expect(words, `${name} ${reply} 파일 글자`).not.toMatch(forbidden);
+          expect(words, `${name} ${reply} 옛 칸 이름`).not.toMatch(/감소대책|허용여부/u);
         }
       }
       expect(fetchSpy).not.toHaveBeenCalled();
