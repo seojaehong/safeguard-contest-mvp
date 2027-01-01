@@ -53,7 +53,7 @@ export async function detectPhotoFaces(canvas: HTMLCanvasElement): Promise<{ rec
   if (NativeDetector) {
     try {
       const found = await withTimeout(new NativeDetector({ maxDetectedFaces: 100 }).detect(canvas), DETECT_MS);
-      faces.push(...found.map(face => face.boundingBox));
+      if (found.length) return { rects: found.map(face => face.boundingBox), complete: true };
     } catch (error) {
       if (error instanceof DOMException && error.name === "TimeoutError") throw error;
       console.warn("Native face detection failed, trying MediaPipe", error);

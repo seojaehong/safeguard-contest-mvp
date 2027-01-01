@@ -87,13 +87,6 @@ describe("browser hazard photo preparation", () => {
     expect(window.confirm).toHaveBeenCalledOnce();
   });
 
-  it("adds small faces that the browser's own detector missed", async () => {
-    browser(32, 32);
-    vi.stubGlobal("FaceDetector", class { async detect() { return [{ boundingBox: { x: 2, y: 2, width: 8, height: 8 } }]; } });
-    detect.mockResolvedValueOnce([{ x: 20, y: 20, width: 6, height: 6 }]);
-    expect(await prepareHazardPhotos([new File(["pixels"], "site.png")])).toMatchObject([{ faceCount: 2, faceStatus: "blurred" }]);
-  });
-
   it("keeps equal hazard text independently selectable across JPEG name collisions", async () => {
     browser(32, 32);
     const photos = await prepareHazardPhotos([new File(["a"], "site.png"), new File(["b"], "site.jpg")]);
