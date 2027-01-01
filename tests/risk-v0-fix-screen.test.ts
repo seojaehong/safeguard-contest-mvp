@@ -46,8 +46,8 @@ describe("고치기 화면 — 처음 만든 평가표에 맞는 안내", () => 
     expect(workspace).toContain('data-testid="fix-guide"');
   });
 
-  it("평가표에 감소대책 칸이 있다", () => {
-    expect(workspace).toMatch(/<th>감소대책<\/th>/u);
+  it("평가표에 개선대책 칸이 있다", () => {
+    expect(workspace).toMatch(/<th>개선대책<\/th>/u);
     expect(workspace).toContain("a.fields.controlMeasure");
   });
 

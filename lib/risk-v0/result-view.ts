@@ -22,10 +22,10 @@ const FIELD_LABEL: Record<LedgerField, string> = {
   identificationMethod: "파악 방법",
   currentControls: "현재 안전조치",
   legalRequirement: "관련 법령",
-  controlMeasure: "감소대책",
+  controlMeasure: "개선대책",
   interimMeasure: "임시 조치",
   owner: "담당자",
-  due: "완료 예정일",
+  due: "개선 예정일",
   acceptanceCondition: "허용 조건",
   checkCycle: "확인주기",
   completedDate: "완료일",
@@ -36,7 +36,7 @@ const FIELD_LABEL: Record<LedgerField, string> = {
 /** 원장 칸 이름(화면용) */
 export const TARGET_LABEL: Record<TargetKey, string> = {
   unbound: "묶지 않음(원값 보존)",
-  acceptable: "허용 여부(허용·불가)",
+  acceptable: "허용 가능 여부(허용·불가)",
   check: "점검 결과 체크 열(√ — 머리글이 결과)",
   clear: "옮기지 않음(서명 등)",
   hazard_id: "위험요인 ID 열",
@@ -44,9 +44,9 @@ export const TARGET_LABEL: Record<TargetKey, string> = {
   ...(Object.fromEntries(SCALE_AXES.map((a) => [`scale:${a}`, `척도 · ${AXIS_LABEL[a]}`])) as Record<`scale:${ScaleAxis}`, string>)
 };
 
-// ── 0 허용 여부 칸 ──
+// ── 0 허용 가능 여부 칸 ──
 
-/** 원장 허용 여부(RISK_V0_ACCEPTABLE) 선택지 — 파일에서 읽은 「조건부」도 고를 수 있어야 한다. 화면에는 이름만 */
+/** 원장 허용 가능 여부(RISK_V0_ACCEPTABLE) 선택지 — 파일에서 읽은 「조건부」도 고를 수 있어야 한다. 화면에는 이름만 */
 export const ACCEPTABLE_OPTIONS: readonly { key: RiskV0Acceptable; label: string }[] = [
   { key: "unknown", label: "미정" },
   { key: "acceptable", label: "허용 가능" },

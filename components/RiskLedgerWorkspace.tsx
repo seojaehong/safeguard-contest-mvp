@@ -100,7 +100,7 @@ const isKnownParticipation = (item: ParticipationItem) => !item.anonymous && ite
 type TbmCard = Pick<ArtifactRow, "id" | "issued_at" | "edition">;
 type SharingItem = { id: string; timing: string; method: string; shared_at: string; audience: string; audience_count: number | null; method_detail?: string; note?: string; for_new_or_changed_workers: boolean; evidence_refs?: unknown[] };
 
-// 회의 결정(FR-06) — 013 ra_decisions.status 네 값. 허용 여부와는 따로 입력한다(결정에서 허용 여부를 추론하지 않는다).
+// 회의 결정(FR-06) — 013 ra_decisions.status 네 값. 허용 가능 여부와는 따로 입력한다(결정에서 허용 가능 여부를 추론하지 않는다).
 const DECISION_STATUSES = [
   { key: "adopted", label: "채택" },
   { key: "modified", label: "수정 채택" },
@@ -307,7 +307,7 @@ function SiteLedger({ industries, promo, guestEnabled = false, guestOpen, setGue
     recordBase.current = record;
     showRecordStart(record);
   };
-  // 저장 전 허용 여부 입력(행 id 별) — 휴대폰 카드와 표가 같은 값을 보게 화면이 들고 있는다
+  // 저장 전 허용 가능 여부 입력(행 id 별) — 휴대폰 카드와 표가 같은 값을 보게 화면이 들고 있는다
   const [acceptanceDrafts, setAcceptanceDrafts] = useState<Record<string, AcceptanceDraft | undefined>>({});
   const recordDirty = recordDraft.personInCharge !== recordStart.personInCharge ||
     recordDraft.conductedFrom !== recordStart.conductedFrom || recordDraft.conductedTo !== recordStart.conductedTo;
@@ -625,7 +625,7 @@ function SiteLedger({ industries, promo, guestEnabled = false, guestOpen, setGue
     }, recordDraft);
   }
 
-  // 허용 여부는 사람이 행마다 정한다(척도 값·회의 결정에서 추론하지 않는다 — FR-06)
+  // 허용 가능 여부는 사람이 행마다 정한다(척도 값·회의 결정에서 추론하지 않는다 — FR-06)
   async function setAcceptable(row: Assessment, acceptable: Acceptable, condition: string) {
     if (!scope) return;
     await run("acceptable", async () => {
@@ -2012,7 +2012,7 @@ function SiteLedger({ industries, promo, guestEnabled = false, guestOpen, setGue
                 <h3>평가표({assessments.length}행)</h3>
                 {!confirmed ? (
                   <p className={styles.notice} data-testid="fix-guide">
-                    할 일: 줄마다 위험성(상·중·하)·담당자·완료 예정일을 정하고, 허용할 수 있는지 고르세요. 아래 「행별 담당·기한·개선 후 위험성」에서 한 줄씩 저장합니다.
+                    할 일: 줄마다 위험성(상·중·하)·담당자·개선 예정일을 정하고, 허용할 수 있는지 고르세요. 아래 「행별 담당·기한·개선 후 위험성」에서 한 줄씩 저장합니다.
                   </p>
                 ) : null}
                 {/* 휴대폰: 표 대신 줄마다 카드 한 장 — 안 정한 줄을 먼저, 누르면 그 줄 편집기(261202 재홍님 「옆으로 넘친다」) */}
@@ -2029,9 +2029,9 @@ function SiteLedger({ industries, promo, guestEnabled = false, guestOpen, setGue
                         </span>
                       </button>
                       <div className={styles.cardAcceptance}>
-                        <span>허용 여부</span>
+                        <span>허용 가능 여부</span>
                         <AcceptanceInput onDirty={markForm("condition:" + a.id)} key={JSON.stringify([a.acceptable, a.fields.acceptanceCondition])}
-                          label={`${rowLabel(a.anchorRow, i + 1)} 허용 여부`} value={a.acceptable} condition={a.fields.acceptanceCondition ?? ""}
+                          label={`${rowLabel(a.anchorRow, i + 1)} 허용 가능 여부`} value={a.acceptable} condition={a.fields.acceptanceCondition ?? ""}
                           readOnly={confirmed} disabled={Boolean(busy)}
                           draft={acceptanceDrafts[a.id]} onDraft={draft => setAcceptanceDrafts(all => ({ ...all, [a.id]: draft }))}
                             onSave={(value, condition) => void setAcceptable(a, value, condition)} />
@@ -2041,7 +2041,7 @@ function SiteLedger({ industries, promo, guestEnabled = false, guestOpen, setGue
                 </ul>
                 <div className={`${styles.scroll} ${styles.tall} ${styles.fixTable}`}>
                   <table className={styles.table}>
-                    <thead><tr><th>행</th><th>작업</th><th>유해·위험요인</th><th>감소대책</th><th>위험성</th><th>허용 여부</th><th>담당자</th>{confirmed ? <th>위험요인 ID</th> : null}</tr></thead>
+                    <thead><tr><th>행</th><th>작업</th><th>유해·위험요인</th><th>개선대책</th><th>위험성</th><th>허용 가능 여부</th><th>담당자</th>{confirmed ? <th>위험요인 ID</th> : null}</tr></thead>
                     <tbody>
                       {assessments.map((a, i) => (
                         <tr key={a.id} id={cycle.status === "confirmed" ? `risk-edit-${a.id}` : undefined} tabIndex={cycle.status === "confirmed" ? -1 : undefined}>
@@ -2053,7 +2053,7 @@ function SiteLedger({ industries, promo, guestEnabled = false, guestOpen, setGue
                           <td>{cellText(a.scale.riskLevel)}</td>
                           <td>
                             <AcceptanceInput onDirty={markForm("table-condition:" + a.id)} key={JSON.stringify([a.acceptable, a.fields.acceptanceCondition])}
-                              label={`${rowLabel(a.anchorRow, i + 1)} 허용 여부`} value={a.acceptable} condition={a.fields.acceptanceCondition ?? ""}
+                              label={`${rowLabel(a.anchorRow, i + 1)} 허용 가능 여부`} value={a.acceptable} condition={a.fields.acceptanceCondition ?? ""}
                               readOnly={cycle.status === "confirmed"} disabled={Boolean(busy)}
                               draft={acceptanceDrafts[a.id]} onDraft={draft => setAcceptanceDrafts(all => ({ ...all, [a.id]: draft }))}
                             onSave={(value, condition) => void setAcceptable(a, value, condition)} />
@@ -2110,7 +2110,7 @@ function SiteLedger({ industries, promo, guestEnabled = false, guestOpen, setGue
                 <Fold when={firstTimeCycle} title="회의에서 정한 것 적기">
                 {assessments.length > 0 ? (
                   <fieldset className={styles.fieldset} data-testid="risk-decision">
-                    <legend>회의 결정(상태·확인자·근거 — 허용 여부는 위 표에서 행마다)</legend>
+                    <legend>회의 결정(상태·확인자·근거 — 허용 가능 여부는 위 표에서 행마다)</legend>
                     {!confirmed && <div className={styles.bar}>
                       <label className={styles.field}>
                         <span>회의</span>
@@ -2206,9 +2206,9 @@ function SiteLedger({ industries, promo, guestEnabled = false, guestOpen, setGue
                     <ControlStageInput source={assessments.find((row) => row.id === actionDraft.assessmentId)?.fields.controlMeasure ?? ""} value={actionDraft.controlStage}
                       onStage={(controlStage) => setActionDraft({ ...actionDraft, controlStage })}
                       onProposal={(proposal) => setActionDraft({ ...actionDraft, ...proposal })} />
-                    <label className={styles.field}><span>감소대책</span><input value={actionDraft.measure} onChange={(e) => setActionDraft({ ...actionDraft, measure: e.target.value })} /></label>
+                    <label className={styles.field}><span>개선대책</span><input value={actionDraft.measure} onChange={(e) => setActionDraft({ ...actionDraft, measure: e.target.value })} /></label>
                     <label className={styles.field}><span>담당</span><input value={actionDraft.owner} onChange={(e) => setActionDraft({ ...actionDraft, owner: e.target.value })} /></label>
-                    <label className={styles.field}><span>완료 예정일</span><input type="date" value={actionDraft.dueOn} onChange={(e) => setActionDraft({ ...actionDraft, dueOn: e.target.value })} /></label>
+                    <label className={styles.field}><span>개선 예정일</span><input type="date" value={actionDraft.dueOn} onChange={(e) => setActionDraft({ ...actionDraft, dueOn: e.target.value })} /></label>
                     <button type="button" onClick={addAction} disabled={!actionDraft.assessmentId || !actionDraft.measure.trim() || !actionDraft.controlStage || Boolean(busy)}>조치 추가</button>
                   </div>
                 ) : null}
@@ -2267,7 +2267,7 @@ function SiteLedger({ industries, promo, guestEnabled = false, guestOpen, setGue
                   {lastExcel && <p>마지막으로 받은 파일 · {lastExcel} (한국 시각)</p>}
                 </div>}
                 {useSource && bindings.some(item => item.standard) &&
-                  <p className={styles.finishConflict}>「같은 서식」은 위험성평가표 시트만 바꿔요. 표지와 감소대책 실행, 참여 기록 같은 다른 시트는 올린 파일 그대로예요.
+                  <p className={styles.finishConflict}>「같은 서식」은 위험성평가표 시트만 바꿔요. 표지와 개선대책 실행, 참여 기록 같은 다른 시트는 올린 파일 그대로예요.
                     모두 맞추려면 「기본 서식」으로 받아 주세요. 대신 올린 파일에만 적은 값(확인자 등)은 빠져요.</p>}
                 {confirmed && !firstTimeCycle && confirmedMaterials}
                 {useSource && Boolean(exportReview?.conflicts.length) && <p className={styles.finishConflict}>
@@ -2513,7 +2513,7 @@ function FormExamples() {
   );
 }
 
-/** 고치기 카드 — 위험성·허용 여부·담당 중 하나라도 비었으면 「정할 것」 */
+/** 고치기 카드 — 위험성·허용 가능 여부·담당 중 하나라도 비었으면 「정할 것」 */
 function needsDecision(a: { scale: { riskLevel?: unknown }; acceptable?: string | null; fields: { owner?: string | null } }): boolean {
   const level = a.scale.riskLevel;
   return level === undefined || level === null || level === "" || !a.acceptable || a.acceptable === "unknown" || !a.fields.owner;

@@ -234,11 +234,11 @@ describe("buildMeetingSnapshot", () => {
     for (const list of [ids(snap.decisions), ids(snap.actions), ids(snap.deferred)]) expect(new Set(list).size).toBe(list.length);
   });
 
-  it("허용 불가인데 대책이 비면 action 이 아니라 deferred(감소대책 미정)", () => {
+  it("허용 불가인데 대책이 비면 action 이 아니라 deferred(개선대책 미정)", () => {
     const rows = [row({ hazardId: "X", acceptable: "unacceptable", controlMeasure: "  " })];
     const snap = buildMeetingSnapshot(base({ kind: "final", status: { label: "확정", version: 1 }, rows }));
     expect(snap.actions).toEqual([]);
-    expect(snap.deferred).toEqual([{ id: "X", hazard: "합성 위험요인", reason: "감소대책 미정" }]);
+    expect(snap.deferred).toEqual([{ id: "X", hazard: "합성 위험요인", reason: "개선대책 미정" }]);
   });
 
   it("pre keeps the master question count for unchanged completed rows and trims current card fields", () => {

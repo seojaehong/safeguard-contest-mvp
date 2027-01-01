@@ -891,7 +891,7 @@
   outline-offset: 4px;
 }
 
-/* 감소대책처럼 줄바꿈으로 나열한 칸 */
+/* 개선대책처럼 줄바꿈으로 나열한 칸 */
 .preLine {
   white-space: pre-line;
 }

@@ -206,7 +206,7 @@ export function evaluateContentQuality(rows: readonly QualityRowInput[], scales:
     }
   }
 
-  // ── RQ-Q04 감소대책이 같은 문장 — 거의 모두 같으면 회차 1건, 아니면 서로 다른 위험요인 2행 이상에 같은 문장인 행마다 ──
+  // ── RQ-Q04 개선대책이 같은 문장 — 거의 모두 같으면 회차 1건, 아니면 서로 다른 위험요인 2행 이상에 같은 문장인 행마다 ──
   const measured = rows.filter((r) => {
     const m = norm(r.fields.controlMeasure);
     return m && !NO_ACTION.test(m) && squash(m);
@@ -218,7 +218,7 @@ export function evaluateContentQuality(rows: readonly QualityRowInput[], scales:
       groups.set(key, [...(groups.get(key) ?? []), r]);
     }
     const top = Math.max(...[...groups.values()].map((g) => g.length));
-    if (top / measured.length >= 0.8) add("RQ-Q04", cycle, `감소대책이 적힌 ${measured.length}행 가운데 ${top}행이 같은 문장입니다 — 위험요인마다 대책을 따로 정했는지 확인 필요`);
+    if (top / measured.length >= 0.8) add("RQ-Q04", cycle, `개선대책이 적힌 ${measured.length}행 가운데 ${top}행이 같은 문장입니다 — 위험요인마다 대책을 따로 정했는지 확인 필요`);
     else {
       for (const group of groups.values()) {
         if (group.length < 2 || new Set(group.map((r) => squash(r.fields.hazard))).size < 2) continue;
@@ -226,7 +226,7 @@ export function evaluateContentQuality(rows: readonly QualityRowInput[], scales:
           const others = group.filter((o) => o !== r);
           const numbered = others.filter((o) => o.anchorRow).map((o) => o.anchorRow);
           const list = [numbered.length ? `${numbered.join("·")}행` : "", others.length > numbered.length ? "추가한 행" : ""].filter(Boolean).join("·");
-          add("RQ-Q04", targetOf(r), `${where(r)}: 감소대책이 ${list}과 같은 문장이에요. 위험요인이 다른데 대책이 같아요 — 위험요인마다 맞는 대책을 따로 정했는지 확인 필요`, "controlMeasure");
+          add("RQ-Q04", targetOf(r), `${where(r)}: 개선대책이 ${list}과 같은 문장이에요. 위험요인이 다른데 대책이 같아요 — 위험요인마다 맞는 대책을 따로 정했는지 확인 필요`, "controlMeasure");
         }
       }
     }
@@ -246,13 +246,13 @@ export function evaluateContentQuality(rows: readonly QualityRowInput[], scales:
     }
   }
 
-  // ── RQ-Q06·Q07 위험요인·감소대책이 일반어뿐(행) ──
+  // ── RQ-Q06·Q07 위험요인·개선대책이 일반어뿐(행) ──
   for (const row of rows) {
     const hazard = norm(row.fields.hazard);
     if (genericOnly(hazard, GENERIC_HAZARD)) add("RQ-Q06", targetOf(row), `${where(row)}: 위험요인이 「${clip(hazard)}」처럼 일반어뿐입니다 — 어떤 설비·작업에서 어떤 재해가 나는지 적혀 있는지 확인 필요`, "hazard");
     const measure = norm(row.fields.controlMeasure);
     if (!NO_ACTION.test(measure) && genericOnly(measure, GENERIC_MEASURE)) {
-      add("RQ-Q07", targetOf(row), `${where(row)}: 감소대책이 「${clip(measure)}」처럼 일반어뿐입니다 — 설비·작업 방법을 바꾸는 대책이 있는지 확인 필요`, "controlMeasure");
+      add("RQ-Q07", targetOf(row), `${where(row)}: 개선대책이 「${clip(measure)}」처럼 일반어뿐입니다 — 설비·작업 방법을 바꾸는 대책이 있는지 확인 필요`, "controlMeasure");
     }
   }
   return findings;

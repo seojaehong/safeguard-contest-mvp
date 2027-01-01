@@ -88,7 +88,7 @@ export function gradeOf(scaleId: string, raw: RawValues): GradeResult {
     case "checklist_v1":
       return { grade: null, reason: "체크리스트는 등급 없음(원값이 결과)" };
     case "direct_v1":
-      return { grade: null, reason: "직접 결정은 등급 없음(허용 여부만)" };
+      return { grade: null, reason: "직접 결정은 등급 없음(허용 가능 여부만)" };
     case "three_level_v1": {
       // 원장(scale-spec PHASE_KEYS)은 위험성 칸을 riskLevel 로 둔다 — level 이 없으면 riskLevel 을 읽는다(level 우선)
       const value = typeof raw.level === "string" ? raw.level : raw.riskLevel;

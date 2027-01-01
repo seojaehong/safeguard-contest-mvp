@@ -201,6 +201,7 @@ export interface XlsxSpecSheet {
   /** 1행 제목. 있으면 열 수만큼 병합한다. */
   title?: string;
   style?: "report";
+  theme?: "water";
   info?: { label: string; value: string }[];
   rowHeight?: number;
   notes?: string[];
