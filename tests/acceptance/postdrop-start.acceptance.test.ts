@@ -1,8 +1,12 @@
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { chromium, type Browser, type Page } from "playwright";
+import { preprocessCSS, resolveConfig } from "vite";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import HomePage from "@/app/page";
+import brand from "@/components/BrandPage.module.css";
+import shell from "@/components/LaunchShell.module.css";
 import { button, memberBundle } from "./helpers/launch-ux-d-page";
 
 const origin = "http://127.0.0.1";
@@ -11,12 +15,28 @@ const notice = "저장은 로그인 뒤 · 올린 엑셀 원본은 바뀌지 않
 let browser: Browser;
 let assets: Awaited<ReturnType<typeof memberBundle>>;
 let home: string;
+let homeCss: string;
+
+async function homeModuleCss(file: string, classes: Readonly<Record<string, string>>) {
+  // Reuse the exact class names Vitest supplied to HomePage, including its file hashes.
+  const config = await resolveConfig({
+    configFile: false, envDir: false,
+    css: { modules: { generateScopedName: name => classes[name] } },
+  }, "build");
+  const path = resolve("components", file);
+  return (await preprocessCSS(await readFile(path, "utf8"), path, config)).code;
+}
 
 beforeAll(async () => {
   vi.stubEnv("SAFECLAW_RISK_LEDGER_ENABLED", "true");
   vi.stubEnv("SAFECLAW_FIRST_TIME_GUEST", "true");
   vi.stubEnv("SAFECLAW_FIRST_TIME_ALL_INDUSTRIES", "true");
   home = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({}) }));
+  homeCss = (await Promise.all([
+    readFile("app/globals.css", "utf8"),
+    homeModuleCss("BrandPage.module.css", brand),
+    homeModuleCss("LaunchShell.module.css", shell),
+  ])).join("\n");
   assets = await memberBundle();
   browser = await chromium.launch();
 }, 60_000);
@@ -27,15 +47,16 @@ afterAll(async () => {
 });
 
 async function openHome(page: Page) {
-  const head = '<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"><body>';
+  const head = (css: string) => `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="${css}"><body>`;
   // The existing workspace harness selects its anonymous session with #guest.
   const guest = '<div id="root"></div><script>history.replaceState(null,"","#guest");window.process={env:{},browser:true}</script><script src="/app.js"></script>';
   await page.route("**/*", route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
     switch (url.pathname) {
-      case "/": return route.fulfill({ contentType: "text/html", body: head + home + "</body></html>" });
-      case startPath: return route.fulfill({ contentType: "text/html", body: head + guest + "</body></html>" });
+      case "/": return route.fulfill({ contentType: "text/html", body: head("/home.css") + home + "</body></html>" });
+      case startPath: return route.fulfill({ contentType: "text/html", body: head("/app.css") + guest + "</body></html>" });
+      case "/home.css": return route.fulfill({ contentType: "text/css", body: homeCss });
       case "/app.css": return route.fulfill({ contentType: "text/css", body: assets.css });
       case "/app.js": return route.fulfill({ contentType: "application/javascript", body: assets.js });
       case "/api/risk-v0/usage": return route.fulfill({ json: { ok: true } });
