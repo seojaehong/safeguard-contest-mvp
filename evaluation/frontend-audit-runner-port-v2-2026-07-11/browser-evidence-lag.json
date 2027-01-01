@@ -1150,5 +1150,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "점검 사진에서 다른 위험을 찾아 평가표 초안에 넣기",
     "recordedAt": "2027-01-01"
+  },
+  {
+    "sourceIdentity": "25a55f819a8f33f3e09e6ec23f641142bae58a455723ac99d374ed69ce2d6b12",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "점검 사진에서 찾은 위험의 대책 칸을 비우고 로그인 안내를 단추로 바꿈(390px 로컬 확인)",
+    "recordedAt": "2027-01-01"
   }
 ]
