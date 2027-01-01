@@ -1180,5 +1180,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "점검 화면에 새 그림체와 색 적용",
     "recordedAt": "2027-01-01"
+  },
+  {
+    "sourceIdentity": "fefa0876f2079bf3b53601c62b415073d65af9d22ea1a90545171d9bd30967f5",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "서류 칸 이름과 견본 그림 갱신",
+    "recordedAt": "2027-01-01"
   }
 ]
