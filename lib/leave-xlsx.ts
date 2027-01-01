@@ -8,6 +8,8 @@
  * CSV 는 한글 인코딩 사고가 나고, 열 너비·서식이 없어 그대로 쓰기 어렵다.
  */
 
+import type { Workbook } from "exceljs";
+
 export interface SheetSpec {
   name: string;
   /** 표 제목 줄 (선택) */
@@ -116,7 +118,11 @@ export async function buildWorkbook(sheets: SheetSpec[]) {
 }
 
 export async function downloadXlsx(fileName: string, sheets: SheetSpec[]): Promise<void> {
-  const wb = await buildWorkbook(sheets);
+  await saveWorkbook(fileName, await buildWorkbook(sheets));
+}
+
+/** 다른 서식의 워크북도 같은 방법으로 브라우저에서 바로 저장한다 */
+export async function saveWorkbook(fileName: string, wb: Workbook): Promise<void> {
   const buf = await wb.xlsx.writeBuffer();
   const url = URL.createObjectURL(
     new Blob([buf], {
@@ -127,5 +133,6 @@ export async function downloadXlsx(fileName: string, sheets: SheetSpec[]): Promi
   a.href = url;
   a.download = fileName.endsWith(".xlsx") ? fileName : `${fileName}.xlsx`;
   a.click();
-  URL.revokeObjectURL(url);
+  // 바로 지우면 일부 브라우저에서 내려받기가 끊긴다
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

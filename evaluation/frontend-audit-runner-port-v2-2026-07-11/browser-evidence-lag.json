@@ -1108,5 +1108,23 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "6+1 사전점검 랜딩",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "cb486f0fa600cc92f386c7d4935e6e12b37ec3f0dcca5530595ab3307eb8e5f6",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "6+1·한파 점검 결과를 엑셀과 표로 된 인쇄 기록으로 받기, 확인법 접기",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "ac887accfe7d7ded518dd20a66634192fb1d20ed6884f373803bc6f6b3ab5fda",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "문항 그림과 전후 사진 칸",
+    "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "d88ddbeb0edeaad33f6160a9dd93b88dff6d622c4b3d1eb90bdd0f6483ba890f",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "한파 조문 개정 반영과 점검 기록 인쇄·엑셀 보완. 390px 한파 화면과 인쇄물을 눈으로 확인",
+    "recordedAt": "2027-01-01"
   }
 ]

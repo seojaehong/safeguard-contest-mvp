@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { CheckRecordPrint } from "@/components/CheckRecordPrint";
 import type { FactoryCheckItem } from "@/lib/factory-check/content";
+import { CHECK_PICTURES } from "@/lib/factory-check/pictures";
+import { ANSWER_LABEL, buildRecord, lawText, type RecordText } from "@/lib/factory-check/record";
 import { EMPTY_STATE, koreanToday, parseState, summarize, type Answer, type CheckArea, type FactoryCheckState } from "@/lib/factory-check/result";
 import { watchToday } from "@/lib/factory-check/watch-today";
 import { LAUNCH_HOME } from "@/lib/launch-home";
@@ -30,15 +33,14 @@ export type CheckConfig = {
   /** 고칠 일 아래에 적는, 법에 적힌 것과 권하는 것의 구분 */
   lawNote: string;
   source: ReactNode;
+  /** 인쇄물과 엑셀에 쓰는 제목·파일 이름·출처 */
+  record: RecordText;
   /** 함께 볼 다른 점검 */
   related: ReactNode;
 };
 
-const CHOICES: { value: Answer; label: string }[] = [
-  { value: "yes", label: "괜찮아요" },
-  { value: "no", label: "고쳐야 해요" },
-  { value: "unsure", label: "모르겠어요" },
-];
+const DOWNLOAD_STATUS = { "": "", busy: "엑셀을 만들고 있어요.", done: "엑셀 파일을 내려받았어요.", failed: "엑셀을 만들지 못했어요. 다시 누르거나 인쇄하기를 써 주세요." };
+const CHOICES = (["yes", "no", "unsure"] as const).map((value): { value: Answer; label: string } => ({ value, label: ANSWER_LABEL[value] }));
 
 // 저장을 막아 둔 브라우저에서도 점검은 되어야 한다. 실패하면 false 를 돌려 화면에서 알린다.
 function storage(action: (store: Storage) => void) {
@@ -50,14 +52,6 @@ function storage(action: (store: Storage) => void) {
   }
 }
 
-function lawText(item: FactoryCheckItem) {
-  // 같은 법령이 이어지면 법령 이름은 처음 한 번만 적는다
-  const name = (index: number) => (item.laws[index] ? (item.laws[index].law ?? "산업안전보건기준에 관한 규칙") : "");
-  return item.laws
-    .map((law, index) => `${name(index) === name(index - 1) ? "" : `${name(index)} `}${law.article}(${law.title})`)
-    .join(", ");
-}
-
 export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; openedOn?: string }) {
   const { storageKey, oldStorageKey, everyArea } = config;
   // 고르는 단계가 없는 점검은 늘 모든 영역을 고른 것으로 본다
@@ -66,6 +60,13 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
   const [step, setStep] = useState<"pick" | "result" | number>("pick");
   const [today, setToday] = useState(openedOn);
   const [storageNotice, setStorageNotice] = useState("");
+  const [download, setDownload] = useState<keyof typeof DOWNLOAD_STATUS>("");
+  // 답을 바꾸거나 다시 누르면 앞서 만들던 파일은 저장하지 않는다
+  const downloadJob = useRef(0);
+  const clearDownload = () => {
+    downloadJob.current += 1;
+    setDownload("");
+  };
   const heading = useRef<HTMLHeadingElement>(null);
   // 지운 뒤나 다시 연 뒤에 뒤로 가기로 옛 단계가 되살아나지 않게 점검마다 번호를 붙인다
   const run = useRef(0);
@@ -80,6 +81,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
     run.current = Date.now() + Math.random();
     // 휴대폰의 뒤로 가기로도 앞 단계로 돌아간다
     const restoreStep = (event: PopStateEvent) => {
+      clearDownload();
       setStep(event.state?.factoryRun === run.current ? event.state.factoryStep : "pick");
       setToday(koreanToday());
       focusHeading();
@@ -106,7 +108,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
     const saved = storage((store) => store.setItem(storageKey, JSON.stringify(next)));
     // 새 답을 못 남기면 옛 답이 되살아나지 않게 지운다
     if (!saved) storage((store) => store.removeItem(storageKey));
-    setStorageNotice(saved ? "" : "이 브라우저에는 방금 답이 저장되지 않았어요. 다시 열면 지난 답이 보일 수 있으니, 화면을 닫기 전에 결과를 인쇄해 두세요.");
+    setStorageNotice(saved ? "" : "이 브라우저에는 방금 답이 저장되지 않았어요. 다시 열면 지난 답이 보일 수 있으니, 화면을 닫기 전에 결과를 엑셀로 받거나 인쇄해 두세요.");
   };
   const answer = (id: string, value: Answer) =>
     save({ ...state, answers: { ...state.answers, [id]: value }, answeredOn: koreanToday() });
@@ -114,6 +116,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
   const trail = (): (typeof step)[] =>
     window.history.state?.factoryRun === run.current ? window.history.state.factoryTrail : [step];
   const go = (next: typeof step) => {
+    clearDownload();
     setToday(koreanToday());
     setStep(next);
     window.history.pushState({ factoryStep: next, factoryTrail: [...trail(), next], factoryRun: run.current }, "");
@@ -212,8 +215,8 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
           {area.items.map((item) => (
             <li key={item.id} className={styles.card}>
               <h3 id={`q-${item.id}`} className={styles.question}>{item.question}</h3>
-              <p id={`how-${item.id}`} className={styles.text}>{item.how}</p>
-              <div role="radiogroup" aria-labelledby={`q-${item.id}`} aria-describedby={`how-${item.id}`} className={styles.choices}>
+              <Picture id={item.id} />
+              <div role="radiogroup" aria-labelledby={`q-${item.id}`} className={styles.choices}>
                 {[...CHOICES, ...(item.skip ? [{ value: "skip" as const, label: item.skip }] : [])].map((choice) => (
                   <label key={choice.value} className={choice.value === "skip" ? `${styles.choice} ${styles.skip}` : styles.choice}>
                     <input
@@ -226,6 +229,13 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
                     {choice.label}
                   </label>
                 ))}
+              </div>
+              {/* 아는 사람은 답만 누르고 지나가고, 모르겠다고 하면 바로 펼친다 */}
+              <div aria-live="polite">
+              <details key={state.answers[item.id] === "unsure" ? "open" : "closed"} open={state.answers[item.id] === "unsure"} className={styles.how}>
+                <summary>확인하는 법</summary>
+                <p>{item.how}</p>
+              </details>
               </div>
               <div aria-live="polite">
                 {state.answers[item.id] === "no" ? <p className={styles.today}><strong>오늘 할 일</strong> {item.today}</p> : null}
@@ -253,15 +263,31 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
           : "아직 확인할 것이 남았어요";
   const areaOf = (item: FactoryCheckItem) => areas.find((candidate) => candidate.items.includes(item))?.label;
   const notPicked = config.areas.filter((candidate) => !areas.includes(candidate));
+  const record = buildRecord(state, config.areas, config.record);
+  const saveExcel = async () => {
+    const job = ++downloadJob.current;
+    setDownload("busy");
+    try {
+      const [{ buildRecordWorkbook, recordFileName }, { saveWorkbook }] = await Promise.all([import("@/lib/factory-check/record-xlsx"), import("@/lib/leave-xlsx")]);
+      const book = await buildRecordWorkbook(record);
+      if (job !== downloadJob.current) return;
+      await saveWorkbook(recordFileName(record), book);
+      if (job === downloadJob.current) setDownload("done");
+    } catch {
+      if (job === downloadJob.current) setDownload("failed");
+    }
+  };
+  const hasRecord = result.answered + result.skipped > 0;
   return (
-    <section className={styles.wrap}>
+    <>
+    <section className={`${styles.wrap} ${styles.result}`}>
       {pageTitle}
       <h2 ref={heading} tabIndex={-1} className={styles.title}>{headline}</h2>
       <p className={styles.text}>
         {result.total}개 중 {result.answered}개에 답했고, {result.yes}개는 괜찮다고 했어요.
         {result.unsure.length + result.unanswered.length > 0 ? <strong> 모르는 것 {result.unsure.length}개와 답하지 않은 것 {result.unanswered.length}개도 확인하세요.</strong> : null}
         {result.skipped > 0 ? ` 해당하지 않는 ${result.skipped}개는 뺐어요.` : ""}
-        {state.answeredOn && result.answered + result.skipped > 0 ? <> 마지막으로 답을 고친 날은 <time className={styles.date}>{state.answeredOn}</time>이에요.</> : null}
+        {state.answeredOn && hasRecord ? <> 마지막으로 답을 고친 날은 <time className={styles.date}>{state.answeredOn}</time>이에요.</> : null}
       </p>
       <p className={styles.text}>
         {config.picked}: {areas.map((item) => item.label).join(", ")}
@@ -283,7 +309,6 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
                 <dt>남길 기록</dt><dd>{item.proof}</dd>
                 <dt>관련 조문</dt><dd>{lawText(item)}</dd>
               </dl>
-              <p className={styles.blank}>담당자 ______________ 끝낸 날 ______________</p>
             </li>
           ))}
         </ol>
@@ -294,20 +319,50 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
       <Remaining title="모르겠다고 답한 것" showHow items={result.unsure} />
       <Remaining title="아직 답하지 않은 것" items={result.unanswered} />
       <div className={styles.actions}>
-        {result.answered > 0 ? <button type="button" className={styles.primary} onClick={() => window.print()}>인쇄하기</button> : null}
+        {hasRecord ? (
+          <>
+            <button type="button" className={styles.primary} onClick={saveExcel}>엑셀로 받기</button>
+            <button type="button" className={styles.secondary} onClick={() => window.print()}>인쇄하기</button>
+          </>
+        ) : null}
         <Link prefetch={false} className={styles.secondary} href={LAUNCH_HOME}>위험성평가표 만들기</Link>
         <button type="button" className={styles.secondary} onClick={() => goBack(0)}>답 고치기</button>
         <button type="button" className={styles.secondary} onClick={reset}>지우고 처음부터</button>
       </div>
+      <p role="status" className={styles.sub}>{DOWNLOAD_STATUS[download]}</p>
+      {hasRecord ? (
+        <p className={styles.sub}>
+          {record.plans.length > 0
+            ? "점검 기록과 개선 계획이 한 파일에 담겨요. 사업장 이름과 담당자를 적고, 고치기 전과 고친 뒤 사진을 빈칸에 넣으세요."
+            : "점검 기록을 파일로 받아 사업장 이름과 점검한 사람을 적으세요."}
+        </p>
+      ) : null}
       <p className={`${styles.sub} ${styles.related}`}>{config.related}</p>
       <p className={styles.source}>{config.source}</p>
     </section>
+    <CheckRecordPrint record={record} />
+    </>
   );
 }
 
 /** 「2월 1일」이 줄 끝에서 갈라지지 않게 붙인다 */
 function keepDates(text: string) {
   return text.replace(/(\d월) (\d)/g, "$1\u00a0$2");
+}
+
+function Picture({ id }: { id: string }) {
+  const picture = CHECK_PICTURES[id];
+  if (!picture) return null;
+  return (
+    <figure className={styles.picture}>
+      {/* 아래 두 줄이 그림을 설명하므로 대체 글은 비운다 */}
+      <img src={`/check/${id}.webp`} alt="" width={840} height={picture.height} loading="lazy" />
+      <figcaption>
+        <span><strong>괜찮은 예</strong> {picture.good}</span>
+        <span><strong>고칠 예</strong> {picture.bad}</span>
+      </figcaption>
+    </figure>
+  );
 }
 
 function Remaining({ title, showHow, items }: { title: string; showHow?: boolean; items: FactoryCheckItem[] }) {

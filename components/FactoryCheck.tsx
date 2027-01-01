@@ -26,6 +26,12 @@ const config: CheckConfig = {
       <a href={FACTORY_CHECK_SOURCE_URL} target="_blank" rel="noreferrer">노동부 자료</a>를 바탕으로 SafeClaw가 다시 쓴 자체 점검이며 점검을 마쳐도 감독 대상에서 빠지는 것은 아니에요. 노동부 자료는 2026년 12월 28일에 나왔어요.
     </>
   ),
+  record: {
+    title: "제조업 6+1 자체 점검 기록",
+    fileName: "제조업6+1_자체점검기록",
+    lawNote: "할 일에는 법에 적힌 것과 SafeClaw가 권하는 것이 함께 있습니다. 정확한 기준은 관련 조문에서 확인하세요.",
+    source: `노동부 자료(2026년 12월 28일)를 바탕으로 SafeClaw가 다시 쓴 자체 점검이며 점검을 마쳐도 감독 대상에서 빠지는 것은 아닙니다. 노동부 자료: ${FACTORY_CHECK_SOURCE_URL}`,
+  },
   related: <>추운 곳에서 일하는 사람이 있으면 <Link prefetch={false} href="/tools/cold-check">한파 5대 수칙 점검</Link>도 해 보세요.</>,
 };
 

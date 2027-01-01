@@ -78,15 +78,43 @@ function contentText(): string[] {
   ]);
 }
 
-// A draft may be explained as such. A bare citation makes it look effective.
-function citesDraftAsCurrent(value: string): boolean {
-  return compact(value).split(/[.!?。！？]/u).some(sentence => {
-    const citation =
-      /(?:^|[^\d])(?:제?563조(?!제?1항)|제?558조(?!제?[1-4]호))/u;
-    const draft =
-      /입법예고|개정안|개정중|개정절차|공포전|미공포|아직공포되지|아직시행되지|현행조문이아니/u;
-    return citation.test(sentence) && !draft.test(sentence);
-  });
+// The cold-work amendment took effect on 2026-12-31 (MOEL Ordinance No. 498).
+// Nothing may still describe it as a draft or as pending.
+const draftStatus =
+  /입법예고|개정안|개정(?:중|절차|예정|진행|을앞두|되기전)|아직(?:개정|공포|시행)되지|공포(?:전|예정|되기전|되면)|미공포|시행예정|현행조문이아니/u;
+const article563 = /(?:^|[^\d])제?563조(?!의\d)/u;
+const rule563Title = "한랭장해한파장해예방조치";
+const ruleName = /산업안전보건기준에관한규칙|안전보건규칙/u;
+// Avoid hours such as "3시간" and "13시"; catch "오전 3시", "3~9시", "09:00".
+const clockTime = /(?:^|[^\d])0?[39](?::00)?시(?!간)|(?:^|[^\d])0?[39]:00/u;
+const legalDuty = /의무|법|규칙/u;
+// "방법" and "규칙적" are ordinary words, not legal claims.
+const notLegal = /방법|해법|문법|어법|규칙적/gu;
+
+const normalizeTitle = (text: string) => compact(text).replace(/[·ㆍ・‧∙]/gu, "");
+const sentences = (text: string) =>
+  compact(text).split(/[.!?。！？]/u).filter(sentence => sentence.length > 0);
+
+function claimsDraft(value: string): boolean {
+  return draftStatus.test(compact(value));
+}
+
+// Recommended hours are MOEL guidance, not a rule. Do not put them in a
+// sentence that also speaks of duty, law, or rule.
+function callsClockTimeDuty(value: string): boolean {
+  return sentences(value).some(sentence =>
+    clockTime.test(sentence) && legalDuty.test(sentence.replace(notLegal, "")),
+  );
+}
+
+type ColdLaw = FactoryCheckItem["laws"][number];
+
+function cites563(law: ColdLaw): boolean {
+  return article563.test(compact(law.article));
+}
+
+function lawLine(law: ColdLaw): string {
+  return [law.law, law.article, law.title].join(" ");
 }
 
 describe("한파 5대 수칙 점검 자료", () => {
@@ -128,14 +156,36 @@ describe("한파 5대 수칙 점검 자료", () => {
     }
   });
 
-  it("제563조 제2항·제3항과 제558조 제5호 입법예고안을 현행 근거나 문구로 적지 않는다", () => {
-    for (const item of allItems) {
-      for (const law of item.laws) {
-        const citation = [law.law, law.article, law.title].join(" ");
-        expect(citesDraftAsCurrent(citation), `${item.id} ${citation}`).toBe(false);
+  it("옷·여분·휴식·작업시간대·119 신고·증상 알리기에는 제563조와 그 제목을 근거로 단다", () => {
+    const byId = new Map(allItems.map(item => [item.id, item]));
+    for (const id of ["K1", "K2", "K5", "K8", "K10", "K11"]) {
+      const item = byId.get(id);
+      expect(item, id).toBeDefined();
+      const matches = (item?.laws ?? []).filter(cites563);
+      expect(matches.map(lawLine), `${id} 제563조`).not.toEqual([]);
+      for (const law of matches) {
+        expect(compact(law.law ?? ""), `${id} ${lawLine(law)}`).toMatch(ruleName);
+        expect(normalizeTitle(law.title), `${id} ${lawLine(law)}`).toContain(rule563Title);
       }
     }
-    expect(contentText().filter(citesDraftAsCurrent)).toEqual([]);
+  });
+
+  it("쉼터 난방·물·특보 담당자에는 제563조를 근거로 달지 않는다", () => {
+    const byId = new Map(allItems.map(item => [item.id, item]));
+    for (const id of ["K4", "K6", "K7"]) {
+      const item = byId.get(id);
+      expect(item, id).toBeDefined();
+      const lines = (item?.laws ?? []).map(lawLine);
+      expect(lines.filter(line => article563.test(compact(line))), id).toEqual([]);
+    }
+  });
+
+  it("규칙이 아직 개정 중·입법예고·공포 전이라는 말이 자료 어디에도 없다", () => {
+    expect(contentText().filter(claimsDraft)).toEqual([]);
+  });
+
+  it("오전 3시·9시 같은 시각을 법·규칙상 의무라고 한 문장이 없다", () => {
+    expect(contentText().filter(callsClockTimeDuty)).toEqual([]);
   });
 
   it("사전점검·집중감독·대책 종료 날짜와 노동부 보도자료 번호가 맞는다", () => {
@@ -157,7 +207,8 @@ describe("한국 날짜에 따른 한파 안내", () => {
     checkText(start, first);
     checkText(end, last);
     expect(compact(end)).toBe(compact(start));
-    expect([start, end].filter(citesDraftAsCurrent)).toEqual([]);
+    expect([start, end].filter(claimsDraft)).toEqual([]);
+    expect([start, end].filter(callsClockTimeDuty)).toEqual([]);
   });
 
   it("여섯 구간의 안내가 모두 다르고 경계 다음 날에는 새 안내로 바뀐다", () => {
@@ -446,7 +497,7 @@ describe("저장된 답이 없는 한파 점검 첫 화면", () => {
     expect(start?.getAttribute("aria-disabled")).not.toBe("true");
   });
 
-  it("다섯 수칙 이름과 기간 안내, 브라우저에만 답이 남는다는 말과 개정 중 안내가 있다", async () => {
+  it("다섯 수칙 이름과 기간 안내, 브라우저에만 답이 남는다는 말이 있고 개정 중이라는 말은 없다", async () => {
     const { text } = await firstScreen();
     for (const [id, label] of layout) {
       expect(text, id).toContain(compact(label));
@@ -456,10 +507,44 @@ describe("저장된 답이 없는 한파 점검 첫 화면", () => {
       /사전점검기간|집중감독기간|한파대책기간/u.test(text),
     ).toBe(true);
     expect(text).toMatch(/브라우저(?:안)?(?:에|에서)?만/u);
-    expect(text).toMatch(/세부규칙[^.!?]*(?:개정중|아직[^.!?]*개정|입법예고)/u);
     expect(text).not.toMatch(forbidden);
     expect(text).not.toMatch(diagnosisRequest);
-    expect(citesDraftAsCurrent(text)).toBe(false);
+    expect(claimsDraft(text)).toBe(false);
+  });
+
+  it("제563조, 시행일 2026년 12월 31일, 한파특보가 내린 때의 의무라는 조건을 보인다", async () => {
+    const { text } = await firstScreen();
+    expect(text).toMatch(article563);
+
+    const effective = /2026(?:년|[.\-/])0?12(?:월|[.\-/])31일?/u;
+    expect(
+      sentences(text).some(sentence => effective.test(sentence) && sentence.includes("시행")),
+    ).toBe(true);
+
+    const warning = /한파특보[^.!?]{0,12}(?:발효|내린|내려진|내려지|발령|뜬|뜨면|때|시)/u;
+    expect(
+      sentences(text).some(sentence =>
+        warning.test(sentence) && /의무|해야|지켜야|563조/u.test(sentence),
+      ),
+    ).toBe(true);
+  });
+
+  it("오전 3시·9시 같은 시각을 법·규칙상 의무라고 한 문단이 없다", async () => {
+    const { elements } = await firstScreen();
+    const blockTags = new Set([
+      "p", "li", "div", "ul", "ol", "dl", "dt", "dd", "h1", "h2", "h3", "h4", "h5", "h6",
+      "section", "article", "header", "footer", "aside", "nav", "main", "table", "tr",
+      "td", "th", "details", "summary", "form", "fieldset", "blockquote", "figcaption",
+    ]);
+    // Innermost blocks: sibling headings are not merged into one sentence.
+    const blocks = elements.filter(el =>
+      blockTags.has(el.tagName.toLowerCase()) &&
+      !Array.from(el.getElementsByTagName("*")).some(child =>
+        blockTags.has(child.tagName.toLowerCase()),
+      ),
+    );
+    expect(blocks.length).toBeGreaterThan(0);
+    expect(blocks.map(el => el.textContent ?? "").filter(callsClockTimeDuty)).toEqual([]);
   });
 
   it("노동부 출처와 자체 점검의 한계를 명세 문장 그대로 표시한다", async () => {
@@ -601,10 +686,11 @@ const coldComponent = inspectComponents("components/ColdCheck.tsx");
 const factoryComponent = inspectComponents("components/FactoryCheck.tsx");
 
 describe("한파 점검 컴포넌트와 불러오는 하위 컴포넌트", () => {
-  it("답하기·결과 화면을 포함한 문구에 금지어와 병명 요구, 입법예고안의 현행 조문 표기가 없다", () => {
+  it("답하기·결과 화면을 포함한 문구에 금지어와 병명 요구, 개정 중·입법예고라는 말, 시각을 의무라고 한 문장이 없다", () => {
     expect(coldComponent.copy.filter(value => forbidden.test(compact(value)))).toEqual([]);
     expect(coldComponent.copy.filter(value => diagnosisRequest.test(compact(value)))).toEqual([]);
-    expect(coldComponent.copy.filter(citesDraftAsCurrent)).toEqual([]);
+    expect(coldComponent.copy.filter(claimsDraft)).toEqual([]);
+    expect(coldComponent.copy.filter(callsClockTimeDuty)).toEqual([]);
   });
 
   it("이벤트 처리에도 직접 통신 API나 폼 전송 주소가 없다", () => {
