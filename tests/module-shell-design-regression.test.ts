@@ -313,7 +313,7 @@ describe("module shell design regression", () => {
 
     for (const [workspace, module] of [[workspaceDay, moduleDay], [workspaceNight, moduleNight]] as const) {
       const expectedAccent = workspaceAccent[workspace.theme];
-      const expectedRgb = workspace.theme === "day" ? "rgb(0, 106, 142)" : "rgb(138, 180, 248)";
+      const expectedRgb = workspace.theme === "day" ? "rgb(0, 106, 142)" : "rgb(154, 219, 232)";
       expect(workspace.accent, `workspace ${workspace.theme}`).toBe(expectedAccent);
       expect(module.accent, `module ${module.theme}`).toBe(expectedAccent);
       expect(module.principalBackground, `command ${module.theme}`).toBe(expectedRgb);
