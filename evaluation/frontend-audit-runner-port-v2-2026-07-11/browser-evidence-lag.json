@@ -1174,5 +1174,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "홍보 페이지 그림체를 브랜드에 맞춤",
     "recordedAt": "2027-01-01"
+  },
+  {
+    "sourceIdentity": "3d6128e9171cf937551e36b0d0844b7d995eb324d1f1939f7e94bd53d7144da5",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "점검 화면에 새 그림체와 색 적용",
+    "recordedAt": "2027-01-01"
   }
 ]

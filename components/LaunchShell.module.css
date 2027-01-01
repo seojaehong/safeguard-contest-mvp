@@ -160,6 +160,8 @@
   --rule-soft: #cfdfe4;
   --sign-blue: #006a8e;
   --sign-blue-hover: #00536f;
+  --sign-blue-soft: #e4f4f8;
+  --sign-yellow-soft: #e4f4f8;
   --edge: clamp(20px, 4.5vw, 86px);
 }
 
