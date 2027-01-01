@@ -164,7 +164,7 @@ describe("한파 5대 수칙 점검 자료", () => {
       const matches = (item?.laws ?? []).filter(cites563);
       expect(matches.map(lawLine), `${id} 제563조`).not.toEqual([]);
       for (const law of matches) {
-        expect(compact(law.law), `${id} ${lawLine(law)}`).toMatch(ruleName);
+        expect(compact(law.law ?? ""), `${id} ${lawLine(law)}`).toMatch(ruleName);
         expect(normalizeTitle(law.title), `${id} ${lawLine(law)}`).toContain(rule563Title);
       }
     }
