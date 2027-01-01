@@ -38,7 +38,7 @@ export function lawText(item: FactoryCheckItem) {
 }
 
 /** 표 안에서는 조 제목을 빼고 법령마다 묶는다 */
-function shortLaws(item: FactoryCheckItem) {
+export function lawCell(item: FactoryCheckItem) {
   const groups = new Map<string, string[]>();
   for (const { law = RULE, article } of item.laws) {
     const name = law === RULE ? "안전보건규칙" : law;
@@ -59,7 +59,7 @@ export function buildRecord(state: FactoryCheckState, areas: readonly CheckArea[
         area: area.label,
         question: item.question,
         answer: answer ? RECORD_ANSWER[answer] : state.areas.includes(area.id) ? UNANSWERED : NOT_CHECKED,
-        laws: shortLaws(item),
+        laws: lawCell(item),
       },
     }));
   const plan = (wanted: Answer): RecordPlan[] =>

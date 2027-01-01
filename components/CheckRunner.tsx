@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckRecordPrint } from "@/components/CheckRecordPrint";
 import type { FactoryCheckItem } from "@/lib/factory-check/content";
 import { CHECK_PICTURES } from "@/lib/factory-check/pictures";
+import { ledgerDraftRows } from "@/lib/factory-check/ledger-draft";
 import { ANSWER_LABEL, buildRecord, lawText, type RecordText } from "@/lib/factory-check/record";
 import { EMPTY_STATE, koreanToday, parseState, summarize, type Answer, type CheckArea, type FactoryCheckState } from "@/lib/factory-check/result";
 import { watchToday } from "@/lib/factory-check/watch-today";
@@ -39,7 +40,7 @@ export type CheckConfig = {
   related: ReactNode;
 };
 
-const DOWNLOAD_STATUS = { "": "", busy: "엑셀을 만들고 있어요.", done: "엑셀 파일을 내려받았어요.", failed: "엑셀을 만들지 못했어요. 다시 누르거나 인쇄하기를 써 주세요." };
+const DOWNLOAD_STATUS = { "": "", busy: "엑셀을 만들고 있어요.", done: "엑셀 파일을 내려받았어요.", failed: "엑셀을 만들지 못했어요. 다시 누르거나 인쇄하기를 써 주세요.", draftBusy: "위험성평가표 초안을 만들고 있어요.", draftDone: "위험성평가표 초안을 내려받았어요.", draftFailed: "위험성평가표 초안을 만들지 못했어요. 다시 눌러 주세요." };
 const CHOICES = (["yes", "no", "unsure"] as const).map((value): { value: Answer; label: string } => ({ value, label: ANSWER_LABEL[value] }));
 
 // 저장을 막아 둔 브라우저에서도 점검은 되어야 한다. 실패하면 false 를 돌려 화면에서 알린다.
@@ -277,6 +278,20 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
       if (job === downloadJob.current) setDownload("failed");
     }
   };
+  const draftRows = ledgerDraftRows(state, config.areas);
+  const saveDraft = async () => {
+    const job = ++downloadJob.current;
+    setDownload("draftBusy");
+    try {
+      const [{ buildLedgerDraftWorkbook, ledgerDraftFileName }, { saveWorkbook }] = await Promise.all([import("@/lib/factory-check/ledger-draft"), import("@/lib/leave-xlsx")]);
+      const book = await buildLedgerDraftWorkbook(draftRows);
+      if (job !== downloadJob.current) return;
+      await saveWorkbook(ledgerDraftFileName(state.answeredOn), book);
+      if (job === downloadJob.current) setDownload("draftDone");
+    } catch {
+      if (job === downloadJob.current) setDownload("draftFailed");
+    }
+  };
   const hasRecord = result.answered + result.skipped > 0;
   return (
     <>
@@ -321,15 +336,14 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
       <div className={styles.actions}>
         {hasRecord ? (
           <>
-            <button type="button" className={styles.primary} onClick={saveExcel}>엑셀로 받기</button>
+            <button type="button" className={styles.primary} onClick={saveExcel}>점검 기록 엑셀로 받기</button>
             <button type="button" className={styles.secondary} onClick={() => window.print()}>인쇄하기</button>
           </>
         ) : null}
-        <Link prefetch={false} className={styles.secondary} href={LAUNCH_HOME}>위험성평가표 만들기</Link>
         <button type="button" className={styles.secondary} onClick={() => goBack(0)}>답 고치기</button>
         <button type="button" className={styles.secondary} onClick={reset}>지우고 처음부터</button>
       </div>
-      <p role="status" className={styles.sub}>{DOWNLOAD_STATUS[download]}</p>
+      <p role="status" className={styles.sub}>{download.startsWith("draft") ? "" : DOWNLOAD_STATUS[download]}</p>
       {hasRecord ? (
         <p className={styles.sub}>
           {record.plans.length > 0
@@ -337,6 +351,21 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
             : "점검 기록을 파일로 받아 사업장 이름과 점검한 사람을 적으세요."}
         </p>
       ) : null}
+      <div className={styles.ledger}>
+        <h3 className={styles.question}>위험성평가표로 이어서 쓰기</h3>
+        {draftRows.length > 0 ? (
+          <>
+            <p className={styles.text}>답한 내용 {draftRows.length}줄을 위험성평가표 초안에 옮겨 드려요. 위험성의 크기는 현장을 보고 작업하는 사람과 함께 정하세요. 점검하지 않은 기계와 작업은 직접 더해야 해요.</p>
+            <div className={styles.actions}>
+              <button type="button" className={styles.secondary} onClick={saveDraft}>위험성평가표 초안 받기</button>
+            </div>
+            <p role="status" className={styles.sub}>{download.startsWith("draft") ? DOWNLOAD_STATUS[download] : ""}</p>
+            <p className={styles.sub}>받은 초안은 엑셀에서 바로 쓸 수 있어요. 로그인하고 <Link prefetch={false} href={LAUNCH_HOME}>위험성평가표 화면</Link>에 올리면 이어서 쓸 수 있고, 올리기 전까지는 SafeClaw로 보내지 않아요.</p>
+          </>
+        ) : (
+          <p className={styles.text}>답한 내용이 없어도 <Link prefetch={false} href={LAUNCH_HOME}>위험성평가표 화면</Link>에서 처음부터 만들 수 있어요.</p>
+        )}
+      </div>
       <p className={`${styles.sub} ${styles.related}`}>{config.related}</p>
       <p className={styles.source}>{config.source}</p>
     </section>

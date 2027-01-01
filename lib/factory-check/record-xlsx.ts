@@ -1,15 +1,9 @@
-import type { Cell, Worksheet } from "exceljs";
+import type { Worksheet } from "exceljs";
 
 import { LAW_NAME, NO_PLAN, type CheckRecord, type RecordPlan } from "./record";
+import { BOX, FONT, lines, MARGINS, noteHeight, put, WARN } from "./xlsx-cells";
 
 // 브라우저 안에서만 만든다. 서버로 아무것도 보내지 않는다.
-
-const INK = { argb: "FF1B1C1E" };
-const FONT = { name: "맑은 고딕", size: 10, color: INK };
-const HEAD = { type: "pattern" as const, pattern: "solid" as const, fgColor: { argb: "FFE2E6EA" } };
-const WARN = { type: "pattern" as const, pattern: "solid" as const, fgColor: { argb: "FFFDF6D2" } };
-const LINE = { style: "thin" as const, color: { argb: "FFB9C0C7" } };
-const BOX = { top: LINE, left: LINE, bottom: LINE, right: LINE };
 
 const CHECK_COLUMNS = [["번호", 6], ["위험", 25], ["점검 내용", 60], ["점검 결과", 14], ["메모", 14], ["", 14]] as const;
 /** 개선 계획은 한 건이 한 묶음이고, 왼쪽 두 칸 아래가 고치기 전 사진, 오른쪽 두 칸 아래가 고친 뒤 사진이다 */
@@ -19,23 +13,6 @@ const PLAN_ROW = 20;
 /** A4 세로에서 여백을 뺀 높이(pt). 한 묶음이 두 쪽으로 갈라지지 않게 여기서 쪽을 나눈다 */
 const PAGE_HEIGHT = 740;
 const GAP = 12;
-const MARGINS = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
-
-/** 병합한 칸은 엑셀이 높이를 맞춰 주지 않아, 한글을 두 칸 폭으로 세어 줄 수를 어림한다 */
-function lines(text: string, width: number) {
-  const units = [...text].reduce((sum, char) => sum + (char.charCodeAt(0) > 0xff ? 2 : 1), 0);
-  return Math.max(1, Math.ceil((units * 1.12) / width));
-}
-
-function put(cell: Cell, value: string | number, head = false, center = head) {
-  cell.value = value;
-  cell.font = { ...FONT, bold: head };
-  cell.border = BOX;
-  cell.alignment = { vertical: "middle", horizontal: center ? "center" : "left", wrapText: true };
-  if (head) cell.fill = HEAD;
-}
-
-const noteHeight = (text: string, width: number) => lines(text, width) * 16 + 4;
 
 function note(sheet: Worksheet, row: number, text: string, width: number, columns: number) {
   sheet.mergeCells(row, 1, row, columns);
