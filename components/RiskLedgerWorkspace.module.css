@@ -1298,7 +1298,7 @@
 .finishSheet table { width: 100%; }
 .finishConflict { width: 100%; padding-block: 8px; }
 
-.wrap.setup button:not(.quiet) { justify-content: center; background: var(--sign-blue-hover); }
+.wrap.setup button:not(.quiet) { justify-content: center; background: var(--sign-blue); }
 .wrap.setup { max-width: 480px; margin-inline: auto; gap: var(--space-4); }
 
 .inlineFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 12px; align-items: start; }
@@ -1366,4 +1366,14 @@
   .columnTable td:nth-child(n + 3) { grid-column: 1 / -1; padding-top: 0; }
   .columnTable td:nth-child(3):not(:empty)::before { content: "앞 자료 · "; }
   .columnTable select { width: 100%; }
+}
+
+/* 채운 단추에 마우스를 올리면 한 단계 짙게 — 배경을 직접 정한 단추들은 공용 hover 규칙이 닿지 않는다 */
+.wrap .todayAction:not(:disabled):hover,
+.finish .finishPrimary:not(:disabled):hover,
+.wrap .finishActions button:not(.quiet, :disabled):hover,
+.wrap .stickyActions button:not(.quiet, :disabled):hover,
+.wrap.setup button:not(.quiet, .link, :disabled):hover {
+  background: var(--sign-blue-hover);
+  border-color: var(--sign-blue-hover);
 }
