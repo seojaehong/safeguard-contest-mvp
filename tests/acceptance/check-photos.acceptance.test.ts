@@ -36,6 +36,13 @@ type Cell = { col: number; colOff: number; row: number; rowOff: number };
 type Anchor = { kind: string; from: Cell; to?: Cell; ext?: { cx: number; cy: number }; media: Uint8Array };
 
 const SIDE_WORD: Record<Side, string> = { before: "고치기 전", after: "고친 뒤" };
+const PHOTO_HEADING: Record<Side, string> = { before: "개선 전 사진", after: "개선 후 사진" };
+const INFO_LABELS = ["점검자", "점검일"];
+const PLAN_LABELS = ["즉시 조치사항", "개선대책", "증빙자료", "개선 예정일", PHOTO_HEADING.before, PHOTO_HEADING.after, "개선 완료일"];
+const OLD_LABELS = [
+  "점검한 사람", "마지막으로 답한 날", "오늘 할 일", "개선 대책", "남길 기록", "끝낼 날", "끝낸 날",
+  "고치기 전 사진", "고친 뒤 사진",
+];
 const SHAPES: readonly Shape[] = [
   { name: "가로 4:3", width: 1280, height: 960 },
   { name: "세로 3:4", width: 960, height: 1280 },
@@ -246,7 +253,7 @@ function cellText(sheet: ExcelJS.Worksheet, row: number, col: number) {
   return master.value === null || master.value === undefined ? "" : master.text;
 }
 
-/** 묶음마다 사진 칸(고치기 전·고친 뒤 제목 바로 아래 행)을 찾는다 */
+/** Locate each photo row immediately below its two document headings. */
 function cardsOf(sheet: ExcelJS.Worksheet, target: CheckRecord): Card[] {
   const textAt = (row: number, col: number) => cellText(sheet, row, col);
   return target.plans.map((plan) => {
@@ -258,15 +265,14 @@ function cardsOf(sheet: ExcelJS.Worksheet, target: CheckRecord): Card[] {
     let labelRow = 0;
     for (let row = questionRow + 1; row <= sheet.rowCount && labelRow === 0; row += 1) {
       const texts = [1, 2, 3, 4].map((col) => textAt(row, col));
-      if (texts.some((value) => value.includes(SIDE_WORD.before)) && texts.some((value) => value.includes(SIDE_WORD.after))) labelRow = row;
+      if (texts.includes(PHOTO_HEADING.before) && texts.includes(PHOTO_HEADING.after)) labelRow = row;
     }
     expect(labelRow, `${plan.id} 사진 제목 행`).toBeGreaterThan(0);
-    const columnsFor = (side: Side) => [1, 2, 3, 4].filter((col) => textAt(labelRow, col).includes(SIDE_WORD[side]));
+    const columnsFor = (side: Side) => [1, 2, 3, 4].filter((col) => textAt(labelRow, col) === PHOTO_HEADING[side]);
     const columns = { before: columnsFor("before"), after: columnsFor("after") };
-    expect(columns.before.length, `${plan.id} 고치기 전 칸`).toBeGreaterThan(0);
-    expect(columns.after.length, `${plan.id} 고친 뒤 칸`).toBeGreaterThan(0);
-    // 왼쪽이 고치기 전, 오른쪽이 고친 뒤
-    expect(Math.max(...columns.before), `${plan.id} 고치기 전은 왼쪽`).toBeLessThan(Math.min(...columns.after));
+    expect(columns.before.length, `${plan.id} 개선 전 사진 칸`).toBeGreaterThan(0);
+    expect(columns.after.length, `${plan.id} 개선 후 사진 칸`).toBeGreaterThan(0);
+    expect(Math.max(...columns.before), `${plan.id} 개선 전 사진은 왼쪽`).toBeLessThan(Math.min(...columns.after));
     return { plan, photoRow: labelRow + 1, columns };
   });
 }
@@ -328,7 +334,7 @@ describe("1. 사진은 「개선 계획」 시트의 그 문항 묶음, 맞는 �
     for (const slot of slots) expect(result.filter((entry) => entry.slot === slot), slot.key).toHaveLength(1);
   });
 
-  it("여러 문항이어도 섞이지 않는다 — 사진 가운데가 그 문항 묶음의 왼쪽(고치기 전)·오른쪽(고친 뒤) 칸 안에 있다", () => {
+  it("여러 문항이어도 섞이지 않는다 — 사진 가운데가 그 문항 묶음의 왼쪽(개선 전)·오른쪽(개선 후) 칸 안에 있다", () => {
     for (const { slot, rect, box } of result) {
       const center = { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 };
       expect(
@@ -567,16 +573,41 @@ function shownOf(map: PhotoMap): Record<string, ShownPhoto | undefined> {
 const stripTags = (html: string) => decode(html.replace(/<[^>]*>/gu, ""));
 const imgsIn = (html: string) => [...html.matchAll(/<img\b[^>]*>/gu)].map((match) => attrsOf(match[0]));
 
+describe("점검 기록 문서의 칸 이름", () => {
+  it("엑셀의 점검 기록과 개선 계획에 새 이름 9개가 쓰이고 어느 시트에도 옛 이름이 없다", async () => {
+    const book = await reopen(await write(record, photos));
+    const info = cells(sheetOf(book, CHECK_SHEET)).flat();
+    const plan = cells(sheetOf(book, PLAN_SHEET)).flat();
+    for (const label of INFO_LABELS) expect(info.filter(value => value === label), label).toHaveLength(1);
+    expect(plan.filter(value => PLAN_LABELS.includes(value))).toEqual(record.plans.flatMap(() => PLAN_LABELS));
+    for (const sheet of book.worksheets) {
+      const words = cells(sheet).flat().join("\n").replace(/\s+/gu, " ");
+      for (const label of OLD_LABELS) expect(words, `${sheet.name} 옛 이름 ${label}`).not.toContain(label);
+    }
+  });
+
+  it("인쇄물에 같은 새 이름 9개가 쓰이고 대체 글을 제외한 본문에는 옛 이름이 없다", () => {
+    for (const map of [photos, {}]) {
+      const html = renderToStaticMarkup(createElement(CheckRecordPrint, { record, photos: shownOf(map) }));
+      const headings = [...html.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/gu)].map(match => stripTags(match[1]));
+      for (const label of INFO_LABELS) expect(headings.filter(value => value === label), label).toHaveLength(1);
+      expect(headings.filter(value => PLAN_LABELS.includes(value))).toEqual(record.plans.flatMap(() => PLAN_LABELS));
+      const words = stripTags(html).replace(/\s+/gu, " ");
+      for (const label of OLD_LABELS) expect(words, `인쇄 본문 옛 이름 ${label}`).not.toContain(label);
+    }
+  });
+});
+
 function printTables(html: string, target: CheckRecord) {
   const tables = html.split(/<table\b/u).slice(1);
   return target.plans.map((plan) => {
-    const table = tables.find((candidate) => stripTags(candidate).includes(plan.question) && stripTags(candidate).includes(`${SIDE_WORD.before} 사진`));
+    const table = tables.find((candidate) => stripTags(candidate).includes(plan.question) && stripTags(candidate).includes(PHOTO_HEADING.before));
     expect(table, `${plan.id} 인쇄 묶음`).toBeDefined();
     const rows = (table ?? "").split(/<tr\b/u).slice(1);
-    const head = rows.findIndex((row) => stripTags(row).includes(SIDE_WORD.before) && stripTags(row).includes(SIDE_WORD.after));
+    const head = rows.findIndex((row) => stripTags(row).includes(PHOTO_HEADING.before) && stripTags(row).includes(PHOTO_HEADING.after));
     expect(head, `${plan.id} 사진 제목 행`).toBeGreaterThanOrEqual(0);
     const headText = stripTags(rows[head] ?? "");
-    expect(headText.indexOf(SIDE_WORD.before), `${plan.id} 고치기 전이 왼쪽`).toBeLessThan(headText.indexOf(SIDE_WORD.after));
+    expect(headText.indexOf(PHOTO_HEADING.before), `${plan.id} 개선 전 사진이 왼쪽`).toBeLessThan(headText.indexOf(PHOTO_HEADING.after));
     const cellsHtml = [...(rows[head + 1] ?? "").matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gu)].map((match) => match[1]);
     expect(cellsHtml, `${plan.id} 사진 행의 칸`).toHaveLength(2);
     return { plan, before: cellsHtml[0] ?? "", after: cellsHtml[1] ?? "" };
@@ -584,7 +615,7 @@ function printTables(html: string, target: CheckRecord) {
 }
 
 describe("4. 인쇄물에도 같은 사진이 맞는 칸에, 대체 글과 함께 나온다", () => {
-  it("사진마다 그 문항 묶음의 왼쪽(고치기 전)·오른쪽(고친 뒤) 칸에 같은 사진이 나오고 대체 글이 있다", () => {
+  it("사진마다 왼쪽(개선 전)·오른쪽(개선 후) 칸에 같은 사진이 나오고 대체 글은 화면 표현을 유지한다", () => {
     const html = renderToStaticMarkup(createElement(CheckRecordPrint, { record, photos: shownOf(photos) }));
     for (const table of printTables(html, record)) {
       for (const side of ["before", "after"] as const) {
@@ -595,7 +626,8 @@ describe("4. 인쇄물에도 같은 사진이 맞는 칸에, 대체 글과 함�
         for (const img of imgs) {
           const alt = img.get("alt") ?? "";
           expect(alt.trim().length, `${key} 대체 글`).toBeGreaterThan(0);
-          expect(alt, `${key} 대체 글이 앞/뒤를 말한다`).toContain(SIDE_WORD[side]);
+          expect(alt, `${key} 대체 글이 앞/뒤를 말한다`).toContain(`${SIDE_WORD[side]} 사진`);
+          expect(alt, `${key} 대체 글`).not.toContain(PHOTO_HEADING[side]);
         }
       }
     }
@@ -702,11 +734,16 @@ describe("5. 사진 넣기 칸은 키보드로 닿고, 문항과 앞/뒤를 구�
   it("이름이 문항과 앞/뒤를 구분한다(네 칸 모두 다른 이름)", () => {
     for (const html of [render({}), render(withPhoto())]) {
       const inputs = controls(html, "input");
+      const labels = [...html.matchAll(/<label\b[^>]*>([\s\S]*?)<\/label>/gu)].map(match => stripTags(match[1]));
       const expected = items.flatMap((itemId) => (["before", "after"] as const).map((side) => ({ question: questionOf(itemId), side })));
+      expect(labels).toHaveLength(expected.length);
       expected.forEach(({ question, side }, index) => {
         const name = inputs[index]?.name ?? "";
+        expect(labels[index], `${index}번째 화면 문구`).toContain(`${SIDE_WORD[side]} 사진`);
+        expect(labels[index], `${index}번째 화면 문구`).not.toContain(PHOTO_HEADING[side]);
         expect(name, `${index}번째 칸`).toContain(question);
-        expect(name, `${index}번째 칸`).toContain(SIDE_WORD[side]);
+        expect(name, `${index}번째 칸`).toContain(`${SIDE_WORD[side]} 사진`);
+        expect(name, `${index}번째 칸`).not.toContain(PHOTO_HEADING[side]);
         expect(name, `${index}번째 칸`).not.toContain(SIDE_WORD[side === "before" ? "after" : "before"]);
       });
       expect(new Set(inputs.map((input) => input.name)).size).toBe(inputs.length);

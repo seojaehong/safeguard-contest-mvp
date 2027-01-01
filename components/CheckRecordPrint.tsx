@@ -19,8 +19,8 @@ export function CheckRecordPrint({ record, photos = {} }: { record: CheckRecord;
       </div>
       <table className={styles.info}>
         <tbody>
-          <tr><th>사업장</th><td /><th>점검한 사람</th><td /></tr>
-          <tr><th>마지막으로 답한 날</th><td>{record.answeredOn}</td><th>참여 근로자</th><td /></tr>
+          <tr><th>사업장</th><td /><th>점검자</th><td /></tr>
+          <tr><th>점검일</th><td>{record.answeredOn}</td><th>참여 근로자</th><td /></tr>
         </tbody>
       </table>
       <p className={styles.count}>문항 {record.rows.length}개: {record.counts.map(([label, count]) => `${label} ${count}`).join(", ")}</p>
@@ -40,12 +40,12 @@ export function CheckRecordPrint({ record, photos = {} }: { record: CheckRecord;
           <colgroup><col className={styles.label} /><col /><col className={styles.label} /><col /></colgroup>
           <tbody>
             <tr><th>{plan.no}. {plan.area}</th><td colSpan={3}><strong>{plan.question}</strong> ({plan.answer})</td></tr>
-            <tr><th>오늘 할 일</th><td colSpan={3}>{plan.today}</td></tr>
-            <tr><th>개선 대책</th><td colSpan={3}>{plan.fix}</td></tr>
-            <tr><th>남길 기록</th><td colSpan={3}>{plan.proof}</td></tr>
+            <tr><th>즉시 조치사항</th><td colSpan={3}>{plan.today}</td></tr>
+            <tr><th>개선대책</th><td colSpan={3}>{plan.fix}</td></tr>
+            <tr><th>증빙자료</th><td colSpan={3}>{plan.proof}</td></tr>
             {plan.laws ? <tr><th>관련 조문</th><td colSpan={3}>{plan.laws}</td></tr> : null}
-            <tr><th>담당자</th><td /><th>끝낼 날</th><td /></tr>
-            <tr><th colSpan={2}>고치기 전 사진</th><th colSpan={2}>고친 뒤 사진</th></tr>
+            <tr><th>담당자</th><td /><th>개선 예정일</th><td /></tr>
+            <tr><th colSpan={2}>개선 전 사진</th><th colSpan={2}>개선 후 사진</th></tr>
             <tr className={styles.photos}>
               {PHOTO_SIDES.map((side) => {
                 const photo = photos[photoKey(plan.id, side)];
@@ -57,7 +57,7 @@ export function CheckRecordPrint({ record, photos = {} }: { record: CheckRecord;
                 );
               })}
             </tr>
-            <tr><th>끝낸 날</th><td /><th>확인자</th><td /></tr>
+            <tr><th>개선 완료일</th><td /><th>확인자</th><td /></tr>
           </tbody>
         </table>
       ))}

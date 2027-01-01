@@ -97,7 +97,7 @@ export function FactoryPromoPage({ today }: { today: string }) {
           </ul>
         </div>
         <figure className={styles.sheets}>
-          <img src="/factory/plan.webp" alt="고치기 전과 후 사진이 들어간 개선 계획 견본" width={1040} height={635} loading="lazy" />
+          <img src="/factory/plan.webp" alt="고치기 전과 후 사진이 들어간 개선 계획 견본" width={1040} height={633} loading="lazy" />
           <img src="/factory/ledger.webp" alt="위험성평가표 초안 견본" width={1040} height={545} loading="lazy" />
         </figure>
       </section>
