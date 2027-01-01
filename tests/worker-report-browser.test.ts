@@ -751,6 +751,48 @@ it("lets the manager reword the hazard, decline with a reason, and see a report 
   await page.close();
 }, 90_000);
 
+it("keeps half-written answers when the inbox is folded and opened again", async () => {
+  const page = await browser.newPage();
+  const time = "2026-12-12T01:00:00Z";
+  let waiting = 2;
+  await openCycle(page, assets ??= await memberBundle(), { connectLedger: async p => {
+    await manager(p);
+    await p.route("**/ledger/cycles?**", r => r.fulfill({ json: {
+      cycles: [{ id: scope.cycleId, cycle_label: "합성 회차", status: "draft", assessment_type: "initial" }], waitingReports: waiting
+    } }));
+    await p.route("**/ledger/worker-reports**", r => r.fulfill({ json: { reports: [
+      { ...report, id: "a", createdAt: time }, { ...report, id: "b", description: "난간 흔들림", createdAt: time }
+    ] } }));
+  } });
+  const summary = page.locator("summary:visible").filter({ hasText: "받은 위험" }).first();
+  await summary.click();
+  const block = (text: string) => page.locator("article").filter({ hasText: "제보자 합성" }).filter({ hasText: text });
+  await block("발판 깨짐").getByLabel("평가표에 넣을 위험").fill("하역장 발판 깨짐");
+  await block("발판 깨짐").getByLabel("조치 내용").fill("교체");
+  await block("발판 깨짐").getByLabel("기한").fill("2026-12-26");
+  await block("난간 흔들림").locator("summary").click();
+  await block("난간 흔들림").getByLabel("작업자에게 보일 사유").fill("이미 평가표에 있어요");
+  // A report arrives while the inbox is folded: the badge must follow the new count.
+  waiting = 3;
+  await summary.click();
+  await expect.poll(() => summary.textContent()).toMatch(/받은 위험\s*3/u);
+  expect(await page.getByLabel("조치 내용").first().isVisible()).toBe(false);
+  // Half-written answers still count as unsaved while folded.
+  const asked: string[] = [];
+  page.on("dialog", dialog => { asked.push(dialog.message()); void dialog.dismiss(); });
+  await page.getByTestId("cycle-select").dispatchEvent("change");
+  await expect.poll(() => asked.length).toBe(1);
+  const reload = page.waitForResponse(r => r.url().includes("/ledger/worker-reports") && r.request().method() === "GET");
+  await summary.click();
+  await reload;
+  await expect.poll(() => summary.textContent()).toMatch(/받은 위험\s*2/u);
+  expect(await block("발판 깨짐").getByLabel("평가표에 넣을 위험").inputValue()).toBe("하역장 발판 깨짐");
+  expect(await block("발판 깨짐").getByLabel("조치 내용").inputValue()).toBe("교체");
+  expect(await block("발판 깨짐").getByLabel("기한").inputValue()).toBe("2026-12-26");
+  expect(await block("난간 흔들림").getByLabel("작업자에게 보일 사유").inputValue()).toBe("이미 평가표에 있어요");
+  await page.close();
+}, 90_000);
+
 it.each([[true, 0], [false, 1]])("counts participation in a first-time cycle only with a named report (anonymous %s)", async (anonymous, shown) => {
   const page = await browser.newPage();
   page.setDefaultTimeout(5000);

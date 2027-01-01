@@ -56,15 +56,12 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
     let active = true;
     if (!open) {
       // The count comes with the cycle list. Ask on every visit, since workers report at any time.
+      // The list stays as it is: dropping it would throw away what is half-written in its forms.
       call<{ waitingReports?: number }>("GET", "cycles", undefined, scope).then(listed => {
-        if (!active) return;
-        setReports(undefined);
-        setWaiting(listed.waitingReports);
+        if (active) setWaiting(listed.waitingReports);
       }).catch((err: Error) => {
         console.warn("Waiting report count unavailable", err.name);
-        if (!active) return;
-        setReports(undefined);
-        setWaiting(undefined);
+        if (active) setWaiting(undefined);
       });
       return () => { active = false; };
     }
@@ -165,7 +162,8 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
     });
   }
 
-  const count = reports?.filter(r => r.status === "received" || r.status === "still_dangerous").length ?? waiting;
+  const listedCount = reports?.filter(r => r.status === "received" || r.status === "still_dangerous").length;
+  const count = open ? listedCount ?? waiting : waiting;
   return <section className={styles.finishConfirm + " " + styles.reportInbox}>
     <div className={styles.finishRowHead}>
       <h3>작업자에게 위험을 물어보세요</h3>
@@ -184,6 +182,8 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
     {error && <p role="alert">{error}</p>}
     <details data-today="worker_reports" ref={box} onInput={checkDirty} onToggle={e => {
     folded.current = !e.currentTarget.open;
+    // Until the new count arrives, the badge keeps the number the open list showed.
+    if (folded.current) setWaiting(count);
     setOpen(e.currentTarget.open);
   }}>
     <summary>받은 위험 {count !== undefined && <span className={styles.finishBadge}>{count}</span>} · 근로자 참여 링크</summary>
@@ -198,7 +198,7 @@ export function WorkerReportInbox({ scope, cycleId, confirmed, visible, refresh,
       <span>{issued?.id === link.id ? "새 링크" : "참여 링크"} · {localTime(link.expires_at)}까지</span>
       <button type="button" disabled={busy} onClick={() => run(() => revoke(link.id))}>링크 폐기</button>
     </div>)}
-    {open && reports?.map(row => <article className={styles.block} key={row.id}>
+    {reports?.map(row => <article className={styles.block} key={row.id}>
       <h4>{row.taskLabel} · {labels[row.status]}</h4>
       <p>{row.description}</p>
       <p>{REPORT_KINDS[row.reportKind ?? "hazard"]} · {row.anonymous ? "익명 제보" : "제보자 " + row.workerName} · {localTime(row.createdAt)}</p>
