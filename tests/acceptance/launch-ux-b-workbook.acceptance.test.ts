@@ -87,7 +87,7 @@ describe("기본 서식 엑셀", () => {
 
   it("B2 사전조사·평가표·감소대책에서 같은 위험에 입력 순서의 정수 번호를 붙인다", () => {
     const { sheets } = buildV0WorkbookSpec(meta, rows);
-    for (const name of ["2 사전조사", "3 위험성평가표", "4 감소대책 실행"]) {
+    for (const name of ["2 사전조사", "3 위험성평가표", "4 개선대책 실행"]) {
       const s = sheet(sheets, name);
       const first = s.columns[0];
       expect(first.header, name).toBe("번호");
@@ -267,7 +267,7 @@ describe("기본 서식 엑셀", () => {
       },
     ]);
     const before = sheet(sheets, "3 위험성평가표");
-    const after = sheet(sheets, "4 감소대책 실행");
+    const after = sheet(sheets, "4 개선대책 실행");
     // 셀 값으로 원래 키를 추적해 열 순서와 내부 열 key 에 의존하지 않는다.
     function headerFor(s: XlsxSpecSheet, value: string) {
       const cols = s.columns.filter(col => s.rows?.some(row => row[col.key] === value));

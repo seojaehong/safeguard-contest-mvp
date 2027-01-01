@@ -10,8 +10,8 @@ const checker = "QA 파일에만 적은 확인자";
 type Ledger = ReturnType<typeof fixture>;
 
 function actionTexts(book: Workbook) {
-  const sheet = book.getWorksheet("4 감소대책 실행");
-  if (!sheet) throw Error("감소대책 실행 시트가 없습니다.");
+  const sheet = book.getWorksheet("4 개선대책 실행");
+  if (!sheet) throw Error("개선대책 실행 시트가 없습니다.");
   const values: string[] = [];
   sheet.eachRow(row => row.eachCell(cell => values.push(cell.text)));
   return values;
@@ -19,7 +19,7 @@ function actionTexts(book: Workbook) {
 
 async function addFileOnlyChecker(bytes: Buffer) {
   const book = await workbook(bytes);
-  const sheet = book.getWorksheet("4 감소대책 실행")!;
+  const sheet = book.getWorksheet("4 개선대책 실행")!;
   let checkerColumn = 0;
   let dataRow = 0;
   sheet.eachRow(row => {
@@ -196,7 +196,7 @@ it.each(["수정한 기본 서식", "그대로인 기본 서식", "수정한 다
         else await level.fill("상");
       }
       await editor.getByLabel(/담당자$/u).fill("QA 고친 담당");
-      await editor.getByLabel(/완료 예정일$/u).fill("2027-02-01");
+      await editor.getByLabel(/개선 예정일$/u).fill("2027-02-01");
       await editor.getByRole("button", { name: /저장$/u }).click();
       await expect.poll(() => f.calls("assessments/" + row.id, "PATCH").at(-1)?.status).toBe(200);
       expect(await f.rows(id)).toMatchObject([{ fields: { owner: "QA 고친 담당", due: "2027-02-01" },
@@ -241,7 +241,7 @@ it.each([{ width: 390, single: false }, { width: 1280, single: false }, { width:
   const row = f.p.getByRole("row").filter({ hasText: hazard }).filter({ visible: true });
   const card = f.p.getByTestId("fix-cards").getByRole("listitem").filter({ hasText: hazard });
   const container = width === 390 ? card : row;
-  await container.getByLabel(/허용 여부/u).selectOption("conditional");
+  await container.getByLabel(/허용 가능 여부/u).selectOption("conditional");
   const condition = container.getByLabel("허용 조건", { exact: true });
   await condition.fill("QA 가림판을 닫을 때만");
   const site = f.p.getByRole("combobox", { name: "지금 사업장" });

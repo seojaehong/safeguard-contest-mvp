@@ -63,12 +63,12 @@ it("§9 감소대책 실행 시트의 개선 후 3은 숫자이고 03과 상은 
       fields: { process: "QA 운반", hazard: `QA 위험 ${residualRiskLevel}`, controlMeasure: `QA 대책 ${residualRiskLevel}` } });
   }
   const book = await workbook(await f.exportBytes(cycleId));
-  const sheet = book.getWorksheet("4 감소대책 실행");
-  if (!sheet) throw Error("감소대책 실행 시트가 없습니다.");
+  const sheet = book.getWorksheet("4 개선대책 실행");
+  if (!sheet) throw Error("개선대책 실행 시트가 없습니다.");
   const column = sheet.getRows(1, sheet.rowCount)?.flatMap(row => {
     const columns: number[] = [];
     row.eachCell((cell, index) => {
-      if (/^개선 후\s*(?:위험성|위험|점수)(?:\s|$)/u.test(cell.text)) columns.push(index);
+      if (cell.text === "개선 후 위험성") columns.push(index);
     });
     return columns;
   });
@@ -76,7 +76,7 @@ it("§9 감소대책 실행 시트의 개선 후 3은 숫자이고 03과 상은 
   for (const [input, expected] of [["3", 3], ["03", "03"], ["상", "상"]] as const) {
     const row = sheet.getRows(1, sheet.rowCount)?.find(row => row.values instanceof Array &&
       row.values.some(value => value === `QA 위험 ${input}` || value === `QA 대책 ${input}`));
-    expect(row, `감소대책 실행 시트의 ${input} 행`).toBeDefined();
+    expect(row, `개선대책 실행 시트의 ${input} 행`).toBeDefined();
     expect.soft(row?.getCell(column![0]).value, `개선 후 ${input} 셀 값과 자료형`).toBe(expected);
   }
 });

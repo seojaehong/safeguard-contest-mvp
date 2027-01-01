@@ -78,7 +78,7 @@ async function readWorkbook(bytes: Uint8Array) {
     if (!columns.length) {
       const headings = new Map<string, number>();
       row.eachCell((cell, column) => headings.set(cell.text, column));
-      const names = ["공정", "위험한 상황과 결과", "감소대책"];
+      const names = ["공정", "위험한 상황과 결과", "개선대책"];
       if (names.slice(0, 2).every(name => headings.has(name))) columns = names.map(name => headings.get(name) ?? 0);
       return;
     }

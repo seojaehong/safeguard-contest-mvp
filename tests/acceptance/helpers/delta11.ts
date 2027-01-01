@@ -153,7 +153,7 @@ export function columns(book: ExcelJS.Workbook) {
     if (headerRow) return;
     const names = new Map<string, number>();
     row.eachCell((cell, index) => names.set(cell.text, index));
-    if (names.has("위험한 상황과 결과") && names.has("허용 여부") && names.has("담당")) {
+    if (names.has("위험한 상황과 결과") && names.has("허용 가능 여부") && names.has("담당")) {
       headerRow = row.number;
       names.forEach((index, name) => header.set(name, index));
     }

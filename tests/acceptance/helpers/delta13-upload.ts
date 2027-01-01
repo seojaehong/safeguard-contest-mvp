@@ -52,7 +52,7 @@ export async function reviewUpload(p: Page) {
 }
 
 /** delta_18 4항 원문. 빠지는 값의 예는 delta_21 115항. */
-export const sameFormatNotice = "「같은 서식」은 위험성평가표 시트만 바꿔요. 표지와 감소대책 실행, 참여 기록 같은 다른 시트는 올린 파일 그대로예요. 모두 맞추려면 「기본 서식」으로 받아 주세요. 대신 올린 파일에만 적은 값(확인자 등)은 빠져요.";
+export const sameFormatNotice = "「같은 서식」은 위험성평가표 시트만 바꿔요. 표지와 개선대책 실행, 참여 기록 같은 다른 시트는 올린 파일 그대로예요. 모두 맞추려면 「기본 서식」으로 받아 주세요. 대신 올린 파일에만 적은 값(확인자 등)은 빠져요.";
 export const coverFields = { personInCharge: "QA 표지 담당", conductedFrom: "2026-12-10", conductedTo: "2026-12-12" };
 export const hazard = "QA 이송 중 손 끼임";
 

@@ -75,8 +75,8 @@
   --focus-ring: 2px solid var(--sign-blue);
 
   /* 야간 테마(사용자가 고를 때만) — 잠정. 어두운 바탕에서 4.5:1을 넘는 밝은 판. */
-  --night-sign-blue: #8ab4f8;
-  --night-sign-blue-hover: #a8c7fa;
+  --night-sign-blue: #9adbe8;
+  --night-sign-blue-hover: #c5ecf3;
   --night-sign-green: #5fd08a;
   --night-sign-yellow: #f2cf1d;
   --night-sign-red: #ff8a8a;
@@ -22233,17 +22233,17 @@ body:has(.safeclaw-landing) :is(
 }
 
 .safeclaw-module-shell:is(.module-variant-document, .module-variant-default)[data-theme="night"] {
-  --workspace-canvas: #010102;
-  --workspace-surface-1: #0f1011;
-  --workspace-surface-2: #141516;
-  --workspace-surface-3: #18191a;
-  --workspace-ink: #f7f8f8;
-  --workspace-muted: #a0a5ae;
-  --workspace-subtle: #858b95;
-  --workspace-rule: #292b30;
-  --workspace-rule-strong: #3b3d44;
+  --workspace-canvas: var(--ink);
+  --workspace-surface-1: #123644;
+  --workspace-surface-2: #18404f;
+  --workspace-surface-3: #1e4a5a;
+  --workspace-ink: #ffffff;
+  --workspace-muted: #c4d5dc;
+  --workspace-subtle: #a9c0c9;
+  --workspace-rule: #2c5363;
+  --workspace-rule-strong: #4a7183;
   --workspace-accent: var(--night-sign-blue);
-  --workspace-accent-ink: #010102;
+  --workspace-accent-ink: var(--ink);
   --workspace-accent-text: var(--night-sign-blue);
   --workspace-accent-hover: var(--night-sign-blue-hover);
   --workspace-success: var(--night-sign-green);
@@ -22365,7 +22365,7 @@ body:has(.safeclaw-landing) :is(
 }
 
 .safeclaw-module-menu-button {
-  background: var(--paper);
+  background: var(--workspace-surface-1, var(--paper));
   display: none;
 }
 

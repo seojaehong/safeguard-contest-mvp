@@ -101,9 +101,11 @@ it.each(["three_level_v1 짧은 서식", "kosha_3x3_v1 짧은 서식", "옛 3×3
 
 it.each(["three_level_v1 짧은 서식", "checklist_v1 짧은 서식", "옛 3단계"])("delta 21 §113 · 「%s」의 자료가 열 이름을 닮아도 표 하나로 저장된다", async name => {
   const { bytes, info, table } = books[name].up, top = table.merges.length ? 2 : 1, at = (header: string) => table.rows.slice(0, top).map(row => row.indexOf(header)).find(i => i >= 0)!;
+  const measure = oldNames.includes(name) ? "감소대책" : "개선대책";
+  expect(at(measure)).toBeDefined();
   const like = (values: Record<string, string>) => { const row = [...table.rows[top]]; for (const [name, value] of Object.entries(values)) row[at(name)] = value; return row; };
-  const rows = [like({ 공정: "공정", 작업: "작업", [hazardName]: "위험요인", 감소대책: "감소대책", "현재 안전조치": "현재 안전조치" }),
-    like({ 공정: "현재 위험성 점검", 작업: "개선 계획 수립", [hazardName]: "현재 위험성" }), like({ 공정: "개선 계획", 작업: "허용 여부", [hazardName]: "위험한 상황과 결과를 적지 않음", 감소대책: "등급(참고)" })];
+  const rows = [like({ 공정: "공정", 작업: "작업", [hazardName]: "위험요인", [measure]: "감소대책", "현재 안전조치": "현재 안전조치" }),
+    like({ 공정: "현재 위험성 점검", 작업: "개선 계획 수립", [hazardName]: "현재 위험성" }), like({ 공정: "개선 계획", 작업: "허용 여부", [hazardName]: "위험한 상황과 결과를 적지 않음", [measure]: "등급(참고)" })];
   const sent = await send(await put(bytes, stack([info, { ...table, rows: [...table.rows.slice(0, top), ...rows] }])), null);
   expect([sent.status, sent.message]).toEqual([201, ""]);
   expect(sent.rows.map(row => row.fields.hazard)).toEqual(["위험요인", "현재 위험성", "위험한 상황과 결과를 적지 않음"]);
@@ -142,7 +144,7 @@ it.each(full ? everyKind : ["three_level_v1 짧은 서식", "kosha_3x3_v1 모든
   const { up, down } = books[name], wrong = [];
   for (const header of up.table.merges.length ? leaf(up.table) : up.table.rows[0]) {
     // 위험 칸이나 담당·예정일이 없으면 113항의 우리 머리글이 아니다.
-    if (!header || [hazardName, "담당", "예정일", "허용 여부", "척도 등급(참고)"].includes(String(header))) continue;
+    if (!header || [hazardName, "담당", "예정일", oldNames.includes(name) ? "허용 여부" : "허용 가능 여부", "척도 등급(참고)"].includes(String(header))) continue;
     const off = cut(String(header)), less = { up: { ...up, table: off(up.table) }, down: { ...down, table: off(down.table) } };
     for (const [place, a, b] of [["위", less.up, down], ["아래", up, less.down]] as const) {
       const got = await lossless(a, b, stack([a.info, a.table, blank, b.table]), [name, header, place].join(" · "));

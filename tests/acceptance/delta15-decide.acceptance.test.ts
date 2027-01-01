@@ -10,7 +10,7 @@ const failedWarning = "저장하지 못한 줄이 있어요. 다시 넣거나 �
 const assessment = /^assessments\//u;
 const finishBlocks = [
   { panel: "위험 더하기", label: /^위험$/u, notice: "적다 만 위험이 있어요. 「더하기」를 누르거나 지워 주세요." },
-  { panel: "조치 진행 적기", label: /^감소대책$/u, notice: "적다 만 조치가 있어요. 「조치 추가」를 누르거나 지워 주세요." },
+  { panel: "조치 진행 적기", label: /^개선대책$/u, notice: "적다 만 조치가 있어요. 「조치 추가」를 누르거나 지워 주세요." },
   { panel: "위험성 기준 바꾸기", label: /조치 기한/u, notice: "바꾸던 위험성 기준이 있어요. 저장하거나 되돌려 주세요." },
   { panel: bulk, label: "맡을 사람", notice: warning },
 ];

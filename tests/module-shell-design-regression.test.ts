@@ -14,7 +14,7 @@ const mobileRoutes = ["/home", "/documents", "/reports", "/settings/ai-connect"]
 const warmRoutes = ["/home", "/documents", "/evidence", "/reports", "/settings/ai-connect", "/workspace"] as const;
 const workspaceAccent = {
   day: "#006a8e",
-  night: "#8ab4f8"
+  night: "#9adbe8"
 } as const;
 
 type ModuleTheme = keyof typeof workspaceAccent;

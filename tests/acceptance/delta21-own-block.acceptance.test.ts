@@ -7,7 +7,7 @@ import * as main from "./helpers/main-sheet-binding";
 
 it.each(Object.keys(scales))("delta 21 §58 · %s 우리 엑셀에서 어느 열을 지워도 자료 행이 빠지지 않는다", async scaleId => {
   const { info, table } = await parts(scaleId), failures: Record<string, unknown> = {};
-  const names = leaf(table).filter((name): name is string => typeof name === "string" && ![hazardName, "감소대책"].includes(name));
+  const names = leaf(table).filter((name): name is string => typeof name === "string" && ![hazardName, "개선대책"].includes(name));
   expect(names).toEqual(expect.arrayContaining(["번호", "완료일"]));
   for (const first of ["", ...names]) for (const second of ["", "번호", "완료일", "담당"]) {
     if (first === second && first) continue;

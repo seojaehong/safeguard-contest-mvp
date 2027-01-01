@@ -87,14 +87,14 @@ describe.each(kinds)("%s", (label, business, typeId) => {
     const book = await workbook(await f.exportBytes(id));
     const { header, rows } = columns(book);
     // 법령이 하나도 없는 표에만 열이 빠질 수 있다.
-    expect(sorted(rows.map(row => ({ job: row["공정"], hazard: row["위험한 상황과 결과"], measure: row["감소대책"], legal: row["법령 사항"] }))))
+    expect(sorted(rows.map(row => ({ job: row["공정"], hazard: row["위험한 상황과 결과"], measure: row["개선대책"], legal: row["법령 사항"] }))))
       .toEqual(sorted(expected(true).map(({ job, hazard, measure, legal }) => ({ job, hazard, measure, legal }))));
     const sheet = book.getWorksheet("3 위험성평가표")!;
     let seen = 0;
     sheet.eachRow(row => {
       if (!/^\d+$/u.test(row.getCell(1).text)) return;
       seen += 1;
-      for (const name of ["위험한 상황과 결과", "감소대책", "법령 사항"]) {
+      for (const name of ["위험한 상황과 결과", "개선대책", "법령 사항"]) {
         const cell = row.getCell(header.get(name)!), width = sheet.getColumn(header.get(name)!).width!;
         expect.soft(cell.alignment?.wrapText, name + " 줄바꿈").toBe(true);
         expect.soft(row.height, `${name} 칸 높이 ${cell.text.slice(0, 20)}`).toBeGreaterThanOrEqual(needed(cell.text, width));

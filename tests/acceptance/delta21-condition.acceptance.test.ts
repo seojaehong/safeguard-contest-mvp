@@ -137,7 +137,7 @@ it("delta 21 §37 · 우리 기본 서식도 저절로는 허용 조건을 연�
   const auto = await restoreAssessment(f, to, bytes);
   expect(auto.binding.columns.filter(column => column.target === bound)).toEqual([]);
   expect(auto.binding.columns.find(column => column.header === "허용 조건")?.target).toBe(free);
-  expect(auto.binding.columns.find(column => column.target === "acceptable")?.header).toMatch(/허용 여부/u);
+  expect(auto.binding.columns.find(column => column.target === "acceptable")?.header).toMatch(/허용 가능 여부/u);
   expect(read(auto.rows)).toEqual(wanted.map(([hazard, acceptable]) => [hazard, acceptable, ""]));
   const picked = await restoreAssessment(f, await draftCycle(f, "QA 직접 고르기"), bytes, true);
   expect(read(picked.rows)).toEqual(wanted);

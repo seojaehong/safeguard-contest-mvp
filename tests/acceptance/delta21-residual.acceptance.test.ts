@@ -112,7 +112,7 @@ it.each([
   await f.post("assessments", { cycleId: id, scale: values, fields: { process: "QA 가공", hazard: "QA 손 끼임", controlMeasure: "QA 가림판", owner: defaults.owner, due: defaults.due, ...extra } });
   const { sheet, header } = await table(await f.exportBytes(id));
   expect(sheet.getColumn(header.get(residual)!).width).toBe(8);
-  expect(sheet.getColumn(header.get("감소대책")!).width === 29, "감소대책 열을 줄였는가").toBe(name === "줄이지 않는 표");
+  expect(sheet.getColumn(header.get("개선대책")!).width === 29, "개선대책 열을 줄였는가").toBe(name === "줄이지 않는 표");
   expect(width(sheet)).toBeLessThanOrEqual(170);
 });
 
