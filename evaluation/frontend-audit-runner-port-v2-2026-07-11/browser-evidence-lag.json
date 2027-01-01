@@ -1138,5 +1138,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "점검 결과 화면에 고치기 전·후 사진 넣기 추가",
     "recordedAt": "2027-01-01"
+  },
+  {
+    "sourceIdentity": "a882bf8e50ba7bf1ae5b3d3faea4186334230c47c16cce5817c3feb47054fd22",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "제보 목록을 접어도 적던 내용을 지우지 않게 함",
+    "recordedAt": "2027-01-01"
   }
 ]
