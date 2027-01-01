@@ -1,13 +1,14 @@
 /* 새 브랜드 가이드(2027-01-01)
    첫 화면과 끝 화면: 로고를 너비에 꽉 채우고, 사진은 로고의 e 가 끝나는 선(--cut)에서 시작한다.
-   나머지 장: 흰 바탕, 제목은 모두 같은 왼쪽 선 맨 위. 칠한 상자는 쓰지 않는다.
-   크기 72 → 44 → 22 → 18 → 16. 장 사이 --chapter, 제목과 내용 사이 --head */
+   나머지 장도 같은 선을 쓴다. 제목은 왼쪽 선, 내용은 --cut 에서 시작한다.
+   크기 84 → 64 → 22 → 18 → 16. 장 사이 --chapter, 제목과 내용 사이 --head */
 .page {
   --chapter: clamp(112px, 12vw, 192px);
   --head: clamp(32px, 4vw, 60px);
   --cut: calc(var(--edge) + (100% - 2 * var(--edge)) * 0.472094);
 
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--chapter);
   word-break: keep-all;
   overflow-wrap: anywhere;
@@ -38,8 +39,8 @@
 }
 
 .page h2 {
-  font-size: clamp(30px, 3.1vw, 46px);
-  line-height: 1.2;
+  font-size: clamp(32px, 4.3vw, 66px);
+  line-height: 1.14;
 }
 
 .page h3 {
@@ -47,8 +48,15 @@
   line-height: 1.35;
 }
 
-.page > section:not(.last) {
+/* 첫 화면과 같은 세로선: 왼쪽은 제목, 오른쪽은 --cut 에서 시작하는 내용 */
+.split {
+  display: grid;
+  grid-template-columns: 47.2094% minmax(0, 1fr);
   padding-inline: var(--edge);
+}
+
+.split > :first-child {
+  padding-right: 40px;
 }
 
 .hero,
@@ -158,10 +166,14 @@
   font-size: 16px;
 }
 
+.dates {
+  padding-inline: var(--edge);
+}
+
 .dates dl {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 32px var(--edge);
+  grid-template-columns: 47.2094% minmax(0, 1fr);
+  row-gap: 32px;
 }
 
 .page .dates dt {
@@ -189,49 +201,61 @@
 }
 
 .page .sub {
-  max-width: 620px;
-  margin-top: 16px;
+  max-width: 440px;
+  margin-top: 24px;
 }
 
+/* 현장 사진 벽. 가운데 세로선이 --cut 과 맞는다 */
 .risks {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 48px clamp(14px, 1.6vw, 28px);
+  grid-template-columns: repeat(2, calc(var(--cut) / 2)) repeat(2, calc((100% - var(--cut)) / 2));
   margin-top: var(--head);
 }
 
-.crop {
-  display: block;
-  overflow: hidden;
-  margin-bottom: 18px;
-  background: var(--paper);
-  aspect-ratio: 4 / 3;
+.risks li {
+  position: relative;
+  display: grid;
+  align-content: end;
+  padding: clamp(14px, 1.6vw, 28px);
+  height: clamp(300px, 26vw, 460px);
+  isolation: isolate;
 }
 
-/* 나란히 그린 그림에서 괜찮은 모습(왼쪽)만 보인다 */
-.page .crop img {
-  width: 205%;
-  max-width: none;
+.page .risks img {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
   height: 100%;
   object-fit: cover;
-  object-position: left center;
 }
 
-.risks p,
-.papers p {
-  margin-top: 6px;
-  font-size: 17px;
+.risks li:not(.only)::before {
+  position: absolute;
+  z-index: -1;
+  inset: 55% 0 0;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--ink) 88%, transparent));
+  content: "";
 }
 
-.only .start {
+.page .risks h3 {
+  color: var(--paper);
+}
+
+.page .risks h3 {
+  font-size: clamp(20px, 1.9vw, 30px);
+  line-height: 1.2;
+}
+
+.risks .only {
+  align-content: space-between;
+  background: var(--orange);
+}
+
+.risks .only .start {
   min-width: 0;
-  margin-top: 18px;
-}
-
-.how {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
-  gap: var(--edge);
+  margin-top: 0;
+  background: var(--paper);
+  color: var(--ink);
 }
 
 .question > p {
@@ -262,31 +286,40 @@
 }
 
 .papers {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(14px, 1.6vw, 28px);
   margin-top: var(--head);
 }
 
-/* 서류는 옅은 물빛 면 위에 올려 둔 종이처럼 보인다 */
-.papers span {
-  display: block;
-  overflow: hidden;
-  margin-bottom: 20px;
-  padding: 9% 0 0 9%;
-  background: var(--water);
-  aspect-ratio: 4 / 3;
+.papers li {
+  max-width: 440px;
 }
 
-.page .papers img {
-  width: 142%;
-  max-width: none;
+.papers li + li {
+  margin-top: 28px;
 }
 
-.faq {
+.papers p {
+  margin-top: 6px;
+  font-size: 17px;
+}
+
+/* 옅은 물빛 면은 --cut 에서 화면 끝까지. 종이 두 장이 오른쪽으로 밀려 나간다 */
+.page .sheets {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
-  gap: var(--edge);
+  align-content: center;
+  gap: clamp(20px, 2.4vw, 40px);
+  overflow: hidden;
+  margin-right: calc(-1 * var(--edge));
+  padding: var(--edge) 0 var(--edge) var(--edge);
+  background: var(--water);
+}
+
+.page .sheets img {
+  background: var(--paper);
+}
+
+.page .sheets img + img {
+  width: 112%;
+  max-width: none;
 }
 
 .faq dt {
@@ -299,6 +332,7 @@
 }
 
 .page .faq dd {
+  max-width: 620px;
   margin-top: 8px;
 }
 
@@ -314,19 +348,21 @@
 }
 
 @media (max-width: 960px) {
-  .how,
-  .faq {
+  .split {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--head);
+    gap: 32px;
+  }
+
+  .split > :first-child {
+    padding-right: 0;
+  }
+
+  .page .sheets {
+    margin-left: calc(-1 * var(--edge));
   }
 
   .risks {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .papers {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 48px;
+    grid-template-columns: var(--cut) minmax(0, 1fr);
   }
 }
 
@@ -395,12 +431,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .risks {
-    gap: 36px 14px;
-  }
-
-  .page .risks h3 {
-    font-size: 19px;
+  .risks li {
+    height: 210px;
   }
 
   .only .start {

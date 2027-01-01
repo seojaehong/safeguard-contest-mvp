@@ -1168,5 +1168,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "홍보 페이지에 새 브랜드 적용",
     "recordedAt": "2027-01-01"
+  },
+  {
+    "sourceIdentity": "dd70f4ed17c2c75da60f0e77cd14093d3d39d1660b62fc8323f1202256ee78a5",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "홍보 페이지 그림체를 브랜드에 맞춤",
+    "recordedAt": "2027-01-01"
   }
 ]

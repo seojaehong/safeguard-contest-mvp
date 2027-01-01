@@ -28,7 +28,7 @@ it("단추는 모두 점검으로 가고, 그림은 모두 있으며, 감독에�
   const links = [...main.matchAll(/href="(\/[^"]*)"/gu)].map(([, href]) => href);
   expect(links).toEqual(["/tools/factory-check", "/tools/factory-check", "/tools/factory-check"]);
   const images = [...main.matchAll(/src="(\/(?:check|factory|brand)\/[^"]+)"/gu)].map(([, src]) => src);
-  expect(images).toHaveLength(14);
+  expect(images).toHaveLength(13);
   for (const src of [...images, "/factory/og.png"]) expect(existsSync(`public${src}`), src).toBe(true);
   expect(main).toContain("AI로 만든 이미지");
   expect(main).toContain("노동부에 내는 서류가 아니에요");
