@@ -6,6 +6,9 @@
 @media print {
   /* 배경까지 찍는 설정에서도 바깥 화면의 회색이 나오지 않게 한다 */
   :has(.record) {
+    min-height: 0 !important;
+    padding-bottom: 0 !important;
+    margin-bottom: 0 !important;
     background: var(--paper);
   }
 
@@ -115,5 +118,9 @@
 
   .plan td {
     height: 7mm;
+  }
+
+  .record .photos td {
+    height: 48mm;
   }
 }

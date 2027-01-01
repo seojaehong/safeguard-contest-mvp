@@ -169,6 +169,41 @@
   margin: 0 0 12px;
 }
 
+.picture {
+  max-width: 520px;
+  margin: 12px 0;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.picture figcaption {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--rule);
+}
+
+.picture span {
+  padding: 8px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.picture span + span {
+  border-left: 1px solid var(--rule);
+}
+
+.picture strong {
+  display: block;
+  color: var(--ink);
+}
+
 .choices {
   margin-top: 12px;
   display: grid;

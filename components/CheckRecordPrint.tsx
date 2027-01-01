@@ -38,10 +38,12 @@ export function CheckRecordPrint({ record }: { record: CheckRecord }) {
           <tbody>
             <tr><th>{plan.no}. {plan.area}</th><td colSpan={3}><strong>{plan.question}</strong> ({plan.answer})</td></tr>
             <tr><th>오늘 할 일</th><td colSpan={3}>{plan.today}</td></tr>
-            {plan.fix ? <tr><th>개선 대책</th><td colSpan={3}>{plan.fix}</td></tr> : null}
-            {plan.proof ? <tr><th>남길 기록</th><td colSpan={3}>{plan.proof}</td></tr> : null}
+            <tr><th>개선 대책</th><td colSpan={3}>{plan.fix}</td></tr>
+            <tr><th>남길 기록</th><td colSpan={3}>{plan.proof}</td></tr>
             {plan.laws ? <tr><th>관련 조문</th><td colSpan={3}>{plan.laws}</td></tr> : null}
             <tr><th>담당자</th><td /><th>끝낼 날</th><td /></tr>
+            <tr><th colSpan={2}>고치기 전 사진</th><th colSpan={2}>고친 뒤 사진</th></tr>
+            <tr className={styles.photos}><td colSpan={2} /><td colSpan={2} /></tr>
             <tr><th>끝낸 날</th><td /><th>확인자</th><td /></tr>
           </tbody>
         </table>

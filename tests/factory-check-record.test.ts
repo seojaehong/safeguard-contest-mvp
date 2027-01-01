@@ -1,11 +1,13 @@
 import ExcelJS from "exceljs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { existsSync, readdirSync } from "node:fs";
 import { expect, it } from "vitest";
 
 import { CheckRecordPrint } from "@/components/CheckRecordPrint";
 import { COLD_CHECK_AREAS } from "@/lib/cold-check/content";
 import { FACTORY_CHECK_AREAS } from "@/lib/factory-check/content";
+import { CHECK_PICTURES } from "@/lib/factory-check/pictures";
 import { buildRecord, type RecordText } from "@/lib/factory-check/record";
 import { buildRecordWorkbook, recordFileName } from "@/lib/factory-check/record-xlsx";
 import type { FactoryCheckState } from "@/lib/factory-check/result";
@@ -55,12 +57,24 @@ it("엑셀을 다시 열어도 점검표와 개선 계획이 그대로다", asyn
   expect(book.worksheets.map((sheet) => sheet.name)).toEqual(["점검 기록", "개선 계획"]);
   const [checklist, plan] = book.worksheets.map(cells);
   expect(checklist.filter((row) => /^\d+$/u.test(row[0]))).toEqual(record.rows.map((row) => [String(row.no), row.area, row.question, row.answer, "", ""]));
-  expect(plan.filter((row) => /^\d+$/u.test(row[0])).map((row) => row.slice(0, 8))).toEqual(
-    record.plans.map((row) => [String(row.no), row.area, row.question, row.answer, row.today, row.fix, row.proof, row.laws]),
+  // 한 건이 한 묶음이고, 회사가 채울 칸과 전·후 사진 칸은 비어 있다
+  expect(plan.filter((row) => row.some(Boolean)).slice(2, -2)).toEqual(
+    record.plans.flatMap((row) => [
+      [`${row.no}번`, row.area, "", row.answer],
+      ["점검 내용", row.question, "", ""],
+      ["오늘 할 일", row.today, "", ""],
+      ["개선 대책", row.fix, "", ""],
+      ["남길 기록", row.proof, "", ""],
+      ["관련 조문", row.laws, "", ""],
+      ["담당자", "", "끝낼 날", ""],
+      ["고치기 전 사진", "", "고친 뒤 사진", ""],
+      ["끝낸 날", "", "확인자", ""],
+    ]),
   );
   const all = checklist.flat().join("\n");
   for (const label of ["사업장", "점검한 사람", "참여 근로자", "담당", "검토", "승인", "2027-01-04", text.source]) expect(all).toContain(label);
-  expect(book.worksheets.map(({ pageSetup }) => [pageSetup.paperSize, pageSetup.orientation, pageSetup.fitToWidth, pageSetup.fitToHeight])).toEqual([[9, "portrait", 1, 1], [9, "landscape", 1, 0]]);
+  // 점검 기록은 한 장에 맞추고, 개선 계획은 묶음이 갈라지지 않게 쪽 나눔을 쓴다(쪽 맞춤을 켜면 엑셀이 무시한다)
+  expect(book.worksheets.map(({ pageSetup }) => [pageSetup.paperSize, pageSetup.orientation, Boolean(pageSetup.fitToPage)])).toEqual([[9, "portrait", true], [9, "portrait", false]]);
   expect(recordFileName(record)).toBe("제조업6+1_자체점검기록_2027-01-04.xlsx");
 });
 
@@ -76,6 +90,7 @@ it("인쇄물도 같은 기록을 쓴다", () => {
   const plain = html.replace(/<[^>]+>/gu, "\n").replaceAll("&quot;", '"').replaceAll("&amp;", "&");
   for (const row of record.rows) expect(plain).toContain(row.question);
   for (const plan of record.plans) expect(plain).toContain(plan.today);
+  for (const label of ["고치기 전 사진", "고친 뒤 사진"]) expect(plain.split(label)).toHaveLength(record.plans.length + 1);
   for (const [label, count] of record.counts) expect(plain).toContain(`${label} ${count}`);
   expect(plain).toContain(text.source);
 });
@@ -84,6 +99,15 @@ it("한파 점검도 같은 서식을 쓰고, 급한 안내가 빠지지 않는�
   const area = COLD_CHECK_AREAS.find((candidate) => "note" in candidate && candidate.note)!;
   const cold = buildRecord({ areas: COLD_CHECK_AREAS.map(({ id }) => id), answers: { [area.items[0].id]: "no" } }, COLD_CHECK_AREAS, text);
   expect(cold.notes.join("\n")).toContain(area.note);
+});
+
+it("그림 설명과 그림 파일이 문항과 하나씩 맞는다", () => {
+  const ids = Object.keys(CHECK_PICTURES);
+  for (const id of ids) {
+    expect(item(id), id).toBeDefined();
+    expect(existsSync(`public/check/${id}.webp`), id).toBe(true);
+  }
+  expect(readdirSync("public/check")).toHaveLength(ids.length);
 });
 
 it("정부 서식이나 판정으로 읽힐 말을 쓰지 않는다", async () => {

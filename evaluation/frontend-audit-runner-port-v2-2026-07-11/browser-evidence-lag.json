@@ -1114,5 +1114,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "6+1·한파 점검 결과를 엑셀과 표로 된 인쇄 기록으로 받기, 확인법 접기",
     "recordedAt": "2026-12-30"
+  },
+  {
+    "sourceIdentity": "ac887accfe7d7ded518dd20a66634192fb1d20ed6884f373803bc6f6b3ab5fda",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "문항 그림과 전후 사진 칸",
+    "recordedAt": "2026-12-30"
   }
 ]

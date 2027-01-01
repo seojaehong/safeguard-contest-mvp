@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { CheckRecordPrint } from "@/components/CheckRecordPrint";
 import type { FactoryCheckItem } from "@/lib/factory-check/content";
+import { CHECK_PICTURES } from "@/lib/factory-check/pictures";
 import { ANSWER_LABEL, buildRecord, lawText, type RecordText } from "@/lib/factory-check/record";
 import { EMPTY_STATE, koreanToday, parseState, summarize, type Answer, type CheckArea, type FactoryCheckState } from "@/lib/factory-check/result";
 import { watchToday } from "@/lib/factory-check/watch-today";
@@ -205,6 +206,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
           {area.items.map((item) => (
             <li key={item.id} className={styles.card}>
               <h3 id={`q-${item.id}`} className={styles.question}>{item.question}</h3>
+              <Picture id={item.id} />
               <div role="radiogroup" aria-labelledby={`q-${item.id}`} className={styles.choices}>
                 {[...CHOICES, ...(item.skip ? [{ value: "skip" as const, label: item.skip }] : [])].map((choice) => (
                   <label key={choice.value} className={choice.value === "skip" ? `${styles.choice} ${styles.skip}` : styles.choice}>
@@ -313,7 +315,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
         <button type="button" className={styles.secondary} onClick={reset}>지우고 처음부터</button>
       </div>
       <p role="status" className={styles.sub}>
-        {download === "failed" ? "엑셀을 만들지 못했어요. 다시 누르거나 인쇄하기를 써 주세요." : "점검 기록과 개선 계획이 한 파일에 담겨요. 사업장 이름과 담당자는 받은 뒤에 적으세요."}
+        {download === "failed" ? "엑셀을 만들지 못했어요. 다시 누르거나 인쇄하기를 써 주세요." : "점검 기록과 개선 계획이 한 파일에 담겨요. 사업장 이름과 담당자를 적고, 고치기 전과 고친 뒤 사진을 빈칸에 넣으세요."}
       </p>
       <p className={`${styles.sub} ${styles.related}`}>{config.related}</p>
       <p className={styles.source}>{config.source}</p>
@@ -326,6 +328,21 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
 /** 「2월 1일」이 줄 끝에서 갈라지지 않게 붙인다 */
 function keepDates(text: string) {
   return text.replace(/(\d월) (\d)/g, "$1\u00a0$2");
+}
+
+function Picture({ id }: { id: string }) {
+  const picture = CHECK_PICTURES[id];
+  if (!picture) return null;
+  return (
+    <figure className={styles.picture}>
+      {/* 아래 두 줄이 그림을 설명하므로 대체 글은 비운다 */}
+      <img src={`/check/${id}.webp`} alt="" width={840} height={picture.height} loading="lazy" />
+      <figcaption>
+        <span><strong>괜찮은 예</strong> {picture.good}</span>
+        <span><strong>고칠 예</strong> {picture.bad}</span>
+      </figcaption>
+    </figure>
+  );
 }
 
 function Remaining({ title, showHow, items }: { title: string; showHow?: boolean; items: FactoryCheckItem[] }) {
