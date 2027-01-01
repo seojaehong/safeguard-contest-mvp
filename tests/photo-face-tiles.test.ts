@@ -21,5 +21,5 @@ it("작은 사진은 나누지 않고, 겹쳐 찾은 얼굴은 하나로 센다"
   expect(faceTiles(400, 300)).toEqual([]);
   const face = { x: 100, y: 100, width: 60, height: 60 };
   const other = { x: 300, y: 100, width: 50, height: 50 };
-  expect(mergeFaces([face, { ...face, x: 104, width: 64 }, other])).toEqual([{ ...face, x: 104, width: 64 }, other]);
+  expect(mergeFaces([face, { ...face, x: 104, width: 64 }, other])).toEqual([{ ...face, width: 68 }, other]);
 });

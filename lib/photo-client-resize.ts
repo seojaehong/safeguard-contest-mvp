@@ -29,7 +29,7 @@ async function preparePhoto(file: File, name: string): Promise<PreparedPhoto> {
   let faceStatus: SceneFaceStatus = "unavailable";
   let faceCount = 0;
   try {
-    const rects = await detectPhotoFaces(canvas);
+    const { rects, complete } = await detectPhotoFaces(canvas);
     if (rects.length) {
       const image = context.getImageData(0, 0, canvas.width, canvas.height);
       const applied = pixelateRects(image.data, canvas.width, canvas.height, rects);
@@ -37,7 +37,7 @@ async function preparePhoto(file: File, name: string): Promise<PreparedPhoto> {
       faceCount = applied;
       if (applied !== rects.length) throw new Error("Face outside photo bounds");
     }
-    faceStatus = faceCount ? "blurred" : "none_found";
+    if (complete) faceStatus = faceCount ? "blurred" : "none_found";
   } catch (error) {
     console.warn("Photo face blur unavailable", error);
   }

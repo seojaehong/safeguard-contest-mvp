@@ -17,11 +17,17 @@ const toHazard = (candidate: HazardPhotoGenerationCandidate) => ({
   measure: candidate.harness?.confirmedControls.map((control) => control.text.trim()).filter(Boolean).join("\n") ?? "",
 });
 
+const FACE_NOTE: Record<PreparedPhoto["faceStatus"], string> = {
+  blurred: "이대로 보내요.",
+  none_found: "얼굴을 찾지 못했어요.",
+  unavailable: "사진을 끝까지 살펴보지 못해 흐리지 않은 얼굴이 있을 수 있어요.",
+};
+
 /** 얼굴을 흐린 사진을 먼저 보여 주고, 그 사진을 보고 누른 것만 분석에 보낸다 */
 export function CheckPhotoHazardSearch({ photo, question, picked, onPick, onDrop }: CheckPhotoHazardsProps) {
   const [member, setMember] = useState<boolean>();
   const analysis = useRiskPhotoAnalysis(undefined, () => undefined);
-  const [ready, setReady] = useState<readonly PreparedPhoto[]>([]);
+  const [ready, setReady] = useState<PreparedPhoto[]>([]);
   const [blocked, setBlocked] = useState("");
   const notice = useRef<HTMLParagraphElement>(null);
   const token = async () => (await memberSession().catch(() => null))?.access_token ?? null;
@@ -61,10 +67,10 @@ export function CheckPhotoHazardSearch({ photo, question, picked, onPick, onDrop
       ) : (
         <>
         {found.length === 0 ? <PhotoThumbnails photos={ready} /> : null}
-        {ready.length > 0 && found.length === 0 ? <p className={styles.sub}>{ready[0].faceCount > 0 ? "이대로 보내요." : "얼굴을 찾지 못했어요."} 알아볼 수 있는 얼굴이 남아 있으면 보내지 말고 다른 사진으로 바꿔 주세요.</p> : null}
+        {ready.length > 0 && found.length === 0 ? <p className={styles.sub}>{FACE_NOTE[ready[0].faceStatus]} 알아볼 수 있는 얼굴이 남아 있으면 보내지 말고 다른 사진으로 바꿔 주세요.</p> : null}
         <div className={styles.actions}>
           <button type="button" className={styles.secondary} disabled={ready.length === 0 || analysis.analyzing} aria-label={`${question} 이 사진 보내고 위험 찾기`}
-            onClick={() => void analysis.sendPrepared([...ready], token)}>
+            onClick={() => void analysis.sendPrepared(ready, token)}>
             {analysis.analyzing ? "찾고 있어요" : found.length > 0 ? "다시 찾기" : "이 사진 보내고 위험 찾기"}
           </button>
         </div>

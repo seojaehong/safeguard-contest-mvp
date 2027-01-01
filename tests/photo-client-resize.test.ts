@@ -73,6 +73,27 @@ describe("browser hazard photo preparation", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("blurs what it found and still asks when the tiles do not finish", async () => {
+    vi.resetModules();
+    const { prepareHazardPhotos: prepareBatch } = await import("@/lib/photo-client-resize");
+    browser(1000, 800);
+    vi.stubGlobal("window", { confirm: vi.fn(() => true) });
+    detect.mockResolvedValueOnce([{ x: 4, y: 4, width: 10, height: 10 }]);
+    detect.mockRejectedValueOnce(new Error("tile failed"));
+    vi.useFakeTimers();
+    const result = prepareBatch([new File(["pixels"], "site.png")]);
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(await result).toMatchObject([{ faceCount: 1, faceStatus: "unavailable" }]);
+    expect(window.confirm).toHaveBeenCalledOnce();
+  });
+
+  it("adds small faces that the browser's own detector missed", async () => {
+    browser(32, 32);
+    vi.stubGlobal("FaceDetector", class { async detect() { return [{ boundingBox: { x: 2, y: 2, width: 8, height: 8 } }]; } });
+    detect.mockResolvedValueOnce([{ x: 20, y: 20, width: 6, height: 6 }]);
+    expect(await prepareHazardPhotos([new File(["pixels"], "site.png")])).toMatchObject([{ faceCount: 2, faceStatus: "blurred" }]);
+  });
+
   it("keeps equal hazard text independently selectable across JPEG name collisions", async () => {
     browser(32, 32);
     const photos = await prepareHazardPhotos([new File(["a"], "site.png"), new File(["b"], "site.jpg")]);

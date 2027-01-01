@@ -18,15 +18,20 @@ export function faceTiles(width: number, height: number): BlurRect[] {
       ({ x, y, width: Math.min(size, width), height: Math.min(size, height) }))));
 }
 
-/** 여러 조각에서 거듭 찾은 같은 얼굴은 큰 상자 하나로 센다 */
+/** 여러 조각에서 거듭 찾은 같은 얼굴은 모두 덮는 상자 하나로 센다 */
 export function mergeFaces(rects: readonly BlurRect[]): BlurRect[] {
   const area = (rect: BlurRect) => rect.width * rect.height;
   return [...rects].sort((a, b) => area(b) - area(a)).reduce<BlurRect[]>((kept, rect) => {
-    const same = kept.some(other => {
+    const same = kept.findIndex(other => {
       const w = Math.min(rect.x + rect.width, other.x + other.width) - Math.max(rect.x, other.x);
       const h = Math.min(rect.y + rect.height, other.y + other.height) - Math.max(rect.y, other.y);
       return w > 0 && h > 0 && w * h > area(rect) / 2;
     });
-    return same ? kept : [...kept, rect];
+    if (same < 0) return [...kept, rect];
+    return kept.map((other, index) => {
+      if (index !== same) return other;
+      const x = Math.min(rect.x, other.x), y = Math.min(rect.y, other.y);
+      return { x, y, width: Math.max(rect.x + rect.width, other.x + other.width) - x, height: Math.max(rect.y + rect.height, other.y + other.height) - y };
+    });
   }, []);
 }
