@@ -1,4 +1,4 @@
-/* 새 브랜드 가이드(2027-01-01)
+/* 새 브랜드 가이드(2027-01-01). 소개 화면(/, /about, /factory)이 함께 쓴다
    첫 화면과 끝 화면: 로고를 너비에 꽉 채우고, 사진은 로고의 e 가 끝나는 선(--cut)에서 시작한다.
    나머지 장도 같은 선을 쓴다. 제목은 왼쪽 선, 내용은 --cut 에서 시작한다.
    크기 84 → 64 → 22 → 18 → 16. 장 사이 --chapter, 제목과 내용 사이 --head */
@@ -322,6 +322,43 @@
   max-width: none;
 }
 
+.page :global(.flow-step) {
+  font-size: clamp(18px, 1.6vw, 22px);
+}
+
+/* 사진 없이 말만 있는 머리 */
+.short {
+  min-height: 0;
+  padding: clamp(56px, 7vw, 120px) var(--edge);
+}
+
+.short::after {
+  display: none;
+}
+
+.short ~ section:last-child {
+  padding-bottom: var(--chapter);
+}
+
+.short .lead {
+  max-width: 560px;
+  margin-top: 24px;
+}
+
+.faq > p {
+  max-width: 620px;
+}
+
+.faq li {
+  max-width: 620px;
+  padding-block: 16px;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.faq > p + ul {
+  margin-top: 32px;
+}
+
 .faq dt {
   font-size: 22px;
   line-height: 1.4;
@@ -438,5 +475,19 @@
   .only .start {
     padding-inline: 10px;
     font-size: 17px;
+  }
+
+  .hero.short {
+    padding: 48px var(--edge);
+    background: var(--orange);
+  }
+
+  .hero.short h1 {
+    height: auto;
+  }
+
+  .hero.short .start {
+    background: var(--paper);
+    color: var(--ink);
   }
 }

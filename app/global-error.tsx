@@ -19,6 +19,8 @@ export default function GlobalError({
       <body>
         <main className="container grid">
           <section className="card list special-state" data-audit-boundary="global-error">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/Wordmark.svg?v=20270102" alt="safeclaw" width={1394} height={286} style={{ width: 116, height: "auto" }} />
             <h1 className="special-state-title">서비스에 일시적인 문제가 발생했습니다</h1>
             <div className="muted">
               화면을 표시하는 중 오류가 발생했습니다. 아래 버튼으로 다시 시도해 주세요.

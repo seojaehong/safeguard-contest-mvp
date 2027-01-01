@@ -5,8 +5,8 @@
   gap: var(--space-4);
   padding: 20px 24px;
   border-radius: 8px;
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--water);
+  color: var(--ink);
   word-break: keep-all;
 }
 
@@ -41,8 +41,8 @@
   min-height: 52px;
   padding: 6px 24px;
   border-radius: 6px;
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--sign-blue);
+  color: var(--paper);
   font-size: 16px;
   font-weight: 700;
   line-height: 1.35;
@@ -55,11 +55,11 @@
 }
 
 .promo > a:hover {
-  background: var(--desk-2);
+  background: var(--sign-blue-hover);
 }
 
 .promo > a:focus-visible {
-  outline: 3px solid var(--paper);
+  outline: 3px solid var(--ink);
   outline-offset: 3px;
 }
 

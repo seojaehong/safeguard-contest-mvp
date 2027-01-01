@@ -1220,7 +1220,8 @@ describe("module route section hierarchy", () => {
   });
 
   it("keeps landing, preview, and ontology sections sequential", () => {
-    expect(read("app/page.tsx").match(/<h2\b/g)).toHaveLength(3);
+    // 견본·기능·순서·질문·마무리
+    expect(read("app/page.tsx").match(/<h2\b/g)).toHaveLength(5);
     expect(read("app/page.tsx")).toContain("<SafeClawLanding");
     expect(read("components/SafeClawLanding.tsx").match(/<h2\b/g)?.length ?? 0).toBe(1);
     expect(read("app/preview/page.tsx")).toContain('<h2 className="safeclaw-section-title">접어서 제공하는 8종</h2>');

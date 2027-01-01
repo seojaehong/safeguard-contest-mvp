@@ -7,5 +7,5 @@ export const SAFECLAW_OG_IMAGE = {
   url: "/og.png",
   width: 1200,
   height: 630,
-  alt: "SafeClaw 위험성평가표 — 쓰던 평가표 그대로, 확인할 칸부터 짚어 드립니다"
+  alt: "위험성평가, 쉽네. 쓰던 평가표 그대로"
 } as const;

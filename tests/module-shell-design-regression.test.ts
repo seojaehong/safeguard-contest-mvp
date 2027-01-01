@@ -13,7 +13,7 @@ const desktopRoutes = ["/home", "/documents", "/evidence", "/reports", "/setting
 const mobileRoutes = ["/home", "/documents", "/reports", "/settings/ai-connect"] as const;
 const warmRoutes = ["/home", "/documents", "/evidence", "/reports", "/settings/ai-connect", "/workspace"] as const;
 const workspaceAccent = {
-  day: "#1d5aa6",
+  day: "#006a8e",
   night: "#8ab4f8"
 } as const;
 

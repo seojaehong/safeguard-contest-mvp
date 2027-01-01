@@ -13,6 +13,7 @@
 .page h1 { font-size: var(--text-page-title); }
 .page h2 { font-size: var(--text-component-title); }
 .page strong { color: var(--sign-blue); }
+.page header img { display: block; width: 104px; height: auto; margin-bottom: var(--space-4); }
 .page :is(form, section, article, label) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

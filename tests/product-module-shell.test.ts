@@ -267,7 +267,7 @@ type ShellMetrics = Awaited<ReturnType<typeof readShellMetrics>>;
 
 function expectThemeMetrics(metrics: ShellMetrics, route: string, theme: "day" | "night") {
   const expected = theme === "day"
-    ? { canvas: "rgb(238, 240, 242)", rail: "rgb(255, 255, 255)", surface2: "#eef0f2", accent: "rgb(81, 72, 216)" }
+    ? { canvas: "rgb(241, 248, 250)", rail: "rgb(255, 255, 255)", surface2: "#f1f8fa", accent: "rgb(81, 72, 216)" }
     : { canvas: "rgb(1, 1, 2)", rail: "rgb(15, 16, 17)", surface2: "#141516", accent: "rgb(139, 141, 252)" };
 
   expect.soft(metrics.h1Count, `${route} ${theme} should have one h1`).toBe(1);

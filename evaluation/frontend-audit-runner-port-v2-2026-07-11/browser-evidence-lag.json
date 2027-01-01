@@ -1186,5 +1186,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "서류 칸 이름과 견본 그림 갱신",
     "recordedAt": "2027-01-01"
+  },
+  {
+    "sourceIdentity": "172ddc2bf104f2015754e063f058a578a834ac7407fe9ae2adde8e36926040af",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "전 화면을 브랜드 가이드 색·로고로 통일",
+    "recordedAt": "2027-01-01"
   }
 ]

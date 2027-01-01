@@ -1740,7 +1740,7 @@ function SiteLedger({ industries, promo, guestEnabled = false, guestOpen, setGue
         onBusy={pending => setBusy(pending ? "workspaces" : "")}
         onSelect={site => select({ ...site, userId, memberName: memberName.current, canAnalyzePhotos })}
         onRename={updated => { setOrgs(updated); setSetupNotice(""); setMessage({ tone: "ok", text: "이름을 바꿨어요. 이미 받은 엑셀에는 전 이름이 그대로 있어요." }); }} />
-      {pendingSource && !busy && <button type="button" onClick={() => { resetCycle(""); setEntryChoice(null); }}>처음 화면으로</button>}
+      {pendingSource && !busy && <button type="button" className={styles.quiet} onClick={() => { resetCycle(""); setEntryChoice(null); }}>처음 화면으로</button>}
       {firstTimeCycle && activeStep !== "start" && (cycles.length > 1 || tasks !== undefined) && !pendingSource && <button type="button" className={styles.link} disabled={siteLocked}
         onClick={() => { resetCycle(""); setEntryChoice(null); requestAnimationFrame(() => cycleSelect.current?.focus()); }}>{cycles.length > 1 ? "다른 평가표 열기" : "처음 화면으로"}</button>}
       {activeStep === "start" && setupNotice && <p role="status" style={{ overflowWrap: "anywhere" }}>{setupNotice}</p>}
@@ -1884,7 +1884,7 @@ function SiteLedger({ industries, promo, guestEnabled = false, guestOpen, setGue
                   </table>
                 </div>
 
-                <button type="button" onClick={repropose} disabled={Boolean(busy)}>판독 범위 다시 확인</button>
+                <button type="button" className={styles.quiet} onClick={repropose} disabled={Boolean(busy)}>판독 범위 다시 확인</button>
                 {rangeChanged ? <p>수정한 열과 행으로 판독 범위를 다시 확인해 주세요.</p> : null}
                 <button type="button" onClick={() => void saveBinding()} disabled={Boolean(busy) || Boolean(saveResult) || Boolean(rangeChanged) || !rows.adopted.length}>연결 확인 · 평가표 저장</button>
                 {askTables?.about === tablesAbout && !rangeChanged && activeStep === "review" ? <div ref={showInView} role="group" aria-labelledby="ask-tables" className={styles.notice} style={{ scrollMarginBlock: 16 }}>

@@ -53,6 +53,8 @@ const documentedPairs: Array<[foreground: string, background: string]> = [
   ["--on-sign", "--sign-blue-hover"],
   ["--on-sign", "--sign-red"],
   ["--on-sign", "--sign-green"],
+  ["--ink", "--orange"],
+  ["--ink", "--water"],
   ["--ink", "--sign-yellow"],
   ["--ink", "--sign-yellow-soft"],
   ["--ink", "--sign-blue-soft"],
@@ -65,7 +67,7 @@ const documentedPairs: Array<[foreground: string, background: string]> = [
   ["--sign-red", "--sign-red-soft"],
   ["--sign-green", "--paper"],
   ["--sign-green", "--sign-green-soft"],
-  // 야간 테마(사용자 선택)의 밝은 판 — --ink(#1b1c1e)는 야간 바탕(#010102~#18191a)보다 밝아 보수적인 기준이다.
+  // 야간 테마(사용자 선택)의 밝은 판 — --ink(#0b2a36)는 야간 바탕(#010102~#18191a)보다 밝아 보수적인 기준이다.
   ["--night-sign-blue", "--ink"],
   ["--night-sign-green", "--ink"],
   ["--night-sign-yellow", "--ink"],
@@ -73,11 +75,13 @@ const documentedPairs: Array<[foreground: string, background: string]> = [
   ["--paper", "--ink"],
 ];
 
-describe("design token contrast (안전보건표지 색채)", () => {
-  it("maps the four 별표 8 sign colours to fixed hex values", () => {
+describe("design token contrast", () => {
+  it("fixes the brand colours and the three status colours", () => {
+    expect(resolve("--orange")).toBe("#ff6900");
+    expect(resolve("--water")).toBe("#9adbe8");
     expect(resolve("--sign-red")).toBe("#be1e2d");
     expect(resolve("--sign-yellow")).toBe("#f2cf1d");
-    expect(resolve("--sign-blue")).toBe("#1d5aa6");
+    expect(resolve("--sign-blue")).toBe("#006a8e");
     expect(resolve("--sign-green")).toBe("#0b7a4b");
   });
 
