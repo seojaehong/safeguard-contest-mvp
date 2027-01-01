@@ -39,7 +39,7 @@ it("사진은 그 문항의 고치기 전·고친 뒤 칸에 비율대로 들어
     const { size, rowHeight } = images[index];
     expect(Math.abs(size.width / size.height / ratio - 1)).toBeLessThan(0.03);
     expect(size.height).toBeLessThanOrEqual(rowHeight);
-    expect(size.width).toBeLessThanOrEqual(311);
+    expect(size.width).toBeLessThanOrEqual(301);
   }
 });
 

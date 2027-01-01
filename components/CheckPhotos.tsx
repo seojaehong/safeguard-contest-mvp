@@ -1,14 +1,15 @@
 import { PHOTO_LABEL, PHOTO_SIDES, photoKey } from "@/lib/factory-check/photos";
 
 import styles from "./CheckPhotos.module.css";
-import type { ShownPhoto } from "./useCheckPhotos";
+import type { ShownPhotos } from "./useCheckPhotos";
 
 /** 고칠 일 한 건의 고치기 전·고친 뒤 사진 */
 export function CheckPhotos({ itemId, question, photos, busy, onAdd, onRemove }: {
   itemId: string;
   question: string;
-  photos: Readonly<Record<string, ShownPhoto | undefined>>;
-  busy: string;
+  photos: ShownPhotos;
+  /** 지금 넣고 있는 자리의 열쇠 */
+  busy: string | readonly string[];
   onAdd: (key: string, file: File) => void;
   onRemove: (key: string) => void;
 }) {
@@ -34,9 +35,13 @@ export function CheckPhotos({ itemId, question, photos, busy, onAdd, onRemove }:
                   if (file) onAdd(key, file);
                 }}
               />
-              {busy === key ? "사진을 넣고 있어요" : photo ? `${label} 바꾸기` : `${label} 넣기`}
+              {busy.includes(key) ? "사진을 넣고 있어요" : photo ? `${label} 바꾸기` : `${label} 넣기`}
             </label>
-            {photo ? <button type="button" className={styles.remove} aria-label={`${question} ${label} 빼기`} onClick={() => onRemove(key)}>빼기</button> : null}
+            {photo ? <button type="button" className={styles.remove} aria-label={`${question} ${label} 빼기`} onClick={(event) => {
+              // 단추가 사라져도 키보드 자리를 잃지 않게 넣는 칸으로 옮긴다
+              event.currentTarget.parentElement?.querySelector("input")?.focus();
+              onRemove(key);
+            }}>빼기</button> : null}
           </div>
         );
       })}

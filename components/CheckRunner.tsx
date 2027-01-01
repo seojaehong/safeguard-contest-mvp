@@ -7,6 +7,7 @@ import { CheckPhotos } from "@/components/CheckPhotos";
 import { CheckRecordPrint } from "@/components/CheckRecordPrint";
 import { useCheckPhotos } from "@/components/useCheckPhotos";
 import type { FactoryCheckItem } from "@/lib/factory-check/content";
+import { clearPhotos } from "@/lib/factory-check/photos";
 import { CHECK_PICTURES } from "@/lib/factory-check/pictures";
 import { ledgerDraftRows } from "@/lib/factory-check/ledger-draft";
 import { ANSWER_LABEL, buildRecord, lawText, type RecordText } from "@/lib/factory-check/record";
@@ -80,6 +81,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
       setState(withAreas(parseState(store.getItem(storageKey), config.areas)));
       if (!oldStorageKey || store.getItem(oldStorageKey) === null) return;
       store.removeItem(oldStorageKey);
+      clearPhotos(oldStorageKey).catch(() => undefined);
       setStorageNotice("점검 문항이 바뀌어 지난 답을 지웠어요. 다시 답해 주세요.");
     });
     run.current = Date.now() + Math.random();
@@ -200,6 +202,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
           {Object.keys(state.answers).length > 0 ? <button type="button" className={styles.secondary} onClick={reset}>{photos.count > 0 ? "지난 답과 사진 지우기" : "지난 답 지우기"}</button> : null}
         </div>
         {saveNotice}
+        <p role="status" className={styles.sub}>{photos.notice}</p>
         <p className={styles.sub}>답은 이 브라우저에만 남고 SafeClaw로 보내지 않아요.</p>
         <p className={`${styles.sub} ${styles.related}`}>{config.related}</p>
         <p className={styles.source}>{config.source}</p>
@@ -270,13 +273,15 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
           : "아직 확인할 것이 남았어요";
   const areaOf = (item: FactoryCheckItem) => areas.find((candidate) => candidate.items.includes(item))?.label;
   const notPicked = config.areas.filter((candidate) => !areas.includes(candidate));
+  // 화면에 사진 칸이 있는 「고쳐야 해요」 문항의 사진만 문서에 넣는다
+  const recordPhotos = Object.fromEntries(Object.entries(photos.photos).filter(([key]) => state.answers[key.split("/")[0]] === "no"));
   const record = buildRecord(state, config.areas, config.record);
   const saveExcel = async () => {
     const job = ++downloadJob.current;
     setDownload("busy");
     try {
       const [{ buildRecordWorkbook, recordFileName }, { saveWorkbook }] = await Promise.all([import("@/lib/factory-check/record-xlsx"), import("@/lib/leave-xlsx")]);
-      const book = await buildRecordWorkbook(record, photos.photos);
+      const book = await buildRecordWorkbook(record, recordPhotos);
       if (job !== downloadJob.current) return;
       await saveWorkbook(recordFileName(record), book);
       if (job === downloadJob.current) setDownload("done");
@@ -334,7 +339,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
                 itemId={item.id}
                 question={item.question}
                 photos={photos.photos}
-                busy={photos.busy}
+                busy={[...photos.busy]}
                 onAdd={(key, file) => { clearDownload(); void photos.add(key, file); }}
                 onRemove={(key) => { clearDownload(); photos.remove(key); }}
               />
@@ -354,8 +359,8 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
       <div className={styles.actions}>
         {hasRecord ? (
           <>
-            <button type="button" className={styles.primary} onClick={saveExcel}>점검 기록 엑셀로 받기</button>
-            <button type="button" className={styles.secondary} onClick={() => window.print()}>인쇄하기</button>
+            <button type="button" className={styles.primary} disabled={photos.busy.size > 0} onClick={saveExcel}>점검 기록 엑셀로 받기</button>
+            <button type="button" className={styles.secondary} disabled={photos.busy.size > 0} onClick={() => window.print()}>인쇄하기</button>
           </>
         ) : null}
         <button type="button" className={styles.secondary} onClick={() => goBack(0)}>답 고치기</button>
@@ -387,7 +392,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
       <p className={`${styles.sub} ${styles.related}`}>{config.related}</p>
       <p className={styles.source}>{config.source}</p>
     </section>
-    <CheckRecordPrint record={record} photos={photos.photos} />
+    <CheckRecordPrint record={record} photos={recordPhotos} />
     </>
   );
 }

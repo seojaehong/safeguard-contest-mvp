@@ -39,8 +39,8 @@ function table(sheet: Worksheet, start: number, columns: readonly (readonly [str
   return start + 1 + rows.length;
 }
 
-/** 엑셀은 글자 하나를 7픽셀로 보고 칸마다 5픽셀을 더한다 */
-const columnPixels = (width: number) => width * 7 + 5;
+/** 파일에 적는 칸 폭에는 여백이 이미 들어 있다. 글자 하나는 7픽셀이다 */
+const columnPixels = (width: number) => Math.trunc(((256 * width + Math.trunc(128 / 7)) / 256) * 7);
 const EMU = 9525;
 const PHOTO_MARGIN = 4;
 
@@ -53,13 +53,15 @@ function placePhoto(book: Workbook, sheet: Worksheet, photo: StoredPhoto, column
   const left = (box.width - size.width) / 2;
   const inSecond = left >= first;
   const anchor = {
+    col: inSecond ? column + 1 : column,
+    row: row - 1,
     nativeCol: inSecond ? column + 1 : column,
     nativeColOff: Math.round((inSecond ? left - first : left) * EMU),
     nativeRow: row - 1,
     nativeRowOff: Math.round(((box.height - size.height) / 2) * EMU),
   };
   const id = book.addImage({ buffer: photo.bytes, extension: "jpeg" });
-  sheet.addImage(id, { tl: anchor as never, ext: size, editAs: "oneCell" });
+  sheet.addImage(id, { tl: anchor, ext: size, editAs: "oneCell" });
 }
 
 /** 한 건을 표 한 묶음으로 적고 다음 행과 묶음 높이를 돌려준다 */

@@ -13,7 +13,7 @@ export const photoKey = (itemId: string, side: PhotoSide) => `${itemId}/${side}`
 const LONG_SIDE = 1280;
 
 export async function shrinkPhoto(file: Blob): Promise<StoredPhoto> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const bitmap = await createImageBitmap(file);
   const canvas = document.createElement("canvas");
   try {
     const scale = Math.min(1, LONG_SIDE / Math.max(bitmap.width, bitmap.height));

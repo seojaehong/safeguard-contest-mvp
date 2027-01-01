@@ -2,10 +2,10 @@ import { PHOTO_LABEL, PHOTO_SIDES, photoKey } from "@/lib/factory-check/photos";
 import { LAW_NAME, NO_PLAN, type CheckRecord } from "@/lib/factory-check/record";
 
 import styles from "./CheckRecordPrint.module.css";
-import type { ShownPhoto } from "./useCheckPhotos";
+import type { ShownPhotos } from "./useCheckPhotos";
 
 /** 화면에는 보이지 않고 인쇄할 때만 나오는 A4 기록. 엑셀과 같은 내용을 쓴다 */
-export function CheckRecordPrint({ record, photos = {} }: { record: CheckRecord; photos?: Readonly<Record<string, ShownPhoto | undefined>> }) {
+export function CheckRecordPrint({ record, photos = {} }: { record: CheckRecord; photos?: ShownPhotos }) {
   return (
     <div className={styles.record}>
       <div className={styles.head}>
@@ -52,7 +52,7 @@ export function CheckRecordPrint({ record, photos = {} }: { record: CheckRecord;
                 return (
                   <td key={side} colSpan={2}>
                     {/* eslint-disable-next-line @next/next/no-img-element -- 이 브라우저 안의 사진이라 주소가 없다 */}
-                    {photo ? <img src={photo.url} alt={`${PHOTO_LABEL[side]} 사진`} /> : null}
+                    {photo ? <img src={photo.url} alt={`${PHOTO_LABEL[side]} 사진: ${plan.question}`} /> : null}
                   </td>
                 );
               })}
