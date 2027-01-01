@@ -1162,5 +1162,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "6+1 홍보 소개 화면 /factory 추가(320·390·1280px 로컬 확인)",
     "recordedAt": "2027-01-01"
+  },
+  {
+    "sourceIdentity": "9af52f42e769dc62a1c338afddd2f490585842fd3028f17f9fe02dca6fbf764c",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "홍보 페이지에 새 브랜드 적용",
+    "recordedAt": "2027-01-01"
   }
 ]

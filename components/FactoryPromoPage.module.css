@@ -1,14 +1,22 @@
+/* 새 브랜드 가이드(2027-01-01)
+   첫 화면과 끝 화면: 로고를 너비에 꽉 채우고, 사진은 로고의 e 가 끝나는 선(--cut)에서 시작한다.
+   나머지 장: 흰 바탕, 제목은 모두 같은 왼쪽 선 맨 위. 칠한 상자는 쓰지 않는다.
+   크기 72 → 44 → 22 → 18 → 16. 장 사이 --chapter, 제목과 내용 사이 --head */
 .page {
+  --chapter: clamp(112px, 12vw, 192px);
+  --head: clamp(32px, 4vw, 60px);
+  --cut: calc(var(--edge) + (100% - 2 * var(--edge)) * 0.472094);
+
   display: grid;
-  gap: 88px;
+  gap: var(--chapter);
   word-break: keep-all;
   overflow-wrap: anywhere;
   color: var(--ink-2);
-  font-size: 17px;
+  font-size: 18px;
   line-height: 1.6;
 }
 
-.page :where(h1, h2, h3, p, dl, dd, ul, figure) {
+.page :where(h1, h2, h3, p, dl, dt, dd, ul, figure) {
   margin: 0;
   padding: 0;
 }
@@ -26,73 +34,103 @@
 .page :is(h1, h2, h3, dt) {
   color: var(--ink);
   font-weight: 700;
-}
-
-.page :is(h1, h2) {
-  text-wrap: balance;
+  letter-spacing: -0.045em;
 }
 
 .page h2 {
-  font-size: 30px;
-  line-height: 1.35;
+  font-size: clamp(30px, 3.1vw, 46px);
+  line-height: 1.2;
 }
 
 .page h3 {
-  font-size: 18px;
-  line-height: 1.45;
+  font-size: 22px;
+  line-height: 1.35;
 }
 
-.page figcaption {
-  margin-top: 10px;
-  color: var(--ink-3);
-  font-size: 14px;
+.page > section:not(.last) {
+  padding-inline: var(--edge);
+}
+
+.hero,
+.last {
+  position: relative;
+  overflow: hidden;
+  background: var(--orange);
 }
 
 .hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  align-items: center;
-  gap: 48px;
-  padding-top: 32px;
+  min-height: max(640px, calc(100svh - 68px));
 }
 
-.hero img,
-.papers span {
-  border: 1px solid var(--rule-soft);
-  background: var(--paper);
+.say {
+  width: var(--cut);
+  padding: var(--edge) 24px calc(20.6vw + 24px) var(--edge);
 }
 
-.who {
-  color: var(--sign-blue);
-  font-weight: 700;
-}
-
-.hero h1 {
-  margin-block: 10px 16px;
-  font-size: 44px;
-  line-height: 1.25;
+.page .hero h1,
+.page .last h2 {
+  color: var(--paper);
+  font-size: clamp(30px, 5.2vw, 84px);
+  line-height: 1.12;
 }
 
 .hero h1 span {
   display: block;
 }
 
-.lead {
-  font-size: 19px;
+.pitch {
+  max-width: 440px;
+  margin-top: clamp(24px, 2.6vw, 40px);
+}
+
+.lead,
+.page .free {
+  color: var(--ink);
+}
+
+.lead strong {
+  display: block;
+}
+
+.page .worker {
+  position: absolute;
+  inset: 0 0 0 var(--cut);
+  width: auto;
+  min-width: calc(100% - var(--cut));
+  max-width: calc(100% - var(--cut));
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 18%;
+}
+
+/* 흰 로고가 밝은 기계 위에서도 읽히게 사진 아래쪽만 눌러 준다 */
+.hero::after {
+  position: absolute;
+  inset: 50% 0 0 var(--cut);
+  background: linear-gradient(transparent, color-mix(in srgb, var(--ink) 66%, transparent));
+  content: "";
+}
+
+.page .mark {
+  position: absolute;
+  z-index: 1;
+  bottom: var(--edge);
+  left: var(--edge);
+  width: calc(100% - 2 * var(--edge));
 }
 
 .start {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 240px;
-  min-height: 56px;
+  min-width: 220px;
+  min-height: 60px;
   margin-top: 28px;
   padding-inline: 28px;
   border-radius: var(--radius-md);
   background: var(--sign-blue);
   color: var(--paper);
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 700;
   text-decoration: none;
 }
@@ -101,44 +139,47 @@
   background: var(--sign-blue-hover);
 }
 
+:is(.hero, .last) .start {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+:is(.hero, .last) .start:hover {
+  background: var(--water);
+}
+
 .start:focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
 }
 
 .page .free {
-  margin-top: 12px;
-  font-size: 15px;
-}
-
-.dates {
-  display: grid;
-  gap: 16px;
-  padding: 28px 32px;
-  border-radius: var(--radius-md);
-  background: var(--ink);
-  color: var(--paper);
+  margin-top: 14px;
+  font-size: 16px;
 }
 
 .dates dl {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 64px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px var(--edge);
 }
 
 .page .dates dt {
-  color: var(--paper);
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 18px;
+  letter-spacing: -0.02em;
 }
 
 .dates dd {
-  font-size: 26px;
+  color: var(--sign-blue);
+  font-size: clamp(30px, 4.6vw, 72px);
   font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.05em;
 }
 
-.dates p {
-  font-size: 15px;
+.page .dates p {
+  margin-top: 24px;
+  font-size: 16px;
 }
 
 .dates a {
@@ -148,29 +189,28 @@
 }
 
 .page .sub {
-  max-width: 640px;
-  margin-top: 10px;
+  max-width: 620px;
+  margin-top: 16px;
 }
 
 .risks {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 32px 20px;
-  margin-top: 32px;
+  gap: 48px clamp(14px, 1.6vw, 28px);
+  margin-top: var(--head);
 }
 
 .crop {
   display: block;
   overflow: hidden;
-  margin-bottom: 14px;
-  border-radius: var(--radius-md);
+  margin-bottom: 18px;
   background: var(--paper);
   aspect-ratio: 4 / 3;
 }
 
 /* 나란히 그린 그림에서 괜찮은 모습(왼쪽)만 보인다 */
 .page .crop img {
-  width: 200%;
+  width: 205%;
   max-width: none;
   height: 100%;
   object-fit: cover;
@@ -179,52 +219,36 @@
 
 .risks p,
 .papers p {
-  margin-top: 4px;
-  font-size: 16px;
-}
-
-.only {
-  display: grid;
-  align-content: center;
-  padding: 20px;
-  border-radius: var(--radius-md);
-  background: var(--paper);
+  margin-top: 6px;
+  font-size: 17px;
 }
 
 .only .start {
   min-width: 0;
-  margin-top: 16px;
-  padding-inline: 12px;
-  font-size: 16px;
+  margin-top: 18px;
 }
 
 .how {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-  align-items: center;
-  gap: 48px;
-}
-
-.question {
-  overflow: hidden;
-  padding: 24px;
-  border-radius: var(--radius-md);
-  background: var(--paper);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: var(--edge);
 }
 
 .question > p {
-  margin-bottom: 16px;
+  margin-bottom: 20px;
   color: var(--ink);
-  font-size: 19px;
+  font-size: 22px;
   font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.03em;
 }
 
 .question > div {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin-top: 12px;
-  font-size: 15px;
+  gap: 20px;
+  margin-top: 16px;
+  font-size: 17px;
 }
 
 .question strong {
@@ -232,50 +256,68 @@
   color: var(--ink);
 }
 
+.page figcaption {
+  margin-top: 16px;
+  font-size: 16px;
+}
+
 .papers {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-  margin-top: 32px;
+  gap: clamp(14px, 1.6vw, 28px);
+  margin-top: var(--head);
 }
 
+/* 서류는 옅은 물빛 면 위에 올려 둔 종이처럼 보인다 */
 .papers span {
   display: block;
   overflow: hidden;
-  margin-bottom: 16px;
+  margin-bottom: 20px;
+  padding: 9% 0 0 9%;
+  background: var(--water);
   aspect-ratio: 4 / 3;
 }
 
-.faq dl {
-  max-width: 760px;
-  margin-top: 20px;
+.page .papers img {
+  width: 142%;
+  max-width: none;
+}
+
+.faq {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: var(--edge);
 }
 
 .faq dt {
-  margin-top: 24px;
-  font-size: 18px;
+  font-size: 22px;
+  line-height: 1.4;
+}
+
+.faq dd + dt {
+  margin-top: 40px;
 }
 
 .page .faq dd {
-  margin-top: 4px;
+  margin-top: 8px;
 }
 
 .last {
-  padding: 56px 24px;
-  border-radius: var(--radius-md);
-  background: var(--paper);
-  text-align: center;
+  min-height: max(560px, 60vw);
+  padding: var(--edge) var(--edge) calc(20.6vw + var(--edge));
+}
+
+.page .credit {
+  margin-top: calc(24px - var(--chapter));
+  padding-inline: var(--edge);
+  font-size: 16px;
 }
 
 @media (max-width: 960px) {
-  .page {
-    gap: 64px;
-  }
-
-  .hero,
-  .how {
+  .how,
+  .faq {
     grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
+    gap: var(--head);
   }
 
   .risks {
@@ -284,64 +326,85 @@
 
   .papers {
     grid-template-columns: minmax(0, 1fr);
-    gap: 40px;
-  }
-
-  .papers span {
-    aspect-ratio: auto;
+    gap: 48px;
   }
 }
 
-@media (max-width: 640px) {
+/* 좁은 화면은 포스터를 위에 두고, 설명과 단추는 그 아래 흰 바탕에 놓는다 */
+@media (max-width: 760px) {
   .page {
-    font-size: 16px;
-  }
-
-  .page h2 {
-    font-size: 24px;
+    font-size: 17px;
   }
 
   .hero {
-    padding-top: 0;
+    --poster: min(54svh, 460px);
+
+    min-height: 0;
+    background: linear-gradient(var(--orange) var(--poster), var(--paper) 0);
+  }
+
+  .say {
+    width: auto;
+    padding: var(--edge) var(--edge) 0;
   }
 
   .hero h1 {
-    font-size: 32px;
+    height: calc(var(--poster) - var(--edge));
   }
 
-  .lead {
-    font-size: 17px;
+  .pitch {
+    max-width: none;
+    margin-top: 28px;
+  }
+
+  .lead strong {
+    margin-bottom: 4px;
+    font-size: 20px;
+  }
+
+  .page .worker {
+    bottom: auto;
+    height: var(--poster);
+  }
+
+  .hero::after {
+    top: calc(var(--poster) * 0.5);
+    bottom: auto;
+    height: calc(var(--poster) * 0.5);
+  }
+
+  .hero .mark {
+    top: calc(var(--poster) - var(--edge) - (100vw - 2 * var(--edge)) * 0.2052);
+    bottom: auto;
+  }
+
+  .hero .start {
+    background: var(--sign-blue);
+    color: var(--paper);
+  }
+
+  .hero .start:hover {
+    background: var(--sign-blue-hover);
   }
 
   .start {
     width: 100%;
   }
 
-  .dates {
-    padding: 24px 20px;
-  }
-
-  .dates dd {
-    font-size: 22px;
+  .dates dl {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .risks {
-    gap: 28px 14px;
+    gap: 36px 14px;
   }
 
-  .risks h3 {
-    font-size: 16px;
+  .page .risks h3 {
+    font-size: 19px;
   }
 
-  .risks p {
-    font-size: 15px;
-  }
-
-  .question {
-    padding: 20px 16px;
-  }
-
-  .last {
-    padding: 40px 20px;
+  .only .start {
+    padding-inline: 10px;
+    font-size: 17px;
   }
 }

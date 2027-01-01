@@ -11,10 +11,12 @@ const questions = FACTORY_CHECK_AREAS.reduce((sum, area) => sum + area.items.len
 const shortDate = (date: string) => `${Number(date.slice(5, 7))}월\u00a0${Number(date.slice(8))}일`;
 const PICTURE: Record<FactoryCheckArea["id"], string> = { crane: "C4", forklift: "F1", truck: "T1", stack: "H1", height: "P1", fire: "I4", lockout: "L3" };
 
+const WORKER = { width: 1200, height: 1600 };
+
 const PAPERS = [
-  { file: "promo-record", height: 792, title: "점검 기록", text: `${questions}개 문항의 결과가 표 하나로 정리돼요. 결재 칸과 참여 근로자 칸도 있어요.` },
-  { file: "promo-plan", height: 635, title: "개선 계획", text: "고칠 것마다 할 일과 관련 조문이 적혀 있어요. 고치기 전과 후 사진도 넣을 수 있어요." },
-  { file: "promo-ledger", height: 545, title: "위험성평가표 초안", text: "답한 내용이 평가표로 옮겨져요. 노란 칸은 작업하는 사람과 함께 정해서 채우세요." },
+  { file: "record", height: 792, title: "점검 기록", text: `${questions}개 문항의 결과가 표 하나로 정리돼요. 결재 칸과 참여 근로자 칸도 있어요.` },
+  { file: "plan", height: 635, title: "개선 계획", text: "고칠 것마다 할 일과 관련 조문이 적혀 있어요. 고치기 전과 후 사진도 넣을 수 있어요." },
+  { file: "ledger", height: 545, title: "위험성평가표 초안", text: "답한 내용이 평가표로 옮겨져요. 노란 칸은 작업하는 사람과 함께 정해서 채우세요." },
 ];
 
 function Start({ children = "무료로 점검하기" }: { children?: string }) {
@@ -28,17 +30,16 @@ export function FactoryPromoPage({ today }: { today: string }) {
   return (
     <div className={styles.page}>
       <header className={styles.hero}>
-        <div>
-          <p className={styles.who}>50인 미만 제조업 공장이라면</p>
-          <h1><span>{today < inspection[0] ? "1월 집중감독 전에," : "사고 나기 전에,"}</span> 우리 공장부터 점검하세요</h1>
-          <p className={styles.lead}>그림을 보고 답만 하세요. 점검 기록과 개선 계획, 위험성평가표 초안까지 엑셀로 나와요.</p>
-          <Start />
-          <p className={styles.free}>로그인 없이 무료예요</p>
+        <div className={styles.say}>
+          <h1><span>위험성평가,</span> 쉽네.</h1>
+          <div className={styles.pitch}>
+            <p className={styles.lead}><strong>{today < inspection[0] ? "1월 집중감독 전에" : "오늘"}, 우리 공장부터 점검하세요.</strong> 그림을 보고 답하면 위험성평가표 초안까지 엑셀로 나와요.</p>
+            <Start />
+            <p className={styles.free}>50인 미만 제조업, 로그인 없이 무료</p>
+          </div>
         </div>
-        <figure>
-          <img src="/check/promo-plan.webp" alt="고치기 전과 후 사진이 들어간 개선 계획 견본" width={1040} height={635} />
-          <figcaption>점검을 마치면 나오는 개선 계획 견본</figcaption>
-        </figure>
+        <img className={styles.worker} src="/factory/worker.webp" alt="" width={WORKER.width} height={WORKER.height} fetchPriority="high" />
+        <img className={styles.mark} src="/brand/safeclaw-white.svg" alt="" width={1394} height={286} />
       </header>
 
       {open && <section className={styles.dates} aria-label="노동부 일정">
@@ -86,7 +87,7 @@ export function FactoryPromoPage({ today }: { today: string }) {
         <ul className={styles.papers}>
           {PAPERS.map((paper) => (
             <li key={paper.file}>
-              <span><img src={`/check/${paper.file}.webp`} alt={`${paper.title} 견본`} width={1040} height={paper.height} loading="lazy" /></span>
+              <span><img src={`/factory/${paper.file}.webp`} alt={`${paper.title} 견본`} width={1040} height={paper.height} loading="lazy" /></span>
               <h3>{paper.title}</h3>
               <p>{paper.text}</p>
             </li>
@@ -107,9 +108,11 @@ export function FactoryPromoPage({ today }: { today: string }) {
       </section>
 
       <section className={styles.last}>
-        <h2>오늘, 한 가지 위험부터 살펴보세요</h2>
+        <h2>오늘, 한 가지<br /> 위험부터 살펴보세요</h2>
         <Start />
+        <img className={styles.mark} src="/brand/safeclaw-white.svg" alt="" width={1394} height={286} loading="lazy" />
       </section>
+      <p className={styles.credit}>첫 화면의 작업자 사진은 AI로 만든 이미지예요.</p>
     </div>
   );
 }
