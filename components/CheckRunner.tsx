@@ -39,6 +39,7 @@ export type CheckConfig = {
   related: ReactNode;
 };
 
+const DOWNLOAD_STATUS = { "": "", busy: "엑셀을 만들고 있어요.", done: "엑셀 파일을 내려받았어요.", failed: "엑셀을 만들지 못했어요. 다시 누르거나 인쇄하기를 써 주세요." };
 const CHOICES = (["yes", "no", "unsure"] as const).map((value): { value: Answer; label: string } => ({ value, label: ANSWER_LABEL[value] }));
 
 // 저장을 막아 둔 브라우저에서도 점검은 되어야 한다. 실패하면 false 를 돌려 화면에서 알린다.
@@ -59,7 +60,13 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
   const [step, setStep] = useState<"pick" | "result" | number>("pick");
   const [today, setToday] = useState(openedOn);
   const [storageNotice, setStorageNotice] = useState("");
-  const [download, setDownload] = useState<"" | "busy" | "failed">("");
+  const [download, setDownload] = useState<keyof typeof DOWNLOAD_STATUS>("");
+  // 답을 바꾸거나 다시 누르면 앞서 만들던 파일은 저장하지 않는다
+  const downloadJob = useRef(0);
+  const clearDownload = () => {
+    downloadJob.current += 1;
+    setDownload("");
+  };
   const heading = useRef<HTMLHeadingElement>(null);
   // 지운 뒤나 다시 연 뒤에 뒤로 가기로 옛 단계가 되살아나지 않게 점검마다 번호를 붙인다
   const run = useRef(0);
@@ -74,6 +81,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
     run.current = Date.now() + Math.random();
     // 휴대폰의 뒤로 가기로도 앞 단계로 돌아간다
     const restoreStep = (event: PopStateEvent) => {
+      clearDownload();
       setStep(event.state?.factoryRun === run.current ? event.state.factoryStep : "pick");
       setToday(koreanToday());
       focusHeading();
@@ -100,7 +108,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
     const saved = storage((store) => store.setItem(storageKey, JSON.stringify(next)));
     // 새 답을 못 남기면 옛 답이 되살아나지 않게 지운다
     if (!saved) storage((store) => store.removeItem(storageKey));
-    setStorageNotice(saved ? "" : "이 브라우저에는 방금 답이 저장되지 않았어요. 다시 열면 지난 답이 보일 수 있으니, 화면을 닫기 전에 결과를 인쇄해 두세요.");
+    setStorageNotice(saved ? "" : "이 브라우저에는 방금 답이 저장되지 않았어요. 다시 열면 지난 답이 보일 수 있으니, 화면을 닫기 전에 결과를 엑셀로 받거나 인쇄해 두세요.");
   };
   const answer = (id: string, value: Answer) =>
     save({ ...state, answers: { ...state.answers, [id]: value }, answeredOn: koreanToday() });
@@ -108,6 +116,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
   const trail = (): (typeof step)[] =>
     window.history.state?.factoryRun === run.current ? window.history.state.factoryTrail : [step];
   const go = (next: typeof step) => {
+    clearDownload();
     setToday(koreanToday());
     setStep(next);
     window.history.pushState({ factoryStep: next, factoryTrail: [...trail(), next], factoryRun: run.current }, "");
@@ -222,10 +231,12 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
                 ))}
               </div>
               {/* 아는 사람은 답만 누르고 지나가고, 모르겠다고 하면 바로 펼친다 */}
+              <div aria-live="polite">
               <details key={state.answers[item.id] === "unsure" ? "open" : "closed"} open={state.answers[item.id] === "unsure"} className={styles.how}>
                 <summary>확인하는 법</summary>
                 <p>{item.how}</p>
               </details>
+              </div>
               <div aria-live="polite">
                 {state.answers[item.id] === "no" ? <p className={styles.today}><strong>오늘 할 일</strong> {item.today}</p> : null}
               </div>
@@ -254,15 +265,19 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
   const notPicked = config.areas.filter((candidate) => !areas.includes(candidate));
   const record = buildRecord(state, config.areas, config.record);
   const saveExcel = async () => {
+    const job = ++downloadJob.current;
     setDownload("busy");
     try {
       const [{ buildRecordWorkbook, recordFileName }, { saveWorkbook }] = await Promise.all([import("@/lib/factory-check/record-xlsx"), import("@/lib/leave-xlsx")]);
-      await saveWorkbook(recordFileName(record), await buildRecordWorkbook(record));
-      setDownload("");
+      const book = await buildRecordWorkbook(record);
+      if (job !== downloadJob.current) return;
+      await saveWorkbook(recordFileName(record), book);
+      if (job === downloadJob.current) setDownload("done");
     } catch {
-      setDownload("failed");
+      if (job === downloadJob.current) setDownload("failed");
     }
   };
+  const hasRecord = result.answered + result.skipped > 0;
   return (
     <>
     <section className={`${styles.wrap} ${styles.result}`}>
@@ -272,7 +287,7 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
         {result.total}개 중 {result.answered}개에 답했고, {result.yes}개는 괜찮다고 했어요.
         {result.unsure.length + result.unanswered.length > 0 ? <strong> 모르는 것 {result.unsure.length}개와 답하지 않은 것 {result.unanswered.length}개도 확인하세요.</strong> : null}
         {result.skipped > 0 ? ` 해당하지 않는 ${result.skipped}개는 뺐어요.` : ""}
-        {state.answeredOn && result.answered + result.skipped > 0 ? <> 마지막으로 답을 고친 날은 <time className={styles.date}>{state.answeredOn}</time>이에요.</> : null}
+        {state.answeredOn && hasRecord ? <> 마지막으로 답을 고친 날은 <time className={styles.date}>{state.answeredOn}</time>이에요.</> : null}
       </p>
       <p className={styles.text}>
         {config.picked}: {areas.map((item) => item.label).join(", ")}
@@ -304,9 +319,9 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
       <Remaining title="모르겠다고 답한 것" showHow items={result.unsure} />
       <Remaining title="아직 답하지 않은 것" items={result.unanswered} />
       <div className={styles.actions}>
-        {result.answered > 0 ? (
+        {hasRecord ? (
           <>
-            <button type="button" className={styles.primary} disabled={download === "busy"} onClick={saveExcel}>{download === "busy" ? "만드는 중" : "엑셀로 받기"}</button>
+            <button type="button" className={styles.primary} onClick={saveExcel}>엑셀로 받기</button>
             <button type="button" className={styles.secondary} onClick={() => window.print()}>인쇄하기</button>
           </>
         ) : null}
@@ -314,9 +329,14 @@ export function CheckRunner({ config, openedOn = "" }: { config: CheckConfig; op
         <button type="button" className={styles.secondary} onClick={() => goBack(0)}>답 고치기</button>
         <button type="button" className={styles.secondary} onClick={reset}>지우고 처음부터</button>
       </div>
-      <p role="status" className={styles.sub}>
-        {download === "failed" ? "엑셀을 만들지 못했어요. 다시 누르거나 인쇄하기를 써 주세요." : "점검 기록과 개선 계획이 한 파일에 담겨요. 사업장 이름과 담당자를 적고, 고치기 전과 고친 뒤 사진을 빈칸에 넣으세요."}
-      </p>
+      <p role="status" className={styles.sub}>{DOWNLOAD_STATUS[download]}</p>
+      {hasRecord ? (
+        <p className={styles.sub}>
+          {record.plans.length > 0
+            ? "점검 기록과 개선 계획이 한 파일에 담겨요. 사업장 이름과 담당자를 적고, 고치기 전과 고친 뒤 사진을 빈칸에 넣으세요."
+            : "점검 기록을 파일로 받아 사업장 이름과 점검한 사람을 적으세요."}
+        </p>
+      ) : null}
       <p className={`${styles.sub} ${styles.related}`}>{config.related}</p>
       <p className={styles.source}>{config.source}</p>
     </section>

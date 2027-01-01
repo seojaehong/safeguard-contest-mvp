@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { existsSync, readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
 import { CheckRecordPrint } from "@/components/CheckRecordPrint";
@@ -73,8 +73,8 @@ it("엑셀을 다시 열어도 점검표와 개선 계획이 그대로다", asyn
   );
   const all = checklist.flat().join("\n");
   for (const label of ["사업장", "점검한 사람", "참여 근로자", "담당", "검토", "승인", "2027-01-04", text.source]) expect(all).toContain(label);
-  // 점검 기록은 한 장에 맞추고, 개선 계획은 묶음이 갈라지지 않게 쪽 나눔을 쓴다(쪽 맞춤을 켜면 엑셀이 무시한다)
-  expect(book.worksheets.map(({ pageSetup }) => [pageSetup.paperSize, pageSetup.orientation, Boolean(pageSetup.fitToPage)])).toEqual([[9, "portrait", true], [9, "portrait", false]]);
+  // 폭만 맞춘다. 세로까지 한 장에 맞추면 글씨가 너무 작아지고 쪽 나눔도 무시된다
+  expect(book.worksheets.map(({ pageSetup }) => [pageSetup.paperSize, pageSetup.orientation, pageSetup.fitToWidth, pageSetup.fitToHeight])).toEqual([[9, "portrait", 1, 0], [9, "portrait", 1, 0]]);
   expect(recordFileName(record)).toBe("제조업6+1_자체점검기록_2027-01-04.xlsx");
 });
 
@@ -105,12 +105,55 @@ it("그림 설명과 그림 파일이 문항과 하나씩 맞는다", () => {
   const ids = Object.keys(CHECK_PICTURES);
   for (const id of ids) {
     expect(item(id), id).toBeDefined();
-    expect(existsSync(`public/check/${id}.webp`), id).toBe(true);
+    // 손실 webp 머리말의 폭과 높이. 어긋나면 그림이 실릴 때 화면이 밀린다
+    const file = readFileSync(`public/check/${id}.webp`);
+    expect([file.toString("latin1", 12, 16), file.readUInt16LE(26) & 0x3fff, file.readUInt16LE(28) & 0x3fff], id).toEqual(["VP8 ", 840, CHECK_PICTURES[id].height]);
   }
   expect(readdirSync("public/check")).toHaveLength(ids.length);
 });
 
+it("고르지 않은 위험의 옛 답만 있으면 답한 날을 적지 않고, 모두 해당 없음이면 적는다", () => {
+  const dated = (answers: FactoryCheckState["answers"]) => buildRecord({ areas: ["crane"], answers, answeredOn: "2027-01-01" }, FACTORY_CHECK_AREAS, text).answeredOn;
+  expect([dated({ F1: "no" }), dated({ C5: "skip" })]).toEqual(["", "2027-01-01"]);
+});
+
+const everything = ([["6+1", FACTORY_CHECK_AREAS], ["한파", COLD_CHECK_AREAS]] as const).flatMap(([name, areas]) =>
+  (["no", "unsure"] as const).map((answer) => ({
+    name: `${name} ${answer}`,
+    items: areas.flatMap((area) => area.items),
+    record: buildRecord({ areas: areas.map(({ id }) => id), answers: Object.fromEntries(areas.flatMap((area) => area.items.map(({ id }) => [id, answer]))) }, areas, text),
+  })),
+);
+
+it.each(everything)("$name: 줄여 적어도 조문이 빠지지 않는다", ({ items, record: full }) => {
+  for (const [index, { id, laws }] of items.entries()) {
+    const shown = full.rows[index].laws.match(/제\d+조(?:의\d+)?/gu);
+    expect(shown, id).toEqual(laws.map(({ article }) => article));
+  }
+});
+
+it.each(everything)("$name: 개선 계획 한 건이 두 쪽으로 갈라지지 않는다", async ({ record: full }) => {
+  // exceljs 는 쪽 나눔을 쓰기만 하고 읽지는 않아 만든 통합문서를 그대로 본다
+  const sheet = (await buildRecordWorkbook(full)).worksheets[1];
+  const breaks = new Set((sheet.model as unknown as { rowBreaks: { id: number }[] }).rowBreaks.map(({ id }) => id));
+  expect(breaks.size).toBeGreaterThan(0);
+  let height = 0;
+  let inside = false;
+  for (let row = 1; row <= sheet.rowCount; row += 1) {
+    const label = sheet.getCell(row, 1).text;
+    if (/^\d+번$/u.test(label)) inside = true;
+    height += sheet.getRow(row).height ?? 15;
+    expect(height, `${row}행`).toBeLessThan(770);
+    if (breaks.has(row)) {
+      expect(inside, `${row}행`).toBe(false);
+      height = 0;
+    }
+    if (label === "끝낸 날") inside = false;
+  }
+});
+
 it("정부 서식이나 판정으로 읽힐 말을 쓰지 않는다", async () => {
-  const words = [cells((await reopen()).worksheets[0]), cells((await reopen()).worksheets[1])].flat(2).join("").replace(/\s/gu, "");
+  const printed = everything.map(({ record: full }) => renderToStaticMarkup(createElement(CheckRecordPrint, { record: full })).replace(/<[^>]+>/gu, ""));
+  const words = [...(await reopen()).worksheets.flatMap((sheet) => cells(sheet).flat()), ...printed].join("").replace(/\s/gu, "");
   expect(words).not.toMatch(/감독통과|면제|적법|이행됨|확률|적중률|적합|양호|별지|위험성평가기록/u);
 });

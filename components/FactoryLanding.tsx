@@ -59,7 +59,7 @@ export function FactoryLanding({ check, today }: { check: ReactNode; today: stri
         </details>
         <details>
           <summary>답한 내용을 SafeClaw가 볼 수 있나요?</summary>
-          <p>볼 수 없어요. 답은 지금 쓰는 브라우저에만 남아요. 다른 기기에서는 이어서 할 수 없으니 결과를 인쇄해 두세요.</p>
+          <p>볼 수 없어요. 답은 지금 쓰는 브라우저에만 남아요. 다른 기기에서는 이어서 할 수 없으니 결과를 엑셀로 받거나 인쇄해 두세요.</p>
         </details>
         <details>
           <summary>위험성평가를 대신하나요?</summary>

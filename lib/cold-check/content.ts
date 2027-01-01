@@ -1,7 +1,7 @@
 // 한파 5대 수칙 점검 내용(261230).
 // 뼈대는 노동부 2026-11-13 자료 붙임의 5대 기본수칙과 사전점검표이고, 문장은 우리가 다시 썼다.
-// 한파 세부 조치를 정하는 안전보건규칙 개정안(2026-07-14 입법예고)은 2026-12-30 조회로 공포 전이다.
-// 공포되면 관련 조문과 「개정 중」 문구를 함께 고친다.
+// 한파작업 조치를 정한 안전보건규칙 제563조는 2026-12-31 공포·시행됐다(고용노동부령 제498호, 2027-01-01 법제처 조회).
+// 그 조문이 정하지 않은 것(피할 시각, 쉬는 길이, 물, 특보 담당자)은 노동부 권고나 우리 제안이므로 제563조를 달지 않는다.
 import type { FactoryCheckItem, FactoryCheckLaw } from "@/lib/factory-check/content";
 
 export type ColdCheckArea = {
@@ -21,6 +21,7 @@ export const COLD_CHECK_DATES = {
 export const COLD_CHECK_SOURCE_URL = "https://www.moel.go.kr/news/enews/report/enewsView.do?news_seq=20249";
 
 const coldLaw: FactoryCheckLaw = { law: "산업안전보건법", article: "제39조", title: "보건조치" };
+const freezeLaw: FactoryCheckLaw = { law: "산업안전보건기준에 관한 규칙", article: "제563조", title: "한랭장해ㆍ한파장해 예방 조치 등" };
 const restLaw: FactoryCheckLaw = { law: "산업안전보건법", article: "제128조의2", title: "휴게시설의 설치" };
 
 export const COLD_CHECK_AREAS: readonly ColdCheckArea[] = [
@@ -36,7 +37,7 @@ export const COLD_CHECK_AREAS: readonly ColdCheckArea[] = [
         today: "방한용품이 없는 사람에게 먼저 주세요. 줄 때까지는 따뜻한 곳에서 하는 일을 맡기세요. 도는 기계를 다루는 사람에게는 두꺼운 방한장갑을 끼우지 말고, 손에 꼭 맞아 말려 들어가지 않는 장갑을 주세요. 맞는 장갑이 없거나 기계 설명서가 장갑을 금지하면 그 일을 멈추고 따뜻한 곳의 다른 일을 맡기세요.",
         fix: "사람 수보다 넉넉하게 사 두고, 젖거나 해지면 바꿔 줄 사람을 정하세요. 도는 기계 작업용 장갑은 따로 두세요.",
         proof: "나눠 준 날짜와 받은 사람, 입고 일하는 사진",
-        laws: [coldLaw, { article: "제95조", title: "장갑의 사용 금지" }],
+        laws: [coldLaw, freezeLaw, { article: "제95조", title: "장갑의 사용 금지" }],
       },
       {
         id: "K2",
@@ -45,7 +46,7 @@ export const COLD_CHECK_AREAS: readonly ColdCheckArea[] = [
         today: "오늘 일하는 사람 수만큼 여분 양말과 귀를 덮을 것을 챙기세요. 젖은 사람은 바로 갈아입게 하세요.",
         fix: "갈아입을 곳과 여분을 두는 자리를 정하고, 모자라면 채울 사람을 정하세요.",
         proof: "여분을 둔 자리 사진",
-        laws: [coldLaw],
+        laws: [coldLaw, freezeLaw],
       },
     ],
   },
@@ -76,11 +77,11 @@ export const COLD_CHECK_AREAS: readonly ColdCheckArea[] = [
       {
         id: "K5",
         question: "추운 곳에서 일할 때 따뜻한 쉼터에서 언제, 얼마나 쉴지 정해 두었나요?",
-        how: "냉동고 안이나 난방이 안 되는 추운 곳에서 계속 일하면 한파특보가 없는 날에도 알맞게 쉬게 해야 해요. 「추우면 알아서 쉬세요」만으로는 쉬기 어려워요. 쉬는 시각과 길이가 정해져 있고, 몸이 녹을 만큼 쉬는지 일하는 사람에게 물어보세요.",
+        how: "한파특보가 내린 곳의 바깥일처럼 추위에 오래 노출되는 일에는 쉬는 시간을 줘야 해요. 냉동고나 냉장고 안에서 일하면 한파특보가 없는 날에도 알맞게 쉬게 해야 해요. 「추우면 알아서 쉬세요」만으로는 쉬기 어려워요. 쉬는 시각과 길이가 정해져 있고, 몸이 녹을 만큼 쉬는지 일하는 사람에게 물어보세요.",
         today: "오늘 따뜻한 쉼터에서 쉴 시각과 길이를 정해 알려 주세요. 몸이 떨리거나 손발 감각이 둔해지면 정한 시각이 아니어도 바로 쉬게 하세요.",
         fix: "한파주의보와 한파경보 때 쉬는 시간을 나눠 정하고, 추울수록 더 자주 쉬게 하세요.",
         proof: "쉬는 시간표, 추운 곳에서 일한 날 쉰 기록",
-        laws: [coldLaw, { article: "제566조", title: "휴식 등" }],
+        laws: [coldLaw, freezeLaw, { article: "제566조", title: "휴식 등" }],
       },
     ],
   },
@@ -122,7 +123,7 @@ export const COLD_CHECK_AREAS: readonly ColdCheckArea[] = [
         today: "지금 한파특보가 내렸는지 확인하세요. 한파주의보면 오늘 일부터 오전 3시에서 9시 사이의 바깥일을 옮기거나 줄이고, 한파경보면 멈추세요. 미룰 수 없는 일만 두 사람 이상이 짧게 번갈아 하고, 사이사이 몸을 녹이게 하세요.",
         fix: "주의보와 경보 때 무엇을 옮기고 무엇을 멈출지 미리 적어 두고, 거래처에도 알려 두세요.",
         proof: "한파특보 때 작업시간 기준, 시간을 옮긴 날의 기록",
-        laws: [coldLaw],
+        laws: [coldLaw, freezeLaw],
       },
       {
         id: "K9",
@@ -148,7 +149,7 @@ export const COLD_CHECK_AREAS: readonly ColdCheckArea[] = [
         today: "「이상하면 먼저 119, 보고는 그다음」이라고 모두에게 알리세요. 지금 일하는 곳의 주소를 적어 잘 보이는 곳에 붙이세요. 옮겨 다니며 일하면 휴대폰 지도에서 위치를 찾는 법을 알려 주세요.",
         fix: "혼자 일하는 사람에게는 정해진 시각마다 연락하세요. 담요와 마른 옷을 쉼터에 두고, 일하는 곳이 바뀌면 붙인 주소도 바꾸세요.",
         proof: "붙여 둔 주소와 신고 안내 사진",
-        laws: [coldLaw],
+        laws: [coldLaw, freezeLaw],
       },
       {
         id: "K11",
@@ -157,7 +158,7 @@ export const COLD_CHECK_AREAS: readonly ColdCheckArea[] = [
         today: "일 시작 전에 증상과 119 신고를 5분만 이야기하세요. 언 곳을 문지르거나 불에 바로 쬐지 말라고 알려 주세요.",
         fix: "노동부의 한랭질환 예방수칙을 붙이세요. 18개 나라 말로 된 것도 있어요. 새로 온 사람에게는 첫날 알려 주세요.",
         proof: "알려 준 날짜와 들은 사람, 붙여 둔 안내문 사진",
-        laws: [coldLaw],
+        laws: [coldLaw, freezeLaw],
       },
     ],
   },

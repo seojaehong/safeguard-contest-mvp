@@ -7,9 +7,14 @@
   /* 배경까지 찍는 설정에서도 바깥 화면의 회색이 나오지 않게 한다 */
   :has(.record) {
     min-height: 0 !important;
-    padding-bottom: 0 !important;
-    margin-bottom: 0 !important;
-    background: var(--paper);
+    margin: 0 !important;
+    padding: 0 !important;
+    background: var(--paper) !important;
+  }
+
+  /* 화면 위의 제목과 설명은 서식 제목과 겹치므로 뺀다 */
+  :has(> .record) > :not(.record) {
+    display: none;
   }
 
   .record {
@@ -24,6 +29,10 @@
 
   .record p {
     margin: 6pt 0;
+  }
+
+  .record > :last-child {
+    margin-bottom: 0;
   }
 
   .record table {
@@ -112,7 +121,7 @@
     break-inside: avoid;
   }
 
-  .plan th {
+  .label {
     width: 28mm;
   }
 

@@ -133,5 +133,6 @@ export async function saveWorkbook(fileName: string, wb: Workbook): Promise<void
   a.href = url;
   a.download = fileName.endsWith(".xlsx") ? fileName : `${fileName}.xlsx`;
   a.click();
-  URL.revokeObjectURL(url);
+  // 바로 지우면 일부 브라우저에서 내려받기가 끊긴다
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

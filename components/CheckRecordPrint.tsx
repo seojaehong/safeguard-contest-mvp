@@ -35,6 +35,7 @@ export function CheckRecordPrint({ record }: { record: CheckRecord }) {
       {record.plans.length === 0 ? <p>{NO_PLAN}</p> : null}
       {record.plans.map((plan) => (
         <table key={plan.no} className={styles.plan}>
+          <colgroup><col className={styles.label} /><col /><col className={styles.label} /><col /></colgroup>
           <tbody>
             <tr><th>{plan.no}. {plan.area}</th><td colSpan={3}><strong>{plan.question}</strong> ({plan.answer})</td></tr>
             <tr><th>오늘 할 일</th><td colSpan={3}>{plan.today}</td></tr>

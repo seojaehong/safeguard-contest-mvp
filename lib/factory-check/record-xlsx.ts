@@ -17,7 +17,7 @@ const PLAN_WIDTHS = [11, 32, 11, 32];
 const PHOTO_HEIGHT = 132;
 const PLAN_ROW = 20;
 /** A4 세로에서 여백을 뺀 높이(pt). 한 묶음이 두 쪽으로 갈라지지 않게 여기서 쪽을 나눈다 */
-const PAGE_HEIGHT = 750;
+const PAGE_HEIGHT = 740;
 const GAP = 12;
 const MARGINS = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
 
@@ -35,13 +35,15 @@ function put(cell: Cell, value: string | number, head = false, center = head) {
   if (head) cell.fill = HEAD;
 }
 
+const noteHeight = (text: string, width: number) => lines(text, width) * 16 + 4;
+
 function note(sheet: Worksheet, row: number, text: string, width: number, columns: number) {
   sheet.mergeCells(row, 1, row, columns);
   const cell = sheet.getCell(row, 1);
   cell.value = text;
   cell.font = FONT;
   cell.alignment = { vertical: "middle", wrapText: true };
-  sheet.getRow(row).height = lines(text, width) * 15 + 4;
+  sheet.getRow(row).height = noteHeight(text, width);
 }
 
 function table(sheet: Worksheet, start: number, columns: readonly (readonly [string, number])[], rows: (string | number)[][]) {
@@ -54,7 +56,7 @@ function table(sheet: Worksheet, start: number, columns: readonly (readonly [str
       put(cell, values[index] ?? "", false, label === "번호" || label === "답");
       if (label === "답" && (values[index] === "고칠 것" || values[index] === "모름")) cell.fill = WARN;
     });
-    row.height = Math.max(...columns.map(([, width], index) => lines(String(values[index] ?? ""), width))) * 14 + 8;
+    row.height = Math.max(...columns.map(([, width], index) => lines(String(values[index] ?? ""), width))) * 16 + 6;
   });
   return start + 1 + rows.length;
 }
@@ -76,7 +78,7 @@ function planCard(sheet: Worksheet, start: number, plan: RecordPlan) {
     put(sheet.getCell(row, 1), label, true);
     merge(2, 4);
     put(sheet.getCell(row, 2), text);
-    finish(Math.max(PLAN_ROW, lines(text, PLAN_WIDTHS[1] + PLAN_WIDTHS[2] + PLAN_WIDTHS[3]) * 14 + 6));
+    finish(Math.max(PLAN_ROW, lines(text, PLAN_WIDTHS[1] + PLAN_WIDTHS[2] + PLAN_WIDTHS[3]) * 16 + 4));
   };
   const half = (left: string, right: string) => {
     [left, right].forEach((label, index) => {
@@ -120,7 +122,7 @@ export async function buildRecordWorkbook(record: CheckRecord) {
   const open = (name: string, title: string, columns: readonly (readonly [string, number])[], headRow: number) => {
     const sheet = book.addWorksheet(name, {
       views: [{ state: "frozen", ySplit: headRow, showGridLines: false }],
-      pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 1, horizontalCentered: true, printTitlesRow: `${headRow}:${headRow}`, margins: MARGINS },
+      pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, printTitlesRow: `${headRow}:${headRow}`, margins: MARGINS },
       headerFooter: { oddFooter: "&C&P / &N" },
     });
     columns.forEach(([, width], index) => { sheet.getColumn(index + 1).width = width; });
@@ -131,7 +133,7 @@ export async function buildRecordWorkbook(record: CheckRecord) {
   };
 
   // 1장: 사업장·결재 칸과 모든 문항의 답
-  // 세로 한 장. 메모를 두 열로 나눠 결재 세 칸의 폭을 맞췄다
+  // 세로. 글씨가 너무 작아지지 않게 폭만 맞추고 길면 다음 쪽으로 넘긴다. 메모를 두 열로 나눠 결재 세 칸의 폭을 맞췄다
   const { sheet, width } = open("점검 기록", record.title, CHECK_COLUMNS, 7);
   sheet.mergeCells("A1:C2");
   ["담당", "검토", "승인"].forEach((label, index) => {
@@ -162,12 +164,14 @@ export async function buildRecordWorkbook(record: CheckRecord) {
   // 2장: 고칠 일과 끝낸 기록
   const plan = book.addWorksheet("개선 계획", {
     views: [{ showGridLines: false }],
-    // 쪽 맞춤을 켜면 엑셀이 쪽 나눔을 무시하므로 100%로 둔다
-    pageSetup: { paperSize: 9, orientation: "portrait", scale: 100, horizontalCentered: true, margins: MARGINS },
+    // 폭만 맞춘다. 세로까지 맞추면 엑셀이 쪽 나눔을 무시한다
+    pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: MARGINS },
     headerFooter: { oddFooter: "&C&P / &N" },
   });
   PLAN_WIDTHS.forEach((value, index) => { plan.getColumn(index + 1).width = value; });
   const planWidth = PLAN_WIDTHS.reduce((sum, value) => sum + value, 0);
+  plan.mergeCells("A1:D1");
+  plan.getCell(1, 1).alignment = { vertical: "middle" };
   plan.getCell(1, 1).value = "개선 계획";
   plan.getCell(1, 1).font = { ...FONT, size: 18, bold: true };
   plan.getRow(1).height = 32;
@@ -178,8 +182,13 @@ export async function buildRecordWorkbook(record: CheckRecord) {
   note(plan, 2, "사진은 빈칸을 누르고 「삽입」의 「그림」으로 넣은 뒤 칸에 맞게 줄이세요.", planWidth, 4);
   let end = 3;
   let used = 32 + (plan.getRow(2).height ?? 0);
+  const notes = [record.lawNote, LAW_NAME];
+  const notesHeight = notes.reduce((sum, text) => sum + noteHeight(text, planWidth), 0);
   for (const entry of record.plans) {
-    const { next: after, height } = planCard(plan, end, entry);
+    const card = planCard(plan, end, entry);
+    const after = card.next;
+    // 마지막 안내문만 다음 쪽으로 넘어가지 않게 마지막 묶음에 붙여 센다
+    const height = card.height + (entry === record.plans.at(-1) ? GAP + notesHeight : 0);
     if (used + height > PAGE_HEIGHT) {
       plan.getRow(end - 1).addPageBreak();
       used = 0;
@@ -188,7 +197,7 @@ export async function buildRecordWorkbook(record: CheckRecord) {
     plan.getRow(after).height = GAP;
     end = after + 1;
   }
-  for (const text of [record.lawNote, LAW_NAME]) note(plan, end++, text, planWidth, 4);
+  for (const text of notes) note(plan, end++, text, planWidth, 4);
   return book;
 }
 

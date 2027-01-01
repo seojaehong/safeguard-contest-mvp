@@ -27,9 +27,11 @@ export const NO_PLAN = "「고칠 것」이나 「모름」으로 답한 문항�
 
 export const LAW_NAME = "안전보건규칙은 산업안전보건기준에 관한 규칙을 줄인 말입니다.";
 
+const RULE = "산업안전보건기준에 관한 규칙";
+
 /** 같은 법령이 이어지면 법령 이름은 처음 한 번만 적는다 */
 export function lawText(item: FactoryCheckItem) {
-  const name = (index: number) => (item.laws[index] ? (item.laws[index].law ?? "산업안전보건기준에 관한 규칙") : "");
+  const name = (index: number) => (item.laws[index] ? (item.laws[index].law ?? RULE) : "");
   return item.laws
     .map((law, index) => `${name(index) === name(index - 1) ? "" : `${name(index)} `}${law.article}(${law.title})`)
     .join(", ");
@@ -38,7 +40,10 @@ export function lawText(item: FactoryCheckItem) {
 /** 표 안에서는 조 제목을 빼고 법령마다 묶는다 */
 function shortLaws(item: FactoryCheckItem) {
   const groups = new Map<string, string[]>();
-  for (const { law = "안전보건규칙", article } of item.laws) groups.set(law, [...(groups.get(law) ?? []), article]);
+  for (const { law = RULE, article } of item.laws) {
+    const name = law === RULE ? "안전보건규칙" : law;
+    groups.set(name, [...(groups.get(name) ?? []), article]);
+  }
   return [...groups].map(([law, articles]) => `${law} ${articles.join("·")}`).join(", ");
 }
 
@@ -68,7 +73,8 @@ export function buildRecord(state: FactoryCheckState, areas: readonly CheckArea[
   const rows = entries.map(({ row }) => row);
   return {
     ...text,
-    answeredOn: state.answeredOn ?? "",
+    // 고르지 않은 위험의 옛 답만 남아 있으면 그 날짜를 적지 않는다
+    answeredOn: entries.some(({ answer }) => answer) ? (state.answeredOn ?? "") : "",
     rows,
     plans: [...plan("no"), ...plan("unsure")],
     counts: [RECORD_ANSWER.no, RECORD_ANSWER.unsure, RECORD_ANSWER.yes, UNANSWERED, RECORD_ANSWER.skip, NOT_CHECKED]
