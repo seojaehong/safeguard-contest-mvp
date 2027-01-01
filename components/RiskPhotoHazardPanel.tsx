@@ -95,6 +95,11 @@ export function useRiskPhotoAnalysis(onView: Props["onView"] | undefined, clearD
     }
     if (preparation.signal.aborted) return;
     if (!prepared) return reset();
+    await send(prepared, readAccessToken);
+  }
+
+  /** 이미 준비한 사진을 그대로 보낸다 */
+  async function send(prepared: PreparedPhoto[], readAccessToken: Props["readAccessToken"]) {
     setPhotos(prepared);
     setNotice("사진에서 위험요인을 찾고 있습니다.");
     await runInputHazardPhotoAnalysis({
@@ -115,7 +120,7 @@ export function useRiskPhotoAnalysis(onView: Props["onView"] | undefined, clearD
     const skipped = analysis.counts.rejected + analysis.counts.failed + analysis.counts.unconfigured;
     if (skipped) status = `분석하지 못한 사진이 ${skipped}장 있습니다. ${status}`.trim();
   }
-  return { analysis, status, photos, choose, reset, analyzing: pending };
+  return { analysis, status, photos, choose, sendPrepared: (prepared: PreparedPhoto[], readAccessToken: Props["readAccessToken"]) => { reset(); return send(prepared, readAccessToken); }, reset, analyzing: pending };
 }
 
 type PhotoState = ReturnType<typeof useRiskPhotoAnalysis>;

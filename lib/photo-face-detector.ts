@@ -1,8 +1,11 @@
 import type { BlurRect } from "@/lib/video-face-blur";
+import { faceTiles, mergeFaces } from "./photo-face-tiles";
 import type { FaceReply } from "./photo-face-worker";
 
 const INIT_MS = 15_000;
 const DETECT_MS = 8_000;
+/** 조각을 모두 보는 데 쓰는 시간. 넘기면 찾지 못한 것이 아니라 흐리지 못한 것으로 알린다 */
+const TILES_MS = 20_000;
 
 async function withTimeout<T>(task: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -60,7 +63,13 @@ export async function detectPhotoFaces(canvas: HTMLCanvasElement): Promise<BlurR
     await pending.ready;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Canvas 2D context unavailable");
-    return await request(pending.worker, remaining, context.getImageData(0, 0, canvas.width, canvas.height));
+    const faces = await request(pending.worker, remaining, context.getImageData(0, 0, canvas.width, canvas.height));
+    const deadline = performance.now() + TILES_MS;
+    for (const tile of faceTiles(canvas.width, canvas.height)) {
+      const found = await request(pending.worker, Math.max(0, deadline - performance.now()), context.getImageData(tile.x, tile.y, tile.width, tile.height));
+      faces.push(...found.map(face => ({ ...face, x: face.x + tile.x, y: face.y + tile.y })));
+    }
+    return mergeFaces(faces);
   } catch (error) {
     if (detector === pending) {
       pending.worker.terminate();
