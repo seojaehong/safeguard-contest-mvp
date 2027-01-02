@@ -78,7 +78,7 @@ function openHwp(buffer: Buffer | ArrayBuffer): HwpDocument {
 }
 
 describe("한글 위험성평가표 — 가로 용지·엑셀 비율 열 너비", () => {
-  it("위험성평가 본표 문서는 A3 가로(엑셀과 같은 용지)이고, 본표 열 너비는 엑셀 비율(감소대책 > 번호)을 따른다", () => {
+  it("위험성평가 본표 문서는 A3 가로(엑셀과 같은 용지)이고, 본표 열 너비는 엑셀 비율(개선대책 > 번호)을 따른다", () => {
     const { buffer } = renderHwpDocumentExport(riskBody("confined-space"));
     const document = openHwp(buffer);
     try {
@@ -97,7 +97,7 @@ describe("한글 위험성평가표 — 가로 용지·엑셀 비율 열 너비"
       expect(total).toBeLessThanOrEqual(bodyWidth);
       expect(total).toBeGreaterThan(bodyWidth * 0.95);
       const width = (label: string) => widths[headers.indexOf(label)];
-      expect(width("감소대책")).toBeGreaterThan(width("번호") * 3);
+      expect(width("개선대책")).toBeGreaterThan(width("번호") * 3);
       expect(width("유해·위험요인")).toBeGreaterThan(width("가능성") * 2);
       // 여러 쪽이면 머리 행을 쪽마다 반복한다(엑셀 printTitlesRow 와 같은 역할).
       expect(JSON.parse(document.getTableProperties(0, body.paraIdx, body.controlIdx)).repeatHeader).toBe(true);

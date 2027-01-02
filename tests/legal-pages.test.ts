@@ -6,8 +6,8 @@ import PrivacyPage from "@/app/privacy/page";
 import TermsPage from "@/app/terms/page";
 
 it("renders the complete legal drafts in order, including numbering, table cells and article anchors", () => {
-  for (const [name, Page] of [["terms", TermsPage], ["privacy", PrivacyPage]] as const) {
-    const draft = readFileSync(`docs/legal/${name}-draft-2026-12-24.md`, "utf8");
+  for (const [name, Page, day] of [["terms", TermsPage, "2027-01-04"], ["privacy", PrivacyPage, "2026-12-24"]] as const) {
+    const draft = readFileSync(`docs/legal/${name}-draft-${day}.md`, "utf8");
     const lines = draft.split(/\r?\n/).filter(Boolean);
     const expected = lines.flatMap(line => {
       if (/^\|[-|]+$/.test(line)) return [];
