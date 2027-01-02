@@ -24,6 +24,11 @@ export const metadata: Metadata = {
     locale: "ko_KR",
     type: "website"
   },
+  verification: {
+    other: {
+      "naver-site-verification": "24bbca214a12968a7caced4d99543443ac4722a5"
+    }
+  },
   icons: {
     icon: [
       { url: "/favicon.ico?v=20270102", sizes: "16x16 32x32 48x48" },
