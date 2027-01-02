@@ -655,6 +655,12 @@ describe("documents editor layout", () => {
       await page.waitForFunction(() => new Promise((resolve) => {
         window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve(true)));
       }));
+      // 문서 창은 열린 뒤 첫 위험행 쪽으로 스스로 내려간다(로컬 측정 약 0.3초). 그 이동이 끝난 자리에서 잰다.
+      await expect.poll(() => page.evaluate(() => {
+        const shell = document.querySelector(".workpack-shell")?.getBoundingClientRect().bottom ?? 0;
+        const head = document.querySelector('[data-testid="risk-row-editor-row"] summary')?.getBoundingClientRect().bottom ?? Infinity;
+        return head < shell;
+      }), { timeout: 5_000 }).toBe(true);
 
       const metrics = await page.evaluate(() => {
         const rect = (selector: string) => {

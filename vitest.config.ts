@@ -65,6 +65,7 @@ const localOnly = [
     "delta21-two-tabs",
     "delta21-typed-company",
     "delta21-unread",
+    "terms-one-set",
   ].map(name => `tests/acceptance/${name}.acceptance.test.ts`),
   "tests/factory-check-photo-upload.test.ts",
   "tests/first-time-finish-notice.test.ts",

@@ -485,7 +485,7 @@ it.each([390, 640, 641])("04 15 shows one acceptance input and retains the row d
   await editor.locator("summary").first().click();
   const owner = editor.getByRole("textbox", { name: /담당자/ });
   await owner.fill("미저장 담당");
-  const select = page.getByRole("combobox", { name: /허용 여부/ });
+  const select = page.getByRole("combobox", { name: /허용 가능 여부/ });
   expect(await select.count()).toBe(1);
   await select.selectOption("conditional");
   await page.getByRole("textbox", { name: "허용 조건" }).fill("잠금 확인 후");

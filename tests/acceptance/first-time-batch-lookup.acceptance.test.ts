@@ -54,6 +54,37 @@ function grouped(id: string, file: string) {
   return Buffer.from(JSON.stringify(move(JSON.parse(bytes.toString("utf8")))));
 }
 
+// 2027-01-02: pin the approved labels and theme independently of the workbook generator.
+function workbookBaseline(bytes: Buffer) {
+  const input: { spec: XlsxSpec } = JSON.parse(bytes.toString("utf8"));
+  expect(bytes.equals(Buffer.from(JSON.stringify(input))), "Workbook fixture must round-trip byte for byte").toBe(true);
+  const { sheets } = input.spec;
+  function header(sheet: number, column: number, key: string, from: string, to: string) {
+    const cell = sheets[sheet].columns[column];
+    expect(cell).toMatchObject({ key, header: from });
+    cell.header = to;
+  }
+  header(2, 2, "accidentType", "사고유형", "재해형태");
+  header(3, 5, "acceptable", "허용 여부", "허용 가능 여부");
+  header(3, 6, "controlMeasure", "감소대책", "개선대책");
+  expect(sheets[4]).toMatchObject({ name: "4 감소대책 실행", title: "감소대책 실행" });
+  sheets[4].name = "4 개선대책 실행";
+  sheets[4].title = "개선대책 실행";
+  header(4, 1, "controlMeasure", "감소대책", "개선대책");
+  header(4, 3, "due", "예정일", "개선 예정일");
+  header(4, 4, "completedDate", "완료일", "개선 완료일");
+  expect(sheets).toHaveLength(8);
+  const themedSheets = sheets.map(sheet => {
+    expect(sheet).not.toHaveProperty("theme");
+    const entries = Object.entries(sheet);
+    const printIndex = entries.findIndex(([key]) => key === "print");
+    expect(printIndex).toBeGreaterThanOrEqual(0);
+    entries.splice(printIndex, 0, ["theme", "water"]);
+    return Object.fromEntries(entries);
+  });
+  return Buffer.from(JSON.stringify({ ...input, spec: { ...input.spec, sheets: themedSheets } }));
+}
+
 it("G2 여섯 표본의 비회원 응답과 회원 원장·표준 엑셀 입력이 검수 기준 바이트와 같다", async () => {
   for (const sample of samples) {
     const check = (name: string, bytes: Buffer) => {
@@ -63,7 +94,9 @@ it("G2 여섯 표본의 비회원 응답과 회원 원장·표준 엑셀 입력�
         mkdirSync(evidence, { recursive: true });
         writeFileSync(evidence + "/" + file, bytes);
       }
-      expect.soft(bytes.equals(grouped(sample.id, file)), file).toBe(true);
+      const baseline = grouped(sample.id, file);
+      const expected = name === "workbook" ? workbookBaseline(baseline) : baseline;
+      expect.soft(bytes.equals(expected), file).toBe(true);
     };
     for (const action of ["preview", "draft"]) {
       const { response } = await guest(action, sample);

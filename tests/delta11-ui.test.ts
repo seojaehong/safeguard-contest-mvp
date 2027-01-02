@@ -67,7 +67,7 @@ describe("D11- workspace", { timeout: 30000 }, () => {
     await choice.selectOption("tabs");
     if (n === 5) {
       for (const tab of [p,b]) await card(tab, "화상 01").click();
-      await p.getByRole("combobox", { name: /허용 여부/ }).selectOption("conditional");
+      await p.getByRole("combobox", { name: /허용 가능 여부/ }).selectOption("conditional");
       await field(p, /허용 조건/).fill("A");
       await button(p, "저장하고 다음 줄").click();
       await expect.poll(() => patches().length).toBe(1);

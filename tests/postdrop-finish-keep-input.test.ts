@@ -91,7 +91,7 @@ describe("받기 화면은 적던 내용을 지키고, 저장 안 한 고침이 
       await openCycle(page, assets, {});
       const nav = page.getByRole("navigation", { name: "위험성평가 진행 단계" });
       await nav.getByRole("button", { name: /^고치기/ }).click();
-      await page.getByLabel(/허용 여부$/).filter({ visible: true }).first().selectOption("conditional");
+      await page.getByLabel(/허용 가능 여부$/).filter({ visible: true }).first().selectOption("conditional");
       await page.getByLabel("허용 조건").filter({ visible: true }).first().fill("안전모 착용");
       await nav.getByRole("button", { name: /^확정·내려받기/ }).click();
       await page.getByText("저장하지 않은 줄 1개는 엑셀에 이전 내용으로 나가요.").waitFor();
