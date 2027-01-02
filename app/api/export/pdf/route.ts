@@ -436,7 +436,7 @@ function renderWorkPlanRows(rows: PdfRow[], scenario: PdfScenario) {
     </section>
     <section class="section">
       <h2>3. 장비·인원·첨부서류</h2>
-      <table><thead><tr><th>확인 항목</th><th>해당</th><th>첨부</th><th>비고</th></tr></thead><tbody><tr><td>위험성평가표</td><td>■</td><td>□</td><td>감소대책 포함</td></tr><tr><td>TBM 참석명단</td><td>■</td><td>□</td><td>서명 포함</td></tr><tr><td>장비 검사증·자격증·MSDS</td><td>□</td><td>□</td><td>해당 시 첨부</td></tr></tbody></table>
+      <table><thead><tr><th>확인 항목</th><th>해당</th><th>첨부</th><th>비고</th></tr></thead><tbody><tr><td>위험성평가표</td><td>■</td><td>□</td><td>개선대책 포함</td></tr><tr><td>TBM 참석명단</td><td>■</td><td>□</td><td>서명 포함</td></tr><tr><td>장비 검사증·자격증·MSDS</td><td>□</td><td>□</td><td>해당 시 첨부</td></tr></tbody></table>
     </section>
     <section class="section">
       <h2>4. 작업중지 및 재개 기준</h2>
@@ -606,7 +606,7 @@ function buildPdfReadyHtml(
   const generatedAt = new Date().toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
   const kind = detectDocumentKind(title);
   const kindLabels: Record<PdfDocumentKind, string> = {
-    risk: "위험성평가표: 위험요인·등급·감소대책 중심",
+    risk: "위험성평가표: 위험요인·등급·개선대책 중심",
     workPlan: "작업계획서: 작업순서·장비·인원·작업중지 기준 중심",
     permit: "허가/점검: 허가조건·첨부서류·종료 확인 중심",
     tbm: "TBM일지: 위험성평가 위험요인과 기상 신호를 작업 전 전달 중심",

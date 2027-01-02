@@ -54,11 +54,11 @@ const AUTH: McpAuthContext = { siteId: null, orgId: null, scopes: ["tools:*"], s
 // 위험성평가 양식 설정의 기대값(편집기·MCP 가 함께 쓰는 lib/risk-assessment-export-body.ts 값과 대조한다).
 const EDITOR_RISK_PROFILE = {
   code: "SC-RISK-01",
-  subtitle: "위험성평가 및 감소대책 확인서",
+  subtitle: "위험성평가 및 개선대책 확인서",
   layout: "risk",
   primaryColumn: "위험요인",
-  actionColumn: "감소대책 / 잔여위험",
-  confirmationRows: ["위험요인 확인", "감소대책 담당 지정", "작업 전 공유", "잔여위험 승인"],
+  actionColumn: "개선대책 / 잔여위험",
+  confirmationRows: ["위험요인 확인", "개선대책 담당 지정", "작업 전 공유", "잔여위험 승인"],
   approvalLabels: ["작성", "검토", "승인"],
 };
 

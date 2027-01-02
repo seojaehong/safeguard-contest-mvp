@@ -76,7 +76,7 @@ function ensureWasm() {
 function deriveColumns(profile: SafetyFormProfile): string[] {
   switch (profile.layout) {
     case "risk":
-      return ["구분", profile.primaryColumn || "유해·위험요인", profile.actionColumn || "감소대책", "확인"];
+      return ["구분", profile.primaryColumn || "유해·위험요인", profile.actionColumn || "개선대책", "확인"];
     case "workPlan":
       return ["순번", profile.primaryColumn || "작업개요", profile.actionColumn || "장비·인원", "확인"];
     case "permit":
