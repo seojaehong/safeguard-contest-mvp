@@ -1408,7 +1408,7 @@ function SiteLedger({ industries, promo, guestEnabled = false, guestOpen, setGue
       </div>}
       <div hidden={guestOpen} className={guestOpen ? undefined : `${styles.wrap} ${styles.workflow}`}>
         <div id="risk-step-start" className={styles.wrap}>
-          {promo}
+          <div className={styles.start}>
           <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
           <div className={styles.choiceCards}>
             <button type="button" aria-labelledby="risk-guest-new-kicker risk-guest-new" aria-describedby="risk-guest-new-help" aria-pressed={guestEnabled ? guestOpen : undefined}
@@ -1423,7 +1423,9 @@ function SiteLedger({ industries, promo, guestEnabled = false, guestOpen, setGue
               <small id="risk-guest-upload-help">로그인하고 엑셀을 올리면 고칠 칸을 짚어 드려요</small>
             </button>
           </div>
-          <section className={styles.block}>
+          </div>
+          {promo}
+          <section className={`${styles.block} ${styles.aside}`}>
             <p id="risk-guest-login-notice" className={styles.notice}>
               {guestEnabled ? "로그인하면 고른 내용을 내 사업장에 저장할 수 있어요."
                 : industries ? "로그인하면 업종을 고르고 평가표 초안을 만들 수 있어요." : "로그인하면 음식점 종류를 고르고 바로 평가표 초안을 만들 수 있어요."}
@@ -1757,7 +1759,7 @@ function SiteLedger({ industries, promo, guestEnabled = false, guestOpen, setGue
               onOpen={task => leaveWork(() => void openTask(task))} />}
             {/* 다른 화면으로 나가는 안내라 저장하지 않은 내용이 있으면 띄우지 않는다 */}
             {!pickingFirstTime && entryChoice === null && !unsaved && !newLabel && newType === DEFAULT_ASSESSMENT_TYPE && promo && <div className={styles.startPromo}>{promo}</div>}
-            {pickingFirstTime ? firstTimeFlow : <section className={styles.block} data-testid="risk-start">
+            {pickingFirstTime ? firstTimeFlow : <section className={`${styles.block} ${styles.start}`} data-testid="risk-start">
               <h2 className={styles.startQuestion}>어떻게 시작할까요?</h2>
               <div className={styles.choiceCards}>
                 <button type="button" aria-pressed={entryChoice === "new"} onClick={() => leaveWork(() => setEntryChoice("new"))} disabled={Boolean(busy)}>
@@ -2245,13 +2247,15 @@ function SiteLedger({ industries, promo, guestEnabled = false, guestOpen, setGue
           <div id="risk-step-finish" hidden={activeStep !== "finish"}>
             {cycle && <section key={cycle.id} className={firstTimeCycle ? styles.finish + " " + styles.onePath : styles.finish}>
               <header className={styles.finishHead}>
-                <div><p>{siteName} · {cycle.cycle_label}</p>
+                <div className={confirmed ? styles.settled : undefined}><p>{siteName} · {cycle.cycle_label}</p>
+                  {confirmed && <strong>쉽네.</strong>}
                   <h2 tabIndex={-1} ref={activeStep === "finish" ? stepHeading : undefined}>평가표가 준비됐어요</h2>
                 </div>
                 {busy && <span className={styles.srOnly} id="finish-busy">앞선 요청을 처리하고 있어요.</span>}
-                {!firstTimeCycle && unsavedRows > 0 && <p role="status">저장하지 않은 줄 {unsavedRows}개는 엑셀에 이전 내용으로 나가요.</p>}
-                {!firstTimeCycle && !useSource && recordDirty && <p role="status">저장하지 않은 실시 시기나 담당자는 엑셀에 이전 내용으로 나가요.</p>}
                 {!firstTimeCycle && <div className={styles.bar}>
+                  {/* 받기 단추보다 먼저 읽혀야 예전 내용을 모르고 받지 않는다 */}
+                  {unsavedRows > 0 && <p role="status" id="excel-stale-rows">저장하지 않은 줄 {unsavedRows}개는 엑셀에 이전 내용으로 나가요.</p>}
+                  {!useSource && recordDirty && <p role="status" id="excel-stale-record">저장하지 않은 실시 시기나 담당자는 엑셀에 이전 내용으로 나가요.</p>}
                   {bindings.length > 0 && <label className={styles.field}>엑셀 서식<select value={format} disabled={Boolean(busy)} onChange={e => {
                     setFormat(e.target.value === "standard" ? "standard" : "source");
                     setDownload(null);
@@ -2259,7 +2263,7 @@ function SiteLedger({ industries, promo, guestEnabled = false, guestOpen, setGue
                     <option value="source">같은 서식</option><option value="standard">기본 서식</option>
                   </select></label>}
                   <button type="button" className={styles.finishPrimary} data-testid={useSource ? undefined : "standard-export"}
-                    aria-describedby={!hasRows || (useSource && !exportReview) ? "excel-hint" : busyHint} disabled={!hasRows || Boolean(busy) || (useSource && !exportReview)} onClick={useSource ? exportWorkbook : exportStandard}>
+                    aria-describedby={!hasRows || (useSource && !exportReview) ? "excel-hint" : busyHint ?? ([unsavedRows > 0 && "excel-stale-rows", !useSource && recordDirty && "excel-stale-record"].filter(Boolean).join(" ") || undefined)} disabled={!hasRows || Boolean(busy) || (useSource && !exportReview)} onClick={useSource ? exportWorkbook : exportStandard}>
                     {busy === "standard-export" || busy === "export" ? "만드는 중…" : "엑셀 받기"}
                   </button>
                   {download && renderRetry(download, "엑셀 다시 받기", setDownload)}

@@ -570,7 +570,7 @@ export function RiskFirstTimeFlow({ autoSaveId, memberName = "", guest, scope, s
         </div>
       ) : null}
 
-      {step === "type" && industry && <div className={f.flow}>
+      {step === "type" && industry && <div className={f.flow} data-ask>
         <button type="button" className={f.back} aria-label="이전" disabled={disabled} onClick={() => setStep("business")}>‹</button>
         <h3 className={f.question}>어떤 곳인가요?</h3>
         {industry.reviewed && <p className={f.sub}>주로 하는 것 하나를 골라 주세요. 다른 일은 다음 화면에서 더할 수 있어요</p>}
@@ -634,7 +634,7 @@ export function RiskFirstTimeFlow({ autoSaveId, memberName = "", guest, scope, s
       )}
 
       {(step === "presence" || (step === "proposal" && chooseKind)) && rows && !done && !draftRows ? (
-        <div className={f.flow}>
+        <div className={f.flow} data-ask>
           <div className={f.top}>
             <button type="button" className={f.back} aria-label="이전" onClick={goBack} disabled={disabled}>‹</button>
             {step === "presence" && <><div className={f.meter} role="progressbar" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={answered} aria-label="답한 질문">
@@ -677,7 +677,7 @@ export function RiskFirstTimeFlow({ autoSaveId, memberName = "", guest, scope, s
             <div>
               <p className={f.question}>어느 일에서요?</p>
               <p className={f.sub}>{current.text} — 고르지 않은 일은 「없음」으로 넣어요. 하나도 안 고르면 모두에 넣어요.</p>
-              <div className={f.rows} role="group" aria-label="이 위험이 있는 일">
+              <div className={f.rows} data-many role="group" aria-label="이 위험이 있는 일">
                 {current.items.map((i) => (
                   <button
                     key={i.key}

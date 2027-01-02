@@ -62,19 +62,18 @@ export function LaunchFooter({ assessmentHref = LAUNCH_HOME }: { assessmentHref?
 export function LaunchShell(props: {
   title?: string;
   description?: string;
-  /** 좁은 기둥(로그인 등) 또는 넓은 작업 화면 */
-  width?: "narrow" | "wide";
+  /** 좁은 기둥, 넓은 작업 화면, 화면 끝까지(로그인) */
+  width?: "narrow" | "wide" | "full";
   /** 본문을 화면 너비까지 쓰는 소개 화면 */
   bleed?: boolean;
   children: ReactNode;
 }) {
   const width = props.width ?? "wide";
-  const skin = props.bleed ? ` ${styles.bleed}` : "";
   return (
     <>
-      <div className={`public-home${skin}`}><a className="skip-link" href="#main">본문으로 바로가기</a><LaunchHeader /></div>
-      <div className={`${styles.launch}${skin}`}>
-        <main id="main" tabIndex={-1} className={width === "narrow" ? styles.mainNarrow : styles.mainWide}>
+      <div className={`public-home ${styles.frame}`}><a className="skip-link" href="#main">본문으로 바로가기</a><LaunchHeader /></div>
+      <div className={props.bleed ? `${styles.launch} ${styles.bleed}` : styles.launch}>
+        <main id="main" tabIndex={-1} className={width === "narrow" ? styles.mainNarrow : width === "full" ? styles.mainFull : styles.mainWide}>
           {props.title ? (
             <div className={styles.intro}>
               <h1>{props.title}</h1>
@@ -84,7 +83,7 @@ export function LaunchShell(props: {
           {props.children}
         </main>
       </div>
-      <div className={`public-home${skin}`}><LaunchFooter /></div>
+      <div className={`public-home ${styles.frame}`}><LaunchFooter /></div>
     </>
   );
 }

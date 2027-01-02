@@ -4,14 +4,14 @@
   --sign-green-soft: #e5f7ee;
   --sign-red: #f04452;
   --sign-red-soft: #fdecee;
-  --radius-sm: 4px;
-  --radius-md: 4px;
-  --radius-lg: 4px;
-  --radius-control: 4px;
-  --radius-panel: 4px;
-  --radius-soft: 4px;
-  --radius-micro: 4px;
-  --radius-workbench: 4px;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-control: 0;
+  --radius-panel: 0;
+  --radius-soft: 0;
+  --radius-micro: 0;
+  --radius-workbench: 0;
   --font-product: "Pretendard Variable", "Pretendard Fallback", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --font-base: var(--font-product);
   --font-document: var(--font-product);
@@ -23,44 +23,61 @@
   letter-spacing: -0.01em;
 }
 
+/* 머리, 본문, 바닥이 모두 같은 좌우 선에 맞는다 */
 .mainWide,
 .mainNarrow {
-  margin: 0 auto;
-  padding: 32px 20px 80px;
-}
+  --cut: calc((100vw - 2 * var(--edge)) * 0.472094);
 
-.mainWide {
-  max-width: 1120px;
+  margin: 0 auto;
+  padding: clamp(28px, 3.6vw, 56px) var(--edge) 96px;
 }
 
 .mainNarrow {
-  max-width: 480px;
+  max-width: 720px;
 }
 
+/* 제목은 왼쪽 선, 설명은 로고의 e가 끝나는 선에서 시작한다 */
 .intro {
-  margin-bottom: 24px;
+  display: grid;
+  grid-template-columns: 47.2094% minmax(0, 1fr);
+  align-items: end;
+  margin-bottom: clamp(28px, 3.6vw, 56px);
 }
 
 .intro h1 {
   margin: 0;
-  font-size: var(--text-page-title);
-  line-height: 1.35;
-  word-break: keep-all;
-  font-weight: 700;
+  padding-right: 32px;
   color: var(--ink);
+  font-size: clamp(30px, 3.9vw, 60px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+  word-break: keep-all;
 }
 
 .intro p {
-  margin: 8px 0 0;
-  font-size: 16px;
-  line-height: 1.6;
+  margin: 0;
   color: var(--ink-2);
+  font-size: 17px;
+  line-height: 1.6;
+  word-break: keep-all;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 760px) {
+  .intro {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .intro p {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 760px) {
   .mainWide,
   .mainNarrow {
-    padding: 20px 16px 64px;
+    padding: 24px 20px 64px;
   }
 }
 
@@ -70,7 +87,6 @@
   overflow-wrap: anywhere;
 }
 /* 내 계정 — PC 는 설정 화면처럼 넓게(두 칸), 모바일은 한 줄로 쌓는다(261218). */
-.mainWide:has(.account) { max-width: 880px; }
 @media (min-width: 760px) {
   .account { grid-template-columns: 1fr 1fr; gap: var(--space-4); }
 }
@@ -85,10 +101,8 @@
 .accountOrg strong { display: block; }
 .account > .accountSupport { grid-column: 1 / -1; color: var(--ink-3); font-size: 14px; }
 .account section, .document > section, .document article {
-  background: var(--paper);
-  border: 1px solid var(--rule-soft);
-  border-radius: var(--radius-panel);
-  padding: var(--space-5);
+  border-top: 3px solid var(--ink);
+  padding: var(--space-5) 0;
 }
 .account h2, .document h2 { margin: 0; font-size: var(--text-section-title); line-height: var(--leading-section-title); }
 .account h2 { font-size: 18px; line-height: 1.4; }
@@ -107,7 +121,8 @@
 .account button { cursor: pointer; justify-self: start; }
 .account button:disabled { background: var(--desk); color: var(--ink-2); cursor: default; }
 .account a, .document a { color: var(--sign-blue-hover); text-decoration: underline; }
-.mainWide:has(.document) { max-width: 900px; }
+.document { max-width: 900px; margin-left: 47.2094%; }
+@media (max-width: 1100px) { .document { margin-left: 0; } }
 .document { word-break: keep-all; line-height: var(--leading-body); }
 .document ul { margin-bottom: 0; padding-left: var(--space-5); }
 .document p, .document li, .document span { display: block; margin-top: var(--space-2); }
@@ -135,8 +150,7 @@
   text-decoration: underline;
 }
 
-/* 화면 너비를 다 쓰는 소개 화면. 머리·바닥도 같은 좌우 여백에 맞춘다 */
-.bleed :global(.landing-container) {
+.frame.frame :global(.landing-container) {
   width: calc(100% - 2 * var(--edge));
   max-width: none;
 }
@@ -146,6 +160,16 @@
   --sign-yellow-soft: #e4f4f8;
 }
 
+/* 로그인 한마디는 소개 화면 포스터와 같은 크기 체계를 쓴다 */
+.mainFull :global(.safeclaw-login-page .safeclaw-login-panel h1) {
+  font-size: clamp(32px, 5vw, 84px);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1.12;
+}
+
+/* mainFull 은 너비만 다 쓴다. 로그인은 어두운 화면 설정을 따르므로 바탕색을 바꾸지 않는다 */
+.mainFull,
 .bleed > .mainWide {
   max-width: none;
   padding: 0;

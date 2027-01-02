@@ -1,8 +1,6 @@
 /* 「처음 만들어요」 질문·완성 화면 — 261201 시안 1안(막대 하나·누르면 넘어감) + 2안(완성 = 시작 체크리스트) */
 .flow {
-  max-width: 560px;
   width: 100%;
-  margin: 0 auto;
 }
 
 .top {
@@ -27,7 +25,7 @@
 .meter {
   flex: 1;
   height: 4px;
-  border-radius: 4px;
+  border-radius: 0;
   background: var(--rule-soft);
   overflow: hidden;
 }
@@ -35,7 +33,7 @@
 .meter > span {
   display: block;
   height: 100%;
-  border-radius: 4px;
+  border-radius: 0;
   background: var(--sign-blue);
   transition: width 0.25s ease;
 }
@@ -48,10 +46,10 @@
 
 .question {
   margin: 0 0 var(--space-2);
-  font-size: 1.45rem;
-  font-weight: 800;
-  line-height: 1.35;
-  letter-spacing: -0.02em;
+  font-size: clamp(26px, 2.7vw, 42px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.045em;
   word-break: keep-all;
 }
 
@@ -63,7 +61,7 @@
 
 .rows {
   display: grid;
-  gap: var(--space-2);
+  gap: 4px;
 }
 
 /* 선택 줄 — .block button[aria-pressed] 보다 구체적으로(0,3,0) 덮는다 */
@@ -73,9 +71,9 @@
   gap: var(--space-3);
   width: 100%;
   min-height: 56px;
-  padding: var(--space-3) var(--space-4);
-  border: 1.5px solid transparent;
-  border-radius: 14px;
+  padding: var(--space-3) var(--space-6);
+  border: 0;
+  border-radius: 0;
   background: var(--desk-2);
   color: var(--ink);
   font-size: 1.05rem;
@@ -86,9 +84,37 @@
 }
 
 .flow .row[aria-pressed="true"] {
-  background: var(--sign-blue-soft);
-  border-color: var(--sign-blue);
-  color: var(--sign-blue);
+  background: var(--sign-blue);
+  color: var(--paper);
+}
+
+.flow .row[aria-pressed]::after {
+  flex: none;
+  width: 32px;
+  height: 20px;
+  margin-left: auto;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 24' fill='none' stroke='%23000' stroke-width='2.6'%3E%3Cpath d='M0 12h37M27 2l10 10-10 10'/%3E%3C/svg%3E") center / contain no-repeat;
+  content: "";
+}
+
+/* 고른 줄은 색 말고 체크로도 알린다. 여러 개 고르는 줄에는 넘어가는 화살표를 두지 않는다 */
+.flow [data-many] .row[aria-pressed]::after {
+  content: none;
+}
+
+.flow .rows .row[aria-pressed="true"]::after {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 24' fill='none' stroke='%23000' stroke-width='3.4'%3E%3Cpath d='M10 12l7 8L31 4'/%3E%3C/svg%3E");
+  content: "";
+}
+
+.flow .row[aria-pressed="true"] small,
+.flow .row[aria-pressed]:not(:disabled):hover small {
+  color: inherit;
+}
+
+.flow .row[aria-pressed="false"]:not(:disabled):hover {
+  background: var(--water);
 }
 
 .flow .row[aria-pressed]::before {
@@ -121,7 +147,7 @@
   min-height: 52px;
   margin-top: var(--space-4);
   border: 0;
-  border-radius: 14px;
+  border-radius: 0;
   background: var(--sign-blue);
   color: #fff;
   font-size: 1.05rem;
@@ -144,7 +170,7 @@
 .checklist {
   margin-top: var(--space-4);
   border: 1px solid var(--rule-soft);
-  border-radius: 16px;
+  border-radius: 0;
   padding: var(--space-4);
   background: var(--paper);
 }
@@ -156,7 +182,7 @@
 
 .progress {
   height: 6px;
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--rule-soft);
   overflow: hidden;
   margin: var(--space-2) 0 var(--space-3);
@@ -251,7 +277,7 @@
   min-height: 48px;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--rule-soft);
-  border-radius: var(--radius-control);
+  border-radius: 0;
   cursor: pointer;
   overflow-wrap: anywhere;
 }
@@ -268,7 +294,7 @@
 
 .checkSummary {
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-control);
+  border-radius: 0;
 }
 
 .flow[data-industries] .go {
@@ -288,7 +314,7 @@
   padding: var(--space-3);
   min-height: 44px;
   background: var(--desk-2);
-  border-radius: var(--radius-control);
+  border-radius: 0;
   cursor: pointer;
   overflow-wrap: anywhere;
 }
@@ -325,7 +351,7 @@
   margin-top: var(--space-3);
   padding: var(--space-3);
   border: 1px solid var(--rule-soft);
-  border-radius: 14px;
+  border-radius: 0;
   background: var(--paper);
   overflow-wrap: anywhere;
 }
@@ -360,7 +386,7 @@
   width: 100%;
   max-height: 160px;
   object-fit: contain;
-  border-radius: 6px;
+  border-radius: 0;
 }
 
 .proposalRow {
@@ -423,4 +449,31 @@
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
+}
+
+/* 묻는 화면(data-ask)만 나눈다. 묻는 말은 왼쪽, 답은 로고의 e가 끝나는 선부터 오른쪽 */
+@media (min-width: 761px) {
+  .flow[data-ask] {
+    display: flow-root;
+  }
+
+  .flow[data-ask] > * {
+    width: 52.7906%;
+    margin-left: 47.2094%;
+  }
+
+  .flow[data-ask] > :is(.top, .count, .question, .question + .sub) {
+    float: left;
+    clear: left;
+    width: calc(47.2094% - 32px);
+    margin-left: 0;
+  }
+
+  .flow[data-ask] > .back {
+    float: left;
+    clear: left;
+    width: 44px;
+    margin-left: 0;
+    text-align: left;
+  }
 }

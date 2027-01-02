@@ -2149,15 +2149,15 @@ describe("documents editor layout", () => {
     if (!browser) throw new Error("Browser was not started");
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const grids = [
-      ["/", ".public-home .features-grid > li", 4],
-      ["/", ".public-home .flow-list > li", 3],
-      ["/?composer=1", ".safeclaw-home-steps > li", 4],
+      // 첫 화면은 누르는 면 네 개(위아래 두 개씩)의 글자를 잰다
+      ["/", ".public-home main > div a", 4],
+      ["/?composer=1", ".safeclaw-home-steps > li > * > span", 4],
     ] as const;
 
     for (const [route, selector, expectedLabels] of grids) {
       const url = route === "/" ? await landingUrl() : baseUrl + route;
       if (page.url() !== url) await page.goto(url, { waitUntil: "networkidle" });
-      const labels = page.locator(`${selector} > * > span`);
+      const labels = page.locator(selector);
       await expect.poll(() => labels.count(), { message: selector }).toBe(expectedLabels);
       const colors = await labels.evaluateAll((elements) => elements.map((element) => {
         const foreground = getComputedStyle(element).color;

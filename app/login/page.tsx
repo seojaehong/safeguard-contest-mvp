@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function LoginPage() {
   return (
     <div className="safeclaw-login-page">
-      <LaunchShell width="narrow">
+      <LaunchShell width="full">
         <AdminLoginPanel />
       </LaunchShell>
     </div>

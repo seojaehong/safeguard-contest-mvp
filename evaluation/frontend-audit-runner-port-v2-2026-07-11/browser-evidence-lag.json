@@ -1210,5 +1210,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "위아래 메뉴에 6+1 소개 추가·누르면 바로 맨 위로",
     "recordedAt": "2027-01-01"
+  },
+  {
+    "sourceIdentity": "4dfaed56919639e9c07030d1525ac268b2588abec0b99845ed0b8bc79c70658d",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "공개 화면과 평가표 화면을 새 디자인 구성으로 바꿈(선 하나, 누르는 면). 로컬에서 1440·390과 320~1920 폭을 확인함",
+    "recordedAt": "2027-01-01"
   }
 ]
