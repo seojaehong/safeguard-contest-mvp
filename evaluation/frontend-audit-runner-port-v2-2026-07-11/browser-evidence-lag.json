@@ -1216,5 +1216,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "네이버 소유 확인 태그 추가(보이는 화면은 그대로)",
     "recordedAt": "2027-01-02"
+  },
+  {
+    "sourceIdentity": "dc9651b5368005a7b34231a00b87362acc79135bada85cf8a08a43c38b1ba09e",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "구글 소유 확인 태그 추가(보이는 화면은 그대로)",
+    "recordedAt": "2027-01-02"
   }
 ]
