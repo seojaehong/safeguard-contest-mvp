@@ -1210,5 +1210,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "위아래 메뉴에 6+1 소개 추가·누르면 바로 맨 위로",
     "recordedAt": "2027-01-01"
+  },
+  {
+    "sourceIdentity": "cdf567d723f344b170a4f1c4c820f32ca47a3d7c87952d52604abd4cbdc2fee6",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "네이버 소유 확인 태그 추가(보이는 화면은 그대로)",
+    "recordedAt": "2027-01-02"
   }
 ]
