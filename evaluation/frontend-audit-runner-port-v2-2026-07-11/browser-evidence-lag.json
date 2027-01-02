@@ -1222,5 +1222,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "구글 소유 확인 태그 추가(보이는 화면은 그대로)",
     "recordedAt": "2027-01-02"
+  },
+  {
+    "sourceIdentity": "3f4119fb1277f69f69e1883e64d95d7f4f67a2b2b4c972005a81a007e07da1ba",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "공개 화면과 평가표 화면을 새 디자인 구성으로 바꿈(선 하나, 누르는 면). 로컬에서 1440·390과 320~1920 폭을 확인함",
+    "recordedAt": "2027-01-01"
   }
 ]

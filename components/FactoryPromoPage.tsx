@@ -5,12 +5,11 @@ import { CHECK_PICTURES } from "@/lib/factory-check/pictures";
 import { factoryPromoOpen } from "@/lib/factory-check/result";
 
 import styles from "./BrandPage.module.css";
+import { Arrow, BrandDoor, BrandPoster } from "./BrandPoster";
 
 const CHECK = "/tools/factory-check";
 const questions = FACTORY_CHECK_AREAS.reduce((sum, area) => sum + area.items.length, 0);
 const shortDate = (date: string) => `${Number(date.slice(5, 7))}월\u00a0${Number(date.slice(8))}일`;
-
-const WORKER = { width: 1200, height: 1600 };
 
 const QUESTION_HEIGHT = 788;
 
@@ -20,41 +19,27 @@ const PAPERS = [
   { title: "위험성평가표 초안", text: "답한 내용이 평가표로 옮겨져요. 노란 칸은 작업하는 사람과 함께 정해서 채우세요." },
 ];
 
-function Start({ children = "무료로 점검하기" }: { children?: string }) {
-  return <Link prefetch={false} className={styles.start} href={CHECK}>{children}</Link>;
-}
-
 /** 광고나 공유 링크로 처음 온 사람이 보는 소개. 점검은 /tools/factory-check 에서 한다. */
 export function FactoryPromoPage({ today }: { today: string }) {
   const { precheck, inspection } = FACTORY_CHECK_DATES;
   const open = factoryPromoOpen(today);
   return (
     <div className={styles.page}>
-      <header className={styles.hero}>
-        <div className={styles.say}>
-          <h1><span>위험성평가,</span> 쉽네.</h1>
-          <div className={styles.pitch}>
-            <p className={styles.lead}><strong>{today < inspection[0] ? "1월 집중감독 전에" : "오늘"}, 우리 공장부터 점검하세요.</strong> 그림을 보고 답하면 위험성평가표 초안까지 엑셀로 나와요.</p>
-            <Start />
-            <p className={styles.free}>50인 미만 제조업, 로그인 없이 무료</p>
-          </div>
+      <div>
+        <BrandPoster photo="/factory/look.webp" width={1200} height={1600} focus="50% 42%"><h1><span>위험성평가,</span> 쉽네.</h1></BrandPoster>
+        <div className={styles.doors}>
+          <BrandDoor tone="first" prefetch={false} href={CHECK} kicker={today < inspection[0] ? "1월 집중감독 전에" : "우리 공장부터"} note="50인 미만 제조업, 로그인 없이 무료">무료로 점검하기</BrandDoor>
+          {open ? <dl className={`${styles.door} ${styles.other}`} aria-label="노동부 일정">
+            <div><dt>노동부 사전점검 기간</dt><dd>{shortDate(precheck[0])}~{shortDate(precheck[1])}</dd></div>
+            <div><dt>집중감독</dt><dd>{shortDate(inspection[0])}~{shortDate(inspection[1])}</dd></div>
+          </dl> : <div className={`${styles.door} ${styles.other}`}><strong>그림을 보고 답하면 위험성평가표 초안까지 엑셀로 나와요</strong></div>}
         </div>
-        <img className={styles.worker} src="/factory/worker.webp" alt="" width={WORKER.width} height={WORKER.height} fetchPriority="high" />
-        <img className={styles.mark} src="/brand/safeclaw-white.svg" alt="" width={1394} height={286} />
-      </header>
-
-      {open && <section className={styles.dates} aria-label="노동부 일정">
-        <dl>
-          <div><dt>노동부 사전점검 기간</dt><dd>{shortDate(precheck[0])}~{shortDate(precheck[1])}</dd></div>
-          <div><dt>집중감독</dt><dd>{shortDate(inspection[0])}~{shortDate(inspection[1])}</dd></div>
-        </dl>
-        <p>2026년 12월 28일 발표 · <a href={FACTORY_CHECK_SOURCE_URL} target="_blank" rel="noreferrer">노동부 자료 보기</a></p>
-      </section>}
+      </div>
 
       <section aria-labelledby="promo-risks">
         <div className={styles.split}>
           <h2 id="promo-risks">우리 공장에<br /> 있는 것만 골라요</h2>
-          <p>제조업에서 살펴볼 위험 6가지에 「멈추고 잠그기」를 더한 것이 6+1이에요.</p>
+          <p>제조업에서 살펴볼 위험 6가지에 「멈추고 잠그기」를 더한 것이 6+1이에요.{open && <> 2026년 12월 28일 노동부 발표, <a href={FACTORY_CHECK_SOURCE_URL} target="_blank" rel="noreferrer">자료 보기</a></>}</p>
         </div>
         <ul className={styles.risks}>
           {FACTORY_CHECK_AREAS.map((area) => (
@@ -65,7 +50,8 @@ export function FactoryPromoPage({ today }: { today: string }) {
           ))}
           <li className={styles.only}>
             <h3>고른 위험만<br /> 물어봐요</h3>
-            <Start>골라서 시작하기</Start>
+            <Link prefetch={false} className={styles.start} href={CHECK}>골라서 시작하기</Link>
+            <Arrow />
           </li>
         </ul>
       </section>
@@ -98,7 +84,7 @@ export function FactoryPromoPage({ today }: { today: string }) {
         </div>
         <figure className={styles.sheets}>
           <img src="/factory/plan.webp" alt="고치기 전과 후 사진이 들어간 개선 계획 견본" width={1040} height={633} loading="lazy" />
-          <img src="/factory/ledger.webp" alt="위험성평가표 초안 견본" width={1040} height={545} loading="lazy" />
+          <img src="/factory/ledger.webp" alt="위험성평가표 초안 견본" width={1600} height={1073} loading="lazy" />
         </figure>
       </section>
 
@@ -114,11 +100,13 @@ export function FactoryPromoPage({ today }: { today: string }) {
         </dl>
       </section>
 
-      <section className={styles.last}>
-        <h2>오늘, 한 가지<br /> 위험부터 살펴보세요</h2>
-        <Start />
-        <img className={styles.mark} src="/brand/safeclaw-white.svg" alt="" width={1394} height={286} loading="lazy" />
-      </section>
+      <div>
+        <div className={styles.doors}>
+          <BrandDoor tone="first" prefetch={false} href={CHECK}>무료로 점검하기</BrandDoor>
+          <div className={`${styles.door} ${styles.other}`}><strong>오늘, 한 가지 위험부터 살펴보세요</strong></div>
+        </div>
+        <div className={styles.last}><img className={styles.mark} src="/brand/safeclaw-white.svg" alt="" width={1394} height={286} loading="lazy" /></div>
+      </div>
       <p className={styles.credit}>작업자와 현장 사진은 AI로 만든 이미지예요.</p>
     </div>
   );

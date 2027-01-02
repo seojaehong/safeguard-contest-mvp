@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import brand from "@/components/BrandPage.module.css";
+import { BrandDoor, BrandPoster } from "@/components/BrandPoster";
 import { LaunchHeader, LaunchFooter } from "@/components/LaunchShell";
 import shell from "@/components/LaunchShell.module.css";
 import { SafeClawLanding } from "@/components/SafeClawLanding";
@@ -62,17 +62,10 @@ export async function generateMetadata({ searchParams }: HomeProps): Promise<Met
   return showComposer(riskLedgerEnabled(process.env), (await searchParams).composer) ? {} : landingMetadata;
 }
 
-const FEATURES = [
-  { title: "쓰던 서식 그대로", body: "엑셀 평가표를 올리면 칸 구조를 그대로 두고, 같은 서식으로 다시 내려받아요." },
-  { title: "확인할 칸 표시", body: "위험요인·개선대책·담당·기한 가운데 비어 있거나 다시 볼 칸을 짚어 드려요." },
-  { title: "처음이면 제안 평가표부터", body: "업종을 고르면 흔한 작업과 위험요인을 담은 평가표를 제안해요. 로그인하고 현장 사진을 올리면 위험요인 후보도 찾아 드려요." },
-  { title: "참여·공유 기록까지", body: "확정한 평가표로 회의 자료와 교육 교안, 작업 전 점검 자료를 만들고, 근로자 참여와 결과 공유 기록을 남겨요." }
-] as const;
-
-const STEPS = [
-  "견본을 살펴보거나 로그인하고 쓰던 엑셀을 올려요.",
-  "표시된 칸을 고친 뒤 평가를 확정해요.",
-  "엑셀과 공유·교육 자료를 내려받고 기록을 남겨요."
+const FLOW = [
+  { title: "업종만\n고르고", photo: "/home/pick.webp", width: 900, height: 1200, focus: "42% 20%", tone: "water", paper: false },
+  { title: "작업자와\n정하고", photo: "/home/meet.webp", width: 1800, height: 1012, focus: "62% 30%", tone: "orange", paper: false },
+  { title: "엑셀로\n받아요", photo: "/factory/ledger.webp", width: 1600, height: 1073, focus: "50% 50%", tone: "blue", paper: true }
 ] as const;
 
 function AssessmentSample() {
@@ -204,63 +197,40 @@ export default async function HomePage({ searchParams }: HomeProps) {
   if (showComposer(enabled, params.composer)) return <SafeClawLanding />;
 
   const assessmentHref = enabled ? LAUNCH_HOME : "/?composer=1";
-  const startLink = <Link className={brand.start} href={assessmentHref}>위험성평가표 시작하기</Link>;
+  const doors = (note?: string) => (
+    <div className={brand.doors}>
+      <BrandDoor tone="first" href={assessmentHref} note={note}>위험성평가표 시작하기</BrandDoor>
+      <BrandDoor tone="other" href="/factory">제조업 6+1 사전점검</BrandDoor>
+    </div>
+  );
 
   return (
     <div className="public-home">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(WEBSITE_JSON_LD) }} />
       <a className="skip-link" href="#main">본문으로 바로가기</a>
-      <div className={shell.bleed}>
+      <div className={shell.frame}>
         <LaunchHeader assessmentHref={assessmentHref} />
 
         <main id="main" tabIndex={-1} aria-label="SafeClaw 첫 화면" className={brand.page}>
-          <section className={brand.hero} aria-labelledby="home-title">
-            <div className={brand.say}>
-              <h1 id="home-title"><span>위험성평가,</span> 쉽네.</h1>
-              <div className={brand.pitch}>
-                <p className={brand.lead}><strong>{enabled ? "쓰던 평가표 그대로, 확인할\u00a0칸부터 짚어\u00a0드립니다" : "작업 내용을 적고 안전 문서를 만드세요"}</strong> {enabled ? guestAccessText() : "작업 설명을 입력해 안전 문서 작성을 시작합니다."}</p>
-                {startLink}
-                {enabled && <p className={brand.free}>저장은 로그인 뒤 · 올린 엑셀 원본은 바뀌지 않아요</p>}
-              </div>
-            </div>
-            <img className={brand.worker} src="/home/worker.webp" alt="" width={1200} height={1600} fetchPriority="high" />
-            <img className={brand.mark} src="/brand/safeclaw-white.svg" alt="" width={1394} height={286} />
+          <div>
+            <BrandPoster photo="/home/worker.webp" width={1200} height={1600} focus="50% 16%"><h1><span>위험성평가,</span> 쉽네.</h1></BrandPoster>
+            {doors(enabled ? "저장은 로그인 뒤 · 올린 엑셀 원본은 바뀌지 않아요" : undefined)}
+          </div>
+
+          <section className={brand.show} aria-labelledby="sample-heading">
+            <h2 id="sample-heading">{enabled ? "쓰던 평가표 그대로, 확인할\u00a0칸부터 짚어\u00a0드립니다" : "작업 내용을 적고 안전 문서를 만드세요"}</h2>
+            {enabled && <p>{guestAccessText()}</p>}
+            {enabled && <AssessmentSample />}
           </section>
 
-          {enabled && <>
-            <section className={brand.split} aria-labelledby="sample-heading">
-              <div>
-                <h2 id="sample-heading">어디를 고칠지<br /> 바로 보여요</h2>
-                <p className={brand.sub}>비어 있는 칸과 더 자세히 적을 칸을 평가표 위에 표시해요.</p>
-              </div>
-              <div className={brand.sheets}><AssessmentSample /></div>
-            </section>
-
-            <section className={brand.split} aria-labelledby="features-heading">
-              <h2 id="features-heading">처음부터 기록까지<br /> 한곳에서 해요</h2>
-              <ul className="features-grid">
-                {FEATURES.map((feature, index) => (
-                  <li key={feature.title} className="feature-card">
-                    <div aria-hidden="true"><span className="feature-num">{index + 1}</span></div>
-                    <h3>{feature.title}</h3>
-                    <p>{feature.body}</p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            <section className={brand.split} aria-labelledby="flow-heading">
-              <h2 id="flow-heading">세 단계면<br /> 끝나요</h2>
-              <ol className="flow-list">
-                {STEPS.map((step, index) => (
-                  <li key={step} className="flow-step">
-                    <div><span className="flow-step-num" aria-hidden="true">{index + 1}</span></div>
-                    <p>{step}</p>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          </>}
+          {enabled && <ol className={brand.flow} aria-label="평가하는 순서">
+            {FLOW.map((step) => (
+              <li key={step.photo} className={step.paper ? `${brand[step.tone]} ${brand.paper}` : brand[step.tone]}>
+                <p>{step.title}</p>
+                <img src={step.photo} alt="" width={step.width} height={step.height} style={{ objectPosition: step.focus }} loading="lazy" />
+              </li>
+            ))}
+          </ol>}
 
           <section className={brand.dates} aria-label="위험성평가 과태료 시행일">
             <dl>
@@ -283,11 +253,10 @@ export default async function HomePage({ searchParams }: HomeProps) {
               </div>
             </section>
 
-            <section className={brand.last}>
-              <h2>쓰던 평가표,<br /> 오늘 올려 보세요</h2>
-              {startLink}
-              <img className={brand.mark} src="/brand/safeclaw-white.svg" alt="" width={1394} height={286} loading="lazy" />
-            </section>
+            <div>
+              {doors()}
+              <div className={brand.last}><img className={brand.mark} src="/brand/safeclaw-white.svg" alt="" width={1394} height={286} loading="lazy" /></div>
+            </div>
           </>}
           <p className={brand.credit}>작업자 사진은 AI로 만든 이미지예요.</p>
         </main>

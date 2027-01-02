@@ -126,7 +126,7 @@
   min-height: 44px;
   padding: var(--space-2);
   border: 1px solid var(--rule);
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--paper);
   color: var(--ink);
   font: inherit;
@@ -138,7 +138,7 @@
   min-height: 44px;
   padding: var(--space-2) var(--space-4);
   border: 1px solid var(--sign-blue);
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--sign-blue);
   color: var(--on-sign);
   font: inherit;
@@ -162,16 +162,15 @@
 .block {
   display: grid;
   gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--rule-soft);
-  border-radius: 8px;
-  background: var(--paper);
+  padding: 24px 0;
+  border-top: 3px solid var(--ink);
   min-width: 0;
 }
 
 .block h2 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 24px;
+  letter-spacing: -0.04em;
 }
 
 .scroll {
@@ -181,28 +180,30 @@
 
 .table {
   width: 100%;
+  border-top: 3px solid var(--ink);
   border-collapse: collapse;
   font-size: 0.9rem;
 }
 
 .table th,
 .table td {
-  padding: var(--space-2);
+  padding: 12px var(--space-2);
   border-bottom: 1px solid var(--rule-soft);
   text-align: left;
   vertical-align: top;
 }
 
 .table th {
-  background: var(--desk-2);
+  background: var(--paper);
+  color: var(--ink-2);
 }
 
 .fieldset {
   display: grid;
   gap: var(--space-2);
-  border: 1px solid var(--rule-soft);
-  border-radius: 6px;
-  padding: var(--space-3);
+  border: 0;
+  border-top: 1px solid var(--rule-soft);
+  padding: 16px 0;
 }
 
 .notice,
@@ -218,7 +219,7 @@
 .error {
   margin: 0;
   padding: var(--space-2) var(--space-3);
-  border-radius: 6px;
+  border-radius: 0;
 }
 
 .ok {
@@ -239,7 +240,7 @@
   min-height: 44px;
   padding: var(--space-2);
   border: 1px solid var(--rule);
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--paper);
   color: var(--ink);
   font: inherit;
@@ -345,7 +346,7 @@
 .next {
   margin: 0;
   padding: var(--space-2) var(--space-3);
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--sign-yellow-soft);
   color: var(--ink);
   max-width: 68ch;
@@ -459,7 +460,7 @@
   max-height: 22rem;
   overflow: auto;
   border: 1px solid var(--rule);
-  border-radius: 6px;
+  border-radius: 0;
 }
 
 .preview table {
@@ -574,19 +575,29 @@
   color: var(--ink);
 }
 
+/* 왼쪽 짙은 면은 남은 수, 오른쪽 옅은 면은 그 내용. 화면 끝까지 이어진다 */
 .summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-4);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--rule-soft);
+  display: grid;
+  grid-template-columns: 47.2094% minmax(0, 1fr);
+  min-height: 176px;
+}
+
+.summary > * {
+  align-content: center;
+  padding: 24px 32px;
+  background: var(--water);
+}
+
+.summary > .summaryCount {
+  display: grid;
+  background: var(--sign-blue);
+  color: var(--paper);
 }
 
 .summaryLabel {
-  font-size: var(--text-support);
-  font-weight: 700;
-  color: var(--ink-2);
+  color: inherit;
+  font-size: 17px;
+  font-weight: 600;
 }
 
 .bigNumber {
@@ -616,9 +627,11 @@
 .tierLine {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
-  font-size: var(--text-support);
-  color: var(--ink-2);
+  gap: 8px 24px;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
 }
 
 .tierLine > span {
@@ -647,16 +660,14 @@
 
 .change {
   font-variant-numeric: tabular-nums;
-  color: var(--ink-2);
+  color: var(--ink);
 }
 
 .zero {
   display: grid;
   gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  background: var(--paper);
+  padding: 24px 0;
+  border-top: 3px solid var(--ink);
 }
 
 .zeroLine {
@@ -672,7 +683,7 @@
 
 .boardDownload p {
   font-size: var(--text-caption);
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 .boardBody {
@@ -720,10 +731,11 @@
 
 .tierHead {
   margin: 0;
+  letter-spacing: -0.03em;
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--text-body);
+  font-size: 22px;
 }
 
 .cards {
@@ -738,21 +750,18 @@
 .card {
   display: grid;
   gap: var(--space-1);
-  padding: var(--space-3);
-  border: 1px solid var(--rule-soft);
-  border-left: 4px solid var(--ink-3);
-  border-radius: 6px;
-  background: var(--paper);
+  padding: 16px 0 20px;
+  border-top: 3px solid var(--ink-3);
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .card.tierFix {
-  border-left-color: var(--sign-red);
+  border-top-color: var(--sign-red);
 }
 
 .card.tierCheck {
-  border-left-color: var(--sign-yellow);
+  border-top-color: var(--sign-yellow);
 }
 
 .card > button {
@@ -769,7 +778,11 @@
 }
 
 .cardText {
-  line-height: 1.55;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: -0.02em;
 }
 
 .cardTags {
@@ -844,9 +857,17 @@
   .listPane {
     order: -1;
   }
+}
 
+@media (max-width: 760px) {
   .summary {
-    gap: var(--space-3);
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    margin-inline: calc(-1 * var(--gutter, 0px));
+  }
+
+  .summary > * {
+    padding: 16px 20px;
   }
 }
 
@@ -917,34 +938,37 @@
   position: relative;
 }
 
-.workflowMenu li + li::before {
-  content: "";
-  position: absolute;
-  top: 22px;
-  left: calc(-50% + 22px);
-  right: calc(50% + 22px);
-  height: 2px;
-  background: var(--rule-soft);
-}
-
-.workflowMenu li.stepDone + li::before,
-.workflowMenu li.stepDone + li.stepNow::before {
-  background: var(--sign-blue);
-}
-
 .wrap .workflowMenu button,
 .wrap .workflowMenu button.quiet {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
   width: 100%;
-  min-height: 0;
-  padding: 0;
+  height: 100%;
+  min-height: 64px;
+  padding: 8px 16px;
   border: 0;
-  background: transparent;
+  background: var(--desk);
   color: var(--ink-3);
-  text-align: center;
+  text-align: left;
   word-break: keep-all;
+}
+
+.wrap .workflowMenu .stepDone button,
+.wrap .workflowMenu .stepDone button.quiet {
+  background: var(--water);
+  color: var(--ink);
+}
+
+.wrap .workflowMenu li button[aria-current="step"] {
+  background: var(--sign-blue);
+  color: var(--paper);
+  font-weight: 700;
+}
+
+.wrap .workflowMenu .stepDone small {
+  display: none;
 }
 
 .wrap .workflowMenu button:disabled {
@@ -952,48 +976,55 @@
 }
 
 .stepDot {
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--desk);
-  color: var(--ink-3);
-  font-weight: 700;
-  font-size: 16px;
-  position: relative;
-  z-index: 1;
-}
-
-.stepNow .stepDot {
-  background: var(--sign-blue);
-  color: #fff;
-}
-
-.stepDone .stepDot {
-  background: var(--sign-blue-soft);
-  color: var(--sign-blue);
-}
-
-.wrap .workflowMenu .stepNow button {
-  color: var(--ink);
+  font-size: 20px;
   font-weight: 700;
 }
 
 .wrap .workflowMenu button small {
-  color: var(--ink-3);
+  color: inherit;
   font-weight: 400;
-  font-size: 13px;
+  font-size: 14px;
 }
 
-.stepNow button small,
-.wrap .workflowMenu .stepNow button small {
-  color: var(--sign-blue);
+@media (max-width: 720px) {
+  .workflowMenu {
+    margin-inline: calc(-1 * var(--gutter, 0px));
+  }
+
+  .wrap .workflowMenu button,
+  .wrap .workflowMenu button.quiet {
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: 2px;
+    min-height: 72px;
+    padding: 8px;
+    font-size: 14px;
+    line-height: 1.3;
+  }
+
+  .wrap .workflowMenu button small {
+    line-height: 1.3;
+  }
+
+  .stepHint {
+    padding-inline: 20px;
+  }
+}
+
+/* 단계마다 제목이 가장 크고 맨 위에 있다 */
+.stepTitle {
+  margin: 24px 0 16px;
+  color: var(--ink);
+  font-size: clamp(28px, 3.2vw, 48px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.045em;
 }
 
 .stepHint {
   display: block;
-  text-align: center;
+  text-align: left;
   color: var(--ink-3);
   font-size: 14px;
 }
@@ -1010,69 +1041,145 @@
   border: 0;
 }
 
-/* 시작 — 큰 질문 하나 + 카드 두 장. 처음에는 아무것도 골라져 있지 않다 */
+/* 시작 — 질문은 왼쪽, 누르는 면은 로고의 e가 끝나는 선부터. 먼저 할 일이 짙은 면이다 */
+.start {
+  display: grid;
+  grid-template-columns: 47.2094% minmax(0, 1fr);
+  padding: 0;
+  border: 0;
+}
+
+.start > * {
+  grid-column: 1 / -1;
+}
+
+.start > .startQuestion {
+  grid-column: 1;
+}
+
+.start > .choiceCards {
+  grid-column: 2;
+}
+
 .block h2.startQuestion,
 .startQuestion {
   margin: 0;
-  font-size: 22px;
-  font-weight: 700;
   color: var(--ink);
+  font-size: clamp(26px, 2.7vw, 42px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.045em;
 }
 
 .choiceCards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
 }
 
 .wrap .choiceCards button,
-.wrap .choiceCards > a,
-.wrap .choiceCards button[aria-pressed="false"],
-.wrap .choiceCards button[aria-pressed="true"] {
+.wrap .choiceCards > a {
+  position: relative;
   display: grid;
   justify-items: start;
-  align-content: start;
-  gap: 6px;
-  min-height: 104px;
-  padding: 20px;
-  border: 2px solid var(--rule-soft);
-  border-radius: var(--radius-md, 12px);
-  background: var(--paper);
+  align-content: center;
+  gap: 4px;
+  min-height: 136px;
+  padding: 20px 104px 20px 32px;
+  border: 0;
+  background: var(--water);
   color: var(--ink);
   text-align: left;
+  text-decoration: none;
   box-shadow: none;
 }
 
-.wrap .choiceCards > a {
-  text-decoration: none;
-}
-
-.wrap .choiceCards button:hover,
-.wrap .choiceCards > a:hover {
-  border-color: var(--sign-blue);
-}
-
+.wrap .choiceCards > :first-child,
 .wrap .choiceCards button[aria-pressed="true"] {
-  border-color: var(--sign-blue);
+  background: var(--sign-blue);
+  color: var(--paper);
+}
+
+.wrap .choiceCards:has([aria-pressed="true"]) button[aria-pressed="false"] {
   background: var(--sign-blue-soft);
+  color: var(--ink);
+}
+
+.wrap .choiceCards > *::after {
+  position: absolute;
+  top: calc(50% - 13px);
+  right: 32px;
+  width: 44px;
+  height: 26px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 24' fill='none' stroke='%23000' stroke-width='2.6'%3E%3Cpath d='M0 12h37M27 2l10 10-10 10'/%3E%3C/svg%3E") center / contain no-repeat;
+  content: "";
+  transition: transform 160ms;
+}
+
+.wrap .choiceCards > *:hover::after {
+  transform: translateX(8px);
+}
+
+.wrap .choiceCards > *:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: -8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrap .choiceCards > *::after {
+    transition: none;
+  }
 }
 
 .choiceCards strong {
-  font-size: 18px;
+  font-size: clamp(22px, 2.1vw, 32px);
+  line-height: 1.25;
+  letter-spacing: -0.045em;
 }
 
 /* 지금 상황을 적는 작은 꼬리표 — 큰 글씨(하려던 일) 위에 둔다 */
 .choiceKicker {
-  color: var(--ink-3);
-  font-size: 13px;
+  color: var(--ink-2);
+  font-size: 15px;
   font-weight: 600;
   line-height: 1.4;
 }
 
 .choiceCards small {
-  color: var(--ink-3);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
+}
+
+.choiceCards :is(small, .choiceKicker) {
+  color: inherit;
+}
+
+/* 제목은 왼쪽, 내용은 오른쪽. 시작 화면 아래의 안내도 같은 선에 선다 */
+@media (min-width: 761px) {
+  .trial > .block:first-child {
+    grid-template-columns: 47.2094% minmax(0, 1fr);
+  }
+
+  .trial > .block:first-child > * {
+    grid-column: 2;
+  }
+
+  .trial > .block:first-child > h2 {
+    grid-column: 1;
+    grid-row: 1 / span 9;
+    padding-right: 32px;
+  }
+
+  .trial > .block:first-child > h2 + * {
+    grid-row: 1;
+  }
+}
+
+.aside .notice {
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.04em;
 }
 
 /* 서식 올리기 — 브라우저 기본 「파일 선택」 대신 끌어다 놓는 칸 */
@@ -1082,7 +1189,7 @@
   gap: 6px;
   padding: 32px 16px;
   border: 2px dashed var(--rule);
-  border-radius: var(--radius-md, 12px);
+  border-radius: 0;
   background: var(--desk);
   color: var(--ink);
   text-align: center;
@@ -1099,15 +1206,29 @@
   color: var(--ink-3);
 }
 
-@media (max-width: 640px) {
-  .choiceCards {
+@media (max-width: 760px) {
+  .start {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .start > .choiceCards {
+    grid-column: 1;
+    margin: 8px calc(-1 * var(--gutter, 0px)) 0;
+  }
+
+  .wrap .choiceCards button,
+  .wrap .choiceCards > a {
+    min-height: 104px;
+    padding: 14px 76px 14px 20px;
+  }
+
+  .wrap .choiceCards > *::after {
+    right: 20px;
+    width: 34px;
+  }
+
   .stepDot {
-    width: 32px;
-    height: 32px;
-    font-size: 14px;
+    font-size: 16px;
   }
 
   .workflowMenu li + li::before {
@@ -1144,7 +1265,7 @@
   min-height: 0;
   padding: 14px 16px;
   border: 1px solid var(--rule-soft);
-  border-radius: var(--radius-md, 12px);
+  border-radius: 0;
   background: var(--paper);
   color: var(--ink);
   text-align: left;
@@ -1204,26 +1325,66 @@
   min-width: 0;
   color: var(--ink);
 }
-.finishHead, .finishProgress, .finishPaper, .finishRecords, .finishConfirm {
+.finishProgress, .finishPaper, .finishRecords, .finishConfirm {
   min-width: 0;
-  padding: clamp(16px, 2.4vw, 32px);
-  background: var(--paper);
-  border: 1px solid var(--rule-soft);
-  border-radius: var(--radius-panel);
+  padding: 24px 0;
+  border-top: 3px solid var(--ink);
 }
-.finishHead, .finishRowHead {
+.finishRowHead {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
+/* 왼쪽 면은 지금 상태, 오른쪽 면은 받는 것 */
+.finishHead {
+  display: grid;
+  grid-template-columns: 47.2094% minmax(0, 1fr);
+  min-width: 0;
+}
+.finishHead > * { grid-column: 1 / -1; min-width: 0; }
+.finishHead > :first-child {
+  grid-column: 1;
+  grid-row: 1;
+  align-content: center;
+  min-height: 220px;
+  padding: 28px 32px;
+  background: var(--sign-blue);
+  color: var(--paper);
+}
+.finishHead > :first-child:only-child, .onePath > .finishHead > :first-child { grid-column: 1 / -1; }
+.finish .finishHead > .bar {
+  grid-column: 2;
+  grid-row: 1;
+  align-content: center;
+  align-items: flex-end;
+  padding: 28px 32px;
+  background: var(--water);
+}
+.finishHead > p, .finishHead > details { margin-top: 16px; }
 .finishHead h2 {
   margin: 4px 0 0;
-  font-size: clamp(24px, 3vw, 36px);
-  line-height: 1.25;
+  font-size: clamp(28px, 3.5vw, 54px);
+  line-height: 1.15;
+  letter-spacing: -0.05em;
 }
 .finishHead p, .finish article p { margin: 0; color: var(--ink-2); }
+.finishHead > :first-child p { color: inherit; font-size: 17px; font-weight: 600; }
+.finishHead > .bar p { flex-basis: 100%; color: var(--ink); }
+.finishHead > .bar p[id^="excel-stale"] { font-weight: 700; }
+/* 평가를 확정한 뒤에만 오렌지 면과 한마디 */
+.finishHead > .settled { background: var(--orange); }
+.finishHead > .settled :is(p, h2) { color: var(--ink); }
+.finishHead > .settled h2 { font-size: 20px; letter-spacing: -0.03em; }
+.settled > strong {
+  display: block;
+  margin-block: 8px 12px;
+  color: var(--paper);
+  font-size: clamp(64px, 9vw, 132px);
+  line-height: 1;
+  letter-spacing: -0.06em;
+}
 .finishProgress > div {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1235,14 +1396,17 @@
   padding-top: 6px;
   color: var(--ink-2);
 }
-.finishProgress span[data-complete="true"] { border-color: var(--sign-green); }
-.finishGrid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr); gap: 18px; align-items: start; }
+.finishProgress > strong { font-size: 22px; letter-spacing: -0.03em; }
+.finishProgress span[data-complete="true"] { border-color: var(--sign-blue); color: var(--ink); font-weight: 700; }
+.finishGrid { display: grid; grid-template-columns: 47.2094% minmax(0, 1fr); align-items: start; }
+.finishPaper { padding-right: 32px; }
+.finish h3 { font-size: 22px; letter-spacing: -0.03em; }
 .finish h3, .finish h4 { margin: 0; }
 .finishPaper h3, .finishRecords > h3 { margin-bottom: 18px; }
 .finishRecords > article { display: grid; justify-items: start; gap: 12px; padding: 18px 0; border-top: 1px solid var(--rule-soft); }
 .finishRowHead { width: 100%; }
-.finishBadge { padding: 3px 10px; border-radius: 99px; color: var(--ink-2); background: var(--desk); font-size: 14px; }
-.finishBadge[data-done="true"] { background: var(--sign-green-soft); color: var(--ink); }
+.finishBadge { padding: 3px 10px; background: var(--desk); color: var(--ink-2); font-size: 14px; }
+.finishBadge[data-done="true"] { background: var(--water); color: var(--ink); }
 .finish .bar, .finish details, .finishForm, .finish fieldset { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .finish details[open] > summary { margin-bottom: 12px; }
 .finish summary { cursor: pointer; color: var(--ink-2); font-weight: 600; padding-block: 6px; }
@@ -1267,7 +1431,7 @@
 .finishMaterials > .bar + .bar { margin-top: 16px; }
 .finishConfirm[open] > :not(summary) { margin-top: 12px; }
 .finish .inlineFields { margin: 0; padding: 0; border: 0; }
-.finish .inlineFields.finishConfirm { padding: clamp(16px, 2.4vw, 32px); border: 1px solid var(--rule-soft); }
+.finish .inlineFields.finishConfirm { padding: 24px 0; border-top: 3px solid var(--ink); }
 .finish .inlineFields small { display: block; margin-top: 6px; color: var(--ink-2); font-size: 14px; }
 .finishConfirm > h3 + .field, .finishConfirm > .bar + .inlineFields { margin-top: 12px; }
 .finishConfirm > .bar:has(> .link) { align-items: center; gap: 4px 12px; }
@@ -1288,18 +1452,22 @@
   .finishGrid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .finishPaper h3, .desktopPaper { display: none; }
   .mobilePaper { display: block; }
-  .finishHead { align-items: flex-start; flex-direction: column; }
+  .finishPaper { padding-right: 0; }
+  .finishHead { grid-template-columns: minmax(0, 1fr); margin-inline: calc(-1 * var(--gutter, 0px)); }
+  .finishHead > :first-child { min-height: 132px; padding: 20px; }
+  .finish .finishHead > .bar { grid-column: 1; grid-row: 2; padding: 20px; }
+  .finishHead > p, .finishHead > details { padding-inline: 20px; }
   .finishProgress > div > span { font-size: 14px; }
 }
 
-.finishSheet { padding: 16px; border: 1px solid var(--rule-soft); border-top: 3px solid var(--ink-2); }
+.finishSheet { padding: 16px; background: var(--sign-blue-soft); }
 .finishSheet > p { margin: 0 0 4px; color: var(--ink-2); }
 .finishSheet > strong { display: block; margin-bottom: 16px; }
 .finishSheet table { width: 100%; }
 .finishConflict { width: 100%; padding-block: 8px; }
 
 .wrap.setup button:not(.quiet) { justify-content: center; background: var(--sign-blue); }
-.wrap.setup { max-width: 480px; margin-inline: auto; gap: var(--space-4); }
+.wrap.setup { max-width: 480px; gap: var(--space-4); }
 
 .inlineFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 12px; align-items: start; }
 .onePath { min-width: 0; padding-bottom: calc(104px + env(safe-area-inset-bottom)); overflow-wrap: anywhere; }

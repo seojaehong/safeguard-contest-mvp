@@ -48,7 +48,7 @@ export function IndustryPicker({ options, suggested, disabled, query, onQueryCha
           {industryName(item) !== item.label && <small>{item.label}</small>}</span></button>)}
     </div>
   );
-  return <div className={f.flow}>
+  return <div className={f.flow} data-ask>
     <PickerBack onBack={onBack} disabled={disabled} />
     <h3 className={f.question}>어떤 업종인가요?</h3>
     {group("조회한 업종과 가까워요", visibleSuggestions)}
@@ -132,7 +132,7 @@ export function JobPicker({ industry, options, selected, onChange, customJobs, o
     onChange([...next]);
   }
   const visible = findJobs(options, query);
-  return <div className={f.flow}>
+  return <div className={f.flow} data-ask>
     <PickerBack onBack={onBack} disabled={disabled} />
     <p className={f.count}>고른 업종 · {industryName(industry)}</p>
     <h3 className={f.question}>어떤 일을 하나요?</h3>

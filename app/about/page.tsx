@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { riskLedgerEnabled } from "@/lib/risk-v0/ledger-enabled";
 import { guestPreviewText } from "@/lib/risk-ledger-faq";
 import brand from "@/components/BrandPage.module.css";
+import { BrandDoor, BrandPoster } from "@/components/BrandPoster";
 import { LaunchHeader, LaunchFooter } from "@/components/LaunchShell";
 import shell from "@/components/LaunchShell.module.css";
 
@@ -44,14 +45,17 @@ export default function AboutPage() {
   return (
     <div className="public-home">
       <a className="skip-link" href="#main">본문으로 바로가기</a>
-      <div className={shell.bleed}>
+      <div className={shell.frame}>
         <LaunchHeader />
         <main id="main" tabIndex={-1} className={brand.page}>
-          <header className={`${brand.hero} ${brand.short}`}>
-            <h1>세이프클로는<br /> 이런 서비스예요</h1>
-            <p className={brand.lead}>사업장에서 쓰던 위험성평가표를 점검하고, 근로자 참여와 결과 공유 기록을 남기는 도구예요.</p>
-            <a className={brand.start} href="/tools/risk-ledger">위험성평가표 시작하기</a>
-          </header>
+          <div>
+            <BrandPoster tone="deep" photo="/home/meet.webp" width={1800} height={1012} focus="60% 20%"><h1><span>세이프클로는</span> 이런 서비스예요</h1></BrandPoster>
+            <div className={brand.doors}>
+              <BrandDoor tone="first" href="/tools/risk-ledger">위험성평가표 시작하기</BrandDoor>
+              <BrandDoor tone="other" href="/factory">제조업 6+1 사전점검</BrandDoor>
+            </div>
+          </div>
+          <section className={brand.show}><h2>사업장에서 쓰던 위험성평가표를 점검하고, 근로자 참여와 결과 공유 기록을 남기는 도구예요.</h2></section>
           {riskLedgerEnabled(process.env) && <section className={brand.split} aria-labelledby="about-what">
             <h2 id="about-what">하는 일</h2>
             <dl className={brand.faq}>
@@ -72,6 +76,7 @@ export default function AboutPage() {
               </ul>
             </div>
           </section>
+          <p className={brand.credit}>작업자 사진은 AI로 만든 이미지예요.</p>
         </main>
         <LaunchFooter />
       </div>

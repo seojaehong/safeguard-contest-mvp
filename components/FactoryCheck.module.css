@@ -12,7 +12,7 @@
 .today {
   margin: 0 0 24px;
   padding: 12px 16px;
-  border-radius: var(--radius-md);
+  border-radius: 0;
   background: var(--sign-blue-soft);
   color: var(--ink);
 }
@@ -32,9 +32,10 @@
 
 .title {
   margin: 0 0 16px;
-  font-size: 24px;
+  font-size: clamp(26px, 2.7vw, 42px);
   font-weight: 700;
-  line-height: 1.4;
+  line-height: 1.2;
+  letter-spacing: -0.045em;
   color: var(--ink);
   scroll-margin-top: 80px;
 }
@@ -65,7 +66,6 @@
 
 .list {
   display: grid;
-  gap: 12px;
   margin: 0 0 16px;
   padding: 0;
   list-style: none;
@@ -79,10 +79,8 @@
   display: grid;
   gap: 8px;
   margin: 0 0 16px;
-  padding: 16px 16px 16px 36px;
-  border: 1px solid var(--rule-soft);
-  border-radius: var(--radius-md);
-  background: var(--paper);
+  padding: 24px 24px 24px 44px;
+  background: var(--sign-blue-soft);
 }
 
 .overview strong {
@@ -91,10 +89,16 @@
 
 .pick,
 .card {
+  border-top: 1px solid var(--rule);
+}
+
+.pick {
   padding: 16px;
-  border: 1px solid var(--rule-soft);
-  border-radius: var(--radius-md);
-  background: var(--paper);
+}
+
+.card {
+  padding: 24px 0;
+  border-top: 3px solid var(--ink);
 }
 
 .pick {
@@ -115,10 +119,19 @@
   accent-color: var(--sign-blue);
 }
 
-.pick:has(input:checked),
+.pick:has(input:checked) {
+  background: var(--water);
+}
+
+.pick:has(input:checked) .sub {
+  color: var(--ink);
+}
+
 .choice:has(input:checked) {
   border-color: var(--sign-blue);
-  background: var(--sign-blue-soft);
+  background: var(--sign-blue);
+  color: var(--paper);
+  font-weight: 700;
 }
 
 .pick:has(input:focus-visible),
@@ -141,9 +154,10 @@
 
 .question {
   margin: 0;
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 700;
-  line-height: 1.5;
+  line-height: 1.4;
+  letter-spacing: -0.03em;
   color: var(--ink);
 }
 
@@ -235,7 +249,7 @@
   padding: 0 4px;
   font-size: 15px;
   border: 1px solid var(--rule);
-  border-radius: var(--radius-control);
+  border-radius: 0;
   color: var(--ink);
   cursor: pointer;
 }
@@ -278,7 +292,7 @@
   min-height: 48px;
   padding: 0 20px;
   border: 1px solid var(--sign-blue);
-  border-radius: var(--radius-control);
+  border-radius: 0;
   font: inherit;
   font-weight: 600;
   text-decoration: none;
@@ -311,10 +325,8 @@
 
 .ledger {
   margin: 32px 0 24px;
-  padding: 16px;
-  border: 1px solid var(--rule-soft);
-  border-radius: var(--radius-md);
-  background: var(--paper);
+  padding: 24px;
+  background: var(--sign-blue-soft);
 }
 
 .ledger .actions {
@@ -351,5 +363,24 @@
   /* 결과는 화면 모양 대신 표로 된 기록(CheckRecordPrint)을 찍는다 */
   .result {
     display: none;
+  }
+}
+
+/* 묻는 말은 왼쪽, 고르고 답하는 것은 로고의 e가 끝나는 선부터 오른쪽 */
+@media screen and (min-width: 961px) {
+  .wrap {
+    display: flow-root;
+    max-width: none;
+  }
+
+  .wrap > * {
+    margin-left: 47.2094%;
+  }
+
+  .wrap > :is(.pageTitle, .notice, .title, .sub:has(+ .title), .text:has(+ .title)) {
+    float: left;
+    clear: left;
+    width: calc(47.2094% - 32px);
+    margin-left: 0;
   }
 }

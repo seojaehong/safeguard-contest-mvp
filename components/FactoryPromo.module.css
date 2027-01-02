@@ -3,9 +3,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: 20px 24px;
-  border-radius: 8px;
-  background: var(--water);
+  padding: 28px 0;
+  border-top: 3px solid var(--ink);
   color: var(--ink);
   word-break: keep-all;
 }
@@ -23,7 +22,7 @@
 
 .promo h2 {
   margin-block: 2px 4px;
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 700;
   line-height: 1.4;
 }
@@ -33,14 +32,27 @@
   font-weight: 600;
 }
 
+@media (min-width: 761px) {
+  .promo {
+    display: grid;
+    grid-template-columns: 47.2094% minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+.promo > :first-child {
+  padding-right: 24px;
+}
+
 .promo > a {
+  justify-self: start;
   display: grid;
   flex: none;
   justify-items: center;
   align-content: center;
   min-height: 52px;
   padding: 6px 24px;
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--sign-blue);
   color: var(--paper);
   font-size: 16px;
@@ -68,7 +80,7 @@
     display: grid;
     justify-content: stretch;
     gap: 14px;
-    padding: 16px;
+    padding: 20px 0;
   }
 
   .promo h2 {
