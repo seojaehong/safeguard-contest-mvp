@@ -393,7 +393,7 @@ describe("/api/export/xlsx structured contract", () => {
     const workbook = await loadWorkbook(response);
     const worksheet = workbook.getWorksheet("위험성평가표");
     if (!worksheet) throw new Error("Missing 위험성평가표 worksheet");
-    const accidentHeader = findCellByText(worksheet, "재해유형");
+    const accidentHeader = findCellByText(worksheet, "재해형태");
     if (!accidentHeader) throw new Error("Missing accident type header");
     const renderedAccidents = [...accidentLabels.values()].map((_, index) => (
       worksheet.getCell(accidentHeader.row + index + 1, accidentHeader.col).text

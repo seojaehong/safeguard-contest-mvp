@@ -162,7 +162,7 @@ for (const scenario of SCENARIOS) {
       row.cellParity = JSON.stringify(a) === JSON.stringify(b);
       row.cellCount = a[0]?.cells.length ?? 0;
       const texts = a[0]?.cells.map((c) => c[1]) ?? [];
-      row.headersPresent = ["유해·위험요인", "가능성", "중대성", "위험성", "감소대책", "확인 및 결재"].every((label) => texts.includes(label));
+      row.headersPresent = ["유해·위험요인", "가능성", "중대성", "위험성", "개선대책", "확인 및 결재"].every((label) => texts.includes(label));
       row.approvalPresent = ["작성", "검토", "승인"].every((label) => texts.some((t) => t === label || t.startsWith(label)));
       row.reviewListPresent = result.reviewItems.count === 0 || texts.some((t) => t.includes("확인 필요 목록"));
     } else {
