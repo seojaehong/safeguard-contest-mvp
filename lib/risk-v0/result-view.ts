@@ -17,7 +17,7 @@ const FIELD_LABEL: Record<LedgerField, string> = {
   equipment: "설비·기구",
   hazardCategory: "위험 분류",
   cause: "원인",
-  accidentType: "재해 형태",
+  accidentType: "재해형태",
   hazard: "유해·위험요인",
   identificationMethod: "파악 방법",
   currentControls: "현재 안전조치",
@@ -28,7 +28,7 @@ const FIELD_LABEL: Record<LedgerField, string> = {
   due: "개선 예정일",
   acceptanceCondition: "허용 조건",
   checkCycle: "확인주기",
-  completedDate: "완료일",
+  completedDate: "개선 완료일",
   verificationChecker: "확인자",
   verificationDate: "확인일"
 };
