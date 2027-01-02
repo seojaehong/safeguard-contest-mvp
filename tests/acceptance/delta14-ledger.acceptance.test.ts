@@ -21,7 +21,7 @@ async function ready() {
 // 91067ae89 distinction: a draft in these panels used to lock the site without guarding the transition to Finish.
 it.each([
   { panel: "위험 더하기", label: /^위험$/u, value: "QA 저장 안 한 위험", notice: "적다 만 위험이 있어요. 「더하기」를 누르거나 지워 주세요." },
-  { panel: actions, label: /^감소대책$/u, value: "QA 저장 안 한 조치", notice: /(?:적다 만|저장하지 않은).*조치/u },
+  { panel: actions, label: /^개선대책$/u, value: "QA 저장 안 한 조치", notice: /(?:적다 만|저장하지 않은).*조치/u },
   { panel: criteria, label: /조치 기한/u, value: "QA 저장 안 한 기준", notice: /(?:바꾸던|바꾼|저장하지 않은).*기준|기준.*(?:저장|지워)/u },
 ])("§2 $panel에 미저장 입력이 있으면 받기로 전환할 수 없다", async ({ panel, label, value, notice }) => {
   const f = await ready();

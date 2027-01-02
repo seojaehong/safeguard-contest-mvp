@@ -4,7 +4,7 @@ import { FACTORY_CHECK_AREAS, FACTORY_CHECK_DATES, FACTORY_CHECK_SOURCE_URL } fr
 import { CHECK_PICTURES } from "@/lib/factory-check/pictures";
 import { factoryPromoOpen } from "@/lib/factory-check/result";
 
-import styles from "./FactoryPromoPage.module.css";
+import styles from "./BrandPage.module.css";
 
 const CHECK = "/tools/factory-check";
 const questions = FACTORY_CHECK_AREAS.reduce((sum, area) => sum + area.items.length, 0);

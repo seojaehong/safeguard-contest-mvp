@@ -16,19 +16,16 @@ describe("런칭 틀(LaunchShell)", () => {
     }
   });
 
-  it("새 틀은 확정 시안의 색을 쓰고, 낮·밤 전환과 내부 상태 표시가 없다", () => {
+  it("색은 전역에서 한 번만 정하고, 틀은 밝은 상태색만 바꾼다. 낮·밤 전환과 내부 상태 표시가 없다", () => {
     const css = read("components/LaunchShell.module.css");
     const globalCss = read("app/globals.css");
-    expect(globalCss).toContain("--sign-blue: #1d5aa6;");
-    expect(globalCss).toContain("--desk: #eef0f2;");
-    // 새 브랜드(270101)는 rebrand 를 켠 화면에서만 색을 바꾼다. 그 구역 밖의 색은 그대로여야 한다
-    const brand = css.match(/^\.rebrand \{[^}]*\}/mu)?.[0] ?? "";
-    expect(brand).toContain("--sign-blue: #006a8e;");
-    expect(brand).toContain("--desk: #ffffff;");
-    expect(css.replace(brand, "")).not.toMatch(/--(?:sign-blue|desk)\s*:/);
-    for (const token of ["--sign-blue-hover: #103e80;", "--ink: #191f28;", "--sign-blue-soft: #e8f3ff;"]) {
-      expect(css).toContain(token);
+    for (const token of ["--orange: #ff6900;", "--water: #9adbe8;", "--sign-blue: #006a8e;", "--ink: #0b2a36;", "--paper: #ffffff;"]) {
+      expect(globalCss.split(token)).toHaveLength(2);
     }
+    // 화면 너비를 다 쓰는 소개 화면만 옅은 면을 비운다
+    const bleed = css.match(/^\.launch\.bleed \{[^}]*\}/mu)?.[0] ?? "";
+    expect(bleed).toContain("--desk: #ffffff;");
+    expect(css.replace(bleed, "")).not.toMatch(/--(?:orange|water|sign-blue|sign-yellow|ink|paper|desk|rule)[\w-]*\s*:/u);
     const tsx = read("components/LaunchShell.tsx");
     expect(tsx).not.toMatch(/Day|Night|moduleTheme|mappedTo|eyebrow/u);
     expect(tsx).toContain('href={assessmentHref}');

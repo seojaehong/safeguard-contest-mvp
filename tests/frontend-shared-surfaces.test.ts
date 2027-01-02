@@ -78,7 +78,7 @@ function iconOnlyControls(source: string): Array<{ accessibleName: boolean; open
     if (!hasIcon || visibleContent.length > 0) return [];
     return [{
       openingTag,
-      accessibleName: /aria-label="[^"]+"/.test(openingTag) || /<img\b[^>]*alt="[^"]+"/.test(body),
+      accessibleName: /aria-label=(?:"[^"]+"|\{[^}]+\})/.test(openingTag) || /<img\b[^>]*alt="[^"]+"/.test(body),
     }];
   });
 }
@@ -145,7 +145,8 @@ describe("shared shell hooks and accessibility", () => {
       const controls = iconOnlyControls(read(relativePath));
 
       expect(controls.filter((control) => !control.accessibleName)).toEqual([]);
-      expect(controls).toHaveLength(0);
+      // 로고는 글자를 그림으로 둔 것이라 이름을 단 첫 화면 링크 하나만 허용한다.
+      expect(controls.filter((control) => !control.openingTag.includes('className="safeclaw-module-brand"'))).toHaveLength(0);
     },
   );
 });

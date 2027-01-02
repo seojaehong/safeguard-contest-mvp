@@ -7,17 +7,15 @@ import { LogoutNotice, PublicHomeAccountLink } from "./PublicHomeAccountLink";
 import { CONTACT_EMAIL, CONTACT_MAILTO } from "@/lib/contact";
 import { LAUNCH_HOME } from "@/lib/launch-home";
 
-const WORDMARK = { src: "/brand/Wordmark.svg?v=20261218", ratio: 42 / 129 };
-/** 새 로고타입(2027-01-01). 새 브랜드로 바꾼 화면부터 하나씩 쓴다. */
-const LOGOTYPE = { src: "/brand/safeclaw.svg", ratio: 286 / 1394 };
+export const LOGO = { src: "/brand/Wordmark.svg?v=20270102", width: 1394, height: 286 };
 
-export function LaunchHeader({ assessmentHref = LAUNCH_HOME, logo = WORDMARK }: { assessmentHref?: typeof LAUNCH_HOME | "/?composer=1"; logo?: typeof WORDMARK }) {
+export function LaunchHeader({ assessmentHref = LAUNCH_HOME }: { assessmentHref?: typeof LAUNCH_HOME | "/?composer=1" }) {
   return (
     <header className="site-header">
       <div className="landing-container header-inner">
         <Link prefetch={false} className="brand-link" href="/" aria-label="SafeClaw 홈">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="brand-wordmark" src={logo.src} alt="safeclaw" width={129} height={Math.round(129 * logo.ratio)} />
+          <img className="brand-wordmark" {...LOGO} alt="safeclaw" />
         </Link>
         <nav className="site-nav" aria-label="SafeClaw 메뉴">
           <Link prefetch={false} className="nav-link" href={assessmentHref}>위험성평가표</Link>
@@ -29,14 +27,14 @@ export function LaunchHeader({ assessmentHref = LAUNCH_HOME, logo = WORDMARK }: 
   );
 }
 
-export function LaunchFooter({ assessmentHref = LAUNCH_HOME, logo = WORDMARK }: { assessmentHref?: typeof LAUNCH_HOME | "/?composer=1"; logo?: typeof WORDMARK }) {
+export function LaunchFooter({ assessmentHref = LAUNCH_HOME }: { assessmentHref?: typeof LAUNCH_HOME | "/?composer=1" }) {
   return (
     <footer className="site-footer">
       <div className="landing-container">
         <div className="footer-top">
           <div className="footer-brand">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="footer-wordmark" src={logo.src} alt="safeclaw" width={110} height={Math.round(110 * logo.ratio)} />
+            <img className="footer-wordmark" {...LOGO} alt="safeclaw" />
             <p className="footer-tagline">사업장에서 함께 만드는 위험성평가표</p>
           </div>
           <nav className="footer-nav" aria-label="푸터 메뉴">
@@ -62,16 +60,15 @@ export function LaunchShell(props: {
   description?: string;
   /** 좁은 기둥(로그인 등) 또는 넓은 작업 화면 */
   width?: "narrow" | "wide";
-  /** 새 브랜드(로고타입·오렌지·물빛)로 바꾼 화면. 본문을 화면 너비까지 쓴다 */
-  rebrand?: boolean;
+  /** 본문을 화면 너비까지 쓰는 소개 화면 */
+  bleed?: boolean;
   children: ReactNode;
 }) {
   const width = props.width ?? "wide";
-  const logo = props.rebrand ? LOGOTYPE : WORDMARK;
-  const skin = props.rebrand ? ` ${styles.rebrand}` : "";
+  const skin = props.bleed ? ` ${styles.bleed}` : "";
   return (
     <>
-      <div className={`public-home${skin}`}><a className="skip-link" href="#main">본문으로 바로가기</a><LaunchHeader logo={logo} /></div>
+      <div className={`public-home${skin}`}><a className="skip-link" href="#main">본문으로 바로가기</a><LaunchHeader /></div>
       <div className={`${styles.launch}${skin}`}>
         <main id="main" tabIndex={-1} className={width === "narrow" ? styles.mainNarrow : styles.mainWide}>
           {props.title ? (
@@ -83,7 +80,7 @@ export function LaunchShell(props: {
           {props.children}
         </main>
       </div>
-      <div className={`public-home${skin}`}><LaunchFooter logo={logo} /></div>
+      <div className={`public-home${skin}`}><LaunchFooter /></div>
     </>
   );
 }

@@ -19,12 +19,40 @@ const downloads = (page: Page) => {
   return main.getByRole("button", { name }).or(main.getByRole("link", { name })).filter({ visible: true });
 };
 
+async function checkPrimary(page: Page) {
+  const water = "rgb(0, 106, 142)";
+  const waterHover = "rgb(0, 83, 111)";
+  const finish = page.locator("#risk-step-finish");
+  const controls = downloads(page).or(group(page)).or(finish.getByRole("button")).or(finish.locator("summary:visible"));
+  const fills = await controls.evaluateAll(elements => elements.map(el => {
+    const { backgroundColor, color } = getComputedStyle(el);
+    return { name: el.textContent?.trim(), fill: backgroundColor, text: color, hovered: el.matches(":hover") };
+  }));
+  const primary: (string | undefined)[] = [];
+  for (const [index, { name, fill, text, hovered }] of fills.entries()) {
+    if (fill === water || fill === waterHover) {
+      expect(await controls.nth(index).and(button(page, excel)).count(), name).toBe(1);
+      expect(fill, name).toBe(hovered ? waterHover : water);
+      expect(text, name).toBe("rgb(255, 255, 255)");
+      primary.push(name);
+    } else {
+      // Reject legacy blue and orange even on secondary controls.
+      const [r, g, b, alpha = 1] = fill.match(/[\d.]+/g)?.map(Number) ?? [];
+      const legacyBlue = b >= 155 && b - r >= 85 && b - g >= 45 && g > r;
+      const orange = r > g && g > b && r - b >= 85;
+      expect(alpha >= 0.85 && (legacyBlue || orange), name + " " + fill).toBe(false);
+    }
+  }
+  expect(primary).toEqual([excel]);
+}
+
 async function checkScreen(page: Page, width: number) {
   const visible = page.locator('button:visible, [role="button"]:visible, input[type="button"]:visible, input[type="submit"]:visible');
   const named = page.getByRole("button", { name: /\S/ });
   expect(await visible.and(named).count(), "All visible buttons need an accessible name").toBe(await visible.count());
   expect(await page.getByRole("button", { name: /^\s*$/ }).count()).toBe(0);
   expect(await page.evaluate(() => [innerWidth, document.documentElement.scrollWidth])).toEqual([width, width]);
+  await checkPrimary(page);
   for (const control of await downloads(page).or(group(page)).all()) {
     const box = await control.boundingBox();
     if (!box) throw new Error("Missing visible control");
@@ -48,11 +76,6 @@ async function checkCollapsed(page: Page, width: number) {
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(844);
   expect(box.height).toBeGreaterThanOrEqual(44);
-  const blue = await downloads(page).or(group(page)).evaluateAll(controls => controls.filter(el => {
-    const [r, g, b, alpha = 1] = getComputedStyle(el).backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [];
-    return alpha >= 0.85 && b >= 155 && b - r >= 85 && b - g >= 45 && g > r;
-  }).map(el => el.textContent?.trim()));
-  expect(blue).toEqual([excel]);
   if (toggles === 1) {
     const toggle = await group(page).boundingBox();
     if (!toggle) throw new Error("Missing disclosure bounds");

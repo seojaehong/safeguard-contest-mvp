@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 
 export default function FactoryCheckPage() {
   return (
-    <LaunchShell rebrand>
+    <LaunchShell bleed>
       <FactoryCheck today={koreanToday()} />
     </LaunchShell>
   );

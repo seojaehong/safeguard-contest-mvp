@@ -241,7 +241,7 @@ const PHASES = [
   { key: "after", title: "개선 후", l: "residualLikelihood", s: "residualSeverity", r: "residualRiskLevel" }
 ] as const;
 
-/** 한 행의 위험성(개선 전·후)·담당자·완료 예정일 입력. 척도 모양에 맞춰 칸이 바뀐다 */
+/** 한 행의 위험성(개선 전·후)·담당자·개선 예정일 입력. 척도 모양에 맞춰 칸이 바뀐다 */
 export function RowRiskEditor(props: { inline?: boolean; onDirty?: (dirty: boolean) => void; row: RiskRow & { acceptable?: RiskV0Acceptable }; order: number; scale: ScaleView | null; disabled: boolean; onSave: (save: RiskSave) => Promise<void> }) {
   const { scale } = props;
   // 펼쳐 둔 사이 다른 창의 값이 들어와도 이 창에서 고친 칸만 보낸다
@@ -263,7 +263,7 @@ export function RowRiskEditor(props: { inline?: boolean; onDirty?: (dirty: boole
   const [hazard, setHazard] = useState(row.fields.hazard ?? "");
   const [owner, setOwner] = useState(row.fields.owner ?? "");
   const [due, setDue] = useState(row.fields.due ?? "");
-  // 핵심요인 기술법(OPS): ①-2 누가 어떻게 피해를 입는가(원값) · ②-1 현재 시행중인 조치(원장 칸) · ②-2 추가적으로 필요한 조치(원장 감소대책 칸) · 추가 개선 필요 여부(원값)
+  // 핵심요인 기술법(OPS): ①-2 누가 어떻게 피해를 입는가(원값) · ②-1 현재 시행중인 조치(원장 칸) · ②-2 추가적으로 필요한 조치(원장 개선대책 칸) · 추가 개선 필요 여부(원값)
   const [who, setWho] = useState(row.ops?.who ?? "");
   const [controls, setControls] = useState(row.fields.currentControls ?? "");
   const [implementation, setImplementation] = useState({
@@ -423,7 +423,7 @@ export function RowRiskEditor(props: { inline?: boolean; onDirty?: (dirty: boole
       {stripGuide(hazard) !== hazard && <button type="button" className={styles.quiet} onClick={() => setHazard(stripGuide(hazard))}>안내 문구 지우기</button>}
       <div className={styles.inlineFields}>
         {phases[0]}
-        <label className={styles.field}>허용 여부<select value={acceptable} onChange={e => setAcceptable(e.target.value as RiskV0Acceptable)}>
+        <label className={styles.field}>허용 가능 여부<select value={acceptable} onChange={e => setAcceptable(e.target.value as RiskV0Acceptable)}>
           {ACCEPTABLE_OPTIONS.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}
         </select></label>
         {acceptable === "conditional" && <label className={styles.field}>허용 조건<input value={condition} onChange={e => setCondition(e.target.value)} /></label>}
@@ -455,7 +455,7 @@ export function RowRiskEditor(props: { inline?: boolean; onDirty?: (dirty: boole
       {phases}
       {shape !== "none" ? <div className={styles.bar}>
         <label className={styles.field}><span>현재 안전조치</span><input aria-label={`${label} 현재 안전조치`} value={controls} onChange={(e) => setControls(e.target.value)} disabled={props.disabled} /></label>
-        <label className={styles.field}><span>위험성 감소대책</span><input aria-label={`${label} 위험성 감소대책`} value={measure} onChange={(e) => setMeasure(e.target.value)} disabled={props.disabled} /></label>
+        <label className={styles.field}><span>위험성 개선대책</span><input aria-label={`${label} 위험성 개선대책`} value={measure} onChange={(e) => setMeasure(e.target.value)} disabled={props.disabled} /></label>
       </div> : null}
       <div className={styles.bar}>
         <label className={styles.field}><span>담당자</span><input aria-label={`${label} 담당자`} value={owner} maxLength={100} onChange={(e) => setOwner(e.target.value)} disabled={props.disabled} /></label>
@@ -464,7 +464,7 @@ export function RowRiskEditor(props: { inline?: boolean; onDirty?: (dirty: boole
             <input aria-label={`${label} ${title}`} value={implementation[key]} placeholder={key === "interimMeasure" ? "장기 조치 시" : "YYYY-MM-DD"}
               onChange={e => setImplementation({ ...implementation, [key]: e.target.value })} disabled={props.disabled} />
           </label>)}
-        <label className={styles.field}><span>완료 예정일</span><input aria-label={`${label} 완료 예정일`} type="date" value={/^\d{4}-\d{2}-\d{2}$/u.test(due) ? due : ""} onChange={(e) => setDue(e.target.value)} disabled={props.disabled} /></label>
+        <label className={styles.field}><span>개선 예정일</span><input aria-label={`${label} 개선 예정일`} type="date" value={/^\d{4}-\d{2}-\d{2}$/u.test(due) ? due : ""} onChange={(e) => setDue(e.target.value)} disabled={props.disabled} /></label>
         <button type="button" onClick={() => void save()} disabled={props.disabled}>{label} 저장</button>
       </div>
     </details>
@@ -487,8 +487,8 @@ export function ControlStageInput({ source, value, onStage, onProposal }: {
   </>;
 }
 
-/** 저장 전 허용 여부 입력 — 「조건부 허용」을 고르는 중인지와 적던 조건 */
-export type AcceptanceDraft = { editing: boolean; condition: string; /** 고치기 시작할 때 저장돼 있던 허용 여부와 조건 */ from: string };
+/** 저장 전 허용 가능 여부 입력 — 「조건부 허용」을 고르는 중인지와 적던 조건 */
+export type AcceptanceDraft = { editing: boolean; condition: string; /** 고치기 시작할 때 저장돼 있던 허용 가능 여부와 조건 */ from: string };
 
 // onDraft 를 주면 미저장 값을 부모가 맡는다 — 같은 행을 그리는 다른 입력(휴대폰 카드·표)과 나눠 쓰려는 것
 export function AcceptanceInput({ onDirty, label, value, condition, readOnly, disabled, onSave, draft, onDraft }: {

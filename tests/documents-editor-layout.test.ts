@@ -655,6 +655,12 @@ describe("documents editor layout", () => {
       await page.waitForFunction(() => new Promise((resolve) => {
         window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve(true)));
       }));
+      // 문서 창은 열린 뒤 첫 위험행 쪽으로 스스로 내려간다(로컬 측정 약 0.3초). 그 이동이 끝난 자리에서 잰다.
+      await expect.poll(() => page.evaluate(() => {
+        const shell = document.querySelector(".workpack-shell")?.getBoundingClientRect().bottom ?? 0;
+        const head = document.querySelector('[data-testid="risk-row-editor-row"] summary')?.getBoundingClientRect().bottom ?? Infinity;
+        return head < shell;
+      }), { timeout: 5_000 }).toBe(true);
 
       const metrics = await page.evaluate(() => {
         const rect = (selector: string) => {
@@ -2098,7 +2104,7 @@ describe("documents editor layout", () => {
     await page.goto(await landingUrl());
     const table = page.getByRole("table", { name: "위험성평가표 합성 예시" });
     const headers = await table.getByRole("columnheader").allTextContents();
-    expect(headers).toEqual(["작업", "위험요인", "위험성", "감소대책", "담당", "기한"]);
+    expect(headers).toEqual(["작업", "위험요인", "위험성", "개선대책", "담당", "기한"]);
     const date = await page.locator(".sheet-meta").innerText();
     const today = date.match(/\d{4}\.\d{2}\.\d{2}/)?.[0].replaceAll(".", "-");
     if (!today) throw new Error("Missing sample assessment date");
@@ -3000,7 +3006,7 @@ describe("documents editor layout", () => {
     expect(metrics.previewColor).not.toBe("rgb(246, 245, 239)");
     expect(metrics.tableWrapBorderRadius).toBeGreaterThanOrEqual(2);
     expect(metrics.tableWrapBorderRadius).toBeLessThanOrEqual(8);
-    expect(metrics.tableWrapBorderColor).toBe("rgb(217, 222, 227)");
+    expect(metrics.tableWrapBorderColor).toBe("rgb(207, 223, 228)");
     expect({
       title: metrics.documentTitleLetterSpacing,
       section: metrics.sectionTitleLetterSpacing
@@ -3008,12 +3014,12 @@ describe("documents editor layout", () => {
       title: expect.closeTo(-0.533334, 5),
       section: expect.closeTo(-0.186667, 5)
     });
-    expect(metrics.sectionTitleBackground).toBe("rgb(238, 240, 242)");
-    expect(metrics.sectionTitleColor).toBe("rgb(27, 28, 30)");
+    expect(metrics.sectionTitleBackground).toBe("rgb(241, 248, 250)");
+    expect(metrics.sectionTitleColor).toBe("rgb(11, 42, 54)");
     expect(metrics.sectionTitleBorderRadius).toBeGreaterThanOrEqual(2);
-    expect(metrics.firstHeaderBackground).toBe("rgb(238, 240, 242)");
-    expect(metrics.firstHeaderColor).toBe("rgb(27, 28, 30)");
-    expect(metrics.firstHeaderBorderColor).toBe("rgb(217, 222, 227)");
+    expect(metrics.firstHeaderBackground).toBe("rgb(241, 248, 250)");
+    expect(metrics.firstHeaderColor).toBe("rgb(11, 42, 54)");
+    expect(metrics.firstHeaderBorderColor).toBe("rgb(207, 223, 228)");
   }, 90_000);
 
   it("shows server export as locked while preserving browser-side formats", async () => {

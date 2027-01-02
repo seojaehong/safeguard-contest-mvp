@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import brand from "@/components/BrandPage.module.css";
 import { LaunchHeader, LaunchFooter } from "@/components/LaunchShell";
+import shell from "@/components/LaunchShell.module.css";
 import { SafeClawLanding } from "@/components/SafeClawLanding";
 import { LAUNCH_HOME } from "@/lib/launch-home";
 import { SAFECLAW_OG_IMAGE } from "@/lib/og-image";
@@ -61,55 +63,16 @@ export async function generateMetadata({ searchParams }: HomeProps): Promise<Met
 }
 
 const FEATURES = [
-  {
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-        <rect x="2.25" y="2.75" width="13.5" height="12.5" rx="1.25" stroke="currentColor" strokeWidth="1.5"/>
-        <path d="M2.25 6.75H15.75M6.75 6.75V15.25M11.25 6.75V15.25" stroke="currentColor" strokeWidth="1.5"/>
-      </svg>
-    ),
-    title: "쓰던 서식 그대로",
-    body: "로그인 후 엑셀 평가표를 올리면 칸 구조를 그대로 두고, 같은 서식으로 다시 내려받습니다."
-  },
-  {
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-        <rect x="3" y="2.25" width="9.5" height="11.5" rx="1.25" stroke="currentColor" strokeWidth="1.5"/>
-        <path d="M5.75 6H9.75M5.75 8.75H9.75M5.75 11.5H8.25" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-        <path d="M12.5 5.25H14C14.69 5.25 15.25 5.81 15.25 6.5V14.5C15.25 15.19 14.69 15.75 14 15.75H6.5C5.81 15.75 5.25 15.19 5.25 14.5V13.75" stroke="currentColor" strokeWidth="1.5"/>
-      </svg>
-    ),
-    title: "확인할 칸 표시",
-    body: "위험요인·감소대책·담당·기한 가운데 비어 있거나 다시 볼 칸을 표시합니다."
-  },
-  {
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-        <path d="M4 2.25H10.75L14.25 5.75V14.5C14.25 15.19 13.69 15.75 13 15.75H4C3.31 15.75 2.75 15.19 2.75 14.5V3.5C2.75 2.81 3.31 2.25 4 2.25Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/>
-        <path d="M10.5 2.25V6H14.25" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/>
-        <path d="M5.5 9.25H11.5M5.5 12H11.5M8.5 9.25V13.25" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-      </svg>
-    ),
-    title: "처음이면 제안 평가표부터",
-    body: "업종을 고르면 흔한 작업과 위험요인을 담은 평가표를 제안합니다. 로그인 후 현장 사진을 올리면 위험요인 후보도 찾아 드립니다. 빼고 더해 확정합니다."
-  },
-  {
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-        <path d="M4 2.25H10.75L14.25 5.75V14.5C14.25 15.19 13.69 15.75 13 15.75H4C3.31 15.75 2.75 15.19 2.75 14.5V3.5C2.75 2.81 3.31 2.25 4 2.25Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/>
-        <path d="M10.5 2.25V6H14.25" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/>
-        <path d="M8.5 8.5V13M8.5 13L6.25 10.75M8.5 13L10.75 10.75" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-      </svg>
-    ),
-    title: "참여·공유 기록까지",
-    body: "확정한 평가표로 회의 자료·전파본·교육 교안·TBM 자료를 만들고, 근로자 참여와 결과 공유 기록을 남깁니다."
-  }
+  { title: "쓰던 서식 그대로", body: "엑셀 평가표를 올리면 칸 구조를 그대로 두고, 같은 서식으로 다시 내려받아요." },
+  { title: "확인할 칸 표시", body: "위험요인·개선대책·담당·기한 가운데 비어 있거나 다시 볼 칸을 짚어 드려요." },
+  { title: "처음이면 제안 평가표부터", body: "업종을 고르면 흔한 작업과 위험요인을 담은 평가표를 제안해요. 로그인하고 현장 사진을 올리면 위험요인 후보도 찾아 드려요." },
+  { title: "참여·공유 기록까지", body: "확정한 평가표로 회의 자료와 교육 교안, 작업 전 점검 자료를 만들고, 근로자 참여와 결과 공유 기록을 남겨요." }
 ] as const;
 
 const STEPS = [
-  "견본을 살펴보거나 로그인 후 쓰던 엑셀을 올립니다.",
-  "표시된 칸을 확인하고 고친 뒤 회차를 확정합니다.",
-  "회차별로 기록을 남기고 엑셀과 공유·교육 자료를 내려받습니다."
+  "견본을 살펴보거나 로그인하고 쓰던 엑셀을 올려요.",
+  "표시된 칸을 고친 뒤 평가를 확정해요.",
+  "엑셀과 공유·교육 자료를 내려받고 기록을 남겨요."
 ] as const;
 
 function AssessmentSample() {
@@ -153,7 +116,7 @@ function AssessmentSample() {
               <th scope="col">작업</th>
               <th scope="col">위험요인</th>
               <th scope="col" className="col-center">위험성</th>
-              <th scope="col">감소대책</th>
+              <th scope="col">개선대책</th>
               <th scope="col" className="col-center">담당</th>
               <th scope="col" className="col-center">기한</th>
             </tr>
@@ -168,7 +131,7 @@ function AssessmentSample() {
               <td data-label="위험성" className="cell-num">
                 <span className="risk-calc">높음</span>
               </td>
-              <td data-label="감소대책">보행 통로 분리 및 후진 <span className="keep-dot">경광등·</span>유도자 배치</td>
+              <td data-label="개선대책">보행 통로 분리 및 후진 <span className="keep-dot">경광등·</span>유도자 배치</td>
               <td data-label="담당" className="cell-owner">입고담당</td>
               <td data-label="기한" className="cell-date">2026.<wbr />12.15</td>
             </tr>
@@ -181,7 +144,7 @@ function AssessmentSample() {
               <td data-label="위험성" className="cell-num">
                 <span className="risk-calc">높음</span>
               </td>
-              <td data-label="감소대책" className="cell-revise">
+              <td data-label="개선대책" className="cell-revise">
                 작업 시 주의 당부
                 <span className="mark-row">
                   <span className="mark-badge mark-badge-revise">보완</span>
@@ -200,7 +163,7 @@ function AssessmentSample() {
               <td data-label="위험성" className="cell-num">
                 <span className="risk-calc">보통</span>
               </td>
-              <td data-label="감소대책">고임목 설치 및 안전모 착용 확인</td>
+              <td data-label="개선대책">고임목 설치 및 안전모 착용 확인</td>
               <td data-label="담당" className="cell-owner">출고담당</td>
               <td data-label="기한" className="cell-check">
                 <span className="mark-badge mark-badge-check">확인할 칸</span>
@@ -241,87 +204,96 @@ export default async function HomePage({ searchParams }: HomeProps) {
   if (showComposer(enabled, params.composer)) return <SafeClawLanding />;
 
   const assessmentHref = enabled ? LAUNCH_HOME : "/?composer=1";
-  const startLink = <Link className="btn-primary" href={assessmentHref}>위험성평가표 시작하기</Link>;
+  const startLink = <Link className={brand.start} href={assessmentHref}>위험성평가표 시작하기</Link>;
 
   return (
     <div className="public-home">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(WEBSITE_JSON_LD) }} />
       <a className="skip-link" href="#main">본문으로 바로가기</a>
-      <LaunchHeader assessmentHref={assessmentHref} />
+      <div className={shell.bleed}>
+        <LaunchHeader assessmentHref={assessmentHref} />
 
-      <main id="main" tabIndex={-1} aria-label="SafeClaw 첫 화면">
-        <section className="landing-hero" aria-labelledby="home-title">
-          <div className="landing-container hero-grid">
-            <div className="hero-copy">
-              <p className="hero-tag">산업안전 · 위험성평가</p>
-              <h1 id="home-title" className="hero-title">{enabled ? "쓰던 평가표 그대로, 확인할\u00a0칸부터 짚어\u00a0드립니다" : "작업 내용을 적고 안전 문서를 만드세요"}</h1>
-              <p className="hero-desc">{enabled ? guestAccessText() : "작업 설명을 입력해 안전 문서 작성을 시작합니다."}</p>
-              {startLink}
-              {enabled && <p className="hero-note">저장은 로그인 뒤 · 올린 엑셀 원본은 바뀌지 않아요</p>}
+        <main id="main" tabIndex={-1} aria-label="SafeClaw 첫 화면" className={brand.page}>
+          <section className={brand.hero} aria-labelledby="home-title">
+            <div className={brand.say}>
+              <h1 id="home-title"><span>위험성평가,</span> 쉽네.</h1>
+              <div className={brand.pitch}>
+                <p className={brand.lead}><strong>{enabled ? "쓰던 평가표 그대로, 확인할\u00a0칸부터 짚어\u00a0드립니다" : "작업 내용을 적고 안전 문서를 만드세요"}</strong> {enabled ? guestAccessText() : "작업 설명을 입력해 안전 문서 작성을 시작합니다."}</p>
+                {startLink}
+                {enabled && <p className={brand.free}>저장은 로그인 뒤 · 올린 엑셀 원본은 바뀌지 않아요</p>}
+              </div>
             </div>
-            {enabled && <AssessmentSample />}
-          </div>
-        </section>
+            <img className={brand.worker} src="/home/worker.webp" alt="" width={1200} height={1600} fetchPriority="high" />
+            <img className={brand.mark} src="/brand/safeclaw-white.svg" alt="" width={1394} height={286} />
+          </section>
 
-        <section className="legal-note" aria-label="위험성평가 제도 안내">
-          <div className="landing-container">
-            <p>위험성평가는 이미 산업안전보건법 제36조에 따른 사업주의 의무입니다. 과태료는 상시근로자 50명 이상(건설업 공사금액 <span className="keep-dot">50억 원</span> 이상) <span className="keep-dot">2027년 1월 1일</span>, 50명 미만 <span className="keep-dot">2028년 1월 1일</span>부터 적용됩니다. <span className="legal-source">— 출처: 고용노동부 「2027 제도 개편을 반영한 위험성평가 안내서」(2026.12.) 7쪽</span></p>
-          </div>
-        </section>
+          {enabled && <>
+            <section className={brand.split} aria-labelledby="sample-heading">
+              <div>
+                <h2 id="sample-heading">어디를 고칠지<br /> 바로 보여요</h2>
+                <p className={brand.sub}>비어 있는 칸과 더 자세히 적을 칸을 평가표 위에 표시해요.</p>
+              </div>
+              <div className={brand.sheets}><AssessmentSample /></div>
+            </section>
 
-        {enabled && <>
-         <section className="landing-section" aria-labelledby="features-heading">
-           <div className="landing-container">
-             <h2 id="features-heading" className="section-heading">핵심 기능</h2>
-             <ul className="features-grid">
-               {FEATURES.map((feature, index) => (
-                 <li key={feature.title} className="feature-card">
-                   <div className="feature-top" aria-hidden="true">
-                     <span className="feature-num">{String(index + 1).padStart(2, "0")}</span>
-                     <div className="feature-icon">{feature.icon}</div>
-                   </div>
-                   <h3 className="feature-title">{feature.title}</h3>
-                   <p className="feature-body">{feature.body}</p>
-                 </li>
-               ))}
-             </ul>
-           </div>
-         </section>
+            <section className={brand.split} aria-labelledby="features-heading">
+              <h2 id="features-heading">처음부터 기록까지<br /> 한곳에서 해요</h2>
+              <ul className="features-grid">
+                {FEATURES.map((feature, index) => (
+                  <li key={feature.title} className="feature-card">
+                    <div aria-hidden="true"><span className="feature-num">{index + 1}</span></div>
+                    <h3>{feature.title}</h3>
+                    <p>{feature.body}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
 
-         <section className="landing-section" aria-labelledby="flow-heading">
-           <div className="landing-container">
-             <h2 id="flow-heading" className="section-heading">사용 흐름</h2>
-             <ol className="flow-list">
-               {STEPS.map((step, index) => (
-                 <li key={step} className="flow-step">
-                   <div className="flow-step-head">
-                     <span className="flow-step-num" aria-hidden="true">{index + 1}</span>
-                   </div>
-                   <p>{step}</p>
-                 </li>
-               ))}
-             </ol>
-             <div className="flow-cta">{startLink}</div>
-           </div>
-         </section>
+            <section className={brand.split} aria-labelledby="flow-heading">
+              <h2 id="flow-heading">세 단계면<br /> 끝나요</h2>
+              <ol className="flow-list">
+                {STEPS.map((step, index) => (
+                  <li key={step} className="flow-step">
+                    <div><span className="flow-step-num" aria-hidden="true">{index + 1}</span></div>
+                    <p>{step}</p>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </>}
 
-         <section className="landing-section" aria-labelledby="faq-heading">
-           <div className="landing-container faq-layout">
-             <h2 id="faq-heading" className="section-heading">자주 묻는 질문</h2>
-             <div className="safeclaw-faq-list">
-               {RISK_LEDGER_FAQ.map(({ q, a }) => (
-                 <details className="safeclaw-faq-item" key={q}>
-                   <summary className="safeclaw-faq-button">{q}</summary>
-                   <p className="safeclaw-faq-panel">{a}</p>
-                 </details>
-               ))}
-             </div>
-           </div>
-         </section>
-        </>}
-      </main>
+          <section className={brand.dates} aria-label="위험성평가 과태료 시행일">
+            <dl>
+              <div><dt>50명 이상, 건설업은 공사금액 50억 원 이상</dt><dd>2027년 1월 1일</dd></div>
+              <div><dt>50명 미만</dt><dd>2028년 1월 1일</dd></div>
+            </dl>
+            <p>위험성평가는 이미 산업안전보건법 제36조에 따른 사업주의 의무이고, 위 날짜부터 과태료가 적용돼요. 출처: 고용노동부 「2027 제도 개편을 반영한 위험성평가 안내서」(2026.12.) 7쪽</p>
+          </section>
 
-      <LaunchFooter assessmentHref={assessmentHref} />
+          {enabled && <>
+            <section className={brand.split} aria-labelledby="faq-heading">
+              <h2 id="faq-heading">자주 묻는 질문</h2>
+              <div className="safeclaw-faq-list">
+                {RISK_LEDGER_FAQ.map(({ q, a }) => (
+                  <details className="safeclaw-faq-item" key={q}>
+                    <summary className="safeclaw-faq-button">{q}</summary>
+                    <p className="safeclaw-faq-panel">{a}</p>
+                  </details>
+                ))}
+              </div>
+            </section>
+
+            <section className={brand.last}>
+              <h2>쓰던 평가표,<br /> 오늘 올려 보세요</h2>
+              {startLink}
+              <img className={brand.mark} src="/brand/safeclaw-white.svg" alt="" width={1394} height={286} loading="lazy" />
+            </section>
+          </>}
+          <p className={brand.credit}>작업자 사진은 AI로 만든 이미지예요.</p>
+        </main>
+
+        <LaunchFooter assessmentHref={assessmentHref} />
+      </div>
     </div>
   );
 }

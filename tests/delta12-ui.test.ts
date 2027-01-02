@@ -152,7 +152,7 @@ describe("D12", () => {
     await open("inputs");
     await decide(p);
     const locked = () => button(p,"사업장 추가").isDisabled();
-    for (const [title,label] of [["위험 더하기","위험"],["조치 진행 적기","감소대책"]]) {
+    for (const [title,label] of [["위험 더하기","위험"],["조치 진행 적기","개선대책"]]) {
       await disclosure(p,new RegExp("^"+title+"$")).click();
       await field(p,label).fill("A");
       await expect.poll(locked).toBe(true);

@@ -55,7 +55,7 @@ it.each([false, true])("delta 18 §7 · 허용 조건을 적다 만 채 확정�
   await openGeneral(f, id);
   await nav(f.p).getByRole("button", { name: /^고치기(?:\s|$)/u }).click();
   const row = f.p.getByRole("row").filter({ hasText: hazard }).filter({ visible: true });
-  await row.getByLabel(/허용 여부/u).selectOption("conditional");
+  await row.getByLabel(/허용 가능 여부/u).selectOption("conditional");
   await row.getByLabel("허용 조건", { exact: true }).fill("QA 가림판을 닫을 때만");
   const add = button(f.p, "사업장 추가"), manage = button(f.p, "관리");
   await expect.poll(() => add.getAttribute("aria-disabled")).toBe("true");

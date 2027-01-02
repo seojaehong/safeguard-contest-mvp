@@ -1,20 +1,7 @@
-/* 런칭 틀 — 확정 시안(progress_mock5 :root) 토스형 토큰을 이 틀 안에서만 덮어쓴다(261201).
-   하위 화면(RiskLedgerWorkspace·RiskFirstTimeFlow)은 전역 토큰 이름(--ink·--sign-blue 등)을 쓰므로
-   여기서 값만 바꾸면 따라온다. */
+/* 런칭 틀. 색은 app/globals.css 의 :root 를 그대로 받고, 여기서는 밝은 상태색과 둥글기만 정한다. */
 .launch {
-  --ink: #191f28;
-  --ink-2: #4e5968;
-  --ink-3: #6b7684;
-  --paper: #ffffff;
-  --desk-2: #e5e8eb;
-  --rule: #d1d6db;
-  --rule-soft: #e5e8eb;
-  --sign-blue-hover: #103e80;
-  --sign-blue-soft: #e8f3ff;
   --sign-green: #00a661;
   --sign-green-soft: #e5f7ee;
-  --sign-yellow: #e17b00;
-  --sign-yellow-soft: #fff4e5;
   --sign-red: #f04452;
   --sign-red-soft: #fdecee;
   --radius-sm: 4px;
@@ -30,7 +17,7 @@
   --font-document: var(--font-product);
 
   min-height: 65vh;
-  background: var(--desk);
+  background: var(--paper);
   color: var(--ink);
   font-family: var(--font-product);
   letter-spacing: -0.01em;
@@ -148,39 +135,18 @@
   text-decoration: underline;
 }
 
-/* 새 브랜드 가이드(2027-01-01). 오렌지 1505 C · 짙은 물빛 7706 C · 옅은 물빛 304 C · 먹빛 글자.
-   누르는 것은 짙은 물빛, 오렌지 위 단추는 흰 바탕에 먹빛 글자. */
-.rebrand {
-  --orange: #ff6900;
-  --water: #9adbe8;
-  --ink: #0b2a36;
-  --ink-2: #3f5862;
-  --ink-3: #3f5862;
-  --desk: #ffffff;
-  --rule-soft: #cfdfe4;
-  --sign-blue: #006a8e;
-  --sign-blue-hover: #00536f;
-  --sign-blue-soft: #e4f4f8;
-  --sign-yellow-soft: #e4f4f8;
-  --edge: clamp(20px, 4.5vw, 86px);
-}
-
-.rebrand:global(.public-home) :global(.landing-container) {
+/* 화면 너비를 다 쓰는 소개 화면. 머리·바닥도 같은 좌우 여백에 맞춘다 */
+.bleed :global(.landing-container) {
   width: calc(100% - 2 * var(--edge));
   max-width: none;
 }
 
-.rebrand:global(.public-home) :is(:global(.brand-link), :global(.footer-wordmark)) {
-  margin-left: 0;
+.launch.bleed {
+  --desk: #ffffff;
+  --sign-yellow-soft: #e4f4f8;
 }
 
-.rebrand:global(.public-home) :is(:global(.brand-wordmark), :global(.footer-wordmark)) {
-  flex: none;
-  width: 116px;
-  height: auto;
-}
-
-.rebrand > .mainWide {
+.bleed > .mainWide {
   max-width: none;
   padding: 0;
 }

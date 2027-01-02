@@ -28,7 +28,7 @@ export type ScaleSpec = {
   /** 행렬표: matrix[가능성 값][중대성 값] = 등급 글자 */
   matrix: Record<string, Record<string, string>> | null;
   gradeLabels: string[];
-  /** conditionalGrades = 허용 여부가 조건에 달린 등급(경계 표시를 비운다 — 사람이 판단) */
+  /** conditionalGrades = 허용 가능 여부가 조건에 달린 등급(경계 표시를 비운다 — 사람이 판단) */
   acceptableBoundary: ScaleBoundary | null;
 };
 
@@ -54,7 +54,7 @@ export const BUILTIN_SPECS: Readonly<Record<ScaleId, ScaleSpec>> = {
   three_level_v1: { ...base, key: "three_level_v1", name: "위험성 수준 3단계(상·중·하 / 저·중·고 / 빨강·노랑·초록)", method: "3단계 판단법", formula: null, axes: [{ key: "riskLevel", label: "위험성 수준", values: ["상", "중", "하", "고", "저", "빨강", "노랑", "초록"] }], gradeLabels: ["상", "중", "하"] },
   // KOSHA 체크리스트 양식: 적정(위험이 무시할 수준이거나 적절히 관리) · 보완(개선 필요 → 개선대책·완료일·담당자) · 해당없음. ○·X 표기도 받는다.
   // 「적합·부적합」 표기(천장크레인 견본 사례 C 등)도 같은 척도로 받는다 — 적합 = 적정, 부적합 = 보완 자리
-  // 허용 경계는 참고 표시(허용 여부는 사람이 고른다)
+  // 허용 경계는 참고 표시(허용 가능 여부는 사람이 고른다)
   // MOEL guide pp. 36–37: keep the original checklist notation.
   checklist_v1: {
     ...base,
@@ -232,7 +232,7 @@ export function scoreAndGrade(spec: ScaleSpec, likelihood: unknown, severity: un
   return { score: spec.formula === "sum" ? l + s : l * s, grade };
 }
 
-/** 허용 경계 안인지(참고 표시용). 경계가 없거나 판단할 수 없으면 null — 허용 여부를 정하지 않는다 */
+/** 허용 경계 안인지(참고 표시용). 경계가 없거나 판단할 수 없으면 null — 허용 가능 여부를 정하지 않는다 */
 export function withinBoundary(spec: ScaleSpec, raw: PhaseRaw): boolean | null {
   const boundary = spec.acceptableBoundary;
   if (!boundary) return null;
@@ -283,7 +283,7 @@ export function applyRiskInput(
     const word = phase === "before" ? "위험성" : "개선 후 위험성";
 
     if (shape === "none") {
-      for (const key of touched) if (norm(input[key]) !== null) errors.push({ key, message: `${spec.name}은(는) ${word} 수준 칸이 없다(감소대책 여부로 판단)` });
+      for (const key of touched) if (norm(input[key]) !== null) errors.push({ key, message: `${spec.name}은(는) ${word} 수준 칸이 없다(개선대책 여부로 판단)` });
       for (const key of touched) values[key] = null;
       continue;
     }
@@ -540,7 +540,7 @@ export function inheritedScale(rows: readonly { scale_id: string | null }[], sca
 const NOTE: Record<ScaleShape, string> = {
   frequency_severity: "가능성·중대성을 고르면 위험성이 계산됩니다",
   level: "위험성 수준을 고릅니다",
-  none: "위험성 수준 칸이 없습니다 — 감소대책 여부로 판단합니다",
+  none: "위험성 수준 칸이 없습니다 — 개선대책 여부로 판단합니다",
   unregistered: "척도 미등록 — 원값만 보존합니다"
 };
 

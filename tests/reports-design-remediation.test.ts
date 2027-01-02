@@ -624,8 +624,8 @@ async function applyRootTextScaling(page: Page): Promise<{
   };
   brand: {
     selector: string;
-    beforeFontSize: number;
-    afterFontSize: number;
+    beforeWidth: number;
+    afterWidth: number;
     growthRatio: number;
     clientWidth: number;
     scrollWidth: number;
@@ -676,7 +676,7 @@ async function applyRootTextScaling(page: Page): Promise<{
     const workbench = root?.querySelector<HTMLElement>(".safeclaw-workdoc-shell");
     const representativeSelector = ".safeclaw-report-period-control strong";
     const representative = root?.querySelector<HTMLElement>(representativeSelector);
-    const brandSelector = ".safeclaw-module-brand strong";
+    const brandSelector = ".safeclaw-module-brand img";
     const brand = root?.querySelector<HTMLElement>(brandSelector);
     if (!root || !workbench || !representative || !brand) {
       throw new Error("Reports text reflow targets were not rendered");
@@ -707,7 +707,7 @@ async function applyRootTextScaling(page: Page): Promise<{
       "[tabindex]:not([tabindex='-1'])"
     ].join(",");
     const interactiveElements = Array.from(root.querySelectorAll<HTMLElement>(interactiveSelector)).filter(visible);
-    const textElementSet = new Set<HTMLElement>([...interactiveElements, representative, brand]);
+    const textElementSet = new Set<HTMLElement>([...interactiveElements, representative]);
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       if (!node.textContent?.trim()) continue;
@@ -786,8 +786,9 @@ async function applyRootTextScaling(page: Page): Promise<{
       }
     }
     const representativeBaseline = textSnapshots.find((snapshot) => snapshot.element === representative);
-    const brandBaseline = textSnapshots.find((snapshot) => snapshot.element === brand);
-    if (!representativeBaseline || !brandBaseline) throw new Error("Reports typography baselines were not captured");
+    // 로고는 글자가 아니라 그림이다. 글자 확대의 예외(WCAG 1.4.4)라 커지지 않는 대신, 줄거나 잘리지 않는지 잰다.
+    const brandWidthBefore = brand.getBoundingClientRect().width;
+    if (!representativeBaseline || !brandWidthBefore) throw new Error("Reports typography baselines were not captured");
 
     const rootFontSizeBefore = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
     const beforeFontSize = representativeBaseline.fontSize;
@@ -981,8 +982,7 @@ async function applyRootTextScaling(page: Page): Promise<{
 
     const tools = workbench.querySelector<HTMLElement>(".safeclaw-workdoc-rail");
     const preview = workbench.querySelector<HTMLElement>(".safeclaw-report-preview");
-    const brandStyle = getComputedStyle(brand);
-    const brandAfterFontSize = Number.parseFloat(brandStyle.fontSize);
+    const brandWidthAfter = brand.getBoundingClientRect().width;
     const reportTable = root.querySelector<HTMLElement>(".safeclaw-report-table");
     const reportTableRow = root.querySelector<HTMLElement>(".safeclaw-report-table > div:nth-child(2)");
     const reportTableCell = root.querySelector<HTMLElement>(".safeclaw-report-table span");
@@ -1018,9 +1018,9 @@ async function applyRootTextScaling(page: Page): Promise<{
       },
       brand: {
         selector: brandSelector,
-        beforeFontSize: brandBaseline.fontSize,
-        afterFontSize: brandAfterFontSize,
-        growthRatio: brandAfterFontSize / brandBaseline.fontSize,
+        beforeWidth: brandWidthBefore,
+        afterWidth: brandWidthAfter,
+        growthRatio: brandWidthAfter / brandWidthBefore,
         clientWidth: brand.clientWidth,
         scrollWidth: brand.scrollWidth,
         clientHeight: brand.clientHeight,
@@ -1322,7 +1322,7 @@ describe("Reports Wave 1 browser design contract", () => {
           return { color: style.outlineColor, width: style.outlineWidth };
         });
         expect(photoApprovalFocus).toEqual({
-          color: scenario.theme === "day" ? "rgb(29, 90, 166)" : "rgb(138, 180, 248)",
+          color: scenario.theme === "day" ? "rgb(0, 106, 142)" : "rgb(154, 219, 232)",
           width: "2px"
         });
         expect(await photoApproval.isChecked()).toBe(false);
@@ -1374,7 +1374,7 @@ describe("Reports Wave 1 browser design contract", () => {
           zoomMetrics.representative.lineHeightGrowthRatio >= 1.9,
           "representative line-height did not grow >=1.9x"
         );
-        requireReflow(zoomMetrics.brand.growthRatio >= 1.9, "brand font did not grow >=1.9x");
+        requireReflow(zoomMetrics.brand.growthRatio >= 1, "brand logotype shrank under 200% text");
         requireReflow(zoomMetrics.brand.clientWidth > 0, "brand has no rendered width");
         requireReflow(
           zoomMetrics.brand.clientWidth >= zoomMetrics.brand.scrollWidth,
@@ -1652,8 +1652,8 @@ describe("Reports Wave 1 browser design contract", () => {
       expect(metrics.heroCtaClipped).toBe(false);
       expect(metrics.heroMetaCtaOverlap).toBe(false);
     }
-    expect(focusOutline).toBe(theme === "day" ? "rgb(29, 90, 166)" : "rgb(138, 180, 248)");
-    expect(metrics.accentText).toBe(theme === "day" ? "rgb(29, 90, 166)" : "rgb(138, 180, 248)");
+    expect(focusOutline).toBe(theme === "day" ? "rgb(0, 106, 142)" : "rgb(154, 219, 232)");
+    expect(metrics.accentText).toBe(theme === "day" ? "rgb(0, 106, 142)" : "rgb(154, 219, 232)");
     expect(metrics.tuples).toEqual({
       factLabel: ["12px", "600", "18px", "normal"],
       factValue: ["15px", "500", "24px", "normal"],

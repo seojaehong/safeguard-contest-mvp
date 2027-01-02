@@ -4,7 +4,7 @@ export function remainingReason(rows: number, people: boolean, record = false) {
   return [
     rows && `현장 확인이 필요한 위험 ${rows}개는 확인한 뒤 적을 예정`,
     people && "근로자 참여 기록은 나중에 적을 예정",
-    record && "평가한 날과 사람은 확인한 뒤 적을 예정"
+    record && "위험성평가 실시일과 참여 근로자는 확인한 뒤 적을 예정"
   ].filter(Boolean).join(". ");
 }
 

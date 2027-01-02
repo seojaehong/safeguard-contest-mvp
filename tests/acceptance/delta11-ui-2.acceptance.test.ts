@@ -102,7 +102,7 @@ it("05 결함 · 두 탭에서 담당만 저장해 다른 탭의 위험성·허�
   await (await edit(f.p, row)).fill("QA 첫 탭 담당");
   await edit(b, row);
   await field(b, "위험성").selectOption({ label: row.scale.riskLevel === "상" ? "중" : "상" });
-  await field(b, /허용 여부/u).selectOption("conditional");
+  await field(b, /허용 가능 여부/u).selectOption("conditional");
   await field(b, /허용 조건/u).fill("QA 방호판을 닫은 때만");
   await button(b, save).click();
   await expect.poll(() => f.calls(assessment, "PATCH", b).at(-1)?.status).toBe(200);

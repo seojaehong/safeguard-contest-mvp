@@ -46,7 +46,7 @@ it.each(["all", undefined])("01 결함 · 옛 유형 %s의 묶음 코드와 검�
   const ledger = await f.rows(cycle);
   const file = columns(await workbook(await f.exportBytes(cycle)));
   expect(ledger.map(row => key(row.fields.hazard, row.fields.controlMeasure)).sort()).toEqual(
-    file.rows.map(row => key(row["위험한 상황과 결과"] ?? "", row["감소대책"] ?? "")).sort());
+    file.rows.map(row => key(row["위험한 상황과 결과"] ?? "", row["개선대책"] ?? "")).sort());
   expect.soft(ledger.filter(row => !union.has(key(row.fields.hazard, row.fields.controlMeasure ?? "")))).toEqual([]);
 }, 15_000);
 
@@ -93,7 +93,7 @@ it("14 정상 · 값이 있는 감소대책과 기존 문자열 기간은 표준
   await f.record(id, { conductedFrom: "2026-12-19", conductedTo: "2026-12-22" });
   const file = await f.exportBytes(id);
   const book = await workbook(file);
-  expect(columns(book).rows.some(row => row["감소대책"])).toBe(true);
+  expect(columns(book).rows.some(row => row["개선대책"])).toBe(true);
   expect(cover(book, "실시 기간").text).toMatch(/2026-12-19.*2026-12-22/u);
   const { id: restored } = await restore(f, file);
   expect(f.db.tables.cycles.find(cycle => cycle.id === restored)).toMatchObject({
@@ -123,9 +123,9 @@ it("14 결함 · 대책이 전부 빈 엑셀에 감소대책 열을 두고 단�
   const id = await f.make(direct);
   const book = await workbook(await f.exportBytes(id));
   const table = columns(book);
-  expect.soft(table.header.has("감소대책")).toBe(true);
+  expect.soft(table.header.has("개선대책")).toBe(true);
   expect(table.rows).toHaveLength(1);
-  expect.soft(table.rows[0]["감소대책"]).toBe("");
+  expect.soft(table.rows[0]["개선대책"]).toBe("");
   // Use a row with a real risk to exercise normal sheet adoption during the round trip.
   const source = await workbook(await f.exportBytes(await f.make()));
   const dateCell = cover(source, "실시 기간");

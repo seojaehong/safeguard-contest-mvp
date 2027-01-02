@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 
 export default function FactoryPage() {
   return (
-    <LaunchShell rebrand>
+    <LaunchShell bleed>
       <FactoryPromoPage today={koreanToday()} />
     </LaunchShell>
   );

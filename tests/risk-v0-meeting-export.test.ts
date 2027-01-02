@@ -55,7 +55,7 @@ async function confirm(ctx: ReturnType<typeof setup>, cycleId: string) {
 type Uploaded = { kind: string; snapshot: { kind: string; site: string; cycle: string; status: { label: string; version?: number }; prior: { id: string; hazard: string }[]; hazards: { id: string; situation: string }[] } };
 
 describe("회의자료 PPT 내려받기(POST meeting-exports)", () => {
-  it.each(["final", "broadcast"] as const)("%s worker snapshot matches ee5c56f0 byte for byte", async kind => {
+  it.each(["final", "broadcast"] as const)("%s worker snapshot matches ee5c56f0 byte for byte (이름은 2027-01-02 용어표)", async kind => {
     const ctx = setup();
     const cycleId = await cycleWithRows(ctx, "이번 회차", ["끼임", "추락"]);
     const [first, second] = ctx.ledger.tables.assessments;

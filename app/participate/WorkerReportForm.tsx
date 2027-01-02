@@ -85,7 +85,7 @@ export function WorkerReportForm() {
     return () => window.removeEventListener("hashchange", read);
   }, []);
   if (token === undefined) return <main className={styles.page}>
-    <header><strong>SafeClaw</strong><h1>위험 알리기</h1></header>
+    <header><img src="/brand/Wordmark.svg?v=20270102" alt="safeclaw" width={1394} height={286} /><h1>위험 알리기</h1></header>
     <p role="status">작업 목록을 불러오고 있어요.</p>
   </main>;
   return <LinkedReportForm key={cleared + ":" + token} token={token} onForget={() => setCleared(n => n + 1)} />;
@@ -265,7 +265,8 @@ function LinkedReportForm({ token, onForget }: { token: string; onForget: () => 
 
   return <main className={styles.page}>
     <header>
-      <strong>{site?.siteName ?? "SafeClaw"}</strong>
+      <img src="/brand/Wordmark.svg?v=20270102" alt="safeclaw" width={1394} height={286} />
+      {site && <strong>{site.siteName}</strong>}
       <h1>위험 알리기</h1>
     </header>
     {error && <p role="alert">{error}</p>}

@@ -81,13 +81,13 @@ it.each(["yes", "no", "unsure"] as const)("초안을 올리면 %s 답이 평가�
     "개선 후 위험성": "scale:residualRiskLevel",
     "담당자": "field:owner",
     "개선 예정일": "field:due",
-    "완료일": "field:completedDate",
+    "개선 완료일": "field:completedDate",
   });
   const result = runTrialCore(extract, info, proposal, "2027-01-04");
   expect(result.rowCount).toBe(rows.length);
 });
 
-it("위험성과 허용 여부는 비워 두고 사람이 고르게 한다", async () => {
+it("위험성과 허용 가능 여부는 비워 두고 사람이 고르게 한다", async () => {
   const { sheet, rows } = await upload("no", FACTORY_CHECK_AREAS);
   const head = 7;
   expect(sheet.getCell(head, 1).value).toBe("번호");

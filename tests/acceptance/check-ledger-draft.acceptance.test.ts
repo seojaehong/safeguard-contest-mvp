@@ -235,7 +235,7 @@ describe("명세 2·3 — 답별 칸", () => {
     }
   });
 
-  it.each(replies)("파일에서 %s 답의 줄: 위험요인·현재 안전조치·개선대책·비고가 줄 값대로이고 위험성·허용 가능 여부·개선 후 위험성·담당자·예정일·완료일은 비어 있다", async reply => {
+  it.each(replies)("파일에서 %s 답의 줄: 위험요인·현재 안전조치·개선대책·비고가 줄 값대로이고 위험성·허용 가능 여부·개선 후 위험성·담당자·개선 예정일·개선 완료일은 비어 있다", async reply => {
     for (const [name, areas] of sets) {
       const rows = ledgerDraftRows(everyAnswer(areas, reply), areas);
       const { table } = await build(rows);
@@ -303,7 +303,7 @@ describe("명세 4·5 — 시트 모양", () => {
 
     expect(rowTexts(table.sheet, table.header)).toEqual([
       "번호", "작업", "유해·위험요인", "재해형태", "관련 근거", "현재 안전조치", "위험성", "허용 가능 여부",
-      "개선대책", "개선 후 위험성", "담당자", "개선 예정일", "완료일", "비고",
+      "개선대책", "개선 후 위험성", "담당자", "개선 예정일", "개선 완료일", "비고",
     ]);
 
     expect(table.data).toHaveLength(rows.length);
@@ -319,14 +319,21 @@ describe("명세 4·5 — 시트 모양", () => {
   });
 });
 
-it("초안을 다시 올리면 개선대책과 허용 가능 여부가 원래 문항의 대책과 허용 판단으로 읽힌다", async () => {
+it("초안을 다시 올리면 문항별 개선대책·허용 가능 여부·개선 예정일·개선 완료일이 각각 그대로 읽힌다", async () => {
   const rows = ledgerDraftRows({ areas: ["crane"], answers: { C1: "yes", C2: "no", C3: "unsure" } }, factory);
   const { book, table } = await build(rows);
-  const column = rowTexts(table.sheet, table.header).indexOf("허용 가능 여부") + 1;
+  const labels = rowTexts(table.sheet, table.header);
+  const column = labels.indexOf("허용 가능 여부") + 1;
+  const due = labels.indexOf("개선 예정일") + 1;
+  const completed = labels.indexOf("개선 완료일") + 1;
   expect(column).toBeGreaterThan(0);
+  expect(due).toBeGreaterThan(0);
+  expect(completed).toBeGreaterThan(0);
   expect(table.data).toHaveLength(3);
   table.sheet.getCell(table.data[0], column).value = "허용";
   table.sheet.getCell(table.data[1], column).value = "불가";
+  table.sheet.getCell(table.data[1], due).value = "2027-01-09";
+  table.sheet.getCell(table.data[1], completed).value = "2027-01-08";
 
   // Preserve the physical first row and merges so the importer has to find the header itself.
   const saved = new Workbook();
@@ -354,12 +361,19 @@ it("초안을 다시 올리면 개선대책과 허용 가능 여부가 원래 �
   expect(proposal.binding.columns).toEqual(expect.arrayContaining([
     expect.objectContaining({ header: "개선대책", target: "field:controlMeasure" }),
     expect.objectContaining({ header: "허용 가능 여부", target: "acceptable" }),
+    expect.objectContaining({ header: "개선 예정일", target: "field:due" }),
+    expect.objectContaining({ header: "개선 완료일", target: "field:completedDate" }),
   ]));
   const drafts = buildRowDrafts(extract, proposal.binding, { fileSha256: "0".repeat(64), adoptedRows: proposal.rows.adopted });
   expect(drafts.map(({ fields, acceptable }) => [fields.hazard, fields.controlMeasure, acceptable])).toEqual([
     [hazardOf("C1"), "", "acceptable"],
     [hazardOf("C2"), itemOf(factory, "C2").fix, "unacceptable"],
     [hazardOf("C3"), "", "unknown"],
+  ]);
+  expect(drafts.map(({ fields }) => [fields.due, fields.completedDate])).toEqual([
+    ["", ""],
+    ["2027-01-09", "2027-01-08"],
+    ["", ""],
   ]);
 });
 

@@ -33,7 +33,7 @@ describe("정하기", { timeout: 25_000 }, () => {
     expect((await cards.allInnerTexts()).map(x => x.match(/화상 (\d+)/)?.[1])).toEqual(["03", "02", "04", "01"]);
     expect(await card(p, "조리대 화상 02").innerText()).toMatch(/위험성\s*중\s*\(추천\)[\s\S]*김점장[\s\S]*1월\s*6일/);
     await card(p, "조리대 화상 02").click();
-    for (const label of [/위험성$/, /허용 여부/, /맡을 사람$/, /기한$/]) await field(p, label).waitFor();
+    for (const label of [/위험성$/, /허용 가능 여부/, /맡을 사람$/, /기한$/]) await field(p, label).waitFor();
     expect(await measure(p, rows[1].fields.hazard).inputValue()).toBe(rows[1].fields.controlMeasure);
     expect(await field(p, /개선 후 위험성$/).count()).toBe(0);
     expect(await text(p)).toMatch(/화상 02[\s\S]*저장하고 다음 줄[\s\S]*화상 04/);
@@ -55,7 +55,7 @@ describe("정하기", { timeout: 25_000 }, () => {
     const first = card(p, a.fields.hazard);
     await first.click();
     const level = p.getByRole("combobox", { name: /위험성$/ });
-    const acceptable = p.getByRole("combobox", { name: /허용 여부/ });
+    const acceptable = p.getByRole("combobox", { name: /허용 가능 여부/ });
     await level.selectOption({ label: "하" });
     expect(await acceptable.inputValue()).toBe("unacceptable");
     await acceptable.selectOption("acceptable");
@@ -93,7 +93,7 @@ describe("정하기", { timeout: 25_000 }, () => {
     await button(p, "안내 문구 지우기").click();
     expect(await hazard.inputValue()).toBe("조리대 화상 01");
     await hazard.fill("튀김기 옆에서 뜨거운 기름이 튐");
-    await field(p, /허용 여부/).selectOption("conditional");
+    await field(p, /허용 가능 여부/).selectOption("conditional");
     await field(p, /허용 조건/).fill("가림판을 설치한 뒤");
     await measure(p, a.fields.hazard).fill("튀김기 가림판 설치");
     await field(p, /위험성$/).selectOption({ label: "중" });

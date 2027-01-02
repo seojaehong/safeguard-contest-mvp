@@ -42,7 +42,7 @@ export type QualityTarget =
   | { kind: "row"; assessmentId: string; anchorRow: number | null; hazardId: string | null }
   | { kind: "action"; actionId: string; assessmentId: string };
 
-/** field = 행 점검 항목이 가리키는 원장 칸(시트·칸 위치를 찾는 데 쓴다 — result-view.placeOf). 회차·조치 항목·허용 여부(R09)는 없음 */
+/** field = 행 점검 항목이 가리키는 원장 칸(시트·칸 위치를 찾는 데 쓴다 — result-view.placeOf). 회차·조치 항목·허용 가능 여부(R09)는 없음 */
 export type QualityFinding = { ruleId: QualityRuleId; level: QualityLevel; target: QualityTarget; message: string; basis: QualityBasis[]; field?: LedgerField | ScaleAxis };
 
 export type QualityCycleInput = { conductedFrom: string | null; personInCharge: string | null };
@@ -108,31 +108,31 @@ export const QUALITY_RULE_IDS = [
   "RQ-S02", // 실시 후 공유 기록 없음
   "RQ-S03", // 신규·작업 변경 근로자 공유 기록 없음
   "RQ-R01", // 위험성 수준 미기재
-  "RQ-R02", // 감소대책 없음(허용 가능으로 표시되지 않은 행)
-  "RQ-R03", // 감소대책 담당 미기재
-  "RQ-R04", // 감소대책 기한 미기재
+  "RQ-R02", // 개선대책 없음(허용 가능으로 표시되지 않은 행)
+  "RQ-R03", // 개선대책 담당 미기재
+  "RQ-R04", // 개선대책 기한 미기재
   "RQ-R05", // 척도 범위 밖 값
   "RQ-R06", // 허용 불가 행의 대책이 개인보호구 단계뿐
   "RQ-R07", // 개선 후 위험성 미기재
   "RQ-R08", // 기한 지난 조치
-  "RQ-R09", // 허용 여부 미정
+  "RQ-R09", // 허용 가능 여부 미정
   "RQ-R10", // 기한을 날짜로 읽을 수 없음(연도 없는 「12. 15.」·「즉시」 등) — 기한 경과 점검(RQ-R08)에서 빠지는 행
   "RQ-R11", // 계산 척도인데 개선 후 가능성·중대성 없이 개선 후 위험성만 있음(계산하지 못함)
   "RQ-R12", // 서식에 적힌 위험성 점수가 가능성·중대성 계산값(곱·합)과 다름
-  "RQ-R13", // 감소대책 뒤 개선 후 위험성이 여전히 허용 기준 밖(척도 허용 경계, 경계 없는 척도는 서식이 허용으로 표시한 최고 점수)
+  "RQ-R13", // 개선대책 뒤 개선 후 위험성이 여전히 허용 기준 밖(척도 허용 경계, 경계 없는 척도는 서식이 허용으로 표시한 최고 점수)
   "RQ-R14", // 처음 만들어요에서 「있는지 모르겠음」으로 답했거나 답하지 않은 위험 — 현장 확인 필요
   "RQ-R15", // 공종 또는 작업 칸 빈칸(분류 확인)
   "RQ-R17", // Interim measures
   "RQ-R18", // Post-implementation verification
-  "RQ-R16", // 처음 만든 평가표의 추천 위험성·허용 여부를 아직 확인하지 않음(값이 추천값 그대로, 261201)
+  "RQ-R16", // 처음 만든 평가표의 추천 위험성·허용 가능 여부를 아직 확인하지 않음(값이 추천값 그대로, 261201)
   // ── 내용 점검(quality-content.ts) — 전부 warning·근거 없음. content 를 줄 때만 돈다 ──
   "RQ-Q01", // 업종·공정에서 흔한 재해형태가 서식에 없음(누락 후보, 회차 1건)
   "RQ-Q02", // 중대성이 높게 잡히는 재해형태인데 중대성이 척도 아래쪽(과소평가 의심)
   "RQ-Q03", // 직전 회차 대비 날짜만 바뀐 행이 90% 이상(회차 1건)
-  "RQ-Q04", // 감소대책이 80% 이상 같은 문장(회차 1건) · 다른 위험요인 2행 이상에 같은 문장(행마다)
+  "RQ-Q04", // 개선대책이 80% 이상 같은 문장(회차 1건) · 다른 위험요인 2행 이상에 같은 문장(행마다)
   "RQ-Q05", // 개선 후 위험성이 전부 같은 값(회차 1건)
   "RQ-Q06", // 위험요인 문장이 일반어뿐
-  "RQ-Q07", // 감소대책이 일반어뿐
+  "RQ-Q07", // 개선대책이 일반어뿐
   "RQ-Q08", // 위험요인에 높이 2m 이상 떨어짐이 있는데 중대성이 척도 최대의 절반 이하(라이브러리 없이 · RQ-Q02 와 같은 행이면 안 냄)
   "RQ-Q09" // 공정 칸 낱말(프레스·지게차 등)의 흔한 재해형태가 그 공정 행에 없음(오프라인 표 · 라이브러리 참고 데이터가 없을 때만, 공정마다 1건)
 ] as const;
@@ -331,8 +331,8 @@ export function implementationEvidence(fields: QualityRowInput["fields"], today:
 }
 
 /**
- * OPS ②-2 「추가 조치 없음」·「현재 조치 유지」는 결정 기록이다 — 감소대책 담당·기한 누락으로 보지 않는다.
- * 등급 있는 척도는 허용으로 표시된 행, 또는 허용 여부가 미정이지만 현재 위험성이 척도 허용 경계 안인 행만.
+ * OPS ②-2 「추가 조치 없음」·「현재 조치 유지」는 결정 기록이다 — 개선대책 담당·기한 누락으로 보지 않는다.
+ * 등급 있는 척도는 허용으로 표시된 행, 또는 허용 가능 여부가 미정이지만 현재 위험성이 척도 허용 경계 안인 행만.
  * 미정·조건부·불가인 고위험 행이 「현 수준 유지」만 적었으면 그대로 누락으로 본다(검수 261128 2번)
  */
 function isNoFurtherAction(row: QualityRowInput, scale: QualityScaleInput | undefined, actions: readonly QualityActionInput[]): boolean {
@@ -441,7 +441,7 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
       if (missing.length === 2) add("RQ-R15", "warning", target, `${where}의 ${missing.map((key) => TASK_CLASSIFICATION[key]).join("·")} 칸이 비어 있습니다. 분류 확인 필요`, [], missing[0]);
     }
     if (row.recommended && String(row.scale.riskLevel ?? "") === String(row.recommended.riskLevel) && row.acceptable === row.recommended.acceptable) {
-      add("RQ-R16", "warning", target, `${where}: 위험성 「${String(row.recommended.riskLevel)}」·허용 여부가 추천값 그대로입니다. 현장 사정에 맞는지 확인 필요`, [], "riskLevel");
+      add("RQ-R16", "warning", target, `${where}: 위험성 「${String(row.recommended.riskLevel)}」·허용 가능 여부가 추천값 그대로입니다. 현장 사정에 맞는지 확인 필요`, [], "riskLevel");
     }
     if (row.needsFieldCheck) {
       const message = row.needsFieldCheck === "situation"
@@ -450,16 +450,16 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
       add("RQ-R14", "warning", target, message, [], "hazard");
     }
     if (row.acceptable === "unknown") add("RQ-R09", "warning", target, `${where}: 허용 가능 여부가 정해지지 않았습니다. 확인 필요`);
-    if (row.acceptable !== "acceptable" && !hasMeasure) add("RQ-R02", "required", target, `${where}: 허용 가능으로 표시되지 않았는데 감소대책이 없습니다. 확인 필요`, [B.record37_4, B.share37_3After], "controlMeasure");
-    // OPS ②-2 「추가 조치 없음」·「현재 조치 유지」는 결정 기록이다 — 감소대책 담당·기한 누락으로 보지 않는다.
-    // 등급 있는 척도는 허용으로 표시된 행, 또는 허용 여부가 미정이지만 현재 위험성이 척도 허용 경계 안인 행만.
+    if (row.acceptable !== "acceptable" && !hasMeasure) add("RQ-R02", "required", target, `${where}: 허용 가능으로 표시되지 않았는데 개선대책이 없습니다. 확인 필요`, [B.record37_4, B.share37_3After], "controlMeasure");
+    // OPS ②-2 「추가 조치 없음」·「현재 조치 유지」는 결정 기록이다 — 개선대책 담당·기한 누락으로 보지 않는다.
+    // 등급 있는 척도는 허용으로 표시된 행, 또는 허용 가능 여부가 미정이지만 현재 위험성이 척도 허용 경계 안인 행만.
     // 미정·조건부·불가인 고위험 행이 「현 수준 유지」만 적었으면 그대로 누락으로 본다(검수 261128 2번)
     const noFurtherAction = isNoFurtherAction(row, scale, actions);
     if (hasMeasure && !noFurtherAction) {
       const ownerKnown = !blank(row.fields.owner) || (actions.length > 0 && actions.every((a) => !blank(a.owner)));
       const dueKnown = !blank(row.fields.due) || (actions.length > 0 && actions.every((a) => !blank(a.dueOn)));
-      if (!ownerKnown) add("RQ-R03", "required", target, `${where}: 감소대책 담당이 비어 있습니다. 확인 필요`, [], "owner");
-      if (!dueKnown) add("RQ-R04", "required", target, `${where}: 감소대책 기한이 비어 있습니다. 확인 필요`, [], "due");
+      if (!ownerKnown) add("RQ-R03", "required", target, `${where}: 개선대책 담당이 비어 있습니다. 확인 필요`, [], "owner");
+      if (!dueKnown) add("RQ-R04", "required", target, `${where}: 개선대책 기한이 비어 있습니다. 확인 필요`, [], "due");
       if (!levelless && blank(row.scale.residualRiskLevel)) add("RQ-R07", "warning", target, `${where}: 개선 후 위험성이 비어 있습니다. 확인 필요`, [], "residualRiskLevel");
     }
 
@@ -485,21 +485,21 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
       if (mismatch) add("RQ-R12", "warning", target, `${where}: 서식에 적힌 ${phase.word} 「${mismatch.written}」이(가) 가능성·중대성으로 계산한 값(${mismatch.computed})과 다릅니다. 확인 필요`, [], phase.axis);
     }
 
-    // 감소대책 뒤에도 개선 후 위험성이 허용 기준 밖 — 척도 허용 경계(조건부 등급은 사람이 판단 → 넘긴다), 경계가 없으면 서식의 허용 표시로
+    // 개선대책 뒤에도 개선 후 위험성이 허용 기준 밖 — 척도 허용 경계(조건부 등급은 사람이 판단 → 넘긴다), 경계가 없으면 서식의 허용 표시로
     if (scale && !blank(row.scale.residualLikelihood) && !blank(row.scale.residualSeverity)) {
       const spec = specOfInput(scale);
       const residual = { likelihood: row.scale.residualLikelihood, severity: row.scale.residualSeverity };
       const shown = blank(row.scale.residualRiskLevel) ? String(computeLevel(spec, residual.likelihood, residual.severity) ?? "") : String(row.scale.residualRiskLevel).trim();
       if (spec.acceptableBoundary) {
         if (withinBoundary(spec, residual) === false) {
-          add("RQ-R13", "warning", target, `${where}: 감소대책 뒤 개선 후 위험성 「${shown}」이(가) 척도의 허용 기준보다 높아요. 추가 대책이나 판단이 있는지 확인 필요`, [], "residualRiskLevel");
+          add("RQ-R13", "warning", target, `${where}: 개선대책 뒤 개선 후 위험성 「${shown}」이(가) 척도의 허용 기준보다 높아요. 추가 대책이나 판단이 있는지 확인 필요`, [], "residualRiskLevel");
         }
       } else {
         if (!ceilingByScale.has(scale.id)) ceilingByScale.set(scale.id, acceptedCeiling(spec, input.rows.filter((r) => r.scaleId === scale.id)));
         const ceiling = ceilingByScale.get(scale.id) ?? null;
         const score = scoreOf(spec, residual.likelihood, residual.severity);
         if (ceiling !== null && score !== null && score > ceiling) {
-          add("RQ-R13", "warning", target, `${where}: 감소대책 뒤 개선 후 위험성 「${shown}」이(가) 이 서식에서 허용으로 표시한 가장 높은 위험성(${ceiling})보다 높아요. 추가 대책이나 판단이 있는지 확인 필요`, [], "residualRiskLevel");
+          add("RQ-R13", "warning", target, `${where}: 개선대책 뒤 개선 후 위험성 「${shown}」이(가) 이 서식에서 허용으로 표시한 가장 높은 위험성(${ceiling})보다 높아요. 추가 대책이나 판단이 있는지 확인 필요`, [], "residualRiskLevel");
         }
       }
     }
@@ -508,7 +508,7 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     const staged = actions.filter((a) => a.controlStage !== null);
     const ppeOnly = actions.length > 0 ? staged.length > 0 && staged.every((a) => a.controlStage === "ppe") : ppeOnlyMeasure(row.fields.controlMeasure);
     if (row.acceptable === "unacceptable" && ppeOnly) {
-      add("RQ-R06", "warning", target, `${where}: 허용 불가 위험인데 감소대책이 개인보호구뿐이에요. 설비를 고치거나 작업 방법을 바꾸는 대책(공학적·관리적)이 있는지 확인 필요`, [B.order12], "controlMeasure");
+      add("RQ-R06", "warning", target, `${where}: 허용 불가 위험인데 개선대책이 개인보호구뿐이에요. 설비를 고치거나 작업 방법을 바꾸는 대책(공학적·관리적)이 있는지 확인 필요`, [B.order12], "controlMeasure");
     }
 
     // 안내서 53~55쪽 — 늦어지는 개선에는 잠정조치를, 이행 뒤에는 위험 감소 확인을 요구한다(경고만)
@@ -530,10 +530,10 @@ export function evaluateQuality(input: QualityInput): QualityFinding[] {
     if (actions.length === 0) {
       const due = parseLooseDate(row.fields.due);
       const done = !blank(row.fields.completedDate) || !blank(row.fields.verificationDate);
-      if (due && due < input.today && !done) add("RQ-R08", "warning", target, `${where}: 감소대책 기한(${due})이 지났는데 완료일·확인 일자가 없습니다. 확인 필요`, [], "due");
+      if (due && due < input.today && !done) add("RQ-R08", "warning", target, `${where}: 개선대책 기한(${due})이 지났는데 완료일·확인 일자가 없습니다. 확인 필요`, [], "due");
       // 연도를 짐작해 날짜로 바꾸지 않는다 — 기한 경과 점검에서 조용히 빠지지 않게 따로 알린다
       if (!due && !blank(row.fields.due) && !done) {
-        add("RQ-R10", "warning", target, `${where}: 감소대책 기한 「${String(row.fields.due).trim()}」을(를) 날짜(연·월·일)로 읽을 수 없어 기한 경과를 점검하지 못했습니다. 기한 형식 확인 필요`, [], "due");
+        add("RQ-R10", "warning", target, `${where}: 개선대책 기한 「${String(row.fields.due).trim()}」을(를) 날짜(연·월·일)로 읽을 수 없어 기한 경과를 점검하지 못했습니다. 기한 형식 확인 필요`, [], "due");
       }
     }
   }

@@ -84,7 +84,7 @@ export function summarizeRiskLevel(rows: ReadonlyArray<{ riskLevel?: string }>):
 export const RISK_SCALE_LINES = [
   "위험성 결정 방법: 가능성(1~5) × 중대성(1~5)의 곱으로 정합니다.",
   "등급: 곱 10 이상 「상」 · 5~9 「중」 · 4 이하 「하」",
-  "허용 기준: 「하」는 현 상태로 관리합니다. 「중」·「상」은 감소대책을 실행한 뒤 다시 평가합니다. 사업장 기준이 다르면 고쳐 씁니다."
+  "허용 기준: 「하」는 현 상태로 관리합니다. 「중」·「상」은 개선대책을 실행한 뒤 다시 평가합니다. 사업장 기준이 다르면 고쳐 씁니다."
 ] as const;
 
 export const RISK_RETENTION_NOTE = "이 기록은 3년간 보존합니다(산업안전보건법 시행규칙 제37조의4제2항).";

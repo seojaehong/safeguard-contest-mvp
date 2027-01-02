@@ -12,7 +12,7 @@ import { draftCycle, restoreAssessment } from "./helpers/delta13-upload";
 import * as main from "./helpers/main-sheet-binding";
 
 const sheetName = "3 위험성평가표";
-const required = ["번호", "위험한 상황과 결과", "현재 안전조치", "허용 여부", "감소대책", "담당", "예정일", "완료일"];
+const required = ["번호", "위험한 상황과 결과", "현재 안전조치", "허용 가능 여부", "개선대책", "담당", "예정일", "완료일"];
 /** 엔진은 주소로 파일을 넣고 꺼내기만 한다. */
 const kept = new Map<string, Uint8Array>();
 const files = { get: (url: string) => kept.get(url)!, put: (url: string, bytes: Uint8Array) => { kept.set(url, bytes); } } as unknown as MemoryRiskFileStore;
@@ -67,7 +67,7 @@ async function reread(scaleId: string, change: (sheet: Sheet) => void = () => {}
 }
 /** 척도마다 기본 서식에 나오는 열 이름 가운데 지워 볼 것 전부. 두 열은 49항이 우리 서식을 알아보는 열이라 뺀다. */
 const erasable = (scaleId: string) => specOf(rowsOf(scaleId)).sheets.find(item => item.name === sheetName)!.columns
-  .map(column => column.header).filter(header => !["위험한 상황과 결과", "감소대책"].includes(header));
+  .map(column => column.header).filter(header => !["위험한 상황과 결과", "개선대책"].includes(header));
 
 it.each(Object.keys(scales))("delta 21 §49 · %s 기본 서식을 그대로 다시 읽으면 열 이름을 닮은 자료 행도 모두 자료다", async scaleId => {
   const { rows, hazards, binding, headers } = await reread(scaleId);
@@ -119,7 +119,7 @@ it("delta 21 §49 · 열 이름을 닮은 위험을 적은 평가표를 받아 �
 
 it("delta 21 §49 · 지울 열에 번호부터 원문 위치까지 모두 들어 있다", () => {
   for (const scaleId of Object.keys(scales)) expect(erasable(scaleId)).toEqual(expect.arrayContaining(
-    ["번호", "공정", "작업", "현재 안전조치", "허용 여부", "담당", "예정일", "완료일", "장소", "대책 단계", "법령 사항", "잠정조치", "허용 조건", "원문 위치"]));
+    ["번호", "공정", "작업", "현재 안전조치", "허용 가능 여부", "담당", "예정일", "완료일", "장소", "대책 단계", "법령 사항", "잠정조치", "허용 조건", "원문 위치"]));
 });
 
 it.each(["번호", "완료일"])("delta 21 §49 · 솔 17차 재현: 체크리스트 기본 엑셀에서 「%s」 열을 지워 올리고 그대로 저장하면 모든 줄과 담당이 남는다", async gone => {

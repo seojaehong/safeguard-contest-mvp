@@ -128,7 +128,7 @@ describe("Reports Wave 1 publish support", () => {
       "lib/sample-workpack.ts",
       "lib/module-navigation.ts",
       "app/api/workpacks/[id]/route.ts",
-      "public/brand/ClawMark.svg",
+      "public/brand/Wordmark.svg",
     ]));
   }, WINDOWS_REPORTS_WAVE1_TIMEOUT_MS);
 

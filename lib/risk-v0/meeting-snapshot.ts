@@ -192,20 +192,20 @@ function scaleOf(rows: readonly RiskV0Row[]): { scaleId: string; scaleName: stri
   return { scaleId: ids[0], scaleName: getScale(ids[0])?.method ?? ids[0] };
 }
 
-/** 확정본 — 허용 여부(사람이 정한 값)로 결정·조치·보류를 나눈다. 대책이 빈 허용 불가 행은 조치가 아니라 보류. */
+/** 확정본 — 허용 가능 여부(사람이 정한 값)로 결정·조치·보류를 나눈다. 대책이 빈 허용 불가 행은 조치가 아니라 보류. */
 function finalLists(rows: readonly RiskV0Row[]): Pick<MeetingSnapshot, "decisions" | "actions" | "deferred"> {
   const decisions: MeetingDecision[] = [];
   const actions: MeetingAction[] = [];
   const deferred: MeetingDeferred[] = [];
   for (const row of rows) {
     if (row.acceptable === "unknown") {
-      deferred.push({ id: rowKey(row), hazard: row.hazard, reason: "허용 여부 미정", ...anchorsOf(row) });
+      deferred.push({ id: rowKey(row), hazard: row.hazard, reason: "허용 가능 여부 미정", ...anchorsOf(row) });
       continue;
     }
     decisions.push({ id: rowKey(row), targetIds: [rowKey(row)], decision: ACCEPTABLE_DECISION[row.acceptable], ...anchorsOf(row) });
     if (row.acceptable !== "unacceptable") continue;
     if (!row.controlMeasure.trim()) {
-      deferred.push({ id: rowKey(row), hazard: row.hazard, reason: "감소대책 미정", ...anchorsOf(row) });
+      deferred.push({ id: rowKey(row), hazard: row.hazard, reason: "개선대책 미정", ...anchorsOf(row) });
       continue;
     }
     actions.push({

@@ -965,7 +965,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
                 hazard_text: "",
                 current_controls: "",
                 method,
-                // 261201 — 처음 만든 평가표는 라이브러리 중대성에서 추천 위험성·허용 여부를 넣는다(안내값, 바꿀 수 있음)
+                // 261201 — 처음 만든 평가표는 라이브러리 중대성에서 추천 위험성·허용 가능 여부를 넣는다(안내값, 바꿀 수 있음)
                 acceptable: row.recommended?.acceptable ?? "unknown",
                 ...assessmentColumns(
                   assign ? { ...row.fields, owner, due } : row.fields,
@@ -1313,7 +1313,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         throw new LedgerServiceError(400, "TWO_TABLES", [
           ...others.map((other) => other.where === "above"
             ? `${other.row}행에서 시작하는 위쪽 표는 저장되지 않아요.`
-            : `${other.row}행부터 열 순서가 다른 표가 이어지는 것 같아요. 위험성이나 허용 여부가 다른 칸에 들어갈 수 있어요.`),
+            : `${other.row}행부터 열 순서가 다른 표가 이어지는 것 같아요. 위험성이나 허용 가능 여부가 다른 칸에 들어갈 수 있어요.`),
           "표가 하나뿐이면 그대로 저장해도 돼요. 둘 이상이면 표마다 파일을 나눠 올려 주세요. 파일마다 평가표가 따로 만들어져요."
         ].join(" "));
       const drafts: RowDraft[] = buildRowDrafts(data, binding, { fileSha256: source.sha256, adoptedRows: rows.adopted });
@@ -1419,7 +1419,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
               anchor_row: draft.anchor.row,
               anchor_cell: draft.anchor.cell,
               display_order: draft.anchor.row,
-              // 허용 여부 열이 묶였으면 이번 파일 값을 쓴다 — 비었거나 못 읽은 칸은 종전 값이 아니라 unknown(확인 대상).
+              // 허용 가능 여부 열이 묶였으면 이번 파일 값을 쓴다 — 비었거나 못 읽은 칸은 종전 값이 아니라 unknown(확인 대상).
               // 허용 열 자체가 없는 옛 서식만 이월 값을 그대로 둔다
               ...(acceptableBound ? { acceptable: draft.acceptable } : {}),
               ...(scaleId ? { scale_id: scaleId, method } : {})
@@ -1505,8 +1505,8 @@ export function createLedgerService(deps: LedgerServiceDeps) {
         }
         const scale = riskInput(await specOfRow(scope, row), input.scale ?? {}, { ...(rawValuesOf(row).scale ?? {}) });
         if (!String(fields.hazard ?? "").trim()) throw new LedgerServiceError(400, "BAD_INPUT", "위험요인 문장은 비울 수 없다");
-        // 허용 여부는 사람이 정한다(척도 값에서 추론하지 않는다 — FR-06)
-        if (input.acceptable !== undefined && !ACCEPTABLE.includes(input.acceptable as AssessmentRow["acceptable"])) throw new LedgerServiceError(400, "BAD_INPUT", "허용 여부는 acceptable·unacceptable·conditional·unknown");
+        // 허용 가능 여부는 사람이 정한다(척도 값에서 추론하지 않는다 — FR-06)
+        if (input.acceptable !== undefined && !ACCEPTABLE.includes(input.acceptable as AssessmentRow["acceptable"])) throw new LedgerServiceError(400, "BAD_INPUT", "허용 가능 여부는 acceptable·unacceptable·conditional·unknown");
         const ops = opsInput(input.ops, rawValuesOf(row).ops);
         const original = rawValuesOf(row).origin;
         const before = fieldsOf(row);
@@ -1664,13 +1664,13 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       return { decision };
     },
 
-    /** 조치(FR-07) — 평가 행의 감소대책 1:N. 대책 단계(control_stage)는 사람이 고른다(품질 점검 RQ-R06 의 근거). 확정 회차에도 추가할 수 있다(013 'actions'). */
+    /** 조치(FR-07) — 평가 행의 개선대책 1:N. 대책 단계(control_stage)는 사람이 고른다(품질 점검 RQ-R06 의 근거). 확정 회차에도 추가할 수 있다(013 'actions'). */
     async addAction(userId: string, scope: Scope, input: { assessmentId: string; measure: unknown; controlStage?: unknown; owner?: unknown; dueOn?: unknown; previousActionId?: string | null; note?: unknown }) {
       await guard(userId, scope);
       const row = (await store.getAssessment(scope, input.assessmentId)) ?? notFound("평가 행");
       await cycleIn(scope, row.cycle_id);
       const measure = String(input.measure ?? "").trim();
-      if (!measure || measure.length > 1000) throw new LedgerServiceError(400, "BAD_INPUT", "감소대책(1~1000자)이 필요하다");
+      if (!measure || measure.length > 1000) throw new LedgerServiceError(400, "BAD_INPUT", "개선대책(1~1000자)이 필요하다");
       const stage = input.controlStage === undefined || input.controlStage === null || input.controlStage === "" ? null : input.controlStage;
       if (stage !== null && !(CONTROL_STAGES as readonly unknown[]).includes(stage)) throw new LedgerServiceError(400, "BAD_INPUT", "대책 단계는 elimination·engineering·administrative·ppe");
       const dueOn = String(input.dueOn ?? "").trim() || null;
@@ -2010,7 +2010,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const outPath = artifactPath(scope, cycle.id, artifactId, "pptx");
       const outputUrl = await files.signUpload(outPath);
       const made = await runJob<{ slides: unknown[]; overflowEstimates: unknown[] }>(
-        broadcast ? { op: "pptx.broadcast", outputUrl: outputUrl.url, args: { snapshot } } : { op: "pptx.meeting", outputUrl: outputUrl.url, args: { snapshot, kind } }
+        broadcast ? { op: "pptx.broadcast", outputUrl: outputUrl.url, args: { snapshot, theme: "water" } } : { op: "pptx.meeting", outputUrl: outputUrl.url, args: { snapshot, kind, theme: "water" } }
       );
       if (!made.output) throw new LedgerServiceError(502, "WORKER_NO_OUTPUT", "작업자가 결과 파일을 올리지 않았다");
 
@@ -2076,7 +2076,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const artifactId = deps.newId();
       const outPath = artifactPath(scope, cycle.id, artifactId, "pptx");
       const outputUrl = await files.signUpload(outPath);
-      const made = await runJob<{ slides: unknown[]; picks: { taskId: string; shown: string[]; omitted: string[] }[]; overflowEstimates: unknown[] }>({ op: "pptx.tbm", outputUrl: outputUrl.url, args: { snapshot } });
+      const made = await runJob<{ slides: unknown[]; picks: { taskId: string; shown: string[]; omitted: string[] }[]; overflowEstimates: unknown[] }>({ op: "pptx.tbm", outputUrl: outputUrl.url, args: { snapshot, theme: "water" } });
       if (!made.output) throw new LedgerServiceError(502, "WORKER_NO_OUTPUT", "작업자가 결과 파일을 올리지 않았다");
       const shownRisks = made.data.picks.flatMap(pick => pick.shown.map(key => {
         const risk = riskByKey.get(key);
@@ -2145,7 +2145,7 @@ export function createLedgerService(deps: LedgerServiceDeps) {
       const artifactId = deps.newId();
       const outPath = artifactPath(scope, cycle.id, artifactId, "pptx");
       const outputUrl = await files.signUpload(outPath);
-      const made = await runJob<{ slides: unknown[]; summary: unknown; shown: string[]; omitted: string[]; overflowEstimates: unknown[] }>({ op: "pptx.education", outputUrl: outputUrl.url, args: { snapshot } });
+      const made = await runJob<{ slides: unknown[]; summary: unknown; shown: string[]; omitted: string[]; overflowEstimates: unknown[] }>({ op: "pptx.education", outputUrl: outputUrl.url, args: { snapshot, theme: "water" } });
       if (!made.output) throw new LedgerServiceError(502, "WORKER_NO_OUTPUT", "작업자가 결과 파일을 올리지 않았다");
 
       const edition = `${cycle.cycle_label} r${cycle.revision_no} 교안(${COURSE_LABEL[course]}) ${educationDate}`;

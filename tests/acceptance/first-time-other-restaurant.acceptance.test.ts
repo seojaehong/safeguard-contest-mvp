@@ -114,7 +114,7 @@ async function workbookPairs(path: string) {
     if (!hazard) {
       row.eachCell((cell, column) => {
         if (cell.text === "위험한 상황과 결과") hazard = column;
-        if (cell.text === "감소대책") measure = column;
+        if (cell.text === "개선대책") measure = column;
       });
       return;
     }

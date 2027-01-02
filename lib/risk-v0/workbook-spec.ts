@@ -1,6 +1,6 @@
 import { CONTROL_STAGE_LABELS } from "@/lib/risk-v0/action-status";
 // 위험성평가 v0 표준 서식 사양 — k-labor make_xlsx_from_spec_bytes 에 넘길 spec(JSON)만 만든다(사양 §3).
-// 파일은 여기서 만들지 않는다. 원값(raw)은 글자 그대로, 허용 여부는 사람이 정한 값만 싣는다.
+// 파일은 여기서 만들지 않는다. 원값(raw)은 글자 그대로, 허용 가능 여부는 사람이 정한 값만 싣는다.
 import type { FillValue, MeetingStatus, XlsxSpec, XlsxSpecColumn, XlsxSpecSheet } from "@/lib/risk-v0/office-contract";
 import { anchorText, type RiskV0Acceptable, type RiskV0Row } from "@/lib/risk-v0/row";
 import { QUALITY_RULE_IDS } from "@/lib/risk-v0/quality";
@@ -48,7 +48,7 @@ const SCALE_RULE_TEXT: Readonly<Record<ScaleId, string>> = {
   kosha_3x3_v1: "곱 6~9 높음 · 3~4 보통 · 1~2 낮음",
   safeclaw_5x5: "기존 생성기 규칙(곱 10 이상 상 · 5 이상 중 · 그 외 하)",
   kras_5x4: "곱 16~20 매우높음 · 15 높음 · 9~12 약간높음 · 8 보통 · 4~6 낮음 · 1~3 매우낮음(KOSHA GUIDE X-14-2014 표4 후보 — 원문 대조 전)",
-  direct_v1: "값 없음(허용 여부만)",
+  direct_v1: "값 없음(허용 가능 여부만)",
   chem_4x4: "곱(노출 수준 × 유해성) 12~16 매우 높음 · 5~11 높음 · 3~4 보통 · 1~2 낮음"
 };
 
@@ -159,7 +159,7 @@ function headerRowNumber(sheet: XlsxSpecSheet): number {
 function finishSheet(base: XlsxSpecSheet): XlsxSpecSheet {
   const head = headerRowNumber(base);
   const start = base.columns.some(c => c.group) ? head - 1 : head;
-  return { ...base, style: "report", print: { ...PRINT, printTitlesRows: `${start}:${head}` } };
+  return { ...base, style: "report", theme: "water", print: { ...PRINT, printTitlesRows: `${start}:${head}` } };
 }
 
 function hasValue(value: unknown): boolean {
@@ -284,7 +284,7 @@ function surveySheet(rows: readonly RiskV0Row[]): XlsxSpecSheet {
       { key: "equipment", header: "설비·물질", width: 14, wrap: true },
       { key: "hazardCategory", header: "유해위험요인 분류", width: 14, wrap: true },
       { key: "cause", header: "원인", width: 20, wrap: true },
-      { key: "accidentType", header: "사고유형", width: 12, wrap: true },
+      { key: "accidentType", header: "재해형태", width: 12, wrap: true },
       { key: "hazard", header: "위험한 상황과 결과", width: 36, wrap: true },
       { key: "identificationMethod", header: "파악 방법", width: 14, wrap: true },
       { key: "workerReported", header: "근로자 제보", width: 10 }
@@ -336,8 +336,8 @@ function assessmentSheet(rows: readonly WorkbookRow[], grades: readonly (string 
       key: `raw:${k}`, header: sourceHeader(k), width: 12, wrap: true, align: "center" as const, group
     }))),
     { key: "grade", header: merged || blank ? "위험성" : "등급(참고)", width: merged || blank ? 9 : 12, align: "center", wrap: true, group, tones: GRADE_TONES },
-    { key: "acceptable", header: "허용 여부", width: 12, align: "center", wrap: true, group },
-    { key: "controlMeasure", header: "감소대책", width: 29, wrap: true },
+    { key: "acceptable", header: "허용 가능 여부", width: 12, align: "center", wrap: true, group },
+    { key: "controlMeasure", header: "개선대책", width: 29, wrap: true },
     ...PLAN_COLUMNS.map(c => ({ ...c, group: "개선 계획" })),
     { key: "residualLevel", header: "개선 후 위험성", width: RESIDUAL_WIDTH, align: "center", wrap: true, group: "개선 계획", tones: GRADE_TONES },
     { key: "location", header: "장소", width: 12, wrap: true },
@@ -396,13 +396,13 @@ function actionSheet(rows: readonly RiskV0Row[], rawKeyLabel: (key: string) => s
   const residualKeys = rawKeysOf(rows.map((r) => ({ scaleId: r.scaleId, raw: r.residualRaw })));
   return compactSheet({
     name: V0_SHEET_NAMES[4],
-    title: "감소대책 실행",
+    title: "개선대책 실행",
     columns: [
       { key: "number", header: "번호", width: 7, align: "center" },
-      { key: "controlMeasure", header: "감소대책", width: 32, wrap: true },
+      { key: "controlMeasure", header: "개선대책", width: 32, wrap: true },
       { key: "controlStage", header: "대책 단계", width: 12, wrap: true },
-      ...PLAN_COLUMNS,
-      ...residualKeys.map((k) => ({ key: `residual:${k}`, header: `개선 후 ${rawKeyLabel(k)}`, width: 12, wrap: true })),
+      ...PLAN_COLUMNS.map(c => c.key === "owner" ? c : { ...c, header: `개선 ${c.header}` }),
+      ...residualKeys.map((k) => ({ key: `residual:${k}`, header: residualKeys.length === 1 && (k === "level" || k === "riskLevel") ? "개선 후 위험성" : `개선 후 ${rawKeyLabel(k)}`, width: 12, wrap: true })),
       { key: "verificationChecker", header: "확인자", width: 12, wrap: true },
       { key: "verificationDate", header: "확인 일자", width: 12 },
       { key: "workerRepConfirmed", header: "근로자대표 확인", width: 12 }

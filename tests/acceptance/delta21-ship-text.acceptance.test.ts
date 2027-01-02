@@ -256,7 +256,7 @@ describe("§129③ 실제 XLSX 감소대책 칸", () => {
       const book = await workbook(await f.exportBytes(await f.make(answers(row))));
       const sheet = book.getWorksheet("3 위험성평가표")!;
       const { header } = columns(book);
-      const column = header.get("감소대책")!, width = sheet.getColumn(column).width!;
+      const column = header.get("개선대책")!, width = sheet.getColumn(column).width!;
       // §112 keeps width 29 on compact sheets. Always budget height at 27, even there.
       expect.soft([measureWidth, 29], name(row)).toContain(width);
       if (wrappedLines(row.measure) === 25) expect.soft(width, name(row)).toBe(measureWidth);

@@ -267,8 +267,8 @@ type ShellMetrics = Awaited<ReturnType<typeof readShellMetrics>>;
 
 function expectThemeMetrics(metrics: ShellMetrics, route: string, theme: "day" | "night") {
   const expected = theme === "day"
-    ? { canvas: "rgb(238, 240, 242)", rail: "rgb(255, 255, 255)", surface2: "#eef0f2", accent: "rgb(81, 72, 216)" }
-    : { canvas: "rgb(1, 1, 2)", rail: "rgb(15, 16, 17)", surface2: "#141516", accent: "rgb(139, 141, 252)" };
+    ? { canvas: "rgb(241, 248, 250)", rail: "rgb(255, 255, 255)", surface2: "#f1f8fa", accent: "rgb(81, 72, 216)" }
+    : { canvas: "rgb(11, 42, 54)", rail: "rgb(18, 54, 68)", surface2: "#18404f", accent: "rgb(139, 141, 252)" };
 
   expect.soft(metrics.h1Count, `${route} ${theme} should have one h1`).toBe(1);
   expect.soft(metrics.principalCommandCount, `${route} ${theme} should have one principal command`).toBe(1);
@@ -338,7 +338,7 @@ async function readScreenshotPixelAudit(page: Page, screenshotPath?: string): Pr
     const nav = document.querySelector<HTMLElement>(".safeclaw-module-nav");
     const main = document.querySelector<HTMLElement>(".safeclaw-module-main");
     const decision = document.querySelector<HTMLElement>(".safeclaw-page-decision-header");
-    const brandText = document.querySelector<HTMLElement>(".safeclaw-module-brand strong");
+    const brandText = document.querySelector<HTMLElement>(".safeclaw-module-brand img");
     const activeNavText = document.querySelector<HTMLElement>(".safeclaw-module-rail a.active strong");
     if (!rail || !nav || !main || !decision || !brandText) {
       throw new Error("Missing screenshot pixel audit target");
@@ -414,7 +414,7 @@ async function readScreenshotPixelAudit(page: Page, screenshotPath?: string): Pr
       return (Math.max(firstLuminance, secondLuminance) + 0.05)
         / (Math.min(firstLuminance, secondLuminance) + 0.05);
     };
-    const contrastingPixelCount = (rect: Rect, background: Pixel) => {
+    const contrastingPixelCount = (rect: Rect, background: Pixel, minimum = 4.5) => {
       const left = Math.max(0, rect.left);
       const top = Math.max(0, rect.top);
       const right = Math.min(canvas.width, rect.right);
@@ -422,7 +422,7 @@ async function readScreenshotPixelAudit(page: Page, screenshotPath?: string): Pr
       let count = 0;
       for (let y = top; y < bottom; y += 1) {
         for (let x = left; x < right; x += 1) {
-          if (contrastRatio(pixelAt({ x, y }), background) >= 4.5) count += 1;
+          if (contrastRatio(pixelAt({ x, y }), background) >= minimum) count += 1;
         }
       }
       return count;
@@ -436,7 +436,8 @@ async function readScreenshotPixelAudit(page: Page, screenshotPath?: string): Pr
       railPixels,
       navPixels,
       mainPixels,
-      brandContrastPixels: contrastingPixelCount(targets.brandRect, railBackground),
+      // 로고는 글자 대비 기준의 예외다. 오렌지가 흰 바탕에서 실제로 보이는지만 본다(2.9:1).
+      brandContrastPixels: contrastingPixelCount(targets.brandRect, railBackground, 2.5),
       activeNavContrastPixels: targets.activeNavRect
         ? contrastingPixelCount(targets.activeNavRect, railBackground)
         : null
@@ -450,8 +451,8 @@ function expectScreenshotPixelAudit(
   label: string
 ): void {
   const expected = theme === "day"
-    ? { rail: { red: 255, green: 255, blue: 255 }, nav: { red: 255, green: 255, blue: 255 }, main: { red: 238, green: 240, blue: 242 } }
-    : { rail: { red: 15, green: 16, blue: 17 }, nav: { red: 15, green: 16, blue: 17 }, main: { red: 1, green: 1, blue: 2 } };
+    ? { rail: { red: 255, green: 255, blue: 255 }, nav: { red: 255, green: 255, blue: 255 }, main: { red: 241, green: 248, blue: 250 } }
+    : { rail: { red: 18, green: 54, blue: 68 }, nav: { red: 18, green: 54, blue: 68 }, main: { red: 11, green: 42, blue: 54 } };
   const channelDelta = (pixel: ScreenshotPixel, target: ScreenshotPixel) => Math.max(
     Math.abs(pixel.red - target.red),
     Math.abs(pixel.green - target.green),

@@ -218,7 +218,7 @@ describe("비회원 답을 회원 원장에서 이어 열기", { timeout: 30_000
     await expect.poll(() => editor.getByLabel("기한").evaluate(node => node === document.activeElement)).toBe(true);
     await button("안내 문구 지우기").click();
     expect(await editor.getByLabel("위험요인 문장").inputValue()).toBe("포장");
-    await editor.getByLabel("허용 여부").selectOption("conditional");
+    await editor.getByLabel("허용 가능 여부").selectOption("conditional");
     await editor.getByLabel("허용 조건").fill("보호구 착용");
     const patches: unknown[] = [];
     await page.route("**/ledger/assessments/field", async route => {

@@ -180,7 +180,7 @@ describe("buildV0WorkbookSpec", () => {
   it("기본 평가표는 같은 단계와 등급만 합치고 공정·작업 및 빈 입력칸을 남긴다", () => {
     const main = buildV0WorkbookSpec(draftMeta, [simple("중"), simple(""), simple("하")]).sheets[3];
     expect(main.columns.map(c => c.header)).toEqual([
-      "번호", "공정", "작업", "위험한 상황과 결과", "현재 안전조치", "위험성", "허용 여부", "감소대책", "담당", "예정일", "완료일", "개선 후 위험성"
+      "번호", "공정", "작업", "위험한 상황과 결과", "현재 안전조치", "위험성", "허용 가능 여부", "개선대책", "담당", "예정일", "완료일", "개선 후 위험성"
     ]);
     expect(main.columns.reduce((sum, c) => sum + (c.width ?? 0), 0)).toBeLessThanOrEqual(170);
     expect(main.columns.slice(5, 7).map(c => c.group)).toEqual(["현재 위험성", "현재 위험성"]);
@@ -243,7 +243,7 @@ describe("buildV0WorkbookSpec", () => {
       "1 판단기준·허용수준",
       "2 사전조사",
       "3 위험성평가표",
-      "4 감소대책 실행",
+      "4 개선대책 실행",
       "5 참여 기록",
       "6 공유 기록",
       "7 회의·결정"
@@ -384,7 +384,7 @@ describe("buildV0WorkbookSpec", () => {
     const source = row({ hazardId: "RQ-R13", scaleId: "three_level_v1", raw: { likelihood: undefined, severity: undefined, riskLevel: "하" },
       controlStage: null, location: "", sourceAnchor });
     const main = buildV0WorkbookSpec(draftMeta, [source]).sheets[3];
-    expect(main.columns.map(c => c.header)).toEqual(["번호", "공정", "작업", "위험한 상황과 결과", "현재 안전조치", "위험성", "허용 여부", "감소대책", "담당", "예정일", "완료일", "개선 후 위험성", "원문 위치"]);
+    expect(main.columns.map(c => c.header)).toEqual(["번호", "공정", "작업", "위험한 상황과 결과", "현재 안전조치", "위험성", "허용 가능 여부", "개선대책", "담당", "예정일", "완료일", "개선 후 위험성", "원문 위치"]);
     expect(main.rows?.[0].sourceAnchor).toBe("aaaaaaaaaaaa:입고!D9");
     expect(JSON.stringify(main)).not.toContain("RQ-R13");
     const records = buildV0WorkbookSpec({
@@ -402,7 +402,7 @@ describe("buildV0WorkbookSpec", () => {
 import { readStandardCover } from "@/lib/risk-v0/proposal";
 it("D11-14 retains the empty measure header", () => {
   const spec = buildV0WorkbookSpec(draftMeta, [row({ hazardId: "H-004", controlMeasure: "" })]);
-  expect(spec.sheets[3].columns.map(c => c.header)).toContain("감소대책");
+  expect(spec.sheets[3].columns.map(c => c.header)).toContain("개선대책");
 });
 it.each(["T00:00:00.000Z", "T09:30:45.123Z", " 09:00:00"])("D12-11 reads both endpoints from a date with %s", time => {
   const labels = ["사업장", "평가 이름", "실시 기간", "평가 담당자", "작성 기준일", "상태", "위험 수"];
@@ -410,4 +410,17 @@ it.each(["T00:00:00.000Z", "T09:30:45.123Z", " 09:00:00"])("D12-11 reads both en
     A: { cell: "A"+(i+1), raw }, B: { cell: "B"+(i+1), raw: "2026-12-24" + time }
   } })) };
   expect(readStandardCover(data)).toMatchObject({ from: "2026-12-24", to: "2026-12-24" });
+});
+
+it("우리 서식의 이름은 법령 용어 한 벌이고, 이름마다 읽는 쪽에서 알아본다", () => {
+  const spec = buildV0WorkbookSpec(draftMeta, rows);
+  const headers = spec.sheets.flatMap(s => s.columns.map(c => c.header));
+  for (const old of ["감소대책", "허용 여부", "사고유형", "재해유형"]) expect(headers).not.toContain(old);
+  expect(headers).toContain("재해형태");
+  const action = spec.sheets[4].columns.map(c => c.header);
+  for (const name of ["개선대책", "개선 예정일", "개선 완료일"]) expect(action).toContain(name);
+  for (const [name, target] of [["재해형태", "field:accidentType"], ["개선대책", "field:controlMeasure"], ["허용 가능 여부", "acceptable"], ["개선 예정일", "field:due"], ["개선 완료일", "field:completedDate"]] as const) {
+    expect(suggestTarget(name)).toBe(target);
+  }
+  expect(spec.sheets.every(s => s.theme === "water")).toBe(true);
 });

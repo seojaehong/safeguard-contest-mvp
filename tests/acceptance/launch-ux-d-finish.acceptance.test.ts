@@ -58,28 +58,36 @@ async function insideViewport(control: Locator, width: number) {
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 0.5);
   expect(bounds.y + bounds.height).toBeLessThanOrEqual(844.5);
 }
-async function blueButtons() {
-  const result: Locator[] = [];
-  for (const b of await page.locator("#risk-step-finish").getByRole("button").all()) {
-    const blue = await b.evaluate(el => {
-      const color = getComputedStyle(el).backgroundColor.match(/[\d.]+/g)?.map(Number);
-      if (!color || (color[3] ?? 1) < 0.85) return false;
-      const [r, g, b] = color;
-      // Saturated blue fill, including adjacent shades of #3182f6.
-      return b >= 155 && b - r >= 85 && b - g >= 45 && g > r;
-    });
-    if (blue) result.push(b);
-  }
-  return result;
-}
+const water = "rgb(0, 106, 142)";
+const waterHover = "rgb(0, 83, 111)";
+const white = "rgb(255, 255, 255)";
+const colors = (control: Locator) => control.evaluate(el => {
+  const { backgroundColor, color } = getComputedStyle(el);
+  return { fill: backgroundColor, text: color };
+});
 async function primaryOnly(open: boolean) {
-  const primary = await blueButtons();
+  await page.mouse.move(0, 0);
   const action = button(page, excel);
   expect(await action.count()).toBe(1);
-  expect(await Promise.all(primary.map(b => b.and(action).count()))).toContain(1);
-  for (const b of primary) {
-    const allowed = open ? action.or(button(page, confirm)) : action;
-    expect(await b.and(allowed).count(), await b.ariaSnapshot()).toBe(1);
+  const finish = page.locator("#risk-step-finish");
+  const controls = finish.getByRole("button").or(finish.locator("summary:visible"));
+  expect(await controls.and(action).count()).toBe(1);
+  expect(await colors(action)).toEqual({ fill: water, text: white });
+  const allowed = open ? action.or(button(page, confirm)) : action;
+  expect(await controls.and(allowed).count()).toBe(open ? 2 : 1);
+  for (const control of await controls.all()) {
+    const { fill, text } = await colors(control);
+    const label = await control.ariaSnapshot();
+    if (fill === water || fill === waterHover) {
+      expect(await control.and(allowed).count(), label).toBe(1);
+      expect({ fill, text }, label).toEqual({ fill: water, text: white });
+    } else {
+      // Reject legacy blue and orange even on secondary controls.
+      const [r, g, b, alpha = 1] = fill.match(/[\d.]+/g)?.map(Number) ?? [];
+      const legacyBlue = b >= 155 && b - r >= 85 && b - g >= 45 && g > r;
+      const orange = r > g && g > b && r - b >= 85;
+      expect(alpha >= 0.85 && (legacyBlue || orange), label + " " + fill).toBe(false);
+    }
   }
 }
 async function excelControl(uploaded: boolean) {
@@ -106,7 +114,7 @@ describe("회원 회차 마지막 화면", { timeout: 20_000 }, () => {
   });
   afterEach(async () => { await page?.context().close(); });
 
-  it("D1 엑셀만 파랑 채움, 확정 카드를 열면 확정 동작만 예외", async () => {
+  it("D1 엑셀만 짙은 물빛 채움과 흰 글자, 확정 카드를 열면 확정 단추만 예외", async () => {
     await openCycle(page, assets);
     await primaryOnly(false);
     expect(await page.getByRole("heading", { name: "평가표가 준비됐어요" }).count()).toBe(1);
@@ -116,6 +124,10 @@ describe("회원 회차 마지막 화면", { timeout: 20_000 }, () => {
     expect(await page.getByLabel(/완료일/).isVisible()).toBe(false);
     await showConfirm();
     await primaryOnly(true);
+    const action = button(page, excel);
+    await action.hover();
+    expect(await action.evaluate(el => el.matches(":hover"))).toBe(true);
+    await expect.poll(() => colors(action)).toEqual({ fill: waterHover, text: white });
   });
 
   const inbox = () => page.locator("summary:visible").filter({ hasText: "받은 위험" });

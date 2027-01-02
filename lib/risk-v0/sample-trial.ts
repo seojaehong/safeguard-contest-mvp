@@ -11,7 +11,7 @@ import { runTrialCore, type FileCycleFinding, type RecordNote } from "@/lib/risk
 export const SAMPLE_SHEET = { name: "위험성평가표", dims: "A1:L13" } as const;
 export const SAMPLE_FILE_NAME = "견본_천장크레인_위험성평가표.xlsx";
 
-export const SAMPLE_HEADERS = ["No", "작업", "유해·위험요인", "재해형태", "관련 근거", "현재 안전조치", "가능성", "중대성", "위험성", "감소대책", "개선 후 가능·중대·위험", "담당·기한"] as const;
+export const SAMPLE_HEADERS = ["No", "작업", "유해·위험요인", "재해형태", "관련 근거", "현재 안전조치", "가능성", "중대성", "위험성", "개선대책", "개선 후 가능·중대·위험", "담당·기한"] as const;
 
 export const SAMPLE_ROWS: readonly (readonly XlsxRaw[])[] = [
   [1,"입고·하역(줄걸이)","마모·절단·소선 단선된 섬유벨트·와이어로프 슬링을 그대로 사용","맞음·깔림","안전보건규칙 제163·166·169조","작업자 육안 확인(기록 없음)",4,4,16,"사용 전 점검표·월별 색상 태그 도입, 폐기기준 게시, 불량 슬링 즉시 절단 폐기","1·4·4","생산팀장\n12. 15."],

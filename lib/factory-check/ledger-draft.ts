@@ -35,12 +35,12 @@ export function ledgerDraftRows(state: FactoryCheckState, areas: readonly CheckA
 
 const COLUMNS = [
   ["번호", 5], ["작업", 14], ["유해·위험요인", 32], ["재해형태", 10], ["관련 근거", 18], ["현재 안전조치", 22], ["위험성", 8], ["허용 가능 여부", 10],
-  ["개선대책", 34], ["개선 후 위험성", 9], ["담당자", 9], ["개선 예정일", 11], ["완료일", 11], ["비고", 12],
+  ["개선대책", 34], ["개선 후 위험성", 9], ["담당자", 9], ["개선 예정일", 11], ["개선 완료일", 11], ["비고", 12],
 ] as const;
 const WIDTH = COLUMNS.reduce((sum, [, width]) => sum + width, 0);
 /** 사업장이 채울 칸. 비어 있으면 눈에 띄게 둔다 */
 const TO_FILL = new Set(["작업", "현재 안전조치", "위험성", "허용 가능 여부", "개선대책"]);
-const DATES = new Set(["개선 예정일", "완료일"]);
+const DATES = new Set(["개선 예정일", "개선 완료일"]);
 const CHOICES: Record<string, string> = { "위험성": "상,중,하", "개선 후 위험성": "상,중,하", "허용 가능 여부": "허용,불가" };
 const HEAD_ROW = 7;
 /** 점검하지 않은 작업을 적을 빈 줄 */
