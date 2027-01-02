@@ -63,6 +63,14 @@
   word-break: keep-all;
 }
 
+/* 점검 화면은 본문처럼 960px 부터 쌓는다 */
+@media (max-width: 960px) {
+  .introCheck {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+
 @media (max-width: 760px) {
   .intro {
     grid-template-columns: minmax(0, 1fr);
@@ -161,7 +169,7 @@
 }
 
 /* 로그인 한마디는 소개 화면 포스터와 같은 크기 체계를 쓴다 */
-.mainFull :global(.safeclaw-login-page .safeclaw-login-panel h1) {
+.mainFull :global(.safeclaw-login-panel h1) {
   font-size: clamp(32px, 5vw, 84px);
   font-weight: 700;
   letter-spacing: -0.05em;

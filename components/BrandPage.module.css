@@ -374,7 +374,9 @@
   bottom: 28px;
   left: 28px;
   width: calc(100% - 56px);
-  height: auto;
+  height: calc(100% - 188px);
+  object-fit: contain;
+  object-position: 0 100%;
 }
 
 .water { background: var(--water); }
@@ -420,7 +422,11 @@
 }
 
 .page .split > p a {
-  padding-block: 12px;
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  white-space: nowrap;
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -647,6 +653,10 @@
 
   .flow .paper {
     height: calc(140px + (100vw - 56px) * 0.671);
+  }
+
+  .page .flow .paper img {
+    height: calc(100% - 140px);
   }
 
   .page .flow p {

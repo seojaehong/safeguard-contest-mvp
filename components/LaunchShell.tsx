@@ -66,6 +66,8 @@ export function LaunchShell(props: {
   width?: "narrow" | "wide" | "full";
   /** 본문을 화면 너비까지 쓰는 소개 화면 */
   bleed?: boolean;
+  /** 점검 화면. 머리글도 본문과 같은 폭에서 쌓는다 */
+  check?: boolean;
   children: ReactNode;
 }) {
   const width = props.width ?? "wide";
@@ -75,7 +77,7 @@ export function LaunchShell(props: {
       <div className={props.bleed ? `${styles.launch} ${styles.bleed}` : styles.launch}>
         <main id="main" tabIndex={-1} className={width === "narrow" ? styles.mainNarrow : width === "full" ? styles.mainFull : styles.mainWide}>
           {props.title ? (
-            <div className={styles.intro}>
+            <div className={props.check ? `${styles.intro} ${styles.introCheck}` : styles.intro}>
               <h1>{props.title}</h1>
               {props.description ? <p>{props.description}</p> : null}
             </div>

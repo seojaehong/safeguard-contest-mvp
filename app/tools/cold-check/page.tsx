@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 
 export default function ColdCheckPage() {
   return (
-    <LaunchShell title="한파 5대 수칙 점검" description="추운 곳에서 일하는 사람이 있는지 생각하며 답하고, 고칠 일을 정리해 인쇄해요.">
+    <LaunchShell check title="한파 5대 수칙 점검" description="추운 곳에서 일하는 사람이 있는지 생각하며 답하고, 고칠 일을 정리해 인쇄해요.">
       <ColdCheck />
     </LaunchShell>
   );
