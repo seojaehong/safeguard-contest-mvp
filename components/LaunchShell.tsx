@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import styles from "./LaunchShell.module.css";
 
+import { NavLink } from "./NavLink";
 import { LogoutNotice, PublicHomeAccountLink } from "./PublicHomeAccountLink";
 import { CONTACT_EMAIL, CONTACT_MAILTO } from "@/lib/contact";
 import { LAUNCH_HOME } from "@/lib/launch-home";
@@ -18,7 +19,10 @@ export function LaunchHeader({ assessmentHref = LAUNCH_HOME }: { assessmentHref?
           <img className="brand-wordmark" {...LOGO} alt="safeclaw" />
         </Link>
         <nav className="site-nav" aria-label="SafeClaw 메뉴">
-          <Link prefetch={false} className="nav-link" href={assessmentHref}>위험성평가표</Link>
+          <div className="nav-links">
+            <NavLink className="nav-link" href={assessmentHref}>위험성평가표</NavLink>
+            <NavLink className="nav-link" href="/factory"><span><span className="nav-long">제조업 </span>6+1 <span className="nav-long">사전</span>점검</span></NavLink>
+          </div>
           <PublicHomeAccountLink assessmentHref={assessmentHref} />
         </nav>
       </div>
@@ -38,16 +42,16 @@ export function LaunchFooter({ assessmentHref = LAUNCH_HOME }: { assessmentHref?
             <p className="footer-tagline">사업장에서 함께 만드는 위험성평가표</p>
           </div>
           <nav className="footer-nav" aria-label="푸터 메뉴">
-            <Link prefetch={false} className="footer-link" href={assessmentHref}>위험성평가표</Link>
-            <Link prefetch={false} className="footer-link" href="/tools/factory-check">제조업 6+1 사전점검</Link>
-            <Link prefetch={false} className="footer-link" href="/tools/cold-check">한파 5대 수칙 점검</Link>
-            <Link prefetch={false} className="footer-link" href="/about">SafeClaw 소개</Link>
-            <Link prefetch={false} className="footer-link" href="/trust">신뢰 기준</Link>
-            <Link prefetch={false} className="footer-link" href="/terms">이용약관</Link>
+            <NavLink className="footer-link" href={assessmentHref}>위험성평가표</NavLink>
+            <NavLink className="footer-link" href="/factory">제조업 6+1 사전점검</NavLink>
+            <NavLink className="footer-link" href="/tools/cold-check">한파 5대 수칙 점검</NavLink>
+            <NavLink className="footer-link" href="/about">SafeClaw 소개</NavLink>
+            <NavLink className="footer-link" href="/trust">신뢰 기준</NavLink>
+            <NavLink className="footer-link" href="/terms">이용약관</NavLink>
           </nav>
         </div>
         <div className="footer-meta">
-          <p>문의·의견은 <a href={CONTACT_MAILTO}>{CONTACT_EMAIL}</a>로 보내 주세요. <Link prefetch={false} href="/privacy">개인정보 처리방침</Link></p>
+          <p>문의·의견은 <a href={CONTACT_MAILTO}>{CONTACT_EMAIL}</a>로 보내 주세요. <NavLink href="/privacy">개인정보 처리방침</NavLink></p>
           <p>© {new Date().getFullYear()} safeclaw · 안전 문서는 사람의 검토를 전제로 합니다.</p>
         </div>
       </div>
