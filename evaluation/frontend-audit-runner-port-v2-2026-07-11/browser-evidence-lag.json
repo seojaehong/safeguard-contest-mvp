@@ -1204,5 +1204,11 @@
     "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
     "reason": "평가표 화면·서식 용어 통일",
     "recordedAt": "2027-01-01"
+  },
+  {
+    "sourceIdentity": "1fbd03a6c74ad8aa7bd4a424012b31fffd29061d029935dfeb504da55848c73b",
+    "browserReportSourceIdentity": "594795c459e51f6fee39f6325366ba51d1bcff23bd0e5f779e3300cf3e549c6b",
+    "reason": "위아래 메뉴에 6+1 소개 추가·누르면 바로 맨 위로",
+    "recordedAt": "2027-01-01"
   }
 ]

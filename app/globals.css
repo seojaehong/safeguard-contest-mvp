@@ -25542,6 +25542,7 @@ button.safeclaw-home-submit:hover {
 }
 .public-home :is(.brand-wordmark, .footer-wordmark) { flex: none; width: 116px; height: auto; }
 .public-home .site-nav { display: flex; align-items: center; gap: 8px; }
+.public-home .nav-links { display: flex; align-items: center; gap: 8px; }
 .public-home .nav-link {
   display: inline-flex;
   align-items: center;
@@ -25833,8 +25834,7 @@ button.safeclaw-home-submit:hover {
   .public-home .landing-container { width: calc(100% - 40px); }
   .public-home .brand-link { min-width: 0; }
   .public-home .site-nav { flex-shrink: 0; }
-  .public-home .site-nav:has(.nav-link-account) > .nav-link:first-child { display: none; }
-  .public-home .header-inner { min-height: 56px; gap: 12px; }
+  .public-home .header-inner { min-height: 56px; gap: 0 12px; }
   .public-home .brand-wordmark { max-height: 34px; height: auto; }
   .public-home .site-nav { gap: 4px; }
   .public-home .nav-link { padding: 0 8px; }
@@ -25910,4 +25910,11 @@ button.safeclaw-home-submit:hover {
 
   .public-home .site-footer { padding: 32px 0 40px; }
   .public-home .footer-nav { gap: 0 20px; }
+}
+
+/* 휴대폰에서는 로고와 계정이 첫 줄, 메뉴가 둘째 줄이다 */
+@media (max-width: 560px) {
+  .public-home .header-inner { flex-wrap: wrap; padding-top: 8px; }
+  .public-home .site-nav { display: contents; }
+  .public-home .nav-links { order: 1; width: 100%; margin-left: -8px; }
 }
