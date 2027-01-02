@@ -863,7 +863,7 @@
   .summary {
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
-    margin-inline: -20px;
+    margin-inline: calc(-1 * var(--gutter, 0px));
   }
 
   .summary > * {
@@ -988,7 +988,7 @@
 
 @media (max-width: 720px) {
   .workflowMenu {
-    margin-inline: -20px;
+    margin-inline: calc(-1 * var(--gutter, 0px));
   }
 
   .wrap .workflowMenu button,
@@ -1213,7 +1213,7 @@
 
   .start > .choiceCards {
     grid-column: 1;
-    margin: 8px -20px 0;
+    margin: 8px calc(-1 * var(--gutter, 0px)) 0;
   }
 
   .wrap .choiceCards button,
@@ -1453,7 +1453,7 @@
   .finishPaper h3, .desktopPaper { display: none; }
   .mobilePaper { display: block; }
   .finishPaper { padding-right: 0; }
-  .finishHead { grid-template-columns: minmax(0, 1fr); margin-inline: -20px; }
+  .finishHead { grid-template-columns: minmax(0, 1fr); margin-inline: calc(-1 * var(--gutter, 0px)); }
   .finishHead > :first-child { min-height: 132px; padding: 20px; }
   .finish .finishHead > .bar { grid-column: 1; grid-row: 2; padding: 20px; }
   .finishHead > p, .finishHead > details { padding-inline: 20px; }

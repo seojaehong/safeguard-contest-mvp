@@ -85,7 +85,10 @@
 @media (max-width: 760px) {
   .mainWide,
   .mainNarrow {
-    padding: 24px 20px 64px;
+    /* 안쪽 면이 화면 끝까지 갈 때 이 값만큼 밖으로 나간다 */
+    --gutter: 20px;
+
+    padding: 24px var(--gutter) 64px;
   }
 }
 
