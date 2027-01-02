@@ -25834,7 +25834,7 @@ button.safeclaw-home-submit:hover {
   .public-home .landing-container { width: calc(100% - 40px); }
   .public-home .brand-link { min-width: 0; }
   .public-home .site-nav { flex-shrink: 0; }
-  .public-home .header-inner { min-height: 56px; gap: 0 12px; }
+  .public-home .header-inner { min-height: 56px; gap: 12px; }
   .public-home .brand-wordmark { max-height: 34px; height: auto; }
   .public-home .site-nav { gap: 4px; }
   .public-home .nav-link { padding: 0 8px; }
@@ -25912,9 +25912,18 @@ button.safeclaw-home-submit:hover {
   .public-home .footer-nav { gap: 0 20px; }
 }
 
-/* 휴대폰에서는 로고와 계정이 첫 줄, 메뉴가 둘째 줄이다 */
+/* 휴대폰 위 메뉴는 한 줄이다. 6+1 이름을 줄이고, 로그인하면 두 메뉴가 계정 메뉴 안으로 들어간다 */
 @media (max-width: 560px) {
-  .public-home .header-inner { flex-wrap: wrap; padding-top: 8px; }
-  .public-home .site-nav { display: contents; }
-  .public-home .nav-links { order: 1; width: 100%; margin-left: -8px; }
+  .public-home .header-inner { gap: 8px; }
+  .public-home .brand-wordmark { width: 92px; }
+  .public-home .nav-links { gap: 0; }
+  .public-home .nav-links .nav-link { padding: 0 4px; white-space: nowrap; }
+  .public-home .nav-long,
+  .public-home .site-nav:has(.nav-link-account) .nav-links { display: none; }
+}
+@media (max-width: 359px) {
+  .public-home .nav-links a:first-child { display: none; }
+}
+@media (min-width: 561px) {
+  .public-home .account-links .account-factory { display: none; }
 }

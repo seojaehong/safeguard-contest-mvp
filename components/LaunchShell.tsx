@@ -21,7 +21,7 @@ export function LaunchHeader({ assessmentHref = LAUNCH_HOME }: { assessmentHref?
         <nav className="site-nav" aria-label="SafeClaw 메뉴">
           <div className="nav-links">
             <NavLink className="nav-link" href={assessmentHref}>위험성평가표</NavLink>
-            <NavLink className="nav-link" href="/factory">제조업 6+1 사전점검</NavLink>
+            <NavLink className="nav-link" href="/factory"><span><span className="nav-long">제조업 </span>6+1 <span className="nav-long">사전</span>점검</span></NavLink>
           </div>
           <PublicHomeAccountLink assessmentHref={assessmentHref} />
         </nav>

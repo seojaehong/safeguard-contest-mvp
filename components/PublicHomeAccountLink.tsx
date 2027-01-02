@@ -86,7 +86,7 @@ export function PublicHomeAccountLink({ assessmentHref }: { assessmentHref: type
       setOpen(true);
       const direction = event.key === "ArrowDown" ? 1 : -1;
       const moveFocus = () => {
-        const items = Array.from(root.current?.querySelectorAll<HTMLElement>(".account-links a, .account-links button") ?? []);
+        const items = Array.from(root.current?.querySelectorAll<HTMLElement>(".account-links a, .account-links button") ?? []).filter(item => item.offsetParent);
         const index = items.findIndex(item => item === document.activeElement);
         items.at(index < 0 ? (direction > 0 ? 0 : -1) : (index + direction) % items.length)?.focus();
       };
@@ -100,6 +100,7 @@ export function PublicHomeAccountLink({ assessmentHref }: { assessmentHref: type
     </button>
     <div id="account-links" className="account-links" hidden={!open}>
       <Link prefetch={false} href={assessmentHref} onClick={() => setOpen(false)}>내 평가표</Link>
+      <Link prefetch={false} className="account-factory" href="/factory" onClick={() => setOpen(false)}>제조업 6+1 사전점검</Link>
       <Link prefetch={false} href="/account" onClick={() => setOpen(false)}>내 계정</Link>
       <SignOutButton />
     </div>
