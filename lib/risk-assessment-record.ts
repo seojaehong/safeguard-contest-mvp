@@ -79,14 +79,14 @@ export const RISK_RECORD_ROW_HEADERS = [
   "번호",
   "세부작업",
   "유해·위험요인",
-  "재해유형",
+  "재해형태",
   "현재 안전조치",
   "가능성",
   "중대성",
   "위험성",
-  "감소대책",
+  "개선대책",
   "담당자",
-  "조치기한",
+  "개선 예정일",
   "이행 결과",
   "잔여 위험성"
 ] as const;
@@ -103,14 +103,14 @@ export const RISK_ASSESSMENT_COLUMNS = [
   { header: "장비·도구", width: 20 },
   { header: "유해·위험요인", width: 30 },
   { header: "4M", width: 14 },
-  { header: "재해유형", width: 16 },
+  { header: "재해형태", width: 16 },
   { header: "현재 안전조치", width: 30 },
   { header: "가능성", width: 10 },
   { header: "중대성", width: 10 },
   { header: "위험성", width: 12 },
-  { header: "감소대책", width: 36 },
+  { header: "개선대책", width: 36 },
   { header: "담당자", width: 14 },
-  { header: "조치기한", width: 14 },
+  { header: "개선 예정일", width: 14 },
   { header: "이행 결과", width: 18 },
   { header: "잔여 위험성", width: 10 },
   { header: "확인상태", width: 14 },
@@ -240,7 +240,7 @@ export function buildRiskAssessmentRecordHtml(args: {
     args.section("1. 평가 기록(시행규칙 제37조의4)", `<table${metaClass}><tbody>${headerRows.join("")}</tbody></table>`),
     args.section("2. 위험성 결정 기준", `<ul>${scale}</ul>`),
     args.section(
-      "3. 유해·위험요인 파악·위험성 결정·감소대책",
+      "3. 유해·위험요인 파악·위험성 결정·개선대책",
       !args.rows.length && args.editedBodyHtml
         ? args.editedBodyHtml
         : `<table${tableClass}><thead><tr>${RISK_RECORD_ROW_HEADERS.map((label) => `<th>${esc(label)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`

@@ -117,7 +117,7 @@ export type RiskAssessmentToolResult = {
   riskAssessment: {
     title: string;
     formCode: string;
-    /** 한글(hwp) 본표 13칸 머리(번호…잔여 위험성). 엑셀(xlsx) 서식은 21칸이고, 엑셀에만 있는 칸(4M·담당자·조치기한·확인상태 등)은 structuredRows 에 전부 있다. */
+    /** 한글(hwp) 본표 13칸 머리(번호…잔여 위험성). 엑셀(xlsx) 서식은 21칸이고, 엑셀에만 있는 칸(4M·담당자·개선 예정일·확인상태 등)은 structuredRows 에 전부 있다. */
     headers: string[];
     rowCount: number;
     rows: Array<{
@@ -310,7 +310,7 @@ export function checkRiskRecordItems(rows: readonly RiskAssessmentRow[]): RiskAs
     rowItemCheck(rows, "파악한 유해·위험 요인", rowBasis, "유해·위험요인", (row) => text(row.hazard)),
     rowItemCheck(rows, "위험성 수준 결정 결과", rowBasis, "가능성·중대성·위험성",
       (row) => grade(row.likelihood) && grade(row.severity) && text(row.riskLevel)),
-    rowItemCheck(rows, "개선대책 수립 내용", rowBasis, "감소대책", (row) => text(row.additionalControls)),
+    rowItemCheck(rows, "개선대책 수립 내용", rowBasis, "개선대책", (row) => text(row.additionalControls)),
     rowItemCheck(rows, "개선대책 이행 결과", rowBasis, "이행 결과", (row) => text(row.implementationResult))
   ];
   return {
