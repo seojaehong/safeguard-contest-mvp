@@ -24,11 +24,6 @@ export const metadata: Metadata = {
     locale: "ko_KR",
     type: "website"
   },
-  verification: {
-    other: {
-      "naver-site-verification": "24bbca214a12968a7caced4d99543443ac4722a5"
-    }
-  },
   icons: {
     icon: [
       { url: "/favicon.ico?v=20270102", sizes: "16x16 32x32 48x48" },
@@ -41,6 +36,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ko">
       <head>
+        {/* metadata 로 넣으면 Next 가 본문 쪽으로 스트리밍할 수 있어, 네이버 소유 확인 태그는 head 에 직접 둔다. */}
+        <meta name="naver-site-verification" content="24bbca214a12968a7caced4d99543443ac4722a5" />
         {/* Multilingual scripts remain CDN-backed; the product face (Pretendard) is self-hosted in app/pretendard.css. */}
         <link rel="preconnect" href="https://fonts.googleapis.com" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
