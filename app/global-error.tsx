@@ -2,6 +2,8 @@
 
 import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
+// 이 화면은 공통 틀(layout)을 대신하므로 꾸밈 파일을 스스로 불러와야 한다.
+import "./globals.css";
 
 export default function GlobalError({
   error,
